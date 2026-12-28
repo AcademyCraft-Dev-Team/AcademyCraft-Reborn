@@ -10,9 +10,9 @@ import org.academy.api.common.ability.electromaster.MagneticStructureControl;
 import org.academy.api.common.ability.electromaster.MagneticTargets;
 import org.academy.api.common.ability.program.*;
 import org.academy.api.common.structure.*;
+import org.academy.api.server.ability.electromaster.MagneticImbuement;
 import org.academy.internal.common.ability.Skills;
 import org.academy.internal.common.ability.aeromanip.movement.HighSpeedJetStructureService;
-import org.academy.internal.common.ability.aeromanip.skills.lv4.HighSpeedJet;
 import org.academy.api.common.ability.electromaster.MagneticFieldTuning;
 import org.academy.internal.common.ability.electromaster.magnet.MagneticStructureService;
 import org.academy.internal.common.world.entity.skill.HighSpeedJetNozzle;
@@ -138,7 +138,7 @@ public final class ServerStructureGroupMovement implements AutoCloseable {
     }
 
     public static double magneticParticipation(ServerPlayer player, ProgramStructureReference reference) {
-        if (org.academy.api.server.ability.electromaster.MagneticImbuement.active(player.level(), reference.reference())) {
+        if (MagneticImbuement.active(player.level(), reference.reference())) {
             return 1.0;
         }
         var summary = StructureSpaces.resolve(player.level().getServer(), reference.reference()).filter(reference::matches)

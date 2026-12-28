@@ -18,17 +18,27 @@ import org.academy.api.common.ability.program.ProgramDirection;
 import org.academy.api.common.ability.program.ProgramStructureReference;
 import org.academy.api.common.ability.program.ProgramVector;
 import org.academy.api.common.ability.program.ProgramWorldPosition;
+import org.academy.api.common.data.AbilityData;
 import org.academy.api.common.structure.*;
 import org.academy.api.server.ability.AbilitySystemServer;
+import org.academy.internal.client.sublevel.SubLevelClientState;
 import org.academy.internal.common.ability.AbilityCategories;
 import org.academy.internal.common.ability.Skills;
 import org.academy.internal.common.ability.teleport.area.AreaTeleportState;
+import org.academy.internal.common.ability.teleport.chunk.ChunkStructureSwapSmoke;
 import org.academy.internal.common.ability.teleport.program.ServerTeleportProgramRuntime;
 import org.academy.internal.common.ability.teleport.program.TeleportProgramNodeCatalog;
+import org.academy.internal.common.ability.teleport.skills.lv2.SpatialSynergy;
 import org.academy.internal.common.ability.teleport.skills.lv4.QuickLocationTeleport;
 import org.academy.internal.common.ability.teleport.skills.lv4.area.AreaTeleportStart;
 import org.academy.internal.common.ability.teleport.targeting.TeleportStructures;
+import org.academy.internal.common.structure.StructureBackendRouter;
 import org.academy.internal.common.structure.upgrade.control.TranslationSweep;
+import org.academy.internal.common.structure.upgrade.launch.KineticFlightSmoke;
+import org.academy.internal.common.sublevel.SubLevelStructureRefs;
+import org.academy.internal.common.world.entity.structure.NativeStructureProjectionEntity;
+import org.joml.Quaterniond;
+import org.lwjgl.glfw.GLFW;
 
 import java.nio.file.*;
 import java.util.*;
@@ -59,10 +69,10 @@ public final class StructureTeleportSmoke {
             check(++age < 500, "structure teleport fixture timed out");
             if (exercised) {
                 if (!clientSnapChecked) return;
-                if (!org.academy.internal.common.ability.teleport.chunk.ChunkStructureSwapSmoke.tick(player, target)) return;
-                RESULTS.put("chunk_leap_map_and_pair", org.academy.internal.common.ability.teleport.chunk.ChunkStructureSwapSmoke.results());
-                if (!org.academy.internal.common.structure.upgrade.launch.KineticFlightSmoke.tick(player)) return;
-                RESULTS.put("kinetic_flights", org.academy.internal.common.structure.upgrade.launch.KineticFlightSmoke.results());
+                if (!ChunkStructureSwapSmoke.tick(player, target)) return;
+                RESULTS.put("chunk_leap_map_and_pair", ChunkStructureSwapSmoke.results());
+                if (!KineticFlightSmoke.tick(player)) return;
+                RESULTS.put("kinetic_flights", KineticFlightSmoke.results());
                 cleanup(); restore(); finished = true; write(true, ""); return;
             }
             if (age < 15) return;
@@ -83,10 +93,10 @@ public final class StructureTeleportSmoke {
                 target = new ProgramStructureReference(reference, handle.runtimeId());
                 return;
             }
-            if (org.academy.internal.common.sublevel.SubLevelStructureRefs.isSubLevel(target.reference()) && !clientProjectionReady) return;
+            if (SubLevelStructureRefs.isSubLevel(target.reference()) && !clientProjectionReady) return;
             exercise();
             expectedClientPose = motion().pose();
-            if (!org.academy.internal.common.sublevel.SubLevelStructureRefs.isSubLevel(target.reference())) clientSnapChecked = true;
+            if (!SubLevelStructureRefs.isSubLevel(target.reference())) clientSnapChecked = true;
             exercised = true;
         } catch (Throwable error) { fail(error); }
     }
@@ -98,7 +108,7 @@ public final class StructureTeleportSmoke {
         system.setPlayerAbilityCategory(player.getUUID(), AbilityCategories.TELEPORT.get());
         system.setPlayerLevel(player.getUUID(), 5);
         system.setPlayerBaseMaxCP(player.getUUID(), 100_000); system.setPlayerAvailableCP(player.getUUID(), 100_000);
-        system.setPlayerStatus(player.getUUID(), org.academy.api.common.data.AbilityData.Status.NORMAL);
+        system.setPlayerStatus(player.getUUID(), AbilityData.Status.NORMAL);
         var skill = Skills.QUICK_LOCATION_TELEPORT.get();
         system.addPlayerSkill(player, skill.getKeyString());
         if (!skill.isEnabled(player)) system.toggleSkill(player.getUUID(), skill.getKeyString());
@@ -148,7 +158,7 @@ public final class StructureTeleportSmoke {
         check(synergy.getEffectiveProficiencyMilestone(player) >= 3, "synergy fixture lacks the extra-target milestone");
         var synergyCenter = center(motion());
         player.connection.teleport(synergyCenter.x + 2, synergyCenter.y - 1, synergyCenter.z, 90, 20);
-        org.academy.internal.common.ability.teleport.skills.lv2.SpatialSynergy.Server.teleportNearbyTeam(
+        SpatialSynergy.Server.teleportNearbyTeam(
                 player, player.level(), player.position().add(0, 0, 4));
         check(center(motion()).distanceTo(synergyCenter.add(0, 0, 4)) < .002, "owned skill structure did not accompany spatial synergy");
         if (synergy.isEnabled(player)) system.toggleSkill(player.getUUID(), synergy.getKeyString());
@@ -191,7 +201,7 @@ public final class StructureTeleportSmoke {
         var expectedCenter = new Vec3(dest.min().getX() + source.sizeZ() - (precisionDestination.z - min.getZ()),
                 dest.min().getY() + precisionDestination.y - min.getY(), dest.min().getZ() + precisionDestination.x - min.getX());
         check(center(motion()).distanceTo(expectedCenter) < .002, "area COM transform mismatch");
-        check(angle(motion().pose(), new StructurePose(Vec3.ZERO, new org.joml.Quaterniond().rotationY(-Math.PI / 2))) < 1E-4,
+        check(angle(motion().pose(), new StructurePose(Vec3.ZERO, new Quaterniond().rotationY(-Math.PI / 2))) < 1E-4,
                 "area orientation did not follow spatial rotation");
         check(initialSummary.counts().equals(handle().world().summarize(4096).orElseThrow().counts()), "area teleport copied or deleted structure contents");
         check(!StructureDirectControl.occupied(target.reference(), target.runtimeId()), "teleport leaked control lease");
@@ -207,13 +217,13 @@ public final class StructureTeleportSmoke {
     private static Vec3 center(StructureDynamics.State state) { return state.pose().localToWorldPoint(state.localCenterOfMass()); }
     private static double angle(StructurePose a, StructurePose b) { return 2 * Math.acos(Math.min(1, Math.abs(a.rotation().dot(b.rotation())))); }
     private static AABB handleBounds() {
-        var body = org.academy.internal.common.structure.StructureBackendRouter.orientationAccess(player.level(), target.reference())
+        var body = StructureBackendRouter.orientationAccess(player.level(), target.reference())
                 .orElseThrow().observe(player.level(), target.reference()).orElseThrow();
         return body.localBoxes().stream().map(box -> TranslationSweep.Box.of(box, body.motion().pose()).bounds()).reduce(AABB::minmax).orElseThrow();
     }
     private static void cleanup() {
-        org.academy.internal.common.ability.teleport.chunk.ChunkStructureSwapSmoke.cleanup(player);
-        org.academy.internal.common.structure.upgrade.launch.KineticFlightSmoke.cleanup(player);
+        ChunkStructureSwapSmoke.cleanup(player);
+        KineticFlightSmoke.cleanup(player);
         if (target != null && StructureSpaces.resolve(player.level().getServer(), target.reference()).isPresent()) {
             check(StructureTransactions.discard(player.level().getServer(), target.reference()), "fixture discard failed");
         }
@@ -232,7 +242,7 @@ public final class StructureTeleportSmoke {
         try { Files.writeString(output, new GsonBuilder().setPrettyPrinting().create().toJson(Map.of("passed", passed, "failure", failure, "checks", RESULTS))); }
         catch (Exception error) { AcademyCraft.LOGGER.error("Could not write teleport result", error); }
     }
-    @SubscribeEvent public static void clientTick(ClientTickEvent.Post event) {
+    @SubscribeEvent public static void clientTick(ClientTickEvent.Post ignored) {
         if (!ENABLED || closing) return;
         var client = Minecraft.getInstance();
         if (finished || failed) { closing = true; client.stop(); return; }
@@ -243,14 +253,14 @@ public final class StructureTeleportSmoke {
         }
         output = directory.resolve("structure-teleport-result.json");
         client.player.setNoGravity(true); client.player.setDeltaMovement(Vec3.ZERO);
-        if (target != null && org.academy.internal.common.sublevel.SubLevelStructureRefs.isSubLevel(target.reference())) {
+        if (target != null && SubLevelStructureRefs.isSubLevel(target.reference())) {
             for (var entity : client.level.entitiesForRendering()) {
-                if (!(entity instanceof org.academy.internal.common.world.entity.structure.NativeStructureProjectionEntity projection)) continue;
-                var id = org.academy.internal.client.sublevel.SubLevelClientState.subLevelOf(projection);
+                if (!(entity instanceof NativeStructureProjectionEntity projection)) continue;
+                var id = SubLevelClientState.subLevelOf(projection);
                 if (id == null || !id.value().equals(target.reference().id())) continue;
                 clientProjectionReady = true;
                 var wanted = expectedClientPose;
-                var observation = org.academy.internal.client.sublevel.SubLevelClientState.teleportObservation(client.level, id).orElse(null);
+                var observation = SubLevelClientState.teleportObservation(client.level, id).orElse(null);
                 if (exercised && wanted != null && !clientSnapChecked && observation != null
                         && observation.targetPose().worldOrigin().distanceTo(wanted.worldOrigin()) < 1) {
                     try {
@@ -266,7 +276,7 @@ public final class StructureTeleportSmoke {
                 }
             }
         }
-        if (!ready) org.lwjgl.glfw.GLFW.glfwIconifyWindow(client.getWindow().handle());
+        if (!ready) GLFW.glfwIconifyWindow(client.getWindow().handle());
         ready = true;
     }
     private static void check(boolean condition, String detail) { if (!condition) throw new IllegalStateException(detail); }

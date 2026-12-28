@@ -5,27 +5,33 @@ import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.monster.zombie.Zombie;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.fml.event.lifecycle.FMLCommonSetupEvent;
+import org.academy.AcademyCraft;
 import org.academy.api.common.geometry.EntityMaterialProfiles;
 import org.academy.api.common.geometry.MaterialGrid;
 import org.academy.internal.common.attachment.AttachmentTypes;
+import org.academy.internal.common.world.entity.EntityTypes;
 import org.joml.Quaternionf;
 
 import java.util.Comparator;
 import java.util.List;
 import java.util.Optional;
 
-@net.neoforged.fml.common.EventBusSubscriber(modid = org.academy.AcademyCraft.MOD_ID)
+@EventBusSubscriber(modid = AcademyCraft.MOD_ID)
 public final class LivingErosion {
     private LivingErosion() {}
 
-    @net.neoforged.bus.api.SubscribeEvent
-    public static void setup(net.neoforged.fml.event.lifecycle.FMLCommonSetupEvent event) {
+    @SubscribeEvent
+    public static void setup(FMLCommonSetupEvent event) {
         event.enqueueWork(() -> EntityMaterialProfiles.register(
-                org.academy.internal.common.world.entity.EntityTypes.MISAKA_SISTER.get(), EntityMaterialProfiles.HUMANOID));
+                EntityTypes.MISAKA_SISTER.get(), EntityMaterialProfiles.HUMANOID));
     }
 
     public record Frame(Vec3 size, float yaw) {
@@ -44,7 +50,7 @@ public final class LivingErosion {
 
     public static void hit(ServerLevel level, LivingEntity entity, Vec3 start, Vec3 end, float radius) {
         if (entity instanceof Player || entity.isRemoved() || entity.getBbWidth() <= 0 || entity.getBbHeight() <= 0) return;
-        if (entity instanceof net.minecraft.world.entity.monster.zombie.Zombie zombie && ZombieErosion.supported(zombie)) {
+        if (entity instanceof Zombie zombie && ZombieErosion.supported(zombie)) {
             ZombieErosion.hit(level, zombie, start, end, radius);
             return;
         }
@@ -107,7 +113,7 @@ public final class LivingErosion {
     }
 
     public static boolean contacts(LivingEntity entity, Vec3 start, Vec3 end, float radius) {
-        if (entity instanceof net.minecraft.world.entity.monster.zombie.Zombie zombie && ZombieErosion.supported(zombie)
+        if (entity instanceof Zombie zombie && ZombieErosion.supported(zombie)
                 && zombie.hasData(AttachmentTypes.ZOMBIE_EROSION)) {
             if (ZombieErosion.touchesBeam(zombie, start, end, radius)) return true;
             if (entity.level() instanceof ServerLevel level) ZombieErosion.hit(level, zombie, start, end, radius);

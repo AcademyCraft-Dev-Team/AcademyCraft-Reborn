@@ -21,6 +21,7 @@ import org.academy.api.common.structure.upgrade.StructureDamage;
 import org.academy.api.common.structure.upgrade.StructureDamages;
 import org.academy.api.common.structure.upgrade.StructureOperation;
 import org.academy.api.common.structure.upgrade.StructurePathDamage;
+import org.academy.api.common.vfx.PlasmaChargeVisuals;
 import org.academy.api.common.vfx.SkillVfxState;
 import org.academy.api.server.vfx.SkillVfxService;
 import org.academy.internal.common.ability.Skills;
@@ -33,6 +34,7 @@ import org.academy.internal.common.world.level.block.DarkmatterConfigurableBlock
 import org.academy.internal.server.time.TemporalEntityTracking;
 import org.jspecify.annotations.Nullable;
 
+import java.util.Objects;
 import java.util.UUID;
 import java.util.function.Predicate;
 
@@ -155,7 +157,7 @@ public class Plasma extends RenderOnlyEntity {
                        boolean destroyBlocks, int proficiencyMilestone) {
         launch(ownerUUID, targetPosition, travelSpeed, damage, damageRadius, explosionPower,
                 destroyBlocks, proficiencyMilestone,
-                org.academy.api.common.vfx.PlasmaChargeVisuals.formation(getGatherProgress()));
+                PlasmaChargeVisuals.formation(getGatherProgress()));
     }
 
     public void launch(UUID ownerUUID, Vec3 targetPosition, double travelSpeed,
@@ -179,7 +181,7 @@ public class Plasma extends RenderOnlyEntity {
 
     public void launchForActor(LivingEntity owner, Vec3 target, double speed, float damage,
                                float radius, int milestone, Predicate<LivingEntity> permitted, float volume) {
-        actorTargets = java.util.Objects.requireNonNull(permitted);
+        actorTargets = Objects.requireNonNull(permitted);
         impactVolume = Math.clamp(volume, 0f, 1f);
         launch(owner.getUUID(), target, speed, damage, radius, 0, false, milestone);
     }

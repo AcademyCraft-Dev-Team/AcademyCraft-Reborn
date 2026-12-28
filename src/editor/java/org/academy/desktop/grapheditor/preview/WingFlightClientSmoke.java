@@ -1,13 +1,20 @@
 package org.academy.desktop.grapheditor.preview;
 
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.Screenshot;
+import net.minecraft.client.gui.components.Button;
+import net.minecraft.client.gui.screens.TitleScreen;
 import net.minecraft.client.input.KeyEvent;
+import net.minecraft.client.input.MouseButtonEvent;
+import net.minecraft.client.input.MouseButtonInfo;
+import net.minecraft.client.tutorial.TutorialSteps;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
+import net.neoforged.neoforge.client.gui.LoadingErrorScreen;
 import org.academy.api.client.config.SkillSettingsRegistry;
 import org.academy.api.client.input.InputSystem;
 import org.academy.api.common.ability.Skill;
@@ -22,6 +29,9 @@ import org.academy.internal.common.ability.accelerator.skills.lv5.wing.PlatinumW
 import org.academy.internal.common.attachment.AttachmentTypes;
 import org.misaka.MisakaNetworkClient;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
+
+import java.nio.file.Files;
+import java.nio.file.Path;
 
 import static org.lwjgl.glfw.GLFW.*;
 
@@ -48,22 +58,22 @@ public final class WingFlightClientSmoke {
     }
 
     @SubscribeEvent
-    public static void tick(ClientTickEvent.Post event) {
+    public static void tick(ClientTickEvent.Post ignored) {
         if (!Boolean.getBoolean("academy.wingFlightSmoke")) return;
         var mc = Minecraft.getInstance();
         if (++totalTicks > 2400) throw new IllegalStateException("Wing flight smoke timed out, stage=" + stage);
         if (mc.level == null) {
-            if (mc.gui.screen() instanceof net.neoforged.neoforge.client.gui.LoadingErrorScreen warning) {
+            if (mc.gui.screen() instanceof LoadingErrorScreen warning) {
                 for (var widget : warning.children()) {
-                    if (widget instanceof net.minecraft.client.gui.components.Button button
+                    if (widget instanceof Button button
                             && button.getMessage().getString().equals("Proceed to main menu")) {
-                        button.onPress(new net.minecraft.client.input.MouseButtonEvent(0, 0,
-                                new net.minecraft.client.input.MouseButtonInfo(0, 0)));
+                        button.onPress(new MouseButtonEvent(0, 0,
+                                new MouseButtonInfo(0, 0)));
                         break;
                     }
                 }
             }
-            if (!opened && mc.gui.screen() instanceof net.minecraft.client.gui.screens.TitleScreen) {
+            if (!opened && mc.gui.screen() instanceof TitleScreen) {
                 opened = true;
                 mc.createWorldOpenFlows().openWorld("black_wing", mc::stop);
             }
@@ -72,7 +82,7 @@ public final class WingFlightClientSmoke {
         var server = mc.getSingleplayerServer();
         if (mc.player == null || server == null) return;
         mc.options.pauseOnLostFocus = false;
-        mc.getTutorial().setStep(net.minecraft.client.tutorial.TutorialSteps.NONE);
+        mc.getTutorial().setStep(TutorialSteps.NONE);
         if (mc.gui.screen() != null) mc.gui.setScreen(null);
         if (!requested) {
             requested = true;
@@ -150,10 +160,10 @@ public final class WingFlightClientSmoke {
                 throw new IllegalStateException("Wing fell or drifted while server stalled: " + mc.player.getDeltaMovement());
             if (mc.player.getData(AttachmentTypes.WING_FLIGHT_POSE.get()) != WingFlightPose.Pose.IDLE)
                 throw new IllegalStateException("Flight pose did not finish during stall");
-            var imagePath = java.nio.file.Path.of("screenshots", "wing_flight_" + index + ".png");
-            net.minecraft.client.Screenshot.takeScreenshot(mc.gameRenderer.mainRenderTarget(), image -> {
+            var imagePath = Path.of("screenshots", "wing_flight_" + index + ".png");
+            Screenshot.takeScreenshot(mc.gameRenderer.mainRenderTarget(), image -> {
                 try (image) {
-                    java.nio.file.Files.createDirectories(imagePath.getParent());
+                    Files.createDirectories(imagePath.getParent());
                     image.writeToFile(imagePath);
                 } catch (Exception failure) { throw new IllegalStateException(failure); }
             });

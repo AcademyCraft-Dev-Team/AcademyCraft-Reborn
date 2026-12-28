@@ -7,7 +7,7 @@ import org.academy.api.client.gui.text.atlas.AtlasSpec
 import java.nio.ByteBuffer
 import java.util.concurrent.locks.ReentrantLock
 
-class BitmapAtlas private constructor(private val pageSize: Int) {
+class BitmapAtlas private constructor() {
     data class Reservation(val page: AtlasPage, val rect: AtlasRect)
 
     private val pages = ArrayList<AtlasPage>()
@@ -21,7 +21,7 @@ class BitmapAtlas private constructor(private val pageSize: Int) {
                 if (rect != null) return Reservation(candidate, rect)
             }
 
-            val newPage = AtlasPage(pageSize, GpuFormat.R8_UNORM, "bitmap_atlas_page_" + pages.size)
+            val newPage = AtlasPage(AtlasSpec.BITMAP_ATLAS_SIZE, GpuFormat.R8_UNORM, "bitmap_atlas_page_" + pages.size)
             val newRect = newPage.reserve(width, height)
             if (newRect == null) {
                 newPage.close()
@@ -67,6 +67,6 @@ class BitmapAtlas private constructor(private val pageSize: Int) {
     }
 
     companion object {
-        fun create(): BitmapAtlas = BitmapAtlas(AtlasSpec.BITMAP_ATLAS_SIZE)
+        fun create(): BitmapAtlas = BitmapAtlas()
     }
 }

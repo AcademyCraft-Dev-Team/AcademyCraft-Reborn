@@ -11,6 +11,7 @@ import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.animal.cow.Cow;
 import net.minecraft.world.entity.animal.cow.CowVariant;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.MapItem;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
@@ -35,8 +36,11 @@ import org.joml.Quaternionf;
 import org.joml.Vector3f;
 import org.jspecify.annotations.Nullable;
 
+import java.util.Arrays;
+import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.Map;
+import java.util.Objects;
 
 /** One bounded graph per actor/target and kind, with explicit stop, leases and world identity checks. */
 @EventBusSubscriber(modid = AcademyCraft.MOD_ID, value = Dist.CLIENT)
@@ -73,7 +77,7 @@ public final class DarkmatterVfxClient {
         if (current == null) {
             if (EFFECTS.size() >= MAX_STATES) {
                 var victim = EFFECTS.entrySet().stream().filter(e -> e.getValue().effect == null)
-                        .min(java.util.Comparator.comparingInt(e -> e.getValue().priority())).orElse(null);
+                        .min(Comparator.comparingInt(e -> e.getValue().priority())).orElse(null);
                 if (victim == null) return;
                 remove(victim.getKey());
             }
@@ -95,7 +99,7 @@ public final class DarkmatterVfxClient {
         return active;
     }
 
-    @SubscribeEvent public static void tick(ClientTickEvent.Post event) {
+    @SubscribeEvent public static void tick(ClientTickEvent.Post ignored) {
         InterferenceFieldClient.tick();
         resetWorld();
         if (world != null) {
@@ -177,7 +181,7 @@ public final class DarkmatterVfxClient {
         Vec3 origin;
         boolean firstPerson, posedAvailable;
         Matrix4f @Nullable [] bones;
-        Matrix4f modelRoot;
+        final Matrix4f modelRoot;
         float progress;
         float visualAge;
 
@@ -189,7 +193,7 @@ public final class DarkmatterVfxClient {
             suspendedTick = level.getGameTime();
             modelRoot = new Matrix4f();
             for (int i = 0; i < posed.length; i++) { posed[i] = new Matrix4f(); bodyMin[i] = new Vector3f(); bodyMax[i] = new Vector3f(); }
-            java.util.Arrays.fill(partTicks, Long.MIN_VALUE / 2);
+            Arrays.fill(partTicks, Long.MIN_VALUE / 2);
         }
 
         void activate() {
@@ -230,7 +234,7 @@ public final class DarkmatterVfxClient {
                     || state.alpha != packet.alpha || state.beta != packet.beta || state.gamma != packet.gamma
                     || state.variant != packet.variant || state.seed != packet.seed || state.finished != packet.finished;
             // Each successful hit owns a fresh contact; its bone-local anchor stays fixed between packets.
-            if (packet.kind == Kind.DISASSEMBLE || !java.util.Objects.equals(state.surfaceContact, packet.surfaceContact)) contactBound = false;
+            if (packet.kind == Kind.DISASSEMBLE || !Objects.equals(state.surfaceContact, packet.surfaceContact)) contactBound = false;
             state = packet;
             density = packet.alpha + packet.beta > 0 ? packet.alpha / (packet.alpha + packet.beta) : .5f;
             updated = level.getGameTime();
@@ -457,7 +461,7 @@ public final class DarkmatterVfxClient {
                 if (subject == null || (part != 2 && part != 3)) return false;
                 boolean mainPatch = (part == 2) == (subject.getMainArm() == HumanoidArm.RIGHT);
                 if (!mainPatch && subject.getOffhandItem().isEmpty()
-                        && !(subject.getMainHandItem().getItem() instanceof net.minecraft.world.item.MapItem)) return false;
+                        && !(subject.getMainHandItem().getItem() instanceof MapItem)) return false;
                 SurfaceSampler.box(5, .18f + u * .64f, .18f + v * .64f,
                         handMin, handMax, handTransforms[part == 2 ? 0 : 1], p, n);
                 return true;

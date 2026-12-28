@@ -12,6 +12,7 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.entity.projectile.Projectile;
+import net.minecraft.world.level.Level;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
@@ -53,7 +54,7 @@ public final class PvpSetting {
     private PvpSetting() {
     }
 
-    public static boolean isPvpEnabled(Player player) {
+    public static boolean isPvpEnabled(@Nullable Player player) {
         return player == null || player.getData(AttachmentTypes.PVP_ENABLED.get());
     }
 
@@ -85,18 +86,18 @@ public final class PvpSetting {
         clientPvpStateKnown = false;
     }
 
-    public static int remainingSwitchCooldownTicks(ServerPlayer player) {
+    public static int remainingSwitchCooldownTicks(@Nullable ServerPlayer player) {
         if (player == null || player.level().getServer() == null) return 0;
         return PvpCooldownData.get(player.level().getServer()).remainingTicks(player.getUUID());
     }
 
-    public static void startSwitchCooldown(ServerPlayer player) {
+    public static void startSwitchCooldown(@Nullable ServerPlayer player) {
         if (player == null || player.level().getServer() == null) return;
         PvpCooldownData.get(player.level().getServer()).startOrRefresh(
                 player.getUUID(), SWITCH_COOLDOWN_TICKS);
     }
 
-    public static void recordSkillDamage(@Nullable ServerPlayer attacker, LivingEntity target, float inflictedDamage) {
+    public static void recordSkillDamage(@Nullable ServerPlayer attacker, @Nullable LivingEntity target, float inflictedDamage) {
         if (attacker == null || target == null || !shouldStartCooldown(
                 target instanceof Player, target == attacker, inflictedDamage)) return;
         startSwitchCooldown(attacker);
@@ -107,7 +108,7 @@ public final class PvpSetting {
                 && inflictedDamage > 0.0f && Float.isFinite(inflictedDamage);
     }
 
-    public static ChangeResult trySetPvpEnabled(ServerPlayer player, boolean enabled) {
+    public static ChangeResult trySetPvpEnabled(@Nullable ServerPlayer player, boolean enabled) {
         if (player == null) return ChangeResult.UNCHANGED;
         var current = isPvpEnabled(player);
         var remainingTicks = remainingSwitchCooldownTicks(player);
@@ -129,7 +130,7 @@ public final class PvpSetting {
         return remainingTicks > 0 ? ChangeResult.COOLDOWN : ChangeResult.APPLIED;
     }
 
-    public static ProtectionReason protectionReason(@Nullable Player attacker, LivingEntity target) {
+    public static ProtectionReason protectionReason(@Nullable Player attacker, @Nullable LivingEntity target) {
         if (attacker == null || target == null) return ProtectionReason.NONE;
         var playerTarget = target instanceof Player;
         var samePlayer = target == attacker;
@@ -148,7 +149,7 @@ public final class PvpSetting {
     }
 
     /** Server-wide master gate; when false no player-vs-player skill effect is admitted. */
-    public static boolean isServerPvpAllowed(net.minecraft.world.level.Level level) {
+    public static boolean isServerPvpAllowed(Level level) {
         try {
             var server = level.getServer();
             if (server == null || !server.hasAcademyCraftServer()) return true;
@@ -185,7 +186,7 @@ public final class PvpSetting {
         return target instanceof LivingEntity living && shouldPrevent(attacker, living);
     }
 
-    public static @Nullable ServerPlayer resolveAttacker(DamageSource source) {
+    public static @Nullable ServerPlayer resolveAttacker(@Nullable DamageSource source) {
         if (source == null) return null;
         if (source.getEntity() instanceof ServerPlayer player) return player;
         var direct = source.getDirectEntity();
@@ -262,7 +263,7 @@ public final class PvpSetting {
         }
 
         @SubscribeEvent
-        public static void onLogout(ClientPlayerNetworkEvent.LoggingOut event) {
+        public static void onLogout(ClientPlayerNetworkEvent.LoggingOut ignored) {
             resetClientState();
         }
     }

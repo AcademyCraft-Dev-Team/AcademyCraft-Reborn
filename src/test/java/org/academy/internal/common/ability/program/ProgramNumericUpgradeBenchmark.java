@@ -16,6 +16,7 @@ import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.Test;
 
 import java.lang.management.ManagementFactory;
+import java.lang.management.ThreadMXBean;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.security.MessageDigest;
@@ -148,7 +149,7 @@ class ProgramNumericUpgradeBenchmark {
     private static ProgramGraph.Edge edge(int from, String output, int to, String input) {
         return new ProgramGraph.Edge(new ProgramGraph.Endpoint(from, output), new ProgramGraph.Endpoint(to, input));
     }
-    private static long allocated(java.lang.management.ThreadMXBean bean) {
+    private static long allocated(ThreadMXBean bean) {
         try { return bean instanceof com.sun.management.ThreadMXBean allocation && allocation.isThreadAllocatedMemorySupported()
                 && allocation.isThreadAllocatedMemoryEnabled() ? allocation.getThreadAllocatedBytes(Thread.currentThread().threadId()) : -1; }
         catch (UnsupportedOperationException | SecurityException unavailable) { return -1; }

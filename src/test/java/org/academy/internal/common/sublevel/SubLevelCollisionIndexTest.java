@@ -1,11 +1,13 @@
 package org.academy.internal.common.sublevel;
 
+import net.minecraft.core.Direction;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import org.academy.api.common.structure.StructurePose;
 import org.joml.Quaterniond;
 import org.junit.jupiter.api.Test;
 
+import java.util.ArrayList;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -25,7 +27,7 @@ class SubLevelCollisionIndexTest {
         var entity = new AABB(11.2, 64.05, 10.2, 11.8, 65.8, 10.8);
         for (var local : entry.localBoxes()) {
             var box = SubLevelOrientedCollision.Box.of(local, entry.pose());
-            assertFalse(SubLevelOrientedCollision.clip(box, entity, net.minecraft.core.Direction.Axis.Y, -0.5)
+            assertFalse(SubLevelOrientedCollision.clip(box, entity, Direction.Axis.Y, -0.5)
                     .blocked(), "an exact oracle must not fill the gap between two cells");
         }
         assertEquals(1, index.query(new AABB(10.2, 64, 10.2, 10.8, 66, 10.8)).size());
@@ -37,7 +39,7 @@ class SubLevelCollisionIndexTest {
 
     @Test
     void largeLocalSetsUseTheBoundedCellGridAndReuseTheEntryAcrossPoseChanges() {
-        var boxes = new java.util.ArrayList<AABB>();
+        var boxes = new ArrayList<AABB>();
         for (int index = 0; index < 256; index++) boxes.add(new AABB(index, 0, 0, index + 1, 1, 1));
         var immutable = List.copyOf(boxes);
         var index = new SubLevelCollisionIndex();
@@ -52,7 +54,7 @@ class SubLevelCollisionIndexTest {
 
     @Test
     void gridRetainsMergedFloorsThatExceedItsPerBoxCellBudget() {
-        var boxes = new java.util.ArrayList<AABB>();
+        var boxes = new ArrayList<AABB>();
         var floor = new AABB(0, 0, 0, 128, 1, 1);
         boxes.add(floor);
         for (int index = 0; index < 128; index++) boxes.add(new AABB(1000 + index, 0, 0, 1001 + index, 1, 1));

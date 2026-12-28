@@ -1,5 +1,7 @@
 package org.academy.internal.common.music.provider;
 
+import java.util.function.Supplier;
+
 /**
  * 提供者服务所需的登录上下文：COOKIE 模式直接携带 Cookie 串（网易），
  * QQ 模式携带 uin/musickey 及 key 过期时间点（epoch 秒，0 表示未知），凭证为空表示匿名访问喵。
@@ -31,7 +33,7 @@ public record ProviderCredential(
         return new ProviderCredential("", musicId, musicKey, keyExpiresAtEpochSeconds);
     }
 
-    public static ProviderCredential fromCookieSupplier(java.util.function.Supplier<String> supplier) {
+    public static ProviderCredential fromCookieSupplier(Supplier<String> supplier) {
         return ofCookie(supplier.get());
     }
 

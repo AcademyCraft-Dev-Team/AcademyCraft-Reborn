@@ -29,6 +29,7 @@ import org.academy.internal.common.ability.Skills;
 import org.academy.internal.common.ability.aeromanip.config.AeromanipConfig;
 import org.academy.internal.common.ability.darkmatter.skills.lv5.DarkmatterSixWings;
 import org.academy.internal.common.network.PacketTypes;
+import org.academy.internal.common.sounds.SkillSounds;
 import org.academy.internal.server.ability.AeromanipResourceManager;
 import org.academy.internal.server.ability.SkillFlightController;
 import org.jspecify.annotations.NonNull;
@@ -148,7 +149,9 @@ public final class Flight extends Skill {
         @SubscribePacket
         public static void handle(TogglePacket packet) {
             var player = packet.getPacketListener().getPlayer();
+            var wasEnabled = Skills.FLIGHT.get().isEnabled(player);
             Skills.FLIGHT.get().toggle(player);
+            if (!wasEnabled && Skills.FLIGHT.get().isEnabled(player)) SkillSounds.FLIGHT_LAUNCH.play(player);
             refreshFlightPermission(player);
         }
 
@@ -178,6 +181,10 @@ public final class Flight extends Skill {
 
         private static void closeUsageLease(ServerPlayer player) {
             var lease = USAGE_LEASES.remove(player);
+            if (lease != null) {
+                SkillSounds.FLIGHT_FLY.stop(player);
+                SkillSounds.FLIGHT_STOP.play(player);
+            }
             if (lease != null) lease.close();
         }
     }
@@ -213,6 +220,7 @@ public final class Flight extends Skill {
                                 player, _ -> 0.0f, _ -> airCost, (_, _) -> { }, true);
                     }
                     skill.reportActivity(player, true);
+                    SkillSounds.FLIGHT_FLY.loop(player);
                 } else {
                     Server.closeUsageLease(player);
                 }

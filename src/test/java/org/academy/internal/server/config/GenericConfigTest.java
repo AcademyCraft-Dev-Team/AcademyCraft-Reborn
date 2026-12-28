@@ -1,6 +1,7 @@
 package org.academy.internal.server.config;
 
 import com.google.gson.GsonBuilder;
+import com.google.gson.JsonParser;
 import org.junit.jupiter.api.Test;
 
 import java.util.List;
@@ -39,7 +40,7 @@ class GenericConfigTest {
                 }
                 """;
         var adapter = GenericConfig.Action.INSTANCE.getAdapter(new GsonBuilder().create());
-        var config = adapter.fromJsonTree(com.google.gson.JsonParser.parseString(json));
+        var config = adapter.fromJsonTree(JsonParser.parseString(json));
 
         assertFalse(config.general.blockDestruction);
         assertFalse(config.general.pvp);
@@ -58,7 +59,7 @@ class GenericConfigTest {
                 }
                 """;
         var adapter = GenericConfig.Action.INSTANCE.getAdapter(new GsonBuilder().create());
-        var config = adapter.fromJsonTree(com.google.gson.JsonParser.parseString(json));
+        var config = adapter.fromJsonTree(JsonParser.parseString(json));
 
         // Legacy migration only fills a typed key the file does not define.
         assertTrue(config.general.blockDestruction);

@@ -23,7 +23,7 @@ public final class PreparedStructureImpactSweep {
                 + previous.rotationY() * current.rotationY() + previous.rotationZ() * current.rotationZ()
                 + previous.rotationW() * current.rotationW());
         distance += 2 * Math.acos(Math.min(1, dot)) * radius;
-        int samples = previous.equals(current) ? 0 : Math.max(4, Math.min(128, (int) Math.ceil(distance / 0.1)));
+        int samples = previous.equals(current) ? 0 : Math.clamp((int) Math.ceil(distance / 0.1), 4, 128);
         var poses = new ArrayList<StructurePose>(samples + 1);
         for (int sample = 0; sample <= samples; sample++) {
             poses.add(samples == 0 ? previous : previous.lerp(current, (double) sample / samples));

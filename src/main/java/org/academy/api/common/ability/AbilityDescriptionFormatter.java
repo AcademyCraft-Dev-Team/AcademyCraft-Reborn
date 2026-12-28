@@ -7,7 +7,7 @@ import org.academy.api.server.ability.program.PrecisionOperationAreas;
 import org.academy.internal.common.ability.proficiency.ProficiencyPolicy;
 import org.academy.internal.common.ability.program.registry.AbilityProgramSpatialRanges;
 import org.academy.internal.server.config.AbilityConfig;
-import org.jetbrains.annotations.Nullable;
+import org.jspecify.annotations.Nullable;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
@@ -74,14 +74,14 @@ public final class AbilityDescriptionFormatter {
             skillLookup = skillLookup == null ? SkillLookup.DEFAULT : skillLookup;
         }
 
-        public float floatParam(String key, float fallback) {
+        public float floatParam(@Nullable String key, float fallback) {
             if (key == null) return fallback;
             var value = floatParams.get(key);
             return value != null && Float.isFinite(value) ? value : fallback;
         }
     }
 
-    public static String format(@Nullable String template, Context context) {
+    public static String format(@Nullable String template, @Nullable Context context) {
         if (template == null || template.isEmpty() || template.indexOf('{') < 0) {
             return template == null ? "" : template;
         }
@@ -309,12 +309,12 @@ public final class AbilityDescriptionFormatter {
         return formatNumber(Math.min(PrecisionOperationAreas.MAX_RADIUS, base * mult));
     }
 
-    private static @Nullable Identifier parseCategory(String arg) {
+    private static @Nullable Identifier parseCategory(@Nullable String arg) {
         if (arg == null || arg.isBlank()) return null;
         return arg.indexOf(':') >= 0 ? Identifier.tryParse(arg) : AcademyCraft.academy(arg);
     }
 
-    private static @Nullable Double parseFiniteDouble(String raw) {
+    private static @Nullable Double parseFiniteDouble(@Nullable String raw) {
         if (raw == null || raw.isBlank()) return null;
         try {
             double v = Double.parseDouble(raw);

@@ -51,7 +51,7 @@ public final class DarkmatterSlashVfx {
         LEGACY.put(slash, spawn(new SkillVfxState.Slash(slash.position(), slash.getXRot(), slash.getYRot(),
                 slash.getScale(), slash.getSwingDirection(), slash.getDuration())));
     }
-    @SubscribeEvent public static void tick(ClientTickEvent.Post event) {
+    @SubscribeEvent public static void tick(ClientTickEvent.Post ignored) {
         LEGACY.entrySet().removeIf(entry -> {
             if (!entry.getKey().isRemoved() && entry.getKey().level() == Minecraft.getInstance().level && !entry.getValue().isStopped()) return false;
             entry.getValue().stop();

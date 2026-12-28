@@ -5,6 +5,7 @@ import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardOpenOption;
+import java.util.Locale;
 
 final class NativePhysicsSmokeSupport {
     private NativePhysicsSmokeSupport() {}
@@ -36,7 +37,7 @@ final class NativePhysicsSmokeSupport {
                 throw new UncheckedIOException("Cannot load the configured native physics artifact", failure);
             }
             write(result, "PASSED\nrole=" + role + "\nprocess=" + ProcessHandle.current().pid() + "\n" + details);
-            System.out.println("NATIVE_PHYSICS_" + role.toUpperCase(java.util.Locale.ROOT)
+            System.out.println("NATIVE_PHYSICS_" + role.toUpperCase(Locale.ROOT)
                     + "_PASSED " + details.replace('\n', ' '));
         } catch (RuntimeException | Error failure) {
             try {
@@ -44,7 +45,7 @@ final class NativePhysicsSmokeSupport {
             } catch (RuntimeException writingFailure) {
                 failure.addSuppressed(writingFailure);
             }
-            System.err.println("NATIVE_PHYSICS_" + role.toUpperCase(java.util.Locale.ROOT) + "_FAILED " + failure);
+            System.err.println("NATIVE_PHYSICS_" + role.toUpperCase(Locale.ROOT) + "_FAILED " + failure);
             throw failure;
         }
     }

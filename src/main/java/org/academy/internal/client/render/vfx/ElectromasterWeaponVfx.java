@@ -4,7 +4,6 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.util.Mth;
 import net.minecraft.util.context.ContextKey;
-import net.minecraft.world.entity.player.Player;
 import org.academy.api.client.render.vfx.Vfx;
 import org.academy.api.client.render.vfx.VfxFrameContext;
 import org.academy.api.client.render.vfx.VfxSink;
@@ -30,7 +29,6 @@ public final class ElectromasterWeaponVfx implements Vfx {
     public static final ContextKey<Integer> ENTITY_ID_CONTEXT =
             new ContextKey<>(academy("wing_entity_id"));
     public static final int SWEEP_DURATION_TICKS = 10;
-    private static final int IRON_SAND_PARTICLES = 24;
     private static final Vector2f UV0 = new Vector2f(0.0f, 0.0f);
     private static final Vector2f UV1 = new Vector2f(1.0f, 0.0f);
     private static final Vector2f UV2 = new Vector2f(1.0f, 1.0f);

@@ -19,19 +19,21 @@ import net.neoforged.neoforge.event.tick.ServerTickEvent;
 import org.academy.AcademyCraft;
 import org.academy.api.common.ability.Skill;
 import org.academy.api.common.ability.program.*;
+import org.academy.api.common.data.AbilityData;
 import org.academy.api.common.structure.*;
 import org.academy.api.common.structure.upgrade.*;
 import org.academy.api.server.ability.AbilitySystemServer;
 import org.academy.api.server.ability.SkillTuning;
+import org.academy.internal.client.validation.StructureGroupEditorSmoke;
 import org.academy.internal.common.ability.*;
 import org.academy.internal.common.ability.accelerator.program.ServerAcceleratorProgramRuntime;
 import org.academy.internal.common.ability.electromaster.program.ServerElectromasterProgramRuntime;
 import org.academy.internal.common.ability.aeromanip.program.ServerAeromanipProgramRuntime;
 import org.academy.internal.common.ability.program.registry.*;
 import org.academy.internal.common.structure.upgrade.control.OrientationTargets;
-import org.academy.internal.common.sublevel.SubLevelStructureRefs;
 import org.academy.internal.common.world.entity.EntityTypes;
 import org.academy.internal.common.world.entity.skill.HighSpeedJetNozzle;
+import org.lwjgl.glfw.GLFW;
 
 import java.nio.file.*;
 import java.util.*;
@@ -93,7 +95,7 @@ public final class StructureGroupSmoke {
         category = ability.getKey(); var system = AbilitySystemServer.getSystem(player);
         system.setPlayerAbilityCategory(player.getUUID(), ability); system.setPlayerLevel(player.getUUID(), 5);
         system.setPlayerBaseMaxCP(player.getUUID(), 100_000); system.setPlayerAvailableCP(player.getUUID(), 100_000);
-        system.setPlayerStatus(player.getUUID(), org.academy.api.common.data.AbilityData.Status.NORMAL);
+        system.setPlayerStatus(player.getUUID(), AbilityData.Status.NORMAL);
         system.addPlayerSkill(player, skill.getKeyString()); if (!skill.isEnabled(player)) system.toggleSkill(player.getUUID(), skill.getKeyString());
         if (categoryIndex == 2) { system.getAeromanipResourceManager().onPlayerLogin(player); system.setPlayerCurrMP(player.getUUID(), system.getAeromanipResourceManager().getCapacity(player)); }
         seed = new BlockPos((int) Math.floor(oldPosition.x) + 6, player.level().getMaxY() - 48, (int) Math.floor(oldPosition.z));
@@ -166,7 +168,7 @@ public final class StructureGroupSmoke {
         try { runtime.spinStructures(TARGETS, spinRequest()); throw new IllegalStateException("unpaid group accepted"); }
         catch (IllegalStateException expected) { check(!expected.getMessage().equals("unpaid group accepted"), expected.getMessage()); }
         check(!occupied(), "CP rejection leaked group");
-        system.setPlayerStatus(player.getUUID(), org.academy.api.common.data.AbilityData.Status.NORMAL); system.setPlayerAvailableCP(player.getUUID(), before);
+        system.setPlayerStatus(player.getUUID(), AbilityData.Status.NORMAL); system.setPlayerAvailableCP(player.getUUID(), before);
         // No physics tick occurs between these adversarial submission/cleanup checks.
         var started = runtime.spinStructures(TARGETS, spinRequest());
         check(started.result().status() == ProgramStructureOperationResult.Status.PENDING && ServerStructureGroupControl.members(player).size() == 2, "group did not acquire both members: " + started);
@@ -258,7 +260,7 @@ public final class StructureGroupSmoke {
         check(compiled.valid(), "group graph invalid: " + compiled.diagnostics());
         var layout = new HashMap<Integer, ProgramEditorLayout.NodePosition>();
         int[] order = TRANSLATION ? new int[]{0,1,2,3,4,5,7,9,6,10,8} : new int[]{0,1,2,3,4,5,6,7,11,8,9,10};
-        for (int i = 0; i < order.length; i++) layout.put(order[i], new ProgramEditorLayout.NodePosition(i / 3 * 150, i % 3 * 90));
+        for (int i = 0; i < order.length; i++) layout.put(order[i], new ProgramEditorLayout.NodePosition(Math.floorDiv(i, 3) * 150, i % 3 * 90));
         editorProgram = new AbilityProgram(1, UUID.randomUUID(), (TRANSLATION ? "群组平移控制" : "群组姿态控制"), category, graph, new ProgramEditorLayout(layout));
         var transaction = ProgramActionTransaction.sequential(); frame = new ProgramExecutionFrame(transaction, runtime, null, player.level()::getGameTime);
         key = new ServerProgramScheduler.SessionKey(player.getUUID(), category, UUID.randomUUID(), 0);
@@ -303,7 +305,7 @@ public final class StructureGroupSmoke {
                         check(motion.pose().localToWorldPoint(motion.localCenterOfMass()).z - CENTERS.get(target.reference()).z > .1, "member did not translate");
                         continue;
                     }
-                    if (context.nodeId() == 8) check(angleError(motion.pose(), ROTATION) < .025, "member rotation did not reach target");
+                    if (context.nodeId() == 8) check(rotationError(motion.pose()) < .025, "member rotation did not reach target");
                     if (context.nodeId() == 9) check(motion.pose().localToWorldDirection(new Vec3(0,1,0)).distanceTo(new Vec3(0,1,0)) < .025, "member reset failed");
                     check(motion.angularVelocity().length() < .03, "group completed without braking");
                 }
@@ -370,7 +372,9 @@ public final class StructureGroupSmoke {
 
     private static boolean occupied() { return TARGETS.stream().anyMatch(target -> StructureDirectControl.occupied(target.reference(), target.runtimeId())); }
     private static StructureDynamics.State motion(ProgramStructureReference target) { return StructureDynamics.motion(player.level(), target.reference()).orElseThrow(); }
-    private static double angleError(StructurePose a, StructurePose b) { return 2*Math.acos(Math.min(1,Math.abs(a.rotation().dot(b.rotation())))); }
+    private static double rotationError(StructurePose actual) {
+        return 2 * Math.acos(Math.min(1, Math.abs(actual.rotation().dot(ROTATION.rotation()))));
+    }
     private static Identifier action(String suffix) { return Identifier.parse("academy:program/" + category.getPath() + "/action/structure/" + suffix); }
     private static ProgramGraph.Node node(int id, Identifier type, JsonObject config) { return new ProgramGraph.Node(id,type,1,config); }
     private static ProgramGraph.Edge edge(int from,String output,int to,String input) { return new ProgramGraph.Edge(new ProgramGraph.Endpoint(from,output),new ProgramGraph.Endpoint(to,input)); }
@@ -390,11 +394,11 @@ public final class StructureGroupSmoke {
         try { if (player!=null) { if (key!=null) ServerProgramScheduler.cancel(player.level().getServer(),key); cleanup(); restore(); } } catch (Throwable cleanup) { error.addSuppressed(cleanup); }
         if (output!=null) write(false,error.toString());
     }
-    @SubscribeEvent public static void clientTick(ClientTickEvent.Post event) {
+    @SubscribeEvent public static void clientTick(ClientTickEvent.Post ignored) {
         if (!ENABLED || closing) return;
         var client=Minecraft.getInstance();
         if (finished || failed) {
-            if (!failed) try { if (!org.academy.internal.client.validation.StructureGroupEditorSmoke.tick(client,editorProgram)) return; }
+            if (!failed) try { if (!StructureGroupEditorSmoke.tick(client,editorProgram)) return; }
             catch (RuntimeException error) { failed=true; write(false,error.toString()); }
             closing=true; client.stop(); return;
         }
@@ -403,7 +407,7 @@ public final class StructureGroupSmoke {
         if (!directory.getFileName().toString().startsWith("native-sublevel-direct-smoke")) { fail(new IllegalStateException("Group fixture requires isolated run directory")); return; }
         output=directory.resolve(TRANSLATION ? "structure-group-move-result.json" : "structure-group-result.json");
         client.player.setNoGravity(true); client.player.setDeltaMovement(Vec3.ZERO); client.player.resetFallDistance();
-        if (!ready) org.lwjgl.glfw.GLFW.glfwIconifyWindow(client.getWindow().handle()); ready=true;
+        if (!ready) GLFW.glfwIconifyWindow(client.getWindow().handle()); ready=true;
     }
     private static void check(boolean condition,String detail) { if (!condition) throw new IllegalStateException(detail); }
 }

@@ -1,5 +1,11 @@
 package org.academy.internal.common.ability.program.editor;
 
+import org.academy.internal.common.ability.program.ProgramFactorAbilityNodes;
+import org.academy.internal.common.ability.program.ProgramFactorAlgebra;
+import org.academy.internal.common.ability.program.ProgramFactorNodes;
+import org.academy.internal.common.ability.program.ProgramFactorSpatialNodes;
+import org.academy.internal.common.ability.program.ProgramPackageNodes;
+import org.academy.internal.common.ability.program.ProgramSamplingNodes;
 import org.academy.internal.common.ability.program.ProgramTriggers;
 import org.academy.internal.common.ability.program.ProgramFactorCatalog;
 import org.academy.internal.common.ability.program.registry.CommonProgramNodeCatalog;
@@ -12,7 +18,6 @@ import org.academy.internal.common.ability.electromaster.program.ElectromasterPr
 
 
 import com.google.gson.JsonElement;
-import com.google.gson.JsonObject;
 import com.mojang.serialization.JsonOps;
 import net.minecraft.resources.Identifier;
 import org.academy.api.common.ability.program.ProgramNodeExtension;
@@ -21,6 +26,7 @@ import org.academy.api.common.ability.program.ProgramNodeSchema;
 import org.academy.api.common.ability.program.ProgramNodeType;
 import org.academy.internal.common.ability.program.ProgramGroupAction;
 import org.academy.api.common.ability.program.ProgramValueTypes;
+import org.academy.api.server.ability.program.ProgramSkillCasting;
 import org.jspecify.annotations.Nullable;
 
 import java.util.*;
@@ -147,19 +153,19 @@ public final class ProgramEditorNodeCatalog implements ProgramNodeLookup {
     }
 
     private static JsonElement commonDefault(Identifier id) {
-        if (org.academy.internal.common.ability.program.ProgramPackageNodes.isCall(id)
-                || org.academy.internal.common.ability.program.ProgramPackageNodes.isBoundary(id)) {
-            return org.academy.internal.common.ability.program.ProgramPackageNodes.defaultConfig(id);
+        if (ProgramPackageNodes.isCall(id)
+                || ProgramPackageNodes.isBoundary(id)) {
+            return ProgramPackageNodes.defaultConfig(id);
         }
-        var configuration = org.academy.internal.common.ability.program.ProgramFactorAbilityNodes.defaultConfiguration(id);
+        var configuration = ProgramFactorAbilityNodes.defaultConfiguration(id);
         if (configuration.isEmpty()) {
-            configuration = org.academy.internal.common.ability.program.ProgramFactorNodes.defaultConfiguration(id);
-        }
-        if (configuration.isEmpty()) {
-            configuration = org.academy.internal.common.ability.program.ProgramFactorSpatialNodes.defaultConfiguration(id);
+            configuration = ProgramFactorNodes.defaultConfiguration(id);
         }
         if (configuration.isEmpty()) {
-            configuration = org.academy.internal.common.ability.program.ProgramFactorAlgebra.defaultConfiguration(id);
+            configuration = ProgramFactorSpatialNodes.defaultConfiguration(id);
+        }
+        if (configuration.isEmpty()) {
+            configuration = ProgramFactorAlgebra.defaultConfiguration(id);
         }
         if (id.equals(CommonProgramNodeIds.SCALAR_CONSTANT)) {
             configuration.addProperty("type", "integer");
@@ -201,7 +207,7 @@ public final class ProgramEditorNodeCatalog implements ProgramNodeLookup {
         } else if (id.equals(CommonProgramNodeIds.TAG_CONSTANT)) {
             configuration.addProperty("value", "minecraft:mineable/pickaxe");
         } else if (id.equals(CommonProgramNodeIds.SAMPLE_VALUE)) {
-            return org.academy.internal.common.ability.program.ProgramSamplingNodes.defaults();
+            return ProgramSamplingNodes.defaults();
         } else if (id.equals(CommonProgramNodeIds.VARIABLE_GET)
                 || id.equals(CommonProgramNodeIds.VARIABLE_SET)) {
             configuration.addProperty("name", "value");
@@ -305,8 +311,8 @@ public final class ProgramEditorNodeCatalog implements ProgramNodeLookup {
 
     private static boolean commonVisible(Identifier id) {
         if (retiredAction(id)) return false;
-        if (org.academy.internal.common.ability.program.ProgramPackageNodes.isBoundary(id)
-                || org.academy.internal.common.ability.program.ProgramPackageNodes.isCall(id)) return false;
+        if (ProgramPackageNodes.isBoundary(id)
+                || ProgramPackageNodes.isCall(id)) return false;
         return !List.of(
                 CommonProgramNodeIds.INTEGER_CONSTANT,
                 CommonProgramNodeIds.BIG_INTEGER_CONSTANT,
@@ -454,6 +460,9 @@ public final class ProgramEditorNodeCatalog implements ProgramNodeLookup {
         public @Nullable String descriptionTranslationKey() { return descriptionTranslationKey; }
     }
 
+    private record CastSelection(Identifier category) {
+    }
+
     public record Entry(
             Identifier id,
             ProgramNodeType<?> type,
@@ -478,7 +487,17 @@ public final class ProgramEditorNodeCatalog implements ProgramNodeLookup {
 
         @Override
         public JsonElement defaultConfiguration() {
-            return defaultConfiguration.deepCopy();
+            var result = defaultConfiguration.deepCopy();
+            if (metadata instanceof CastSelection && result.isJsonObject()) {
+                var skills = castSkills();
+                if (!skills.isEmpty()) result.getAsJsonObject().addProperty("skill", skills.getFirst().toString());
+            }
+            return result;
+        }
+
+        public List<Identifier> castSkills() {
+            return metadata instanceof CastSelection selection
+                    ? ProgramSkillCasting.skillsForCategory(selection.category()) : ProgramSkillCasting.skills();
         }
 
         /**
@@ -488,8 +507,8 @@ public final class ProgramEditorNodeCatalog implements ProgramNodeLookup {
          * presentation rather than asserting that every extension is deprecated.
          */
         public PresentationStatus presentationStatus() {
-            if (org.academy.internal.common.ability.program.ProgramPackageNodes.isCall(id)
-                    || org.academy.internal.common.ability.program.ProgramPackageNodes.isBoundary(id)) {
+            if (ProgramPackageNodes.isCall(id)
+                    || ProgramPackageNodes.isBoundary(id)) {
                 return PresentationStatus.INTERNAL;
             }
             if (id.equals(AcceleratorProgramNodeIds.STRUCTURE_STATICIZE)
@@ -614,6 +633,9 @@ public final class ProgramEditorNodeCatalog implements ProgramNodeLookup {
                 boolean visible,
                 @Nullable Object metadata
         ) {
+            if (metadata == null && id.getPath().equals("program/core/action/cast_skill")) {
+                metadata = new CastSelection(category);
+            }
             put(
                     entries,
                     Objects.requireNonNull(id, "id"),

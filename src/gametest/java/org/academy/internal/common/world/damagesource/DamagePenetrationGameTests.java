@@ -4,6 +4,7 @@ import com.mojang.authlib.GameProfile;
 import com.mojang.serialization.MapCodec;
 import io.netty.channel.embedded.EmbeddedChannel;
 import net.minecraft.core.Holder;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.gametest.framework.GameTestInstance;
@@ -17,12 +18,15 @@ import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.tags.TagKey;
+import net.minecraft.tags.TagLoader;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.animal.cow.Cow;
 import net.minecraft.server.network.CommonListenerCookie;
 import net.minecraft.world.damagesource.DamageType;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
+import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.LivingEntity;
@@ -32,23 +36,32 @@ import net.minecraft.world.item.Items;
 import net.minecraft.world.item.enchantment.Enchantments;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Rotation;
+import net.minecraft.world.phys.Vec3;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.RegisterGameTestsEvent;
 import net.neoforged.neoforge.registries.RegisterEvent;
 import org.academy.AcademyCraft;
-import org.academy.api.server.vanilla.MinecraftServerContext;
+import org.academy.api.common.entitycontrol.MentalControlTags;
+import org.academy.api.server.entity.SurvivalDefense;
+import org.academy.api.server.entity.SurvivalDefenseProfile;
 import org.academy.api.common.ability.Skill;
 import org.academy.api.common.attribute.PlayerAttributes;
 import org.academy.api.common.damage.AbilityHitEffects;
 import org.academy.api.common.damage.DamageComposition;
 import org.academy.api.common.damage.SkillDamageSource;
 import org.academy.internal.common.ability.Skills;
+import org.academy.internal.common.ability.mentalout.control.MentalControlRuntime;
+import org.academy.internal.common.ability.program.ProgramDamageGameTests;
 import org.academy.internal.common.attribute.PlayerAttributeRuntime;
 import org.academy.internal.common.ability.aeromanip.targeting.AeromanipTargeting;
+import org.academy.internal.common.entitycontrol.EntityControlApi;
+import org.academy.internal.common.entitycontrol.TrueHealthOffsetRuntime;
 import org.academy.mixin.common.LivingEntityDamageInvoker;
 import org.jspecify.annotations.NonNull;
 
+import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
 import java.util.UUID;
 
@@ -91,8 +104,8 @@ public final class DamagePenetrationGameTests {
     }
 
     public static void reset(LivingEntity target, boolean protection, float absorption) {
-        org.academy.internal.common.entitycontrol.TrueHealthOffsetRuntime.clear(target);
-        org.academy.internal.common.entitycontrol.EntityControlApi.clearTemporaryTrueHealthCap(target);
+        TrueHealthOffsetRuntime.clear(target);
+        EntityControlApi.clearTemporaryTrueHealthCap(target);
         target.removeAllEffects();
         target.stopUsingItem();
         target.invulnerableTime = 0;
@@ -234,7 +247,7 @@ public final class DamagePenetrationGameTests {
                             && skillSource.electricalChargePoints() == 0
                             && DamageTypes.usesVerifiedTrueHealth(skillSource),
                     "Discharge must retain skill attribution, zero charge and VEC settlement");
-            helper.assertTrue(org.academy.internal.common.ability.mentalout.control.MentalControlRuntime.isFrozen(target),
+            helper.assertTrue(MentalControlRuntime.isFrozen(target),
                     "Discharge must enter the same action gate as mental stupor");
 
             var heavy = arc.withElectricalChargePoints(3);
@@ -245,7 +258,7 @@ public final class DamagePenetrationGameTests {
             closeTo(helper, target.getHealth(), 973, "Six more points trigger one percent discharge damage");
             helper.assertTrue(CategoryDamageRuntime.electricalCharge(target) == 1,
                     "Discharge preserves excess charge");
-            org.academy.api.common.damage.AbilityHitEffects.addElectricalCharge(target, 9, arc);
+            AbilityHitEffects.addElectricalCharge(target, 9, arc);
             closeTo(helper, target.getHealth(), 953, "Each threshold in a batched charge adds one percent damage");
             helper.assertTrue(CategoryDamageRuntime.electricalCharge(target) == 0,
                     "Batched discharge cannot recurse");
@@ -259,12 +272,12 @@ public final class DamagePenetrationGameTests {
                     "Reflection must also retain explicit primary-hit charge points");
 
             reset(target, true, 50);
-            org.academy.api.common.damage.AbilityHitEffects.addElectricalCharge(target, 5, arc);
+            AbilityHitEffects.addElectricalCharge(target, 5, arc);
             closeTo(helper, target.getHealth(), 990, "VEC-grade discharge bypasses absorption and Protection");
             closeTo(helper, target.getAbsorptionAmount(), 50.0f,
                     "VEC-grade discharge leaves absorption untouched");
 
-            var config = ((MinecraftServerContext) helper.getLevel().getServer())
+            var config = helper.getLevel().getServer()
                     .getAcademyCraftServer().getAbilityConfig();
             var settings = config.electromaster;
             var previousMultiplier = config.damageMultiplier;
@@ -274,7 +287,7 @@ public final class DamagePenetrationGameTests {
             try {
                 settings.paralysisDamageEnabled = false;
                 reset(target, false, 0);
-                org.academy.api.common.damage.AbilityHitEffects.addElectricalCharge(target, 5, arc);
+                AbilityHitEffects.addElectricalCharge(target, 5, arc);
                 closeTo(helper, target.getHealth(), 1000, "Disabled paralysis damage must not hurt");
                 helper.assertTrue(CategoryDamageRuntime.electricalInterruptionTicks(target) > 0,
                         "Disabling damage must preserve action interruption");
@@ -283,14 +296,14 @@ public final class DamagePenetrationGameTests {
                 settings.paralysisMinimumDamage = 3;
                 settings.paralysisMaxHealthFraction = 0.02f;
                 config.damageMultiplier = 3;
-                org.academy.api.common.damage.AbilityHitEffects.addElectricalCharge(target, 5, arc);
+                AbilityHitEffects.addElectricalCharge(target, 5, arc);
                 closeTo(helper, target.getHealth(), 980, "Server fraction must control damage independently of ordinary multipliers");
 
                 reset(target, false, 0);
                 config.damageMultiplier = previousMultiplier;
                 requireAttribute(target, Attributes.MAX_HEALTH).setBaseValue(100);
                 target.setHealth(100);
-                org.academy.api.common.damage.AbilityHitEffects.addElectricalCharge(target, 5, arc);
+                AbilityHitEffects.addElectricalCharge(target, 5, arc);
                 closeTo(helper, target.getHealth(), 97, "Configured minimum must win on small targets");
             } finally {
                 config.damageMultiplier = previousMultiplier;
@@ -300,7 +313,7 @@ public final class DamagePenetrationGameTests {
             }
             reset(target, false, 0);
             target.invulnerableTime = 20;
-            org.academy.api.common.damage.AbilityHitEffects.addElectricalCharge(target, 5);
+            AbilityHitEffects.addElectricalCharge(target, 5);
             closeTo(helper, target.getHealth(), 990,
                     "Unattributed public charge API also uses VEC-grade settlement");
             helper.assertTrue(target.getLastDamageSource().is(DamageTypes.ELECTRO_DAMAGE),
@@ -320,12 +333,12 @@ public final class DamagePenetrationGameTests {
         var target = helper.spawn(EntityTypes.COW, 6, 2, 5);
         target.setNoAi(true);
         var source = SkillDamageSource.of(attacker, Skills.ARC_GENERATE.get());
-        var settings = ((MinecraftServerContext) helper.getLevel().getServer())
+        var settings = helper.getLevel().getServer()
                 .getAcademyCraftServer().getAbilityConfig().electromaster;
         var previousEnabled = settings.paralysisDamageEnabled;
-        var registry = net.minecraft.core.registries.BuiltInRegistries.ENTITY_TYPE;
-        var originalTags = new java.util.HashMap<net.minecraft.tags.TagKey<net.minecraft.world.entity.EntityType<?>>,
-                List<Holder<net.minecraft.world.entity.EntityType<?>>>>();
+        var registry = BuiltInRegistries.ENTITY_TYPE;
+        var originalTags = new HashMap<TagKey<EntityType<?>>,
+                List<Holder<EntityType<?>>>>();
         registry.listTags().forEach(tag -> originalTags.put(tag.key(), tag.stream().toList()));
         try {
             target.setInvulnerable(true);
@@ -339,8 +352,8 @@ public final class DamagePenetrationGameTests {
                 closeTo(helper, target.getHealth(), 10, "Invulnerability must preserve health");
             }
             target.setInvulnerable(false);
-            try (var defense = org.academy.api.server.entity.SurvivalDefense.acquire(target,
-                    org.academy.api.server.entity.SurvivalDefenseProfile.absolute(target.getHealth()))) {
+            try (var _ = SurvivalDefense.acquire(target,
+                    SurvivalDefenseProfile.absolute(target.getHealth()))) {
                 for (var enabled : new boolean[]{true, false}) {
                     settings.paralysisDamageEnabled = enabled;
                     helper.assertTrue(CategoryDamageRuntime.addCharge(target, 5, source) == 0,
@@ -350,7 +363,7 @@ public final class DamagePenetrationGameTests {
                 }
             }
             settings.paralysisDamageEnabled = true;
-            var config = ((MinecraftServerContext) helper.getLevel().getServer())
+            var config = helper.getLevel().getServer()
                     .getAcademyCraftServer().getAbilityConfig();
             var previousMultiplier = config.damageMultiplier;
             try {
@@ -362,24 +375,24 @@ public final class DamagePenetrationGameTests {
             } finally {
                 config.damageMultiplier = previousMultiplier;
             }
-            var testTags = new java.util.HashMap<>(originalTags);
-            var immuneTypes = new java.util.ArrayList<>(originalTags.getOrDefault(
-                    org.academy.api.common.entitycontrol.MentalControlTags.IMMUNE, List.of()));
+            var testTags = new HashMap<>(originalTags);
+            var immuneTypes = new ArrayList<>(originalTags.getOrDefault(
+                    MentalControlTags.IMMUNE, List.of()));
             immuneTypes.add(EntityTypes.COW.builtInRegistryHolder());
-            testTags.put(org.academy.api.common.entitycontrol.MentalControlTags.IMMUNE, immuneTypes);
-            registry.prepareTagReload(new net.minecraft.tags.TagLoader.LoadResult<>(registry.key(), testTags)).apply();
-            helper.assertTrue(org.academy.internal.common.ability.mentalout.control.MentalControlRuntime
+            testTags.put(MentalControlTags.IMMUNE, immuneTypes);
+            registry.prepareTagReload(new TagLoader.LoadResult<>(registry.key(), testTags)).apply();
+            helper.assertTrue(MentalControlRuntime
                             .isProtectedTarget(target),
                     "Fixture must be immune to mental control");
             helper.assertTrue(CategoryDamageRuntime.addCharge(target, 5, source) == 1,
                     "Mental protection must not prevent electrical paralysis");
             closeTo(helper, target.getHealth(), 8, "Mental protection must not prevent electrical damage");
-            helper.assertTrue(org.academy.internal.common.ability.mentalout.control.MentalControlRuntime
+            helper.assertTrue(MentalControlRuntime
                             .isFrozen(target),
                     "Mentally protected targets still use the stupor action gate after electrical damage");
         } finally {
             settings.paralysisDamageEnabled = previousEnabled;
-            registry.prepareTagReload(new net.minecraft.tags.TagLoader.LoadResult<>(registry.key(), originalTags)).apply();
+            registry.prepareTagReload(new TagLoader.LoadResult<>(registry.key(), originalTags)).apply();
             target.discard();
         }
     }
@@ -389,7 +402,7 @@ public final class DamagePenetrationGameTests {
         var target = new CountingCow(level);
         requireAttribute(target, Attributes.MAX_HEALTH).setBaseValue(20);
         target.setNoAi(true);
-        target.setPos(helper.absoluteVec(new net.minecraft.world.phys.Vec3(4, 2, 5)));
+        target.setPos(helper.absoluteVec(new Vec3(4, 2, 5)));
         level.addFreshEntity(target);
         var skill = Skills.SINGLE_HIGH_SPEED_ELECTRON_BEAM.get();
         var source = SkillDamageSource.of(attacker, skill, DamageTypes.MELT_DAMAGE);
@@ -419,7 +432,7 @@ public final class DamagePenetrationGameTests {
             target = new CountingCow(level);
             requireAttribute(target, Attributes.MAX_HEALTH).setBaseValue(20);
             target.setNoAi(true);
-            target.setPos(helper.absoluteVec(new net.minecraft.world.phys.Vec3(4, 2, 5)));
+            target.setPos(helper.absoluteVec(new Vec3(4, 2, 5)));
             level.addFreshEntity(target);
             target.setHealth(20);
             for (var amount : new float[]{0, -1, Float.NaN, Float.POSITIVE_INFINITY}) {
@@ -458,14 +471,14 @@ public final class DamagePenetrationGameTests {
         var cow = helper.spawn(EntityTypes.COW, 3, 2, 5);
         cow.setNoAi(true);
         try {
-            for (var target : List.<LivingEntity>of(cow, defender)) {
+            for (LivingEntity target : List.of(cow, defender)) {
                 verifyPenetration(helper, attacker, target);
                 verifyAirRoute(helper, attacker, target);
             }
             verifyDischarge(helper, attacker);
             verifyParalysisImmunity(helper, attacker);
             verifyDirectEntryValidation(helper, attacker);
-            org.academy.internal.common.ability.program.ProgramDamageGameTests.verify(helper, attacker, cow, defender);
+            ProgramDamageGameTests.verify(helper, attacker, cow, defender);
         } finally {
             cow.discard();
             helper.getLevel().getServer().getPlayerList().remove(defender);

@@ -81,7 +81,7 @@ final class NativeStructurePhysicsControlSmokeChecks {
             }
             case RELEASE -> {
                 require(steps() == beforeSteps + 1, "Release must be observed after exactly one outer physics step");
-                assertVector(before.linearVelocity().add(0, -GRAVITY * DT, 0), motion.linearVelocity(), 1.0E-6,
+                assertVector(before.linearVelocity().add(0, -GRAVITY * DT, 0), motion.linearVelocity(),
                         "Clearing the anchor did not restore unmodified gravity");
                 require(region.control(handle.reference()).isEmpty(), "Released control was resurrected");
                 evidence.append("control_clear_releases_gravity=true\n");
@@ -95,7 +95,7 @@ final class NativeStructurePhysicsControlSmokeChecks {
             }
             case FORCE -> {
                 require(steps() == beforeSteps + 1, "Force must last one outer step, including all three substeps");
-                assertVector(before.linearVelocity().add(2 * DT, 0, 0), motion.linearVelocity(), 1.0E-6,
+                assertVector(before.linearVelocity().add(2 * DT, 0, 0), motion.linearVelocity(),
                         "One-tick force did not integrate F*dt/m or replacement requests were accumulated");
                 require(region.control(handle.reference()).isEmpty(), "One-tick force remained queued after consumption");
                 before = motion; beforeSteps = steps();
@@ -103,7 +103,7 @@ final class NativeStructurePhysicsControlSmokeChecks {
             }
             case COAST -> {
                 require(steps() == beforeSteps + 1, "Force expiry must be checked on the immediately following step");
-                assertVector(before.linearVelocity().add(0, -GRAVITY * DT, 0), motion.linearVelocity(), 1.0E-6,
+                assertVector(before.linearVelocity().add(0, -GRAVITY * DT, 0), motion.linearVelocity(),
                         "Consumed force leaked into a later outer step");
                 evidence.append("control_force_mass_dt=true\ncontrol_force_last_write_wins=true\ncontrol_force_one_tick=true\n");
                 anchor = anchor(initialCom.add(0, -2, 0));
@@ -163,8 +163,8 @@ final class NativeStructurePhysicsControlSmokeChecks {
         try { action.run(); } catch (IllegalArgumentException expected) { rejected = true; }
         require(rejected, "Invalid finite-control request was accepted");
     }
-    private static void assertVector(Vec3 expected, Vec3 actual, double tolerance, String message) {
-        require(expected.distanceTo(actual) <= tolerance, message + ": expected=" + expected + ", actual=" + actual);
+    private static void assertVector(Vec3 expected, Vec3 actual, String message) {
+        require(expected.distanceTo(actual) <= 1.0E-6, message + ": expected=" + expected + ", actual=" + actual);
     }
     private static void require(boolean condition, String message) { if (!condition) throw new IllegalStateException(message); }
 }

@@ -2,9 +2,12 @@ package org.academy.internal.client.validation;
 
 import com.google.gson.GsonBuilder;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.screens.PauseScreen;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.Container;
+import net.minecraft.world.entity.EntitySpawnReason;
+import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
@@ -12,6 +15,7 @@ import net.minecraft.world.item.Items;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.SnowLayerBlock;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.api.distmarker.Dist;
@@ -24,6 +28,7 @@ import net.neoforged.neoforge.event.tick.ServerTickEvent;
 import org.academy.AcademyCraft;
 import org.academy.api.common.ability.program.ProgramDirection;
 import org.academy.api.common.ability.program.ProgramWorldPosition;
+import org.academy.api.common.data.AbilityData;
 import org.academy.api.common.structure.*;
 import org.academy.api.common.structure.upgrade.*;
 import org.academy.api.server.ability.AbilitySystemServer;
@@ -36,9 +41,15 @@ import org.academy.internal.common.ability.aeromanip.skills.lv3.LaminarCutter;
 import org.academy.internal.common.structure.StructureBackendRouter;
 import org.academy.internal.common.structure.transaction.PayloadIsolation;
 import org.academy.internal.common.structure.upgrade.damage.DamageDomain;
+import org.academy.internal.common.sublevel.SubLevelId;
+import org.academy.internal.common.sublevel.SubLevelServer;
+import org.academy.internal.common.sublevel.SubLevelStructureRefs;
 import org.academy.internal.common.world.damagesource.DestroyBlocksSetting;
+import org.joml.Quaterniond;
+import org.lwjgl.glfw.GLFW;
 
 import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.*;
 
 /** Real content, protected writes and the actual precision runtime in isolated client worlds. */
@@ -54,7 +65,7 @@ public final class StructureCutDamageSmoke {
     private static final List<Map<String, Object>> RESULTS = new ArrayList<>();
     private static final BlockPos CELL = BlockPos.ZERO.above();
     private static volatile boolean ready, done, failed, closing;
-    private static java.nio.file.Path directory;
+    private static Path directory;
     private static ServerPlayer player;
     private static BlockPos seed;
     private static UUID capture, lock;
@@ -94,7 +105,7 @@ public final class StructureCutDamageSmoke {
                 system.setPlayerSkillProficiency(player.getUUID(), Skills.LAMINAR_CUTTER.get(), 3000);
                 if (!Skills.LAMINAR_CUTTER.get().isEnabled(player)) system.toggleSkill(player.getUUID(), Skills.LAMINAR_CUTTER.get().getKeyString());
                 system.setPlayerBaseMaxCP(player.getUUID(), 100000);
-                system.setPlayerStatus(player.getUUID(), org.academy.api.common.data.AbilityData.Status.NORMAL);
+                system.setPlayerStatus(player.getUUID(), AbilityData.Status.NORMAL);
                 system.getAeromanipResourceManager().onPlayerLogin(player);
             }
             player.setDeltaMovement(Vec3.ZERO); player.resetFallDistance();
@@ -141,7 +152,7 @@ public final class StructureCutDamageSmoke {
                     : name().equals("full_untagged") ? Blocks.DRAGON_EGG.defaultBlockState()
                     : name().equals("full_bedrock") ? Blocks.BEDROCK.defaultBlockState()
                     : name().contains("fire") ? Blocks.FIRE.defaultBlockState()
-                    : name().contains("partial") ? Blocks.SNOW.defaultBlockState().setValue(net.minecraft.world.level.block.SnowLayerBlock.LAYERS, 5)
+                    : name().contains("partial") ? Blocks.SNOW.defaultBlockState().setValue(SnowLayerBlock.LAYERS, 5)
                     : name().endsWith("_chest") ? Blocks.CHEST.defaultBlockState() : Blocks.STONE.defaultBlockState();
             domain.storage().setBlock(domain.position(BlockPos.ZERO), Blocks.BEDROCK.defaultBlockState(), 2);
             domain.storage().setBlock(domain.position(CELL), state, 2); domain.changed(); domain.flush();
@@ -187,7 +198,7 @@ public final class StructureCutDamageSmoke {
             DestroyBlocksSetting.setDestroyBlocksEnabled(player, !name().equals("disabled"));
             if (name().equals("change_budget")) { checkBudget(); finish(); return; }
             if (name().startsWith("entity")) {
-                var pig = net.minecraft.world.entity.EntityTypes.PIG.create(player.level(), net.minecraft.world.entity.EntitySpawnReason.COMMAND);
+                var pig = EntityTypes.PIG.create(player.level(), EntitySpawnReason.COMMAND);
                 check(pig != null, "test target creation failed");
                 pig.setNoAi(true); pig.setNoGravity(true);
                 pig.setPos(end.x, end.y - pig.getBbHeight() * .5, end.z);
@@ -312,10 +323,10 @@ public final class StructureCutDamageSmoke {
     }
 
     private static void rotate() {
-        var rotation = new org.joml.Quaterniond().rotateXYZ(.3,.7,.2);
-        if (org.academy.internal.common.sublevel.SubLevelStructureRefs.isSubLevel(reference)) {
-            check(org.academy.internal.common.sublevel.SubLevelServer.runtime(player.level()).orElseThrow()
-                    .rotateTo(new org.academy.internal.common.sublevel.SubLevelId(reference.id()),new StructurePose(Vec3.ZERO,rotation)), "rotation failed");
+        var rotation = new Quaterniond().rotateXYZ(.3,.7,.2);
+        if (SubLevelStructureRefs.isSubLevel(reference)) {
+            check(SubLevelServer.runtime(player.level()).orElseThrow()
+                    .rotateTo(new SubLevelId(reference.id()),new StructurePose(Vec3.ZERO,rotation)), "rotation failed");
         } else throw new UnsupportedOperationException("Sable fixture rotation lives in academy-sable-compat");
     }
     @SubscribeEvent public static void breaking(BreakBlockEvent event) {
@@ -345,15 +356,15 @@ public final class StructureCutDamageSmoke {
                 .toJson(Map.of("passed",!failed,"failure",failure,"cases",RESULTS,"ticks",age))); }
         catch (Exception error) { AcademyCraft.LOGGER.error("Cut report failed",error); }
     }
-    @SubscribeEvent public static void client(ClientTickEvent.Post event) {
+    @SubscribeEvent public static void client(ClientTickEvent.Post ignored) {
         if (!ENABLED || closing) return;
         var minecraft=Minecraft.getInstance();
         if (done || failed) { closing=true; minecraft.stop(); return; }
         if (minecraft.player==null || minecraft.level==null) return;
-        if (minecraft.gui.screen() instanceof net.minecraft.client.gui.screens.PauseScreen) minecraft.gui.setScreen(null);
+        if (minecraft.gui.screen() instanceof PauseScreen) minecraft.gui.setScreen(null);
         directory=minecraft.gameDirectory.toPath().toAbsolutePath().normalize();
         check(directory.getFileName().toString().startsWith("native-sublevel-direct-smoke"),"isolated world required");
-        if (!ready) org.lwjgl.glfw.GLFW.glfwIconifyWindow(minecraft.getWindow().handle()); ready=true;
+        if (!ready) GLFW.glfwIconifyWindow(minecraft.getWindow().handle()); ready=true;
     }
     private static void check(boolean condition,String message) { if (!condition) throw new IllegalStateException(message); }
 }

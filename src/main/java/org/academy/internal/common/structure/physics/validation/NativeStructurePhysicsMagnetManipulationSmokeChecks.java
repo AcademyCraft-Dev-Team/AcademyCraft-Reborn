@@ -18,6 +18,7 @@ import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import org.academy.AcademyCraft;
+import org.academy.api.common.ability.Skill;
 import org.academy.api.common.ability.SyncTypes;
 import org.academy.api.common.ability.electromaster.MagneticFieldTuning;
 import org.academy.api.common.data.AbilityData;
@@ -303,7 +304,11 @@ final class NativeStructurePhysicsMagnetManipulationSmokeChecks implements AutoC
                     reference = null;
                     worldGraph = new StructureProgramWorldSmoke(player, "electromaster", source.above(12));
                 }
-                if (worldGraph.advance(evidence)) return finish();
+                if (worldGraph.advance(evidence)) {
+                    close();
+                    phase = Phase.DONE;
+                    return true;
+                }
             }
             case DONE -> {
                 return true;
@@ -321,12 +326,6 @@ final class NativeStructurePhysicsMagnetManipulationSmokeChecks implements AutoC
         }
     }
 
-    private boolean finish() {
-        close();
-        phase = Phase.DONE;
-        return true;
-    }
-
     private void configure(ServerPlayer target) {
         var system = AbilitySystemServer.getSystem(target);
         var id = target.getUUID();
@@ -336,7 +335,7 @@ final class NativeStructurePhysicsMagnetManipulationSmokeChecks implements AutoC
         system.setPlayerAvailableCP(id, 100_000);
         target.setGameMode(GameType.SURVIVAL);
         system.setPlayerStatus(id, AbilityData.Status.NORMAL);
-        for (var skill : new org.academy.api.common.ability.Skill[]{
+        for (var skill : new Skill[]{
                 Skills.ARC_GENERATE.get(), Skills.MAGNET_MANIPULATION.get()}) {
             system.addPlayerSkill(target, skill.getKeyString());
             if (skill == Skills.MAGNET_MANIPULATION.get() && !skill.isEnabled(target)) {

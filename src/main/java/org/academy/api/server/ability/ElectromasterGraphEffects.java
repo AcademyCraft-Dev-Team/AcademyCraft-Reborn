@@ -5,6 +5,7 @@ import net.minecraft.world.phys.Vec3;
 import org.academy.AcademyCraft;
 import org.academy.internal.common.network.SpawnVfxGraphPacket;
 
+import java.util.HashMap;
 import java.util.Map;
 
 /** Public visual entry points for abilities, programmable actions, and non-player emitters. */
@@ -40,7 +41,7 @@ public final class ElectromasterGraphEffects {
                                      int instanceId) {
         if (!Float.isFinite(radius) || radius < 0 || !Float.isFinite(radialSpeed)
                 || !Float.isFinite(duration) || duration <= 0) return;
-        var params = new java.util.HashMap<>(Map.of("radius", radius, "radial_speed", radialSpeed, "height", height,
+        var params = new HashMap<>(Map.of("radius", radius, "radial_speed", radialSpeed, "height", height,
                 "duration", duration, "phase", phase, "seed", (float) (seed & 0xFFFFFF),
                 "bounds_radius", Math.max(radius, radius + radialSpeed * duration) + Math.abs(height) + 1));
         if (instanceId >= 0) params.put("instance_id", (float) (instanceId & 0xFFFFFF));

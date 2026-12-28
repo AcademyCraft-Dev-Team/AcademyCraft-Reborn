@@ -19,7 +19,6 @@ import org.academy.api.client.render.vfxgraph.operator.VfxOperatorRegistry;
 import org.academy.api.client.render.vfxgraph.shape.SurfaceProjector;
 import org.academy.api.client.render.vfxgraph.shape.SurfaceSampler;
 import org.academy.api.client.render.vfxgraph.shape.SurfaceOcclusionSampler;
-import org.academy.api.client.render.vfxgraph.arc.EffectArcSource;
 
 import java.util.*;
 
@@ -208,7 +207,7 @@ public final class VfxSystemSimulator {
                     var uy = len < 1e-6f ? 1f : vy / len;
                     var uz = len < 1e-6f ? 0f : vz / len;
                     // 迷你管当前半长（按原两点距离）
-                    var half = arc.size() >= 2 ? 0.5f * dist(arc, 0, 1) : 0f;
+                    var half = arc.size() >= 2 ? 0.5f * dist(arc) : 0f;
                     var cx = (arc.x(0) + arc.x(arc.size() - 1)) * 0.5f;
                     var cy = (arc.y(0) + arc.y(arc.size() - 1)) * 0.5f;
                     var cz = (arc.z(0) + arc.z(arc.size() - 1)) * 0.5f;
@@ -434,10 +433,10 @@ public final class VfxSystemSimulator {
         }
     }
 
-    private static float dist(ArcCurve arc, int a, int b) {
-        var dx = arc.x(b) - arc.x(a);
-        var dy = arc.y(b) - arc.y(a);
-        var dz = arc.z(b) - arc.z(a);
+    private static float dist(ArcCurve arc) {
+        var dx = arc.x(1) - arc.x(0);
+        var dy = arc.y(1) - arc.y(0);
+        var dz = arc.z(1) - arc.z(0);
         return (float) Math.sqrt(dx * dx + dy * dy + dz * dz);
     }
 

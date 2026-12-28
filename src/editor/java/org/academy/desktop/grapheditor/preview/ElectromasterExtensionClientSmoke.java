@@ -3,30 +3,54 @@ package org.academy.desktop.grapheditor.preview;
 import net.minecraft.client.CameraType;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.Screenshot;
+import net.minecraft.client.gui.components.Button;
+import net.minecraft.client.gui.screens.TitleScreen;
+import net.minecraft.client.input.MouseButtonEvent;
+import net.minecraft.client.input.MouseButtonInfo;
+import net.minecraft.client.tutorial.TutorialSteps;
+import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.entity.HumanoidArm;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.Mob;
+import net.minecraft.world.entity.animal.pig.Pig;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
+import net.neoforged.neoforge.client.gui.LoadingErrorScreen;
 import org.academy.api.client.render.vfxgraph.runtime.ActiveEffect;
 import org.academy.api.client.render.vfxgraph.runtime.VfxGraphManager;
+import org.academy.api.common.ability.SyncTypes;
 import org.academy.internal.common.ability.AbilityCategories;
 import org.academy.internal.common.ability.Skills;
 import org.academy.internal.common.ability.electromaster.arc.ElectromasterArcEffects;
-import org.academy.api.server.ability.ElectromasterGraphEffects;
-import org.academy.internal.common.ability.electromaster.skystrike.SkyStrikeProfile;
+import org.academy.api.server.ability.AbilitySystemServer;
+import org.academy.api.server.ability.HostileTargets;
+import org.academy.internal.common.ability.electromaster.skills.lv3.magneticweapon.MagneticWeapon;
 import org.academy.internal.common.ability.electromaster.skills.lv1.ArcGenerate;
-import org.academy.internal.common.ability.electromaster.skills.lv2.ThunderLance;
 import org.academy.internal.common.ability.electromaster.skills.lv4.Railgun;
 import org.academy.internal.common.attachment.AttachmentTypes;
+import org.academy.internal.common.world.entity.skill.MagneticWeaponBlade;
+import org.academy.internal.common.world.entity.skill.RailgunRay;
+import org.joml.Quaternionf;
+import org.joml.Vector3f;
+import org.misaka.MisakaNetworkClient;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Arrays;
+import java.util.HashSet;
+import java.util.List;
 import java.util.Set;
+import java.util.UUID;
 import java.util.function.Consumer;
 
 /** Opt-in skill/network/attachment capture in run/electromaster-arcs, excluded from shipped jars. */
@@ -38,26 +62,26 @@ public final class ElectromasterExtensionClientSmoke {
     private static float yaw, pitch;
     private static int expectedRange, expectedAmmo = -1;
     private static boolean arcObserved, shieldObserved, bladeTrail, bladeImpact, bladeFirstPerson;
-    private static final Set<java.util.UUID> rays = new java.util.HashSet<>();
-    private static net.minecraft.world.entity.LivingEntity inside, outside, weaponTarget;
+    private static final Set<UUID> rays = new HashSet<>();
+    private static LivingEntity inside, outside, weaponTarget;
 
     @SubscribeEvent
-    public static void tick(ClientTickEvent.Post event) {
+    public static void tick(ClientTickEvent.Post ignored) {
         if (!Boolean.getBoolean("academy.electromasterExtensionSmoke")) return;
         var mc = Minecraft.getInstance();
         if (++total > 2400) throw new IllegalStateException("Electric arc smoke timed out");
         if (mc.level == null) {
-            if (mc.gui.screen() instanceof net.neoforged.neoforge.client.gui.LoadingErrorScreen warning) {
+            if (mc.gui.screen() instanceof LoadingErrorScreen warning) {
                 for (var widget : warning.children()) {
-                    if (widget instanceof net.minecraft.client.gui.components.Button button
+                    if (widget instanceof Button button
                             && button.getMessage().getString().equals("Proceed to main menu")) {
-                        button.onPress(new net.minecraft.client.input.MouseButtonEvent(0, 0,
-                                new net.minecraft.client.input.MouseButtonInfo(0, 0)));
+                        button.onPress(new MouseButtonEvent(0, 0,
+                                new MouseButtonInfo(0, 0)));
                         break;
                     }
                 }
             }
-            if (!opened && mc.gui.screen() instanceof net.minecraft.client.gui.screens.TitleScreen) {
+            if (!opened && mc.gui.screen() instanceof TitleScreen) {
                 opened = true;
                 mc.createWorldOpenFlows().openWorld("railgun", mc::stop);
             }
@@ -69,7 +93,7 @@ public final class ElectromasterExtensionClientSmoke {
         mc.player.setXRot(pitch); mc.player.xRotO = pitch;
         if (!configured) {
             configured = true;
-            mc.getTutorial().setStep(net.minecraft.client.tutorial.TutorialSteps.NONE);
+            mc.getTutorial().setStep(TutorialSteps.NONE);
             mc.options.setCameraType(CameraType.FIRST_PERSON);
             if (mc.gui.hud.isHidden()) mc.gui.hud.toggle();
             server(player -> {
@@ -77,36 +101,36 @@ public final class ElectromasterExtensionClientSmoke {
                 for (int x = -20; x <= 20; x++) {
                     for (int z = 169; z <= 265; z++) {
                         int height = 0;
-                        for (int y = 80; y <= 80 + height; y++) level.setBlock(new net.minecraft.core.BlockPos(x, y, z),
-                                net.minecraft.world.level.block.Blocks.SMOOTH_STONE.defaultBlockState(), 3);
+                        for (int y = 80; y <= 80 + height; y++) level.setBlock(new BlockPos(x, y, z),
+                                Blocks.SMOOTH_STONE.defaultBlockState(), 3);
                     }
                 }
                 player.setGameMode(GameType.CREATIVE);
                 player.getAbilities().flying = true;
                 player.onUpdateAbilities();
                 player.teleportTo(level, 0, 81, 174.5, Set.of(), 0, 0, false);
-                var system = org.academy.api.server.ability.AbilitySystemServer.getSystem(player);
+                var system = AbilitySystemServer.getSystem(player);
                 var id = player.getUUID();
                 system.setPlayerAbilityCategory(id, AbilityCategories.ELECTROMASTER.get());
                 system.setPlayerLevel(id, 5);
-                for (var skill : java.util.List.of(Skills.RAILGUN.get(), Skills.ARC_GENERATE.get(), Skills.THUNDER_LANCE.get())) {
+                for (var skill : List.of(Skills.RAILGUN.get(), Skills.ARC_GENERATE.get(), Skills.THUNDER_LANCE.get())) {
                     system.addPlayerSkill(player, skill.getKeyString());
                     if (!skill.isEnabled(player)) skill.toggle(player);
                     system.setPlayerSkillProficiency(id, skill, 0);
                 }
                 var data = system.getPlayerData(id);
-                org.academy.internal.common.ability.electromaster.skills.lv3.magneticweapon.MagneticWeapon.Server.forceDisable(player);
+                MagneticWeapon.Server.forceDisable(player);
                 if (Skills.ELECTROMAGNETIC_SHIELD.get().isEnabled(player)) Skills.ELECTROMAGNETIC_SHIELD.get().toggle(player);
-                for (var old : level.getEntitiesOfClass(net.minecraft.world.entity.Mob.class,
+                for (var old : level.getEntitiesOfClass(Mob.class,
                         player.getBoundingBox().inflate(100))) old.discard();
                 data.setAcademyMaxCp(1_000_000);
                 data.getCpData().setMaxCP(1_000_000);
                 data.getCpData().setAvailableCP(1_000_000);
-                system.schedulePlayerSync(id, org.academy.api.common.ability.SyncTypes.CP_DATA);
-                system.schedulePlayerSync(id, org.academy.api.common.ability.SyncTypes.SKILL_DATA);
-                system.schedulePlayerSync(id, org.academy.api.common.ability.SyncTypes.ABILITY_CATEGORY);
-                player.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND,
-                        new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.IRON_INGOT, 32));
+                system.schedulePlayerSync(id, SyncTypes.CP_DATA);
+                system.schedulePlayerSync(id, SyncTypes.SKILL_DATA);
+                system.schedulePlayerSync(id, SyncTypes.ABILITY_CATEGORY);
+                player.setItemInHand(InteractionHand.MAIN_HAND,
+                        new ItemStack(Items.IRON_INGOT, 32));
                 player.setMainArm(HumanoidArm.RIGHT);
                 var server = player.level().getServer();
                 var commands = server.getCommands();
@@ -118,11 +142,11 @@ public final class ElectromasterExtensionClientSmoke {
         if (!ready) return;
         ticks++;
         observe();
-        if (ticks == 40) { expectedRange = 16; arcObserved = false; server(p -> ArcGenerate.Server.tryAutomatedAttack(p)); }
+        if (ticks == 40) { expectedRange = 16; arcObserved = false; server(ArcGenerate.Server::tryAutomatedAttack); }
         if (ticks == 70 && !arcObserved) throw new IllegalStateException("Missing base arc");
-        if (ticks == 85) server(p -> org.academy.api.server.ability.AbilitySystemServer.getSystem(p)
+        if (ticks == 85) server(p -> AbilitySystemServer.getSystem(p)
                 .setPlayerSkillProficiency(p.getUUID(), Skills.ARC_GENERATE.get(), 2000));
-        if (ticks == 100) { expectedRange = 20; arcObserved = false; server(p -> ArcGenerate.Server.tryAutomatedAttack(p)); }
+        if (ticks == 100) { expectedRange = 20; arcObserved = false; server(ArcGenerate.Server::tryAutomatedAttack); }
         if (ticks == 130 && !arcObserved) throw new IllegalStateException("Missing proficient arc");
         for (int ammo = 0; ammo < 4; ammo++) {
             int tier = ammo;
@@ -137,8 +161,8 @@ public final class ElectromasterExtensionClientSmoke {
                 if (rays.size() != ammo + 1) throw new IllegalStateException("Missing ammo ray " + ammo);
                 if (ammo == 0) server(p -> {
                     if (inside.isAlive() || !outside.isAlive()) throw new IllegalStateException("Damage radius boundary failed");
-                    if (!p.level().getBlockState(new net.minecraft.core.BlockPos(0, 82, 198)).isAir()
-                            || p.level().getBlockState(new net.minecraft.core.BlockPos(2, 82, 198)).isAir())
+                    if (!p.level().getBlockState(new BlockPos(0, 82, 198)).isAir()
+                            || p.level().getBlockState(new BlockPos(2, 82, 198)).isAir())
                         throw new IllegalStateException("Block destruction radius boundary failed");
                     System.out.println("[electric-extension] verified damage radius 2 / destruction radius 1");
                     outside.discard();
@@ -149,7 +173,7 @@ public final class ElectromasterExtensionClientSmoke {
             expectedAmmo = -1;
             server(p -> {
                 var skill = Skills.ELECTROMAGNETIC_SHIELD.get();
-                org.academy.api.server.ability.AbilitySystemServer.getSystem(p).addPlayerSkill(p, skill.getKeyString());
+                AbilitySystemServer.getSystem(p).addPlayerSkill(p, skill.getKeyString());
                 if (!skill.isEnabled(p)) skill.toggle(p);
             });
         }
@@ -173,34 +197,34 @@ public final class ElectromasterExtensionClientSmoke {
         }
         if (ticks == 690) server(p -> {
             var skill = Skills.MAGNETIC_WEAPON.get();
-            var system = org.academy.api.server.ability.AbilitySystemServer.getSystem(p);
+            var system = AbilitySystemServer.getSystem(p);
             system.addPlayerSkill(p, skill.getKeyString());
             var data = system.getPlayerData(p.getUUID());
             data.setAcademyMaxCp(10_000);
             data.getCpData().setMaxCP(10_000);
             data.getCpData().setAvailableCP(10_000);
-            p.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.IRON_SWORD));
+            p.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.IRON_SWORD));
             // A marked passive target survives the isolated save's Peaceful difficulty.
-            var target = new net.minecraft.world.entity.animal.pig.Pig(net.minecraft.world.entity.EntityTypes.PIG, p.level());
+            var target = new Pig(EntityTypes.PIG, p.level());
             target.setPos(3, 81.5, 179); target.setNoAi(true); target.setNoGravity(true);
             SmokeClient.setMaxHealth(target, 1024);
             target.setHealth(1024);
             p.level().addFreshEntity(target); weaponTarget = target;
-            if (!org.academy.api.server.ability.HostileTargets.mark(p, target)) throw new IllegalStateException("Could not mark blade target");
+            if (!HostileTargets.mark(p, target)) throw new IllegalStateException("Could not mark blade target");
         });
         if (ticks == 715) {
             mc.options.setCameraType(CameraType.THIRD_PERSON_BACK);
-            org.misaka.MisakaNetworkClient.send(org.academy.internal.common.ability.electromaster.skills.lv3.magneticweapon.MagneticWeapon.TogglePacket.INSTANCE);
+            MisakaNetworkClient.send(MagneticWeapon.TogglePacket.INSTANCE);
         }
         if (ticks == 805) mc.options.setCameraType(CameraType.FIRST_PERSON);
         if (ticks >= 740 && ticks < 850 && ticks % 20 == 0) {
             server(p -> System.out.println("[electric-extension] weapon state active="
-                    + org.academy.internal.common.ability.electromaster.skills.lv3.magneticweapon.MagneticWeapon.Server.isActive(p)
+                    + MagneticWeapon.Server.isActive(p)
                     + " enabled=" + Skills.MAGNETIC_WEAPON.get().isEnabled(p)
                     + " target=" + weaponTarget.isAlive() + " sight=" + p.hasLineOfSight(weaponTarget)
-                    + " marked=" + org.academy.api.server.ability.HostileTargets.isMarked(p, weaponTarget)));
+                    + " marked=" + HostileTargets.isMarked(p, weaponTarget)));
             for (var entity : mc.level.entitiesForRendering()) {
-                if (entity instanceof org.academy.internal.common.world.entity.skill.MagneticWeaponBlade blade)
+                if (entity instanceof MagneticWeaponBlade blade)
                     System.out.println("[electric-extension] client blade attack=" + blade.getAttackTick()
                             + " graphs=" + VfxGraphManager.INSTANCE.effectCount());
             }
@@ -208,7 +232,7 @@ public final class ElectromasterExtensionClientSmoke {
         if (ticks == 855) {
             if (!bladeTrail || !bladeImpact || !bladeFirstPerson || !shieldObserved) throw new IllegalStateException("Incomplete attachment scenarios trail=" + bladeTrail + " impact=" + bladeImpact + " firstPerson=" + bladeFirstPerson + " intercept=" + shieldObserved);
             server(p -> {
-                org.academy.internal.common.ability.electromaster.skills.lv3.magneticweapon.MagneticWeapon.Server.forceDisable(p);
+                MagneticWeapon.Server.forceDisable(p);
                 weaponTarget.discard();
             });
         }
@@ -238,7 +262,7 @@ public final class ElectromasterExtensionClientSmoke {
             }
         }
         for (var entity : SmokeClient.getLevel().entitiesForRendering()) {
-            if (entity instanceof org.academy.internal.common.world.entity.skill.RailgunRay ray
+            if (entity instanceof RailgunRay ray
                     && expectedAmmo >= 0 && ray.tickCount >= 3 && !rays.contains(ray.getUUID())) {
                 float length = 48 + expectedAmmo * 8;
                 if (Math.abs(ray.getBeamLength() - length) > 0.01 || ray.getBeamWidthMultiplier() != 1 + expectedAmmo * 0.5f)
@@ -249,7 +273,7 @@ public final class ElectromasterExtensionClientSmoke {
                 rays.add(ray.getUUID()); capture("railgun_ammo_" + expectedAmmo);
                 System.out.println("[electric-extension] verified ammo " + expectedAmmo + " length=" + length);
             }
-            if (entity instanceof org.academy.internal.common.world.entity.skill.MagneticWeaponBlade blade) {
+            if (entity instanceof MagneticWeaponBlade blade) {
                 var effect = find("magnetic_weapon");
                 if (effect == null) continue;
                 var arcs = SmokeClient.requireArcs(effect.effect());
@@ -275,19 +299,19 @@ public final class ElectromasterExtensionClientSmoke {
     private static void prepareAmmo(ServerPlayer p, int tier) {
         var item = switch (tier) {
             case 0 -> org.academy.internal.common.world.item.Items.COIN.get();
-            case 1 -> net.minecraft.world.item.Items.IRON_INGOT;
-            case 2 -> net.minecraft.world.item.Items.IRON_BLOCK;
-            default -> net.minecraft.world.item.Items.ANVIL;
+            case 1 -> Items.IRON_INGOT;
+            case 2 -> Items.IRON_BLOCK;
+            default -> Items.ANVIL;
         };
-        p.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, new net.minecraft.world.item.ItemStack(item, 16));
+        p.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(item, 16));
         if (tier != 0) return;
         p.setData(AttachmentTypes.DESTROY_BLOCKS_ENABLED.get(), true);
-        p.level().setBlock(new net.minecraft.core.BlockPos(0, 82, 198), net.minecraft.world.level.block.Blocks.STONE.defaultBlockState(), 3);
-        p.level().setBlock(new net.minecraft.core.BlockPos(2, 82, 198), net.minecraft.world.level.block.Blocks.STONE.defaultBlockState(), 3);
-        inside = new net.minecraft.world.entity.animal.pig.Pig(net.minecraft.world.entity.EntityTypes.PIG, p.level());
-        outside = new net.minecraft.world.entity.animal.pig.Pig(net.minecraft.world.entity.EntityTypes.PIG, p.level());
+        p.level().setBlock(new BlockPos(0, 82, 198), Blocks.STONE.defaultBlockState(), 3);
+        p.level().setBlock(new BlockPos(2, 82, 198), Blocks.STONE.defaultBlockState(), 3);
+        inside = new Pig(EntityTypes.PIG, p.level());
+        outside = new Pig(EntityTypes.PIG, p.level());
         inside.setPos(1.3, 82, 193); outside.setPos(3, 82, 193);
-        for (var target : java.util.List.of(inside, outside)) { target.setNoGravity(true); ((net.minecraft.world.entity.Mob) target).setNoAi(true); p.level().addFreshEntity(target); }
+        for (var target : List.of(inside, outside)) { target.setNoGravity(true); ((Mob) target).setNoAi(true); p.level().addFreshEntity(target); }
     }
 
     private static ActiveEffect find(String name) {
@@ -303,8 +327,8 @@ public final class ElectromasterExtensionClientSmoke {
     private static void verifyCharge(boolean right) {
         var effect = require("railgun_charge");
         var mc = Minecraft.getInstance();
-        var relative = effect.position().sub(mc.gameRenderer.mainCamera().position().toVector3f(), new org.joml.Vector3f());
-        relative.rotate(new org.joml.Quaternionf(mc.gameRenderer.mainCamera().rotation()).conjugate());
+        var relative = effect.position().sub(mc.gameRenderer.mainCamera().position().toVector3f(), new Vector3f());
+        relative.rotate(new Quaternionf(mc.gameRenderer.mainCamera().rotation()).conjugate());
         if (Math.abs(relative.x - (right ? 0.30f : -0.30f)) > 0.08f || Math.abs(relative.z + 0.46f) > 0.08f)
             throw new IllegalStateException("Hand anchor drifted: " + relative);
     }

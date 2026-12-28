@@ -39,6 +39,7 @@ import org.academy.internal.common.structure.space.NativeStructureTickets;
 import org.academy.mixin.common.ServerLevelEntityManagerAccessor;
 import org.jspecify.annotations.NonNull;
 
+import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.util.*;
@@ -164,7 +165,7 @@ public final class ProgramNumericUpgradeGameTests {
         report.put("scope", "Isolated registered fixture players, real Darkmatter skill, transaction, block destruction and CP payment/rejection; this does not claim all 29 operations are paid world actions");
         if (failure != null) report.put("failure", failure.toString());
         try { Files.writeString(helper.getLevel().getServer().getWorldPath(LevelResource.ROOT).resolve("precision-numeric-upgrade-equivalence.json"), new GsonBuilder().setPrettyPrinting().create().toJson(report) + "\n"); }
-        catch (java.io.IOException failureWriting) { throw new IllegalStateException(failureWriting); }
+        catch (IOException failureWriting) { throw new IllegalStateException(failureWriting); }
     }
     private static void check(boolean condition, String reason) { if (!condition) throw new AssertionError(reason); }
     private static final class Instance extends GameTestInstance {

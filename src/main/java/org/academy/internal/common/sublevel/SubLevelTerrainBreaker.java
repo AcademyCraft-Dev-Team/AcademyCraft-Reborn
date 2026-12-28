@@ -1,14 +1,21 @@
 package org.academy.internal.common.sublevel;
 
 import net.minecraft.core.BlockPos;
+import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
+import org.academy.AcademyCraft;
 import org.academy.api.common.structure.StructurePose;
 import org.academy.api.common.structure.StructureTerrainBreakPolicy;
 import org.academy.internal.common.world.damagesource.DestroyBlocksSetting;
+import org.jetbrains.annotations.Contract;
+import org.joml.Quaterniond;
+import org.jspecify.annotations.Nullable;
 
 import java.util.HashMap;
 import java.util.List;
@@ -40,7 +47,7 @@ public final class SubLevelTerrainBreaker {
 
     /** Records the actor that currently owns this structure's motion. */
     public static void remember(ServerLevel host, SubLevelId id, Entity actor) {
-        if (host == null || id == null || actor == null || !(actor instanceof Player)) return;
+        if (host == null || id == null || !(actor instanceof Player)) return;
         GRANTS.put(id, new Grant(actor.getUUID(), host.dimension(), host.getGameTime() + GRANT_TICKS));
         HOSTS.put(host, Boolean.TRUE);
     }
@@ -65,9 +72,10 @@ public final class SubLevelTerrainBreaker {
     }
 
     /** Shared authorization gate used by scan/authorize/apply. */
-    static boolean actorAllowed(ServerLevel host, Entity actor) {
+    @Contract("_, null -> false")
+    static boolean actorAllowed(ServerLevel host, @Nullable Entity actor) {
         if (actor == null || actor.isRemoved() || actor.level() != host || !actor.isAlive()) return false;
-        if (actor instanceof net.minecraft.server.level.ServerPlayer player) {
+        if (actor instanceof ServerPlayer player) {
             return player.connection != null && DestroyBlocksSetting.canDestroyBlocks(player);
         }
         return actor instanceof Player player && DestroyBlocksSetting.isDestroyBlocksEnabled(player)
@@ -113,7 +121,7 @@ public final class SubLevelTerrainBreaker {
         var rotation = pose.rotation();
         double angularSpeed = angularVelocity.length();
         if (angularSpeed > 1.0E-12) {
-            rotation = new org.joml.Quaterniond().rotationAxis(angularSpeed * duration,
+            rotation = new Quaterniond().rotationAxis(angularSpeed * duration,
                     angularVelocity.x / angularSpeed, angularVelocity.y / angularSpeed,
                     angularVelocity.z / angularSpeed).mul(rotation);
         }
@@ -132,7 +140,7 @@ public final class SubLevelTerrainBreaker {
         if (now < next) return;
         NEXT_SCAN.put(subLevel.id(), now + SCAN_INTERVAL_TICKS);
         var actor = resolveActor(host, subLevel.id(), now);
-        if (actor == null || !actorAllowed(host, actor)) return;
+        if (!actorAllowed(host, actor)) return;
         var reference = SubLevelStructureRefs.of(subLevel, host.dimension().identifier(),
                 SubLevelActivationRegistry.find(subLevel.id())
                         .map(SubLevelActivationRegistry.Activation::generation).orElse(0L));
@@ -145,16 +153,16 @@ public final class SubLevelTerrainBreaker {
                     previous, current, localBoxes, limits);
             if (sweep.candidates().isEmpty()) return;
             var plan = SubLevelEnhancementBootstrap.TERRAIN_BREAKING.authorize(host, actor, sweep,
-                    !(actor instanceof net.minecraft.world.entity.player.Player player) || !player.hasInfiniteMaterials(),
+                    !(actor instanceof Player player) || !player.hasInfiniteMaterials(),
                     limits);
             if (plan.permitted().isEmpty()) return;
             SubLevelEnhancementBootstrap.TERRAIN_BREAKING.apply(host, actor, plan, limits);
         } catch (RuntimeException failure) {
-            org.academy.AcademyCraft.LOGGER.error("SubLevel terrain sweep failed for {}", subLevel.id(), failure);
+            AcademyCraft.LOGGER.error("SubLevel terrain sweep failed for {}", subLevel.id(), failure);
         }
     }
 
-    private static Entity resolveActor(ServerLevel host, SubLevelId id, long now) {
+    private static @Nullable Entity resolveActor(ServerLevel host, SubLevelId id, long now) {
         var grant = GRANTS.get(id);
         if (grant == null) return null;
         if (grant.expiresAt() < now || !grant.dimension().equals(host.dimension())) {
@@ -166,7 +174,7 @@ public final class SubLevelTerrainBreaker {
         return host.getEntity(grant.actor());
     }
 
-    private record Grant(UUID actor, net.minecraft.resources.ResourceKey<net.minecraft.world.level.Level> dimension,
+    private record Grant(UUID actor, ResourceKey<Level> dimension,
                          long expiresAt) {
     }
 }

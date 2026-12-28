@@ -51,7 +51,7 @@ public final class SubLevelDefaultSkillsSmoke {
     }
 
     @SubscribeEvent
-    public static void clientTick(ClientTickEvent.Post event) {
+    public static void clientTick(ClientTickEvent.Post ignored) {
         if (!ENABLED || closing) return;
         var client = Minecraft.getInstance();
         if (finished || failed) {

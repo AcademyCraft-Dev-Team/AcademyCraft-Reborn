@@ -47,7 +47,7 @@ object BatchProcessor {
             if (resolvedTarget != null) {
                 resolvedTarget.merge(op)
             } else {
-                val batch = DeferredBatch(op, key)
+                val batch = DeferredBatch(op)
                 batches.add(plan.index.coerceIn(0, batches.size), batch)
                 lastByKey[key] = batch
             }
@@ -182,7 +182,7 @@ object BatchProcessor {
     }
 
     /** 一批可合并的 op, 对标 AOSP `MergingOpBatch`. 回放时按批次顺序统一生成顶点. */
-    private class DeferredBatch(first: ResolvedOp, val key: MergeKey) {
+    private class DeferredBatch(first: ResolvedOp) {
         val pipeline: RenderPipeline = first.pipeline
         private val slotCount: Int = first.slotCount
         private val ops = ArrayList<ResolvedOp>()

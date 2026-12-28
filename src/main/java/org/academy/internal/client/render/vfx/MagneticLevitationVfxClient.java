@@ -53,7 +53,7 @@ public final class MagneticLevitationVfxClient {
         current.updated = world.getGameTime();
     }
 
-    @SubscribeEvent public static void tick(ClientTickEvent.Post event) {
+    @SubscribeEvent public static void tick(ClientTickEvent.Post ignored) {
         resetWorld();
         var iterator = EFFECTS.values().iterator();
         while (iterator.hasNext()) {

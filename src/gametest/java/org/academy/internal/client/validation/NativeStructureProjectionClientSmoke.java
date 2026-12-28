@@ -12,6 +12,7 @@ import net.minecraft.resources.Identifier;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.InteractionHand;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.AbstractFurnaceBlock;
@@ -45,6 +46,7 @@ import org.academy.api.common.structure.StructureQueries;
 import org.academy.api.common.structure.StructureRef;
 import org.academy.api.common.structure.StructureWriteResult;
 import org.academy.internal.client.renderer.entity.NativeStructureProjectionRenderer;
+import org.academy.internal.client.structure.NativeStructureClientInteraction;
 import org.academy.internal.client.structure.NativeStructureRaycast;
 import org.academy.internal.common.network.NativeStructureUsePacket;
 import org.academy.internal.common.structure.NativeStructureRuntime;
@@ -100,7 +102,6 @@ public final class NativeStructureProjectionClientSmoke {
     // The integrated server exclusively owns the fields below.
     private static NativeStructureRuntime runtime;
     private static StructureHandle handle;
-    private static BlockPos hostBase;
     private static int serverTicks;
     private static int acceptedAt = -1;
     private static int replayAt = -1;
@@ -111,7 +112,7 @@ public final class NativeStructureProjectionClientSmoke {
     }
 
     @SubscribeEvent
-    public static void clientTick(ClientTickEvent.Post event) {
+    public static void clientTick(ClientTickEvent.Post ignored) {
         if (!ENABLED || finished) return;
         var minecraft = Minecraft.getInstance();
         if (minecraft.level == null || minecraft.player == null) return;
@@ -161,7 +162,7 @@ public final class NativeStructureProjectionClientSmoke {
             if (++stableTicks < 20) return;
             originalHit = picked.structureHit();
             useSent = true;
-            require(org.academy.internal.client.structure.NativeStructureClientInteraction.tryUse(minecraft),
+            require(NativeStructureClientInteraction.tryUse(minecraft),
                     "The empty-hand client input route must send the actual structure use packet");
             AcademyCraft.LOGGER.info("NATIVE_STRUCTURE_PROJECTION_CLIENT_USE_SENT ref={} local={} revision={}",
                     reference, LEVER, originalHit.geometryRevision());
@@ -172,7 +173,7 @@ public final class NativeStructureProjectionClientSmoke {
                     || !view.getBlockState(LAMP).getValue(RedstoneLampBlock.LIT)
                     || stamp.revision() == originalHit.geometryRevision()) return;
             replaySent = true;
-            MisakaNetworkClient.send(new NativeStructureUsePacket(originalHit));
+            MisakaNetworkClient.send(new NativeStructureUsePacket(1L, originalHit, InteractionHand.MAIN_HAND));
             AcademyCraft.LOGGER.info("NATIVE_STRUCTURE_PROJECTION_CLIENT_NONCE_REPLAY_SENT old={} current={}",
                     originalHit.geometryRevision(), stamp.revision());
             return;
@@ -264,7 +265,7 @@ public final class NativeStructureProjectionClientSmoke {
     }
 
     private static void prepare(ServerPlayer player, ServerLevel level) {
-        hostBase = findEmptyHostArea(player.level(), player.blockPosition());
+        var hostBase = findEmptyHostArea(player.level(), player.blockPosition());
         expectedPose = StructurePose.identity(Vec3.atLowerCornerOf(hostBase.subtract(SUPPORT)));
         handle.setPose(expectedPose);
         put(SUPPORT, new StructureBlockData(Blocks.STONE.defaultBlockState()));

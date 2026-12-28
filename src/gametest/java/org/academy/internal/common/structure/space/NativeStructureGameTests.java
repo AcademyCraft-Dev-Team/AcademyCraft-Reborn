@@ -15,6 +15,7 @@ import net.minecraft.gametest.framework.TestEnvironmentDefinition;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.FullChunkStatus;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.permissions.PermissionSet;
@@ -103,7 +104,6 @@ public final class NativeStructureGameTests {
         private final BlockPos hostDecoy;
         private StructureHandle a;
         private StructureHandle b;
-        private CompletableFuture<Void> threadCheck;
         private boolean finished;
 
         private Scenario(GameTestHelper helper) {
@@ -160,7 +160,7 @@ public final class NativeStructureGameTests {
             decoy.setItem(0, new ItemStack(Items.EMERALD, 11));
             decoy.setChanged();
 
-            var originalTag = chestData(levelA, CHEST, Items.DIAMOND, 7).blockEntityData();
+            var originalTag = chestData(levelA, Items.DIAMOND, 7).blockEntityData();
             if (originalTag == null) {
                 throw helper.assertionException(Component.literal("Chest fixture must contain complete NBT"));
             }
@@ -170,7 +170,7 @@ public final class NativeStructureGameTests {
             check(expectedTag.equals(replacement.blockEntityData()),
                     "StructureBlockData must detach the constructor's mutable NBT");
             put(a, CHEST, replacement);
-            put(b, CHEST, chestData(levelB, CHEST, Items.GOLD_INGOT, 13));
+            put(b, CHEST, chestData(levelB, Items.GOLD_INGOT, 13));
             var read = a.world().read(CHEST);
             var alias = read.blockEntityData();
             if (alias == null) throw helper.assertionException(Component.literal("Live chest read must contain NBT"));
@@ -186,7 +186,7 @@ public final class NativeStructureGameTests {
             check(a.world().compareAndSet(CHEST, read, new StructureBlockData(Blocks.STONE.defaultBlockState()))
                             == StructureWriteResult.CONFLICT,
                     "Unchanged state with changed inventory must reject stale CAS");
-            put(a, CHEST, chestData(levelA, CHEST, Items.DIAMOND, 7));
+            put(a, CHEST, chestData(levelA, Items.DIAMOND, 7));
             check(a.world().compareAndSet(new BlockPos(-33, 80, 0),
                             new StructureBlockData(Blocks.AIR.defaultBlockState()), replacement)
                             == StructureWriteResult.OUT_OF_BOUNDS,
@@ -356,7 +356,7 @@ public final class NativeStructureGameTests {
             var ref = a.reference();
             var pose = a.pose();
             var air = new StructureBlockData(Blocks.AIR.defaultBlockState());
-            threadCheck = CompletableFuture.runAsync(() -> {
+            var threadCheck = CompletableFuture.runAsync(() -> {
                 expectIllegalState(() -> access.read(CHEST));
                 expectIllegalState(() -> access.compareAndSet(CHEST, air, air));
                 expectIllegalState(handle::pose);
@@ -368,7 +368,7 @@ public final class NativeStructureGameTests {
             });
             after(100, () -> {
                 check(threadCheck.isDone(), "Off-thread calls must reject immediately without server dispatch");
-                threadCheck.getNow(null);
+                threadCheck.join();
             });
         }
 
@@ -460,7 +460,7 @@ public final class NativeStructureGameTests {
             var previousSaveFailure = NativeStructureStorageErrors.failed(Objects.requireNonNull(failedSave));
             var position = new ChunkPos(0, 0);
             AcademyCraft.LOGGER.info("NATIVE_STRUCTURE_SYNTHETIC_IO_REPORTS_BEGIN slots=2,3");
-            var control = net.minecraft.resources.ResourceKey.create(Registries.DIMENSION,
+            var control = ResourceKey.create(Registries.DIMENSION,
                     AcademyCraft.academy("synthetic_host_control"));
             server.reportChunkSaveFailure(new IOException("Synthetic native-space GameTest host control"),
                     new RegionStorageInfo("native_space_gametest", control, "chunk"), position);
@@ -587,9 +587,9 @@ public final class NativeStructureGameTests {
         }
     }
 
-    private static StructureBlockData chestData(ServerLevel level, BlockPos position, Item item, int count) {
+    private static StructureBlockData chestData(ServerLevel level, Item item, int count) {
         var state = Blocks.CHEST.defaultBlockState();
-        var chest = new ChestBlockEntity(position, state);
+        var chest = new ChestBlockEntity(CHEST, state);
         chest.setItem(0, new ItemStack(item, count));
         return new StructureBlockData(state, chest.saveWithFullMetadata(level.registryAccess()));
     }

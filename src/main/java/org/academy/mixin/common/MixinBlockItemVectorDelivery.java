@@ -25,7 +25,7 @@ public abstract class MixinBlockItemVectorDelivery {
     @WrapOperation(method = "canPlace", at = @At(value = "INVOKE",
             target = "Lnet/minecraft/world/level/Level;isUnobstructed(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/phys/shapes/CollisionContext;)Z"))
     private boolean academy$allowOccupiedLanding(Level level, BlockState state, BlockPos pos, CollisionContext collision,
-                                                Operation<Boolean> original, BlockPlaceContext placement, BlockState placed) {
+                                                Operation<Boolean> original, BlockPlaceContext placement, BlockState ignoredPlaced) {
         return placement instanceof VectorBlockThrow.DeliveryPlacement || placement instanceof TeleportPlacement
                 || original.call(level, state, pos, collision);
     }

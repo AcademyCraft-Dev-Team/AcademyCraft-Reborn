@@ -34,7 +34,7 @@ public final class ElectricArcEmitter {
                 number("hint", 0), number("flicker_rate", 18), number("opacity", 1));
     }
 
-    public static SimNode bolt(VfxBlock block, PortValueSource ports) {
+    public static SimNode bolt(VfxBlock block, PortValueSource ignoredPorts) {
         long group = SkyDischargeEmitter.newGroup();
         float[] epoch = {Float.NaN};
         var path = new ArcCurve();
@@ -95,7 +95,7 @@ public final class ElectricArcEmitter {
         };
     }
 
-    public static SimNode orbit(VfxBlock block, PortValueSource ports) {
+    public static SimNode orbit(VfxBlock block, PortValueSource ignoredPorts) {
         long group = SkyDischargeEmitter.newGroup();
         float[] epoch = {Float.NaN};
         var path = new ArcCurve();

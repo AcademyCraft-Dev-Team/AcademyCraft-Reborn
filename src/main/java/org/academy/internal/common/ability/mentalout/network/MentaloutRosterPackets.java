@@ -1,6 +1,5 @@
 package org.academy.internal.common.ability.mentalout.network;
 
-import org.academy.internal.common.ability.mentalout.Mentalout;
 import org.academy.internal.common.ability.mentalout.control.MentaloutControlContext;
 import org.academy.internal.common.ability.mentalout.control.MentaloutRequestGuard;
 

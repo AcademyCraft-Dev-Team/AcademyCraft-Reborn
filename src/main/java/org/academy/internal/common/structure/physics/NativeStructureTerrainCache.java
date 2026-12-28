@@ -42,7 +42,7 @@ public final class NativeStructureTerrainCache {
         requireThread();
         try {
             var scan = NativeStructurePhysicsGeometry.terrainScan(host, bounds, origin, maxBoxes);
-            if (scan.equals(cachedScan) && aggregate != null && aggregate.stillValid()) {
+            if (Objects.equals(scan, cachedScan) && aggregate != null && aggregate.stillValid()) {
                 NativeStructurePhysicsGeometry.requireTerrainBudget(aggregate.boxes().size(), aggregate.readCount(), maxBoxes);
                 NativeStructurePhysicsGeometry.terrainScan(host, bounds, origin, maxBoxes);
                 hits = Math.addExact(hits, partitions.size());
@@ -50,10 +50,10 @@ public final class NativeStructureTerrainCache {
             }
             var readBounds = scan.inflate(1);
             var candidates = new LinkedHashMap<AABB, NativeStructurePhysicsGeometry.Snapshot>();
-            boolean unchanged = scan.equals(cachedScan) && aggregate != null;
+            boolean unchanged = Objects.equals(scan, cachedScan) && aggregate != null;
             int boxes = 0, reads = 0;
             for (var cells : partitionBounds(scan)) {
-                var previous = scan.equals(cachedScan) ? partitions.get(cells) : null;
+                var previous = Objects.equals(scan, cachedScan) ? partitions.get(cells) : null;
                 NativeStructurePhysicsGeometry.Snapshot next;
                 if (previous != null && previous.stillValid()) {
                     next = previous;

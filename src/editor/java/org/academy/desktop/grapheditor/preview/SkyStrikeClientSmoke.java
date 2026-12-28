@@ -42,7 +42,7 @@ public final class SkyStrikeClientSmoke {
     }
 
     @SubscribeEvent
-    public static void tick(ClientTickEvent.Post event) {
+    public static void tick(ClientTickEvent.Post ignored) {
         if (!Boolean.getBoolean("academy.skyStrikeSmoke")) return;
         var mc = Minecraft.getInstance();
         if (mc.level == null) {

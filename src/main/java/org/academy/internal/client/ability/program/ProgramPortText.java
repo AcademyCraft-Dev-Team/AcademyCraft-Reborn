@@ -12,7 +12,6 @@ import org.academy.internal.common.ability.aeromanip.program.AeromanipProgramNod
 import org.academy.internal.common.ability.program.ProgramFactorCatalog;
 import org.academy.internal.common.ability.program.ProgramPackageNodes;
 import org.academy.internal.common.ability.program.editor.ProgramEditorNodeCatalog;
-import org.jspecify.annotations.Nullable;
 
 import java.util.Map;
 import java.util.Set;

@@ -13,28 +13,18 @@ import java.util.stream.IntStream;
 import static org.junit.jupiter.api.Assertions.*;
 
 class PrecisionGraphTest {
-    private static void writeLegacyNode(
-            DataOutputStream data,
-            int id,
-            PrecisionGraph.NodeKind kind,
-            double parameter
-    ) throws Exception {
+    private static void writeLegacyNode(DataOutputStream data, int id, PrecisionGraph.NodeKind kind) throws Exception {
         data.writeInt(id);
         data.writeByte(kind.ordinal());
-        data.writeDouble(parameter);
+        data.writeDouble(0.0);
         data.writeFloat(0.0f);
         data.writeFloat(0.0f);
     }
 
-    private static void writeStableNode(
-            DataOutputStream data,
-            int id,
-            PrecisionGraph.NodeKind kind,
-            double parameter
-    ) throws Exception {
+    private static void writeStableNode(DataOutputStream data, int id, PrecisionGraph.NodeKind kind) throws Exception {
         data.writeInt(id);
         data.writeByte(kind.wireId());
-        data.writeDouble(parameter);
+        data.writeDouble(0.0);
         data.writeFloat(0.0f);
         data.writeFloat(0.0f);
     }
@@ -392,8 +382,8 @@ class PrecisionGraphTest {
         try (var data = new DataOutputStream(output)) {
             data.writeByte(1);
             data.writeByte(2);
-            writeLegacyNode(data, 1, PrecisionGraph.NodeKind.ROSTER, 0.0);
-            writeLegacyNode(data, 2, PrecisionGraph.NodeKind.MENTAL_STUPOR, 0.0);
+            writeLegacyNode(data, 1, PrecisionGraph.NodeKind.ROSTER);
+            writeLegacyNode(data, 2, PrecisionGraph.NodeKind.MENTAL_STUPOR);
             data.writeByte(1);
             data.writeInt(1);
             data.writeByte(0);
@@ -444,8 +434,8 @@ class PrecisionGraphTest {
         try (var data = new DataOutputStream(output)) {
             data.writeByte(2);
             data.writeByte(2);
-            writeStableNode(data, 1, PrecisionGraph.NodeKind.ROSTER, 0.0);
-            writeStableNode(data, 2, PrecisionGraph.NodeKind.MENTAL_STUPOR, 0.0);
+            writeStableNode(data, 1, PrecisionGraph.NodeKind.ROSTER);
+            writeStableNode(data, 2, PrecisionGraph.NodeKind.MENTAL_STUPOR);
             data.writeByte(1);
             data.writeInt(1);
             data.writeByte(0);

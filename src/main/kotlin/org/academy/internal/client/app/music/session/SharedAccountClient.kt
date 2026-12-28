@@ -1,11 +1,11 @@
 package org.academy.internal.client.app.music.session
 
 import com.google.gson.GsonBuilder
+import com.google.gson.JsonObject
 import net.minecraft.client.Minecraft
 import net.neoforged.neoforge.client.event.ClientPlayerNetworkEvent
 import net.neoforged.neoforge.common.NeoForge
 import net.neoforged.bus.api.SubscribeEvent
-import org.academy.AcademyCraft
 import org.academy.api.client.gui.state.UiState
 import org.academy.internal.client.app.music.netease.NeteaseCredentialManager
 import org.academy.internal.client.app.music.qq.QqCredentialManager
@@ -83,7 +83,7 @@ object SharedAccountClient {
         val payload = when (provider.lowercase()) {
             "qq" -> {
                 val credential = QqCredentialManager.getCredential() ?: return false
-                val root = com.google.gson.JsonObject()
+                val root = JsonObject()
                 root.addProperty("musicid", credential.musicId)
                 root.addProperty("musickey", credential.musicKey)
                 root.addProperty("keyExpiresIn", credential.keyExpiresIn)
@@ -94,7 +94,7 @@ object SharedAccountClient {
             "netease" -> {
                 val cookie = NeteaseCredentialManager.getEffectiveCookie()
                 if (cookie.isBlank()) return false
-                val root = com.google.gson.JsonObject()
+                val root = JsonObject()
                 root.addProperty("cookie", cookie)
                 gson.toJson(root)
             }
@@ -161,12 +161,12 @@ object SharedAccountClient {
     }
 
     @SubscribeEvent
-    fun onLoggingIn(@Suppress("unused") event: ClientPlayerNetworkEvent.LoggingIn) {
+    fun onLoggingIn(event: ClientPlayerNetworkEvent.LoggingIn) {
         requestPlaylist()
     }
 
     @SubscribeEvent
-    fun onLoggingOut(@Suppress("unused") event: ClientPlayerNetworkEvent.LoggingOut) {
+    fun onLoggingOut(event: ClientPlayerNetworkEvent.LoggingOut) {
         lastStatus = null
         pendingResolves.values.forEach { it.completeExceptionally(IOException("disconnected")) }
         pendingResolves.clear()

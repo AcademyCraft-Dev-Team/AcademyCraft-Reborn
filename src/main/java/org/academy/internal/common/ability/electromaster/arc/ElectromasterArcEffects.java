@@ -24,6 +24,7 @@ import org.academy.internal.common.ability.shared.linear.LinearSegment;
 import org.academy.internal.common.world.entity.skill.ArcEffect;
 import org.joml.Vector3f;
 import org.joml.Vector3fc;
+import org.jspecify.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -77,7 +78,7 @@ public final class ElectromasterArcEffects {
     }
 
     public static List<ArcPath> spearBundle(Vec3 start, Vec3 end, int strands, float radius, long seed) {
-        if (!isFinite(start) || !isFinite(end) || start.distanceToSqr(end) < 1.0E-8) return List.of();
+        if (isInvalidVector(start) || isInvalidVector(end) || start.distanceToSqr(end) < 1.0E-8) return List.of();
 
         var strandCount = Math.max(3, strands);
         var resolvedRadius = Math.max(0.04f, radius);
@@ -167,7 +168,7 @@ public final class ElectromasterArcEffects {
     }
 
     public static List<ArcPath> chainBundle(Vec3 start, Vec3 end, long seed) {
-        if (!isFinite(start) || !isFinite(end) || start.distanceToSqr(end) < 1.0E-8) return List.of();
+        if (isInvalidVector(start) || isInvalidVector(end) || start.distanceToSqr(end) < 1.0E-8) return List.of();
         var paths = new ArrayList<ArcPath>(3);
         for (var strand = 0; strand < 3; strand++) {
             paths.add(new ArcPath(
@@ -187,7 +188,7 @@ public final class ElectromasterArcEffects {
         ElectromasterGraphEffects.spawnBolt(level, start, end, ElectromasterGraphEffects.BoltStyle.CHAIN);
     }
 
-    public static void spawnBeamCoils(ServerLevel level, LinearSegment segment) {
+    public static void spawnBeamCoils(ServerLevel level, @Nullable LinearSegment segment) {
         if (segment == null || !segment.isFinite() || segment.length() < 1.0) return;
         var direction = segment.direction();
         var paths = new ArrayList<ArcPath>();
@@ -226,7 +227,7 @@ public final class ElectromasterArcEffects {
         spawnSkyStrike(level, impact, SkyStrikeProfile.LIGHTNING_STORM);
     }
 
-    public static void spawnSkyStrike(ServerLevel level, Vec3 impact, SkyStrikeProfile profile) {
+    public static void spawnSkyStrike(ServerLevel level, Vec3 impact, @Nullable SkyStrikeProfile profile) {
         var random = level.getRandom();
         var resolvedProfile = profile == null ? SkyStrikeProfile.LIGHTNING_STORM : profile;
         SkyStrikeVisualPacket.broadcast(level, impact, resolvedProfile);
@@ -275,8 +276,8 @@ public final class ElectromasterArcEffects {
         return value * value * (3.0 - 2.0 * value);
     }
 
-    private static boolean isFinite(Vec3 value) {
-        return value != null && Double.isFinite(value.x) && Double.isFinite(value.y)
-                && Double.isFinite(value.z);
+    private static boolean isInvalidVector(Vec3 value) {
+        return value == null || !Double.isFinite(value.x) || !Double.isFinite(value.y)
+                || !Double.isFinite(value.z);
     }
 }

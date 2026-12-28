@@ -18,7 +18,7 @@ import net.neoforged.neoforge.event.server.ServerStoppedEvent;
 import net.neoforged.neoforge.event.tick.ServerTickEvent;
 import org.academy.AcademyCraft;
 import org.academy.api.common.entitycontrol.AttackDecision;
-import org.academy.internal.common.ability.mentalout.*;
+import org.academy.api.common.entitycontrol.MentalImmunity;
 import org.academy.internal.common.ability.mentalout.precision.PrecisionOperationRuntime;
 import org.academy.internal.common.ability.mentalout.skills.lv5.MindDestruction;
 
@@ -187,7 +187,7 @@ public final class MentalControlEvents {
         PlayerControlSessionManager.clear();
         MindDestruction.clear();
         MentalResistanceManager.clear();
-        org.academy.api.common.entitycontrol.MentalImmunity.clear();
+        MentalImmunity.clear();
         PrecisionOperationRuntime.clear(event.getServer());
     }
 }

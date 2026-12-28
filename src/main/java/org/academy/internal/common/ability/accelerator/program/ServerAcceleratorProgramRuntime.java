@@ -7,15 +7,11 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.projectile.Projectile;
-import net.minecraft.world.entity.projectile.ProjectileUtil;
-import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
-import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 import org.academy.api.common.ability.program.ProgramStructureMoveRequest;
-import org.academy.api.server.ability.WorldBlockTargets;
 import org.academy.api.common.ability.Skill;
 import org.academy.api.common.ability.WhiteWingAction;
 import org.academy.api.common.ability.program.ForwardingProgramTargetResolver;
@@ -33,9 +29,11 @@ import org.academy.api.common.ability.program.ProgramVector;
 import org.academy.api.common.structure.StructureDynamics;
 import org.academy.api.common.structure.StructureRef;
 import org.academy.api.common.structure.upgrade.StructureCaptureExtractions;
+import org.academy.internal.common.ability.accelerator.skills.lv3.KineticThrow;
+import org.academy.internal.common.ability.program.ProgramImpulseAccumulator;
+import org.academy.internal.common.ability.program.ProgramStructureControlChecks;
 import org.academy.internal.common.ability.program.ProgramStructureExtraction;
 import org.academy.api.common.structure.StructureSpaces;
-import org.academy.api.common.structure.StructureTransactions;
 import org.academy.api.server.ability.AbilitySystemServer;
 import org.academy.internal.common.ability.Skills;
 import org.academy.internal.common.ability.accelerator.movement.VectorStructureService;
@@ -50,7 +48,10 @@ import org.academy.internal.common.ability.program.ProgramProjection;
 import org.academy.internal.common.ability.program.ProgramProjectionIndex;
 import org.academy.internal.common.ability.program.CheckedProgramTarget;
 import org.academy.api.server.ability.program.PrecisionTarget;
+import org.academy.api.server.ability.program.ProgramSpacePolicy;
 import org.academy.internal.common.ability.program.ProgramStructureCaptureMonitor;
+import org.academy.internal.common.ability.program.ServerStructureGroupControl;
+import org.academy.internal.common.ability.program.ServerStructureGroupMovement;
 import org.academy.internal.common.ability.program.StructureProgramActions;
 import org.academy.internal.common.ability.program.SubLevelProgramControl;
 import org.academy.internal.common.ability.program.ProgramOrientationControl;
@@ -63,7 +64,6 @@ import org.academy.internal.common.ability.program.ServerProgramTargetResolver;
 import org.academy.internal.common.entitycontrol.EntityMotionGuard;
 import org.academy.internal.common.sublevel.SubLevelStructureRefs;
 import org.academy.internal.common.world.damagesource.CtaFriendlyFireWhitelist;
-import org.academy.internal.common.world.damagesource.PvpSetting;
 import org.academy.internal.common.world.damagesource.DestroyBlocksSetting;
 import org.jspecify.annotations.NonNull;
 import org.jspecify.annotations.Nullable;
@@ -71,10 +71,10 @@ import org.jspecify.annotations.Nullable;
 import java.util.*;
 
 public final class ServerAcceleratorProgramRuntime implements AcceleratorProgramRuntime, ForwardingProgramTargetResolver {
-    private final org.academy.internal.common.ability.program.ProgramImpulseAccumulator impulses =
-            new org.academy.internal.common.ability.program.ProgramImpulseAccumulator();
-    private final org.academy.internal.common.ability.program.ProgramImpulseAccumulator structureImpulses =
-            new org.academy.internal.common.ability.program.ProgramImpulseAccumulator();
+    private final ProgramImpulseAccumulator impulses =
+            new ProgramImpulseAccumulator();
+    private final ProgramImpulseAccumulator structureImpulses =
+            new ProgramImpulseAccumulator();
     public static final double MAX_QUERY_RANGE = AbilityProgramSpatialRanges.forCategory(
             AcceleratorProgramNodeCatalog.ACCELERATOR).queryRange();
     public static final double MAX_ACTION_RANGE = AbilityProgramSpatialRanges.forCategory(
@@ -94,7 +94,7 @@ public final class ServerAcceleratorProgramRuntime implements AcceleratorProgram
     private final UUID runtimeToken = UUID.randomUUID();
     private final SubLevelProgramControl subLevelControls;
     private final ProgramOrientationControl orientationControls;
-    private final org.academy.internal.common.ability.program.ServerStructureGroupControl groupControls;
+    private final ServerStructureGroupControl groupControls;
     private @Nullable StructureRef pendingExtraction;
     private @Nullable UUID pendingExtractionTransaction;
     private @Nullable ServerLevel pendingExtractionHost;
@@ -120,9 +120,9 @@ public final class ServerAcceleratorProgramRuntime implements AcceleratorProgram
         actionReach = ProgramReach.action(player, AcceleratorProgramNodeCatalog.ACCELERATOR);
         subLevelControls = new SubLevelProgramControl(player, runtimeToken, actionReach);
         orientationControls = new ProgramOrientationControl(player, actionReach, this::validateOrientationControl);
-        groupControls = new org.academy.internal.common.ability.program.ServerStructureGroupControl(player, actionReach, Skills.KINETIC_THROW.get(),
+        groupControls = new ServerStructureGroupControl(player, actionReach, Skills.KINETIC_THROW.get(),
                 (STRUCTURE_CONTROL_COST + STRUCTURE_MOVE_COST) * costMultiplier,
-                () -> requireCasterReady(Skills.KINETIC_THROW.get()), reference -> null, reference -> org.academy.internal.common.ability.program.ServerStructureGroupMovement.Profile.kinetic(subLevelControls.kineticTier(reference.reference())));
+                () -> requireCasterReady(Skills.KINETIC_THROW.get()), reference -> null, reference -> ServerStructureGroupMovement.Profile.kinetic(subLevelControls.kineticTier(reference.reference())));
     }
 
     @Override
@@ -180,11 +180,11 @@ public final class ServerAcceleratorProgramRuntime implements AcceleratorProgram
 
     @Override
     public ProgramActionTransaction.ProgramAction guardEntities(ProgramFactor.Collection targets) {
-        return guardEntities(targets, java.util.Map.of());
+        return guardEntities(targets, Map.of());
     }
 
     ProgramActionTransaction.ProgramAction guardEntities(ProgramFactor.Collection targets,
-            java.util.Map<LivingEntity, PrecisionTarget> projected) {
+            Map<LivingEntity, PrecisionTarget> projected) {
         return new ProgramActionTransaction.ProgramAction() {
             private List<LivingEntity> subjects = List.of();
 
@@ -198,7 +198,7 @@ public final class ServerAcceleratorProgramRuntime implements AcceleratorProgram
                         .filter(LivingEntity.class::isInstance).map(LivingEntity.class::cast).toList();
                 if (!projected.isEmpty()) {
                     if (projected.values().stream().anyMatch(binding -> !binding.valid())) throw ProgramProjection.unavailable();
-                    var combined = new java.util.LinkedHashSet<>(subjects);
+                    var combined = new LinkedHashSet<>(subjects);
                     combined.addAll(projected.keySet());
                     subjects = List.copyOf(combined);
                 }
@@ -263,13 +263,13 @@ public final class ServerAcceleratorProgramRuntime implements AcceleratorProgram
 
     public static List<Projectile> incomingProjectiles(ServerPlayer player, double radius) {
         var center = player.getBoundingBox().getCenter();
-        if (org.academy.api.server.ability.program.ProgramSpacePolicy.canProject(player)) {
+        if (ProgramSpacePolicy.canProject(player)) {
             if (Double.isNaN(radius) || radius < 0.0) return List.of();
             var effectiveRadius = Double.isInfinite(radius) ? Double.MAX_VALUE : radius;
             var level = player.level();
             var area = ProgramReach.query(player).resolve();
             var localRadius = Math.min(effectiveRadius, Math.max(128.0, area.maximumRadius()));
-            var matches = new java.util.ArrayList<>(level.getEntitiesOfClass(Projectile.class,
+            var matches = new ArrayList<>(level.getEntitiesOfClass(Projectile.class,
                     new AABB(center, center).inflate(localRadius),
                     projectile -> isIncomingProjectile(player, center, projectile)
                             && center.distanceToSqr(projectile.position()) <= localRadius * localRadius
@@ -327,8 +327,8 @@ public final class ServerAcceleratorProgramRuntime implements AcceleratorProgram
                 if (activeProjection != null) {
                     target = activeProjection.requireEntity(player);
                 } else if (entityReference instanceof Entity raw && raw.isAlive() && !raw.isRemoved()
-                        && (raw.level() != level() || !actionReach.contains(raw.position()))
-                        && org.academy.api.server.ability.program.ProgramSpacePolicy.canProject(player)
+                        && (raw.level() != player.level() || !actionReach.contains(raw.position()))
+                        && ProgramSpacePolicy.canProject(player)
                         && raw.level() instanceof ServerLevel rawLevel) {
                     activeProjection = ProgramProjection.targetAny(player, rawLevel, raw.position(), raw);
                     if (activeProjection == null) throw ProgramProjection.unavailable();
@@ -376,8 +376,8 @@ public final class ServerAcceleratorProgramRuntime implements AcceleratorProgram
             if (projection != null) {
                 target = projection.requireEntity(player);
             } else if (reference instanceof Entity raw && raw.isAlive() && !raw.isRemoved()
-                    && (raw.level() != level() || !actionReach.contains(raw.position()))
-                    && org.academy.api.server.ability.program.ProgramSpacePolicy.canProject(player)
+                    && (raw.level() != player.level() || !actionReach.contains(raw.position()))
+                    && ProgramSpacePolicy.canProject(player)
                     && raw.level() instanceof ServerLevel rawLevel) {
                 projection = ProgramProjection.targetAny(player, rawLevel, raw.position(), raw);
                 if (projection == null) throw ProgramProjection.unavailable();
@@ -408,7 +408,7 @@ public final class ServerAcceleratorProgramRuntime implements AcceleratorProgram
                     .orElseThrow(() -> new IllegalArgumentException("Structure is unavailable, controlled or outside program range"));
             if (speed == 0) return ProgramActionTransaction.Undo.NONE;
             charge(Skills.VECTOR_ACCEL.get(), vectorCost(AcceleratorProgramStrength.STANDARD));
-            return structureImpulses.addStructure(level().getGameTime(), target.runtimeId(), body.velocity(),
+            return structureImpulses.addStructure(player.level().getGameTime(), target.runtimeId(), body.velocity(),
                     vector(direction).scale(Math.clamp(speed, -1280, 1280)),
                     vectorImpulse(AcceleratorProgramStrength.MAXIMUM) * 20, body.changeVelocity());
         };
@@ -435,8 +435,8 @@ public final class ServerAcceleratorProgramRuntime implements AcceleratorProgram
                 if (activeProjection != null) {
                     target = activeProjection.requireEntity(player);
                 } else if (entityReference instanceof Entity raw && raw.isAlive() && !raw.isRemoved()
-                        && (raw.level() != level() || !actionReach.contains(raw.position()))
-                        && org.academy.api.server.ability.program.ProgramSpacePolicy.canProject(player)
+                        && (raw.level() != player.level() || !actionReach.contains(raw.position()))
+                        && ProgramSpacePolicy.canProject(player)
                         && raw.level() instanceof ServerLevel rawLevel) {
                     activeProjection = ProgramProjection.targetAny(player, rawLevel, raw.position(), raw);
                     if (activeProjection == null) throw ProgramProjection.unavailable();
@@ -496,8 +496,8 @@ public final class ServerAcceleratorProgramRuntime implements AcceleratorProgram
                 return ProgramActionTransaction.Undo.NONE;
             }
             if (entityReference instanceof LivingEntity rawLiving && rawLiving.isAlive() && !rawLiving.isRemoved()
-                    && (rawLiving.level() != level() || !actionReach.contains(rawLiving.position()))
-                    && org.academy.api.server.ability.program.ProgramSpacePolicy.canProject(player)
+                    && (rawLiving.level() != player.level() || !actionReach.contains(rawLiving.position()))
+                    && ProgramSpacePolicy.canProject(player)
                     && rawLiving.level() instanceof ServerLevel rawLevel) {
                 var projection = ProgramProjection.target(player, rawLevel, rawLiving.position(), rawLiving);
                 if (projection == null) throw ProgramProjection.unavailable();
@@ -541,7 +541,7 @@ public final class ServerAcceleratorProgramRuntime implements AcceleratorProgram
                 } else {
                     requirePositionInRange(targets.requireSameDimensionPosition(position));
                     var block = BlockPos.containing(center);
-                    if (!level().hasChunkAt(block) || !level().getWorldBorder().isWithinBounds(block))
+                    if (!player.level().hasChunkAt(block) || !player.level().getWorldBorder().isWithinBounds(block))
                         throw ProgramProjection.unavailable();
                 }
             }
@@ -576,8 +576,8 @@ public final class ServerAcceleratorProgramRuntime implements AcceleratorProgram
                 if (activeProjection != null) {
                     ref = activeProjection.requireHostileProjectile(player);
                 } else if (projectileReference instanceof Projectile raw && raw.isAlive() && !raw.isRemoved()
-                        && (raw.level() != level() || !actionReach.contains(raw.position()))
-                        && org.academy.api.server.ability.program.ProgramSpacePolicy.canProject(player)
+                        && (raw.level() != player.level() || !actionReach.contains(raw.position()))
+                        && ProgramSpacePolicy.canProject(player)
                         && raw.level() instanceof ServerLevel rawLevel) {
                     activeProjection = ProgramProjection.target(player, rawLevel, raw.position(), raw);
                     if (activeProjection == null) throw ProgramProjection.unavailable();
@@ -623,18 +623,18 @@ public final class ServerAcceleratorProgramRuntime implements AcceleratorProgram
     ) {
         return switch (target) {
             case ProgramFactor.Entity entity -> {
-                var found = level().getEntity(entity.id());
-                if (found == null && org.academy.api.server.ability.program.ProgramSpacePolicy.canProject(player)) {
-                    for (var other : level().getServer().getAllLevels()) {
-                        if (other == level()) continue;
+                var found = player.level().getEntity(entity.id());
+                if (found == null && ProgramSpacePolicy.canProject(player)) {
+                    for (var other : player.level().getServer().getAllLevels()) {
+                        if (other == player.level()) continue;
                         found = other.getEntity(entity.id());
                         if (found != null) break;
                     }
                 }
                 if (found != null && found.level() instanceof ServerLevel foundLevel
-                        && org.academy.api.server.ability.program.ProgramSpacePolicy.canProject(player)) {
+                        && ProgramSpacePolicy.canProject(player)) {
                     var dest = found.position().add(vector(direction).scale(displacementRange(strength)));
-                    if (foundLevel != level() || !actionReach.contains(found.position()) || !actionReach.contains(dest)) {
+                    if (foundLevel != player.level() || !actionReach.contains(found.position()) || !actionReach.contains(dest)) {
                         var handle = ProgramProjection.targetAny(player, foundLevel, found.position(), found);
                         if (handle == null) throw ProgramProjection.unavailable();
                         yield displaceEntity(handle, direction, strength);
@@ -643,9 +643,9 @@ public final class ServerAcceleratorProgramRuntime implements AcceleratorProgram
                 yield displaceEntity(entity, direction, strength);
             }
             case ProgramFactor.Vector block -> {
-                var address = block.value().position(level().dimension().identifier());
+                var address = block.value().position(player.level().dimension().identifier());
                 var proj = actionReach.projection(address);
-                if (proj == null && org.academy.api.server.ability.program.ProgramSpacePolicy.canProject(player)) {
+                if (proj == null && ProgramSpacePolicy.canProject(player)) {
                     var srcPos = BlockPos.containing(block.value().x(), block.value().y(), block.value().z());
                     var dstPos = blockDisplacementDestination(srcPos, direction, blockDisplacementRange(strength));
                     if (!actionReach.contains(Vec3.atCenterOf(dstPos))) {
@@ -675,7 +675,7 @@ public final class ServerAcceleratorProgramRuntime implements AcceleratorProgram
                 requireCasterReady(Skills.VECTOR_ACCEL.get());
                 activeProjection = initialProjection;
                 if (activeProjection == null) {
-                    target = requireMovableEntity(level().getEntity(((ProgramFactor.Entity) entityReference).id()));
+                    target = requireMovableEntity(player.level().getEntity(((ProgramFactor.Entity) entityReference).id()));
                     requireEntityInRange(target);
                 } else {
                     target = activeProjection.requireEntity(player);
@@ -686,7 +686,7 @@ public final class ServerAcceleratorProgramRuntime implements AcceleratorProgram
                 }
                 targetPosition = target.position().add(vector(direction).scale(displacementRange(strength)));
                 if (activeProjection == null && !actionReach.contains(targetPosition)
-                        && org.academy.api.server.ability.program.ProgramSpacePolicy.canProject(player)
+                        && ProgramSpacePolicy.canProject(player)
                         && target.level() instanceof ServerLevel targetLevel) {
                     activeProjection = ProgramProjection.targetAny(player, targetLevel, target.position(), target);
                     if (activeProjection == null) throw ProgramProjection.unavailable();
@@ -718,7 +718,7 @@ public final class ServerAcceleratorProgramRuntime implements AcceleratorProgram
             ProgramDirection direction,
             AcceleratorProgramStrength strength, @Nullable ProgramProjection projection
     ) {
-        var world = projection == null ? level() : projection.level();
+        var world = projection == null ? player.level() : projection.level();
         return new ProgramActionTransaction.ProgramAction() {
             private BlockPos sourcePos;
             private BlockPos destinationPos;
@@ -807,9 +807,9 @@ public final class ServerAcceleratorProgramRuntime implements AcceleratorProgram
                 return StructureOperation.result(operationResult(result));
             }
             pendingExtraction = VectorStructureService.diagnostic(player)
-                    .map(state -> state.reference()).orElse(null);
+                    .map(VectorStructureService.Diagnostic::reference).orElse(null);
             pendingExtractionTransaction = VectorStructureService.pendingProgramCapture(player).orElse(null);
-            pendingExtractionHost = (ServerLevel) player.level();
+            pendingExtractionHost = player.level();
             captureMonitor.track(Optional.ofNullable(pendingExtractionTransaction));
             pendingExtractionTier = tier;
             extractionDeadline = player.level().getGameTime() + (StructureCaptureExtractions.enabled() ? 800 : 400);
@@ -839,8 +839,8 @@ public final class ServerAcceleratorProgramRuntime implements AcceleratorProgram
         }
         if (reference == null || state.stage() == VectorStructureService.Stage.CAPTURING
                 || state.stage() == VectorStructureService.Stage.AWAITING_PHYSICS
-                || org.academy.api.common.structure.StructureDynamics.motion(
-                        (ServerLevel) player.level(), reference).isEmpty()) {
+                || StructureDynamics.motion(
+                        player.level(), reference).isEmpty()) {
             return StructureOperation.result(ProgramStructureOperationResult.pending("capture_pending"));
         }
         var extraction = ProgramStructureExtraction.poll(player, reference);
@@ -893,7 +893,7 @@ public final class ServerAcceleratorProgramRuntime implements AcceleratorProgram
 
     @Override
     public void closeStructureControls() {
-        for (var control : java.util.List.copyOf(issuedControls.values())) releaseStructure(control);
+        for (var control : List.copyOf(issuedControls.values())) releaseStructure(control);
         issuedControls.clear();
     }
 
@@ -909,7 +909,7 @@ public final class ServerAcceleratorProgramRuntime implements AcceleratorProgram
     public @NonNull ProgramStructureOperationResult structureControlStatus(@NonNull ProgramStructureControl control) {
         requireCasterReady(Skills.KINETIC_THROW.get());
         var rejection = validateControl(control);
-        return rejection == null ? org.academy.internal.common.ability.program.ProgramStructureControlChecks.inspect(player, control, actionReach)
+        return rejection == null ? ProgramStructureControlChecks.inspect(player, control, actionReach)
                 : ProgramStructureOperationResult.rejected(rejection);
     }
 
@@ -972,7 +972,7 @@ public final class ServerAcceleratorProgramRuntime implements AcceleratorProgram
 
     @Override public @NonNull Optional<ProgramVector> defaultStructureDisplacement() {
         var look = player.getLookAngle().scale(3);
-        return java.util.Optional.of(new ProgramVector(look.x, look.y, look.z));
+        return Optional.of(new ProgramVector(look.x, look.y, look.z));
     }
 
     @Override public @NonNull Operation moveStructures(@NonNull List<ProgramStructureReference> structures, @NonNull ProgramStructureMoveRequest request) {
@@ -1077,7 +1077,7 @@ public final class ServerAcceleratorProgramRuntime implements AcceleratorProgram
     private StructureOperation launchSubLevelStructure(ProgramStructureControl control,
                                                        ProgramDirection direction,
                                                        AcceleratorProgramStrength strength) {
-        var speed = org.academy.internal.common.ability.accelerator.skills.lv3.KineticThrow.throwSpeed(
+        var speed = KineticThrow.throwSpeed(
                 Skills.KINETIC_THROW.get().hasProficiencyMilestone(player, 3)) * launchSpeedScale(strength);
         return StructureOperation.result(subLevelControls.launch(control, normalized(direction), speed));
     }
@@ -1169,8 +1169,8 @@ public final class ServerAcceleratorProgramRuntime implements AcceleratorProgram
     private void requireEntityMovementDestination(Entity entity, Vec3 destination) {
         var block = BlockPos.containing(destination);
         var moved = entity.getBoundingBox().move(destination.subtract(entity.position()));
-        if (!level().hasChunkAt(block)
-                || !level().getWorldBorder().isWithinBounds(moved)) {
+        if (!player.level().hasChunkAt(block)
+                || !player.level().getWorldBorder().isWithinBounds(moved)) {
             throw new IllegalArgumentException("Entity movement destination is unavailable");
         }
     }
@@ -1207,29 +1207,7 @@ public final class ServerAcceleratorProgramRuntime implements AcceleratorProgram
     }
 
     private boolean sameUsableLevel(Entity entity) {
-        return entity.level() == level() && entity.isAlive() && !entity.isRemoved();
-    }
-
-    private Vec3 requireLocalPosition(ProgramWorldPosition position) {
-        Objects.requireNonNull(position, "position");
-        if (!position.dimension().equals(level().dimension().identifier())) {
-            throw new IllegalArgumentException("Position is in another dimension");
-        }
-        var value = new Vec3(position.x(), position.y(), position.z());
-        if (!Double.isFinite(value.x)
-                || !Double.isFinite(value.y)
-                || !Double.isFinite(value.z)) {
-            throw new IllegalArgumentException("Position is not finite");
-        }
-        return targets.requireLocalPosition(position);
-    }
-
-    private BlockPos requireLocalBlock(ProgramBlockPosition position) {
-        Objects.requireNonNull(position, "position");
-        if (!position.dimension().equals(level().dimension().identifier())) {
-            throw new IllegalArgumentException("Block is in another dimension");
-        }
-        return new BlockPos(position.x(), position.y(), position.z());
+        return entity.level() == player.level() && entity.isAlive() && !entity.isRemoved();
     }
 
     private BlockPos requireStructureHost(ProgramBlockPosition block) {
@@ -1238,18 +1216,18 @@ public final class ServerAcceleratorProgramRuntime implements AcceleratorProgram
         }
         var center = targets.requireSameDimensionPosition(new ProgramWorldPosition(
                 block.dimension(), block.x() + 0.5, block.y() + 0.5, block.z() + 0.5));
-        if (!actionReach.permitsPoint(level(), center)) {
+        if (!actionReach.permitsPoint(player.level(), center)) {
             throw new IllegalArgumentException("Structure host block is outside program range");
         }
         var position = new BlockPos(block.x(), block.y(), block.z());
-        if (!level().hasChunkAt(position) || !level().isInWorldBounds(position)) {
+        if (!player.level().hasChunkAt(position) || !player.level().isInWorldBounds(position)) {
             throw new IllegalArgumentException("Structure host block is unavailable");
         }
         return position;
     }
 
     private ProgramStructureReference programReference(StructureRef reference) {
-        var handle = StructureSpaces.resolve(level().getServer(), reference).orElseThrow(() ->
+        var handle = StructureSpaces.resolve(player.level().getServer(), reference).orElseThrow(() ->
                 new IllegalStateException("Committed structure handle is unavailable"));
         return new ProgramStructureReference(reference, handle.runtimeId());
     }
@@ -1290,7 +1268,7 @@ public final class ServerAcceleratorProgramRuntime implements AcceleratorProgram
                     || !anchor.structure().runtimeId().equals(control.structureRuntimeId())) {
                 return null;
             }
-            var state = StructureDynamics.motion(level(), control.reference()).orElse(null);
+            var state = StructureDynamics.motion(player.level(), control.reference()).orElse(null);
             if (state == null) return null;
             anchorWorld = state.pose().localToWorldPoint(Vec3.atCenterOf(anchor.localPosition()));
             point = anchorWorld;
@@ -1300,12 +1278,12 @@ public final class ServerAcceleratorProgramRuntime implements AcceleratorProgram
         }
         if (point == null) return null;
         if (anchorWorld != null && target != null) {
-            var state = StructureDynamics.motion(level(), control.reference()).orElse(null);
+            var state = StructureDynamics.motion(player.level(), control.reference()).orElse(null);
             if (state == null) return null;
             var center = state.pose().localToWorldPoint(state.localCenterOfMass());
             point = point.add(center.subtract(anchorWorld));
         }
-        if (!actionReach.permitsPoint(level(), point)) return null;
+        if (!actionReach.permitsPoint(player.level(), point)) return null;
         return point;
     }
 
@@ -1315,15 +1293,6 @@ public final class ServerAcceleratorProgramRuntime implements AcceleratorProgram
             case STANDARD -> 1.0;
             case MAXIMUM -> 1.5;
         };
-    }
-
-    private ProgramWorldPosition worldPosition(Vec3 position) {
-        return new ProgramWorldPosition(
-                level().dimension().identifier(), position.x, position.y, position.z);
-    }
-
-    private ServerLevel level() {
-        return player.level();
     }
 
     private static Vec3 vector(ProgramDirection direction) {

@@ -65,7 +65,7 @@ final class DeveloperChunkLeap {
         var parts = new ArrayList<>(MultiBlock.getRotatedSubjectBlocks(dest, Direction.NORTH, block.getSubBlocks()));
         parts.add(dest);
         var main = (AbilityDeveloperBlockEntity) level.getBlockEntity(dest);
-        helper.assertTrue(main != null && main.isMain() && dest.equals(main.mainPos) && main.getEnergyStored() == 123,
+        helper.assertTrue(main != null && main.isMain() && Objects.equals(dest, main.mainPos) && main.getEnergyStored() == 123,
                 "Developer main or stored energy did not move");
         player.snapTo(dest.getX() + 1.5, dest.getY(), dest.getZ() + 1.5, 0, 0);
         for (var pos : parts) {

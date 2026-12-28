@@ -1,7 +1,9 @@
 package org.academy.internal.client.validation;
 
 import com.google.gson.GsonBuilder;
+import com.google.gson.JsonParser;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.screens.PauseScreen;
 import net.minecraft.core.BlockPos;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.MinecraftServer;
@@ -10,6 +12,7 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.decoration.ArmorStand;
 import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
@@ -26,10 +29,10 @@ import org.academy.api.common.structure.*;
 import org.academy.api.common.structure.upgrade.*;
 import org.academy.internal.common.structure.StructureBackendRouter;
 import org.academy.internal.common.structure.upgrade.damage.DamageDomain;
-import org.academy.internal.common.structure.upgrade.launch.LiveStructureLaunches;
 import org.academy.internal.common.structure.upgrade.lifecycle.LiveStructureProvenance;
 import org.academy.internal.common.world.damagesource.DestroyBlocksSetting;
 import org.jspecify.annotations.Nullable;
+import org.lwjgl.glfw.GLFW;
 
 import java.nio.file.*;
 import java.util.*;
@@ -183,7 +186,7 @@ public final class StructureLaunchSmoke {
                 for(var forged:List.of(new StructureImpactFeed.LaunchAuthority(player.level(),UUID.randomUUID(),claim.ownerId(),claim.policyId()),
                         new StructureImpactFeed.LaunchAuthority(player.level(),claim.launchId(),Optional.of(UUID.randomUUID()),claim.policyId()),
                         new StructureImpactFeed.LaunchAuthority(player.level(),claim.launchId(),claim.ownerId(),NPC),
-                        new StructureImpactFeed.LaunchAuthority(player.level().getServer().getLevel(net.minecraft.world.level.Level.NETHER),claim.launchId(),claim.ownerId(),claim.policyId()))) {
+                        new StructureImpactFeed.LaunchAuthority(player.level().getServer().getLevel(Level.NETHER),claim.launchId(),claim.ownerId(),claim.policyId()))) {
                     denyQuery(new StructureDamage.Launched(forged));
                     check(damage.path(new StructureDamage.Launched(forged),path(false)).status()==StructureOperation.Status.DENIED,"forged path accepted");
                 }
@@ -291,7 +294,7 @@ public final class StructureLaunchSmoke {
                     "revoked",revoked.authority().launchId().toString(),"version",version.authority().launchId().toString(),"owner",player.getUUID().toString())));
             RESULTS.add(Map.of("case","durable_claim_and_revoke_before_halt","passed",true)); write(""); Runtime.getRuntime().halt(86);
         } else {
-            var ids=com.google.gson.JsonParser.parseString(Files.readString(file)).getAsJsonObject();
+            var ids=JsonParser.parseString(Files.readString(file)).getAsJsonObject();
             check(ids.get("owner").getAsString().equals(player.getUUID().toString()),"restart player identity changed");
             for(var key:List.of("used","revoked","version")) {
                 var claim=new StructureDamage.Launched(new StructureImpactFeed.LaunchAuthority(player.level(),UUID.fromString(ids.get(key).getAsString()),
@@ -309,13 +312,13 @@ public final class StructureLaunchSmoke {
                 .toJson(Map.of("passed",!failed,"failure",failure,"cases",RESULTS,"ticks",age,"mode",MODE))); }
         catch(Exception error) { AcademyCraft.LOGGER.error("Launch report failed",error); }
     }
-    @SubscribeEvent public static void client(ClientTickEvent.Post event) {
+    @SubscribeEvent public static void client(ClientTickEvent.Post ignored) {
         if(!ENABLED || closing) return; var minecraft=Minecraft.getInstance();
         if(done || failed) { closing=true; minecraft.stop(); return; }
         if(minecraft.player==null || minecraft.level==null) return;
-        if(minecraft.gui.screen() instanceof net.minecraft.client.gui.screens.PauseScreen) minecraft.gui.setScreen(null);
+        if(minecraft.gui.screen() instanceof PauseScreen) minecraft.gui.setScreen(null);
         directory=minecraft.gameDirectory.toPath().toAbsolutePath().normalize();
         check(directory.getFileName().toString().startsWith("native-sublevel-direct-smoke"),"isolated save required");
-        if(!ready) org.lwjgl.glfw.GLFW.glfwIconifyWindow(minecraft.getWindow().handle()); ready=true;
+        if(!ready) GLFW.glfwIconifyWindow(minecraft.getWindow().handle()); ready=true;
     }
 }

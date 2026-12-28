@@ -15,12 +15,14 @@ import org.academy.api.common.damage.SkillDamageSource;
 import org.academy.api.common.util.LevelUtil;
 import org.academy.api.common.util.ViewTargetScanner;
 import org.academy.api.server.ability.meltdowner.BeamMeltEffects;
+import org.academy.api.server.ability.CoordinatedEmpowermentQuery;
 import org.academy.api.server.ability.SkillTuning;
 import org.academy.internal.common.ability.Skills;
 import org.academy.internal.common.ability.shared.linear.*;
 import org.academy.internal.common.ability.meltdowner.skills.lv1.RadiationIntensify;
 import org.academy.internal.common.ability.meltdowner.skills.lv2.MiningBeam;
 import org.academy.internal.common.ability.meltdowner.skills.lv4.ParticleWaveCannon;
+import org.academy.internal.common.sounds.SkillSounds;
 import org.academy.internal.common.world.damagesource.DestroyBlocksSetting;
 import org.academy.api.server.ability.AbilityEffectPolicy;
 import org.jspecify.annotations.Nullable;
@@ -58,7 +60,7 @@ public final class MeltdownerBeamActions {
         }
         var hitIndex = new AtomicInteger();
         var skill = pulse.skill();
-        boolean coordinated = org.academy.api.server.ability.CoordinatedEmpowermentQuery.isCoordinated(owner);
+        boolean coordinated = CoordinatedEmpowermentQuery.isCoordinated(owner);
         boolean coordinatedBeamSkill = coordinated
                 && (skill == Skills.SINGLE_HIGH_SPEED_ELECTRON_BEAM.get()
                 || skill == Skills.PARTICLE_WAVE_CANNON.get());
@@ -72,7 +74,7 @@ public final class MeltdownerBeamActions {
                 .targetFilter(target -> skill != Skills.MINING_BEAM.get() || MiningBeam.canDamageEntity(target))
                 .outboundTargetFilter(target -> !target.getUUID().equals(pulse.ignoredTarget())
                         && (!coordinatedBeamSkill || !(target instanceof LivingEntity living)
-                        || !org.academy.api.server.ability.CoordinatedEmpowermentQuery.isCoordinatedAlly(owner, living))
+                        || !CoordinatedEmpowermentQuery.isCoordinatedAlly(owner, living))
                         && MeltdownerTargeting.canAffectNegatively(owner, target))
                 .damage(target -> {
                     var living = target instanceof LivingEntity entity ? entity : null;
@@ -93,6 +95,8 @@ public final class MeltdownerBeamActions {
                 .onHit((target, ignored, hurt) -> {
                     if (!hurt) return;
                     hitIndex.incrementAndGet();
+                    if (skill == Skills.SINGLE_HIGH_SPEED_ELECTRON_BEAM.get()) SkillSounds.SINGLE_HIGH_SPEED_ELECTRON_BEAM_HIT.pulse(owner, target.position(), 3);
+                        if (skill == Skills.SCATTER_BOMB.get()) SkillSounds.SCATTER_BOMB_HIT.pulse(owner, target.position(), 2);
                     if (pulse.radiationEnabled() && target instanceof LivingEntity living) {
                         RadiationIntensify.mark(owner, living, level.getGameTime());
                     }
@@ -121,7 +125,7 @@ public final class MeltdownerBeamActions {
         }
         LinearAttackExecutor.executeReturn(level, attack, payload, outbound);
         if (coordinatedBeamSkill) {
-            var hostiles = org.academy.api.server.ability.CoordinatedEmpowermentQuery
+            var hostiles = CoordinatedEmpowermentQuery
                     .hostileTargetsForCoordinatedPair(owner, 128.0, 8);
             var start = path.start();
             for (var hostile : hostiles) {
@@ -262,6 +266,9 @@ public final class MeltdownerBeamActions {
                     );
                 })
                 .onHit((target, reflected, hurt) -> {
+                    if (hurt && skill == Skills.PARTICLE_WAVE_CANNON.get()) {
+                            SkillSounds.PARTICLE_WAVE_CANNON_BURN.pulse(player, target.position(), 6);
+                        }
                     if (hurt && radiationEnabled && target instanceof LivingEntity living) {
                         RadiationIntensify.mark(player, living, level.getGameTime());
                     }

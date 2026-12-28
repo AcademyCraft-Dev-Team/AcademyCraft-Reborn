@@ -2,9 +2,11 @@ package org.academy.internal.compat.jade;
 
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
+import net.minecraft.world.level.block.Block;
 import org.academy.AcademyCraft;
 import org.academy.internal.common.world.level.block.DarkmatterConfigurableBlock;
 import org.academy.internal.common.world.level.block.entity.DarkmatterBlockEntity;
+import org.academy.internal.common.world.level.block.entity.RealShapingOrigins;
 import org.jspecify.annotations.NonNull;
 import snownee.jade.api.BlockAccessor;
 import snownee.jade.api.IBlockComponentProvider;
@@ -19,7 +21,7 @@ import snownee.jade.api.config.IPluginConfig;
 public final class DarkmatterJadePlugin implements IWailaPlugin {
     @Override
     public void registerClient(IWailaClientRegistration registration) {
-        registration.registerBlockComponent(Name.INSTANCE, net.minecraft.world.level.block.Block.class);
+        registration.registerBlockComponent(Name.INSTANCE, Block.class);
     }
 
     private enum Name implements IBlockComponentProvider {
@@ -32,7 +34,7 @@ public final class DarkmatterJadePlugin implements IWailaPlugin {
 
         @Override
         public void appendTooltip(@NonNull ITooltip tooltip, BlockAccessor accessor, @NonNull IPluginConfig config) {
-            var origin = org.academy.internal.common.world.level.block.entity.RealShapingOrigins.get(accessor.getLevel(), accessor.getPosition());
+            var origin = RealShapingOrigins.get(accessor.getLevel(), accessor.getPosition());
             var profile = origin != null ? origin.profile() : accessor.getBlockEntity() instanceof DarkmatterBlockEntity block ? block.profile() : null;
             if (profile == null) return;
             var behavior = profile.behavior();

@@ -57,7 +57,7 @@ public final class DarkmatterSixWingsVfx implements Vfx {
             poseStack.scale(BASE_SCALE, BASE_SCALE, BASE_SCALE);
 
             vertexData.clear();
-            ensureCapacity(3072);
+            ensureCapacity();
             bakeWingPair(model, poseStack, vertexData, age, 0.92f, -58.0f);
             bakeWingPair(model, poseStack, vertexData, age, 1.10f, 0.0f);
             bakeWingPair(model, poseStack, vertexData, age, 0.92f, 58.0f);
@@ -79,10 +79,10 @@ public final class DarkmatterSixWingsVfx implements Vfx {
         }
     }
 
-    private void ensureCapacity(int requiredVertices) {
-        var requiredBytes = (long) requiredVertices * VERTEX_STRIDE;
+    private void ensureCapacity() {
+        var requiredBytes = (long) 3072 * VERTEX_STRIDE;
         if (vertexData.capacity() >= requiredBytes) return;
-        var newCapacity = Math.max(requiredVertices,
+        var newCapacity = Math.max(3072,
                 (vertexData.capacity() / VERTEX_STRIDE) * 2);
         vertexData = BufferUtils.createByteBuffer(Math.toIntExact((long) newCapacity * VERTEX_STRIDE));
     }
@@ -180,18 +180,18 @@ public final class DarkmatterSixWingsVfx implements Vfx {
 
         private void setupAnim(float ageInTicks) {
             var s = Mth.sin(ageInTicks * 0.05f);
-            setupSegment(0.0f, -23.5f + (s * 5.0f - 14.0f) * 0.5f, -16.0f,
+            setupSegment(-23.5f + (s * 5.0f - 14.0f) * 0.5f, -16.0f,
                     coracoidLeft, coracoidRight);
-            setupSegment(0.0f, 13.0f, 29.0f, humerusLeft, humerusRight);
-            setupSegment(0.0f, 12.0f + (s * 5.0f - 14.0f) * 0.5f, -28.0f,
+            setupSegment(13.0f, 29.0f, humerusLeft, humerusRight);
+            setupSegment(12.0f + (s * 5.0f - 14.0f) * 0.5f, -28.0f,
                     ulnaLeft, ulnaRight);
-            setupSegment(0.0f, 4.0f + (s * 5.0f - 14.0f), 18.3f,
+            setupSegment(4.0f + (s * 5.0f - 14.0f), 18.3f,
                     carpalsLeft, carpalsRight);
         }
 
-        private static void setupSegment(float xDeg, float yDeg, float zDeg,
+        private static void setupSegment(float yDeg, float zDeg,
                                          ModelPart left, ModelPart right) {
-            var x = xDeg * Mth.DEG_TO_RAD;
+            var x = 0.0f;
             var y = yDeg * Mth.DEG_TO_RAD;
             var z = zDeg * Mth.DEG_TO_RAD;
             left.setRotation(x, y, z);
@@ -236,30 +236,30 @@ public final class DarkmatterSixWingsVfx implements Vfx {
                     PartPose.offset(-8.5f, 0, 0));
 
             addFeathers(coracoidLeft, "feathersCoracoidLeft", 6, 40,
-                    0, 0, -1, 6, 8, 0.2f, 0.4f, 0, 1, deformation);
+                    0, 0, -1, 6, 8, 0.4f, 0, 1, deformation);
             addFeathers(coracoidRight, "feathersCoracoidRight", 0, 40,
-                    -6, 0, -1, 6, 8, 0.2f, -0.4f, 0, 1, deformation);
+                    -6, 0, -1, 6, 8, -0.4f, 0, 1, deformation);
             addFeathers(humerusLeft, "feathersTertiaryLeft", 10, 14,
-                    0, 0, -0.5f, 10, 14, 0.2f, 0, 1.5f, 1, deformation);
+                    0, 0, -0.5f, 10, 14, 0, 1.5f, 1, deformation);
             addFeathers(humerusRight, "feathersTertiaryRight", 0, 14,
-                    -10, 0, -0.5f, 10, 14, 0.2f, 0, 1.5f, 1, deformation);
+                    -10, 0, -0.5f, 10, 14, 0, 1.5f, 1, deformation);
             addFeathers(ulnaLeft, "feathersSecondaryLeft", 31, 14,
-                    -2, 0, -0.5f, 11, 12, 0.2f, 0, 1, 0, deformation);
+                    -2, 0, -0.5f, 11, 12, 0, 1, 0, deformation);
             addFeathers(ulnaRight, "feathersSecondaryRight", 20, 14,
-                    -9, 0, -0.5f, 11, 12, 0.2f, 0, 1, 0, deformation);
+                    -9, 0, -0.5f, 11, 12, 0, 1, 0, deformation);
             addFeathers(carpalsLeft, "feathersPrimaryLeft", 53, 14,
-                    0, -2.1f, -0.5f, 11, 11, 0.2f, 0, 0, 0, deformation);
+                    0, -2.1f, -0.5f, 11, 11, 0, 0, 0, deformation);
             addFeathers(carpalsRight, "feathersPrimaryRight", 42, 14,
-                    -11, -2.1f, -0.5f, 11, 11, 0.2f, 0, 0, 0, deformation);
+                    -11, -2.1f, -0.5f, 11, 11, 0, 0, 0, deformation);
             return LayerDefinition.create(mesh, 64, 64);
         }
 
         private static void addFeathers(PartDefinition parent, String name, int u, int v,
                                         float x, float y, float z, float width, float height,
-                                        float depth, float offsetX, float offsetY, float offsetZ,
+                                        float offsetX, float offsetY, float offsetZ,
                                         CubeDeformation deformation) {
             parent.addOrReplaceChild(name, CubeListBuilder.create().texOffs(u, v)
-                            .addBox(x, y, z, width, height, depth, deformation),
+                            .addBox(x, y, z, width, height, 0.2f, deformation),
                     PartPose.offset(offsetX, offsetY, offsetZ));
         }
     }

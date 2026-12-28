@@ -37,9 +37,9 @@ public abstract class MixinLevelExtractor {
     private void academy$keepWingFlyerVisibleWhileChunksCompile(
             Entity entity,
             Frustum frustum,
-            double camX,
-            double camY,
-            double camZ,
+            double ignoredCamX,
+            double ignoredCamY,
+            double ignoredCamZ,
             CallbackInfoReturnable<Boolean> cir
     ) {
         if (MentalIntrusionClientState.isHidden(entity)) {

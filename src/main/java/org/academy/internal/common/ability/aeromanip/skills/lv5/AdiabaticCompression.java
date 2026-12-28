@@ -53,6 +53,7 @@ import org.academy.internal.common.ability.aeromanip.vfx.AeromanipVfx;
 import org.academy.internal.common.ability.aeromanip.skills.lv4.VortexPull;
 import org.academy.internal.common.ability.level0.skills.OutputControl;
 import org.academy.internal.common.network.PacketTypes;
+import org.academy.internal.common.sounds.SkillSounds;
 import org.academy.internal.common.world.damagesource.DamageTypes;
 import org.academy.internal.server.ability.AeromanipResourceManager;
 import org.jspecify.annotations.NonNull;
@@ -71,6 +72,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import java.util.WeakHashMap;
+import java.util.function.Predicate;
 
 /** Maintained aimed compression field with exact movement suppression and unbounded damage stacks. */
 public final class AdiabaticCompression extends Skill {
@@ -109,7 +111,7 @@ public final class AdiabaticCompression extends Skill {
     }
 
     static int nextStackCount(int current) {
-        return current >= Integer.MAX_VALUE ? Integer.MAX_VALUE : Math.max(0, current) + 1;
+        return current == Integer.MAX_VALUE ? Integer.MAX_VALUE : Math.max(0, current) + 1;
     }
 
     static float damageForStacks(int stacks, float damagePerStack, int milestone) {
@@ -229,13 +231,13 @@ public final class AdiabaticCompression extends Skill {
         }
 
         public static @Nullable Runnable startAt(ServerPlayer player, Vec3 center, int durationTicks,
-                                                java.util.function.Predicate<Vec3> reachable) {
-            if (durationTicks < 20 || durationTicks > 60 || !reachable.test(center) || !pointVisible(player, center)) return null;
+                                                Predicate<Vec3> reachable) {
+            if (durationTicks < 20 || durationTicks > 60 || !reachable.test(center) || pointObscured(player, center)) return null;
             var context = start(player, center, durationTicks, reachable);
             return context == null ? null : context::end;
         }
 
-        private static java.util.function.Predicate<Vec3> manualReach(ServerPlayer player) {
+        private static Predicate<Vec3> manualReach(ServerPlayer player) {
             return point -> {
                 var range = BloodflowReverse.targetRange(player, 0.0);
                 return point.distanceToSqr(player.getEyePosition()) <= range * range + 1.0e-6;
@@ -243,7 +245,7 @@ public final class AdiabaticCompression extends Skill {
         }
 
         private static @Nullable Context start(ServerPlayer player, @Nullable Vec3 center, int durationTicks,
-                                               java.util.function.Predicate<Vec3> reachable) {
+                                               Predicate<Vec3> reachable) {
             return start(player, center, durationTicks, reachable, null);
         }
 
@@ -254,7 +256,7 @@ public final class AdiabaticCompression extends Skill {
         }
 
         private static @Nullable Context start(ServerPlayer player, @Nullable Vec3 center, int durationTicks,
-                java.util.function.Predicate<Vec3> reachable, @Nullable ProgramProjection projection) {
+                Predicate<Vec3> reachable, @Nullable ProgramProjection projection) {
             var skill = Skills.ADIABATIC_COMPRESSION.get();
             if (ACTIVE.containsKey(player) || !skill.isEnabled(player)) return null;
             if (center != null && !OutputControl.callWithoutOutputAdjustment(() -> payMaintenance(player, skill))) {
@@ -264,6 +266,7 @@ public final class AdiabaticCompression extends Skill {
             ACTIVE.put(player, context);
             AbilitySystemServer.registerContext(context);
             skill.reportTrigger(player);
+            SkillSounds.ADIABATIC_COMPRESSION_START.play(player);
             return context;
         }
 
@@ -275,10 +278,10 @@ public final class AdiabaticCompression extends Skill {
                     (_, _) -> { }, true);
         }
 
-        private static boolean pointVisible(ServerPlayer player, Vec3 center) {
+        private static boolean pointObscured(ServerPlayer player, Vec3 center) {
             var eye = player.getEyePosition();
             var hit = WorldBlockTargets.clip(player, eye, center, ClipContext.Block.COLLIDER);
-            return !hit.hit() || hit.position().distanceToSqr(center) <= 1.0e-6;
+            return hit.hit() && !(hit.position().distanceToSqr(center) <= 1.0e-6);
         }
 
         @SubscribePacket
@@ -293,7 +296,7 @@ public final class AdiabaticCompression extends Skill {
             private final Vec3 lockedPoint;
             private final int durationTicks;
             private final AeromanipResourceManager.UsageLease usageLease;
-            private final java.util.function.Predicate<Vec3> reachable;
+            private final Predicate<Vec3> reachable;
             private final @Nullable ProgramProjection projection;
             private final ProgramDamage.@Nullable Origin origin = ProgramDamage.capture();
             private final Map<UUID, DamageStack> damageStacks = new HashMap<>();
@@ -301,7 +304,7 @@ public final class AdiabaticCompression extends Skill {
             private boolean ended;
 
             private Context(ServerPlayer player, @Nullable Vec3 center, int durationTicks,
-                            java.util.function.Predicate<Vec3> reachable, @Nullable ProgramProjection projection) {
+                            Predicate<Vec3> reachable, @Nullable ProgramProjection projection) {
                 super(player);
                 this.projection = projection;
                 dimension = player.level().dimension();
@@ -326,7 +329,7 @@ public final class AdiabaticCompression extends Skill {
             }
 
             @SubscribeEvent
-            public void onTick(ServerTickEvent.Pre event) {
+            public void onTick(ServerTickEvent.Pre ignored) {
                 var skill = Skills.ADIABATIC_COMPRESSION.get();
                 if (ended || player.hasDisconnected() || !player.isAlive()
                         || !player.level().dimension().equals(dimension) || !skill.isEnabled(player)) {
@@ -335,7 +338,7 @@ public final class AdiabaticCompression extends Skill {
                 }
                 var center = lockedTarget == null ? lockedPoint : lockedTarget.getBoundingBox().getCenter();
                 if (!reachable.test(center)
-                        || projection == null && durationTicks != Integer.MAX_VALUE && !pointVisible(player, center)
+                        || projection == null && durationTicks != Integer.MAX_VALUE && pointObscured(player, center)
                         || (lockedTarget != null && (lockedTarget.level() != player.level()
                         || !canAffect(lockedTarget) || !player.hasLineOfSight(lockedTarget)))) {
                     end();
@@ -366,11 +369,16 @@ public final class AdiabaticCompression extends Skill {
                 }
                 affectArea(skill, center, milestone);
                 skill.reportActivity(player, true);
+                SkillSounds.ADIABATIC_COMPRESSION_HEAT.loop(player);
                 if (activeTicks >= durationTicks) end();
             }
 
             private void affectArea(AdiabaticCompression skill, Vec3 center, int milestone) {
                 var level = projection == null ? player.level() : projection.level();
+                if (activeTicks % DAMAGE_INTERVAL_TICKS == 0) {
+                        var pulse = activeTicks <= 20 ? SkillSounds.ADIABATIC_COMPRESSION_LOW : activeTicks <= 40 ? SkillSounds.ADIABATIC_COMPRESSION_MID : SkillSounds.ADIABATIC_COMPRESSION_HIGH;
+                        pulse.play(level, center);
+                    }
                 var radius = radiusForMilestone(milestone)
                         * AeromanipConfig.rangeMultiplier(
                         player, SkillNames.ADIABATIC_COMPRESSION);
@@ -448,6 +456,8 @@ public final class AdiabaticCompression extends Skill {
             protected void onUnregistered() {
                 AbilityCastPresentation.endChargePose(player, SkillCastPoseId.AERO_VORTEX_WEAVE,
                         AdiabaticCompression.class);
+                        SkillSounds.ADIABATIC_COMPRESSION_HEAT.stop(player);
+                        SkillSounds.ADIABATIC_COMPRESSION_END.play(player);
                 usageLease.close();
                 ACTIVE.remove(player, this);
             }
@@ -462,7 +472,7 @@ public final class AdiabaticCompression extends Skill {
                 new SlowState(new WeakReference<>(target), serverTicks + DEBUFF_DURATION_TICKS));
     }
 
-    private static void syncSlowModifier(AttributeInstance attribute, Identifier id) {
+    private static void syncSlowModifier(@Nullable AttributeInstance attribute, Identifier id) {
         if (attribute == null) return;
         var current = attribute.getModifier(id);
         var amount = movementModifierAmount();
@@ -488,7 +498,7 @@ public final class AdiabaticCompression extends Skill {
         }
 
         @SubscribeEvent
-        public static void onServerTick(ServerTickEvent.Post event) {
+        public static void onServerTick(ServerTickEvent.Post ignored) {
             serverTicks++;
             var iterator = SLOWED_TARGETS.values().iterator();
             while (iterator.hasNext()) {

@@ -1,6 +1,7 @@
 package org.academy.internal.common.ability.program;
 
 import net.minecraft.core.BlockPos;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.bus.api.SubscribeEvent;
@@ -25,6 +26,7 @@ import org.academy.api.common.structure.StructureDynamics;
 import org.academy.api.common.structure.StructurePhysicsControl;
 import org.academy.api.common.structure.StructurePose;
 import org.academy.api.common.structure.StructureRef;
+import org.academy.api.server.ability.program.ProgramSpacePolicy;
 import org.academy.internal.common.ability.Skills;
 import org.academy.internal.common.ability.aeromanip.movement.HighSpeedJetStructureService;
 import org.academy.internal.common.ability.aeromanip.skills.lv4.HighSpeedJet;
@@ -32,6 +34,7 @@ import org.academy.internal.common.ability.electromaster.magnet.MagneticStructur
 import org.academy.api.server.ability.electromaster.MagneticImbuement;
 import org.academy.api.common.ability.electromaster.MagneticTargets;
 import org.academy.internal.common.sublevel.SubLevelActivationRegistry;
+import org.academy.internal.common.sublevel.SubLevelDirectControl;
 import org.academy.internal.common.sublevel.SubLevelServer;
 import org.academy.internal.common.sublevel.SubLevelSkillSupport;
 import org.academy.internal.common.sublevel.SubLevelState;
@@ -39,7 +42,9 @@ import org.academy.internal.common.sublevel.SubLevelStructureRefs;
 import org.academy.internal.common.world.entity.skill.HighSpeedJetNozzle;
 import org.jspecify.annotations.Nullable;
 
+import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -106,7 +111,7 @@ public final class SubLevelProgramControl {
             JET_MOVES.remove(control.reference());
             if (mayRestoreNozzles(control)) jet.restoreNozzles();
         }
-        org.academy.internal.common.sublevel.SubLevelDirectControl.cancel(control.reference(), control.controlId());
+        SubLevelDirectControl.cancel(control.reference(), control.controlId());
         return completed("movement_window_completed", control);
     }
 
@@ -257,17 +262,17 @@ public final class SubLevelProgramControl {
     }
 
     static List<HighSpeedJetNozzle> ownedMountedNozzles(
-            net.minecraft.server.level.ServerLevel level,
+            ServerLevel level,
             ServerPlayer player,
             StructureRef reference
     ) {
-        var found = new java.util.LinkedHashSet<HighSpeedJetNozzle>();
+        var found = new LinkedHashSet<HighSpeedJetNozzle>();
         for (var nozzle : HighSpeedJet.Server.ownedNozzles(level, player)) {
             if (!nozzle.isRemoved() && nozzle.structureMount().filter(mount -> mount.reference().equals(reference)).isPresent()) {
                 found.add(nozzle);
             }
         }
-        if (org.academy.api.server.ability.program.ProgramSpacePolicy.canProject(player)) {
+        if (ProgramSpacePolicy.canProject(player)) {
             for (var nozzle : HighSpeedJet.Server.projectedNozzles(player)) {
                 if (!nozzle.isRemoved() && nozzle.level() == level
                         && nozzle.structureMount().filter(mount -> mount.reference().equals(reference)).isPresent()) {
@@ -408,7 +413,7 @@ public final class SubLevelProgramControl {
     }
 
     @SubscribeEvent
-    public static void onServerStopped(ServerStoppedEvent event) {
+    public static void onServerStopped(ServerStoppedEvent ignored) {
         DEADLINES.clear();
         JET_MOVES.clear();
         FORCE_MOVES.clear();
@@ -486,7 +491,7 @@ public final class SubLevelProgramControl {
             var motion = StructureDynamics.motion(player.level(), control.reference()).orElse(null);
             if (motion == null) return false;
             if (!owner.reach.permitsPoint(player.level(), motion.pose().localToWorldPoint(motion.localCenterOfMass()))) return false;
-            var directions = new java.util.ArrayList<Vec3>();
+            var directions = new ArrayList<Vec3>();
             var localCenter = Vec3.ZERO;
             for (var nozzle : previousTicks.keySet()) {
                 var mount = nozzle.structureMount().orElse(null);

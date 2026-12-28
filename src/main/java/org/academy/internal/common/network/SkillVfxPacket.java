@@ -6,6 +6,7 @@ import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.phys.Vec3;
+import org.academy.api.common.vfx.PlasmaChargeVisuals;
 import org.academy.api.common.vfx.SkillVfxState;
 import org.academy.internal.client.render.vfx.SkillVfxClient;
 import org.misaka.MisakaNetworkClient;
@@ -133,7 +134,7 @@ public final class SkillVfxPacket extends Packet<ClientPacketListener, SkillVfxP
                 else { origin = vector(b); progress = range(b, 0, 1); chargeRate = range(b, 0, 1); }
                 yield new SkillVfxState.Plasma(pos, origin, target, progress, speed, delay,
                         launched, range(b, 0, 64), chargeRate, launched ? launchScale
-                                : org.academy.api.common.vfx.PlasmaChargeVisuals.formation(progress));
+                                : PlasmaChargeVisuals.formation(progress));
             }
             case 2 -> {
                 boolean impact = b.readBoolean();

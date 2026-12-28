@@ -106,7 +106,7 @@ public interface StructureDamage {
             if (!Double.isFinite(center.x) || !Double.isFinite(center.y) || !Double.isFinite(center.z)
                     || !Double.isFinite(radius) || radius < 0 || radius > 256
                     || !Double.isFinite(energy) || energy < 0 || energy > 1.0e12
-                    || maxScans < 1 || maxScans > 65_536 || maxChanges < 1 || maxChanges > maxScans) {
+                    || maxScans > 65_536 || maxChanges < 1 || maxChanges > maxScans) {
                 throw new IllegalArgumentException("Invalid bounded damage query");
             }
         }

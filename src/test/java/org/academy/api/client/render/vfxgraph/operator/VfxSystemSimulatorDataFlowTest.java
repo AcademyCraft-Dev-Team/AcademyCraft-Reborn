@@ -118,7 +118,6 @@ class VfxSystemSimulatorDataFlowTest {
         sim.step(0.1f);
         var buffer = sim.buffer();
         assertEquals(4, buffer.count());
-        var v0 = buffer.velocityX(0);
         var distinct = new HashSet<Float>();
         for (var i = 0; i < buffer.count(); i++) {
             distinct.add(buffer.velocityX(i));

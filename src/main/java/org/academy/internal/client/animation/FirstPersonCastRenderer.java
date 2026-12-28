@@ -53,7 +53,6 @@ public final class FirstPersonCastRenderer {
     public static final float ITEM_PIVOT_Z = -0.16f;
 
     /** Half-arm length in block units (6 px upper arm + 6 px forearm). */
-    private static final float HALF_ARM_LEN = 6.0f / 16.0f;
     private static final float D2R = Mth.DEG_TO_RAD;
 
     private FirstPersonCastRenderer() {
@@ -877,7 +876,7 @@ public final class FirstPersonCastRenderer {
 
     private static float computeCubeCenterX(List<ModelPart.Cube> cubes, float fallback) {
         if (cubes.isEmpty()) return fallback;
-        ModelPart.Cube first = cubes.get(0);
+        ModelPart.Cube first = cubes.getFirst();
         return 0.5f * (first.minX + first.maxX);
     }
 

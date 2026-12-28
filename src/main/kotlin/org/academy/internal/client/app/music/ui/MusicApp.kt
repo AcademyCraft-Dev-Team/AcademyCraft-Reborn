@@ -13,6 +13,8 @@ import com.mojang.blaze3d.platform.InputConstants
 import org.academy.api.client.gui.event.EventType
 import org.academy.api.client.gui.event.InputEvent
 import org.academy.api.client.gui.event.KeyEvent
+import org.academy.api.client.gui.event.MouseEvent
+import org.academy.api.client.gui.event.OnClickListener
 import org.academy.api.client.resources.R.textures.gui.icon as Icons
 import org.academy.api.client.resources.R.textures.gui.app.music as MusicIcons
 import org.academy.AcademyCraft
@@ -36,7 +38,6 @@ import org.academy.api.client.gui.text.model.Ellipsize
 import org.academy.api.client.gui.widget.*
 import org.academy.api.client.gui.widget.SeekBarWidget.OnSeekBarChangeListener
 import org.academy.api.client.hud.terminal.TerminalHud
-import org.academy.api.client.resources.R
 import org.academy.api.common.util.L10n
 import org.academy.internal.client.app.music.backend.AccountAvatarCache
 import org.academy.internal.client.app.music.backend.AlbumArtworkCache
@@ -73,7 +74,7 @@ object MusicApp : App {
     }
 
     override fun icon(): Identifier {
-        return R.textures.gui.app.music.icon
+        return MusicIcons.icon
     }
 
     private enum class ViewMode {
@@ -579,7 +580,7 @@ object MusicApp : App {
             radio.lp {
                 height(14f)
             }
-            radio.onClickListener = org.academy.api.client.gui.event.OnClickListener {
+            radio.onClickListener = OnClickListener {
                 OnlineMusicManager.selectProvider(provider)
             }
             val labelText = when (provider) {
@@ -642,7 +643,7 @@ object MusicApp : App {
                     sizeMode(SizeMode.MATCH_PARENT)
                 }
 
-                image(R.textures.gui.app.music.icon, "icon") {
+                image(MusicIcons.icon, "icon") {
                     lp {
                         size(20f, 20f)
                         gravity(Gravity.CENTER)
@@ -911,7 +912,7 @@ object MusicApp : App {
         }
 
         private class AvatarWidget(private val provider: OnlineMusicManager.Provider) :
-            ImageWidget(R.textures.gui.app.music.icon) {
+            ImageWidget(MusicIcons.icon) {
             private var lastUrl: String? = null
             private var lastTexture: Identifier? = null
 
@@ -927,7 +928,7 @@ object MusicApp : App {
                 lastUrl = url
                 if (url == null) {
                     lastTexture = null
-                    setTexture(R.textures.gui.app.music.icon)
+                    setTexture(MusicIcons.icon)
                     return
                 }
                 val texture = AccountAvatarCache.textureFor(provider, url)
@@ -964,7 +965,7 @@ object MusicApp : App {
             }
         }
 
-        private class LoginQrWidget : ImageWidget(R.textures.gui.app.music.icon) {
+        private class LoginQrWidget : ImageWidget(MusicIcons.icon) {
             private var uploadedBytes: ByteArray? = null
 
             init {
@@ -1008,7 +1009,7 @@ object MusicApp : App {
         }
 
         fun createVinyl(): ImageWidget {
-            return object : ImageWidget(R.textures.gui.app.music.now_playing) {
+            return object : ImageWidget(MusicIcons.now_playing) {
                 override fun generateDrawCommand(
                     texture: GpuTextureView,
                     sampler: GpuSampler,
@@ -1087,7 +1088,7 @@ object MusicApp : App {
                 sizeMode(SizeMode.MATCH_PARENT)
             }
 
-            val iconImg = image(R.textures.gui.app.music.volume, "icon") {
+            val iconImg = image(MusicIcons.volume, "icon") {
                 lp {
                     size(16f, 16f)
                     gravity(Gravity.CENTER)
@@ -1155,9 +1156,9 @@ object MusicApp : App {
         fun getPlaybackModeIcon(): Identifier {
             val musicPlayerBackend = MusicPlayerBackend.getInstance()
             return when (musicPlayerBackend.playbackMode) {
-                PlaybackMode.REPEAT_LIST -> R.textures.gui.app.music.cycle
-                PlaybackMode.REPEAT_ONE -> R.textures.gui.app.music.single_cycle
-                PlaybackMode.SHUFFLE -> R.textures.gui.app.music.random_play
+                PlaybackMode.REPEAT_LIST -> MusicIcons.cycle
+                PlaybackMode.REPEAT_ONE -> MusicIcons.single_cycle
+                PlaybackMode.SHUFFLE -> MusicIcons.random_play
             }
         }
 
@@ -1847,9 +1848,9 @@ object MusicApp : App {
 
         private fun createJukeboxProgressBar(durationSeconds: Float): SeekBarWidget {
             val progressBar = object : SeekBarWidget() {
-                override fun onMousePressed(event: org.academy.api.client.gui.event.MouseEvent) {}
-                override fun onMouseDragged(event: org.academy.api.client.gui.event.MouseEvent) {}
-                override fun onMouseReleased(event: org.academy.api.client.gui.event.MouseEvent) {}
+                override fun onMousePressed(event: MouseEvent) {}
+                override fun onMouseDragged(event: MouseEvent) {}
+                override fun onMouseReleased(event: MouseEvent) {}
 
                 init {
                     setFrameUpdate {

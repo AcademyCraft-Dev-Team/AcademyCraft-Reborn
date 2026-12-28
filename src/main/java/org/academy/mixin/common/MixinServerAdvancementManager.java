@@ -21,12 +21,12 @@ public abstract class MixinServerAdvancementManager {
             at = @At("TAIL")
     )
     private void alignAbilityAdvancementBranches(
-            Map<Identifier, Advancement> advancements,
-            ResourceManager resourceManager,
-            ProfilerFiller profiler,
-            CallbackInfo ci
+            Map<Identifier, Advancement> ignoredAdvancements,
+            ResourceManager ignoredResourceManager,
+            ProfilerFiller ignoredProfiler,
+            CallbackInfo ignoredCi
     ) {
-        var manager = (ServerAdvancementManager) (Object) this;
+        var manager = ServerAdvancementManager.class.cast(this);
         var root = manager.get(AbilityAdvancements.ROOT);
         if (root != null) {
             root.value().display().ifPresent(display -> display.setLocation(0.0f, 0.0f));

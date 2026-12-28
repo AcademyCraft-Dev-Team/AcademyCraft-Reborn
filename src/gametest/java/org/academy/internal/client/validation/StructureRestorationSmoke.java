@@ -3,12 +3,17 @@ package org.academy.internal.client.validation;
 import com.google.gson.GsonBuilder;
 import com.google.gson.JsonParser;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.screens.PauseScreen;
 import net.minecraft.core.BlockPos;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.properties.BlockStateProperties;
+import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.EventPriority;
@@ -20,8 +25,12 @@ import org.academy.AcademyCraft;
 import org.academy.api.common.structure.*;
 import org.academy.api.common.structure.upgrade.*;
 import org.academy.internal.client.sublevel.SubLevelClientState;
+import org.academy.internal.common.structure.StructureBackendRouter;
 import org.academy.internal.common.structure.upgrade.lifecycle.LiveStructureProvenance;
 import org.academy.internal.common.structure.upgrade.lifecycle.MarkedGridRestoration;
+import org.academy.internal.common.structure.upgrade.lifecycle.RestorationGrid;
+import org.academy.internal.common.structure.upgrade.lifecycle.SkillStructureRestoration;
+import org.academy.internal.common.structure.upgrade.lifecycle.StructureRestSettings;
 import org.academy.internal.common.sublevel.*;
 import org.joml.Quaterniond;
 
@@ -150,7 +159,7 @@ public final class StructureRestorationSmoke {
         if (scenario == 4) {
             check(player.level().getServer().getPlayerList().getPlayer(attributedOwner) == null,
                     "offline fixture owner unexpectedly exists online");
-            check(org.academy.internal.common.structure.upgrade.lifecycle.StructureRestSettings
+            check(StructureRestSettings
                     .get(player.level().getServer()).allowOfflineOwners(), "fixture requires configured offline-owner restoration");
         }
         seed = arena.offset(scenario * 8, 1, 0);
@@ -158,7 +167,7 @@ public final class StructureRestorationSmoke {
         player.connection.teleport(seed.getX() - 3, seed.getY() + 3, seed.getZ() - 3, 0, 0);
         for (var pos : BlockPos.betweenClosed(seed.offset(-3, -1, -3), seed.offset(3, -1, 3))) {
             place(pos, MODE.equals("canopy") ? Blocks.OAK_LEAVES.defaultBlockState()
-                    .setValue(net.minecraft.world.level.block.state.properties.BlockStateProperties.PERSISTENT, true)
+                    .setValue(BlockStateProperties.PERSISTENT, true)
                     : Blocks.GLOWSTONE.defaultBlockState());
         }
         sourceCells = MODE.equals("canopy") ? List.of(seed, seed.east(), seed.east(2), seed.east(3))
@@ -196,7 +205,7 @@ public final class StructureRestorationSmoke {
             if (MODE.equals("canopy")) {
                 for (int x = 2; x <= 3; x++) for (int z = -2; z <= 2; z++) {
                     place(seed.offset(x, 0, z), Blocks.OAK_LEAVES.defaultBlockState()
-                            .setValue(net.minecraft.world.level.block.state.properties.BlockStateProperties.PERSISTENT, true));
+                            .setValue(BlockStateProperties.PERSISTENT, true));
                 }
             }
         }
@@ -277,15 +286,15 @@ public final class StructureRestorationSmoke {
     }
 
     private static String previewDiagnostics() {
-        var body = org.academy.internal.common.structure.StructureBackendRouter.orientationAccess(player.level(), reference)
+        var body = StructureBackendRouter.orientationAccess(player.level(), reference)
                 .flatMap(access -> access.observe(player.level(), reference)).orElse(null);
         if (body == null) return "body_unavailable";
-        var target = org.academy.internal.common.structure.upgrade.lifecycle.RestorationGrid
+        var target = RestorationGrid
                 .align(body.motion().pose(), List.of(BlockPos.ZERO)).target(BlockPos.ZERO);
         return "terrain_ready=" + body.terrainReady() + ",pose=" + body.motion().pose() + ",target=" + target
                 + ",target_state=" + player.level().getBlockState(target)
-                + ",entities=" + player.level().getEntities((net.minecraft.world.entity.Entity) null,
-                new net.minecraft.world.phys.AABB(target).deflate(1e-5), entity -> !entity.isRemoved()).stream()
+                + ",entities=" + player.level().getEntities((Entity) null,
+                new AABB(target).deflate(1e-5), entity -> !entity.isRemoved()).stream()
                 .map(entity -> entity.getType() + "@" + entity.position()).toList();
     }
 
@@ -326,7 +335,7 @@ public final class StructureRestorationSmoke {
         if (StructureSpaces.resolve(player.level().getServer(), reference).isPresent()) {
             if (stageTicks % 100 == 0) AcademyCraft.LOGGER.info("STRUCTURE_RESTORATION_WAIT case={} ticks={} motion={} scheduler={} preview={}",
                     name(), stageTicks, StructureDynamics.motion(player.level(), reference),
-                    org.academy.internal.common.structure.upgrade.lifecycle.SkillStructureRestoration
+                    SkillStructureRestoration
                             .detail(player.level().getServer(), reference), preview());
             check(stageTicks < 800, "automatic restoration timeout: " + name());
             return;
@@ -432,7 +441,7 @@ public final class StructureRestorationSmoke {
     private static void awaitRestart() {
         check(stageTicks < 600, "restarted structure did not load into a controllable activation: " + restartReference);
         var loaded = LiveStructureProvenance.liveReference(player.level().getServer(), restartReference).orElse(null);
-        if (loaded == null || org.academy.internal.common.structure.StructureBackendRouter
+        if (loaded == null || StructureBackendRouter
                 .probeDirectControl(player.level(), loaded).state() != StructureDirectControl.Probe.State.READY) return;
         var metadata = StructureProvenanceSmokeAssertions.requireSkill(player, loaded, skill());
         check(metadata.creationOperationId().equals(transaction), "restart replaced creation identity");
@@ -453,12 +462,12 @@ public final class StructureRestorationSmoke {
     }
 
     private static void nextStage(int next) { stage = next; stageTicks = 0; }
-    private static void place(BlockPos pos, net.minecraft.world.level.block.state.BlockState state) {
+    private static void place(BlockPos pos, BlockState state) {
         check(player.level().getBlockState(pos).isAir(), "fixture overwrites existing content: " + pos);
         check(player.level().setBlock(pos, state, 3), "fixture placement failed: " + pos); PLACED.add(pos.immutable());
     }
     private static void record(Map<String, Object> details) {
-        var row = new LinkedHashMap<String, Object>(details); row.put("case", name()); row.put("passed", true); RESULTS.add(row);
+        var row = new LinkedHashMap<>(details); row.put("case", name()); row.put("passed", true); RESULTS.add(row);
         AcademyCraft.LOGGER.info("STRUCTURE_RESTORATION_CASE_PASSED {}", row);
     }
     private static void restorePlayer() {
@@ -500,12 +509,12 @@ public final class StructureRestorationSmoke {
     }
 
     @SubscribeEvent
-    public static void clientTick(ClientTickEvent.Post event) {
+    public static void clientTick(ClientTickEvent.Post ignored) {
         if (!ENABLED || closing) return;
         var minecraft = Minecraft.getInstance();
         if (complete || failed) { closing = true; minecraft.stop(); return; }
         if (minecraft.player == null || minecraft.level == null || minecraft.getConnection() == null) return;
-        if (StructurePayloadFixtureSupport.ENABLED && minecraft.gui.screen() instanceof net.minecraft.client.gui.screens.PauseScreen) minecraft.gui.setScreen(null);
+        if (StructurePayloadFixtureSupport.ENABLED && minecraft.gui.screen() instanceof PauseScreen) minecraft.gui.setScreen(null);
         directory = minecraft.gameDirectory.toPath().toAbsolutePath().normalize();
         if (!directory.getFileName().toString().startsWith("native-sublevel-direct-smoke")) {
             fail(new IllegalStateException("Restoration smoke requires isolated native-sublevel-direct-smoke* directory")); return;

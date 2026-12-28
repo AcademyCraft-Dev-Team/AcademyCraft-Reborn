@@ -17,6 +17,7 @@ import net.minecraft.util.ProblemReporter;
 import net.minecraft.world.entity.animal.golem.SnowGolem;
 import net.minecraft.world.entity.item.FallingBlockEntity;
 import net.minecraft.world.entity.item.ItemEntity;
+import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Block;
@@ -580,7 +581,7 @@ public final class BlockStructureSafetyGameTests {
     }
 
     private static ChestBlockEntity assertChestInventory(
-            GameTestHelper helper, BlockPos position, net.minecraft.world.item.Item item, int count
+            GameTestHelper helper, BlockPos position, Item item, int count
     ) {
         var blockEntity = helper.getLevel().getBlockEntity(position);
         if (!(blockEntity instanceof ChestBlockEntity chest)) {

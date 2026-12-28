@@ -5,6 +5,7 @@ import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.util.ProblemReporter;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Blocks;
@@ -35,8 +36,11 @@ final class SubLevelCaptureRecoverySmoke {
         try {
             var journal = journal(server);
             var target = new SubLevelCaptureTarget(server);
-            for (var host : List.of(Objects.requireNonNull(server.overworld()), Objects.requireNonNull(server.getLevel(Level.NETHER)),
-                    Objects.requireNonNull(server.getLevel(Level.END)))) {
+            List<ServerLevel> hosts = List.of(
+                    Objects.requireNonNull(server.overworld()),
+                    Objects.requireNonNull(server.getLevel(Level.NETHER)),
+                    Objects.requireNonNull(server.getLevel(Level.END)));
+            for (var host : hosts) {
                 var runtime = SubLevelServer.runtime(host).orElseThrow();
                 for (boolean committed : new boolean[]{false, true}) {
                     var source = new BlockPos(8192 + (committed ? 32 : 0), host.getMaxY() - 32, 8192);

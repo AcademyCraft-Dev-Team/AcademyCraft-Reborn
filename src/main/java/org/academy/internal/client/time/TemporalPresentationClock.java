@@ -173,7 +173,7 @@ public final class TemporalPresentationClock {
     }
 
     @SubscribeEvent
-    public static void onRenderFramePre(RenderFrameEvent.Pre event) {
+    public static void onRenderFramePre(RenderFrameEvent.Pre ignored) {
         var mc = Minecraft.getInstance();
         var level = mc.level;
         if (level != trackedLevel) {
@@ -234,7 +234,7 @@ public final class TemporalPresentationClock {
     }
 
     @SubscribeEvent
-    public static void onLogout(ClientPlayerNetworkEvent.LoggingOut event) {
+    public static void onLogout(ClientPlayerNetworkEvent.LoggingOut ignored) {
         reset(null);
     }
 

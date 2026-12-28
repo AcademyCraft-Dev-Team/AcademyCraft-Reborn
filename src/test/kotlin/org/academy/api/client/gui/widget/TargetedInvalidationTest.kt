@@ -25,12 +25,13 @@ class TargetedInvalidationTest {
         }
     }
 
-    private fun FrameLayoutWidget.measureAndLayout(w: Float, h: Float) {
+    private fun FrameLayoutWidget.measureAndLayoutFixture() {
+        val size = 100f
         measure(
-            MeasureSpec(MeasureSpec.Mode.EXACTLY, w),
-            MeasureSpec(MeasureSpec.Mode.EXACTLY, h)
+            MeasureSpec(MeasureSpec.Mode.EXACTLY, size),
+            MeasureSpec(MeasureSpec.Mode.EXACTLY, size)
         )
-        layout(0f, 0f, w, h)
+        layout(0f, 0f, size, size)
     }
 
     @Test
@@ -40,7 +41,7 @@ class TargetedInvalidationTest {
         val child = OwnContentContainer()
         parent.addChild("child", child)
         root.addChild("parent", parent)
-        root.measureAndLayout(100f, 100f)
+        root.measureAndLayoutFixture()
 
         root.render(Canvas())
         assertFalse(child.isRenderDirty)
@@ -57,7 +58,7 @@ class TargetedInvalidationTest {
         val b = OwnContentContainer()
         root.addChild("a", a)
         root.addChild("b", b)
-        root.measureAndLayout(100f, 100f)
+        root.measureAndLayoutFixture()
 
         root.render(Canvas())
         assertEquals(1, a.renderInternalCount)
@@ -74,7 +75,7 @@ class TargetedInvalidationTest {
         val root = FrameLayoutWidget()
         val box = OwnContentContainer()
         root.addChild("box", box)
-        root.measureAndLayout(100f, 100f)
+        root.measureAndLayoutFixture()
 
         root.render(Canvas())
         assertEquals(1, box.renderInternalCount)

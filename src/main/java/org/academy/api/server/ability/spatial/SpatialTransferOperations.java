@@ -5,7 +5,6 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.level.block.Rotation;
-import net.minecraft.world.phys.Vec3;
 import org.academy.api.server.ability.AbilityResourceAccount;
 import org.academy.internal.common.ability.spatial.SpatialTransferRuntime;
 import org.jspecify.annotations.Nullable;

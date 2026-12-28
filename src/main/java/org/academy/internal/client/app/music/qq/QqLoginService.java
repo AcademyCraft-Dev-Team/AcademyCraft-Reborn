@@ -39,7 +39,7 @@ public final class QqLoginService {
     private static final Pattern CALLBACK_URL_PATTERN = Pattern.compile("https://y\\.qq\\.com/wk_v17/common_login\\.html[^\\s\"'<>]+");
     private static final Pattern CALLBACK_CODE_PATTERN = Pattern.compile("https://y\\.qq\\.com/wk_v17/common_login\\.html[^\\s\"'<>]*[?&]code=([A-Za-z0-9]+)");
     private static final Pattern URL_PATTERN = Pattern.compile("https?://[^\\s\"'<>]+");
-    private static final Pattern JS_URL_PATTERN = Pattern.compile("(?:location\\.(?:href|replace|assign)|top\\.location|window\\.location)\\s*[=\\(]\\s*[\"']([^\"']+)[\"']");
+    private static final Pattern JS_URL_PATTERN = Pattern.compile("(?:location\\.(?:href|replace|assign)|top\\.location|window\\.location)\\s*[=(]\\s*[\"']([^\"']+)[\"']");
     private static final Pattern META_REFRESH_PATTERN = Pattern.compile("url=([^\"'>\\s]+)", Pattern.CASE_INSENSITIVE);
     private static final Pattern NUMERIC_PATTERN = Pattern.compile("(\\d+)");
     private static final Map<String, String> AUTH_SESSION_COOKIES = new LinkedHashMap<>();
@@ -270,7 +270,7 @@ public final class QqLoginService {
 
         var formBody = new StringBuilder();
         for (var entry : formData.entrySet()) {
-            if (formBody.length() > 0) {
+            if (!formBody.isEmpty()) {
                 formBody.append('&');
             }
             formBody.append(URLEncoder.encode(entry.getKey(), StandardCharsets.UTF_8));
@@ -459,7 +459,7 @@ public final class QqLoginService {
             var parsed = JsonParser.parseString(responseBody == null ? "" : responseBody);
             if (parsed.isJsonObject()) {
                 var root = parsed.getAsJsonObject();
-                rootCode = getInt(root, "code", Integer.MIN_VALUE);
+                rootCode = readResponseCode(root);
                 var serviceResponse = getObject(root, "req");
                 if (serviceResponse != null) {
                     responseKey = "req";
@@ -470,7 +470,7 @@ public final class QqLoginService {
                     }
                 }
                 if (serviceResponse != null) {
-                    serviceCode = getInt(serviceResponse, "code", Integer.MIN_VALUE);
+                    serviceCode = readResponseCode(serviceResponse);
                     if (serviceCode == 0) {
                         data = getObject(serviceResponse, "data");
                     }
@@ -539,7 +539,7 @@ public final class QqLoginService {
         return object.getAsJsonObject(key);
     }
 
-    private static String getString(JsonObject object, String key) {
+    private static String getString(@Nullable JsonObject object, String key) {
         if (object == null || !object.has(key) || object.get(key).isJsonNull()) {
             return "";
         }
@@ -550,18 +550,18 @@ public final class QqLoginService {
         }
     }
 
-    private static int getInt(JsonObject object, String key, int fallback) {
-        if (object == null || !object.has(key) || object.get(key).isJsonNull()) {
-            return fallback;
+    private static int readResponseCode(JsonObject object) {
+        if (object == null || !object.has("code") || object.get("code").isJsonNull()) {
+            return Integer.MIN_VALUE;
         }
         try {
-            return object.get(key).getAsInt();
+            return object.get("code").getAsInt();
         } catch (RuntimeException ignored) {
-            return fallback;
+            return Integer.MIN_VALUE;
         }
     }
 
-    private static long getLong(JsonObject object, String key, long fallback) {
+    private static long getLong(@Nullable JsonObject object, String key, long fallback) {
         if (object == null || !object.has(key) || object.get(key).isJsonNull()) {
             return fallback;
         }
@@ -907,7 +907,7 @@ public final class QqLoginService {
     }
 
     private static String buildXloginUrl() {
-        var builder = XLOGIN_URL + "?appid=" + APPID +
+        return XLOGIN_URL + "?appid=" + APPID +
                 "&daid=383" +
                 "&style=33" +
                 "&login_text=" + URLEncoder.encode("登录", StandardCharsets.UTF_8) +
@@ -919,7 +919,6 @@ public final class QqLoginService {
                 "&pt_feedback_link=" +
                 URLEncoder.encode("https://support.qq.com/products/77942?customInfo=.appid" + THIRD_APPID, StandardCharsets.UTF_8) +
                 "&theme=2&verify_theme=";
-        return builder;
     }
 
     private static void updateStatus(String text) {
@@ -993,7 +992,7 @@ public final class QqLoginService {
     }
 
     private static @Nullable String extractNumericField(String body, String fieldName) {
-        if (body == null || body.isBlank() || fieldName == null || fieldName.isBlank()) {
+        if (body == null || body.isBlank()) {
             return null;
         }
         var quotedPattern = Pattern.compile(Pattern.quote(fieldName) + "[\"']?\\s*[:=]\\s*[\"']?(\\d+)");
@@ -1034,7 +1033,7 @@ public final class QqLoginService {
     }
 
     private static void appendFormField(StringBuilder builder, String key, String value) {
-        if (builder.length() > 0) {
+        if (!builder.isEmpty()) {
             builder.append('&');
         }
         builder.append(URLEncoder.encode(key, StandardCharsets.UTF_8));
@@ -1113,7 +1112,7 @@ public final class QqLoginService {
             if (entry.getKey() == null || entry.getKey().isBlank() || entry.getValue() == null || entry.getValue().isBlank()) {
                 continue;
             }
-            if (builder.length() > 0) {
+            if (!builder.isEmpty()) {
                 builder.append("; ");
             }
             builder.append(entry.getKey()).append('=').append(entry.getValue());
@@ -1130,7 +1129,7 @@ public final class QqLoginService {
             if (part == null || part.isBlank()) {
                 continue;
             }
-            if (builder.length() > 0) {
+            if (!builder.isEmpty()) {
                 builder.append("; ");
             }
             builder.append(part);

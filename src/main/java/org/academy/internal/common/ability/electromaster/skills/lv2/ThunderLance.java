@@ -34,6 +34,7 @@ import org.academy.api.server.ability.ElectromasterGraphEffects;
 import org.academy.internal.common.ability.electromaster.arc.ElectromasterArcActions;
 import org.academy.internal.common.ability.electromaster.skills.lv1.ArcGenerate;
 import org.academy.internal.common.network.PacketTypes;
+import org.academy.internal.common.sounds.SkillSounds;
 import org.academy.internal.common.world.damagesource.PvpSetting;
 import org.misaka.MisakaNetworkClient;
 import org.misaka.MisakaNetworkServer;
@@ -191,7 +192,9 @@ public class ThunderLance extends Skill {
                                     && !PvpSetting.shouldPrevent(player, candidate))
                     .stream().min(Comparator.comparingDouble(origin::distanceToSqr)).orElse(null);
             if (target != null) {
-                ElectromasterArcActions.strikeChain(level, player, source, origin, target, damage * 0.4f);
+                if (ElectromasterArcActions.strikeChain(level, player, source, origin, target, damage * 0.4f)) {
+                        SkillSounds.THUNDER_LANCE_BRANCH.play(target);
+                    }
             }
         }
     }

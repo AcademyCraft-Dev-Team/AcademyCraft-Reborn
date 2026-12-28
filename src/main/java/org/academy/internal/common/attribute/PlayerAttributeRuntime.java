@@ -21,6 +21,7 @@ import net.neoforged.neoforge.event.enchanting.EnchantedEntityLootEvent;
 import net.neoforged.neoforge.event.tick.PlayerTickEvent;
 import org.academy.AcademyCraft;
 import org.academy.api.common.attribute.PlayerAttributes;
+import org.academy.api.server.damage.HealthLossGuards;
 import org.academy.internal.common.world.damagesource.DamageTypes;
 import org.academy.internal.common.ability.mentalout.skills.lv4.PainSuppression;
 import org.jspecify.annotations.Nullable;
@@ -96,7 +97,7 @@ public final class PlayerAttributeRuntime {
                 healthBeforeEnduranceSync, player.getMaxHealth()
         );
         if (healthAfterEnduranceSync < healthBeforeEnduranceSync) {
-            org.academy.api.server.damage.HealthLossGuards.maintenance(player, () -> {
+            HealthLossGuards.maintenance(player, () -> {
                 player.setHealth(healthAfterEnduranceSync);
                 return null;
             });
@@ -226,7 +227,7 @@ public final class PlayerAttributeRuntime {
         return current - (float) ((current - requested) * multiplier);
     }
 
-    public static void pushDamageContext(DamageSource source) {
+    public static void pushDamageContext(@Nullable DamageSource source) {
         if (source != null) DAMAGE_CONTEXT.get().push(source);
     }
 
@@ -263,10 +264,6 @@ public final class PlayerAttributeRuntime {
     private static double value(LivingEntity player, Holder<Attribute> attribute) {
         var instance = player.getAttribute(attribute);
         return instance == null ? 0 : Math.max(0.0, instance.getValue());
-    }
-
-    private static double nonNegative(double value) {
-        return Double.isFinite(value) ? Math.max(0.0, value) : 0.0;
     }
 
     private static void syncModifier(@Nullable AttributeInstance attribute, Identifier id, double amount,

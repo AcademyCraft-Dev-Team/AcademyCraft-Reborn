@@ -31,7 +31,7 @@ class VectorMixinWrapperTest {
         var woven = sample();
         var allowed = handler(woven, "allowed", true);
         var denied = handler(woven, "denied", false);
-        var inner = new WrapMethodStage.Wrapper(new WrapMethodStage.Vanilla(method(woven, "compute")),
+        var inner = new WrapMethodStage.Wrapper(new WrapMethodStage.Vanilla(computeMethod(woven)),
                 deniedOuter ? allowed : denied, Type.getObjectType(OPERATION), List.of());
         new WrapMethodStage.Wrapper(inner, deniedOuter ? denied : allowed,
                 Type.getObjectType(OPERATION), List.of()).apply(woven, new LinkedHashSet<>());
@@ -130,8 +130,8 @@ class VectorMixinWrapperTest {
         return node;
     }
 
-    private static MethodNode method(ClassNode node, String name) {
-        return node.methods.stream().filter(method -> method.name.equals(name)).findFirst().orElseThrow();
+    private static MethodNode computeMethod(ClassNode node) {
+        return node.methods.stream().filter(method -> method.name.equals("compute")).findFirst().orElseThrow();
     }
 
     private static Class<?> define(ClassNode node) {

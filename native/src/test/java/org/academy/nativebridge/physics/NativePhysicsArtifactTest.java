@@ -1,5 +1,6 @@
 package org.academy.nativebridge.physics;
 
+import org.junit.jupiter.api.Assumptions;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.api.parallel.ResourceLock;
@@ -83,7 +84,7 @@ class NativePhysicsArtifactTest {
 
     @Test
     void bundledArtifactIsDecodedAndMatchesItsManifestOnWindows() throws IOException {
-        org.junit.jupiter.api.Assumptions.assumeTrue(NativePhysicsArtifact.currentPlatform().equals("windows-x86_64"));
+        Assumptions.assumeTrue(NativePhysicsArtifact.currentPlatform().equals("windows-x86_64"));
         var artifact = NativePhysicsArtifact.bundled();
         assertNotNull(artifact);
         assertEquals("windows-x86_64", artifact.platform());
@@ -211,8 +212,8 @@ class NativePhysicsArtifactTest {
         return writeManifest(directory.resolve("artifact.properties"), library, extra);
     }
 
-    private Path writeManifest(Path target, Path library) throws IOException {
-        return Files.writeString(target, "format=academy-native-physics-v1\nabi=2\nengine="
+    private void writeManifest(Path target, Path library) throws IOException {
+        Files.writeString(target, "format=academy-native-physics-v1\nabi=2\nengine="
                 + NativePhysicsArtifact.ENGINE + "\nplatform=" + NativePhysicsArtifact.currentPlatform()
                 + "\nlibrary=" + library.getFileName() + "\nsha256="
                 + NativePhysicsArtifact.digest(library) + "\n");

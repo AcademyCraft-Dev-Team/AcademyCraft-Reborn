@@ -18,7 +18,7 @@ public record GroupControlInspection(
     public GroupControlInspection {
         Objects.requireNonNull(subjectId, "subjectId");
         Objects.requireNonNull(command, "command");
-        currentBlock = Objects.requireNonNull(currentBlock, "currentBlock");
-        movementState = Objects.requireNonNull(movementState, "movementState");
+        Objects.requireNonNull(currentBlock, "currentBlock");
+        Objects.requireNonNull(movementState, "movementState");
     }
 }

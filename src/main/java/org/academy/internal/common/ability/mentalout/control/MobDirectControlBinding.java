@@ -173,6 +173,7 @@ final class MobDirectControlBinding implements ControlBinding {
     }
 
     static Vec3 movementInput(PlayerControlFrame frame, boolean freeFlying) {
+        double vertical = (frame.jump() ? 1.0 : 0.0) - (frame.sneak() ? 1.0 : 0.0);
         Vec3 movement;
         if (freeFlying) {
             var forward = Vec3.directionFromRotation(frame.pitch(), frame.yaw());
@@ -180,7 +181,7 @@ final class MobDirectControlBinding implements ControlBinding {
             if (left.lengthSqr() > 1.0E-6) left = left.normalize();
             movement = forward.scale(frame.forward()).add(left.scale(frame.strafe())).add(
                     0.0,
-                    (frame.jump() ? 1.0 : 0.0) - (frame.sneak() ? 1.0 : 0.0),
+                    vertical,
                     0.0
             );
         } else {
@@ -189,7 +190,7 @@ final class MobDirectControlBinding implements ControlBinding {
             var cos = Mth.cos(yaw);
             movement = new Vec3(
                     -sin * frame.forward() + cos * frame.strafe(),
-                    (frame.jump() ? 1.0 : 0.0) - (frame.sneak() ? 1.0 : 0.0),
+                    vertical,
                     cos * frame.forward() + sin * frame.strafe()
             );
         }

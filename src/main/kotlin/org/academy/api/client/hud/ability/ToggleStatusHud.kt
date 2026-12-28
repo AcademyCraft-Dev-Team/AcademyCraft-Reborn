@@ -43,7 +43,7 @@ class ToggleStatusHud private constructor() {
     }
 
     @SubscribeEvent
-    fun onResizeDisplay(@Suppress("unused") event: ResizeDisplayEvent) {
+    fun onResizeDisplay(event: ResizeDisplayEvent) {
         context.rebuildLayout()
     }
 

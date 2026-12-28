@@ -52,7 +52,7 @@ public final class ReactionSlowdownRuntime {
     }
 
     @SubscribeEvent
-    public static void stop(ServerStoppedEvent event) {
+    public static void stop(ServerStoppedEvent ignored) {
         ACTIVE.values().forEach(Shared::close);
         ACTIVE.clear();
     }

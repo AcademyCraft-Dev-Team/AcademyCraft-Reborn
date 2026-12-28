@@ -18,6 +18,7 @@ import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.item.ItemEntity;
+import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
@@ -112,7 +113,7 @@ public final class NativeStructurePlacementClientSmoke {
     private NativeStructurePlacementClientSmoke() {}
 
     @SubscribeEvent
-    public static void clientTick(ClientTickEvent.Post event) {
+    public static void clientTick(ClientTickEvent.Post ignored) {
         if (!ENABLED || finished) return;
         var mc = Minecraft.getInstance();
         if (mc.level == null || mc.player == null) return;
@@ -164,7 +165,7 @@ public final class NativeStructurePlacementClientSmoke {
         } else if (phase == Phase.REPLAY && !replaySent) {
             if (++stableTicks < 8) return;
             require(firstHit != null, "Replay requires original real-client hit");
-            MisakaNetworkClient.send(new NativeStructureUsePacket(firstHit, InteractionHand.MAIN_HAND));
+            MisakaNetworkClient.send(new NativeStructureUsePacket(1L, firstHit, InteractionHand.MAIN_HAND));
             replaySent = true;
             AcademyCraft.LOGGER.info("NATIVE_STRUCTURE_PLACEMENT_OLD_PACKET_SENT runtime={} revision={}", firstHit.runtimeId(), firstHit.geometryRevision());
         } else if (phase == Phase.PHOTO) {
@@ -303,10 +304,10 @@ public final class NativeStructurePlacementClientSmoke {
         require(empty.size() >= 5 && player.getOffhandItem().isEmpty(), "Need five empty hotbar slots and empty offhand; never replace existing items");
         stairsSlot = empty.get(0); leverSlot = empty.get(1); stoneSlot = empty.get(2); emptySlot = empty.get(3);
         faultSlot = empty.get(4);
-        player.getInventory().setItem(stairsSlot, marked(Items.OAK_STAIRS, 2));
-        player.getInventory().setItem(leverSlot, marked(Items.LEVER, 2));
-        player.getInventory().setItem(stoneSlot, marked(Items.STONE, 2));
-        player.setItemInHand(InteractionHand.OFF_HAND, marked(Items.OAK_SLAB, 2));
+        player.getInventory().setItem(stairsSlot, markedPair(Items.OAK_STAIRS));
+        player.getInventory().setItem(leverSlot, markedPair(Items.LEVER));
+        player.getInventory().setItem(stoneSlot, markedPair(Items.STONE));
+        player.setItemInHand(InteractionHand.OFF_HAND, markedPair(Items.OAK_SLAB));
         var faultItems = new ItemStack(Items.STONE, 2); faultItems.set(DataComponents.CUSTOM_NAME, FAULT_MARKER);
         player.getInventory().setItem(faultSlot, faultItems);
         player.getInventory().setSelectedSlot(emptySlot);
@@ -503,7 +504,11 @@ public final class NativeStructurePlacementClientSmoke {
         require(placed + inventory + dropped == 8 && dropped == 0, "Eight placement units must be conserved; placed=" + placed + " inventory=" + inventory + " dropped=" + dropped);
     }
 
-    private static ItemStack marked(Item item, int count) { var result = new ItemStack(item, count); result.set(DataComponents.CUSTOM_NAME, MARKER); return result; }
+    private static ItemStack markedPair(Item item) {
+        var result = new ItemStack(item, 2);
+        result.set(DataComponents.CUSTOM_NAME, MARKER);
+        return result;
+    }
     private static int markedCount(ItemStack item) { return MARKER.equals(item.get(DataComponents.CUSTOM_NAME)) ? item.getCount() : 0; }
     private static int markedCount(Item item) {
         int count = 0;
@@ -553,7 +558,7 @@ public final class NativeStructurePlacementClientSmoke {
                     : Blocks.STONE.defaultBlockState();
             if (fresh != null && NativeStructurePlacementPolicy.canPlace(held)) {
                 var context = new NativeStructurePlaceContext(candidateStorage, player, hand, held, fresh);
-                var computed = ((net.minecraft.world.item.BlockItem) held.getItem()).getBlock().getStateForPlacement(context);
+                var computed = ((BlockItem) held.getItem()).getBlock().getStateForPlacement(context);
                 AcademyCraft.LOGGER.info("NATIVE_STRUCTURE_PLACEMENT_WAIT_CONTEXT phase={} clicked={} target={} canPlace={} computed={}",
                         phase, fresh.block(), context.getClickedPos(), context.canPlace(), computed);
                 if (computed != null) proposed = computed;

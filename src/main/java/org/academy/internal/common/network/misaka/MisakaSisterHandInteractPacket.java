@@ -3,7 +3,6 @@ package org.academy.internal.common.network.misaka;
 import io.netty.buffer.ByteBuf;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
-import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.network.ServerGamePacketListenerImpl;
 import net.minecraft.world.InteractionHand;
 import org.academy.internal.common.network.PacketTypes;
@@ -77,9 +76,10 @@ public final class MisakaSisterHandInteractPacket
         @SubscribePacket
         public static void handle(MisakaSisterHandInteractPacket packet) {
             var player = packet.getPacketListener().getPlayer();
-            if (player == null || !player.isAlive() || !(player.level() instanceof ServerLevel level)) {
+            if (player == null || !player.isAlive()) {
                 return;
             }
+            var level = player.level();
             var sister = MisakaPanelSupport.findLoadedEntity(level, packet.entityUuid()).orElse(null);
             if (sister == null) {
                 sister = MisakaPanelSupport.findLoadedEntityAnyDimension(

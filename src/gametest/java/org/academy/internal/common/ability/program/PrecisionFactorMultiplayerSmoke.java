@@ -34,6 +34,7 @@ import org.academy.internal.common.ability.Skills;
 import org.academy.internal.common.ability.electromaster.skills.lv3.CurrentRecharge;
 import org.academy.internal.server.ability.DarkmatterEntanglementData;
 
+import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
@@ -195,7 +196,7 @@ public final class PrecisionFactorMultiplayerSmoke {
         return false;
     }
 
-    private static void verifyLedgerRestart(MinecraftServer server) throws java.io.IOException {
+    private static void verifyLedgerRestart(MinecraftServer server) throws IOException {
         var world = server.getWorldPath(LevelResource.ROOT);
         require(world.toRealPath().startsWith(root().resolve("server").toRealPath()), "Unrelated restart world");
         var expected = Files.readAllLines(world.resolve("precision-factor-ledger-expected.txt"));

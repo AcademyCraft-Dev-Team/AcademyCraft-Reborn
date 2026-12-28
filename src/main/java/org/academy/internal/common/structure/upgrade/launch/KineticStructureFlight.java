@@ -5,7 +5,9 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
+import net.minecraft.util.AbortableIterationConsumer;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.level.entity.EntityTypeTest;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.bus.api.SubscribeEvent;
@@ -19,10 +21,15 @@ import org.academy.api.common.structure.upgrade.*;
 import org.academy.internal.common.ability.Skills;
 import org.academy.internal.common.ability.accelerator.skills.lv3.KineticThrow;
 import org.academy.internal.common.network.SpawnVfxGraphPacket;
+import org.academy.internal.common.structure.BlockStructureOrientedBox;
+import org.academy.internal.common.structure.PreparedStructureImpactSweep;
 import org.academy.internal.common.structure.StructureBackendRouter;
 import org.academy.internal.common.structure.upgrade.control.OrientationBackendAccess;
+import org.academy.internal.common.structure.upgrade.damage.DamageContactWitness;
 import org.academy.internal.common.world.damagesource.PvpSetting;
 import org.academy.api.server.team.TeamRelations;
+import org.academy.mixin.common.ServerLevelEntityManagerAccessor;
+import org.joml.Quaterniond;
 
 import java.util.*;
 
@@ -152,7 +159,7 @@ public final class KineticStructureFlight {
         budget.refresh(host.getServer().getTickCount());
         if (flight.obstacle != null) {
             var area = StructureImpactSweep.sweptBounds(body.localBoxes(), pose, pose, localCenter);
-            var obstacle = org.academy.internal.common.structure.upgrade.damage.DamageContactWitness
+            var obstacle = DamageContactWitness
                     .resolve(host, actor, flight.obstacle, area).orElse(null);
             if (obstacle == null) { flight.finished = true; return; }
             boolean slowed = flight.obstacleVelocity.lengthSqr() > 1E-8
@@ -171,20 +178,19 @@ public final class KineticStructureFlight {
         var entityBounds = StructureImpactSweep.sweptBounds(body.localBoxes(), flight.previousPose, testedPose, localCenter);
         var candidates = livingCandidates(host, entityBounds);
         if (candidates.size() > MAX_ENTITY_CANDIDATES) { flight.finished = true; return; }
-        var entitySweep = new org.academy.internal.common.structure.PreparedStructureImpactSweep(
+        var entitySweep = new PreparedStructureImpactSweep(
                 body.localBoxes(), flight.previousPose, testedPose);
         for (var entity : candidates) {
-            var living = entity;
-            if (living == actor || !living.isAlive() || living.isSpectator()
-                    || TeamRelations.areAllied(actor, living) || PvpSetting.shouldPrevent(actor, living)) continue;
-            var tested = entitySweep.test(living.getBoundingBox(), budget.shapeTests);
+            if (entity == actor || !entity.isAlive() || entity.isSpectator()
+                    || TeamRelations.areAllied(actor, entity) || PvpSetting.shouldPrevent(actor, entity)) continue;
+            var tested = entitySweep.test(entity.getBoundingBox(), budget.shapeTests);
             budget.shapeTests -= tested.tests();
             if (!tested.complete()) { flight.finished = true; return; }
             if (!tested.intersects()) continue;
             var skill = Skills.KINETIC_THROW.get();
-            if (living.hurtServer(host, SkillDamageSource.of(actor, skill), KineticThrow.structureDamage(flight.cells))) {
-                skill.onHurt(actor, living, KineticThrow.structureDamage(flight.cells));
-                flight.directHit = living.getUUID();
+            if (entity.hurtServer(host, SkillDamageSource.of(actor, skill), KineticThrow.structureDamage(flight.cells))) {
+                skill.onHurt(actor, entity, KineticThrow.structureDamage(flight.cells));
+                flight.directHit = entity.getUUID();
                 impact(flight, actor, access, body, center); return;
             }
         }
@@ -308,11 +314,11 @@ public final class KineticStructureFlight {
 
     private static List<LivingEntity> livingCandidates(ServerLevel host, AABB bounds) {
         var candidates = new ArrayList<LivingEntity>();
-        ((org.academy.mixin.common.ServerLevelEntityManagerAccessor) host).academy$getEntityManager().getEntityGetter()
-                .get(net.minecraft.world.level.entity.EntityTypeTest.forClass(LivingEntity.class), bounds, entity -> {
+        ((ServerLevelEntityManagerAccessor) host).academy$getEntityManager().getEntityGetter()
+                .get(EntityTypeTest.forClass(LivingEntity.class), bounds, entity -> {
                     candidates.add(entity);
-                    return candidates.size() > MAX_ENTITY_CANDIDATES ? net.minecraft.util.AbortableIterationConsumer.Continuation.ABORT
-                            : net.minecraft.util.AbortableIterationConsumer.Continuation.CONTINUE;
+                    return candidates.size() > MAX_ENTITY_CANDIDATES ? AbortableIterationConsumer.Continuation.ABORT
+                            : AbortableIterationConsumer.Continuation.CONTINUE;
                 });
         return candidates;
     }
@@ -354,7 +360,7 @@ public final class KineticStructureFlight {
     }
 
     static double firstContactFraction(List<AABB> boxes, StructurePose from, StructurePose to, AABB obstacle) {
-        var target = org.academy.internal.common.structure.BlockStructureOrientedBox.axisAligned(obstacle);
+        var target = BlockStructureOrientedBox.axisAligned(obstacle);
         double previous = 0;
         for (int sample = 0; sample <= 32; sample++) {
             double current = sample/32.0;
@@ -371,8 +377,8 @@ public final class KineticStructureFlight {
     }
 
     private static boolean intersectsAt(List<AABB> boxes, StructurePose pose,
-                                        org.academy.internal.common.structure.BlockStructureOrientedBox target) {
-        for (var box : boxes) if (org.academy.internal.common.structure.BlockStructureOrientedBox.transform(box,pose).intersects(target)) return true;
+                                        BlockStructureOrientedBox target) {
+        for (var box : boxes) if (BlockStructureOrientedBox.transform(box,pose).intersects(target)) return true;
         return false;
     }
 
@@ -392,7 +398,7 @@ public final class KineticStructureFlight {
         var angular = body.motion().angularVelocity();
         var rotation = pose.rotation();
         double speed = angular.length();
-        if (speed > 1E-10) rotation = new org.joml.Quaterniond().rotationAxis(speed * 0.05,
+        if (speed > 1E-10) rotation = new Quaterniond().rotationAxis(speed * 0.05,
                 angular.x / speed, angular.y / speed, angular.z / speed).mul(rotation);
         var rotated = new StructurePose(Vec3.ZERO, rotation);
         var center = pose.localToWorldPoint(body.motion().localCenterOfMass()).add(movement);

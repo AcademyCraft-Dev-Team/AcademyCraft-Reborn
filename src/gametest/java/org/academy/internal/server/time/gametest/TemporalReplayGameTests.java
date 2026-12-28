@@ -110,7 +110,7 @@ public final class TemporalReplayGameTests {
                     recording.close();
                     slowdown.close();
                     leases.add(service.acquireTimeControlImmunity(immune));
-                    try (var invalid = service.record(TemporalScope.entities(Set.of(immune.getUUID())), 16)) {
+                    try (var _ = service.record(TemporalScope.entities(Set.of(immune.getUUID())), 16)) {
                         helper.assertTrue(false, "An immune entity acquired a timeline");
                     } catch (IllegalArgumentException expected) {
                         helper.assertTrue(service.isTimeStopImmune(immune), "Unexpected immunity rejection");
@@ -157,7 +157,7 @@ public final class TemporalReplayGameTests {
                     try {
                         helper.assertTrue(target.position().distanceToSqr(start.add(1, 0, 0)) < 1e-8
                                 && service.effectiveScale(target, TemporalChannel.ENTITY) == 2, "Late immunity ignored");
-                        try (var hold = service.acquireField(TemporalField.pause(single, CHANNELS,
+                        try (var _ = service.acquireField(TemporalField.pause(single, CHANNELS,
                                 TemporalPauseSource.ACADEMY_PAUSE))) {
                             leases.getLast().close();
                             regional[0].close();

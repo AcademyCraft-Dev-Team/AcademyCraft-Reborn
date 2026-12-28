@@ -1,7 +1,10 @@
 package org.academy.internal.common.structure.upgrade.launch;
 
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.EntitySpawnReason;
+import net.minecraft.world.entity.animal.cow.Cow;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
@@ -14,8 +17,16 @@ import net.neoforged.neoforge.event.level.block.BreakBlockEvent;
 import org.academy.AcademyCraft;
 import org.academy.api.common.structure.*;
 import org.academy.internal.common.structure.StructureBackendRouter;
+import org.academy.internal.common.structure.upgrade.damage.LiveStructureDamage;
+import org.academy.internal.common.structure.upgrade.lifecycle.LiveStructureProvenance;
+import org.academy.internal.common.sublevel.PlotView;
+import org.academy.internal.common.sublevel.SubLevelServer;
+import org.academy.internal.common.sublevel.SubLevelStructureRefs;
 import org.academy.internal.common.world.damagesource.DestroyBlocksSetting;
+import org.academy.internal.common.world.entity.EntityTypes;
+import org.academy.internal.common.world.entity.skill.HighSpeedJetNozzle;
 
+import java.nio.charset.StandardCharsets;
 import java.util.*;
 import java.util.function.Consumer;
 
@@ -30,12 +41,12 @@ public final class KineticFlightSmoke {
     private static long launchedAt;
     private static long captureReadyAt = -1;
     private static int[] baseline = new int[3];
-    private static boolean observed, oldDestruction;
+    private static boolean oldDestruction;
     private static Consumer<BreakBlockEvent> protection;
     private static boolean callbackTeleportTried, callbackTeleportSucceeded, callbackVelocityChecked;
-    private static net.minecraft.world.entity.animal.cow.Cow entityTarget;
-    private static org.academy.internal.common.world.entity.skill.HighSpeedJetNozzle nozzle;
-    private static final UUID OFFLINE_NOZZLE_OWNER = UUID.nameUUIDFromBytes("kinetic-split-offline-nozzle".getBytes(java.nio.charset.StandardCharsets.UTF_8));
+    private static Cow entityTarget;
+    private static HighSpeedJetNozzle nozzle;
+    private static final UUID OFFLINE_NOZZLE_OWNER = UUID.nameUUIDFromBytes("kinetic-split-offline-nozzle".getBytes(StandardCharsets.UTF_8));
     private KineticFlightSmoke() {}
 
     public static boolean tick(ServerPlayer player) {
@@ -109,9 +120,9 @@ public final class KineticFlightSmoke {
                 var offset = new BlockPos(1,0,3);
                 check(StructureSpaces.resolve(host.getServer(), source).orElseThrow().world().read(offset).state().is(Blocks.CHEST),
                         "fixture nozzle must be attached to the chest arm's real local cell");
-                nozzle = new org.academy.internal.common.world.entity.skill.HighSpeedJetNozzle(
-                        org.academy.internal.common.world.entity.EntityTypes.HIGH_SPEED_JET_NOZZLE.get(), host);
-                nozzle.attachToStructure(OFFLINE_NOZZLE_OWNER, source, offset, net.minecraft.core.Direction.UP);
+                nozzle = new HighSpeedJetNozzle(
+                        EntityTypes.HIGH_SPEED_JET_NOZZLE.get(), host);
+                nozzle.attachToStructure(OFFLINE_NOZZLE_OWNER, source, offset, Direction.UP);
                 nozzle.markTemporary(); check(host.addFreshEntity(nozzle), "split nozzle admission failed");
             }
             var token = UUID.randomUUID();
@@ -124,9 +135,10 @@ public final class KineticFlightSmoke {
             StructureDirectControl.release(source, token);
             check(StructureBackendRouter.launch(host, source, new Vec3(1,0,0), 75), "kinetic launch rejected");
             check(StructureProjectileFlight.observeKinetic(player, source, 0), "kinetic enhancement refused");
-            launchedAt = host.getGameTime(); observed = StructureProjectileFlight.active(host.getServer(), source);
+            launchedAt = host.getGameTime();
+        boolean observed = StructureProjectileFlight.active(host.getServer(), source);
             if (scenario >= 4) {
-                entityTarget = net.minecraft.world.entity.EntityTypes.COW.create(host, net.minecraft.world.entity.EntitySpawnReason.COMMAND);
+                entityTarget = net.minecraft.world.entity.EntityTypes.COW.create(host, EntitySpawnReason.COMMAND);
                 check(entityTarget != null, "entity collision target creation failed");
                 entityTarget.snapTo(scenario == 4 ? start.x+8 : scenario == 6 ? start.x+3.75 : start.x,
                         start.y-.5, scenario == 4 ? start.z : start.z+10);
@@ -172,18 +184,18 @@ public final class KineticFlightSmoke {
                 check(sourceCells == 0 && iron == 7 && chest == 1 && diamonds == 3,
                         "hard-contact content conservation failed cells="+sourceCells+" iron="+iron+" chest="+chest+" diamonds="+diamonds);
                 check(host.getBlockState(seed.offset(wallOffset,0,0)).is(Blocks.BEDROCK), "hard obstacle was destroyed");
-                check(org.academy.internal.common.structure.upgrade.damage.LiveStructureDamage.sourceDescendantWitnesses(host, source) > 0,
+                check(LiveStructureDamage.sourceDescendantWitnesses(host, source) > 0,
                         "T-shaped multi-slice source did not produce any verified child activation");
                 int remaining = 0;
-                for (var member : org.academy.internal.common.structure.upgrade.damage.LiveStructureDamage.sourceFamilyWitnesses(host, source)) {
-                    var nativeId = org.academy.internal.common.sublevel.SubLevelStructureRefs.id(member);
+                for (var member : LiveStructureDamage.sourceFamilyWitnesses(host, source)) {
+                    var nativeId = SubLevelStructureRefs.id(member);
                     if (nativeId.isPresent()) {
-                        var runtime = org.academy.internal.common.sublevel.SubLevelServer.runtime(host).orElseThrow();
+                        var runtime = SubLevelServer.runtime(host).orElseThrow();
                         var body = runtime.get(nativeId.orElseThrow()).orElse(null);
-                        if (body != null) remaining += org.academy.internal.common.sublevel.PlotView
+                        if (body != null) remaining += PlotView
                                 .capture(runtime.storage(), body.plot(), body.localBounds()).cells().size();
                     } else {
-                        var live = org.academy.internal.common.structure.upgrade.lifecycle.LiveStructureProvenance.liveReference(host.getServer(), member);
+                        var live = LiveStructureProvenance.liveReference(host.getServer(), member);
                         if (live.isPresent()) remaining += StructureSpaces.resolve(host.getServer(), live.orElseThrow()).orElseThrow()
                                 .world().summarize(4096).orElseThrow().counts().values().stream().mapToInt(Integer::intValue).sum();
                     }
@@ -214,7 +226,7 @@ public final class KineticFlightSmoke {
             details.put("iron_drops",iron); details.put("chest_drops",chest); details.put("diamond_drops",diamonds);
             details.put("preexisting_item_counts", List.of(baseline[0], baseline[1], baseline[2]));
             if (scenario == 2) {
-                details.put("actual_child_witnesses", org.academy.internal.common.structure.upgrade.damage.LiveStructureDamage.sourceDescendantWitnesses(host, source));
+                details.put("actual_child_witnesses", LiveStructureDamage.sourceDescendantWitnesses(host, source));
                 details.put("split_nozzle_mount_rebound_without_activation",true);
             }
             RESULTS.put(List.of("no_collision_range_expiry", "breakable_wall_penetration", "hard_contact_explosion_conservation", "protected_wall_no_explosion", "actual_entity_contact_explosion", "instant_relocation_no_swept_attack", "break_callback_teleport_aborts_current_sweep").get(scenario),details);

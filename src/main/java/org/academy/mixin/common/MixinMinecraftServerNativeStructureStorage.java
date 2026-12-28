@@ -16,8 +16,8 @@ public abstract class MixinMinecraftServerNativeStructureStorage {
             "reportChunkLoadFailure(Ljava/lang/Throwable;Lnet/minecraft/world/level/chunk/storage/RegionStorageInfo;Lnet/minecraft/world/level/ChunkPos;)V",
             "reportChunkSaveFailure(Ljava/lang/Throwable;Lnet/minecraft/world/level/chunk/storage/RegionStorageInfo;Lnet/minecraft/world/level/ChunkPos;)V"
     }, at = @At("HEAD"))
-    private void academy$retainNativeStorageFailure(Throwable failure, RegionStorageInfo storageInfo,
-                                                    ChunkPos position, CallbackInfo callback) {
-        NativeStructureStorageErrors.reported((MinecraftServer) (Object) this, storageInfo);
+    private void academy$retainNativeStorageFailure(Throwable ignoredFailure, RegionStorageInfo storageInfo,
+                                                    ChunkPos ignoredPosition, CallbackInfo ignoredCallback) {
+        NativeStructureStorageErrors.reported(MinecraftServer.class.cast(this), storageInfo);
     }
 }

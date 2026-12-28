@@ -47,6 +47,7 @@ import org.academy.internal.common.ability.Skills;
 import org.academy.internal.common.ability.accelerator.skills.lv4.StormWing;
 import org.academy.internal.common.attachment.AttachmentTypes;
 import org.academy.internal.common.network.PacketTypes;
+import org.academy.internal.common.sounds.SkillSounds;
 import org.jspecify.annotations.Nullable;
 import org.misaka.MisakaNetworkClient;
 import org.misaka.MisakaNetworkServer;
@@ -57,12 +58,10 @@ import org.misaka.api.common.network.packet.Packet;
 import org.misaka.api.common.network.packet.PacketType;
 
 import java.util.Collections;
-import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
-import java.util.UUID;
 import java.util.WeakHashMap;
 import java.util.function.Consumer;
 
@@ -129,9 +128,9 @@ public final class BlackWing extends Skill {
         }
 
         @SubscribeEvent
-        public static void tick(ClientTickEvent.Post event) {
+        public static void tick(ClientTickEvent.Post ignored) {
             var player = Minecraft.getInstance().player;
-            long epoch = player == null ? -1 : org.academy.internal.client.render.vfx.WingVfx.blackActivationEpoch(player.getId());
+            long epoch = player == null ? -1 : WingVfx.blackActivationEpoch(player.getId());
             if (Minecraft.getInstance().isPaused()) {
                 // Pausing keeps the server activation and sequence alive; do not restart at sequence zero.
                 CONTROL_SENDER.reset();
@@ -176,8 +175,8 @@ public final class BlackWing extends Skill {
     }
 
     public static final class Server {
-        private static final Map<ServerPlayer, AttackSession> ATTACK_SESSIONS = new java.util.WeakHashMap<>();
-        private static final Map<ServerPlayer, java.util.Set<ServerPlayer>> OBSERVERS = new java.util.WeakHashMap<>();
+        private static final Map<ServerPlayer, AttackSession> ATTACK_SESSIONS = new WeakHashMap<>();
+        private static final Map<ServerPlayer, Set<ServerPlayer>> OBSERVERS = new WeakHashMap<>();
         private static long nextEpoch;
 
         private static final class AttackSession {
@@ -256,7 +255,7 @@ public final class BlackWing extends Skill {
                 StormWing.Server.forceDeactivate(player);
                 WhiteWing.Server.forceDeactivate(player);
                 PlatinumWing.Server.forceDeactivate(player);
-                WingFlightSupport.playDeploySound(player);
+                SkillSounds.BLACK_WING_OPEN.play(player);
                 AbilityCastPresentation.triggerPose(player, SkillCastPoseId.VECTOR_WING_SURGE, 13);
             } else skill.toggle(player);
             WingFlightSupport.sync(player, AttachmentTypes.ACTIVATED_BLACK_WING.get(),
@@ -280,7 +279,7 @@ public final class BlackWing extends Skill {
                     && player.getData(AttachmentTypes.ACTIVATED_BLACK_WING.get());
         }
 
-        public static void forceDeactivate(ServerPlayer player) {
+        public static void forceDeactivate(@Nullable ServerPlayer player) {
             if (player == null) return;
             WingFlightSupport.forceDeactivateSkill(player, Skills.BLACK_WING.get());
             WingFlightRuntime.clear(player, Skills.BLACK_WING.get());
@@ -363,7 +362,7 @@ public final class BlackWing extends Skill {
         }
 
         @SubscribeEvent
-        public static void onServerStopped(ServerStoppedEvent event) {
+        public static void onServerStopped(ServerStoppedEvent ignored) {
             Server.ATTACK_SESSIONS.clear();
             Server.OBSERVERS.clear();
         }

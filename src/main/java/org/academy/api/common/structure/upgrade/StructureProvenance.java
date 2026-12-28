@@ -72,7 +72,7 @@ public interface StructureProvenance {
             }
             for (var parameter : parameters.entrySet()) {
                 var name = Objects.requireNonNull(parameter.getKey(), "parameter name");
-                var value = Objects.requireNonNull(parameter.getValue(), "parameter value");
+                double value = Objects.requireNonNull(parameter.getValue(), "parameter value");
                 if (name.isBlank() || name.length() > MAX_PARAMETER_NAME_LENGTH) {
                     throw new IllegalArgumentException("invalid restore policy parameter name");
                 }

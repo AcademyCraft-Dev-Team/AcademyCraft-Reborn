@@ -7,6 +7,7 @@ import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
 import org.academy.internal.common.ability.mentalout.resistance.MentalResistanceManager;
 import org.academy.internal.common.ability.mentalout.control.MentalControlRuntime;
+import org.jspecify.annotations.Nullable;
 
 import java.util.Optional;
 import java.util.UUID;
@@ -82,7 +83,7 @@ public final class MentalControlApi {
     }
 
     /** Includes tagged resistance before its automatic break-free timer has elapsed. */
-    public static boolean hasMentalProtection(LivingEntity subject) {
+    public static boolean hasMentalProtection(@Nullable LivingEntity subject) {
         return subject != null && !MentalImmunity.isSuppressed(subject)
                 && (MentalControlRuntime.isProtectedTarget(subject)
                 || subject.getType().builtInRegistryHolder().is(MentalControlTags.RESISTANCE));

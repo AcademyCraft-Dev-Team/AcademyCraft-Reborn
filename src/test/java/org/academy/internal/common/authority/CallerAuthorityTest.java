@@ -5,7 +5,9 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.objectweb.asm.ClassWriter;
 import org.objectweb.asm.Opcodes;
+import org.objectweb.asm.Type;
 
+import java.lang.reflect.Proxy;
 import java.net.URL;
 import java.net.URLClassLoader;
 import java.nio.file.Files;
@@ -43,7 +45,7 @@ class CallerAuthorityTest {
     private void overloadedFixture(String value) {}
 
     private StackWalker.StackFrame frameOf(String name, String descriptor) {
-        return (StackWalker.StackFrame) java.lang.reflect.Proxy.newProxyInstance(
+        return (StackWalker.StackFrame) Proxy.newProxyInstance(
                 getClass().getClassLoader(), new Class<?>[]{StackWalker.StackFrame.class},
                 (proxy, method, arguments) -> switch (method.getName()) {
                     case "getDeclaringClass" -> getClass();
@@ -236,7 +238,7 @@ class CallerAuthorityTest {
         var forward = writer.visitMethod(Opcodes.ACC_PUBLIC | Opcodes.ACC_STATIC,
                 "forward", "()" + CALLER, null, null);
         forward.visitCode();
-        forward.visitLdcInsn(org.objectweb.asm.Type.getObjectType(HOST));
+        forward.visitLdcInsn(Type.getObjectType(HOST));
         forward.visitLdcInsn("forward");
         forward.visitInsn(Opcodes.ICONST_0);
         forward.visitTypeInsn(Opcodes.ANEWARRAY, "java/lang/Class");

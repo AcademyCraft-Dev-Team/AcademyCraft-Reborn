@@ -2,6 +2,8 @@ package org.academy.internal.common.music;
 
 import org.junit.jupiter.api.Test;
 
+import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -139,7 +141,7 @@ class SharedPlaybackChannelTest {
         assertEquals(33f, channel.timeline().orElseThrow().expectedPositionSeconds(99999L), 0.001f);
         assertEquals("Steve", channel.currentQueueEntry().orElseThrow().requesterName());
         assertEquals(1, channel.queueSize());
-        assertEquals("8", channel.queueSnapshot().entries().get(0).entry().trackId());
+        assertEquals("8", channel.queueSnapshot().entries().getFirst().entry().trackId());
     }
 
     @Test
@@ -159,11 +161,11 @@ class SharedPlaybackChannelTest {
         channel.enqueue(entry("stale", 10, "Y"));
 
         channel.restore(PlaybackTimeline.pausedAt(track("new", 60), 100L, 5f), "Z",
-                java.util.Arrays.asList(entry("a", 10, "A"), null));
+                Arrays.asList(entry("a", 10, "A"), null));
 
         assertEquals("new", channel.currentEntry().orElseThrow().trackId());
         assertEquals(1, channel.queueSize());
-        assertEquals("a", channel.queueSnapshot().entries().get(0).entry().trackId());
+        assertEquals("a", channel.queueSnapshot().entries().getFirst().entry().trackId());
     }
 
     @Test
@@ -190,7 +192,7 @@ class SharedPlaybackChannelTest {
     @Test
     void changeListenerFiresOnTimelineAndQueueChanges() {
         var channel = new SharedPlaybackChannel();
-        var kinds = new java.util.ArrayList<SharedPlaybackChannel.ChangeKind>();
+        var kinds = new ArrayList<SharedPlaybackChannel.ChangeKind>();
         channel.setChangeListener(kinds::add);
 
         channel.playNow(entry("1", 10, "S"), 0L);

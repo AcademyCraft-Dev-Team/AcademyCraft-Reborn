@@ -3,21 +3,40 @@ package org.academy.desktop.grapheditor.preview;
 import net.minecraft.client.CameraType;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.Screenshot;
+import net.minecraft.client.gui.components.Button;
+import net.minecraft.client.gui.screens.TitleScreen;
+import net.minecraft.client.input.MouseButtonEvent;
+import net.minecraft.client.input.MouseButtonInfo;
+import net.minecraft.client.tutorial.TutorialSteps;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.EntityTypes;
+import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.Mob;
+import net.minecraft.world.entity.animal.cow.Cow;
+import net.minecraft.world.entity.item.ItemEntity;
+import net.minecraft.world.entity.monster.zombie.Zombie;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Blocks;
-import net.minecraft.world.phys.Vec3;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
+import net.neoforged.neoforge.client.gui.LoadingErrorScreen;
+import net.neoforged.neoforge.event.tick.EntityTickEvent;
+import org.academy.api.client.render.post.DirectionalFieldRenderer;
+import org.academy.api.common.ability.Skill;
+import org.academy.api.common.ability.SyncTypes;
 import org.academy.internal.client.render.vfx.DarkmatterVfxClient;
+import org.academy.internal.client.render.vfx.InterferenceFieldClient;
 import org.academy.internal.common.ability.darkmatter.skills.lv3.DarkmatterRadiation;
 import org.academy.internal.common.ability.darkmatter.skills.lv4.DarkmatterRepair;
 import org.academy.internal.common.ability.darkmatter.skills.lv1.DarkmatterDisassemble;
+import org.academy.internal.common.world.entity.projectile.DarkmatterFeatherProjectile;
 import org.academy.internal.common.world.item.DarkmatterItemUtil;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 import org.academy.api.client.render.vfxgraph.runtime.ActiveEffect;
 import org.academy.api.client.render.vfxgraph.runtime.VfxGraphManager;
 import org.academy.api.server.ability.AbilitySystemServer;
@@ -26,6 +45,7 @@ import org.academy.internal.common.ability.Skills;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.List;
 import java.util.Set;
 import java.util.function.Consumer;
 
@@ -38,38 +58,38 @@ public final class DarkmatterVfxClientSmoke {
     private static long fieldFramesBefore;
     private static float pitch;
     private static float yaw;
-    private static net.minecraft.world.entity.LivingEntity hostile, friendly;
+    private static LivingEntity hostile, friendly;
     private static volatile Throwable serverFailure;
-    private static org.academy.internal.common.world.entity.projectile.DarkmatterFeatherProjectile feather;
-    private static net.minecraft.world.entity.LivingEntity behind;
+    private static DarkmatterFeatherProjectile feather;
+    private static LivingEntity behind;
     private static float targetBefore, behindBefore;
     private static boolean observedExit;
     private static boolean capturedContact;
 
-    @SubscribeEvent public static void entityTick(net.neoforged.neoforge.event.tick.EntityTickEvent.Post event) {
+    @SubscribeEvent public static void entityTick(EntityTickEvent.Post event) {
         if (event.getEntity() == feather && !feather.level().isClientSide() && friendly != null) {
             observedExit |= feather.hasPassedTarget() && !feather.isRemoved()
                     && feather.getZ() > friendly.getBoundingBox().maxZ;
         }
     }
 
-    @SubscribeEvent public static void tick(ClientTickEvent.Post event) {
+    @SubscribeEvent public static void tick(ClientTickEvent.Post ignored) {
         if (!Boolean.getBoolean("academy.darkmatterVfxSmoke")) return;
         var mc = Minecraft.getInstance();
         if (serverFailure != null) throw new IllegalStateException("Server-side visual check failed", serverFailure);
         if (++total > 2800) throw new IllegalStateException("Ability VFX smoke timed out");
         if (mc.level == null) {
-            if (mc.gui.screen() instanceof net.neoforged.neoforge.client.gui.LoadingErrorScreen warning) {
+            if (mc.gui.screen() instanceof LoadingErrorScreen warning) {
                 for (var widget : warning.children()) {
-                    if (widget instanceof net.minecraft.client.gui.components.Button button
+                    if (widget instanceof Button button
                             && button.getMessage().getString().equals("Proceed to main menu")) {
-                        button.onPress(new net.minecraft.client.input.MouseButtonEvent(0, 0,
-                                new net.minecraft.client.input.MouseButtonInfo(0, 0)));
+                        button.onPress(new MouseButtonEvent(0, 0,
+                                new MouseButtonInfo(0, 0)));
                         break;
                     }
                 }
             }
-            if (!opened && mc.gui.screen() instanceof net.minecraft.client.gui.screens.TitleScreen) {
+            if (!opened && mc.gui.screen() instanceof TitleScreen) {
                 opened = true;
                 mc.createWorldOpenFlows().openWorld("railgun", mc::stop);
             }
@@ -81,7 +101,7 @@ public final class DarkmatterVfxClientSmoke {
         mc.player.setXRot(pitch); mc.player.xRotO = pitch;
         if (!configured) {
             configured = true;
-            mc.getTutorial().setStep(net.minecraft.client.tutorial.TutorialSteps.NONE);
+            mc.getTutorial().setStep(TutorialSteps.NONE);
             mc.options.setCameraType(CameraType.FIRST_PERSON);
             if (mc.gui.hud.isHidden()) mc.gui.hud.toggle();
             server(p -> {
@@ -102,12 +122,12 @@ public final class DarkmatterVfxClientSmoke {
                 Skills.DARKMATTER_REPAIR.get().toggle(p);
                 var manager = AbilitySystemServer.getSystem(p).getDarkmatterResourceManager();
                 manager.reconcile(p); manager.debugSetPools(p, 100, 0, 0, 0); manager.setAlphaPoints(p, 200);
-                for (var old : p.level().getEntitiesOfClass(net.minecraft.world.entity.Mob.class, p.getBoundingBox().inflate(80))) old.discard();
-                for (var old : p.level().getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class, p.getBoundingBox().inflate(80))) old.discard();
-                var zombie = new net.minecraft.world.entity.monster.zombie.Zombie(net.minecraft.world.entity.EntityTypes.ZOMBIE, p.level());
+                for (var old : p.level().getEntitiesOfClass(Mob.class, p.getBoundingBox().inflate(80))) old.discard();
+                for (var old : p.level().getEntitiesOfClass(ItemEntity.class, p.getBoundingBox().inflate(80))) old.discard();
+                var zombie = new Zombie(EntityTypes.ZOMBIE, p.level());
                 zombie.setPos(0, 81, 180); zombie.setNoAi(true); zombie.setNoGravity(true);
                 SmokeClient.setMaxHealth(zombie, 1000);
-                zombie.setItemSlot(net.minecraft.world.entity.EquipmentSlot.HEAD, new ItemStack(net.minecraft.world.item.Items.DIAMOND_HELMET));
+                zombie.setItemSlot(EquipmentSlot.HEAD, new ItemStack(Items.DIAMOND_HELMET));
                 zombie.setHealth(1000); p.level().addFreshEntity(zombie); hostile = zombie;
                 command(p, "time set noon");
                 command(p, "weather clear");
@@ -119,24 +139,24 @@ public final class DarkmatterVfxClientSmoke {
         if (++warmupTicks <= 200) return;
         ticks++;
         if (ticks == 25) {
-            fieldFramesBefore = org.academy.api.client.render.post.DirectionalFieldRenderer.renderedFrames();
+            fieldFramesBefore = DirectionalFieldRenderer.renderedFrames();
             capture("client_day_before");
         }
         if (ticks >= 30 && ticks <= 88 && ticks % 20 == 10) server(p -> {
             AbilitySystemServer.getSystem(p).getDarkmatterResourceManager().debugSetPools(p, 100, 0, 0, 0);
             require(DarkmatterRadiation.Server.beginChannel(p), "Actual radiation channel active");
         });
-        if (ticks == 40) require(org.academy.internal.client.render.vfx.InterferenceFieldClient.activeCount() == 1, "Authoritative range field active");
+        if (ticks == 40) require(InterferenceFieldClient.activeCount() == 1, "Authoritative range field active");
         if (ticks == 46) {
-            require(org.academy.internal.client.render.vfx.InterferenceFieldClient.activeCount() == 1, "Repeated pulses reuse the same field");
+            require(InterferenceFieldClient.activeCount() == 1, "Repeated pulses reuse the same field");
             var medium = require("darkmatter_interference");
             var arcs = medium.effect().arcBuffer();
             require(arcs != null && arcs.count() == 0, "Maintained interference medium emits no arcs");
-            var areas = org.academy.internal.client.render.vfx.InterferenceFieldClient.areas();
-            var styled = org.academy.internal.client.render.vfx.InterferenceFieldClient.styledAreas();
+            var areas = InterferenceFieldClient.areas();
+            var styled = InterferenceFieldClient.styledAreas();
             require(areas.size() == 1 && styled.size() == 1 && styled.getFirst().area().equals(areas.getFirst()),
                     "Scene output shares the authoritative dual-cone area");
-            require(org.academy.api.client.render.post.DirectionalFieldRenderer.renderedFrames() > fieldFramesBefore,
+            require(DirectionalFieldRenderer.renderedFrames() > fieldFramesBefore,
                     "Scene dual-cone field rendered beside the graph medium");
             capture("client_day_active");
         }
@@ -150,7 +170,7 @@ public final class DarkmatterVfxClientSmoke {
         if (ticks == 84) capture("client_night_active");
         if (ticks == 90) server(DarkmatterRadiation.Server::endChannel);
         if (ticks == 104) {
-            require(org.academy.internal.client.render.vfx.InterferenceFieldClient.activeCount() == 0, "Explicit stop clears maintained field");
+            require(InterferenceFieldClient.activeCount() == 0, "Explicit stop clears maintained field");
             require(find("darkmatter_interference") == null, "Explicit stop clears maintained graph medium");
             capture("client_night_after");
             mc.options.setCameraType(CameraType.THIRD_PERSON_FRONT);
@@ -171,7 +191,7 @@ public final class DarkmatterVfxClientSmoke {
             mc.options.setCameraType(CameraType.FIRST_PERSON);
             server(p -> {
                 var stack = new ItemStack(org.academy.internal.common.world.item.Items.DARKMATTER_TOOL.get());
-                DarkmatterItemUtil.setIntegrity(stack, 0); p.setItemSlot(net.minecraft.world.entity.EquipmentSlot.MAINHAND, stack);
+                DarkmatterItemUtil.setIntegrity(stack, 0); p.setItemSlot(EquipmentSlot.MAINHAND, stack);
                 AbilitySystemServer.getSystem(p).getDarkmatterResourceManager().debugSetPools(p, 100, 0, 0, 0);
                 Skills.DARKMATTER_REPAIR.get().toggle(p);
             });
@@ -193,7 +213,7 @@ public final class DarkmatterVfxClientSmoke {
                 require(!DarkmatterRepair.Server.tryPulse(p), "Idle repair does no work");
                 require(manager.getView(p).totalMatter() == before, "Idle repair spends no MP");
                 Skills.DARKMATTER_REPAIR.get().toggle(p);
-                var cow = new net.minecraft.world.entity.animal.cow.Cow(net.minecraft.world.entity.EntityTypes.COW, p.level());
+                var cow = new Cow(EntityTypes.COW, p.level());
                 cow.setPos(0, 81, 178); cow.setNoAi(true); cow.setNoGravity(true);
                 SmokeClient.setMaxHealth(cow, 1000);
                 cow.setHealth(1000); p.level().addFreshEntity(cow); friendly = cow;
@@ -225,7 +245,7 @@ public final class DarkmatterVfxClientSmoke {
         if (ticks == 286) server(DarkmatterRadiation.Server::endChannel);
         if (ticks == 300) server(p -> DarkmatterGraphEffects.interference(p, 16));
         if (ticks == 320) {
-            require(org.academy.internal.client.render.vfx.InterferenceFieldClient.activeCount() == 0, "Lost refresh times out safely");
+            require(InterferenceFieldClient.activeCount() == 0, "Lost refresh times out safely");
             require(find("darkmatter_interference") == null, "Lost refresh clears graph medium");
         }
         if (ticks == 335) {
@@ -233,14 +253,14 @@ public final class DarkmatterVfxClientSmoke {
             server(p -> {
             p.teleportTo(p.level(), -3, 81, 174.5, Set.of(), yaw, 0, false);
             for(int z=174;z<=190;z++) for(int x=-7;x<=7;x++) p.level().setBlock(new BlockPos(x,84,z),Blocks.AIR.defaultBlockState(),3);
-            for (var old : p.level().getEntitiesOfClass(net.minecraft.world.entity.Mob.class, p.getBoundingBox().inflate(40))) old.discard();
-            for (var old : p.level().getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class, p.getBoundingBox().inflate(40))) old.discard();
-            var target = new net.minecraft.world.entity.animal.cow.Cow(net.minecraft.world.entity.EntityTypes.COW, p.level());
-            var other = new net.minecraft.world.entity.animal.cow.Cow(net.minecraft.world.entity.EntityTypes.COW, p.level());
+            for (var old : p.level().getEntitiesOfClass(Mob.class, p.getBoundingBox().inflate(40))) old.discard();
+            for (var old : p.level().getEntitiesOfClass(ItemEntity.class, p.getBoundingBox().inflate(40))) old.discard();
+            var target = new Cow(EntityTypes.COW, p.level());
+            var other = new Cow(EntityTypes.COW, p.level());
             target.setPos(0,81,180); other.setPos(0,81,183);
-            for(var mob : java.util.List.of(target,other)) { mob.setNoAi(true); mob.setNoGravity(true); p.level().addFreshEntity(mob); }
+            for(var mob : List.of(target,other)) { mob.setNoAi(true); mob.setNoGravity(true); p.level().addFreshEntity(mob); }
             friendly=target; behind=other; targetBefore=target.getHealth(); behindBefore=other.getHealth();
-            feather = new org.academy.internal.common.world.entity.projectile.DarkmatterFeatherProjectile(
+            feather = new DarkmatterFeatherProjectile(
                     org.academy.internal.common.world.entity.EntityTypes.DARKMATTER_FEATHER_PROJECTILE.get(), p.level());
             feather.configure(p,target,p.getLookAngle(),1,0,true);
             feather.setPos(0, p.getEyeY() - 0.15, 174.5);
@@ -270,7 +290,7 @@ public final class DarkmatterVfxClientSmoke {
         server.getCommands().performPrefixedCommand(server.createCommandSourceStack().withSuppressedOutput(), command);
     }
 
-    private static void learn(ServerPlayer player, org.academy.api.common.ability.Skill... skills) {
+    private static void learn(ServerPlayer player, Skill... skills) {
         var system = AbilitySystemServer.getSystem(player);
         var id = player.getUUID();
         system.setPlayerAbilityCategory(id, skills[0].getCategory());
@@ -282,8 +302,8 @@ public final class DarkmatterVfxClientSmoke {
         }
         var data = system.getPlayerData(id);
         data.setAcademyMaxCp(500); data.getCpData().setMaxCP(500); data.getCpData().setAvailableCP(500);
-        for (var kind : java.util.List.of(org.academy.api.common.ability.SyncTypes.CP_DATA,
-                org.academy.api.common.ability.SyncTypes.SKILL_DATA, org.academy.api.common.ability.SyncTypes.ABILITY_CATEGORY)) {
+        for (var kind : List.of(SyncTypes.CP_DATA,
+                SyncTypes.SKILL_DATA, SyncTypes.ABILITY_CATEGORY)) {
             system.schedulePlayerSync(id, kind);
         }
     }

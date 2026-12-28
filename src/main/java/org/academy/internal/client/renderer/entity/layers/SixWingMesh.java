@@ -18,6 +18,7 @@ import org.jspecify.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.TreeSet;
 
 /** Bakes the atlas quads once per Gecko resource reload. Both sides share one immutable bind mesh. */
 final class SixWingMesh {
@@ -90,7 +91,7 @@ final class SixWingMesh {
             var b = v[(start+1)%4];
             var c = v[(start+2)%4];
             var d = v[(start+3)%4];
-            var cuts = new java.util.TreeSet<Float>();
+            var cuts = new TreeSet<Float>();
             for (float t : ArticulatedLimbDeformer.RING_T) cuts.add(t);
             float xa = a.posX(), dx = b.posX()-xa;
             for (int adjacent : new int[]{index, index+1}) {

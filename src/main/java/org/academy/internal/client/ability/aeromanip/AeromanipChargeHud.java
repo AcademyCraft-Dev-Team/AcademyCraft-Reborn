@@ -52,7 +52,7 @@ public final class AeromanipChargeHud {
     }
 
     @SubscribeEvent
-    public static void onClientTick(ClientTickEvent.Post event) {
+    public static void onClientTick(ClientTickEvent.Post ignored) {
         var player = Minecraft.getInstance().player;
         if (player != null) AirMobility.applySupport(player);
         if (activeSkill == null) return;

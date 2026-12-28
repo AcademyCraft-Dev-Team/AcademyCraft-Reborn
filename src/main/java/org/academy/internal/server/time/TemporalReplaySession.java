@@ -62,7 +62,7 @@ final class TemporalReplaySession implements TemporalTimeline {
         this.owner = owner;
         this.debug = debug;
         this.profile = profile;
-        subject = scope instanceof TemporalScope.Entities entities ? entities.entityIds().iterator().next() : null;
+        subject = scope instanceof TemporalScope.Entities(var entityIds) ? entityIds.iterator().next() : null;
         bounds = scope instanceof TemporalScope.Sphere sphere
                 ? new AABB(sphere.center(), sphere.center()).inflate(sphere.radius()) : null;
         if (subject == null) {
@@ -111,7 +111,7 @@ final class TemporalReplaySession implements TemporalTimeline {
     }
 
     private void requireTarget() {
-        if (subject != null && !liveSubject(subject) && !hasDeath()) {
+        if (subject != null && !liveSubject(subject) && noPendingDeath()) {
             throw new IllegalStateException("Target is immune or no longer available for time reversal");
         }
     }
@@ -206,7 +206,7 @@ final class TemporalReplaySession implements TemporalTimeline {
 
     void tick() {
         if (level.getServer().getLevel(level.dimension()) != level
-                || subject != null && !subjectPresent(level.getEntity(subject)) && !hasDeath()) {
+                || subject != null && !subjectPresent(level.getEntity(subject)) && noPendingDeath()) {
             stop();
             return;
         }
@@ -290,8 +290,8 @@ final class TemporalReplaySession implements TemporalTimeline {
         return subjectPresent(entity) && eligible(entity);
     }
 
-    private boolean hasDeath() {
-        return life != null && life.pending(subject);
+    private boolean noPendingDeath() {
+        return life == null || !life.pending(subject);
     }
 
     private boolean subjectPresent(@Nullable Entity entity) {

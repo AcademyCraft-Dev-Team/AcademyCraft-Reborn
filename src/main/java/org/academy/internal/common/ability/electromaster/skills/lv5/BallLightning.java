@@ -47,6 +47,7 @@ import org.academy.internal.common.ability.AbilityCategories;
 import org.academy.internal.common.ability.SkillNames;
 import org.academy.internal.common.ability.Skills;
 import org.academy.internal.common.network.PacketTypes;
+import org.academy.internal.common.sounds.SkillSounds;
 import org.academy.internal.common.world.damagesource.DamageTypes;
 import org.academy.internal.common.world.damagesource.PvpSetting;
 import org.academy.internal.common.world.entity.skill.ArcEffect;
@@ -210,7 +211,7 @@ public class BallLightning extends Skill {
             private Entity targetEntity = null;
 
             private BehaviorState currentState;
-            private int stateTimer = 0;
+            private int stateTimer;
             private boolean ended;
 
             public Context(ServerPlayer player, int proficiencyMilestone) {
@@ -232,11 +233,12 @@ public class BallLightning extends Skill {
                 visualEntity.setPos(position);
                 coreOrb.setPos(position);
                 level.addFreshEntity(coreOrb);
+                SkillSounds.BALL_LIGHTNING_SPAWN.play(coreOrb);
                 level.addFreshEntity(visualEntity);
             }
 
             @SubscribeEvent
-            public void onTick(ServerTickEvent.Post event) {
+            public void onTick(ServerTickEvent.Post ignored) {
                 if (player.hasDisconnected() || !player.isAlive()
                         || !Skills.BALL_LIGHTNING.get().isEnabled(player)
                         || existedTicks++ >= MAX_DURATION_TICKS || visualEntity.isRemoved()) {
@@ -407,12 +409,14 @@ public class BallLightning extends Skill {
                 visualEntity.setPos(position);
                 visualEntity.setDeltaMovement(velocity);
                 coreOrb.setPos(position);
+                SkillSounds.BALL_LIGHTNING_SEEK.loop(coreOrb);
                 coreOrb.setDeltaMovement(velocity);
             }
 
             private void checkImpact() {
                 if (targetEntity != null && position.distanceTo(targetEntity.position()) <= 4.0) {
                     var level = level();
+                    SkillSounds.BALL_LIGHTNING_BLAST.play(level, position);
                     var impactRadius = Skills.BALL_LIGHTNING.get().scaledRange(player, 5.0f);
                     var entities = MathUtil.getEntitiesInSphereByHP(level, position, impactRadius,
                             e -> isValidTarget(player, e));
@@ -430,6 +434,7 @@ public class BallLightning extends Skill {
                         }
                     }
                     if (proficiencyMilestone >= 3) {
+                        SkillSounds.BALL_LIGHTNING_SPLIT.play(level, position);
                         AbilitySystemServer.registerContext(new MiniContext(player, position,
                                 new Vec3(1, 0.15, 0).normalize()));
                         AbilitySystemServer.registerContext(new MiniContext(player, position,
@@ -458,7 +463,7 @@ public class BallLightning extends Skill {
                 }
 
                 @SubscribeEvent
-                public void onTick(ServerTickEvent.Post event) {
+                public void onTick(ServerTickEvent.Post ignored) {
                     if (ended || player.hasDisconnected() || !player.isAlive() || ticks++ >= 100) {
                         endMini();
                         return;
@@ -474,9 +479,11 @@ public class BallLightning extends Skill {
                     if (velocity.lengthSqr() > 0.96 * 0.96) velocity = velocity.normalize().scale(0.96);
                     position = position.add(velocity);
                     orb.setPos(position);
+                    SkillSounds.BALL_LIGHTNING_SEEK.loop(orb);
                     if (!targets.isEmpty() && position.distanceToSqr(targets.getFirst().position()) <= 4.0) {
                         var system = AbilitySystemServer.getSystem(player);
                         var source = SkillDamageSource.of(player, Skills.BALL_LIGHTNING.get()).withElectricalChargePoints(1);
+                        SkillSounds.BALL_LIGHTNING_SMALL.play(orb);
                         var miniImpactRadius = Skills.BALL_LIGHTNING.get().scaledRange(player, 3.0f);
                         for (var target : MathUtil.getEntitiesInSphereByHP(
                                 level(), position, miniImpactRadius, entity -> isValidTarget(player, entity))) {
@@ -493,6 +500,7 @@ public class BallLightning extends Skill {
                 private void endMini() {
                     if (ended) return;
                     ended = true;
+                    SkillSounds.BALL_LIGHTNING_SEEK.stop(orb);
                     orb.discard();
                     unregister();
                 }
@@ -504,6 +512,7 @@ public class BallLightning extends Skill {
                 ACTIVE.remove(player, this);
                 unregister();
                 visualEntity.discard();
+                SkillSounds.BALL_LIGHTNING_SEEK.stop(coreOrb);
                 coreOrb.setLifeTime(10);
             }
 
@@ -527,7 +536,7 @@ public class BallLightning extends Skill {
 
                 for (var i = 0; i < 8; i++) {
                     paths.add(new ArcPath(
-                            new LinePath(randPos(0.6f), randPos(0.6f)),
+                            new LinePath(randPos(), randPos()),
                             List.of(
                                     new NoiseFieldModifier(NOISE_STR, 0.5f, 0.2f, 10086L + i * 100L),
                                     new TaperModifier(TAPER_CURVE, 1.0f)
@@ -552,7 +561,7 @@ public class BallLightning extends Skill {
                                             new TaperModifier(TAPER_CURVE, 1.0f)
                                     ),
                                     2.5f,
-                                    generateRandomBranches(2.0f)
+                                    generateRandomBranches()
                             ));
                         }
                     }
@@ -581,18 +590,18 @@ public class BallLightning extends Skill {
                                     new TaperModifier(TAPER_CURVE, 1.0f)
                             ),
                             2f,
-                            generateSmallAngleBranches(tangent, 0.7f)
+                            generateSmallAngleBranches(tangent)
                     ));
                 }
             }
 
-            private List<Branch> generateSmallAngleBranches(Vector3f mainTangent, float scale) {
+            private List<Branch> generateSmallAngleBranches(Vector3f mainTangent) {
                 List<Branch> branches = new ArrayList<>();
                 if (MathUtil.RANDOM.nextFloat() < 0.6f) {
                     var angle = MathUtil.RANDOM.nextFloat() * 0.1f;
                     var rotAxis = generateOrthoVector(mainTangent);
                     var branchDir = new Vector3f(mainTangent).rotateAxis(angle, rotAxis.x, rotAxis.y, rotAxis.z)
-                            .normalize().mul(scale * 0.4f);
+                            .normalize().mul(0.7f * 0.4f);
 
                     var mainBranchPath = new ArcPath(
                             new LinePath(new Vector3f(), branchDir),
@@ -610,7 +619,7 @@ public class BallLightning extends Skill {
                         var subRotAxis = generateOrthoVector(branchDir);
                         var subAngle = 0.1f + MathUtil.RANDOM.nextFloat() * 0.2f;
                         var subDir = new Vector3f(branchDir).rotateAxis(subAngle, subRotAxis.x, subRotAxis.y, subRotAxis.z)
-                                .normalize().mul(scale * 0.2f);
+                                .normalize().mul(0.7f * 0.2f);
 
                         var subBranchPath = new ArcPath(
                                 new LinePath(new Vector3f(), subDir),
@@ -627,7 +636,7 @@ public class BallLightning extends Skill {
                 return branches;
             }
 
-            private List<Branch> generateRandomBranches(float scale) {
+            private List<Branch> generateRandomBranches() {
                 List<Branch> branches = new ArrayList<>();
                 if (MathUtil.RANDOM.nextFloat() < 0.3f) {
                     var count = 1 + MathUtil.RANDOM.nextInt(2);
@@ -636,7 +645,7 @@ public class BallLightning extends Skill {
                                 (float) MathUtil.RANDOM.nextGaussian(),
                                 (float) MathUtil.RANDOM.nextGaussian(),
                                 (float) MathUtil.RANDOM.nextGaussian()
-                        ).normalize().mul(scale);
+                        ).normalize().mul(2.0f);
 
                         branches.add(new Branch(
                                 0.2f + MathUtil.RANDOM.nextFloat() * 0.6f,
@@ -652,8 +661,8 @@ public class BallLightning extends Skill {
                 return branches;
             }
 
-            private Vector3f randPos(float scale) {
-                var r = (float) (BASE_SCALE * scale * Math.cbrt(MathUtil.RANDOM.nextDouble()));
+            private Vector3f randPos() {
+                var r = (float) (BASE_SCALE * 0.6f * Math.cbrt(MathUtil.RANDOM.nextDouble()));
                 var theta = (float) (MathUtil.RANDOM.nextDouble() * 6.28);
                 var phi = (float) Math.acos(2 * MathUtil.RANDOM.nextDouble() - 1);
                 return position.toVector3f().add(

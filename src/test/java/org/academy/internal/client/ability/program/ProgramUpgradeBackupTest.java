@@ -129,7 +129,7 @@ class ProgramUpgradeBackupTest {
     }
 
     @Test
-    void invalidIdentityAndOversizedConfigurationFailBeforeCreatingAnyBackup() throws Exception {
+    void invalidIdentityAndOversizedConfigurationFailBeforeCreatingAnyBackup() {
         var source = program(new JsonObject());
         assertThrows(IOException.class, () -> ProgramUpgradeBackup.create(gameDirectory, -1, 0, source, candidate(source)));
         assertThrows(IOException.class, () -> ProgramUpgradeBackup.create(gameDirectory, 0, -1, source, candidate(source)));

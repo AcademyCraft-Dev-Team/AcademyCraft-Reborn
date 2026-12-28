@@ -12,7 +12,6 @@ import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
-import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 @Mixin(Entity.class)
 public abstract class MixinMisakaLifecycleEntity {
@@ -33,12 +32,12 @@ public abstract class MixinMisakaLifecycleEntity {
     }
     @Inject(method = "setLevelCallback", at = @At("HEAD"), cancellable = true)
     private void academy$guardMisakaCallback(EntityInLevelCallback callback, CallbackInfo ci) {
-        if (!MisakaLifecycleGuard.allowLevelCallback((Entity) (Object) this, callback)) ci.cancel();
+        if (!MisakaLifecycleGuard.allowLevelCallback(Entity.class.cast(this), callback)) ci.cancel();
     }
 
     @Inject(method = "onRemoval", at = @At("RETURN"))
-    private void academy$finishMisakaRemoval(Entity.RemovalReason reason, CallbackInfo ci) {
-        MisakaLifecycleGuard.onRemoval((Entity) (Object) this, reason);
+    private void academy$finishMisakaRemoval(Entity.RemovalReason reason, CallbackInfo ignoredCi) {
+        MisakaLifecycleGuard.onRemoval(Entity.class.cast(this), reason);
     }
 
 }

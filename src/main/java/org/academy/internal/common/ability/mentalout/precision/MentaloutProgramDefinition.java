@@ -3,7 +3,6 @@ package org.academy.internal.common.ability.mentalout.precision;
 import com.google.gson.JsonObject;
 import net.minecraft.resources.Identifier;
 import org.academy.api.common.ability.program.ProgramLimits;
-import org.academy.internal.common.ability.program.*;
 import org.academy.internal.common.ability.program.editor.ProgramEditorNodeCatalog;
 import org.academy.internal.common.ability.program.migration.PrecisionProgramAliases;
 import org.academy.internal.common.ability.program.registry.AbilityProgramDefinition;

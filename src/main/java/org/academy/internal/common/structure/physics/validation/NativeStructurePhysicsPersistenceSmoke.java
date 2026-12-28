@@ -14,6 +14,7 @@ import net.minecraft.world.entity.decoration.ArmorStand;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.ChunkPos;
+import net.minecraft.world.level.CommonLevelAccessor;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.entity.ChestBlockEntity;
@@ -177,7 +178,7 @@ public final class NativeStructurePhysicsPersistenceSmoke {
                         rejectOldHit();
                         put(moving, STONE, new StructureBlockData(Blocks.STONE_SLAB.defaultBlockState()));
                         region = StructurePhysics.resumeRegion(host);
-                        require(sameBounds(region.bounds(), BOUNDS), "Explicit resume changed saved region bounds");
+                        require(sameBounds(region.bounds()), "Explicit resume changed saved region bounds");
                         next(Phase.MISMATCH);
                     }
                 }
@@ -365,7 +366,8 @@ public final class NativeStructurePhysicsPersistenceSmoke {
     }
 
     private void assertPhysicsCheckpoint() {
-        require(StructurePhysics.savedRegionBounds(host).filter(value -> sameBounds(value, BOUNDS)).isPresent(), "Saved region bounds missing or changed");
+        require(StructurePhysics.savedRegionBounds(host).filter(NativeStructurePhysicsPersistenceSmoke::sameBounds).isPresent(),
+                "Saved region bounds missing or changed");
         for (var pair : List.of(new BodyEvidence(moving, "moving"), new BodyEvidence(resting, "resting"))) {
             var saved = oracle.getCompoundOrEmpty(pair.key());
             require(samePose(pair.handle().pose(), readPose(saved.getCompoundOrEmpty("pose"))), "Startup or unavailable engine advanced the saved pose");
@@ -582,7 +584,9 @@ public final class NativeStructurePhysicsPersistenceSmoke {
     private record BodyEvidence(StructureHandle handle, String key) {}
     private static String resultName(String stage) { return "native-physics-persistence-" + stage + "-result.txt"; }
     private static String exitName(String stage) { return "native-physics-persistence-" + stage + "-exit.txt"; }
-    private ServerLevel storage(StructureHandle handle) { return runtime.storageLevel(handle.reference()).orElseThrow(); }
+    private CommonLevelAccessor storage(StructureHandle handle) {
+        return runtime.storageLevel(handle.reference()).orElseThrow();
+    }
     private NativeStructurePhysics.Diagnostics diagnostics() { return ((NativeStructurePhysics.Region) region).diagnostics(); }
     private static Vec3 center(StructureHandle handle) { return handle.pose().localToWorldPoint(CENTER); }
     private static void put(StructureHandle handle, BlockPos pos, StructureBlockData data) {
@@ -607,7 +611,10 @@ public final class NativeStructurePhysicsPersistenceSmoke {
     private static StructurePose readPose(CompoundTag tag) { return new StructurePose(readVector(tag), tag.getDoubleOr("qx", Double.NaN), tag.getDoubleOr("qy", Double.NaN), tag.getDoubleOr("qz", Double.NaN), tag.getDoubleOr("qw", Double.NaN)); }
     private static StructureRef readRef(CompoundTag tag) { return new StructureRef(UUID.fromString(tag.getStringOr("id", "")), Identifier.parse(tag.getStringOr("dimension", "")), Identifier.parse(tag.getStringOr("backend", "")), tag.getLongOr("generation", -1)); }
     private static StructurePose poseAt(Vec3 center, Quaterniond rotation) { var basis = new StructurePose(Vec3.ZERO, rotation); return new StructurePose(center.subtract(basis.localToWorldDirection(CENTER)), rotation); }
-    private static boolean sameBounds(AABB a, AABB b) { return a.minX == b.minX && a.minY == b.minY && a.minZ == b.minZ && a.maxX == b.maxX && a.maxY == b.maxY && a.maxZ == b.maxZ; }
+    private static boolean sameBounds(AABB a) {
+        return a.minX == BOUNDS.minX && a.minY == BOUNDS.minY && a.minZ == BOUNDS.minZ
+                && a.maxX == BOUNDS.maxX && a.maxY == BOUNDS.maxY && a.maxZ == BOUNDS.maxZ;
+    }
     private static boolean samePose(StructurePose a, StructurePose b) { return a.worldOrigin().distanceToSqr(b.worldOrigin()) < 1.0E-18 && rotationDifference(a, b) < 1.0E-14; }
     private static double rotationDifference(StructurePose a, StructurePose b) { return 1 - Math.abs(a.rotationX() * b.rotationX() + a.rotationY() * b.rotationY() + a.rotationZ() * b.rotationZ() + a.rotationW() * b.rotationW()); }
     private static void require(boolean condition, String message) { if (!condition) throw new IllegalStateException(message); }

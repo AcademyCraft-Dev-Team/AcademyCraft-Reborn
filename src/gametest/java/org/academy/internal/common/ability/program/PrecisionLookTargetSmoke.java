@@ -1,5 +1,7 @@
 package org.academy.internal.common.ability.program;
 
+import com.google.gson.JsonObject;
+import com.mojang.serialization.JsonOps;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.decoration.ArmorStand;
@@ -52,8 +54,8 @@ public final class PrecisionLookTargetSmoke {
             check(level.addFreshEntity(target), "Look target fixture could not spawn");
             var context = new ProgramVmContext(level.getGameTime(), new HashMap<>(), new HashMap<>(),
                     new ProgramExecutionFrame(ProgramActionTransaction.sequential(), new ServerAcceleratorProgramRuntime(player)));
-            var look = executor("factor_look_target");
-            var raycast = executor("factor_raycast");
+            ProgramNodeExecutor<String> look = executor("factor_look_target");
+            ProgramNodeExecutor<String> raycast = executor("factor_raycast");
             var defaultInputs = new ProgramInputView(Map.of());
             var explicitInputs = new ProgramInputView(Map.of(
                     "entity", List.of(new ProgramValue<>(FACTOR, new ProgramFactor.Entity(player.getUUID()))),
@@ -110,18 +112,20 @@ public final class PrecisionLookTargetSmoke {
             var shortScan = new ProgramInputView(Map.of(
                     "position", List.of(center),
                     "radius", List.of(new ProgramValue<>(FLOAT, 16.0))));
-            var nearby = executor("factor_nearby");
-            check(((ProgramFactor.Collection) query(nearby, context, "entity", scan)).values().contains(expectedEntity),
+            ProgramNodeExecutor<ProgramFactorSpatialNodes.BoxConfiguration> nearby = executor("factor_nearby");
+            var entities = new ProgramFactorSpatialNodes.BoxConfiguration("entity", false);
+            var blocks = new ProgramFactorSpatialNodes.BoxConfiguration("block", false);
+            check(((ProgramFactor.Collection) query(nearby, context, entities, scan)).values().contains(expectedEntity),
                     "Default Teleport scan missed a distant entity");
-            check(((ProgramFactor.Collection) query(nearby, context, "block", scan)).values().contains(expectedBlock),
+            check(((ProgramFactor.Collection) query(nearby, context, blocks, scan)).values().contains(expectedBlock),
                     "Default Teleport scan missed a distant block");
-            check(((ProgramFactor.Collection) query(nearby, context, "entity", fullScan)).values().contains(expectedEntity),
+            check(((ProgramFactor.Collection) query(nearby, context, entities, fullScan)).values().contains(expectedEntity),
                     "Explicit 64-block Teleport scan missed a distant entity");
-            check(((ProgramFactor.Collection) query(nearby, context, "block", fullScan)).values().contains(expectedBlock),
+            check(((ProgramFactor.Collection) query(nearby, context, blocks, fullScan)).values().contains(expectedBlock),
                     "Explicit 64-block Teleport scan missed a distant block");
-            check(!((ProgramFactor.Collection) query(nearby, context, "entity", shortScan)).values().contains(expectedEntity),
+            check(!((ProgramFactor.Collection) query(nearby, context, entities, shortScan)).values().contains(expectedEntity),
                     "Explicit 16-block scan ignored its input");
-            check(!((ProgramFactor.Collection) query(nearby, context, "block", shortScan)).values().contains(expectedBlock),
+            check(!((ProgramFactor.Collection) query(nearby, context, blocks, shortScan)).values().contains(expectedBlock),
                     "Explicit 16-block block scan ignored its input");
         } finally {
             target.discard();
@@ -148,11 +152,12 @@ public final class PrecisionLookTargetSmoke {
         player.setYRot(-45);
         player.setXRot(-30);
         player.setYHeadRot(-45);
+        var lookId = Objects.requireNonNull(ProgramFactorCatalog.variant(CommonProgramNodeIds.ENTITY_LOOK_DIRECTION));
+        var lookConfig = Objects.requireNonNull(definition.nodeLookup().find(lookId))
+                .configurationCodec().parse(JsonOps.INSTANCE, new JsonObject()).getOrThrow();
         @SuppressWarnings("unchecked")
-        var lookDirection = (ProgramNodeExecutor<Object>)
-                Objects.requireNonNull(executor.find(
-                        Objects.requireNonNull(ProgramFactorCatalog.variant(CommonProgramNodeIds.ENTITY_LOOK_DIRECTION))));
-        var direction = lookDirection.execute(context, null, inputs).outputs().get("direction");
+        var lookDirection = (ProgramNodeExecutor<Object>) Objects.requireNonNull(executor.find(lookId));
+        var direction = lookDirection.execute(context, lookConfig, inputs).outputs().get("direction");
         check(direction != null && direction.type().equals(VECTOR)
                         && direction.value() instanceof ProgramVector value
                         && Math.abs(value.length() - 1) <= 1.0E-12 && value.x() > 0 && value.y() > 0 && value.z() > 0,
@@ -160,12 +165,17 @@ public final class PrecisionLookTargetSmoke {
     }
 
     @SuppressWarnings("unchecked")
-    private static ProgramNodeExecutor<String> executor(String path) {
-        return (ProgramNodeExecutor<String>) CommonProgramExecutors.INSTANCE.find(AcademyCraft.academy("program/core/query/" + path));
+    private static <C> ProgramNodeExecutor<C> executor(String path) {
+        var id = AcademyCraft.academy("program/core/query/" + path);
+        var node = (ProgramNodeExecutor<C>) Objects.requireNonNull(CommonProgramExecutors.INSTANCE.find(id));
+        return (context, config, inputs) -> {
+            context.enterNode(1, id);
+            return node.execute(context, config, inputs);
+        };
     }
 
-    private static Object query(ProgramNodeExecutor<String> executor, ProgramVmContext context, String kind, ProgramInputView inputs) {
-        return executor.execute(context, kind, inputs).outputs().get("value").value();
+    private static <C> Object query(ProgramNodeExecutor<C> executor, ProgramVmContext context, C config, ProgramInputView inputs) {
+        return executor.execute(context, config, inputs).outputs().get("value").value();
     }
 
     private static void check(boolean valid, String detail) {

@@ -9,6 +9,8 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.entity.EntityTypes;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.Mob;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.Rotation;
@@ -65,7 +67,7 @@ public final class ZeroDimensionOperationsGameTests {
             };
         }, entity -> true, entity -> entity == caster, (world, position) -> true, 4, handle -> {});
         var handle = new SpatialTransferOperations.Handle[1];
-        var nearby = new net.minecraft.world.entity.LivingEntity[2];
+        var nearby = new LivingEntity[2];
         var request = new SpatialTransferOperations.Request(SpatialTransferOperations.Kind.ENTITY,
                 new EntitySpatialTransfers.Address(level.dimension(), origin), new EntitySpatialTransfers.Address(remote.dimension(), end),
                 target.getUUID(), List.of(), Rotation.NONE, false, true, false);
@@ -97,7 +99,7 @@ public final class ZeroDimensionOperationsGameTests {
                     nearby[0] = helper.spawn(EntityTypes.COW, 5, 3, 5);
                     nearby[1] = helper.spawn(EntityTypes.COW, 6, 3, 5);
                     nearby[1].setPos(nearby[0].position().add(1.5, 0, 0));
-                    for (var living : nearby) { ((net.minecraft.world.entity.Mob) living).setNoAi(true); living.setNoGravity(true); }
+                    for (var living : nearby) { ((Mob) living).setNoAi(true); living.setNoGravity(true); }
                     handle[0] = SpatialTransferOperations.prepare(caster, new SpatialTransferOperations.Request(
                             SpatialTransferOperations.Kind.ENTITY, new EntitySpatialTransfers.Address(level.dimension(), nearby[0].position()),
                             new EntitySpatialTransfers.Address(level.dimension(), caster.position().add(0, 0, 4)), null,

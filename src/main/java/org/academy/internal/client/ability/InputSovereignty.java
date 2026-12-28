@@ -10,6 +10,7 @@ import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.EventPriority;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.client.ClientHooks;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
 import net.neoforged.neoforge.client.event.MovementInputUpdateEvent;
 import org.academy.api.client.hud.terminal.TerminalHud;
@@ -29,7 +30,7 @@ public final class InputSovereignty {
     private InputSovereignty() {}
 
     @SubscribeEvent(priority = EventPriority.HIGHEST)
-    public static void begin(ClientTickEvent.Pre event) {
+    public static void begin(ClientTickEvent.Pre ignored) {
         base = body = step = compensated = false;
     }
 
@@ -62,7 +63,7 @@ public final class InputSovereignty {
             if (!step) {
                 step = true;
                 player.input.tick();
-                net.neoforged.neoforge.client.ClientHooks.onMovementInputUpdate(player, player.input);
+                ClientHooks.onMovementInputUpdate(player, player.input);
                 vanillaStep.run();
             }
         } catch (RuntimeException | LinkageError failure) {

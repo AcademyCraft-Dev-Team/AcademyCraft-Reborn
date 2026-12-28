@@ -2,6 +2,7 @@ package org.academy.internal.server.misaka;
 
 import com.mojang.authlib.GameProfile;
 import com.mojang.serialization.MapCodec;
+import net.minecraft.core.Holder;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.gametest.framework.*;
 import net.minecraft.network.chat.Component;
@@ -66,7 +67,7 @@ public final class MisakaComputeGrantGameTests {
     public static final class Instance extends GameTestInstance {
         static final MapCodec<Instance> CODEC = TestData.CODEC.xmap(Instance::new, Instance::info);
 
-        public Instance(TestData<net.minecraft.core.Holder<TestEnvironmentDefinition<?>>> data) {
+        public Instance(TestData<Holder<TestEnvironmentDefinition<?>>> data) {
             super(data);
         }
 

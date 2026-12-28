@@ -45,7 +45,7 @@ class ProfilerTest {
         val snap = AcademyProfiler.snapshot()
         val sampler = snap.sampler ?: error("sampler snapshot should exist after start/stop")
         assertTrue(sampler.totalSamples() > 0, "expected samples to be captured")
-        val view = sampler.threads()[target.id]
+        val view = sampler.threads()[target.threadId()]
         assertNotNull(view)
         assertTrue(view!!.root().samples() > 0)
     }

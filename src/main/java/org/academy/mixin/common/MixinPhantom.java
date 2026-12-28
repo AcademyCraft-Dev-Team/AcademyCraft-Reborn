@@ -18,7 +18,7 @@ public abstract class MixinPhantom implements DirectMobMovementAccess {
 
     @Override
     public void academy$stopDirectMovement() {
-        var phantom = (Phantom) (Object) this;
+        var phantom = Phantom.class.cast(this);
         moveTargetPoint = phantom.position();
         phantom.stopInPlace();
     }

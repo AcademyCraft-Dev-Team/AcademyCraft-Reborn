@@ -18,7 +18,7 @@ import java.util.List;
 public abstract class MixinEnderDragon {
     @Inject(method = "aiStep", at = @At("HEAD"), cancellable = true)
     private void academy$freezeMentalControlAi(CallbackInfo ci) {
-        var dragon = (EnderDragon) (Object) this;
+        var dragon = EnderDragon.class.cast(this);
         if (!MentalControlRuntime.isFrozen(dragon)) return;
         if (dragon.isDeadOrDying() || dragon.getHealth() <= 0.0F) return;
         dragon.setDeltaMovement(0.0, 0.0, 0.0);
@@ -26,8 +26,8 @@ public abstract class MixinEnderDragon {
     }
 
     @Inject(method = "aiStep", at = @At("TAIL"))
-    private void academy$reassertMentalViewAfterDragonPhase(CallbackInfo ci) {
-        MentalControlRuntime.beforeLookControlTick((EnderDragon) (Object) this);
+    private void academy$reassertMentalViewAfterDragonPhase(CallbackInfo ignoredCi) {
+        MentalControlRuntime.beforeLookControlTick(EnderDragon.class.cast(this));
     }
 
     @Inject(method = "canAttack", at = @At("HEAD"), cancellable = true)
@@ -35,7 +35,7 @@ public abstract class MixinEnderDragon {
             LivingEntity target,
             CallbackInfoReturnable<Boolean> cir
     ) {
-        var decision = MentalControlRuntime.attackDecision((EnderDragon) (Object) this, target);
+        var decision = MentalControlRuntime.attackDecision(EnderDragon.class.cast(this), target);
         if (decision == AttackDecision.ALLOW) cir.setReturnValue(true);
         if (decision == AttackDecision.DENY) cir.setReturnValue(false);
     }
@@ -61,7 +61,7 @@ public abstract class MixinEnderDragon {
     }
 
     private List<Entity> filterDeniedTargets(List<Entity> entities) {
-        var dragon = (EnderDragon) (Object) this;
+        var dragon = EnderDragon.class.cast(this);
         return entities.stream()
                 .filter(entity -> !(entity instanceof LivingEntity target)
                         || MentalControlRuntime.attackDecision(dragon, target) != AttackDecision.DENY)

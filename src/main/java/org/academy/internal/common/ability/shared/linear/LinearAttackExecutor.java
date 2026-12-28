@@ -21,7 +21,7 @@ public final class LinearAttackExecutor {
 
     public static ExecutionResult execute(
             ServerLevel level,
-            ResolvedLinearAttack attack,
+            @Nullable ResolvedLinearAttack attack,
             LinearAttackPayload payload
     ) {
         if (level == null || attack == null || payload == null) return ExecutionResult.EMPTY;
@@ -32,7 +32,7 @@ public final class LinearAttackExecutor {
 
     public static SegmentExecutionResult executeOutbound(
             ServerLevel level,
-            ResolvedLinearAttack attack,
+            @Nullable ResolvedLinearAttack attack,
             LinearAttackPayload payload
     ) {
         if (level == null || attack == null || payload == null) return SegmentExecutionResult.EMPTY;
@@ -50,9 +50,9 @@ public final class LinearAttackExecutor {
 
     public static SegmentExecutionResult executeReturn(
             ServerLevel level,
-            ResolvedLinearAttack attack,
+            @Nullable ResolvedLinearAttack attack,
             LinearAttackPayload payload,
-            SegmentExecutionResult outboundResult
+            @Nullable SegmentExecutionResult outboundResult
     ) {
         if (level == null || attack == null || payload == null || outboundResult == null) {
             return SegmentExecutionResult.EMPTY;

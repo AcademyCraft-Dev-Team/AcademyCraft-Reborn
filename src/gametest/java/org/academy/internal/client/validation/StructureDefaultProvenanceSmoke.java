@@ -2,12 +2,14 @@ package org.academy.internal.client.validation;
 
 import com.google.gson.GsonBuilder;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.screens.PauseScreen;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.VineBlock;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.EventPriority;
@@ -16,6 +18,7 @@ import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
 import net.neoforged.neoforge.event.tick.ServerTickEvent;
 import org.academy.AcademyCraft;
+import org.academy.api.common.data.AbilityData;
 import org.academy.api.common.structure.*;
 import org.academy.api.common.structure.upgrade.*;
 import org.academy.api.server.ability.AbilitySystemServer;
@@ -26,8 +29,10 @@ import org.academy.internal.common.ability.aeromanip.movement.HighSpeedJetStruct
 import org.academy.internal.common.ability.electromaster.magnet.MagneticStructureService;
 import org.academy.internal.common.structure.upgrade.control.OrientationTargets;
 import org.academy.internal.common.structure.upgrade.lifecycle.LiveStructureProvenance;
+import org.academy.internal.common.world.damagesource.DestroyBlocksSetting;
 import org.academy.internal.common.world.entity.EntityTypes;
 import org.academy.internal.common.world.entity.skill.HighSpeedJetNozzle;
+import org.lwjgl.glfw.GLFW;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -139,7 +144,7 @@ public final class StructureDefaultProvenanceSmoke {
         system.setPlayerAbilityCategory(player.getUUID(), category);
         system.setPlayerLevel(player.getUUID(), 5); system.setPlayerBaseMaxCP(player.getUUID(), 100_000);
         system.setPlayerAvailableCP(player.getUUID(), 100_000);
-        system.setPlayerStatus(player.getUUID(), org.academy.api.common.data.AbilityData.Status.NORMAL);
+        system.setPlayerStatus(player.getUUID(), AbilityData.Status.NORMAL);
         system.addPlayerSkill(player, skill.getKeyString());
         if (!skill.isEnabled(player)) system.toggleSkill(player.getUUID(), skill.getKeyString());
         if (scenario >= 2) {
@@ -151,9 +156,9 @@ public final class StructureDefaultProvenanceSmoke {
         check(player.level().setBlock(seed, Blocks.IRON_BLOCK.defaultBlockState(), 3), "fixture seed placement failed");
         if (StructurePayloadFixtureSupport.ENABLED && scenario < 3) StructurePayloadFixtureSupport.chest(player, scenario == 1 ? seed.above() : seed);
         if (SOFT_ORIGIN && scenario < 3) {
-            org.academy.internal.common.world.damagesource.DestroyBlocksSetting.setDestroyBlocksEnabled(player, true);
+            DestroyBlocksSetting.setDestroyBlocksEnabled(player, true);
             player.level().setBlock(seed.below(), Blocks.VINE.defaultBlockState()
-                    .setValue(net.minecraft.world.level.block.VineBlock.UP, true), 2);
+                    .setValue(VineBlock.UP, true), 2);
         }
         caseTicks = 0; started = false;
     }
@@ -259,17 +264,17 @@ public final class StructureDefaultProvenanceSmoke {
         try { cleanupBody(); restorePlayer(); } catch (RuntimeException cleanup) { failure.addSuppressed(cleanup); }
         write(false, failure.toString());
     }
-    @SubscribeEvent public static void clientTick(ClientTickEvent.Post event) {
+    @SubscribeEvent public static void clientTick(ClientTickEvent.Post ignored) {
         if (!ENABLED || closing) return;
         var minecraft = Minecraft.getInstance();
         if (complete || failed) { closing = true; minecraft.stop(); return; }
         if (minecraft.player == null || minecraft.level == null || minecraft.getConnection() == null) return;
-        if (StructurePayloadFixtureSupport.ENABLED && minecraft.gui.screen() instanceof net.minecraft.client.gui.screens.PauseScreen) minecraft.gui.setScreen(null);
+        if (StructurePayloadFixtureSupport.ENABLED && minecraft.gui.screen() instanceof PauseScreen) minecraft.gui.setScreen(null);
         directory = minecraft.gameDirectory.toPath().toAbsolutePath().normalize();
         if (!directory.getFileName().toString().startsWith("native-sublevel-direct-smoke")) {
             fail(new IllegalStateException("Default provenance smoke requires an isolated fixture directory")); return;
         }
-        if (!ready) org.lwjgl.glfw.GLFW.glfwIconifyWindow(minecraft.getWindow().handle());
+        if (!ready) GLFW.glfwIconifyWindow(minecraft.getWindow().handle());
         minecraft.player.setNoGravity(true); minecraft.player.setDeltaMovement(Vec3.ZERO); minecraft.player.resetFallDistance(); ready = true;
     }
     private static void check(boolean condition, String message) { if (!condition) throw new IllegalStateException(message); }

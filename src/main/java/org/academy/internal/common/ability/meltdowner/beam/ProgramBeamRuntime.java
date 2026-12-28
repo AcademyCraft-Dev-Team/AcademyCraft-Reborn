@@ -1,8 +1,10 @@
 package org.academy.internal.common.ability.meltdowner.beam;
 
 import net.minecraft.core.BlockPos;
+import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
@@ -52,9 +54,9 @@ public final class ProgramBeamRuntime {
         var end = path.end();
         var length = start.distanceTo(end);
         if (length <= 64.0) {
-            return ProgramProjection.loadedArea(level, new net.minecraft.world.phys.AABB(start, end).inflate(1.5));
+            return ProgramProjection.loadedArea(level, new AABB(start, end).inflate(1.5));
         }
-        return ProgramProjection.loadedSegment(level, new net.minecraft.world.phys.AABB(start, start).inflate(0.5),
+        return ProgramProjection.loadedSegment(level, new AABB(start, start).inflate(0.5),
                 end.subtract(start));
     }
 
@@ -79,7 +81,7 @@ public final class ProgramBeamRuntime {
         settle(event.getServer(), false);
     }
 
-    private static void settle(net.minecraft.server.MinecraftServer server, boolean retry) {
+    private static void settle(MinecraftServer server, boolean retry) {
         var ready = new ArrayList<Shot>();
         var iterator = PENDING.iterator();
         while (iterator.hasNext()) {

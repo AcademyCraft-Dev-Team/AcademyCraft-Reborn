@@ -1,9 +1,11 @@
 package org.academy.api.server.ability.aeromanip;
 
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.phys.Vec3;
+import org.academy.internal.common.ability.program.ProgramProjection;
 import org.academy.internal.common.entitycontrol.EntityMotionGuard;
 
 /** Applies a paid airflow impulse in blocks per tick, clamped after vector addition. */
@@ -16,8 +18,8 @@ public final class AeromanipImpulse {
         return applyChecked(actor, target, delta, speedLimit);
     }
 
-    public static boolean applyProjected(net.minecraft.server.level.ServerPlayer actor, Entity target,
-            Vec3 delta, double speedLimit, org.academy.internal.common.ability.program.ProgramProjection projection) {
+    public static boolean applyProjected(ServerPlayer actor, Entity target,
+            Vec3 delta, double speedLimit, ProgramProjection projection) {
         if (projection.requireEntity(actor) != target
                 || !projection.permitsMovement(actor, target, target.position(), true)) return false;
         return applyChecked(actor, target, delta, speedLimit);

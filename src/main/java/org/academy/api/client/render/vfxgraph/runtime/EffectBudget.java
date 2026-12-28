@@ -1,5 +1,6 @@
 package org.academy.api.client.render.vfxgraph.runtime;
 
+import org.academy.api.client.render.vfxgraph.sim.CurveStripBuffer;
 import org.joml.FrustumIntersection;
 import org.joml.Matrix4f;
 import org.joml.Vector3f;
@@ -7,7 +8,7 @@ import org.joml.Vector3f;
 /** Particle limits and conservative camera-relative visibility without per-effect matrix allocation. */
 public final class EffectBudget {
     private int maxParticlesPerEffect = 10000;
-    private int maxCurveStripPointsPerEffect = org.academy.api.client.render.vfxgraph.sim.CurveStripBuffer.MAX_POINTS;
+    private int maxCurveStripPointsPerEffect = CurveStripBuffer.MAX_POINTS;
     private int maxCurveStripVerticesPerFrame = 120000;
     private long curveStripVerticesReserved;
     private long curveStripVerticesRejected;
@@ -24,7 +25,7 @@ public final class EffectBudget {
     public int maxCurveStripPointsPerEffect() { return maxCurveStripPointsPerEffect; }
     public void setMaxCurveStripPointsPerEffect(int maximum) {
         maxCurveStripPointsPerEffect = Math.clamp(maximum, 0,
-                org.academy.api.client.render.vfxgraph.sim.CurveStripBuffer.MAX_POINTS);
+                CurveStripBuffer.MAX_POINTS);
     }
     public int maxCurveStripVerticesPerFrame() { return maxCurveStripVerticesPerFrame; }
     public void setMaxCurveStripVerticesPerFrame(int maximum) { maxCurveStripVerticesPerFrame = Math.max(0, maximum); }

@@ -15,7 +15,6 @@ import org.academy.api.common.ability.program.ProgramNodeScope;
 import org.academy.api.common.ability.program.ProgramNodeStep;
 import org.academy.api.common.ability.program.ProgramValueTypes;
 import org.academy.internal.common.ability.accelerator.program.AcceleratorProgramNodeIds;
-import org.academy.internal.common.ability.program.editor.ProgramEditorNodeCatalog;
 import org.academy.internal.common.ability.program.editor.ProgramEditorNodeCatalog.Entry;
 import org.academy.internal.common.ability.program.editor.ProgramEditorNodeCatalog.Group;
 import org.academy.internal.common.ability.program.editor.ProgramEditorNodeCatalog.PresentationStatus;
@@ -184,7 +183,7 @@ class ProgramPaletteCatalogTest {
         var common = cards(entries, allCapabilities(entries), ProgramPaletteCatalog.Layer.COMMON, "");
         assertEquals(List.of(Group.TARGET, Group.COLLECTION, Group.FLOW, Group.ACTION, Group.VALUE),
                 common.stream().map(ProgramPaletteCatalog.Card::group).distinct().toList());
-        assertEquals(List.of("union", "intersection", "difference", "at", "single", "empty").stream()
+        assertEquals(Stream.of("union", "intersection", "difference", "at", "single", "empty")
                         .map(operation -> Identifier.parse("academy:program/core/collection/factor_" + operation)).toList(),
                 family(common, "collections").members().stream().map(Entry::id).toList());
         assertEquals(List.of(Identifier.parse("academy:program/core/action/accelerator_center_motion")),

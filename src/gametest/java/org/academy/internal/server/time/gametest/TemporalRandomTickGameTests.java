@@ -82,8 +82,8 @@ public final class TemporalRandomTickGameTests {
 
     private static void runRandomTickPauseTest(GameTestHelper helper) {
         var level = helper.getLevel();
-        var inside = cube(helper, 1, 1, 1, 4);
-        var outside = cube(helper, 9, 1, 9, 4);
+        var inside = cube(helper, 1, 1);
+        var outside = cube(helper, 9, 9);
         var allPositions = new ArrayList<BlockPos>(inside.size() + outside.size());
         allPositions.addAll(inside);
         allPositions.addAll(outside);
@@ -316,20 +316,15 @@ public final class TemporalRandomTickGameTests {
         }
     }
 
-    private static List<BlockPos> cube(
-            GameTestHelper helper,
-            int startX,
-            int startY,
-            int startZ,
-            int size
-    ) {
+    private static List<BlockPos> cube(GameTestHelper helper, int startX, int startZ) {
+        int size = 4;
         var positions = new ArrayList<BlockPos>(size * size * size);
         for (var x = 0; x < size; x++) {
             for (var y = 0; y < size; y++) {
                 for (var z = 0; z < size; z++) {
                     positions.add(helper.absolutePos(new BlockPos(
                             startX + x,
-                            startY + y,
+                            1 + y,
                             startZ + z
                     )));
                 }

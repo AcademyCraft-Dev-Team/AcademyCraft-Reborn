@@ -9,6 +9,7 @@ import static org.academy.internal.common.ability.program.ProgramQueryProfiling.
 import static org.academy.internal.common.ability.program.ProgramQueryProfiling.Zone.SUMMARY_SCAN;
 
 import java.util.HashMap;
+import java.util.Map;
 import java.util.Optional;
 import java.util.function.Function;
 
@@ -24,7 +25,7 @@ public final class StructureBlockSummaries {
                     z = (long) max.getZ() - min.getZ() + 1;
             if (x <= 0 || y <= 0 || z <= 0) {
                 profile.count(COMPLETE, 1);
-                return Optional.of(new StructureBlockSummary(java.util.Map.of(), 0));
+                return Optional.of(new StructureBlockSummary(Map.of(), 0));
             }
             if (x > budget || y > budget || z > budget || x * y > budget || x * y * z > budget) {
                 profile.count(BUDGET_REJECTED, 1);

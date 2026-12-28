@@ -2,6 +2,7 @@ package org.academy.internal.client.render.vfx;
 
 import net.minecraft.client.Minecraft;
 import net.minecraft.util.Mth;
+import net.minecraft.world.entity.Avatar;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
 import net.neoforged.api.distmarker.Dist;
@@ -16,6 +17,7 @@ import org.academy.api.client.render.vfxgraph.shape.FeatherArrayGeometry;
 import org.academy.api.client.render.vfxgraph.shape.BlockSurfaceOcclusionSampler;
 import org.academy.api.client.render.vfxgraph.shape.SurfaceDetailSelector;
 import org.academy.api.common.vfx.EffectScalarTransition;
+import org.academy.internal.client.renderer.entity.layers.DarkmatterSixWingLayer;
 import org.academy.internal.client.time.TemporalEntityPresentation;
 import org.academy.internal.common.attachment.AttachmentTypes;
 import org.joml.Quaternionf;
@@ -36,8 +38,8 @@ public final class DarkmatterSixWingsVfxClient {
     public static void strike(int actorId) {
         var level = Minecraft.getInstance().level;
         if (level == null || !(level.getEntity(actorId) instanceof LivingEntity actor)) return;
-        if (actor instanceof net.minecraft.world.entity.Avatar avatar)
-            org.academy.internal.client.renderer.entity.layers.DarkmatterSixWingLayer.strike(avatar);
+        if (actor instanceof Avatar avatar)
+            DarkmatterSixWingLayer.strike(avatar);
         var wings = WINGS.get(actor);
         if (wings != null) wings.attackStarted = wings.effect.gameAgeSeconds();
     }
@@ -46,7 +48,7 @@ public final class DarkmatterSixWingsVfxClient {
     public static ActiveEffect attach(LivingEntity actor) {
         return WINGS.computeIfAbsent(actor, Wings::new).effect;
     }
-    @SubscribeEvent public static void tick(ClientTickEvent.Post event) {
+    @SubscribeEvent public static void tick(ClientTickEvent.Post ignored) {
         WINGS.entrySet().removeIf(entry -> {
             var actor = entry.getKey();
             var wings = entry.getValue();

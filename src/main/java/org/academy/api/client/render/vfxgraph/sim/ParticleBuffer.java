@@ -1,6 +1,7 @@
 package org.academy.api.client.render.vfxgraph.sim;
 
 import java.util.Arrays;
+import org.academy.api.client.render.vfxgraph.shape.SurfaceDetailSelector;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -298,7 +299,7 @@ public final class ParticleBuffer {
 
     /** CPU-only mesh detail; never changes the instance layout or material attributes. */
     public void setSurfaceDetail(int i, int detail) {
-        surfaceDetail[i] = (byte) org.academy.api.client.render.vfxgraph.shape.SurfaceDetailSelector.validDetail(detail);
+        surfaceDetail[i] = (byte) SurfaceDetailSelector.validDetail(detail);
     }
     public int surfaceDetail(int i) { return surfaceDetail[i]; }
 

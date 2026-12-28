@@ -1,7 +1,6 @@
 package org.academy.internal.common.ability.teleport.chunk;
 
 import org.academy.internal.common.ability.teleport.chunk.ChunkRegionSwap;
-import org.academy.internal.common.ability.teleport.chunk.ChunkSwapGameTests;
 
 
 import net.minecraft.core.BlockPos;

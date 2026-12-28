@@ -42,6 +42,7 @@ import org.academy.internal.common.world.entity.EntityTypes;
 import org.academy.internal.common.world.entity.skill.DarkmatterCutSlash;
 import org.academy.internal.common.world.entity.skill.HighSpeedElectronBeam;
 import org.academy.internal.common.world.entity.skill.Plasma;
+import org.academy.internal.common.world.entity.skill.Smoke;
 import org.jspecify.annotations.NonNull;
 import org.misaka.api.common.network.packet.S2CPacket;
 import org.slf4j.Logger;
@@ -190,7 +191,7 @@ public final class SkillVfxMultiplayerGameTests {
                 }
             }
             check(helper.getLevel().getEntitiesOfClass(
-                    org.academy.internal.common.world.entity.skill.Smoke.class,
+                    Smoke.class,
                     new AABB(center, center).inflate(16)).isEmpty(),
                     "Smoke event must not create a server entity");
             check(helper.getLevel().getEntitiesOfClass(

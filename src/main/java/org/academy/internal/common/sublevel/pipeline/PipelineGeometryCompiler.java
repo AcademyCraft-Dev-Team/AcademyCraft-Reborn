@@ -10,7 +10,6 @@ import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
 
 /**
  * PIPE-02 draft compiler. Exact occupied volume: full cells of the same material are merged into
@@ -66,10 +65,10 @@ public final class PipelineGeometryCompiler {
 
     /** Deterministic greedy 3D merge of adjacent full cells with one material. */
     private static void mergeFullCells(Map<BlockPos, Integer> full, List<StructurePipeline.ShapePart> parts) {
-        var positions = new ArrayList<BlockPos>(full.keySet());
+        var positions = new ArrayList<>(full.keySet());
         positions.sort(Comparator.comparingInt((BlockPos position) -> position.getY())
-                .thenComparingInt(position -> position.getZ())
-                .thenComparingInt(position -> position.getX()));
+                .thenComparingInt(BlockPos::getZ)
+                .thenComparingInt(BlockPos::getX));
         var used = new HashSet<BlockPos>();
         var mutable = new BlockPos.MutableBlockPos();
         for (var origin : positions) {

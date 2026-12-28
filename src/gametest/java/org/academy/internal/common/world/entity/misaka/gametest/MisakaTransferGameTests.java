@@ -31,6 +31,8 @@ import org.academy.internal.common.world.entity.misaka.MisakaSisterEntity;
 import org.academy.internal.server.misaka.MisakaLoadedSisterIndex;
 import org.jspecify.annotations.NonNull;
 
+import java.lang.invoke.MethodHandles;
+import java.lang.invoke.MethodType;
 import java.util.List;
 import java.util.Objects;
 import java.util.UUID;
@@ -114,9 +116,9 @@ public final class MisakaTransferGameTests {
             helperMethod.invoke(sister);
             verify(helper, sister, destination);
             // Invoke the actual parent implementation as well, bypassing virtual dispatch.
-            var lookup = java.lang.invoke.MethodHandles.privateLookupIn(Entity.class, java.lang.invoke.MethodHandles.lookup());
+            var lookup = MethodHandles.privateLookupIn(Entity.class, MethodHandles.lookup());
             lookup.findSpecial(Entity.class, "removeAfterChangingDimensions",
-                    java.lang.invoke.MethodType.methodType(void.class), Entity.class).invoke(sister);
+                    MethodType.methodType(void.class), Entity.class).invoke(sister);
             verify(helper, sister, destination);
         } catch (Throwable exception) {
             throw new AssertionError("Direct dimension-exit helper probe failed", exception);

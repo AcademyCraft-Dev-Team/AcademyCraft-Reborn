@@ -2,6 +2,7 @@ package org.academy.internal.client.model;
 
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
+import com.mojang.blaze3d.vertex.PoseStack;
 import org.academy.internal.client.renderer.entity.state.DarkmatterCreatureRenderState;
 import org.junit.jupiter.api.Test;
 
@@ -128,7 +129,7 @@ class DarkmatterCreatureModelTest {
         var low = DarkmatterCreatureModel.createLowDetailBodyLayer().bakeRoot();
         assertEquals(full.getAllParts().size(), low.getAllParts().size());
         var count = new int[1];
-        low.visit(new com.mojang.blaze3d.vertex.PoseStack(), (pose, path, index, cube) -> count[0]++);
+        low.visit(new PoseStack(), (pose, path, index, cube) -> count[0]++);
         assertEquals(95, count[0]);
     }
 

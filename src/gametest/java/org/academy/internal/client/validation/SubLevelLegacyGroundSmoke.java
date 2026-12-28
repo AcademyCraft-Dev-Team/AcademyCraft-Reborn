@@ -6,6 +6,7 @@ import net.minecraft.world.level.GameType;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import org.academy.AcademyCraft;
+import org.academy.api.common.data.AbilityData;
 import org.academy.api.common.structure.*;
 import org.academy.api.server.ability.AbilitySystemServer;
 import org.academy.internal.common.ability.AbilityCategories;
@@ -16,6 +17,7 @@ import org.academy.internal.common.structure.NativeStructureRuntime;
 import org.academy.internal.common.world.entity.structure.NativeStructureProjectionEntity;
 import org.misaka.MisakaNetworkServer;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -35,7 +37,6 @@ final class SubLevelLegacyGroundSmoke {
     private static float playerPitch;
     private static boolean playerNoGravity;
     private static GameType playerMode;
-    private static List<StructurePhysicsRegionInfo> originalRegions;
 
     private SubLevelLegacyGroundSmoke() {}
 
@@ -65,7 +66,7 @@ final class SubLevelLegacyGroundSmoke {
             if (projection == null || projection.worldCollisionBoxes().isEmpty()) return;
             originalPose = handle.pose();
             cellCount = runtime.presentedCellCount(reference);
-            originalRegions = StructurePhysics.savedRegions(level);
+            var originalRegions = StructurePhysics.savedRegions(level);
             boolean regionsReady = runtime.savedPhysicsEntries(level).stream().allMatch(entry ->
                     StructurePhysics.attachedRegion(level, entry.reference())
                             .filter(region -> region.status() == StructurePhysicsRegion.Status.READY).isPresent());
@@ -137,7 +138,7 @@ final class SubLevelLegacyGroundSmoke {
     }
 
     private static boolean aimAtOriginalTarget(ServerPlayer player, List<AABB> boxes) {
-        var positions = new java.util.ArrayList<Vec3>();
+        var positions = new ArrayList<Vec3>();
         positions.add(player.getEyePosition());
         for (var box : boxes) {
             var center = box.getCenter();
@@ -187,7 +188,7 @@ final class SubLevelLegacyGroundSmoke {
         system.setPlayerLevel(actor, 5);
         system.setPlayerBaseMaxCP(actor, 100_000);
         system.setPlayerAvailableCP(actor, 100_000);
-        system.setPlayerStatus(actor, org.academy.api.common.data.AbilityData.Status.NORMAL);
+        system.setPlayerStatus(actor, AbilityData.Status.NORMAL);
         system.addPlayerSkill(player, skill.getKeyString());
         if (!skill.isEnabled(player)) system.toggleSkill(actor, skill.getKeyString());
         player.setGameMode(GameType.SURVIVAL);

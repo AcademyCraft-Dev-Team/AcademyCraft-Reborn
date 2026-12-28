@@ -226,7 +226,7 @@ public class Thunderclap extends Skill {
         @SubscribePacket
         public static void handle(UsePacket p) {
             var player = p.getPacketListener().getPlayer();
-            if (!(player.level() instanceof ServerLevel level)) return;
+            var level = player.level();
             var skill = Skills.THUNDERCLAP.get();
             var milestone = skill.getEffectiveProficiencyMilestone(player);
             var targetPos = resolveTarget(player, level, milestone);

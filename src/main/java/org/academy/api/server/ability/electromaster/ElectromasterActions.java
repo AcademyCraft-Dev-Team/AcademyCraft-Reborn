@@ -2,6 +2,7 @@ package org.academy.api.server.ability.electromaster;
 
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.phys.Vec3;
 import org.academy.api.common.ability.Skill;
 import org.academy.api.common.damage.SkillDamageSource;
@@ -9,7 +10,7 @@ import org.academy.api.common.structure.StructureQueries;
 import org.academy.api.server.ability.*;
 import org.academy.internal.common.ability.shared.linear.*;
 import org.academy.internal.common.ability.electromaster.arc.ElectromasterArcTargeting;
-import org.academy.internal.common.sounds.SoundEvents;
+import org.academy.internal.common.sounds.SkillSounds;
 import org.academy.internal.common.world.damagesource.DamageTypes;
 import java.util.*;
 import java.util.function.Predicate;
@@ -32,7 +33,8 @@ public final class ElectromasterActions {
         var resolved = LinearReflectionResolver.resolve(level, new LinearSegment(start, end), payload);
         ElectromasterGraphEffects.spawnBolt(level, resolved.outbound().start(), resolved.outbound().end(), style);
         resolved.returnSegment().ifPresent(segment -> ElectromasterGraphEffects.spawnBolt(level, segment.start(), segment.end(), style));
-        caster.playSound(SoundEvents.ARC_WEAK.get(), 1, 1);
+        var sound = style == ElectromasterGraphEffects.BoltStyle.LANCE ? SkillSounds.THUNDER_LANCE_BOLT : SkillSounds.ARC_GENERATE_ZAP;
+            sound.play(caster);
         return LinearAttackExecutor.execute(level, resolved, payload);
     }
 
@@ -48,8 +50,8 @@ public final class ElectromasterActions {
         var length = 32 * SkillTuning.rangeMultiplier(actor.level(), actor.skill());
         // Clip to the first obstruction: entities behind a wall cannot be hit by an NPC lance.
         var end = start.add(direction.scale(length));
-        var hit = actor.level().clip(new net.minecraft.world.level.ClipContext(start, end,
-                net.minecraft.world.level.ClipContext.Block.COLLIDER, net.minecraft.world.level.ClipContext.Fluid.NONE, actor.subject()));
+        var hit = actor.level().clip(new ClipContext(start, end,
+                ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, actor.subject()));
         end = hit.getLocation();
         linearStrike(actor.subject(), actor.skill(), SkillDamageSource.of(actor.subject(), actor.skill()).withElectricalChargePoints(1),
                 start, end, 2, damage(actor, 20), candidate -> allowed.test(candidate)
@@ -117,9 +119,11 @@ public final class ElectromasterActions {
         public boolean tick() {
             if (ended || !actor.subject().isAlive()) return false;
             ticks++;
+            SkillSounds.LIGHTNING_NOVA_FIELD.loop(actor.subject());
             if (++phaseTicks >= duration) {
                 if (echo || actor.milestone() < 3) return false;
                 echo = true;
+                SkillSounds.LIGHTNING_NOVA_ECHO.play(actor.subject());
                 phaseTicks = 0;
                 hits.clear();
                 nextVisual = ticks;
@@ -141,10 +145,15 @@ public final class ElectromasterActions {
                 double distance = actor.subject().distanceToSqr(target);
                 if (distance < inner * inner || distance > outer * outer) continue;
                 hits.add(target.getUUID());
+                SkillSounds.LIGHTNING_NOVA_HIT.pulse(actor.subject(), target.position(), 3);
                 target.hurtServer(actor.level(), source, damage(actor, echo ? 2 : 4));
             }
             return true;
         }
-        public void stop() { ended = true; hits.clear(); }
+        public void stop() {
+                ended = true;
+                SkillSounds.LIGHTNING_NOVA_FIELD.stop(actor.subject());
+                hits.clear();
+            }
     }
 }

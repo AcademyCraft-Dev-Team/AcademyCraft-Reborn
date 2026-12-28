@@ -6,11 +6,18 @@ import com.mojang.blaze3d.systems.RenderSystem;
 import net.minecraft.client.CameraType;
 import net.minecraft.client.InactivityFpsLimit;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.components.Button;
+import net.minecraft.client.gui.screens.TitleScreen;
+import net.minecraft.client.input.MouseButtonEvent;
+import net.minecraft.client.input.MouseButtonInfo;
+import net.minecraft.client.tutorial.TutorialSteps;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.animal.cow.Cow;
+import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.phys.Vec3;
@@ -19,6 +26,7 @@ import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
 import net.neoforged.neoforge.client.event.RenderFrameEvent;
+import net.neoforged.neoforge.client.gui.LoadingErrorScreen;
 import net.neoforged.neoforge.event.tick.ServerTickEvent;
 import org.academy.api.client.render.vfxgraph.runtime.ActiveEffect;
 import org.academy.api.client.render.vfxgraph.runtime.VfxGraphManager;
@@ -29,6 +37,7 @@ import org.academy.internal.client.render.vfx.DarkmatterSixWingsVfxClient;
 import org.academy.internal.client.render.vfx.DarkmatterVfxClient;
 import org.academy.internal.client.render.vfx.InterferenceFieldClient;
 import org.academy.internal.common.ability.darkmatter.skills.lv5.DarkmatterSixWings;
+import org.academy.internal.common.world.entity.EntityTypes;
 import org.academy.internal.common.world.entity.projectile.DarkmatterFeatherProjectile;
 
 import java.nio.file.Files;
@@ -86,21 +95,21 @@ public final class DarkmatterPerformanceClientSmoke {
     private static boolean enabled() { return Boolean.getBoolean("academy.darkmatterPerformanceSmoke"); }
 
     @SubscribeEvent
-    public static void tick(ClientTickEvent.Post event) {
+    public static void tick(ClientTickEvent.Post ignored) {
         if (!enabled() || finished) return;
         var mc = Minecraft.getInstance();
         if (serverFailure != null) throw new IllegalStateException("Performance fixture server failed", serverFailure);
         if (++total > 12_000) throw new IllegalStateException("Performance fixture timed out");
         if (mc.level == null) {
-            if (mc.gui.screen() instanceof net.neoforged.neoforge.client.gui.LoadingErrorScreen warning) {
-                for (var widget : warning.children()) if (widget instanceof net.minecraft.client.gui.components.Button button
+            if (mc.gui.screen() instanceof LoadingErrorScreen warning) {
+                for (var widget : warning.children()) if (widget instanceof Button button
                         && button.getMessage().getString().equals("Proceed to main menu")) {
-                    button.onPress(new net.minecraft.client.input.MouseButtonEvent(0, 0,
-                            new net.minecraft.client.input.MouseButtonInfo(0, 0)));
+                    button.onPress(new MouseButtonEvent(0, 0,
+                            new MouseButtonInfo(0, 0)));
                     break;
                 }
             }
-            if (!opened && mc.gui.screen() instanceof net.minecraft.client.gui.screens.TitleScreen) {
+            if (!opened && mc.gui.screen() instanceof TitleScreen) {
                 opened = true;
                 mc.createWorldOpenFlows().openWorld("railgun", mc::stop);
             }
@@ -113,7 +122,7 @@ public final class DarkmatterPerformanceClientSmoke {
         mc.player.setXRot(0); mc.player.xRotO = 0;
         if (!configured) {
             configured = true;
-            mc.getTutorial().setStep(net.minecraft.client.tutorial.TutorialSteps.NONE);
+            mc.getTutorial().setStep(TutorialSteps.NONE);
             mc.options.setCameraType(CameraType.FIRST_PERSON);
             mc.options.fov().set(70);
             mc.options.renderDistance().set(12);
@@ -148,10 +157,10 @@ public final class DarkmatterPerformanceClientSmoke {
             for (int i = 0; i < stage.wings; i++) attachedWings.add(DarkmatterSixWingsVfxClient.attach(actors.get(i)));
             for (int i = 0; i < stage.feathers; i++) {
                 var feather = new DarkmatterFeatherProjectile(
-                        org.academy.internal.common.world.entity.EntityTypes.DARKMATTER_FEATHER_PROJECTILE.get(), mc.level);
+                        EntityTypes.DARKMATTER_FEATHER_PROJECTILE.get(), mc.level);
                 feather.setId(nextClientId--);
                 feather.setOwner(i < 16 ? mc.player : actors.get(i % actors.size()));
-                var position = VIEWER.add((i % 16 - 7.5) * .30, 1 + (i / 16) * .25, 16 + (i % 4) * .1);
+                var position = VIEWER.add((i % 16 - 7.5) * .30, 1 + Math.floorDiv(i, 16) * .25, 16 + (i % 4) * .1);
                 feather.snapTo(position, 0, 0);
                 feather.setDeltaMovement(0, .002, .008);
                 mc.level.addEntity(feather);
@@ -193,8 +202,8 @@ public final class DarkmatterPerformanceClientSmoke {
         for (int x = -10; x <= 10; x++) for (int z = 169; z <= 195; z++) for (int y = 81; y <= 94; y++) {
             p.level().setBlock(new BlockPos(x, y, z), Blocks.AIR.defaultBlockState(), 3);
         }
-        for (var old : p.level().getEntitiesOfClass(net.minecraft.world.entity.Mob.class, p.getBoundingBox().inflate(200))) old.discard();
-        for (var old : p.level().getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class, p.getBoundingBox().inflate(200))) old.discard();
+        for (var old : p.level().getEntitiesOfClass(Mob.class, p.getBoundingBox().inflate(200))) old.discard();
+        for (var old : p.level().getEntitiesOfClass(ItemEntity.class, p.getBoundingBox().inflate(200))) old.discard();
         var actors = new ArrayList<Cow>();
         for (int i = 0; i < 18; i++) {
             var cow = new Cow(net.minecraft.world.entity.EntityTypes.COW, p.level());
@@ -255,7 +264,7 @@ public final class DarkmatterPerformanceClientSmoke {
     }
 
     @SubscribeEvent
-    public static void serverTick(ServerTickEvent.Post event) {
+    public static void serverTick(ServerTickEvent.Post ignored) {
         if (!enabled() || !stageReady || stage == null) return;
         var current = stage;
         try {
@@ -291,7 +300,7 @@ public final class DarkmatterPerformanceClientSmoke {
     }
 
     @SubscribeEvent
-    public static void beforeFrame(RenderFrameEvent.Pre event) {
+    public static void beforeFrame(RenderFrameEvent.Pre ignored) {
         if (!enabled() || window == null || window.samples.size() >= SAMPLE_FRAMES) return;
         window.observeAdmissions();
         if (window.initialInstancing == null) window.initialInstancing = VfxGraphManager.INSTANCE.instancingStatistics();
@@ -304,7 +313,7 @@ public final class DarkmatterPerformanceClientSmoke {
     }
 
     @SubscribeEvent
-    public static void afterFrame(RenderFrameEvent.Post event) {
+    public static void afterFrame(RenderFrameEvent.Post ignored) {
         if (!enabled() || window == null || window.recording < 0) return;
         RenderSystem.getDevice().createCommandEncoder().writeTimestamp(window.queries, window.recording + 1);
         double cpuMs = (System.nanoTime() - window.startedNanos) / 1_000_000.0;

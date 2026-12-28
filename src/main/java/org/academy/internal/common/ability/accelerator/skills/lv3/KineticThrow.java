@@ -7,7 +7,6 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.resources.ResourceKey;
-import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.network.ServerGamePacketListenerImpl;
 import net.minecraft.util.Mth;
@@ -43,6 +42,7 @@ import org.academy.internal.common.ability.Skills;
 import org.academy.internal.common.ability.accelerator.movement.VectorStructureService;
 import org.academy.internal.common.ability.accelerator.skills.lv2.KineticEnergyApplied;
 import org.academy.internal.common.network.PacketTypes;
+import org.academy.internal.common.sounds.SkillSounds;
 import org.jspecify.annotations.Nullable;
 import org.misaka.MisakaNetworkClient;
 import org.misaka.MisakaNetworkServer;
@@ -271,8 +271,8 @@ public final class KineticThrow extends Skill {
         /** Same server-owned entry point used by the skill packet; it grants no extra capability. */
         public static boolean startCharge(ServerPlayer player) {
             requireThread(player);
-            if (!Skills.KINETIC_THROW.get().isEnabled(player)
-                    || !(player.level() instanceof ServerLevel level)) return false;
+            if (!Skills.KINETIC_THROW.get().isEnabled(player)) return false;
+            var level = player.level();
             var hit = lookedAtBlock(player);
             if (hit == null) {
                 player.sendOverlayMessage(Component.translatable(
@@ -282,6 +282,7 @@ public final class KineticThrow extends Skill {
             CHARGES.put(player.getUUID(), new ChargeState(
                     level.dimension(), hit.getBlockPos().immutable()));
             AbilityCastPresentation.setLoopPose(player, SkillCastPoseId.VECTOR_CHARGE_BRACE, KineticThrow.class, true);
+            SkillSounds.KINETIC_THROW_CHARGE.start(player);
             return true;
         }
 
@@ -295,6 +296,7 @@ public final class KineticThrow extends Skill {
             requireThread(player);
             var charge = CHARGES.remove(player.getUUID());
             if (charge == null) return false;
+            SkillSounds.KINETIC_THROW_CHARGE.stop(player);
             if (!charge.dimension.equals(player.level().dimension())
                     || !Skills.KINETIC_THROW.get().isEnabled(player)) {
                 refreshPose(player);
@@ -355,9 +357,12 @@ public final class KineticThrow extends Skill {
                     || !Skills.KINETIC_THROW.get().isEnabled(player)
                     || charge.ticks >= MAX_CHARGE_HOLD_TICKS) {
                 CHARGES.remove(player.getUUID());
+                SkillSounds.KINETIC_THROW_CHARGE.stop(player);
             } else {
                 charge.ticks++;
                 var skill = Skills.KINETIC_THROW.get();
+                var tierTicks = Math.round(TICKS_PER_CHARGE_TIER * (skill.hasProficiencyMilestone(player, 2) ? 0.8 : 1));
+                    if (charge.ticks == tierTicks || charge.ticks == tierTicks * 2) SkillSounds.KINETIC_THROW_TIER.play(player);
                 AbilityCastPresentation.showCharge(player, skill, charge.ticks,
                         Math.round(2 * TICKS_PER_CHARGE_TIER * (skill.hasProficiencyMilestone(player, 2) ? 0.8 : 1)));
                 Skills.KINETIC_THROW.get().reportActivity(player, true);
@@ -383,6 +388,7 @@ public final class KineticThrow extends Skill {
 
         private static void clear(ServerPlayer player) {
             CHARGES.remove(player.getUUID());
+            SkillSounds.KINETIC_THROW_CHARGE.stop(player);
             LAST_PRESS_TICKS.remove(player.getUUID());
             AbilityCastPresentation.setLoopPose(player, SkillCastPoseId.VECTOR_CHARGE_BRACE, KineticThrow.class, false);
             VectorStructureService.clear(player);
@@ -433,7 +439,7 @@ public final class KineticThrow extends Skill {
         }
 
         @SubscribeEvent
-        public static void onServerStopped(ServerStoppedEvent event) {
+        public static void onServerStopped(ServerStoppedEvent ignored) {
             VectorStructureService.clearAll();
             Server.CHARGES.clear();
             Server.LAST_PRESS_TICKS.clear();

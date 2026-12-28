@@ -4,6 +4,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.world.phys.Vec3;
 import org.academy.api.common.structure.StructurePose;
 import org.academy.internal.common.structure.upgrade.control.OrientationTargets;
+import org.joml.Quaterniond;
 import org.junit.jupiter.api.Test;
 
 import java.util.List;
@@ -15,7 +16,7 @@ class RestorationGridTest {
     void clearanceLiftPreservesEveryCellAndRejectsUnboundedDisplacement() {
         var cells = List.of(BlockPos.ZERO, new BlockPos(2, 1, 3));
         var alignment = RestorationGrid.align(new StructurePose(new Vec3(-30, 90, -50),
-                new org.joml.Quaterniond().rotationY(Math.PI / 2)), cells);
+                new Quaterniond().rotationY(Math.PI / 2)), cells);
         for (var cell : cells) assertEquals(alignment.target(cell).above(8), alignment.lifted(8).target(cell));
         assertEquals(alignment.rotation(), alignment.lifted(1).rotation());
         assertThrows(IllegalArgumentException.class, () -> alignment.lifted(-1));
@@ -45,7 +46,7 @@ class RestorationGridTest {
     void tiltedBodyRetainsCentroidAndDistinctCellsAfterUprighting() {
         var cells = List.of(BlockPos.ZERO, new BlockPos(1, 0, 0), new BlockPos(0, 1, 0));
         var source = new StructurePose(new Vec3(103.3, 70.3, -203.6),
-                new org.joml.Quaterniond().rotateY(.62).rotateZ(.35));
+                new Quaterniond().rotateY(.62).rotateZ(.35));
         var alignment = RestorationGrid.align(source, cells);
         var center = new Vec3(5.0 / 6, 5.0 / 6, .5);
         assertTrue(source.localToWorldPoint(center).distanceTo(alignment.pose().localToWorldPoint(center)) <= Math.sqrt(.75) + 1e-9);

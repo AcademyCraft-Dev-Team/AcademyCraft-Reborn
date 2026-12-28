@@ -1,5 +1,7 @@
 package org.academy.internal.common.world.level.block.entity;
 
+import net.minecraft.commands.Commands;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.storage.ValueInput;
 import net.minecraft.world.level.storage.ValueOutput;
@@ -22,9 +24,9 @@ public interface OwnedDevice {
         if (player == null) {
             return false;
         }
-        if (player instanceof net.minecraft.server.level.ServerPlayer serverPlayer
-                && net.minecraft.commands.Commands.hasPermission(
-                        net.minecraft.commands.Commands.LEVEL_GAMEMASTERS)
+        if (player instanceof ServerPlayer serverPlayer
+                && Commands.hasPermission(
+                        Commands.LEVEL_GAMEMASTERS)
                 .test(serverPlayer.createCommandSourceStack())) {
             return true;
         }

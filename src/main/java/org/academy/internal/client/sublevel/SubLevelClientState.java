@@ -5,14 +5,20 @@ import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.resources.Identifier;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.level.ClipContext;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.phys.shapes.CollisionContext;
 import org.academy.api.common.structure.StructurePose;
+import org.academy.internal.common.network.SubLevelPoseBatchPacket;
 import org.academy.internal.common.network.SubLevelPosePacket;
 import org.academy.internal.common.network.SubLevelStatePacket;
+import org.academy.internal.common.structure.space.NativeStructureView;
 import org.academy.internal.common.sublevel.PlotPos;
 import org.academy.internal.common.sublevel.SubLevelCollisionIndex;
 import org.academy.internal.common.sublevel.SubLevelCollisionRuntime;
@@ -28,6 +34,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.WeakHashMap;
 import java.util.concurrent.atomic.AtomicInteger;
 
@@ -118,7 +125,7 @@ public final class SubLevelClientState {
         acceptPose(packet.dimension(), packet.id(), packet.pose(), false);
     }
 
-    public static synchronized void acceptPoses(org.academy.internal.common.network.SubLevelPoseBatchPacket packet) {
+    public static synchronized void acceptPoses(SubLevelPoseBatchPacket packet) {
         var level = Minecraft.getInstance().level;
         if (PACKET_DIAGNOSTICS && level != null && level.dimension().identifier().equals(packet.dimension())) {
             var counts = PACKET_COUNTS.computeIfAbsent(level, ignored -> new long[5]);
@@ -127,7 +134,7 @@ public final class SubLevelClientState {
         for (var entry : packet.entries()) acceptPose(packet.dimension(), entry.id(), entry.pose(), entry.teleport());
     }
 
-    private static void acceptPose(net.minecraft.resources.Identifier dimension, SubLevelId id, StructurePose pose,
+    private static void acceptPose(Identifier dimension, SubLevelId id, StructurePose pose,
                                    boolean teleport) {
         var level = Minecraft.getInstance().level;
         if (level == null || !level.dimension().identifier().equals(dimension)) return;
@@ -201,7 +208,7 @@ public final class SubLevelClientState {
         var frames = pendingCarry;
         pendingCarry = List.of(); // Extra entity ticks must not apply the same pose delta twice.
         var states = STATES.getOrDefault(level, Map.of());
-        var carried = new HashSet<net.minecraft.world.entity.Entity>();
+        var carried = new HashSet<Entity>();
         for (var frame : frames) {
             var snapshot = states.get(frame.id());
             if (snapshot == null || snapshot.boxes() != frame.boxes()) continue;
@@ -258,8 +265,8 @@ public final class SubLevelClientState {
     /** Captured at receipt before later simulation samples can move the structure again. */
     public record SnapObservation(StructurePose targetPose, StructurePose contactPose,
                                   StructurePose render0, StructurePose renderHalf, StructurePose render1, long count) {}
-    public static synchronized java.util.Optional<SnapObservation> teleportObservation(ClientLevel level, SubLevelId id) {
-        return java.util.Optional.ofNullable(TELEPORT_OBSERVATIONS.getOrDefault(level, Map.of()).get(id));
+    public static synchronized Optional<SnapObservation> teleportObservation(ClientLevel level, SubLevelId id) {
+        return Optional.ofNullable(TELEPORT_OBSERVATIONS.getOrDefault(level, Map.of()).get(id));
     }
 
     /** Opt-in, read-only observations for the isolated two-client snapshot fixture. */
@@ -270,16 +277,16 @@ public final class SubLevelClientState {
         return new Diagnostics(STATES.getOrDefault(level, Map.of()).size(), ENTITIES.getOrDefault(level, Map.of()).size(),
                 COLLISION_POSES.getOrDefault(level, Map.of()).size(), counts[0], counts[1], counts[2], counts[3], counts[4]);
     }
-    public static synchronized java.util.Optional<StructurePose> snapshotPose(ClientLevel level, SubLevelId id) {
+    public static synchronized Optional<StructurePose> snapshotPose(ClientLevel level, SubLevelId id) {
         var snapshot = STATES.getOrDefault(level, Map.of()).get(id);
-        return snapshot == null ? java.util.Optional.empty() : java.util.Optional.of(snapshot.pose());
+        return snapshot == null ? Optional.empty() : Optional.of(snapshot.pose());
     }
 
     /** State-only lookup for local click feedback; the snapshot remains server authoritative. */
-    public static synchronized net.minecraft.world.level.block.state.BlockState blockState(
+    public static synchronized BlockState blockState(
             ClientLevel level, SubLevelId id, BlockPos local) {
         var snapshot = STATES.getOrDefault(level, Map.of()).get(id);
-        return snapshot == null ? net.minecraft.world.level.block.Blocks.AIR.defaultBlockState()
+        return snapshot == null ? Blocks.AIR.defaultBlockState()
                 : snapshot.view().getBlockState(local);
     }
 
@@ -328,7 +335,7 @@ public final class SubLevelClientState {
     }
 
     public record Snapshot(PlotPos plot, StructurePose pose, List<AABB> boxes,
-                           org.academy.internal.common.structure.space.NativeStructureView view) {
+                           NativeStructureView view) {
         public Snapshot {
             boxes = List.copyOf(boxes);
         }

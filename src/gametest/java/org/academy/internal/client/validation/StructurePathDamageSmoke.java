@@ -2,11 +2,13 @@ package org.academy.internal.client.validation;
 
 import com.google.gson.GsonBuilder;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.screens.PauseScreen;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.Container;
 import net.minecraft.world.entity.ExperienceOrb;
 import net.minecraft.world.entity.item.ItemEntity;
+import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.GameType;
@@ -21,6 +23,9 @@ import net.neoforged.neoforge.event.level.BlockDropsEvent;
 import net.neoforged.neoforge.event.level.block.BreakBlockEvent;
 import net.neoforged.neoforge.event.tick.ServerTickEvent;
 import org.academy.AcademyCraft;
+import org.academy.api.common.ability.program.ProgramDirection;
+import org.academy.api.common.ability.program.ProgramWorldPosition;
+import org.academy.api.common.data.AbilityData;
 import org.academy.api.common.structure.*;
 import org.academy.api.common.structure.upgrade.*;
 import org.academy.api.common.util.LevelUtil;
@@ -28,18 +33,30 @@ import org.academy.api.server.ability.AbilitySystemServer;
 import org.academy.internal.common.ability.AbilityCategories;
 import org.academy.internal.common.ability.Skills;
 import org.academy.internal.common.ability.SkillNames;
+import org.academy.internal.common.ability.meltdowner.program.ServerMeltdownerProgramRuntime;
 import org.academy.internal.common.ability.meltdowner.skills.lv1.SingleHighSpeedElectronBeam;
 import org.academy.internal.common.ability.meltdowner.skills.lv2.MiningBeam;
 import org.academy.internal.common.ability.proficiency.ProficiencySkillSettings;
+import org.academy.internal.common.ability.shared.linear.LinearReflectionCandidate;
 import org.academy.internal.common.ability.shared.linear.LinearSegment;
+import org.academy.internal.common.ability.shared.linear.ResolvedLinearAttack;
 import org.academy.internal.common.structure.StructureBackendRouter;
 import org.academy.internal.common.structure.transaction.PayloadIsolation;
 import org.academy.internal.common.structure.upgrade.damage.DamageDomain;
+import org.academy.internal.common.sublevel.SubLevelId;
+import org.academy.internal.common.sublevel.SubLevelServer;
+import org.academy.internal.common.sublevel.SubLevelStructureRefs;
 import org.academy.internal.common.world.damagesource.DestroyBlocksSetting;
+import org.academy.internal.common.world.entity.EntityTypes;
+import org.academy.internal.common.world.entity.skill.HighSpeedElectronBeam;
 import org.academy.internal.common.world.entity.skill.Plasma;
+import org.joml.Quaterniond;
+import org.lwjgl.glfw.GLFW;
 
 import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.*;
+import java.util.function.ToIntFunction;
 
 /** Actual blocks, loot callbacks and skill helpers in isolated native and mixed-suite clients. */
 @EventBusSubscriber(modid=AcademyCraft.MOD_ID,value=Dist.CLIENT)
@@ -52,7 +69,7 @@ public final class StructurePathDamageSmoke {
             "fortune_gravel", "silk_grass", "restricted_mining");
     private static final List<Map<String,Object>> RESULTS=new ArrayList<>();
     private static volatile boolean ready,done,failed,closing;
-    private static java.nio.file.Path directory;
+    private static Path directory;
     private static ServerPlayer player;
     private static BlockPos seed;
     private static UUID capture,lock;
@@ -78,7 +95,7 @@ public final class StructurePathDamageSmoke {
                 system.setPlayerSkillProficiency(player.getUUID(),Skills.MINING_BEAM.get(),3000);
                 if(!Skills.MINING_BEAM.get().isEnabled(player)) system.toggleSkill(player.getUUID(),Skills.MINING_BEAM.get().getKeyString());
                 system.setPlayerBaseMaxCP(player.getUUID(),100000);system.setPlayerAvailableCP(player.getUUID(),100000);
-                system.setPlayerStatus(player.getUUID(),org.academy.api.common.data.AbilityData.Status.NORMAL);
+                system.setPlayerStatus(player.getUUID(),AbilityData.Status.NORMAL);
                 check(Skills.MINING_BEAM.get().hasProficiencyMilestone(player,3),"mining modes unavailable");
             }
             player.setDeltaMovement(Vec3.ZERO); player.resetFallDistance();
@@ -159,10 +176,10 @@ public final class StructurePathDamageSmoke {
                     player.level().setBlock(seed.east(),Blocks.BEDROCK.defaultBlockState(),2);
                     player.level().setBlock(seed.east(2),Blocks.DIAMOND_ORE.defaultBlockState(),2);
                     ProficiencySkillSettings.setMode(player,ProficiencySkillSettings.MINING_BEAM_HARVEST_MODE,MiningBeam.HarvestMode.SILK_TOUCH.ordinal());
-                    var runtime=new org.academy.internal.common.ability.meltdowner.program.ServerMeltdownerProgramRuntime(player);
+                    var runtime=new ServerMeltdownerProgramRuntime(player);
                     var direction=end.subtract(start).normalize();
-                    var action=runtime.fireMiningBeam(new org.academy.api.common.ability.program.ProgramWorldPosition(player.level().dimension().identifier(),start.x,start.y,start.z),
-                            new org.academy.api.common.ability.program.ProgramDirection(direction.x,direction.y,direction.z),null,null,1);
+                    var action=runtime.fireMiningBeam(new ProgramWorldPosition(player.level().dimension().identifier(),start.x,start.y,start.z),
+                            new ProgramDirection(direction.x,direction.y,direction.z),null,null,1);
                     var settings = player.level().getServer().getAcademyCraftServer().getAbilityConfig()
                             .ensureSkill("meltdowner", SkillNames.SINGLE_HIGH_SPEED_ELECTRON_BEAM);
                     var key = SingleHighSpeedElectronBeam.CONFIG_ATTACK_DELAY_TICKS;
@@ -174,12 +191,12 @@ public final class StructurePathDamageSmoke {
                         if (previous == null) settings.floatMap.remove(key);
                         else settings.floatMap.put(key, previous);
                     }
-                    var beams=player.level().getEntitiesOfClass(org.academy.internal.common.world.entity.skill.HighSpeedElectronBeam.class,new AABB(center,center).inflate(8));
+                    var beams=player.level().getEntitiesOfClass(HighSpeedElectronBeam.class,new AABB(center,center).inflate(8));
                     check(beams.isEmpty(),"precision mining created a world entity");
                     phase=4;ticks=0;return;
                 }
                 if(name().equals("plasma")) {
-                    var plasma=new Plasma(org.academy.internal.common.world.entity.EntityTypes.PLASMA.get(),player.level());
+                    var plasma=new Plasma(EntityTypes.PLASMA.get(),player.level());
                     plasma.setPos(center);plasma.launch(player.getUUID(),center,1,0,3,3,true,0);
                     check(player.level().addFreshEntity(plasma),"plasma spawn failed");phase=3;ticks=0;return;
                 }
@@ -206,16 +223,17 @@ public final class StructurePathDamageSmoke {
                     check(player.level().getBlockState(seed.east()).isAir(),"silent fluid path retained water");
                 } else if(name().equals("outbound_blocker")||name().equals("return_blocker")) {
                     var trace=LevelUtil.destroyBlocksAlongPath(player.level(),start,end,.05f,2,false,false,true,true,player);
-                    var candidate=new org.academy.internal.common.ability.shared.linear.LinearReflectionCandidate(player,end,.5,.5,1,
-                            end.subtract(start).normalize(),org.academy.internal.common.ability.shared.linear.LinearReflectionCandidate.Mode.REFLECTION);
-                    var attack=org.academy.internal.common.ability.shared.linear.ResolvedLinearAttack.reflected(new LinearSegment(start,end),
+                    var candidate=new LinearReflectionCandidate(player,end,.5,.5,1,
+                            end.subtract(start).normalize(),LinearReflectionCandidate.Mode.REFLECTION);
+                    var attack=ResolvedLinearAttack.reflected(new LinearSegment(start,end),
                             new LinearSegment(start,end),new LinearSegment(start,end),candidate);
                     if(name().equals("outbound_blocker")) {
                         attack=attack.limitOutboundLength(trace.getRight());
-                        check(!attack.isReflected()&&attack.outbound().length()<5,"unreached reflector survived clipping");
+                        check(!attack.isRedirected()&&attack.outbound().length()<5,"unreached reflector survived clipping");
                     } else {
                         var limited=attack.limitReturnLength(trace.getRight());
-                        check(limited.isReflected()&&limited.outbound()==attack.outbound()&&limited.returnSegment().orElseThrow().length()<5,"return clipping changed outbound");
+                        check(limited.isRedirected()&&limited.outbound()==attack.outbound()
+                                &&limited.returnSegment().orElseThrow().length()<5,"return clipping changed outbound");
                     }
                 } else if(name().equals("scan_budget")) {
                     var actor=new StructureDamage.ActiveActor(new StructureOperation.ActorContext(player.level(),player));
@@ -232,7 +250,7 @@ public final class StructurePathDamageSmoke {
                             +", support="+domain.storage().getBlockState(domain.position(BlockPos.ZERO))
                             +", plant="+domain.storage().getBlockState(domain.position(BlockPos.ZERO.above())));
                     verify();
-                    if(reference.backend().equals(org.academy.internal.common.structure.StructureBackendRouter.SABLE_ID)) {
+                    if(reference.backend().equals(StructureBackendRouter.SABLE_ID)) {
                         throw new UnsupportedOperationException("Sable fixture removal lives in academy-sable-compat");
                     }
                     finish();return;
@@ -256,10 +274,10 @@ public final class StructurePathDamageSmoke {
     private static void verify() {
         var state=domain.storage().getBlockState(domain.position(BlockPos.ZERO));
         boolean preserved=Set.of("simulate","hollow","slab_gap","rotated_slab_gap","tier_blocker","world_blocker","cancel","replace","locked","scan_budget","outbound_blocker","return_blocker","restricted_mining").contains(name());
-        check(preserved?!state.isAir():state.isAir(),"unexpected source: "+state);
+        check(preserved != state.isAir(),"unexpected source: "+state);
         if(name().equals("replace")) check(state.is(Blocks.GOLD_BLOCK),"callback replacement overwritten");
         var items=player.level().getEntitiesOfClass(ItemEntity.class,new AABB(center,center).inflate(6));
-        java.util.function.ToIntFunction<net.minecraft.world.item.Item> count=item->items.stream().filter(entity->entity.getItem().is(item)).mapToInt(entity->entity.getItem().getCount()).sum();
+        ToIntFunction<Item> count=item->items.stream().filter(entity->entity.getItem().is(item)).mapToInt(entity->entity.getItem().getCount()).sum();
         if(name().equals("iron")||name().equals("zero_length")||name().equals("reentry")) check(count.applyAsInt(Items.IRON_BLOCK)==1,"iron conservation");
         if(name().equals("mixed_cells")) check(count.applyAsInt(Items.IRON_BLOCK)==2,"mixed world/structure conservation");
         if(name().equals("overhanging_fence")) {
@@ -297,10 +315,10 @@ public final class StructurePathDamageSmoke {
         check(remaining==307,"write budget lost or duplicated content: "+remaining);
     }
     private static void rotate() {
-        var rotation=new org.joml.Quaterniond().rotateXYZ(.3,.7,.2);
-        if(org.academy.internal.common.sublevel.SubLevelStructureRefs.isSubLevel(reference)) {
-            var runtime=org.academy.internal.common.sublevel.SubLevelServer.runtime(player.level()).orElseThrow();
-            check(runtime.rotateTo(new org.academy.internal.common.sublevel.SubLevelId(reference.id()),new StructurePose(Vec3.ZERO,rotation)),"rotation failed");
+        var rotation=new Quaterniond().rotateXYZ(.3,.7,.2);
+        if(SubLevelStructureRefs.isSubLevel(reference)) {
+            var runtime=SubLevelServer.runtime(player.level()).orElseThrow();
+            check(runtime.rotateTo(new SubLevelId(reference.id()),new StructurePose(Vec3.ZERO,rotation)),"rotation failed");
         } else {
             throw new UnsupportedOperationException("Sable fixture rotation lives in academy-sable-compat");
         }
@@ -333,15 +351,15 @@ public final class StructurePathDamageSmoke {
         try {Files.writeString(directory.resolve("structure-path-damage-result.json"),new GsonBuilder().setPrettyPrinting().create().toJson(Map.of("passed",!failed,"failure",failure,"cases",RESULTS,"ticks",age)));}
         catch(Exception error) {AcademyCraft.LOGGER.error("Path report failed",error);}
     }
-    @SubscribeEvent public static void client(ClientTickEvent.Post event) {
+    @SubscribeEvent public static void client(ClientTickEvent.Post ignored) {
         if(!ENABLED||closing) return;
         var minecraft=Minecraft.getInstance();
         if(done||failed) {closing=true;minecraft.stop();return;}
         if(minecraft.player==null||minecraft.level==null) return;
-        if(minecraft.gui.screen() instanceof net.minecraft.client.gui.screens.PauseScreen) minecraft.gui.setScreen(null);
+        if(minecraft.gui.screen() instanceof PauseScreen) minecraft.gui.setScreen(null);
         directory=minecraft.gameDirectory.toPath().toAbsolutePath().normalize();
         check(directory.getFileName().toString().startsWith("native-sublevel-direct-smoke"),"isolated world required");
-        if(!ready) org.lwjgl.glfw.GLFW.glfwIconifyWindow(minecraft.getWindow().handle());ready=true;
+        if(!ready) GLFW.glfwIconifyWindow(minecraft.getWindow().handle());ready=true;
     }
     private static void check(boolean condition,String message) {if(!condition) throw new IllegalStateException(message);}
 }

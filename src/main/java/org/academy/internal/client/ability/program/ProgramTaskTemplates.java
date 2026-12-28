@@ -20,13 +20,16 @@ import org.academy.internal.common.ability.program.registry.AbilityProgramDefini
 import org.academy.internal.common.ability.program.registry.CommonProgramNodeIds;
 import org.academy.internal.common.ability.program.registry.PrecisionProgramNodeIds;
 
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import java.util.function.Consumer;
+import java.util.stream.Collectors;
 
 /** Editable task examples made only from existing, entitled node types. Creation has no runtime side effects. */
 public final class ProgramTaskTemplates {
@@ -181,7 +184,7 @@ public final class ProgramTaskTemplates {
                 int target = builder.add(CommonProgramNodeIds.LOOK_TARGET, 24, 230,
                         config -> config.addProperty("target_type", "entity"));
                 int position = builder.add(CommonProgramNodeIds.ENTITY_POSITION, 270, 230);
-                int sample = builder.sample(ProgramValueTypes.WORLD_POSITION, 520, 48);
+                int sample = builder.sample(ProgramValueTypes.WORLD_POSITION, 520);
                 int vortex = builder.add(AeromanipProgramNodeIds.VORTEX_PULL, 760, 48);
                 int compression = builder.add(kind.action, 1010, 48);
                 builder.connect(entry, "flow", sample, "flow");
@@ -269,14 +272,14 @@ public final class ProgramTaskTemplates {
         int nearby = b.add(CommonProgramNodeIds.STRUCTURES_AROUND, 500, 260);
         int owned = b.add(CommonProgramNodeIds.FILTER_STRUCTURE_SOURCE, 740, 260,
                 config -> config.addProperty("source_mode", "owned_by_caster"));
-        int sample = b.sample(ProgramValueTypes.STRUCTURE_SET, 1000, 48);
+        int sample = b.sample(ProgramValueTypes.STRUCTURE_SET, 1000);
         b.connect(caster, "entity", position, "entity");
         b.connect(position, "position", nearby, "center");
         b.connect(radius, "value", nearby, "radius");
         b.connect(nearby, "structures", owned, "structures");
         b.connect(owned, "structures", sample, "value");
         b.connect(entry, "flow", sample, "flow");
-        int condition = b.nonempty(sample, "structure", 1240, 300);
+        int condition = b.nonempty(sample, "structure", 1240);
         if (kind.shape == Shape.NOZZLE_STRUCTURE_SET) {
             int nozzles = b.add(AcademyCraft.academy("program/aeromanip/query/owned_jet_nozzle_count"), 500, 520);
             b.connect(position, "position", nozzles, "center");
@@ -302,7 +305,7 @@ public final class ProgramTaskTemplates {
     private static void lowBatteryTask(Builder b, int entry, Kind kind) {
         int target = b.add(CommonProgramNodeIds.LOOK_TARGET, 24, 250,
                 config -> config.addProperty("target_type", "block"));
-        int sample = b.sample(ProgramValueTypes.BLOCK_POSITION, 300, 48);
+        int sample = b.sample(ProgramValueTypes.BLOCK_POSITION, 300);
         int energy = b.add(AcademyCraft.academy("program/electromaster/query/energy_level"), 560, 250,
                 config -> config.addProperty("target_type", "block"));
         int threshold = b.scalar("float", "50.0", 560, 460);
@@ -334,7 +337,7 @@ public final class ProgramTaskTemplates {
         int direction = b.add(CommonProgramNodeIds.ENTITY_LOOK_DIRECTION, 280, 420);
         int distance = b.scalar("float", "3.0", 280, 590);
         int offset = b.add(CommonProgramNodeIds.WORLD_POSITION_OFFSET, 540, 230);
-        int sample = b.sample(ProgramValueTypes.WORLD_POSITION, 800, 48);
+        int sample = b.sample(ProgramValueTypes.WORLD_POSITION, 800);
         int safety = b.add(AcademyCraft.academy("program/teleport/logic/space_safety"), 1060, 240);
         int branch = b.add(CommonProgramNodeIds.BRANCH, 1320, 48);
         int action = b.add(kind.action, 1580, 48);
@@ -358,7 +361,7 @@ public final class ProgramTaskTemplates {
         int target = b.add(CommonProgramNodeIds.LOOK_TARGET, 24, 240,
                 config -> config.addProperty("target_type", "block"));
         int center = b.add(CommonProgramNodeIds.BLOCK_TO_CENTER, 280, 240);
-        int sample = b.sample(ProgramValueTypes.WORLD_POSITION, 540, 48);
+        int sample = b.sample(ProgramValueTypes.WORLD_POSITION, 540);
         int caster = b.add(CommonProgramNodeIds.CASTER, 24, 450);
         int position = b.add(CommonProgramNodeIds.ENTITY_POSITION, 280, 450);
         int distance = b.add(CommonProgramNodeIds.WORLD_POSITION_DISTANCE, 800, 240);
@@ -408,8 +411,8 @@ public final class ProgramTaskTemplates {
         int alive = b.add(CommonProgramNodeIds.FILTER_ENTITY_ALIVE, 280, 240);
         int supported = b.add(PrecisionProgramNodeIds.id(PrecisionGraph.NodeKind.ABILITY_SUPPORTED), 540, 240,
                 config -> config.addProperty("parameter", ControlCapability.GUARD_CONTROL.ordinal()));
-        int sample = b.sample(ProgramValueTypes.ENTITY_SET, 800, 48);
-        int condition = b.nonempty(sample, "entity", 1060, 300);
+        int sample = b.sample(ProgramValueTypes.ENTITY_SET, 800);
+        int condition = b.nonempty(sample, "entity", 1060);
         int caster = b.add(CommonProgramNodeIds.CASTER, 1320, 480);
         int branch = b.add(CommonProgramNodeIds.BRANCH, 1580, 48);
         int action = b.add(kind.action, 1840, 48, config -> config.addProperty("parameter", 10.0));
@@ -451,18 +454,17 @@ public final class ProgramTaskTemplates {
             case STRUCTURE_SPIN -> List.of(kind.action, LOOK_FACTOR, VECTOR_OPERATION, CommonProgramNodeIds.FLOAT_CONSTANT,
                     CommonProgramNodeIds.VECTOR_CONSTRUCT);
             case MINING -> List.of(kind.action);
-            case BLOCK_TARGET, ENTITY_TARGET -> List.of(kind.action, LOOK_FACTOR, SINGLE_FACTOR);
+            case BLOCK_TARGET, ENTITY_TARGET, ENTITY_SET_TARGET -> List.of(kind.action, LOOK_FACTOR, SINGLE_FACTOR);
             case LOOK_DIRECTION -> List.of(kind.action, CASTER, LOOK_DIRECTION);
             case CUT_INTERFERENCE -> List.of(kind.action, CommonProgramNodeIds.CASTER,
                     CommonProgramNodeIds.ENTITY_LOOK_DIRECTION, DarkmatterProgramNodeIds.DARKMATTER_CUT);
             case VORTEX_COMPRESSION -> List.of(kind.action, AeromanipProgramNodeIds.VORTEX_PULL,
                     CommonProgramNodeIds.LOOK_TARGET, CommonProgramNodeIds.ENTITY_POSITION,
                     CommonProgramNodeIds.SAMPLE_VALUE);
-            case ENTITY_SET_TARGET -> List.of(kind.action, LOOK_FACTOR, SINGLE_FACTOR);
             case TELEPORT -> List.of(kind.action, CASTER, ENTITY_POSITION, LOOK_DIRECTION,
                     CommonProgramNodeIds.FLOAT_CONSTANT, VECTOR_OPERATION);
             case OWNED_STRUCTURE_SET, NOZZLE_STRUCTURE_SET -> {
-                var types = new java.util.ArrayList<>(List.of(kind.action, CommonProgramNodeIds.CASTER,
+                var types = new ArrayList<>(List.of(kind.action, CommonProgramNodeIds.CASTER,
                         CommonProgramNodeIds.ENTITY_POSITION, CommonProgramNodeIds.SCALAR_CONSTANT,
                         CommonProgramNodeIds.STRUCTURES_AROUND, CommonProgramNodeIds.FILTER_STRUCTURE_SOURCE,
                         CommonProgramNodeIds.SAMPLE_VALUE, CommonProgramNodeIds.collection("structure", "size"),
@@ -499,7 +501,7 @@ public final class ProgramTaskTemplates {
     private static Identifier manualEntry(AbilityProgramDefinition definition) {
         return definition.categoryNodeTypes().entrySet().stream()
                 .filter(entry -> entry.getValue().role() == ProgramNodeRole.ENTRY)
-                .map(java.util.Map.Entry::getKey).findFirst()
+                .map(Map.Entry::getKey).findFirst()
                 .orElseThrow(() -> new IllegalArgumentException("Task template requires a manual program entry"));
     }
 
@@ -524,7 +526,7 @@ public final class ProgramTaskTemplates {
             var configuration = entry.defaultConfiguration().getAsJsonObject();
             configure.accept(configuration);
             var before = document.program().graph().nodes().stream().map(ProgramGraph.Node::id)
-                    .collect(java.util.stream.Collectors.toSet());
+                    .collect(Collectors.toSet());
             var updated = document.addNode(type, x, y, configuration).document();
             if (updated == null) throw new IllegalStateException("Task template node could not be added: " + type);
             document = updated;
@@ -567,8 +569,8 @@ public final class ProgramTaskTemplates {
             });
         }
 
-        private int sample(ProgramValueType type, double x, double y) {
-            return add(CommonProgramNodeIds.SAMPLE_VALUE, x, y,
+        private int sample(ProgramValueType type, double x) {
+            return add(CommonProgramNodeIds.SAMPLE_VALUE, x, 48.0,
                     config -> config.addProperty("type", type.id().toString()));
         }
 
@@ -578,10 +580,10 @@ public final class ProgramTaskTemplates {
             });
         }
 
-        private int nonempty(int sample, String domain, double x, double y) {
-            int size = add(CommonProgramNodeIds.collection(domain, "size"), x, y);
-            int zero = scalar("integer", "0", x, y + 160);
-            int positive = compare("integer", "greater", x + 250, y);
+        private int nonempty(int sample, String domain, double x) {
+            int size = add(CommonProgramNodeIds.collection(domain, "size"), x, 300.0);
+            int zero = scalar("integer", "0", x, 300.0 + 160);
+            int positive = compare("integer", "greater", x + 250, 300.0);
             connect(sample, "value", size, "values");
             connect(size, "size", positive, "left");
             connect(zero, "value", positive, "right");

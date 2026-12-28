@@ -18,7 +18,6 @@ import org.academy.AcademyCraftClient;
 import org.academy.AcademyCraftConfig;
 import org.academy.api.client.ability.AbilitySystemClient;
 import org.academy.api.client.config.KeyBindingConfig;
-import org.academy.api.client.gui.widget.*;
 import org.academy.api.client.input.InputSystem;
 import org.academy.api.client.resources.R;
 import org.academy.api.common.ability.AbilityLevel;
@@ -36,6 +35,7 @@ import org.academy.internal.common.ability.accelerator.reflection.ExternalStatus
 import org.academy.internal.common.entitycontrol.EntityMotionGuard;
 import org.academy.internal.common.network.PacketTypes;
 import org.academy.internal.common.skilldata.SkillData;
+import org.academy.internal.common.sounds.SkillSounds;
 import org.jspecify.annotations.Nullable;
 import org.lwjgl.glfw.GLFW;
 import org.misaka.MisakaNetworkClient;
@@ -376,7 +376,10 @@ public final class ReflectionFilter extends Skill {
             playerData.markDirty();
             sync(player, data);
             VectorReflection.Server.purgeProtectedEffects(player);
-            if (!hasSameConfiguration(previous, data)) skill.reportTrigger(player);
+            if (!hasSameConfiguration(previous, data)) {
+                    (previous.mode.equals(data.mode) ? SkillSounds.REFLECTION_FILTER_APPLY : SkillSounds.REFLECTION_FILTER_MODE).play(player);
+                    skill.reportTrigger(player);
+                }
         }
 
         @SubscribePacket
@@ -586,7 +589,7 @@ public final class ReflectionFilter extends Skill {
         );
         private final String fieldId;
 
-        public RestoreFieldPacket(String fieldId) {
+        public RestoreFieldPacket(@Nullable String fieldId) {
             this.fieldId = fieldId == null ? "" : fieldId;
         }
 
@@ -643,7 +646,7 @@ public final class ReflectionFilter extends Skill {
                 List<String> blacklist,
                 boolean forcedMovementProtection,
                 List<String> externalFields,
-                String restoredField
+                @Nullable String restoredField
         ) {
             this.mode = mode;
             this.whitelist = List.copyOf(whitelist);

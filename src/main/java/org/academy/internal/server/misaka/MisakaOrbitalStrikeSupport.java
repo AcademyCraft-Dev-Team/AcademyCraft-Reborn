@@ -10,9 +10,14 @@ import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
+import net.neoforged.neoforge.common.NeoForge;
+import net.neoforged.neoforge.event.level.block.BreakBlockEvent;
 import org.academy.internal.common.misaka.MisakaNetworkPermission;
+import org.academy.internal.common.world.damagesource.DestroyBlocksSetting;
+import org.academy.internal.common.world.damagesource.FriendlyFireSetting;
 import org.academy.internal.common.world.entity.EntityTypes;
 import org.academy.internal.common.world.entity.misaka.OrbitalStrikeProxyEntity;
 import org.academy.internal.server.world.level.storage.MisakaNetworkGovernance;
@@ -205,10 +210,6 @@ public final class MisakaOrbitalStrikeSupport {
         };
     }
 
-    private static float orbitalStrikeMskCost(MinecraftServer server) {
-        return MisakaOrbitalCharge.chargeRate(server);
-    }
-
     public static void tickAll(MinecraftServer server) {
         var registry = MisakaRelayRegistry.get(server);
         // Walk registry once; skip pure-idle sats (no cooldown, no strike).
@@ -217,7 +218,7 @@ public final class MisakaOrbitalStrikeSupport {
                 entry.strikeCooldownTicks--;
             }
             if (entry.strikeMode != MisakaRelayEntry.StrikeMode.IDLE) {
-                tickEntry(server, registry, entry);
+                tickEntry(server, entry);
             }
         }
     }
@@ -246,7 +247,7 @@ public final class MisakaOrbitalStrikeSupport {
         return entry.strikeProxyUuid == null || !entry.strikeProxyUuid.equals(proxy.getUUID());
     }
 
-    private static void tickEntry(MinecraftServer server, MisakaRelayRegistry registry, MisakaRelayEntry entry) {
+    private static void tickEntry(MinecraftServer server, MisakaRelayEntry entry) {
         var level = server.getLevel(entry.dimension);
         if (level == null || entry.strikeTarget == null || !level.hasChunkAt(entry.strikeTarget)) {
             cancel(server, entry.satelliteId);
@@ -281,7 +282,7 @@ public final class MisakaOrbitalStrikeSupport {
                 proxy.moveToSlot(zenith);
                 proxy.setFiring(true);
                 if (entry.strikeTicks % FIRE_PULSE_INTERVAL == 0) {
-                    applyFirePulse(level, entry, proxy);
+                    applyFirePulse(level, entry);
                 }
                 if (entry.strikeTicks >= FIRE_TICKS) {
                     entry.strikeMode = MisakaRelayEntry.StrikeMode.RETURNING;
@@ -317,7 +318,7 @@ public final class MisakaOrbitalStrikeSupport {
      */
     public static Vec3 strikeApex(ServerLevel level, BlockPos impact, double orbitY) {
         int groundY = level.getHeight(
-                net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING_NO_LEAVES,
+                Heightmap.Types.MOTION_BLOCKING_NO_LEAVES,
                 impact.getX(),
                 impact.getZ()
         );
@@ -364,7 +365,7 @@ public final class MisakaOrbitalStrikeSupport {
         };
     }
 
-    private static void applyFirePulse(ServerLevel level, MisakaRelayEntry entry, OrbitalStrikeProxyEntity proxy) {
+    private static void applyFirePulse(ServerLevel level, MisakaRelayEntry entry) {
         BlockPos impact = entry.strikeTarget;
         if (impact == null) {
             return;
@@ -372,7 +373,7 @@ public final class MisakaOrbitalStrikeSupport {
         double radius = entry.hyper ? HYPER_COLUMN_RADIUS : BASE_COLUMN_RADIUS;
         // Plan: column from 8 blocks above impact down to ground surface at target xz.
         int groundY = level.getHeight(
-                net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING_NO_LEAVES,
+                Heightmap.Types.MOTION_BLOCKING_NO_LEAVES,
                 impact.getX(),
                 impact.getZ()
         );
@@ -394,7 +395,7 @@ public final class MisakaOrbitalStrikeSupport {
         var owner = designatorPlayer(level, entry);
         for (LivingEntity living : level.getEntitiesOfClass(LivingEntity.class, box, LivingEntity::isAlive)) {
             if (owner == null || owner.level() != level || living == owner
-                    || org.academy.internal.common.world.damagesource.FriendlyFireSetting.shouldPrevent(owner, living)) continue;
+                    || FriendlyFireSetting.shouldPrevent(owner, living)) continue;
             living.hurtServer(level, source, damage);
         }
 
@@ -467,7 +468,7 @@ public final class MisakaOrbitalStrikeSupport {
         ServerPlayer breaker = designatorPlayer(level, entry);
         // Normal land/adventure gate (same as items / Darkmatter excavator): no anonymous grief.
         if (breaker == null || breaker.level() != level
-                || !org.academy.internal.common.world.damagesource.DestroyBlocksSetting.canDestroyBlocks(breaker)
+                || !DestroyBlocksSetting.canDestroyBlocks(breaker)
                 || !breaker.mayBuild() || !level.mayInteract(breaker, pos)) {
             return false;
         }
@@ -478,8 +479,8 @@ public final class MisakaOrbitalStrikeSupport {
                 || state.is(Blocks.COBBLESTONE)
                 || state.is(Blocks.COBBLED_DEEPSLATE);
         if (stoneLike && entry.strikeLavaReplacements < MAX_LAVA_REPLACEMENTS) {
-            var event = new net.neoforged.neoforge.event.level.block.BreakBlockEvent(level, pos, state, breaker);
-            if (net.neoforged.neoforge.common.NeoForge.EVENT_BUS.post(event).isCanceled()) return false;
+            var event = new BreakBlockEvent(level, pos, state, breaker);
+            if (NeoForge.EVENT_BUS.post(event).isCanceled()) return false;
             if (!level.setBlock(pos, Blocks.MAGMA_BLOCK.defaultBlockState(), 3)) return false;
             entry.strikeLavaReplacements++;
             return true;

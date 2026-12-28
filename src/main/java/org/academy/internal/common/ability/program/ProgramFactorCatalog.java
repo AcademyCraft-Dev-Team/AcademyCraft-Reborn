@@ -4,9 +4,13 @@ import com.google.gson.JsonElement;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.JsonOps;
 import net.minecraft.resources.Identifier;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.Entity;
 import org.academy.AcademyCraft;
 import org.academy.api.common.ability.program.*;
 import org.academy.api.common.entitycontrol.ControlDestination;
+import org.academy.api.server.ability.program.ProgramSpacePolicy;
+import org.academy.internal.common.ability.aeromanip.program.ServerAeromanipProgramRuntime;
 import org.academy.internal.common.ability.electromaster.program.ElectromasterProgramNodeIds;
 import org.academy.internal.common.ability.meltdowner.program.MeltdownerProgramNodeIds;
 import org.academy.internal.common.ability.teleport.program.TeleportProgramNodeIds;
@@ -19,7 +23,6 @@ import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
-import java.util.Map;
 import java.util.Set;
 import java.util.stream.Stream;
 
@@ -186,22 +189,22 @@ public final class ProgramFactorCatalog {
                     || source.equals(AcademyCraft.academy("program/mentalout/action/guard_mode"));
         }
 
-        private static net.minecraft.world.entity.Entity mentalControlDestination(
+        private static Entity mentalControlDestination(
                 ProgramVmContext context, String port, ProgramFactor factor
         ) {
             var actor = ProgramFactorNodes.player(context);
             if (factor instanceof ProgramFactor.Projection phase && phase.entity().isPresent())
                 return ProgramProjection.resolve(context, phase).requireEntity(actor);
-            if (!(factor instanceof ProgramFactor.Entity entity)) {
+            if (!(factor instanceof ProgramFactor.Entity(var entityId))) {
                 throw new ProgramActionFailure(ProgramVmDiagnostic.CONTROL_DESTINATION_INPUT_INVALID, port, null);
             }
             var level = BridgeKind.level(context);
-            var target = level.getEntity(entity.id());
+            var target = level.getEntity(entityId);
             if (target != null && target.isAlive() && !target.isRemoved()) return target;
-            var canProject = org.academy.api.server.ability.program.ProgramSpacePolicy.canProject(actor);
+            var canProject = ProgramSpacePolicy.canProject(actor);
             for (var other : level.getServer().getAllLevels()) {
                 if (other == level) continue;
-                var moved = other.getEntity(entity.id());
+                var moved = other.getEntity(entityId);
                 if (moved != null && moved.isAlive() && !moved.isRemoved()) {
                     if (canProject) {
                         var projected = ProgramProjection.targetAny(actor, other, moved.position(), moved);
@@ -240,8 +243,8 @@ public final class ProgramFactorCatalog {
                     } else if (port.type().equals(ENTITY_REFERENCE) && isSpatialTransfer()) {
                         if (value.value() instanceof ProgramFactor.Projection phase && phase.entity().isPresent()) {
                             values.add(new ProgramValue<>(ENTITY_REFERENCE, ProgramProjection.resolve(context, phase)));
-                        } else if (value.value() instanceof ProgramFactor.Entity entity) {
-                            values.add(new ProgramValue<>(ENTITY_REFERENCE, entity.id()));
+                        } else if (value.value() instanceof ProgramFactor.Entity(var entityId)) {
+                            values.add(new ProgramValue<>(ENTITY_REFERENCE, entityId));
                         } else {
                             throw new IllegalArgumentException("Spatial transfer requires an entity factor");
                         }
@@ -287,11 +290,11 @@ public final class ProgramFactorCatalog {
                             .flatMap(frame -> frame.environment(ProgramTargetResolver.class))
                             .map(ProgramTargetResolver::caster).orElse(null);
                     values.add(new ProgramValue<>(FLOAT,
-                            caster instanceof net.minecraft.server.level.ServerPlayer player
-                                    ? (org.academy.api.server.ability.program.ProgramSpacePolicy.canProject(player)
+                            caster instanceof ServerPlayer player
+                                    ? (ProgramSpacePolicy.canProject(player)
                                             ? Double.MAX_VALUE
                                             : ProgramFactorSpatialNodes.queryLimit(player))
-                                    : org.academy.internal.common.ability.aeromanip.program.ServerAeromanipProgramRuntime.MAX_QUERY_RANGE));
+                                    : ServerAeromanipProgramRuntime.MAX_QUERY_RANGE));
                 }
                 converted.put(port.name(), values);
             }
@@ -331,7 +334,7 @@ public final class ProgramFactorCatalog {
                             var point = position.value();
                             if (!position.dimension().equals(BridgeKind.level(context).dimension().identifier())) {
                                 var actor = ProgramFactorNodes.player(context);
-                                if (!org.academy.api.server.ability.program.ProgramSpacePolicy.canProject(actor)) {
+                                if (!ProgramSpacePolicy.canProject(actor)) {
                                     throw new ProgramActionFailure(ProgramVmDiagnostic.CONTROL_DESTINATION_CROSS_DIMENSION,
                                             port.name(), null);
                                 }
@@ -350,8 +353,8 @@ public final class ProgramFactorCatalog {
                     outputs.put("dimension", new ProgramValue<>(TEXT, position.dimension().toString()));
                 } else if (kind != null) {
                     var factor = kind.pack(context, value.value());
-                    outputs.put(port.name(), factor instanceof ProgramFactor.Vector vector
-                            ? new ProgramValue<>(VECTOR, vector.value()) : new ProgramValue<>(FACTOR, factor));
+                    outputs.put(port.name(), factor instanceof ProgramFactor.Vector(var vector)
+                            ? new ProgramValue<>(VECTOR, vector) : new ProgramValue<>(FACTOR, factor));
                 } else {
                     outputs.put(port.name(), value);
                 }

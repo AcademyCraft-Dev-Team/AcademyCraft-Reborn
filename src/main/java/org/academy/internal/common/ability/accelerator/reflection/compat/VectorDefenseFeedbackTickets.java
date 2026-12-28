@@ -16,7 +16,7 @@ public final class VectorDefenseFeedbackTickets {
     private VectorDefenseFeedbackTickets() {
     }
 
-    public static synchronized void commitFull(ServerPlayer defender, DamageSource source) {
+    public static synchronized void commitFull(ServerPlayer defender, @Nullable DamageSource source) {
         if (defender == null) return;
         var now = defender.level().getGameTime();
         TICKETS.put(defender.getUUID(), new Ticket(

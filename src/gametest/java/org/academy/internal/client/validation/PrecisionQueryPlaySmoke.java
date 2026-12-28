@@ -1,21 +1,31 @@
 package org.academy.internal.client.validation;
 
 import com.google.gson.GsonBuilder;
+import com.google.gson.JsonArray;
+import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.mojang.blaze3d.platform.InputConstants;
+import kotlin.Pair;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.Screenshot;
+import net.minecraft.client.gui.screens.ChatScreen;
+import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.input.CharacterEvent;
 import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.client.input.MouseButtonInfo;
+import net.minecraft.client.tutorial.TutorialSteps;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.EntityTypes;
+import net.minecraft.world.entity.projectile.arrow.Arrow;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.bus.api.EventPriority;
 import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.client.event.ClientChatReceivedEvent;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
 import net.neoforged.neoforge.client.event.RenderFrameEvent;
 import net.neoforged.neoforge.event.PlayLevelSoundEvent;
@@ -24,8 +34,11 @@ import org.academy.api.client.gui.screen.UiScreen;
 import org.academy.api.client.gui.widget.FrameLayoutWidget;
 import org.academy.api.client.gui.widget.ScrollPanelWidget;
 import org.academy.api.client.gui.widget.TextInputWidget;
+import org.academy.api.client.gui.widget.Widget;
+import org.academy.api.common.ability.darkmatter.DarkmatterShape;
 import org.academy.api.common.ability.program.*;
 import org.academy.api.common.data.AbilityData;
+import org.academy.api.common.vfx.SkillVfxState;
 import org.academy.api.server.ability.AbilitySystemServer;
 import org.academy.api.client.ability.AbilitySystemClient;
 import org.academy.internal.client.ability.mentalout.ModularProgramScreen;
@@ -35,11 +48,14 @@ import org.academy.internal.client.ability.program.AbilityProgramEditorClient;
 import org.academy.internal.client.ability.program.ProgramPaletteCatalog;
 import org.academy.internal.client.ability.program.ProgramRunStatusSelection;
 import org.academy.internal.client.ability.program.ProgramTaskTemplates;
+import org.academy.internal.client.render.vfx.SkillVfxClient;
 import org.academy.internal.common.ability.AbilityCategories;
 import org.academy.internal.common.ability.Skills;
 import org.academy.internal.common.ability.accelerator.program.AcceleratorProgramNodeIds;
+import org.academy.internal.common.ability.meltdowner.program.ServerMeltdownerProgramRuntime;
 import org.academy.internal.common.ability.program.AbilityProgramManager;
 import org.academy.internal.common.ability.program.ProgramActionSound;
+import org.academy.internal.common.ability.program.ProgramChatHistory;
 import org.academy.internal.common.ability.program.ProgramNetworkMetrics;
 import org.academy.internal.common.ability.program.ProgramPackageNodes;
 import org.academy.internal.common.ability.program.ProgramRunTrace;
@@ -53,6 +69,7 @@ import org.academy.internal.common.ability.program.PrecisionDarkmatterSmoke;
 import org.academy.internal.common.ability.program.PrecisionMentalSettlementSmoke;
 import org.academy.internal.common.ability.program.PrecisionWorkModesSmoke;
 import org.academy.internal.common.ability.program.PrecisionStructurePushSmoke;
+import org.academy.internal.common.ability.program.VectorDeliveryPlaySmoke;
 import org.academy.internal.common.ability.program.compile.ProgramBookCodec;
 import org.academy.internal.common.ability.program.editor.ProgramEditorDocument;
 import org.academy.internal.common.ability.program.editor.ProgramEditorNodeCatalog;
@@ -60,6 +77,7 @@ import org.academy.internal.common.ability.program.registry.AbilityProgramDefini
 import org.academy.internal.common.ability.program.registry.BaseAbilityProgramDefinition;
 import org.academy.internal.common.ability.program.registry.CommonProgramNodeIds;
 import org.academy.internal.common.ability.teleport.program.TeleportProgramNodeIds;
+import org.academy.internal.common.sounds.SoundEvents;
 
 import java.lang.reflect.InvocationTargetException;
 import java.nio.charset.StandardCharsets;
@@ -67,6 +85,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.*;
 import java.util.concurrent.CompletableFuture;
+import java.util.function.BooleanSupplier;
 import java.util.function.Function;
 
 import static org.academy.internal.client.validation.PrecisionSmokeSupport.server;
@@ -87,9 +106,9 @@ public final class PrecisionQueryPlaySmoke {
     private static boolean finished;
     private static CompletableFuture<?> pending;
     private static Runnable verifyDisplacement;
-    private static java.util.function.BooleanSupplier delivery;
-    private static java.util.function.BooleanSupplier verifyStructurePush;
-    private static java.util.function.BooleanSupplier verifyMagnetism;
+    private static BooleanSupplier delivery;
+    private static BooleanSupplier verifyStructurePush;
+    private static BooleanSupplier verifyMagnetism;
     private static ProgramGraph graphBeforeVectorControls;
     private static long vfxPacketsBeforeDissolve;
     private static int audibleBeamSounds, mutedBeamSounds;
@@ -103,7 +122,7 @@ public final class PrecisionQueryPlaySmoke {
     private static volatile boolean screenshotDone;
     private static volatile Throwable screenshotFailure;
     private static int screenshotFrames;
-    private static java.util.function.BooleanSupplier verifyWorkModes;
+    private static BooleanSupplier verifyWorkModes;
     private static DarkmatterShapingScreen shapingEditor;
 
     @SubscribeEvent public static void tick(ClientTickEvent.Post event) {
@@ -148,7 +167,7 @@ public final class PrecisionQueryPlaySmoke {
                     language = client.getLanguageManager().getSelected();
                     client.options.pauseOnLostFocus = false;
                     client.gui.setScreen(null);
-                    pending = server(player -> delivery = org.academy.internal.common.ability.program.VectorDeliveryPlaySmoke.start(player));
+                    pending = server(player -> delivery = VectorDeliveryPlaySmoke.start(player));
                     next();
                 } else if (pending.isDone()) {
                     if (Boolean.TRUE.equals(pending.join())) {
@@ -177,7 +196,7 @@ public final class PrecisionQueryPlaySmoke {
                     language = client.getLanguageManager().getSelected();
                     check(Set.of("zh_cn", "en_us").contains(language), "expected externally configured zh_cn/en_us");
                     client.options.pauseOnLostFocus = false; client.gui.setScreen(null);
-                    client.getTutorial().setStep(net.minecraft.client.tutorial.TutorialSteps.NONE);
+                    client.getTutorial().setStep(TutorialSteps.NONE);
                     client.gui.toastManager().clear();
                     manual = manualProgram();
                     pending = server(player -> {
@@ -584,19 +603,19 @@ public final class PrecisionQueryPlaySmoke {
                             revision, AbilityProgramManager.ResultCode.EXECUTION_FAILED, null, 2,
                             ProgramVmDiagnostic.CONFIGURATION_INPUT_RANGE, "ticks", "10:0:2", List.of(), false);
                     client.gui.setScreen(null);
-                    vfxPacketsBeforeDissolve = org.academy.internal.client.render.vfx.SkillVfxClient.receivedPackets();
+                    vfxPacketsBeforeDissolve = SkillVfxClient.receivedPackets();
                     pending = server(PrecisionQueryPlaySmoke::dissolveProjectile);
                     phase = 52;
                 }
                 case 52 -> {
                     if (!pending.isDone()) return;
                     pending.join();
-                    var vfx = org.academy.internal.client.render.vfx.SkillVfxClient.class;
-                    if (org.academy.internal.client.render.vfx.SkillVfxClient.receivedPackets() < vfxPacketsBeforeDissolve + 2) return;
+                    var vfx = SkillVfxClient.class;
+                    if (SkillVfxClient.receivedPackets() < vfxPacketsBeforeDissolve + 2) return;
                     var active = (Map<?, ?>) field(null, vfx, "ACTIVE");
                     boolean beam = false;
                     for (var replica : active.values()) {
-                        if (field(replica, replica.getClass(), "state") instanceof org.academy.api.common.vfx.SkillVfxState.Beam state
+                        if (field(replica, replica.getClass(), "state") instanceof SkillVfxState.Beam state
                                 && state.fired() && state.length() > 1) {
                             beam = true;
                             break;
@@ -688,9 +707,9 @@ public final class PrecisionQueryPlaySmoke {
                     var shaping = new DarkmatterShapingScreen();
                     client.gui.setScreen(shaping);
                     var select = DarkmatterShapingScreen.class.getDeclaredMethod("selectShape",
-                            org.academy.api.common.ability.darkmatter.DarkmatterShape.class);
+                            DarkmatterShape.class);
                     select.setAccessible(true);
-                    select.invoke(shaping, org.academy.api.common.ability.darkmatter.DarkmatterShape.BLOCK);
+                    select.invoke(shaping, DarkmatterShape.BLOCK);
                     next();
                 }
                 case 60 -> {
@@ -703,7 +722,7 @@ public final class PrecisionQueryPlaySmoke {
                     clickWidget(shaping, children.get("block_form_water"));
                     check(children.get("block_form_water").isSelected()
                                     && children.get("block_hardness_input").getVisibility()
-                                    == org.academy.api.client.gui.widget.Widget.Visibility.GONE,
+                                    == Widget.Visibility.GONE,
                             "Could not switch shaping to water and hide solid block settings");
                     next();
                 }
@@ -746,9 +765,9 @@ public final class PrecisionQueryPlaySmoke {
                 shapingEditor = shaping;
                 client.gui.setScreen(shaping);
                 var select = DarkmatterShapingScreen.class.getDeclaredMethod("selectShape",
-                        org.academy.api.common.ability.darkmatter.DarkmatterShape.class);
+                        DarkmatterShape.class);
                 select.setAccessible(true);
-                select.invoke(shaping, org.academy.api.common.ability.darkmatter.DarkmatterShape.BLOCK);
+                select.invoke(shaping, DarkmatterShape.BLOCK);
                 requestScreenshot("shaping-block");
                 next();
             }
@@ -812,7 +831,7 @@ public final class PrecisionQueryPlaySmoke {
         }
     }
 
-    private static void clickWidget(net.minecraft.client.gui.screens.Screen screen, org.academy.api.client.gui.widget.Widget widget) {
+    private static void clickWidget(Screen screen, Widget widget) {
         var click = new MouseButtonEvent(widget.getAbsoluteX() + widget.getWidth() / 2,
                 widget.getAbsoluteY() + widget.getHeight() / 2,
                 new MouseButtonInfo(InputConstants.MOUSE_BUTTON_LEFT, 0));
@@ -833,7 +852,7 @@ public final class PrecisionQueryPlaySmoke {
         int audible = audibleBeamSounds;
         int muted = mutedBeamSounds;
         dissolveArrow(player);
-        try (var sound = ProgramActionSound.enter(true)) {
+        try (var _ = ProgramActionSound.enter(true)) {
             dissolveArrow(player);
         }
         check(audibleBeamSounds == audible + 1 && mutedBeamSounds == muted + 1,
@@ -842,12 +861,12 @@ public final class PrecisionQueryPlaySmoke {
     }
 
     private static void dissolveArrow(ServerPlayer player) {
-        var projectile = new net.minecraft.world.entity.projectile.arrow.Arrow(
-                net.minecraft.world.entity.EntityTypes.ARROW, player.level());
+        var projectile = new Arrow(
+                EntityTypes.ARROW, player.level());
         projectile.setPos(player.getEyePosition().add(player.getLookAngle().scale(6)).add(0, .5, 0));
         check(player.level().addFreshEntity(projectile), "Projectile fixture could not spawn");
         try {
-            new org.academy.internal.common.ability.meltdowner.program.ServerMeltdownerProgramRuntime(player)
+            new ServerMeltdownerProgramRuntime(player)
                     .destroyProjectile(projectile).apply();
         } catch (Exception error) {
             throw new IllegalStateException("Projectile dissolution failed", error);
@@ -857,9 +876,9 @@ public final class PrecisionQueryPlaySmoke {
 
     @SubscribeEvent(priority = EventPriority.LOWEST, receiveCanceled = true)
     public static void observeBeamSound(PlayLevelSoundEvent event) {
-        if (!ENABLED || !(event.getLevel() instanceof net.minecraft.server.level.ServerLevel)
+        if (!ENABLED || !(event.getLevel() instanceof ServerLevel)
                 || event.getSound() == null || event.getSound().value() !=
-                org.academy.internal.common.sounds.SoundEvents.SINGLE_HIGH_SPEED_ELECTRON_BEAM.get()) return;
+                SoundEvents.SINGLE_HIGH_SPEED_ELECTRON_BEAM.get()) return;
         if (event.isCanceled()) mutedBeamSounds++;
         else audibleBeamSounds++;
     }
@@ -944,7 +963,7 @@ public final class PrecisionQueryPlaySmoke {
     private static AbilityProgram control;
 
     @SubscribeEvent(priority = EventPriority.LOWEST)
-    public static void diagnosticChat(net.neoforged.neoforge.client.event.ClientChatReceivedEvent.System event) {
+    public static void diagnosticChat(ClientChatReceivedEvent.System event) {
         if (!DIAGNOSTICS || !ENABLED || finished) return;
         var message = event.getMessage().getString();
         if (message.contains("在服务端执行失败")) {
@@ -959,7 +978,7 @@ public final class PrecisionQueryPlaySmoke {
                 check("zh_cn".equals(language), "diagnostics require zh_cn in the isolated options");
                 client.options.pauseOnLostFocus = false;
                 client.gui.setScreen(null);
-                client.getTutorial().setStep(net.minecraft.client.tutorial.TutorialSteps.NONE);
+                client.getTutorial().setStep(TutorialSteps.NONE);
                 client.gui.toastManager().clear();
                 manual = delayedDivision(0);
                 control = delayedDivision(2);
@@ -1027,11 +1046,11 @@ public final class PrecisionQueryPlaySmoke {
             }
             case 4 -> {
                 if (!screenshotDone) return;
-                client.gui.setScreen(new net.minecraft.client.gui.screens.ChatScreen("", false));
+                client.gui.setScreen(new ChatScreen("", false));
                 requestScreenshot("deferred-error-chat");
                 next();
             }
-            case 5 -> {
+            case 5, 13 -> {
                 if (!screenshotDone) return;
                 client.gui.setScreen(null);
                 next();
@@ -1074,7 +1093,7 @@ public final class PrecisionQueryPlaySmoke {
             }
             case 8 -> {
                 if (phaseTicks == 70) {
-                    pending = server(player -> org.academy.internal.common.ability.program.ProgramChatHistory.read(player.getUUID(), 0));
+                    pending = server(player -> ProgramChatHistory.read(player.getUUID(), 0));
                 }
                 if (phaseTicks < 70 || !pending.isDone()) return;
                 var result = pending.join();
@@ -1089,7 +1108,7 @@ public final class PrecisionQueryPlaySmoke {
                 CHECKS.add("One real delayed division failure per HUD surface, then restored error at the producer in the saved editor.");
                 CHECKS.add("Successful delayed division returned exactly 3 and did not add another failure.");
                 ProgramNetworkMetrics.sendToServer(new AbilityProgramManager.ExecutePacket(CATEGORY, 3, 3));
-                nextToDiagnosticPhase(11);
+                enterDiagnosticPhase();
             }
             case 11 -> {
                 if (client.gui.screen() == null) AbilityProgramEditorClient.openEditor();
@@ -1119,11 +1138,6 @@ public final class PrecisionQueryPlaySmoke {
                 requestScreenshot("unsaved-draft-after-saved-error");
                 next();
             }
-            case 13 -> {
-                if (!screenshotDone) return;
-                client.gui.setScreen(null);
-                next();
-            }
             case 14 -> {
                 if (client.gui.screen() == null) AbilityProgramEditorClient.openEditor();
                 if (!(client.gui.screen() instanceof ModularProgramScreen current)) return;
@@ -1140,8 +1154,8 @@ public final class PrecisionQueryPlaySmoke {
         }
     }
 
-    private static void nextToDiagnosticPhase(int nextPhase) {
-        phase = nextPhase;
+    private static void enterDiagnosticPhase() {
+        phase = 11;
         phaseTicks = 0;
     }
 
@@ -1198,7 +1212,7 @@ public final class PrecisionQueryPlaySmoke {
         return decoded.book();
     }
 
-    @SubscribeEvent public static void render(RenderFrameEvent.Post event) {
+    @SubscribeEvent public static void render(RenderFrameEvent.Post ignored) {
         if (!ENABLED || screenshotRequested == null) return;
         var client = Minecraft.getInstance(); if (client.gui.overlay() != null) return;
         // Fixture-only: allow a complete clean frame after removing tutorial/advancement toasts.
@@ -1248,7 +1262,8 @@ public final class PrecisionQueryPlaySmoke {
         var x = numberCall("paletteX");
         var width = numberCall("paletteWidth");
         var canvasY = number("canvasY");
-        clickAt(x + 7 + (width - 8) / 2, canvasY + numberCall("getPaletteLayerOffset") + 4);
+        var centerOffset = (width - 8) / 2;
+        clickAt(x + 7 + centerOffset, canvasY + numberCall("getPaletteLayerOffset") + 4);
         int tabWidth = Math.max(11, (width - 8) / ProgramEditorNodeCatalog.Group.values().length);
         var tabY = canvasY + numberCall("getPaletteTabOffset") + 4;
         clickAt(x + 7 + tabWidth * ProgramEditorNodeCatalog.Group.ACTION.ordinal(), tabY);
@@ -1292,7 +1307,7 @@ public final class PrecisionQueryPlaySmoke {
         check(port.type().equals(ProgramValueTypes.VECTOR), "Fixture must use a unified vector port");
         var companion = field(null, ModularProgramScreen.class, "Companion");
         var method = companion.getClass().getDeclaredMethod("portLabel",
-                ProgramEditorNodeCatalog.Entry.class, String.class, ProgramValueType.class, com.google.gson.JsonElement.class);
+                ProgramEditorNodeCatalog.Entry.class, String.class, ProgramValueType.class, JsonElement.class);
         method.setAccessible(true);
         var label = (Component) method.invoke(companion, entry, port.name(), port.type(), entry.defaultConfiguration());
         check(label.getString().equals(language.equals("zh_cn") ? chinese : english),
@@ -1334,9 +1349,9 @@ public final class PrecisionQueryPlaySmoke {
         var node = call("node", new Class<?>[]{int.class}, number("selectedNode"));
         var companion = field(null, ModularProgramScreen.class, "Companion");
         var display = companion.getClass().getDeclaredMethod("configurationDisplayValue", node.getClass(),
-                String.class, com.google.gson.JsonElement.class);
+                String.class, JsonElement.class);
         display.setAccessible(true);
-        var complex = (Component) display.invoke(companion, node, "mode", new com.google.gson.JsonArray());
+        var complex = (Component) display.invoke(companion, node, "mode", new JsonArray());
         check(complex.getString().isEmpty(), "The canvas tried to format an array as a scalar");
         check(configuredFields().equals(List.of("mode", "impact_damage")), "Placement mode lacks the damage toggle");
         var row = companion.getClass().getDeclaredMethod("configurationRowHeight", node.getClass(), String.class, int.class);
@@ -1432,7 +1447,7 @@ public final class PrecisionQueryPlaySmoke {
     private static void clickPackageControl(String key) throws Exception {
         var bounds = call("packageBounds");
         var controls = (List<?>) call("packageControls", new Class<?>[]{bounds.getClass()}, bounds);
-        var control = controls.stream().map(value -> (kotlin.Pair<?, ?>) value)
+        var control = controls.stream().map(value -> (Pair<?, ?>) value)
                 .filter(pair -> pair.getFirst().equals(key)).findFirst().orElseThrow().getSecond();
         clickAt(rect(control, "x") + rect(control, "width") / 2.0,
                 rect(control, "y") + rect(control, "height") / 2.0);
@@ -1523,7 +1538,7 @@ public final class PrecisionQueryPlaySmoke {
         return states.get(PrecisionSmokeSupport.playerId(client) + "|" + CATEGORY);
     }
     private static ProgramBook saved(Minecraft client) throws Exception {
-        var state = state(client); return state == null ? null : (ProgramBook) field(state, state.getClass(), "saved");
+        return saved(client, CATEGORY);
     }
     private static ProgramBook saved(Minecraft client, Identifier category) throws Exception {
         var states = (Map<?, ?>) field(null, AbilityProgramEditorClient.class, "STATES");

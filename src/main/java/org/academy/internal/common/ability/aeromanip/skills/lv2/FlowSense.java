@@ -33,6 +33,7 @@ import org.academy.internal.common.ability.aeromanip.FlowSenseRuntime;
 import org.academy.internal.common.ability.aeromanip.network.FlowSensePacket;
 import org.academy.internal.common.ability.aeromanip.skills.lv1.AirflowJet;
 import org.academy.internal.common.network.PacketTypes;
+import org.academy.internal.common.sounds.SkillSounds;
 import org.jspecify.annotations.NonNull;
 import org.misaka.MisakaNetworkClient;
 import org.misaka.MisakaNetworkServer;
@@ -153,6 +154,7 @@ public final class FlowSense extends Skill {
             var skill = Skills.FLOW_SENSE.get();
             var wasEnabled = skill.isEnabled(player);
             skill.toggle(player);
+            if (wasEnabled != skill.isEnabled(player)) (wasEnabled ? SkillSounds.FLOW_SENSE_OFF : SkillSounds.FLOW_SENSE_OPEN).play(player);
             if (!wasEnabled && skill.isEnabled(player)) {
                 AbilityCastPresentation.triggerPose(player, SkillCastPoseId.AERO_DOME_HOLD, 10);
             }

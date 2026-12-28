@@ -1,6 +1,9 @@
 package org.academy.desktop.grapheditor.preview
 
 import com.mojang.blaze3d.pipeline.RenderTarget
+import com.mojang.blaze3d.textures.GpuTextureView
+import net.minecraft.resources.Identifier
+import org.academy.api.client.render.graph.model.GraphNode
 import org.academy.api.client.render.vfxgraph.nodes.VfxBlockRegistry
 import org.academy.api.client.render.vfxgraph.nodes.VfxNodeRegistry
 import org.academy.api.client.render.vfxgraph.operator.VfxOperatorRegistry
@@ -18,6 +21,7 @@ import org.academy.desktop.grapheditor.container.VfxContainerModel
 import org.academy.desktop.grapheditor.container.VfxContainerModelRef
 import org.academy.desktop.grapheditor.preview.VfxPreview.Companion.LOOP_RESTART_INTERVAL_NS
 import org.academy.desktop.grapheditor.viewport.EditorGlow
+import java.util.function.Function
 
 /**
  * VFX 实时预览：支持两种模型——扁平（[GraphEditorModel] → [VfxSimulator]，过渡期兼容）与
@@ -30,7 +34,7 @@ class VfxPreview(
     private val containerRef: VfxContainerModelRef,
     private val blockRegistry: VfxBlockRegistry,
     private val operatorRegistry: VfxOperatorRegistry,
-    private val textureLoader: ((net.minecraft.resources.Identifier) -> com.mojang.blaze3d.textures.GpuTextureView)? = null,
+    private val textureLoader: ((Identifier) -> GpuTextureView)? = null,
 ) {
     private val model: GraphEditorModel get() = modelRef.model
     private val containerModel: VfxContainerModel get() = containerRef.model
@@ -104,7 +108,7 @@ class VfxPreview(
             for (block in ctx.blocks.values) {
                 if (block.typeId.startsWith("vfx.block.output_")) {
                     out += RenderSpec.fromOutputNode(
-                        org.academy.api.client.render.graph.model.GraphNode(
+                        GraphNode(
                             block.id, block.typeId, block.properties.toMap(), containerModel.portsFor(block.id), 0f, 0f
                         )
                     )
@@ -165,7 +169,7 @@ class VfxPreview(
         val depth = target.getDepthTextureView()
 
         if (renderer == null) {
-            renderer = VfxGraphRenderer(textureLoader?.let { loader -> java.util.function.Function { loader(it) } })
+            renderer = VfxGraphRenderer(textureLoader?.let { loader -> Function { loader(it) } })
             glow = EditorGlow(renderer!!)
         }
 

@@ -10,6 +10,8 @@ import org.joml.Vector3f;
 import org.joml.Vector3fc;
 import org.joml.Vector4f;
 
+import java.util.Objects;
+
 /**
  * Entity-neutral visual boundary sampler. Three collision rays cover each surface group.
  * Boundaries remain in world space, so cached planes still follow a moving local anchor correctly.
@@ -50,8 +52,8 @@ public final class BlockSurfaceOcclusionSampler implements SurfaceOcclusionSampl
 
     public BlockSurfaceOcclusionSampler(Entity actor, int groupCount, OcclusionQueryBudget budget) {
         if (groupCount < 1 || groupCount > 32) throw new IllegalArgumentException("Invalid surface groups");
-        this.actor = java.util.Objects.requireNonNull(actor);
-        this.budget = java.util.Objects.requireNonNull(budget);
+        this.actor = Objects.requireNonNull(actor);
+        this.budget = Objects.requireNonNull(budget);
         groups = new Group[groupCount];
         for (int i = 0; i < groupCount; i++) groups[i] = new Group();
     }

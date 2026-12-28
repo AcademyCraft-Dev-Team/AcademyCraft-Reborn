@@ -2,6 +2,7 @@ package org.academy.internal.common.music.provider;
 
 import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
+import org.academy.internal.common.music.SharedTrackEntry;
 
 import java.io.IOException;
 import java.util.ArrayList;
@@ -84,7 +85,7 @@ public final class QqProvider implements MusicProviderApi {
 
     static List<ProviderSearchResult> parseSearchResponse(JsonObject root) throws IOException {
         var data = requireReqData(root, "req");
-        var dataCode = getInt(data, "code", 0);
+        var dataCode = getInt(data, "code");
         if (dataCode == CODE_NO_PERMISSION) {
             throw new IOException("QQ 音乐搜索无权限，请重新登录后重试（code=" + CODE_NO_PERMISSION + "）");
         }
@@ -92,7 +93,7 @@ public final class QqProvider implements MusicProviderApi {
             throw new IOException("QQ 音乐搜索返回错误（code=" + dataCode + "）");
         }
         if (data != null && data.has("meta") && data.get("meta").isJsonObject()) {
-            var filterCode = getInt(data.getAsJsonObject("meta"), "is_filter", 0);
+            var filterCode = getInt(data.getAsJsonObject("meta"), "is_filter");
             if (filterCode < 0) {
                 throw new IOException("QQ 音乐搜索请求被过滤（is_filter=" + filterCode + "），请稍后重试或登录后再试");
             }
@@ -112,7 +113,7 @@ public final class QqProvider implements MusicProviderApi {
                     getString(song, "mid"),
                     getString(song, "name"),
                     joinSingers(song),
-                    getInt(song, "interval", 0),
+                    getInt(song, "interval"),
                     isVipSong(song),
                     albumMid.isBlank() ? "" : "https://y.qq.com/music/photo_new/T002R300x300M000" + albumMid + ".jpg"
             ));
@@ -139,7 +140,7 @@ public final class QqProvider implements MusicProviderApi {
             throw new IOException(diagnoseNoSource(
                     trackInfo.vip(),
                     credential,
-                    data == null ? 0 : getInt(data, "code", 0)
+                    data == null ? 0 : getInt(data, "code")
             ));
         }
         return new TrackCandidate(streamUrls, "");
@@ -204,7 +205,7 @@ public final class QqProvider implements MusicProviderApi {
      * 拉取 QQ 歌单详情（服务器预设歌单导入用），需要带凭证请求喵。
      */
     @Override
-    public List<org.academy.internal.common.music.SharedTrackEntry> importPlaylist(
+    public List<SharedTrackEntry> importPlaylist(
             String dissid,
             ProviderCredential credential
     ) throws IOException {
@@ -237,10 +238,10 @@ public final class QqProvider implements MusicProviderApi {
         if (data == null || !data.has("dirinfo") || !data.has("songlist")) {
             throw new IOException("QQ 音乐歌单 " + dissid + " 未找到或无法访问");
         }
-        List<org.academy.internal.common.music.SharedTrackEntry> entries = new ArrayList<>();
+        List<SharedTrackEntry> entries = new ArrayList<>();
         for (var element : data.getAsJsonArray("songlist")) {
             var song = element.getAsJsonObject();
-            entries.add(new org.academy.internal.common.music.SharedTrackEntry(
+            entries.add(new SharedTrackEntry(
                     NAME,
                     getString(song, "mid"),
                     getString(song, "name"),
@@ -299,7 +300,7 @@ public final class QqProvider implements MusicProviderApi {
         if (data == null) {
             return new JsonObject();
         }
-        var dataCode = getInt(data, "code", 0);
+        var dataCode = getInt(data, "code");
         if (dataCode != 0 && dataCode != CODE_NO_PERMISSION) {
             throw new IOException("QQ 音乐接口返回错误（code=" + dataCode + "）");
         }
@@ -310,7 +311,7 @@ public final class QqProvider implements MusicProviderApi {
         if (root == null) {
             throw new IOException("QQ 音乐接口响应为空");
         }
-        var rootCode = getInt(root, "code", 0);
+        var rootCode = getInt(root, "code");
         if (rootCode != 0) {
             throw new IOException("QQ 音乐接口返回错误（code=" + rootCode + "）");
         }
@@ -318,7 +319,7 @@ public final class QqProvider implements MusicProviderApi {
             throw new IOException("QQ 音乐接口响应缺少 " + moduleKey + " 字段");
         }
         var module = root.getAsJsonObject(moduleKey);
-        var moduleCode = getInt(module, "code", 0);
+        var moduleCode = getInt(module, "code");
         if (moduleCode != 0) {
             if (moduleCode == 2001) {
                 throw new IOException("QQ 音乐请求被拒绝（code=2001），请稍后重试或登录后再试");
@@ -439,12 +440,12 @@ public final class QqProvider implements MusicProviderApi {
         }
     }
 
-    private static int getInt(JsonObject object, String key, int fallback) {
-        if (object == null || !object.has(key) || object.get(key).isJsonNull()) return fallback;
+    private static int getInt(JsonObject object, String key) {
+        if (object == null || !object.has(key) || object.get(key).isJsonNull()) return 0;
         try {
             return object.get(key).getAsInt();
         } catch (RuntimeException ignored) {
-            return fallback;
+            return 0;
         }
     }
 

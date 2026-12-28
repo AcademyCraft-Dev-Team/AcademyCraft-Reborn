@@ -30,6 +30,7 @@ import java.util.HashSet;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import java.util.function.Consumer;
 
 /** Client-side wall-clock compensation for server-authorized immunity. */
 public final class TemporalClientRuntime {
@@ -126,14 +127,14 @@ public final class TemporalClientRuntime {
                         & (1 << TemporalPauseSource.EXTERNAL_COMPATIBILITY.ordinal())) != 0;
     }
 
-    public static CallbackInfo protectTickCallback(
-            CallbackInfo callback, Entity entity) {
+    public static @Nullable CallbackInfo protectTickCallback(
+            @Nullable CallbackInfo callback, Entity entity) {
         return TemporalBoundaryProtection.protectCallback(
                 callback, isExternallyImmune(entity));
     }
 
-    public static CallbackInfo protectInputCallback(
-            CallbackInfo callback) {
+    public static @Nullable CallbackInfo protectInputCallback(
+            @Nullable CallbackInfo callback) {
         var minecraft = Minecraft.getInstance();
         return TemporalBoundaryProtection.protectCallback(
                 callback, minecraft != null && minecraft.gui.screen() == null && isExternallyImmune(minecraft.player),
@@ -218,7 +219,7 @@ public final class TemporalClientRuntime {
             this.dispatch = dispatch;
         }
 
-        private InputBoundaryScope route(java.util.function.Consumer<CallbackInfo> routeInput) {
+        private InputBoundaryScope route(Consumer<CallbackInfo> routeInput) {
             var callback = new CallbackInfo("academyInput", true);
             try {
                 routeInput.accept(callback);
@@ -265,10 +266,10 @@ public final class TemporalClientRuntime {
     }
 
     public static boolean worldInputFrozen(Minecraft minecraft) {
-        return minecraft.player != null && minecraft.level != null && isPlayerSimulationPaused(minecraft.player);
+        return minecraft.level != null && isPlayerSimulationPaused(minecraft.player);
     }
 
-    public static boolean isPlayerSimulationPaused(Player player) {
+    public static boolean isPlayerSimulationPaused(@Nullable Player player) {
         return player != null && effectiveScale(player) == 0.0D;
     }
 
@@ -460,7 +461,7 @@ public final class TemporalClientRuntime {
                 player.getUUID(),
                 ignored -> TickState.start(player.tickCount, now)
         );
-        if (!state.isStalled(now) || !state.canCompensate(now)) return;
+        if (state.isWithinGracePeriod(now) || state.isCompensationCoolingDown(now)) return;
 
         state.lastCompensationNanos = now;
         compensatingLocal = true;
@@ -490,7 +491,7 @@ public final class TemporalClientRuntime {
                     player.getUUID(),
                     ignored -> TickState.start(player.tickCount, now)
             );
-            if (!state.isStalled(now) || !state.canCompensate(now)) continue;
+            if (state.isWithinGracePeriod(now) || state.isCompensationCoolingDown(now)) continue;
 
             state.lastCompensationNanos = now;
             if (!connectionTicked) {
@@ -552,13 +553,13 @@ public final class TemporalClientRuntime {
             lastProgressNanos = now;
         }
 
-        private boolean isStalled(long now) {
-            return now - lastProgressNanos >= FREEZE_GRACE_NANOS;
+        private boolean isWithinGracePeriod(long now) {
+            return now - lastProgressNanos < FREEZE_GRACE_NANOS;
         }
 
-        private boolean canCompensate(long now) {
-            return lastCompensationNanos == Long.MIN_VALUE
-                    || now - lastCompensationNanos >= TICK_NANOS;
+        private boolean isCompensationCoolingDown(long now) {
+            return lastCompensationNanos != Long.MIN_VALUE
+                    && now - lastCompensationNanos < TICK_NANOS;
         }
     }
 

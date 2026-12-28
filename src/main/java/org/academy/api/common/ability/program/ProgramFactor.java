@@ -3,12 +3,13 @@ package org.academy.api.common.ability.program;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.UUID;
 
 /** Immutable values used by precision operation graphs. Projection handles are invocation-local. */
 public sealed interface ProgramFactor {
     /** Only the issuing server frame can resolve the opaque token. It is not a persistent bookmark. */
-    record Projection(UUID token, ProgramWorldPosition address, java.util.Optional<UUID> entity) implements ProgramFactor {
+    record Projection(UUID token, ProgramWorldPosition address, Optional<UUID> entity) implements ProgramFactor {
         public Projection {
             Objects.requireNonNull(token, "token");
             Objects.requireNonNull(address, "address");
@@ -76,11 +77,11 @@ public sealed interface ProgramFactor {
             boolean large = values.size() > MAX_MEMBERS;
             // Check before hashing: large block results cannot themselves be nested.
             for (var member : values) {
-                if (member instanceof Collection nested && nested.values.size() > MAX_MEMBERS) {
+                if (member instanceof Collection(var nestedValues) && nestedValues.size() > MAX_MEMBERS) {
                     throw new IllegalArgumentException("Too many nested factor members");
                 }
                 if (large && (!(member instanceof Vector(var point))
-                        || !center(point.x()) || !center(point.y()) || !center(point.z()))) {
+                        || offCenter(point.x()) || offCenter(point.y()) || offCenter(point.z()))) {
                     throw new IllegalArgumentException("Too many factor members");
                 }
             }
@@ -91,8 +92,8 @@ public sealed interface ProgramFactor {
             }
         }
 
-        private static boolean center(double coordinate) {
-            return coordinate - Math.floor(coordinate) == 0.5;
+        private static boolean offCenter(double coordinate) {
+            return coordinate - Math.floor(coordinate) != 0.5;
         }
 
         public ProgramFactor at(Numeric index) {
@@ -123,8 +124,8 @@ public sealed interface ProgramFactor {
                 throw new IllegalArgumentException("Factor collection exceeds its nesting or value limit");
             }
             remaining--;
-            if (value instanceof Collection collection) {
-                for (var member : collection.values) remaining = count(member, depth + 1, remaining);
+            if (value instanceof Collection(var members)) {
+                for (var member : members) remaining = count(member, depth + 1, remaining);
             }
             return remaining;
         }

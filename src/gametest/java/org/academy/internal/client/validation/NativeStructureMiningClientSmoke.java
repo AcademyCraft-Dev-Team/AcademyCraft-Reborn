@@ -18,7 +18,7 @@ import net.minecraft.resources.Identifier;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.world.InteractionHand;
+import net.minecraft.util.ProblemReporter;
 import net.minecraft.world.entity.ExperienceOrb;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.item.Item;
@@ -32,6 +32,7 @@ import net.minecraft.world.level.portal.TeleportTransition;
 import net.minecraft.world.level.saveddata.SavedData;
 import net.minecraft.world.level.saveddata.SavedDataType;
 import net.minecraft.world.level.storage.LevelResource;
+import net.minecraft.world.level.storage.TagValueOutput;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
@@ -46,6 +47,7 @@ import org.academy.internal.client.structure.NativeStructureMiningClient;
 import org.academy.internal.client.structure.NativeStructureRaycast;
 import org.academy.internal.common.network.NativeStructureMinePacket;
 import org.academy.internal.common.structure.NativeStructureRuntime;
+import org.academy.internal.common.structure.space.NativeStructureInteraction;
 import org.academy.internal.common.structure.space.NativeStructureMining;
 import org.academy.internal.common.structure.space.NativeStructureMiningSessions;
 import org.academy.internal.common.world.entity.structure.NativeStructureProjectionEntity;
@@ -101,7 +103,7 @@ public final class NativeStructureMiningClientSmoke {
     private NativeStructureMiningClientSmoke() {}
 
     @SubscribeEvent
-    public static void clientTick(ClientTickEvent.Post event) {
+    public static void clientTick(ClientTickEvent.Post ignored) {
         if (!ENABLED || finished) return;
         var mc = Minecraft.getInstance();
         if (mc.level == null || mc.player == null) return;
@@ -220,7 +222,7 @@ public final class NativeStructureMiningClientSmoke {
             int age = serverTicks - phaseTick;
             if (age == 100 || age == 400) AcademyCraft.LOGGER.info("NATIVE_STRUCTURE_MINING_WAIT phase={} age={} session={} canMine={} selected={}",
                     phase, age, NativeStructureMiningSessions.snapshot(player()),
-                    org.academy.internal.common.structure.space.NativeStructureInteraction.canUseMenu(player()), player().getInventory().getSelectedSlot());
+                    NativeStructureInteraction.canUseMenu(player()), player().getInventory().getSelectedSlot());
             require(serverTicks < 4000 && age < 700, "Mining server timeout at " + phase);
             player().setDeltaMovement(Vec3.ZERO);
             if (phase == Phase.PREPARE) {
@@ -484,8 +486,8 @@ public final class NativeStructureMiningClientSmoke {
     private static int totalExperience() {
         int total = player().totalExperience;
         for (var entity : player().level().getAllEntities()) if (entity instanceof ExperienceOrb orb && !orb.isRemoved()) {
-            var output = net.minecraft.world.level.storage.TagValueOutput.createWithContext(
-                    net.minecraft.util.ProblemReporter.DISCARDING, player().level().registryAccess());
+            var output = TagValueOutput.createWithContext(
+                    ProblemReporter.DISCARDING, player().level().registryAccess());
             orb.saveWithoutId(output);
             total += orb.getValue() * output.buildResult().getIntOr("Count", 1);
         }

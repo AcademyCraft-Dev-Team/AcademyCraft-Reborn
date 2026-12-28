@@ -94,7 +94,7 @@ public final class ChunkMapViewClient {
      */
     private static ChunkLeapRegion clamp(ResourceKey<Level> dimension, ChunkLeapRegion visible) {
         var radiusSide = ChunkLeapClientConfig.viewRadiusChunks() * 2;
-        var maxSide = Math.max(1, Math.min(MAX_REQUEST_SIDE, radiusSide));
+        var maxSide = Math.clamp(radiusSide, 1, MAX_REQUEST_SIDE);
         var width = Math.min(visible.width(), maxSide);
         var height = Math.min(visible.height(), maxSide);
         if ((long) width * height > MAX_REQUEST_CHUNKS) {

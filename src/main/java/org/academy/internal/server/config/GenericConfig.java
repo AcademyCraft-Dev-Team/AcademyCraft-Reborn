@@ -1,10 +1,16 @@
 package org.academy.internal.server.config;
 
+import com.google.gson.Gson;
 import com.google.gson.JsonObject;
+import com.google.gson.JsonParser;
+import com.google.gson.TypeAdapter;
 import com.google.gson.annotations.SerializedName;
+import com.google.gson.stream.JsonReader;
+import com.google.gson.stream.JsonWriter;
 import org.academy.api.common.gson.TypeHandler;
 import org.jspecify.annotations.Nullable;
 
+import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -82,21 +88,21 @@ public class GenericConfig {
     void migrateLegacyKeys(JsonObject root) {
         var booleanMap = objectAt(root, "booleanMap");
         if (booleanMap != null) {
-            if (booleanMap.has("destroyBlocks") && !generalHas(root, "blockDestruction")) {
+            if (booleanMap.has("destroyBlocks") && missingGeneralKey(root, "blockDestruction")) {
                 general.blockDestruction = booleanMap.get("destroyBlocks").getAsBoolean();
             }
-            if (booleanMap.has("attackPlayer") && !generalHas(root, "pvp")) {
+            if (booleanMap.has("attackPlayer") && missingGeneralKey(root, "pvp")) {
                 general.pvp = booleanMap.get("attackPlayer").getAsBoolean();
             }
-            if (booleanMap.has("devMode") && !generalHas(root, "devMode")) {
+            if (booleanMap.has("devMode") && missingGeneralKey(root, "devMode")) {
                 general.devMode = booleanMap.get("devMode").getAsBoolean();
             }
-            if (booleanMap.has("genPhaseLiquid") && !worldgenHas(root, "generateImagPhaseLakes")) {
+            if (booleanMap.has("genPhaseLiquid") && !worldgenHas(root)) {
                 worldgen.generateImagPhaseLakes = booleanMap.get("genPhaseLiquid").getAsBoolean();
             }
         }
         var stringListMap = objectAt(root, "stringListMap");
-        if (stringListMap != null && !friendlyFireHas(root, "ctaWhitelist")
+        if (stringListMap != null && !friendlyFireHas(root)
                 && stringListMap.has("ctaFriendlyFireWhitelist")
                 && stringListMap.get("ctaFriendlyFireWhitelist").isJsonArray()) {
             friendlyFire.ctaWhitelist.clear();
@@ -106,16 +112,16 @@ public class GenericConfig {
         }
     }
 
-    private static boolean generalHas(JsonObject root, String key) {
-        return sectionHas(root, "general", key);
+    private static boolean missingGeneralKey(JsonObject root, String key) {
+        return !sectionHas(root, "general", key);
     }
 
-    private static boolean worldgenHas(JsonObject root, String key) {
-        return sectionHas(root, "worldgen", key);
+    private static boolean worldgenHas(JsonObject root) {
+        return sectionHas(root, "worldgen", "generateImagPhaseLakes");
     }
 
-    private static boolean friendlyFireHas(JsonObject root, String key) {
-        return sectionHas(root, "friendlyFire", key);
+    private static boolean friendlyFireHas(JsonObject root) {
+        return sectionHas(root, "friendlyFire", "ctaWhitelist");
     }
 
     private static boolean sectionHas(JsonObject root, String section, String key) {
@@ -201,19 +207,19 @@ public class GenericConfig {
         }
 
         @Override
-        public com.google.gson.TypeAdapter<GenericConfig> getAdapter(com.google.gson.Gson gson) {
+        public TypeAdapter<GenericConfig> getAdapter(Gson gson) {
             var delegate = gson.getAdapter(GenericConfig.class);
-            return new com.google.gson.TypeAdapter<>() {
+            return new TypeAdapter<>() {
                 @Override
-                public void write(com.google.gson.stream.JsonWriter out, GenericConfig value)
-                        throws java.io.IOException {
+                public void write(JsonWriter out, GenericConfig value)
+                        throws IOException {
                     delegate.write(out, value);
                 }
 
                 @Override
-                public GenericConfig read(com.google.gson.stream.JsonReader in)
-                        throws java.io.IOException {
-                    var element = com.google.gson.JsonParser.parseReader(in);
+                public GenericConfig read(JsonReader in)
+                        throws IOException {
+                    var element = JsonParser.parseReader(in);
                     var config = delegate.fromJsonTree(element);
                     if (config != null && element.isJsonObject()) {
                         config.migrateLegacyKeys(element.getAsJsonObject());

@@ -2,6 +2,7 @@ package org.academy.api.server.entity;
 
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.entity.LivingEntity;
+import org.academy.internal.common.ability.accelerator.reflection.VectorHealthLedger;
 import org.academy.internal.server.entity.VitalSuppressionRuntime;
 
 import java.util.function.DoublePredicate;
@@ -22,7 +23,7 @@ public final class VitalSuppressionService {
 
     /** Last accepted health while full vector protection is armed. NaN selects the ordinary reader. */
     public static float protectedHealth(LivingEntity subject) {
-        return org.academy.internal.common.ability.accelerator.reflection.VectorHealthLedger.protectedHealth(subject);
+        return VectorHealthLedger.protectedHealth(subject);
     }
 
     /** Applies an authorized damage intent as a source-owned ceiling and defers lethal completion. */

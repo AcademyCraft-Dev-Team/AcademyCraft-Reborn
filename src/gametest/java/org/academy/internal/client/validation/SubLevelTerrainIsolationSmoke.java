@@ -28,6 +28,7 @@ import org.academy.internal.common.sublevel.SubLevelRuntime;
 import org.academy.internal.common.sublevel.SubLevelServer;
 import org.academy.internal.common.sublevel.SubLevelStructureRefs;
 
+import java.util.ArrayList;
 import java.util.Comparator;
 
 /**
@@ -139,7 +140,7 @@ public final class SubLevelTerrainIsolationSmoke {
         if (entry == null || entry.localBoxes().isEmpty()) return false;
         var bounds = body.worldBounds().expandTowards(0, 1, 0);
         if (bounds.getXsize() * bounds.getYsize() * bounds.getZsize() > 32_768) return false;
-        var boxes = new java.util.ArrayList<BlockStructureOrientedBox>();
+        var boxes = new ArrayList<BlockStructureOrientedBox>();
         for (double lift : new double[]{0, 0.5, 1}) {
             var pose = new StructurePose(body.pose().worldOrigin().add(0, lift, 0), body.pose().rotation());
             for (var box : entry.localBoxes()) {
@@ -259,7 +260,7 @@ public final class SubLevelTerrainIsolationSmoke {
     }
 
     @SubscribeEvent
-    public static void clientTick(ClientTickEvent.Post event) {
+    public static void clientTick(ClientTickEvent.Post ignored) {
         if (!ENABLED || closing) return;
         var minecraft = Minecraft.getInstance();
         if (finished) {

@@ -48,7 +48,7 @@ public abstract class MixinHud {
     }
 
     @Inject(method = "extractCrosshair", at = @At("HEAD"), cancellable = true)
-    private void extractCrosshair(GuiGraphicsExtractor graphics, DeltaTracker deltaTracker, CallbackInfo ci) {
+    private void extractCrosshair(GuiGraphicsExtractor ignoredGraphics, DeltaTracker ignoredDeltaTracker, CallbackInfo ci) {
         if (TerminalHud.Companion.isActive()
                 || MentalIntrusionClientState.isActive() && !PlayerControlClientState.isController()
                 || PlayerControlClientState.isSubject()) ci.cancel();
@@ -56,8 +56,8 @@ public abstract class MixinHud {
 
     @Inject(method = "extractHotbar", at = @At("HEAD"), cancellable = true)
     private void academy$replaceControlledHotbar(
-            GuiGraphicsExtractor graphics,
-            DeltaTracker deltaTracker,
+            GuiGraphicsExtractor ignoredGraphics,
+            DeltaTracker ignoredDeltaTracker,
             CallbackInfo ci
     ) {
         if (PlayerControlClientState.isController()
@@ -71,8 +71,8 @@ public abstract class MixinHud {
             "maybeExtractSelectedItemName"
     }, at = @At("HEAD"), cancellable = true)
     private void academy$replaceControlledStatus(
-            GuiGraphicsExtractor graphics,
-            DeltaTracker deltaTracker,
+            GuiGraphicsExtractor ignoredGraphics,
+            DeltaTracker ignoredDeltaTracker,
             CallbackInfo ci
     ) {
         if (PlayerControlClientState.isController()
@@ -81,7 +81,7 @@ public abstract class MixinHud {
 
     @Inject(method = "extractPlayerHealth", at = @At("HEAD"), cancellable = true)
     private void academy$replaceControlledPlayerHealth(
-            GuiGraphicsExtractor graphics,
+            GuiGraphicsExtractor ignoredGraphics,
             CallbackInfo ci
     ) {
         if (PlayerControlClientState.isController()
@@ -92,7 +92,7 @@ public abstract class MixinHud {
     private void academy$extractMentalPerceptionOverlay(
             GuiGraphicsExtractor graphics,
             DeltaTracker deltaTracker,
-            CallbackInfo ci
+            CallbackInfo ignoredCi
     ) {
         if (PlayerControlClientState.isController()) {
             ControlledPlayerHudRenderer.extract(graphics, deltaTracker);

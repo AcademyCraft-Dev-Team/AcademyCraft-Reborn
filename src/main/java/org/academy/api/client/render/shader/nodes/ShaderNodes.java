@@ -141,7 +141,7 @@ public final class ShaderNodes {
                 type("input.constant", "input", "Constant",
                         List.of(out("out", "Out", ValueType.FLOAT)),
                         List.of(prop("value", "Value", ValueType.FLOAT, Value.of(0f)))),
-                (n, _, _) -> Map.of("out", GlslLiterals.of(Value.of(parseFloat(n, "value")))));
+                (n, _, _) -> Map.of("out", GlslLiterals.of(Value.of(parseFloat(n)))));
 
         register(metadata, codegen,
                 type("input.color", "input", "Color",
@@ -645,8 +645,8 @@ public final class ShaderNodes {
         };
     }
 
-    private static float parseFloat(GraphNode node, String prop) {
-        return Float.parseFloat(node.properties().getOrDefault(prop, "0.0"));
+    private static float parseFloat(GraphNode node) {
+        return Float.parseFloat(node.properties().getOrDefault("value", "0.0"));
     }
 
     private static Expr colorLiteral(String csv) {

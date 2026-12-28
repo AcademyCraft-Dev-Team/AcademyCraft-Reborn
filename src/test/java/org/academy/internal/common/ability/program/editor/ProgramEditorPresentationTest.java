@@ -15,6 +15,7 @@ import org.academy.internal.common.ability.program.registry.PrecisionProgramNode
 import org.academy.internal.common.ability.program.registry.PrecisionProgramNodeIds;
 import org.junit.jupiter.api.Test;
 
+import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 import java.util.UUID;
@@ -26,7 +27,7 @@ class ProgramEditorPresentationTest {
     void onlyTheThreeExactBuiltInRestorationIdsAreMarkedUnreleased() {
         var experimental = Set.of(AcceleratorProgramNodeIds.STRUCTURE_STATICIZE,
                 ElectromasterProgramNodeIds.STRUCTURE_STATICIZE, AeromanipProgramNodeIds.STRUCTURE_STATICIZE);
-        var observed = new java.util.HashSet<Identifier>();
+        var observed = new HashSet<Identifier>();
         for (var definition : AbilityProgramDefinitions.all()) {
             for (var entry : definition.editorCatalog().entries()) {
                 if (entry.presentationStatus() == ProgramEditorNodeCatalog.PresentationStatus.UNRELEASED) {
@@ -43,7 +44,7 @@ class ProgramEditorPresentationTest {
         assertNotNull(original);
         for (var extensionId : List.of("thirdparty:program/accelerator/action/structure/staticize",
                 "academy:program/thirdparty/action/structure/staticize")) {
-            var extension = copyWithId(original, Identifier.parse(extensionId), true);
+            var extension = visibleCopyWithId(original, Identifier.parse(extensionId));
             assertEquals(ProgramEditorNodeCatalog.PresentationStatus.AVAILABLE, extension.presentationStatus());
         }
     }
@@ -91,7 +92,7 @@ class ProgramEditorPresentationTest {
         assertNotNull(entry);
         assertNotNull(entry.presentationStatus().titleTranslationKey());
         assertNotNull(entry.presentationStatus().descriptionTranslationKey());
-        var visible = copyWithId(entry, Identifier.parse("test:program/custom_value"), true);
+        var visible = visibleCopyWithId(entry, Identifier.parse("test:program/custom_value"));
         assertEquals(ProgramEditorNodeCatalog.PresentationStatus.AVAILABLE, visible.presentationStatus());
         assertNull(visible.presentationStatus().titleTranslationKey());
         assertNull(visible.presentationStatus().descriptionTranslationKey());
@@ -100,10 +101,11 @@ class ProgramEditorPresentationTest {
         assertEquals(entry.defaultSchema(), visible.defaultSchema());
     }
 
-    private static ProgramEditorNodeCatalog.Entry copyWithId(ProgramEditorNodeCatalog.Entry entry,
-                                                            Identifier id, boolean visible) {
+    private static ProgramEditorNodeCatalog.Entry visibleCopyWithId(
+            ProgramEditorNodeCatalog.Entry entry, Identifier id
+    ) {
         return new ProgramEditorNodeCatalog.Entry(id, entry.type(), entry.defaultConfiguration(), entry.defaultSchema(),
-                entry.group(), entry.displayName(), entry.translationKey(), entry.portTranslationPrefix(), visible, entry.metadata());
+                entry.group(), entry.displayName(), entry.translationKey(), entry.portTranslationPrefix(), true, entry.metadata());
     }
 
     private static ProgramGraph.Endpoint endpoint(int nodeId, String port) {

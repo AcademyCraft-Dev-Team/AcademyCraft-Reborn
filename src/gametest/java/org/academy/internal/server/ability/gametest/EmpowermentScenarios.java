@@ -1,5 +1,6 @@
 package org.academy.internal.server.ability.gametest;
 
+import com.google.gson.JsonObject;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerPlayer;
@@ -79,7 +80,7 @@ final class EmpowermentScenarios {
         var category = AbilityProgramDefinitions.mentalout().category();
         ProgramSharedVariables.write(owner, category, "empower_target",
                 new ProgramValue<>(ProgramValueTypes.FACTOR, new ProgramFactor.Entity(target.getUUID())));
-        var config = new com.google.gson.JsonObject();
+        var config = new JsonObject();
         config.addProperty("name", "empower_target");
         nodes.add(node(0, PrecisionProgramNodeIds.ON_CAST));
         nodes.add(new ProgramGraph.Node(1, AcademyCraft.academy("program/core/query/factor_shared_variable"), 1, config));

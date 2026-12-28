@@ -79,9 +79,9 @@ final class SubLevelDenseTerrainStressTest {
             int x = index % 9, z = index / 9;
             // One two-part cell retains unit mass while reproducing cells+1 collision boxes.
             if (index == 0 && count >= 79) {
-                result.add(box(x + 0.5, 0.25, z + 0.5, 0.5, 0.25, 0.5));
-                result.add(box(x + 0.5, 0.75, z + 0.5, 0.5, 0.25, 0.5));
-            } else result.add(box(x + 0.5, 0.5, z + 0.5, 0.5, 0.5, 0.5));
+                result.add(blockColumn(x + 0.5, 0.25, z + 0.5, 0.25));
+                result.add(blockColumn(x + 0.5, 0.75, z + 0.5, 0.25));
+            } else result.add(blockColumn(x + 0.5, 0.5, z + 0.5, 0.5));
         }
         return result;
     }
@@ -94,7 +94,7 @@ final class SubLevelDenseTerrainStressTest {
             var boxes = new ArrayList<PhysicsBox>();
             for (int x = 0; x < 16; x++) for (int z = 0; z < 16; z++) {
                 if (x == 15 && z == 15 && revision % 2 == 1) continue;
-                boxes.add(box(x + 0.5, -0.5, z + 0.5, 0.5, 0.5, 0.5));
+                boxes.add(blockColumn(x + 0.5, -0.5, z + 0.5, 0.5));
             }
             result.add(world.createBody(BodyType.FIXED, pose(sectionX * 16, 0, sectionZ * 16),
                     boxes, 0, 0.6, 0, false));
@@ -106,8 +106,8 @@ final class SubLevelDenseTerrainStressTest {
         return new PhysicsPose(new PhysicsVector(x, y, z), PhysicsQuaternion.IDENTITY);
     }
 
-    private static PhysicsBox box(double x, double y, double z, double hx, double hy, double hz) {
-        return new PhysicsBox(new PhysicsVector(x, y, z), PhysicsQuaternion.IDENTITY, new PhysicsVector(hx, hy, hz));
+    private static PhysicsBox blockColumn(double x, double y, double z, double halfHeight) {
+        return new PhysicsBox(new PhysicsVector(x, y, z), PhysicsQuaternion.IDENTITY, new PhysicsVector(0.5, halfHeight, 0.5));
     }
 
     private static void assertFinite(SubLevelPhysicsUniverse.Motion motion) {

@@ -4,6 +4,7 @@ import org.academy.api.client.render.graph.model.*
 import org.academy.api.client.render.graph.registry.NodeRegistry
 import org.academy.api.client.render.graph.registry.NodeType
 import org.academy.api.client.render.graph.registry.PortSpec
+import org.academy.api.client.render.graph.subgraph.SubGraphRegistry
 import org.academy.api.client.render.graph.type.TypeConversions
 import org.academy.api.client.render.graph.type.Value
 import org.academy.api.client.render.graph.type.ValueType
@@ -33,9 +34,9 @@ class GraphEditorModel(private val registry: NodeRegistry) {
     private var nextId = 0
     private var decorationNextId = 0
 
-    private var subGraphRegistry: org.academy.api.client.render.graph.subgraph.SubGraphRegistry? = null
+    private var subGraphRegistry: SubGraphRegistry? = null
 
-    fun setSubGraphRegistry(registry: org.academy.api.client.render.graph.subgraph.SubGraphRegistry?) {
+    fun setSubGraphRegistry(registry: SubGraphRegistry?) {
         subGraphRegistry = registry
     }
 

@@ -27,6 +27,7 @@ import org.academy.api.client.gui.widget.*
 import org.academy.api.client.resources.R
 import org.academy.api.client.resources.R.textures.gui.developer.*
 import org.academy.api.common.ability.*
+import org.academy.api.common.registries.Registries
 import org.academy.api.common.util.L10n
 import org.academy.api.common.wireless.GetCurrentNodePacket
 import org.academy.internal.common.ability.development.AbilityDevelopmentAccess
@@ -644,7 +645,7 @@ class AbilityDeveloperScreen(val developmentSource: DevelopmentSource) : UiScree
     }
 
     private fun localizedAbilityCategoryName(category: Identifier): String {
-        val key = org.academy.api.common.registries.Registries.ABILITY_CATEGORIES.getValue(category)?.descriptionId
+        val key = Registries.ABILITY_CATEGORIES.getValue(category)?.descriptionId
             ?: "ability_category.${category.namespace}.${category.path}"
         return Language.getInstance().getOrDefault(key).takeUnless { it == key }
             ?: category.path

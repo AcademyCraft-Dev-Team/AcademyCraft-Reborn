@@ -39,6 +39,7 @@ import org.academy.api.common.entitycontrol.*;
 import org.academy.api.server.ability.AbilityCastPresentation;
 import org.academy.api.server.ability.AbilitySoundFeedback;
 import org.academy.api.server.ability.AbilitySystemServer;
+import org.academy.internal.common.sounds.SkillSounds;
 import org.academy.internal.common.sounds.SoundEvents;
 import org.academy.internal.client.ability.mentalout.PlayerControlClientState;
 import org.academy.internal.common.ability.proficiency.ProficiencyPolicy;
@@ -295,7 +296,7 @@ public final class PlayerControlSessionManager {
         if (token != null) CLOSED_PATH_REASONS.remove(token.sessionId);
     }
 
-    public static Optional<EndReason> consumePathEndReason(PathSessionToken token) {
+    public static Optional<EndReason> consumePathEndReason(@Nullable PathSessionToken token) {
         return token == null ? Optional.empty()
                 : Optional.ofNullable(CLOSED_PATH_REASONS.remove(token.sessionId));
     }
@@ -365,11 +366,11 @@ public final class PlayerControlSessionManager {
         }
     }
 
-    public static boolean isResistant(ServerPlayer subject) {
+    public static boolean isResistant(@Nullable ServerPlayer subject) {
         return MentalResistanceManager.isResistant(subject);
     }
 
-    public static boolean blocksUntrustedWorldAction(ServerPlayer player) {
+    public static boolean blocksUntrustedWorldAction(@Nullable ServerPlayer player) {
         if (player == null) return false;
         if (ImpressionRidingManager.blocksUntrustedWorldAction(player)) return true;
         var controlled = BY_SUBJECT.get(player.getUUID());
@@ -380,17 +381,17 @@ public final class PlayerControlSessionManager {
         return controllingMob != null && controllingMob.state == State.ACTIVE;
     }
 
-    public static long resistanceUntil(ServerPlayer subject) {
+    public static long resistanceUntil(@Nullable ServerPlayer subject) {
         return MentalResistanceManager.resistanceUntil(subject);
     }
 
-    public static void grantResistance(ServerPlayer subject) {
+    public static void grantResistance(@Nullable ServerPlayer subject) {
         if (subject == null) return;
         MentalControlRuntime.releasePlayerInputLeases(subject.level().getServer(), subject.getUUID());
     }
 
     /** Ends hostile player-input control after the shared resistance threshold is reached. */
-    public static void breakFree(ServerPlayer subject) {
+    public static void breakFree(@Nullable ServerPlayer subject) {
         if (subject == null) return;
         var session = BY_SUBJECT.get(subject.getUUID());
         if (session != null && session.controller != session.subject) {
@@ -696,7 +697,7 @@ public final class PlayerControlSessionManager {
         );
     }
 
-    public static Optional<MobDirectInput> mobDirectInput(Mob subject) {
+    public static Optional<MobDirectInput> mobDirectInput(@Nullable Mob subject) {
         if (subject == null) return Optional.empty();
         var session = MOB_BY_SUBJECT.get(subject.getUUID());
         if (session == null || session.state != State.ACTIVE) return Optional.empty();
@@ -944,6 +945,7 @@ public final class PlayerControlSessionManager {
         if (session.kind == Kind.DIRECT) {
             BY_CONTROLLER.remove(session.controller.getUUID(), session);
             if (wasActive) setTakeoverPose(session.controller, false);
+            if (wasActive) (reason == EndReason.STRUGGLE ? SkillSounds.MENTAL_TAKEOVER_ESCAPE : SkillSounds.MENTAL_TAKEOVER_CLEAR).play(session.controller);
         }
         BY_SUBJECT.remove(session.subject.getUUID(), session);
         if (session.handle != null) session.handle.close();
@@ -961,12 +963,13 @@ public final class PlayerControlSessionManager {
         if (wasActive && session.kind == Kind.DIRECT) MentalIntrusionManager.stopAny(session.controller);
     }
 
-    private static void stop(MobSession session, EndReason reason, boolean notify) {
+    private static void stop(@Nullable MobSession session, EndReason reason, boolean notify) {
         if (session == null || session.state == State.CLOSED) return;
         var wasActive = session.state == State.ACTIVE;
         session.state = State.CLOSED;
         MOB_BY_CONTROLLER.remove(session.controller.getUUID(), session);
         if (wasActive) setTakeoverPose(session.controller, false);
+        if (wasActive) (reason == EndReason.STRUGGLE ? SkillSounds.MENTAL_TAKEOVER_ESCAPE : SkillSounds.MENTAL_TAKEOVER_CLEAR).play(session.controller);
         MOB_BY_SUBJECT.remove(session.subject.getUUID(), session);
         session.handle.close();
         AbilitySystemServer.getSystem(session.controller).releaseMaintenanceOccupation(
@@ -980,6 +983,7 @@ public final class PlayerControlSessionManager {
     }
 
     private static void setTakeoverPose(ServerPlayer controller, boolean active) {
+        if (active) SkillSounds.MENTAL_TAKEOVER_HIJACK.play(controller);
         AbilityCastPresentation.setLoopPose(controller, SkillCastPoseId.MENTAL_TEMPLE_FOCUS,
                 MentalTakeover.class, active);
     }
@@ -1073,7 +1077,7 @@ public final class PlayerControlSessionManager {
         return session != null ? session : BY_SUBJECT.get(player.getUUID());
     }
 
-    private static @Nullable Session pathSession(PathSessionToken token) {
+    private static @Nullable Session pathSession(@Nullable PathSessionToken token) {
         if (token == null) return null;
         var session = BY_SUBJECT.get(token.subjectId);
         return session != null && session.kind == Kind.PATH
@@ -1302,13 +1306,12 @@ public final class PlayerControlSessionManager {
                     packet.getPacketListener(), MentaloutRequestGuard.SkillUse.MENTAL_TAKEOVER,
                     packet.sequence)) return;
             var player = packet.getPacketListener().getPlayer();
+            SkillSounds.MENTAL_TAKEOVER_KEY.play(player);
             switch (PlayerControlSessionManager.toggle(player)) {
                 case STARTED -> feedback(player, "message.academy.mentalout.takeover.started");
                 case STOPPED -> feedback(player, "message.academy.mentalout.takeover.stopped");
                 case NOT_IN_ROSTER -> feedback(player, "message.academy.mentalout.takeover.not_in_roster");
                 case INVALID_TARGET -> feedback(player, "message.academy.mentalout.invalid_target");
-                case PROTECTED -> {
-                }
                 case RESISTANT -> feedback(player, "message.academy.mentalout.control_resistance");
                 case CONTROL_CYCLE -> feedback(player, "message.academy.mentalout.control_cycle");
                 case INSUFFICIENT_CP -> feedback(player, "message.academy.mentalout.insufficient_cp");
@@ -1970,7 +1973,7 @@ public final class PlayerControlSessionManager {
             attackStrength = Float.isFinite(attackStrength)
                     ? Mth.clamp(attackStrength, 0.0f, 1.0f)
                     : 0.0f;
-            useHand = Objects.requireNonNull(useHand, "useHand");
+            Objects.requireNonNull(useHand, "useHand");
             useRemainingTicks = Math.max(0, useRemainingTicks);
         }
 

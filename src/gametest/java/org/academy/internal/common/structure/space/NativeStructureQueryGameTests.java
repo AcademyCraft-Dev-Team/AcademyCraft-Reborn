@@ -1,6 +1,5 @@
 package org.academy.internal.common.structure.space;
 
-import io.netty.buffer.Unpooled;
 import io.netty.handler.codec.DecoderException;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.MapCodec;
@@ -21,10 +20,14 @@ import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.Container;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.level.LevelAccessor;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.ChestBlock;
 import net.minecraft.world.level.block.Rotation;
 import net.minecraft.world.level.block.StairBlock;
+import net.minecraft.world.level.block.state.properties.ChestType;
 import net.minecraft.world.level.block.state.properties.Half;
 import net.minecraft.world.level.block.state.properties.StairsShape;
 import net.minecraft.world.level.saveddata.SavedData;
@@ -164,7 +167,7 @@ public final class NativeStructureQueryGameTests {
                     "A fresh server hit must validate");
             var buffer = Unpooled.buffer();
             try {
-                NativeStructureUsePacket.CODEC.encode(buffer, new NativeStructureUsePacket(hit));
+                NativeStructureUsePacket.CODEC.encode(buffer, new NativeStructureUsePacket(1L, hit, InteractionHand.MAIN_HAND));
                 var transmitted = NativeStructureUsePacket.CODEC.decode(buffer).hit();
                 check(StructureQueries.validate(host, solid.from(), solid.to(), transmitted).succeeded(),
                         "Arbitrary rotation hit must survive the actual use-packet codec");
@@ -183,19 +186,19 @@ public final class NativeStructureQueryGameTests {
                     "Changing pose must invalidate the prior hit");
             a.setPose(pose);
             var beforeRawWrite = hit(solid);
-            var beforeRevision = NativeStructureChanges.revision(storage(a));
+            var beforeRevision = storageRevision(a);
             check(storage(a).setBlock(CELL, Blocks.BRICKS.defaultBlockState(), QUIET_FLAGS),
                     "A direct Level write must alter the fixture");
-            check(NativeStructureChanges.revision(storage(a)) > beforeRevision,
+            check(storageRevision(a) > beforeRevision,
                     "Raw Level write must advance revision synchronously before any tick drain");
             check(!StructureQueries.validate(host, solid.from(), solid.to(), beforeRawWrite).succeeded(),
                     "A state change must invalidate the old hit within the same call stack");
             var afterRawWrite = hit(solid);
             check(afterRawWrite.geometryRevision() != beforeRawWrite.geometryRevision(),
                     "Fresh query must expose the native geometry change");
-            var stableRevision = NativeStructureChanges.revision(storage(a));
+            var stableRevision = storageRevision(a);
             storage(a).setBlock(CELL, Blocks.BRICKS.defaultBlockState(), QUIET_FLAGS);
-            check(NativeStructureChanges.revision(storage(a)) == stableRevision,
+            check(storageRevision(a) == stableRevision,
                     "Writing the identical state must not manufacture a geometry change");
             verifyOcclusionAndReload();
         }
@@ -479,10 +482,10 @@ public final class NativeStructureQueryGameTests {
             }
             var chest = Blocks.CHEST.defaultBlockState();
             rejectView(() -> new NativeStructureView.Cell(BlockPos.ZERO, chest.setValue(
-                    net.minecraft.world.level.block.ChestBlock.TYPE,
-                    net.minecraft.world.level.block.state.properties.ChestType.LEFT)), "Double chests remain unsupported");
+                    ChestBlock.TYPE,
+                    ChestType.LEFT)), "Double chests remain unsupported");
             rejectView(() -> new NativeStructureView.Cell(BlockPos.ZERO, chest.setValue(
-                    net.minecraft.world.level.block.ChestBlock.WATERLOGGED, true)), "Waterlogged chests remain unsupported");
+                    ChestBlock.WATERLOGGED, true)), "Waterlogged chests remain unsupported");
         }
 
         private void rejectView(Runnable action, String message) {
@@ -511,8 +514,12 @@ public final class NativeStructureQueryGameTests {
             return new Ray(from, to);
         }
 
-        private ServerLevel storage(StructureHandle handle) {
-            return NativeStructureRuntime.backend(host.getServer()).storageLevel(handle.reference()).orElseThrow();
+        private LevelAccessor storage(StructureHandle handle) {
+            return runtime().storageLevel(handle.reference()).orElseThrow();
+        }
+
+        private long storageRevision(StructureHandle handle) {
+            return NativeStructureChanges.revision(runtime().storageLevel(handle.reference()).orElseThrow());
         }
 
         private boolean active(StructureHandle handle) {

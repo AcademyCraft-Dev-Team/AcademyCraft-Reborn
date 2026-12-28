@@ -55,9 +55,9 @@ private class DarkmatterVfxCaptureApp(private val root: Path, private val enviro
     override fun createRoot(): WidgetContainer = FrameLayoutWidget()
     override fun quitRequested() = index >= shots.size && !waiting
 
-    override fun renderBackground(windowTarget: RenderTarget) {
+    override fun renderBackground(target: RenderTarget) {
         if (++warmup < 5 || waiting || quitRequested()) return
-        if (target == null) target = TextureTarget("Darkmatter VFX capture", 1280, 720, true, GpuFormat.RGBA8_UNORM)
+        if (this.target == null) this.target = TextureTarget("Darkmatter VFX capture", 1280, 720, true, GpuFormat.RGBA8_UNORM)
         if (renderer == null) { renderer = VfxGraphRenderer(environment::loadTexture); glow = EditorGlow(renderer!!) }
         val shot = shots[index]
         val assetPath = "src/main/resources/assets/academy/vfxgraph/${shot.asset}.json"
@@ -75,7 +75,7 @@ private class DarkmatterVfxCaptureApp(private val root: Path, private val enviro
         val up = Vector3f(0f, 1f, 0f)
         val camera = GraphCamera(eye, Matrix4f().lookAlong(Vector3f(center).sub(eye).normalize(), up),
             Matrix4f().setOrtho(-halfHeight * 16 / 9, halfHeight * 16 / 9, -halfHeight, halfHeight, 250f, 0.01f, true))
-        val outputTarget = target!!
+        val outputTarget = this.target!!
         val color = outputTarget.getColorTextureView() ?: return
         renderer!!.setArcBuffer(sim.arcBuffer())
         renderer!!.render(color, outputTarget.getDepthTextureView(), sim.buffer(), camera, true, specs, WorldTransform.identity(), false)

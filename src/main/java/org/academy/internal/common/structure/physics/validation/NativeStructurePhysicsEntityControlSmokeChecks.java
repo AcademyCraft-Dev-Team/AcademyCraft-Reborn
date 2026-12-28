@@ -2,6 +2,7 @@ package org.academy.internal.common.structure.physics.validation;
 
 import com.mojang.authlib.GameProfile;
 import io.netty.channel.embedded.EmbeddedChannel;
+import net.minecraft.core.BlockPos;
 import net.minecraft.network.Connection;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.protocol.PacketFlow;
@@ -37,7 +38,7 @@ final class NativeStructurePhysicsEntityControlSmokeChecks implements AutoClosea
     private final ServerLevel host;
     private final MinecraftServer server;
     private final StructurePhysicsRegion region;
-    private final StructureHandle handle, companion;
+    private final StructureHandle handle;
     private final DoubleSupplier minY;
     private final double floorTop;
     private final Vec3 fixturePosition, localCom, initialCom, target;
@@ -59,7 +60,7 @@ final class NativeStructurePhysicsEntityControlSmokeChecks implements AutoClosea
                                                    ServerPlayer camera, StringBuilder evidence) {
         require(Boolean.getBoolean("academy.nativeStructurePhysicsSmoke"), "Entity control probe is opt-in only");
         this.host = host; server = host.getServer(); this.region = region;
-        this.handle = handle; this.companion = companion; this.minY = minY;
+        this.handle = handle; this.minY = minY;
         this.floorTop = floorTop; this.fixturePosition = fixturePosition; this.evidence = evidence;
         var motion = motion();
         localCom = motion.localCenterOfMass(); initialCom = worldCom(motion); target = initialCom.add(0, 2, 0);
@@ -225,9 +226,14 @@ final class NativeStructurePhysicsEntityControlSmokeChecks implements AutoClosea
         dying.setHealth(0);
         rejectState(() -> deadRenew.renew(8));
         NativeStructurePhysicsLeaseSmokeChecks.assertInvalidated(deadRenew); dying.discard();
-        evidence.append("entity_same_uuid_impostor_rejected=true\nentity_leave_immediate_invalidated=true\n"
-                + "entity_same_tick_return_not_restored=true\nentity_same_uuid_replacement_isolated=true\n"
-                + "entity_dead_set_rejected_immediately=true\nentity_dead_renew_rejected_immediately=true\n");
+        evidence.append("""
+                entity_same_uuid_impostor_rejected=true
+                entity_leave_immediate_invalidated=true
+                entity_same_tick_return_not_restored=true
+                entity_same_uuid_replacement_isolated=true
+                entity_dead_set_rejected_immediately=true
+                entity_dead_renew_rejected_immediately=true
+                """);
     }
 
     private void verifyPlayers() {
@@ -239,7 +245,7 @@ final class NativeStructurePhysicsEntityControlSmokeChecks implements AutoClosea
         var bound = acquire(player, zeroForce());
         var destination = server.getLevel(Level.NETHER);
         require(destination != null, "Missing ordinary Nether for player transfer fixture");
-        destination.getChunkAt(net.minecraft.core.BlockPos.containing(fixturePosition));
+        destination.getChunkAt(BlockPos.containing(fixturePosition));
         require(player.teleport(new TeleportTransition(destination, fixturePosition, Vec3.ZERO, 0, 0,
                 TeleportTransition.DO_NOTHING)) == player, "Player dimension transfer failed");
         NativeStructurePhysicsLeaseSmokeChecks.assertInvalidated(bound);
@@ -276,11 +282,17 @@ final class NativeStructurePhysicsEntityControlSmokeChecks implements AutoClosea
         server.getPlayerList().remove(fixture.player());
         NativeStructurePhysicsLeaseSmokeChecks.assertInvalidated(logout);
         cleanup(fixture);
-        evidence.append("entity_player_fixture=embedded_channel\nentity_player_actual_tcp_disconnect=false\n"
-                + "entity_unregistered_player_rejected=true\nentity_registered_player_acquire=true\n"
-                + "entity_player_dimension_roundtrip_invalidated=true\nentity_player_dead_renew_rejected=true\n"
-                + "entity_player_disconnect_flag_set_rejected=true\nentity_player_closed_channel_renew_rejected=true\n"
-                + "entity_player_logout_immediate_invalidated=true\n");
+        evidence.append("""
+                entity_player_fixture=embedded_channel
+                entity_player_actual_tcp_disconnect=false
+                entity_unregistered_player_rejected=true
+                entity_registered_player_acquire=true
+                entity_player_dimension_roundtrip_invalidated=true
+                entity_player_dead_renew_rejected=true
+                entity_player_disconnect_flag_set_rejected=true
+                entity_player_closed_channel_renew_rejected=true
+                entity_player_logout_immediate_invalidated=true
+                """);
     }
 
     private ArmorStand npc() {

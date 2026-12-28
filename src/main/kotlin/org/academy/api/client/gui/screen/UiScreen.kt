@@ -17,6 +17,7 @@ import org.academy.api.client.gui.event.ScrollEvent
 import org.academy.api.client.gui.imgui.ImGuiUtilApi
 import org.academy.api.client.gui.widget.FrameLayoutWidget
 import org.academy.api.client.render.Render
+import org.academy.api.client.gui.event.KeyEvent as GuiKeyEvent
 
 abstract class UiScreen @JvmOverloads protected constructor(
     title: Component,
@@ -106,7 +107,7 @@ abstract class UiScreen @JvmOverloads protected constructor(
         if (ImGuiUtilApi.wantCaptureKeyboard()) return true
 
         val event =
-            org.academy.api.client.gui.event.KeyEvent(EventType.KEY_PRESSED, e.key(), e.scancode(), e.modifiers())
+            GuiKeyEvent(EventType.KEY_PRESSED, e.key(), e.scancode(), e.modifiers())
         root.dispatchEvent(event)
         return event.isConsumed || super.keyPressed(e)
     }

@@ -44,7 +44,7 @@ public abstract class MixinMouseHandler {
     }
 
     @Inject(method = "turnPlayer", at = @At(value = "INVOKE", target = "Lnet/neoforged/neoforge/client/ClientHooks;getTurnPlayerValues"))
-    private void academy$turnReached(CallbackInfo ci) {
+    private void academy$turnReached(CallbackInfo ignoredCi) {
         academy$turned = true;
     }
 
@@ -82,7 +82,7 @@ public abstract class MixinMouseHandler {
     }
 
     @Inject(method = "onScroll", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/ScrollWheelHandler;onMouseScroll"))
-    private void academy$scrollReached(CallbackInfo ci) {
+    private void academy$scrollReached(CallbackInfo ignoredCi) {
         academy$scrolled = true;
     }
 
@@ -115,7 +115,7 @@ public abstract class MixinMouseHandler {
     }
 
     @Inject(method = "onScroll", at = @At("HEAD"), cancellable = true)
-    private void onScroll(long handle, double xoffset, double yoffset, CallbackInfo ci) {
+    private void onScroll(long ignoredHandle, double xoffset, double yoffset, CallbackInfo ci) {
         InputSystem.handleMouseScroll(xoffset, yoffset, ci);
         academy$routedScroll = true;
         if (ci.isCancelled()) academy$scrolled = true;

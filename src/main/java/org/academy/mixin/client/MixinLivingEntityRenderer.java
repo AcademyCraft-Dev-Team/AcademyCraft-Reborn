@@ -43,8 +43,8 @@ public abstract class MixinLivingEntityRenderer<S extends LivingEntityRenderStat
     private void academy$highlightMentaloutTarget(
             LivingEntity entity,
             S state,
-            float partialTick,
-            CallbackInfo ci
+            float ignoredPartialTick,
+            CallbackInfo ignoredCi
     ) {
         if (WideAreaInterferenceClientState.shouldOutline(entity)) {
             state.outlineColor = WideAreaInterferenceClientState.outlineColor(entity);

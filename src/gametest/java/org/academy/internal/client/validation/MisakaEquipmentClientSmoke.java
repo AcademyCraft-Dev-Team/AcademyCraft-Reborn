@@ -6,12 +6,18 @@ import net.minecraft.client.Screenshot;
 import net.minecraft.client.input.KeyEvent;
 import com.mojang.blaze3d.platform.InputConstants;
 import net.minecraft.core.BlockPos;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.Difficulty;
+import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.ai.attributes.Attributes;
+import net.minecraft.world.entity.monster.zombie.Zombie;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.Blocks;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
@@ -26,6 +32,7 @@ import org.academy.api.common.misaka.EquipmentTargeting;
 import org.academy.api.common.misaka.MisakaEquipmentSlots;
 import org.academy.api.server.ability.AbilitySystemServer;
 import org.academy.api.server.wireless.EquipmentEnergy;
+import org.academy.api.server.wireless.WirelessManager;
 import org.academy.internal.client.app.misaka.MisakaDeviceQuotaApp;
 import org.academy.internal.client.app.tutorial.TutorialApp;
 import org.academy.internal.client.misaka.MisakaEquipmentClient;
@@ -66,7 +73,7 @@ public final class MisakaEquipmentClientSmoke {
     private static volatile Throwable captureError;
 
     @SubscribeEvent
-    public static void tick(ClientTickEvent.Post event) {
+    public static void tick(ClientTickEvent.Post ignored) {
         if (!ENABLED || finished) return;
         var client = Minecraft.getInstance();
         if (client.player == null || client.level == null || client.getSingleplayerServer() == null) return;
@@ -83,7 +90,7 @@ public final class MisakaEquipmentClientSmoke {
                     client.resizeGui();
                     pending = server(player -> {
                         var level = player.level().getServer().overworld();
-                        level.getServer().setDifficulty(net.minecraft.world.Difficulty.NORMAL, true);
+                        level.getServer().setDifficulty(Difficulty.NORMAL, true);
                         level.setChunkForced(0, 0, true);
                         MisakaNetworkRegistry.get(level.getServer()).testingClear();
                         MisakaNetworkGovernance.get(level.getServer()).testingClear();
@@ -92,9 +99,9 @@ public final class MisakaEquipmentClientSmoke {
                         player.setHealth(player.getMaxHealth());
                         player.teleportTo(level, 6.5, 200, 6.5, Set.of(), 0, 0, true);
                         for (int x = -6; x <= 20; x++) for (int z = -4; z <= 20; z++) {
-                            level.setBlockAndUpdate(new BlockPos(x, 199, z), net.minecraft.world.level.block.Blocks.STONE.defaultBlockState());
+                            level.setBlockAndUpdate(new BlockPos(x, 199, z), Blocks.STONE.defaultBlockState());
                             for (int y = 200; y <= 204; y++) level.setBlockAndUpdate(new BlockPos(x, y, z),
-                                    net.minecraft.world.level.block.Blocks.AIR.defaultBlockState());
+                                    Blocks.AIR.defaultBlockState());
                         }
                         fixture = SatelliteEnergyGameTests.prepare(level, new BlockPos(0, 200, 0), player);
                         var nodePos = new BlockPos(4, 200, 0);
@@ -104,11 +111,11 @@ public final class MisakaEquipmentClientSmoke {
                         node.setEnergyStored(node.getMaxEnergyStorage());
                         var network = Objects.requireNonNull(WirelessNetworkData.get(level).ensureNodeRegistered(nodePos));
                         MisakaNetworkRegistry.get(level.getServer()).testingBind(nodePos, fixture.network());
-                        org.academy.api.server.wireless.WirelessManager.handleConnect(player, level,
+                        WirelessManager.handleConnect(player, level,
                                 fixture.tower().getBlockPos(), network.name, network.password);
                         var roster = MisakaSisterRoster.get(level.getServer());
                         for (var record : List.copyOf(roster.all())) roster.release(record.misakaUuid);
-                        for (var target : level.getEntitiesOfClass(net.minecraft.world.entity.monster.zombie.Zombie.class,
+                        for (var target : level.getEntitiesOfClass(Zombie.class,
                                 player.getBoundingBox().inflate(50))) target.discard();
                         for (int index = 0; index < 12; index++) {
                             var record = roster.registerRescued(level.getRandom(), 0);
@@ -117,7 +124,7 @@ public final class MisakaEquipmentClientSmoke {
                                 value.perception = 100;
                                 value.networkNodePos = nodePos;
                                 value.lastKnownBlockPos = nodePos;
-                                value.lastKnownChunk = new net.minecraft.world.level.ChunkPos(nodePos.getX() >> 4, nodePos.getZ() >> 4);
+                                value.lastKnownChunk = new ChunkPos(nodePos.getX() >> 4, nodePos.getZ() >> 4);
                                 value.lastKnownDimension = Level.OVERWORLD;
                                 value.favorByPlayerName.put(player.getGameProfile().name(), 100);
                                 value.lastInteractedBenevolentPlayerName = player.getGameProfile().name();
@@ -143,7 +150,7 @@ public final class MisakaEquipmentClientSmoke {
                         player.getFoodData().setFoodLevel(20);
                         player.getFoodData().setSaturation(0);
                         for (int index = 0; index < 2; index++) {
-                            var target = new net.minecraft.world.entity.monster.zombie.Zombie(net.minecraft.world.entity.EntityTypes.ZOMBIE, level);
+                            var target = new Zombie(EntityTypes.ZOMBIE, level);
                             target.setNoAi(true);
                             target.setNoGravity(true);
                             target.setItemSlot(EquipmentSlot.HEAD, new ItemStack(net.minecraft.world.item.Items.IRON_HELMET));
@@ -244,7 +251,7 @@ public final class MisakaEquipmentClientSmoke {
                         var midpoint = player.getEyePosition().lerp(target.getEyePosition(), 0.5);
                         var block = BlockPos.containing(midpoint);
                         for (int x = -1; x <= 1; x++) for (int y = -1; y <= 1; y++) {
-                            player.level().setBlockAndUpdate(block.offset(x, y, 0), net.minecraft.world.level.block.Blocks.STONE.defaultBlockState());
+                            player.level().setBlockAndUpdate(block.offset(x, y, 0), Blocks.STONE.defaultBlockState());
                         }
                     });
                     next();
@@ -384,7 +391,7 @@ public final class MisakaEquipmentClientSmoke {
         return null;
     }
 
-    private static CompletableFuture<Void> server(Consumer<net.minecraft.server.level.ServerPlayer> action) {
+    private static CompletableFuture<Void> server(Consumer<ServerPlayer> action) {
         var client = Minecraft.getInstance();
         var server = Objects.requireNonNull(client.getSingleplayerServer(), "Missing integrated server");
         var id = Objects.requireNonNull(client.player, "Client player missing").getUUID();
@@ -408,7 +415,7 @@ public final class MisakaEquipmentClientSmoke {
     private static void requestCapture(String name) { capture = name + "-" + Minecraft.getInstance().options.languageCode; captured = false; }
 
     @SubscribeEvent
-    public static void render(RenderFrameEvent.Post event) {
+    public static void render(RenderFrameEvent.Post ignored) {
         if (!ENABLED || capture == null || waited < 15) return;
         var client = Minecraft.getInstance();
         if (client.gui.overlay() != null) return;

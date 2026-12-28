@@ -29,31 +29,31 @@ public abstract class MixinClientLevelTemporalScaling implements ClientBlockEnti
     @WrapOperation(method = "tickTime", at = @At(value = "INVOKE",
             target = "Lnet/minecraft/client/multiplayer/ClientLevel$ClientLevelData;setGameTime(J)V"))
     private void academy$advanceDimensionClock(ClientLevel.ClientLevelData data, long vanillaTime, Operation<Void> original) {
-        int ticks = TemporalClientClocks.dimensionTicks((ClientLevel) (Object) this);
+        int ticks = TemporalClientClocks.dimensionTicks(ClientLevel.class.cast(this));
         if (ticks != 0) original.call(data, vanillaTime - 1 + ticks);
     }
 
     @WrapOperation(method = "tickTime", at = @At(value = "INVOKE",
             target = "Lnet/minecraft/client/ClientClockManager;tick(J)V"))
     private void academy$advanceServerClock(ClientClockManager manager, long vanillaTime, Operation<Void> original) {
-        original.call(manager, TemporalClientClocks.advanceServerCursor((ClientLevel) (Object) this, vanillaTime));
+        original.call(manager, TemporalClientClocks.advanceServerCursor(ClientLevel.class.cast(this), vanillaTime));
     }
 
     @Inject(method = "setTimeFromServer", at = @At("HEAD"), cancellable = true)
     private void academy$readServerClockCursor(long time, CallbackInfo ci) {
-        if (TemporalClientClocks.synchronizeServerCursor((ClientLevel) (Object) this, time)) ci.cancel();
+        if (TemporalClientClocks.synchronizeServerCursor(ClientLevel.class.cast(this), time)) ci.cancel();
     }
 
     @Override
     public void academy$tickBlockEntityAtTemporalScale(TickingBlockEntity ticker) {
-        TemporalBlockEntityPresentation.tick((ClientLevel) (Object) this, ticker);
+        TemporalBlockEntityPresentation.tick(ClientLevel.class.cast(this), ticker);
     }
 
     @Inject(method = "tickNonPassenger", at = @At("HEAD"), cancellable = true)
     private void academy$dispatchTemporalPlayerTicks(Entity entity, CallbackInfo ci) {
-        if (TemporalEntityPresentation.dispatchTicks((ClientLevel) (Object) this, entity) || entity instanceof Player player
+        if (TemporalEntityPresentation.dispatchTicks(ClientLevel.class.cast(this), entity) || entity instanceof Player player
                 && TemporalClientRuntime.dispatchPlayerTicks(
-                        (ClientLevel) (Object) this,
+                        ClientLevel.class.cast(this),
                         player
                 )) {
             ci.cancel();
@@ -83,18 +83,18 @@ public abstract class MixinClientLevelTemporalScaling implements ClientBlockEnti
     @Inject(method = "removeEntity", at = @At("HEAD"), cancellable = true)
     private void academy$finishDeathBeforeDiscard(int id, Entity.RemovalReason reason, CallbackInfo ci) {
         if (reason == Entity.RemovalReason.DISCARDED
-                && TemporalEntityPresentation.deferDeathRemoval(((ClientLevel) (Object) this).getEntity(id))) ci.cancel();
+                && TemporalEntityPresentation.deferDeathRemoval(ClientLevel.class.cast(this).getEntity(id))) ci.cancel();
     }
 
     @Inject(method = "addEntity", at = @At(value = "INVOKE",
             target = "Lnet/minecraft/client/multiplayer/ClientLevel;removeEntity(ILnet/minecraft/world/entity/Entity$RemovalReason;)V"))
-    private void academy$clearDeathForReplacement(Entity replacement, CallbackInfo ci) {
-        TemporalEntityPresentation.replaceEntity(((ClientLevel) (Object) this).getEntity(replacement.getId()));
+    private void academy$clearDeathForReplacement(Entity replacement, CallbackInfo ignoredCi) {
+        TemporalEntityPresentation.replaceEntity(ClientLevel.class.cast(this).getEntity(replacement.getId()));
     }
 
     @WrapMethod(method = "tickWeatherEffects")
     private void academy$dispatchWeatherEffects(Operation<Void> original) {
-        TemporalWeatherPresentation.dispatchEffects((ClientLevel) (Object) this, time -> {
+        TemporalWeatherPresentation.dispatchEffects(ClientLevel.class.cast(this), time -> {
             academy$weatherEffectTick = time;
             original.call();
         });
@@ -102,7 +102,7 @@ public abstract class MixinClientLevelTemporalScaling implements ClientBlockEnti
 
     @WrapOperation(method = "tickWeatherEffects", at = @At(value = "INVOKE",
             target = "Lnet/minecraft/client/multiplayer/ClientLevel;getGameTime()J"))
-    private long academy$sampleWeatherEffectTick(ClientLevel level, Operation<Long> original) {
+    private long academy$sampleWeatherEffectTick(ClientLevel ignoredLevel, Operation<Long> ignoredOriginal) {
         return academy$weatherEffectTick;
     }
 }

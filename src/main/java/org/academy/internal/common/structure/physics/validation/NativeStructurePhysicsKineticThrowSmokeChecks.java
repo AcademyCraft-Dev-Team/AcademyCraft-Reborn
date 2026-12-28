@@ -9,6 +9,8 @@ import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.network.CommonListenerCookie;
+import net.minecraft.world.effect.MobEffectInstance;
+import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.entity.ai.attributes.Attributes;
@@ -66,7 +68,6 @@ final class NativeStructurePhysicsKineticThrowSmokeChecks implements AutoCloseab
     private final Connection connection;
     private final EmbeddedChannel channel;
     private BlockPos source;
-    private BlockPos seed;
     private StructureRef reference;
     private StructurePhysicsRegion region;
     private Zombie zombie;
@@ -74,7 +75,6 @@ final class NativeStructurePhysicsKineticThrowSmokeChecks implements AutoCloseab
     private double damageDrop = -1;
     private double initialComY;
     private double selectionMinY;
-    private double firstPhysicsMinY = Double.NaN;
     private double liftMinY = Double.MAX_VALUE;
     private int capturedBlockCount;
     private Vec3 captureOriginPose;
@@ -121,7 +121,7 @@ final class NativeStructurePhysicsKineticThrowSmokeChecks implements AutoCloseab
         switch (phase) {
             case PLACE -> {
                 source = base.offset(SOURCE_OFFSET);
-                seed = source.offset(1, 0, 1);
+                var seed = source.offset(1, 0, 1);
                 forceChunks();
                 // A real ground platform embeds the 3x3 source in surrounding terrain. The
                 // capture removes only the selection lens down to offset -2, so the deeper
@@ -203,7 +203,7 @@ final class NativeStructurePhysicsKineticThrowSmokeChecks implements AutoCloseab
                         "Kinetic throw capture is not horizontally aligned: " + origin
                                 + " vs " + captureOriginPose);
                 require(motion.mass() > 32.0, "Kinetic throw heavy fixture mass is too light: " + motion.mass());
-                firstPhysicsMinY = structureMinY();
+                var firstPhysicsMinY = structureMinY();
                 require(firstPhysicsMinY >= selectionMinY - 1.0e-3,
                         "Kinetic throw structure sank below the source selection on its first physics tick: "
                                 + firstPhysicsMinY + " < " + selectionMinY);
@@ -334,19 +334,17 @@ final class NativeStructurePhysicsKineticThrowSmokeChecks implements AutoCloseab
                     reference = null;
                     worldGraph = new StructureProgramWorldSmoke(player, "accelerator", source.above(12));
                 }
-                if (worldGraph.advance(evidence)) return finish();
+                if (worldGraph.advance(evidence)) {
+                    close();
+                    phase = Phase.DONE;
+                    return true;
+                }
             }
             case DONE -> {
                 return true;
             }
         }
         return false;
-    }
-
-    private boolean finish() {
-        close();
-        phase = Phase.DONE;
-        return true;
     }
 
     private void spawnZombie() {
@@ -364,8 +362,8 @@ final class NativeStructurePhysicsKineticThrowSmokeChecks implements AutoCloseab
         require(armor != null, "Zombie armor attribute fixture is unavailable");
         armor.setBaseValue(0.0);
         // Daylight would otherwise add ambient fire ticks that are not a contact settlement.
-        zombie.addEffect(new net.minecraft.world.effect.MobEffectInstance(
-                net.minecraft.world.effect.MobEffects.FIRE_RESISTANCE, 20 * 600));
+        zombie.addEffect(new MobEffectInstance(
+                MobEffects.FIRE_RESISTANCE, 20 * 600));
         zombie.setHealth(1000.0f);
         // Keep the target inside the projectile's side profile, not standing on its top face:
         // a rider on the top is intentionally exempt from contact damage.

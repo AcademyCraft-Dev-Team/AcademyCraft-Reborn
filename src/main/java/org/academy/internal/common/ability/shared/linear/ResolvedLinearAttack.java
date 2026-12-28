@@ -68,7 +68,7 @@ public final class ResolvedLinearAttack {
         return Optional.ofNullable(reflectionCandidate);
     }
 
-    @Deprecated(forRemoval = false)
+    @Deprecated
     public boolean isReflected() {
         return isRedirected();
     }

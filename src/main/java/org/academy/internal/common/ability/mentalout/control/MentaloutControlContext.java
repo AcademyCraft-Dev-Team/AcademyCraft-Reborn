@@ -1,5 +1,6 @@
 package org.academy.internal.common.ability.mentalout.control;
 
+import org.academy.api.server.ability.mentalout.MentaloutEffects;
 import org.academy.internal.common.ability.mentalout.config.MentaloutConfig;
 import org.academy.internal.common.ability.mentalout.network.MentaloutRosterPackets;
 import org.academy.internal.common.ability.mentalout.resistance.MentalResistanceManager;
@@ -8,6 +9,7 @@ import org.academy.internal.common.ability.mentalout.resistance.MentalResistance
 import net.minecraft.core.Holder;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.Identifier;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
@@ -118,7 +120,7 @@ public final class MentaloutControlContext extends ServerContext {
         return assigned;
     }
 
-    public static void releaseInterventionSubjects(ServerPlayer controller, Set<UUID> subjectIds) {
+    public static void releaseInterventionSubjects(@Nullable ServerPlayer controller, @Nullable Set<UUID> subjectIds) {
         if (controller == null || subjectIds == null || subjectIds.isEmpty()) return;
         var context = get(controller);
         if (context == null) return;
@@ -154,10 +156,10 @@ public final class MentaloutControlContext extends ServerContext {
     public static void releaseMisidentificationTarget(UUID targetUuid) {
         var contexts = BY_MISIDENTIFICATION_TARGET.get(targetUuid);
         if (contexts == null) return;
-        List.copyOf(contexts).forEach(context -> context.clearTargetMisidentification(true));
+        List.copyOf(contexts).forEach(MentaloutControlContext::clearTargetMisidentification);
     }
 
-    public static void onMisidentificationTargetDeath(LivingEntity target) {
+    public static void onMisidentificationTargetDeath(@Nullable LivingEntity target) {
         if (target == null) return;
         var contexts = BY_MISIDENTIFICATION_TARGET.get(target.getUUID());
         if (contexts == null) return;
@@ -180,10 +182,10 @@ public final class MentaloutControlContext extends ServerContext {
             existing.remove(target.getUUID());
             return ToggleResult.REMOVED;
         }
-        if (!MentaloutTargetValidation.isValidRosterTarget(player, target)) {
+        if (MentaloutTargetValidation.isInvalidRosterTarget(player, target)) {
             return ToggleResult.INVALID;
         }
-        if (!supportsAnyControl(target)) return ToggleResult.UNSUPPORTED;
+        if (isControlUnsupported(target)) return ToggleResult.UNSUPPORTED;
 
         var context = existing == null ? new MentaloutControlContext(player) : existing;
         var added = context.add(target);
@@ -199,10 +201,10 @@ public final class MentaloutControlContext extends ServerContext {
         if (existing != null && target != null && existing.entries.containsKey(target.getUUID())) {
             return ToggleResult.INVALID;
         }
-        if (!MentaloutTargetValidation.isValidRosterTarget(player, target)) {
+        if (MentaloutTargetValidation.isInvalidRosterTarget(player, target)) {
             return ToggleResult.INVALID;
         }
-        if (!supportsAnyControl(target)) return ToggleResult.UNSUPPORTED;
+        if (isControlUnsupported(target)) return ToggleResult.UNSUPPORTED;
 
         var context = existing == null ? new MentaloutControlContext(player) : existing;
         var added = context.add(target);
@@ -211,12 +213,12 @@ public final class MentaloutControlContext extends ServerContext {
         return ToggleResult.ADDED;
     }
 
-    public static ToggleResult recallTarget(ServerPlayer player, Mob mob) {
+    public static ToggleResult recallTarget(@Nullable ServerPlayer player, @Nullable Mob mob) {
         if (player == null || mob == null) return ToggleResult.INVALID;
         var existing = get(player);
         if (existing != null && existing.entries.containsKey(mob.getUUID())) return ToggleResult.INVALID;
-        if (!MentaloutTargetValidation.isValidRosterTarget(player, mob)) return ToggleResult.INVALID;
-        if (!supportsAnyControl(mob)) return ToggleResult.UNSUPPORTED;
+        if (MentaloutTargetValidation.isInvalidRosterTarget(player, mob)) return ToggleResult.INVALID;
+        if (isControlUnsupported(mob)) return ToggleResult.UNSUPPORTED;
 
         var context = existing == null ? new MentaloutControlContext(player) : existing;
         var added = context.add(mob);
@@ -236,7 +238,7 @@ public final class MentaloutControlContext extends ServerContext {
         context.sendUpsert(context.entries.get(firstSubject.getUUID()));
     }
 
-    public static boolean isImpressionAlly(UUID controllerUuid, UUID subjectUuid, UUID otherUuid) {
+    public static boolean isImpressionAlly(@Nullable UUID controllerUuid, @Nullable UUID subjectUuid, @Nullable UUID otherUuid) {
         if (controllerUuid == null || subjectUuid == null || otherUuid == null) return false;
         var context = BY_CONTROLLER.get(controllerUuid);
         if (context == null || !context.impressionEnabled) return false;
@@ -280,8 +282,8 @@ public final class MentaloutControlContext extends ServerContext {
         return Math.round(value / step) * step;
     }
 
-    private static boolean supportsAnyControl(LivingEntity subject) {
-        return supportLevel(subject) != SUPPORT_UNSUPPORTED;
+    private static boolean isControlUnsupported(LivingEntity subject) {
+        return supportLevel(subject) == SUPPORT_UNSUPPORTED;
     }
 
     private static boolean isOverridden(Entry entry) {
@@ -319,7 +321,7 @@ public final class MentaloutControlContext extends ServerContext {
         return !entries.isEmpty();
     }
 
-    public boolean contains(UUID subjectId) {
+    public boolean contains(@Nullable UUID subjectId) {
         return subjectId != null && entries.containsKey(subjectId);
     }
 
@@ -331,13 +333,13 @@ public final class MentaloutControlContext extends ServerContext {
         return impressionEnabled;
     }
 
-    public boolean isTargetMisidentificationTarget(LivingEntity target) {
+    public boolean isTargetMisidentificationTarget(@Nullable LivingEntity target) {
         return target != null && target.getUUID().equals(misidentificationTargetUuid);
     }
 
     public BatchResult applyTargetMisidentification(LivingEntity forcedTarget) {
         if (isTargetMisidentificationTarget(forcedTarget)) {
-            clearTargetMisidentification(true);
+            clearTargetMisidentification();
             return BatchResult.NONE;
         }
         return applyTargetMisidentification(forcedTarget, entries.keySet(), true);
@@ -718,7 +720,7 @@ public final class MentaloutControlContext extends ServerContext {
     }
 
     @SubscribeEvent
-    public void onTick(ServerTickEvent.Pre event) {
+    public void onTick(ServerTickEvent.Pre ignored) {
         if (ended) return;
         if (player.hasDisconnected() || !player.isAlive() || !Skills.MENTAL_INTERVENTION.get().isEnabled(player)) {
             unregister();
@@ -805,7 +807,7 @@ public final class MentaloutControlContext extends ServerContext {
         var entry = new Entry(subject, costWeight(subject));
         if (subject.level() != player.level()) {
             entry.projection = ProgramProjection.target(player,
-                    (net.minecraft.server.level.ServerLevel) subject.level(), subject.position(), subject);
+                    (ServerLevel) subject.level(), subject.position(), subject);
             if (entry.projection == null) return ToggleResult.INVALID;
         }
         var applyStupor = stuporEnabled
@@ -986,7 +988,7 @@ public final class MentaloutControlContext extends ServerContext {
         var skill = Skills.TARGET_MISIDENTIFICATION.get();
         if (ended || misidentificationAutoTransferred
                 || !skill.isEnabled(player) || !skill.hasProficiencyMilestone(player, 3)) {
-            clearTargetMisidentification(true);
+            clearTargetMisidentification();
             return;
         }
         var replacementTarget = player.level().getEntitiesOfClass(
@@ -1001,7 +1003,7 @@ public final class MentaloutControlContext extends ServerContext {
                         candidate.distanceToSqr(previousTarget)))
                 .orElse(null);
         if (replacementTarget == null) {
-            clearTargetMisidentification(true);
+            clearTargetMisidentification();
             return;
         }
         var replacements = new HashMap<Entry, ControlHandle>();
@@ -1024,7 +1026,7 @@ public final class MentaloutControlContext extends ServerContext {
             entry.globalMisidentification = entry.misidentification != null;
         }
         if (replacements.isEmpty()) {
-            clearTargetMisidentification(true);
+            clearTargetMisidentification();
             return;
         }
         setMisidentificationTarget(replacementTarget.getUUID());
@@ -1086,7 +1088,7 @@ public final class MentaloutControlContext extends ServerContext {
         misidentificationTargetUuid = null;
     }
 
-    private boolean clearTargetMisidentification(boolean sync) {
+    private void clearTargetMisidentification() {
         var changed = misidentificationTargetUuid != null;
         for (var entry : entries.values()) {
             if (!entry.globalMisidentification || entry.misidentification == null) continue;
@@ -1097,8 +1099,7 @@ public final class MentaloutControlContext extends ServerContext {
         }
         detachMisidentificationTarget();
         misidentificationAutoTransferred = false;
-        if (changed && sync && !ended && BY_CONTROLLER.get(player.getUUID()) == this) sendFullUpdate();
-        return changed;
+        if (changed && !ended && BY_CONTROLLER.get(player.getUUID()) == this) sendFullUpdate();
     }
 
     private void sendUpsertIfChanged(Entry entry) {
@@ -1286,21 +1287,21 @@ public final class MentaloutControlContext extends ServerContext {
         private MentaloutTargetValidation() {
         }
 
-        private static boolean isValidRosterTarget(ServerPlayer player, LivingEntity subject) {
-            if (player == null || subject == null || subject == player) return false;
+        private static boolean isInvalidRosterTarget(ServerPlayer player, @Nullable LivingEntity subject) {
+            if (player == null || subject == null || subject == player) return true;
             if (subject instanceof ServerPlayer targetPlayer) {
                 if (!MentaloutConfig.allowPlayerRoster(player)
                         || targetPlayer.isSpectator()
                         || FriendlyFireSetting.shouldPrevent(player, targetPlayer)) {
-                    return false;
+                    return true;
                 }
             }
-            return subject.isAlive()
-                    && !subject.isRemoved()
-                    && (subject.level() == player.level()
-                    || org.academy.api.server.ability.mentalout.MentaloutEffects.inProgram(player)
-                    && subject.level() instanceof net.minecraft.server.level.ServerLevel level
-                    && ProgramProjection.target(player, level, subject.position(), subject) != null);
+            return !subject.isAlive()
+                    || subject.isRemoved()
+                    || (subject.level() != player.level()
+                    && (!MentaloutEffects.inProgram(player)
+                    || !(subject.level() instanceof ServerLevel level)
+                    || ProgramProjection.target(player, level, subject.position(), subject) == null));
         }
 
         private static boolean isValidForcedTarget(ServerPlayer player, LivingEntity target) {

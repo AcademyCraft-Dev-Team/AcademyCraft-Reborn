@@ -1,10 +1,13 @@
 package org.academy.internal.common.ability.teleport.program;
 
 import com.google.gson.JsonObject;
+import com.mojang.serialization.JsonOps;
 import net.minecraft.resources.Identifier;
 import org.academy.api.common.ability.program.ProgramBlockPosition;
 import org.academy.api.common.ability.program.ProgramDirection;
 import org.academy.api.common.ability.program.ProgramGraph;
+import org.academy.api.common.ability.program.ProgramPortDefinition;
+import org.academy.api.common.ability.program.ProgramValueTypes;
 import org.academy.api.common.ability.program.ProgramWorldPosition;
 import org.academy.internal.common.ability.program.registry.DeclaredProgramDefinitionFixture;
 import org.academy.internal.common.ability.program.registry.CommonProgramNodeIds;
@@ -18,6 +21,7 @@ import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 
+import static org.academy.internal.common.ability.program.ProgramAssertions.assertCompiled;
 import static org.academy.internal.common.ability.program.ProgramAssertions.assertNode;
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -26,12 +30,12 @@ class TeleportProgramExecutionBridgeTest {
     void archivedEntityTeleportWithoutTargetTypeRetainsItsOriginalEntityPort() {
         var oldConfiguration = new JsonObject(); oldConfiguration.addProperty("power", 1);
         var decoded = TeleportProgramNodeCatalog.TargetTeleportConfiguration.CODEC.parse(
-                com.mojang.serialization.JsonOps.INSTANCE, oldConfiguration).getOrThrow();
+                JsonOps.INSTANCE, oldConfiguration).getOrThrow();
         assertEquals(TeleportProgramNodeCatalog.TargetType.ENTITY, decoded.targetType());
         var schema = DeclaredProgramDefinitionFixture.require(TeleportProgramNodeCatalog.TELEPORT).editorCatalog()
                 .schema(TeleportProgramNodeIds.ENTITY_TELEPORT, oldConfiguration);
         assertNotNull(schema);
-        assertEquals(org.academy.api.common.ability.program.ProgramValueTypes.ENTITY_REFERENCE,
+        assertEquals(ProgramValueTypes.ENTITY_REFERENCE,
                 schema.input("entity").orElseThrow().type());
         assertTrue(schema.input("structure").isEmpty());
     }
@@ -69,21 +73,21 @@ class TeleportProgramExecutionBridgeTest {
                 TeleportProgramNodeIds.ENTITY_TELEPORT, blockTeleport);
         assertNotNull(blockSchema);
         assertEquals(List.of("flow", "block", "destination", "direction", "power"),
-                blockSchema.inputs().stream().map(port -> port.name()).toList());
+                blockSchema.inputs().stream().map(ProgramPortDefinition::name).toList());
         assertFalse(blockSchema.input("power").orElseThrow().required());
         var structureTeleport = blockTeleport.deepCopy();
         structureTeleport.addProperty("target_type", "structure");
         var structureSchema = catalog.schema(TeleportProgramNodeIds.ENTITY_TELEPORT, structureTeleport);
         assertNotNull(structureSchema);
-        assertEquals(org.academy.api.common.ability.program.ProgramValueTypes.STRUCTURE_REFERENCE,
+        assertEquals(ProgramValueTypes.STRUCTURE_REFERENCE,
                 structureSchema.input("structure").orElseThrow().type());
         assertEquals(List.of("flow", "structure", "destination", "direction", "power"),
-                structureSchema.inputs().stream().map(port -> port.name()).toList());
+                structureSchema.inputs().stream().map(ProgramPortDefinition::name).toList());
         var safetySchema = catalog.schema(
                 TeleportProgramNodeIds.SPACE_SAFETY, new JsonObject());
         assertNotNull(safetySchema);
         assertEquals(List.of("entity", "position"),
-                safetySchema.inputs().stream().map(port -> port.name()).toList());
+                safetySchema.inputs().stream().map(ProgramPortDefinition::name).toList());
 
         var place = new JsonObject();
         place.addProperty("mode", "place");
@@ -91,11 +95,11 @@ class TeleportProgramExecutionBridgeTest {
                 TeleportProgramNodeIds.BLOCK_ITEM_TELEPORT, place);
         assertNotNull(placeSchema);
         assertEquals(List.of("flow", "position", "slot", "direction"),
-                placeSchema.inputs().stream().map(port -> port.name()).toList());
+                placeSchema.inputs().stream().map(ProgramPortDefinition::name).toList());
         assertFalse(placeSchema.inputs().get(2).required());
         var direction = placeSchema.input("direction").orElseThrow();
         assertFalse(direction.required());
-        assertEquals(org.academy.api.common.ability.program.ProgramValueTypes.DIRECTION, direction.type());
+        assertEquals(ProgramValueTypes.DIRECTION, direction.type());
 
         var collect = new JsonObject();
         collect.addProperty("mode", "collect");
@@ -103,7 +107,7 @@ class TeleportProgramExecutionBridgeTest {
                 TeleportProgramNodeIds.BLOCK_ITEM_TELEPORT, collect);
         assertNotNull(collectSchema);
         assertEquals(List.of("flow", "position"),
-                collectSchema.inputs().stream().map(port -> port.name()).toList());
+                collectSchema.inputs().stream().map(ProgramPortDefinition::name).toList());
 
         var invalid = new JsonObject();
         invalid.addProperty("power", 3);
@@ -119,18 +123,16 @@ class TeleportProgramExecutionBridgeTest {
                 ),
                 List.of(edge(1, "position", 2, "destination"))
         );
-        var compiled = DeclaredProgramDefinitionFixture.require(
+        var compiled = assertCompiled(DeclaredProgramDefinitionFixture.require(
                         TeleportProgramNodeCatalog.TELEPORT)
-                .compile(graph, Set.of(TeleportProgramCapabilities.SELF_TELEPORT));
-        assertTrue(compiled.valid(), () -> compiled.diagnostics().toString());
-        var compiledProgram = compiled.program();
-        assertNotNull(compiledProgram);
-        assertEquals(2, compiledProgram.entryNodeId());
+                .compile(graph, Set.of(TeleportProgramCapabilities.SELF_TELEPORT)));
+        assertNotNull(compiled);
+        assertEquals(2, compiled.entryNodeId());
         var runtime = new FakeRuntime();
         var transaction = new ProgramActionTransaction();
 
         var result = DeclaredProgramDefinitionFixture.execute(TeleportProgramNodeCatalog.TELEPORT,
-                compiled.program(), 20L, runtime, transaction);
+                compiled, 20L, runtime, transaction);
 
         assertEquals(ProgramVmResult.Status.COMPLETED, result.status());
         assertEquals(1, transaction.size());
@@ -152,15 +154,14 @@ class TeleportProgramExecutionBridgeTest {
                         edge(2, "position", 3, "destination")
                 )
         );
-        var compiled = DeclaredProgramDefinitionFixture.require(
+        var compiled = assertCompiled(DeclaredProgramDefinitionFixture.require(
                         TeleportProgramNodeCatalog.TELEPORT)
-                .compile(graph, Set.of(TeleportProgramCapabilities.ENTITY_TELEPORT));
-        assertTrue(compiled.valid(), () -> compiled.diagnostics().toString());
+                .compile(graph, Set.of(TeleportProgramCapabilities.ENTITY_TELEPORT)));
         var runtime = new FakeRuntime();
         var transaction = new ProgramActionTransaction();
 
         var result = DeclaredProgramDefinitionFixture.execute(TeleportProgramNodeCatalog.TELEPORT,
-                compiled.program(), 40L, runtime, transaction);
+                compiled, 40L, runtime, transaction);
 
         assertEquals(ProgramVmResult.Status.COMPLETED, result.status());
         assertTrue(transaction.commit().successful());
@@ -182,7 +183,7 @@ class TeleportProgramExecutionBridgeTest {
         var graph = new ProgramGraph(
                 List.of(
                         node(1, CommonProgramNodeIds.TRIGGER_LOOP, trigger),
-                        blockPositionNode(2, 4, 65, -2),
+                        blockPositionNode(2),
                         node(3, CommonProgramNodeIds.INTEGER_CONSTANT, integer),
                         node(4, TeleportProgramNodeIds.BLOCK_ITEM_TELEPORT, blockTeleport)
                 ),
@@ -192,15 +193,14 @@ class TeleportProgramExecutionBridgeTest {
                         edge(3, "value", 4, "slot")
                 )
         );
-        var compiled = DeclaredProgramDefinitionFixture.require(
+        var compiled = assertCompiled(DeclaredProgramDefinitionFixture.require(
                         TeleportProgramNodeCatalog.TELEPORT)
-                .compile(graph, Set.of(TeleportProgramCapabilities.SELF_TELEPORT));
-        assertTrue(compiled.valid(), () -> compiled.diagnostics().toString());
+                .compile(graph, Set.of(TeleportProgramCapabilities.SELF_TELEPORT)));
         var runtime = new FakeRuntime();
         var transaction = new ProgramActionTransaction();
 
         var result = DeclaredProgramDefinitionFixture.execute(TeleportProgramNodeCatalog.TELEPORT,
-                compiled.program(), 40L, runtime, transaction);
+                compiled, 40L, runtime, transaction);
 
         assertEquals(ProgramVmResult.Status.COMPLETED, result.status());
         assertTrue(transaction.commit().successful());
@@ -216,17 +216,16 @@ class TeleportProgramExecutionBridgeTest {
         east.addProperty("y", 0);
         east.addProperty("z", 0);
         var graph = new ProgramGraph(List.of(
-                blockPositionNode(1, 4, 65, -2),
+                blockPositionNode(1),
                 node(2, CommonProgramNodeIds.DIRECTION_CONSTANT, east),
                 node(3, TeleportProgramNodeIds.BLOCK_ITEM_TELEPORT, new JsonObject())
         ), List.of(edge(1, "position", 3, "position"), edge(2, "direction", 3, "direction")));
-        var compiled = DeclaredProgramDefinitionFixture.require(TeleportProgramNodeCatalog.TELEPORT)
-                .compile(graph, Set.of(TeleportProgramCapabilities.SELF_TELEPORT));
-        assertTrue(compiled.valid(), () -> compiled.diagnostics().toString());
+        var compiled = assertCompiled(DeclaredProgramDefinitionFixture.require(TeleportProgramNodeCatalog.TELEPORT)
+                .compile(graph, Set.of(TeleportProgramCapabilities.SELF_TELEPORT)));
         var runtime = new FakeRuntime();
         var transaction = new ProgramActionTransaction();
         var result = DeclaredProgramDefinitionFixture.execute(TeleportProgramNodeCatalog.TELEPORT,
-                compiled.program(), 40L, runtime, transaction);
+                compiled, 40L, runtime, transaction);
         assertEquals(ProgramVmResult.Status.COMPLETED, result.status());
         assertTrue(transaction.commit().successful());
         assertEquals(List.of("block_item:4,65,-2:0:PLACE:false"), runtime.applied);
@@ -269,17 +268,12 @@ class TeleportProgramExecutionBridgeTest {
         return node(id, CommonProgramNodeIds.WORLD_POSITION_CONSTANT, configuration);
     }
 
-    private static ProgramGraph.Node blockPositionNode(
-            int id,
-            int x,
-            int y,
-            int z
-    ) {
+    private static ProgramGraph.Node blockPositionNode(int id) {
         var configuration = new JsonObject();
         configuration.addProperty("dimension", "minecraft:overworld");
-        configuration.addProperty("x", x);
-        configuration.addProperty("y", y);
-        configuration.addProperty("z", z);
+        configuration.addProperty("x", 4);
+        configuration.addProperty("y", 65);
+        configuration.addProperty("z", -2);
         return node(id, CommonProgramNodeIds.BLOCK_POSITION_CONSTANT, configuration);
     }
 

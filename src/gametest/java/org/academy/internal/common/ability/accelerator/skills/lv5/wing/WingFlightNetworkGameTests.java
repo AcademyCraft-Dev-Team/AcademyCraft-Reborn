@@ -24,9 +24,12 @@ import net.neoforged.neoforge.network.registration.NetworkRegistry;
 import net.neoforged.neoforge.registries.RegisterEvent;
 import org.academy.AcademyCraft;
 import org.academy.api.common.ability.WingControlIntent;
-import org.academy.internal.common.ability.accelerator.skills.lv4.StormWing;
+import org.academy.api.common.ability.WingFlightMotion;
+import org.academy.api.server.ability.AbilitySystemServer;
+import org.academy.internal.common.ability.AbilityCategories;
+import org.academy.internal.common.ability.Skills;
+import org.academy.internal.common.ability.accelerator.flight.WingFlightRuntime;
 import org.jspecify.annotations.NonNull;
-import java.util.HashMap;
 import java.util.List;
 import java.util.UUID;
 
@@ -53,10 +56,10 @@ public final class WingFlightNetworkGameTests {
         players.placeNewPlayer(connection, player, cookie);
         player.connection.markClientLoaded();
         try {
-            var system = org.academy.api.server.ability.AbilitySystemServer.getSystem(player);
-            system.setPlayerAbilityCategory(player.getUUID(), org.academy.internal.common.ability.AbilityCategories.ACCELERATOR.get());
+            var system = AbilitySystemServer.getSystem(player);
+            system.setPlayerAbilityCategory(player.getUUID(), AbilityCategories.ACCELERATOR.get());
             system.setPlayerLevel(player.getUUID(), 5);
-            var skill = org.academy.internal.common.ability.Skills.BLACK_WING.get();
+            var skill = Skills.BLACK_WING.get();
             system.addPlayerSkill(player, skill.getKeyString());
             var data = system.getPlayerData(player.getUUID());
             data.setAcademyMaxCp(1_000_000);
@@ -67,24 +70,24 @@ public final class WingFlightNetworkGameTests {
                 var input = new WingControlIntent(buttons, 123, 0);
                 var initial = new Vec3(.3, .1, -.7);
                 player.setDeltaMovement(initial);
-                org.academy.internal.common.ability.accelerator.flight.WingFlightRuntime.clear(player, skill);
+                WingFlightRuntime.clear(player, skill);
                 for (int packet = 0; packet < 100; packet++) {
-                    org.academy.internal.common.ability.accelerator.flight.WingFlightRuntime.accept(player, skill, input);
+                    WingFlightRuntime.accept(player, skill, input);
                 }
                 helper.assertTrue(player.getDeltaMovement().equals(initial), "Packets must not apply movement");
                 player.tickCount++;
-                org.academy.internal.common.ability.accelerator.flight.WingFlightRuntime.tick(player, skill);
+                WingFlightRuntime.tick(player, skill);
                 var once = player.getDeltaMovement();
-                org.academy.internal.common.ability.accelerator.flight.WingFlightRuntime.tick(player, skill);
+                WingFlightRuntime.tick(player, skill);
                 helper.assertTrue(once.equals(player.getDeltaMovement()), "Duplicate tick must not apply another thrust");
-                var expected = org.academy.api.common.ability.WingFlightMotion.step(
+                var expected = WingFlightMotion.step(
                         initial.multiply(.91, .98, .91), input, 0, 1, 1);
                 helper.assertTrue(expected.distanceToSqr(player.getDeltaMovement()) < 1e-16,
                         "A stalled server must consume the newest input only once");
-                org.academy.internal.common.ability.accelerator.flight.WingFlightRuntime.accept(
+                WingFlightRuntime.accept(
                         player, skill, new WingControlIntent(0, 0, 0, 0));
                 player.tickCount++;
-                org.academy.internal.common.ability.accelerator.flight.WingFlightRuntime.tick(player, skill);
+                WingFlightRuntime.tick(player, skill);
                 helper.assertTrue(player.getDeltaMovement().equals(Vec3.ZERO), "Zero momentum must stop immediately");
             }
             helper.succeed();

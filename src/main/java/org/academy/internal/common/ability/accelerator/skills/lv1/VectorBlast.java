@@ -11,6 +11,7 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.network.ServerGamePacketListenerImpl;
 import net.minecraft.sounds.SoundSource;
+import org.academy.internal.common.sounds.SkillSounds;
 import org.academy.internal.common.sounds.SoundEvents;
 import org.academy.api.common.ability.SkillCastPoseId;
 import org.academy.api.server.ability.AbilityCastPresentation;
@@ -51,6 +52,7 @@ import org.misaka.api.common.network.packet.PacketType;
 
 import java.util.List;
 import java.util.Map;
+import java.util.function.Predicate;
 
 public final class VectorBlast extends Skill {
     private static final String BLAST_STACK_GROUP = "vector_blast:blast";
@@ -64,6 +66,7 @@ public final class VectorBlast extends Skill {
                 .of(AbilityCategories.ACCELERATOR.get())
                 .damage()
                 .level(AbilityLevel.LEVEL1)
+                .programCast(Server::tryAutomatedAttack)
                 .energyCost(5_000)
                 .cpCost(10)
                 .iterationTicks(5)
@@ -171,7 +174,7 @@ public final class VectorBlast extends Skill {
         }
 
         public static boolean tryAutomatedAttack(ServerPlayer player) {
-            if (!(player.level() instanceof ServerLevel level)) return false;
+            var level = player.level();
             return Skills.VECTOR_BLAST.get().executeActive(
                     player, BLAST_STACK_GROUP, BLAST_STACK_LIMIT,
                     (context, actualCost) -> fire(player, level));
@@ -187,8 +190,8 @@ public final class VectorBlast extends Skill {
         }
 
         public static void fire(LivingEntity player, ServerLevel level, int milestone, double rangeScale,
-                                float power, java.util.function.Predicate<LivingEntity> hostile,
-                                java.util.function.Predicate<LivingEntity> movable) {
+                                float power, Predicate<LivingEntity> hostile,
+                                Predicate<LivingEntity> movable) {
             var skill = Skills.VECTOR_BLAST.get();
             var origin = player.getEyePosition();
             var direction = player.getLookAngle();
@@ -226,6 +229,7 @@ public final class VectorBlast extends Skill {
                     SkillDamageUtil.applyVerifiedTrueHealth(target, source, damage);
                 }
                 if (!movable.test(target)) continue;
+                SkillSounds.VECTOR_BLAST_HIT.pulse(player, target.position(), 3);
                 var impulse = blastImpulse(direction, target.getBoundingBox().getCenter().distanceTo(origin), range);
                 EntityMotionGuard.runWithMotionSource(player, () -> target.setDeltaMovement(
                         target.getDeltaMovement().scale(0.25).add(impulse)));

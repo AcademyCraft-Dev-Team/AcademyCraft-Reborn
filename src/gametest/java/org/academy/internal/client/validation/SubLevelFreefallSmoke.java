@@ -16,6 +16,7 @@ import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
 import net.neoforged.neoforge.event.tick.ServerTickEvent;
 import org.academy.AcademyCraft;
+import org.academy.api.common.data.AbilityData;
 import org.academy.api.common.structure.StructureDynamics;
 import org.academy.api.common.structure.BlockStructureApi;
 import org.academy.api.common.structure.BlockStructureCaptureOptions;
@@ -28,6 +29,7 @@ import org.academy.internal.common.ability.accelerator.skills.lv3.KineticThrow;
 import org.academy.internal.common.structure.StructureBackendRouter;
 import org.academy.internal.common.sublevel.SubLevelServer;
 import org.academy.internal.common.sublevel.SubLevelStructureRefs;
+import org.lwjgl.glfw.GLFW;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -198,7 +200,7 @@ public final class SubLevelFreefallSmoke {
         system.setPlayerLevel(actor, 5);
         system.setPlayerBaseMaxCP(actor, 100_000);
         system.setPlayerAvailableCP(actor, 100_000);
-        system.setPlayerStatus(actor, org.academy.api.common.data.AbilityData.Status.NORMAL);
+        system.setPlayerStatus(actor, AbilityData.Status.NORMAL);
         system.addPlayerSkill(player, skill.getKeyString());
         if (!skill.isEnabled(player)) system.toggleSkill(actor, skill.getKeyString());
         player.setGameMode(GameType.SURVIVAL);
@@ -219,7 +221,7 @@ public final class SubLevelFreefallSmoke {
     }
 
     @SubscribeEvent
-    public static void clientTick(ClientTickEvent.Post event) {
+    public static void clientTick(ClientTickEvent.Post ignored) {
         if (!ENABLED) return;
         var minecraft = Minecraft.getInstance();
         if (finished || failed) { minecraft.stop(); return; }
@@ -230,7 +232,7 @@ public final class SubLevelFreefallSmoke {
             minecraft.options.pauseOnLostFocus = false;
             // Like the H protocol fixture, isolate server-driven commands from
             // physical keyboard/mouse input while the client is running.
-            org.lwjgl.glfw.GLFW.glfwIconifyWindow(minecraft.getWindow().handle());
+            GLFW.glfwIconifyWindow(minecraft.getWindow().handle());
             directory = path;
         }
         if (aimActive) {
@@ -244,7 +246,7 @@ public final class SubLevelFreefallSmoke {
         if (screenshotRequested && !screenshotSaved) {
             if (screenshotFrames++ == 0) {
                 aimPitch = 20;
-                org.lwjgl.glfw.GLFW.glfwRestoreWindow(minecraft.getWindow().handle());
+                GLFW.glfwRestoreWindow(minecraft.getWindow().handle());
             }
             if (screenshotFrames < 10) return;
             screenshotRequested = false;

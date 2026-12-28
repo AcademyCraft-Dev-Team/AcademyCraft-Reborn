@@ -44,6 +44,7 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Objects;
+import java.util.TreeMap;
 import java.util.UUID;
 
 public final class AerospaceSignalCabinBlockEntity extends MultiBlockEntity
@@ -194,7 +195,7 @@ public final class AerospaceSignalCabinBlockEntity extends MultiBlockEntity
         return selectedSatNetworkName;
     }
 
-    private void setOpsFeedback(String key) {
+    private void setOpsFeedback(@Nullable String key) {
         opsFeedbackKey = key == null ? "" : key;
     }
 
@@ -294,7 +295,7 @@ public final class AerospaceSignalCabinBlockEntity extends MultiBlockEntity
     private void refreshRetargetNetworks(ServerLevel level) {
         var data = WirelessNetworkData.get(level);
         // networkId -> representative node name (lexicographically smallest)
-        var byNetwork = new java.util.TreeMap<UUID, String>();
+        var byNetwork = new TreeMap<UUID, String>();
         for (var entry : data.getAllNodes().entrySet()) {
             var nodePos = entry.getKey();
             var name = entry.getValue().name;

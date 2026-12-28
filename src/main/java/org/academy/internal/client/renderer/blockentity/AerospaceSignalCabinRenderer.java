@@ -59,6 +59,6 @@ public final class AerospaceSignalCabinRenderer
     }
 
     private static GeoRenderState asGeo(BlockEntityRenderState state) {
-        return (GeoRenderState) (Object) state;
+        return state;
     }
 }

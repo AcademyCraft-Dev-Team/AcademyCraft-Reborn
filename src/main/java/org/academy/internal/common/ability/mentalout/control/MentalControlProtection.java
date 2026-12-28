@@ -8,12 +8,12 @@ import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
 import org.academy.api.common.entitycontrol.MentalControlTags;
 import org.academy.api.common.entitycontrol.ControlRejectionReason;
+import org.academy.api.common.entitycontrol.MentalImmunity;
 import org.academy.api.server.ability.MentaloutVisualEffects;
 import org.academy.internal.common.ability.accelerator.skills.lv3.VectorDeviation;
 import org.academy.internal.common.ability.accelerator.skills.lv4.VectorReflection;
 import org.academy.internal.common.ability.darkmatter.skills.lv5.DarkmatterSixWings;
 import org.academy.internal.common.ability.electromaster.arc.ElectromasterArcEffects;
-import org.academy.internal.common.ability.electromaster.skills.lv4.ElectromagneticShield;
 import org.academy.internal.common.ability.mentalout.resistance.MentalResistanceManager;
 import org.academy.internal.common.world.entity.ability.DarkmatterBeetle;
 import org.jspecify.annotations.Nullable;
@@ -43,9 +43,9 @@ final class MentalControlProtection {
 
     private static @Nullable Kind kind(LivingEntity subject, boolean intervention) {
         if (subject == null) return Kind.IMMUNE_TAG;
-        if (org.academy.api.common.entitycontrol.MentalImmunity.isSuppressed(subject)) return null;
+        if (MentalImmunity.isSuppressed(subject)) return null;
         if (subject instanceof DarkmatterBeetle) return Kind.DARKMATTER_NETWORK;
-        if (org.academy.api.common.entitycontrol.MentalImmunity.isImmune(subject)) return Kind.IMMUNE_TAG;
+        if (MentalImmunity.isImmune(subject)) return Kind.IMMUNE_TAG;
         if (!intervention && MentalResistanceManager.isAutomaticallyResistant(subject)) return Kind.MENTAL_RESISTANCE;
         if (!(subject instanceof ServerPlayer player)) return null;
         if (MentalResistanceManager.isManuallyResistant(player)) return Kind.MENTAL_RESISTANCE;

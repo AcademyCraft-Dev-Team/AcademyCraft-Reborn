@@ -45,8 +45,8 @@ public final class PrecisionMentalSettlementSmoke {
         var vector = node(2, CommonProgramNodeIds.VECTOR_CONSTRUCT);
         var factorToText = node(3, id("query/factor_to_text"));
         var definition = AbilityProgramDefinitions.require(AcademyCraft.academy("mentalout"));
-        var setupNodes = new ArrayList<ProgramGraph.Node>(List.of(entry));
-        var setupEdges = new ArrayList<ProgramGraph.Edge>(List.of(edge(1, "flow", 4, "flow")));
+        var setupNodes = new ArrayList<>(List.of(entry));
+        var setupEdges = new ArrayList<>(List.of(edge(1, "flow", 4, "flow")));
         if (definition.nodeLookup().find(factorToText.type()) != null) {
             setupNodes.addAll(List.of(vector, factorToText));
             setupEdges.addAll(List.of(edge(2, "vector", 3, "value"), edge(3, "text", 4, "text")));

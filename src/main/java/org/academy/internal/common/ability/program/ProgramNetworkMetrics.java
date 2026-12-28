@@ -15,6 +15,7 @@ import java.lang.management.ManagementFactory;
 import java.lang.management.ThreadMXBean;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.concurrent.atomic.AtomicLongArray;
@@ -71,7 +72,7 @@ public final class ProgramNetworkMetrics {
                 rows.add(Map.copyOf(row));
             }
         }
-        result.put("operations", java.util.List.copyOf(rows));
+        result.put("operations", List.copyOf(rows));
         return Map.copyOf(result);
     }
 

@@ -5,6 +5,8 @@ import com.mojang.serialization.JsonOps;
 import net.minecraft.resources.Identifier;
 import org.academy.api.common.ability.program.AbilityProgram;
 import org.academy.api.common.ability.program.ProgramGraph;
+import org.academy.api.common.ability.program.ProgramNodeType;
+import org.academy.api.common.ability.program.ProgramPortDefinition;
 import org.academy.api.common.ability.program.ProgramValueType;
 import org.academy.api.common.ability.program.ProgramValueTypes;
 import org.academy.internal.common.ability.program.ProgramFactorCatalog;
@@ -185,10 +187,10 @@ public final class AeromanipProgramGraphMigrations {
     }
 
     private static <C> @Nullable ProgramValueType outputType(
-            org.academy.api.common.ability.program.ProgramNodeType<C> type, ProgramGraph.Node node, String port) {
+            ProgramNodeType<C> type, ProgramGraph.Node node, String port) {
         return type.configurationCodec().parse(JsonOps.INSTANCE, node.configuration()).result()
                 .map(type::resolvedSchema).flatMap(schema -> schema.output(port))
-                .map(org.academy.api.common.ability.program.ProgramPortDefinition::type).orElse(null);
+                .map(ProgramPortDefinition::type).orElse(null);
     }
 
     private static ProgramGraph.Edge edge(

@@ -4,6 +4,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.resources.Identifier;
 import org.junit.jupiter.api.Test;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
 
@@ -14,7 +15,7 @@ class StructureCaptureClaimsTest {
     private static final Identifier NETHER = Identifier.fromNamespaceAndPath("minecraft", "the_nether");
 
     private static List<BlockPos> cells(int count) {
-        var result = new java.util.ArrayList<BlockPos>(count);
+        var result = new ArrayList<BlockPos>(count);
         for (int index = 0; index < count; index++) result.add(new BlockPos(index, 64, 0));
         return List.copyOf(result);
     }

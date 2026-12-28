@@ -10,12 +10,12 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 @Mixin(Minecraft.class)
 public abstract class MixinMisakaClientTick {
     @Inject(method = "tick", at = @At("HEAD"))
-    private void academy$checkSisterLifecycle(CallbackInfo ci) {
+    private void academy$checkSisterLifecycle(CallbackInfo ignoredCi) {
         MisakaClientLifecycleGuard.tick();
     }
 
     @Inject(method = {"setLevel", "clearClientLevel", "disconnect(Lnet/minecraft/client/gui/screens/Screen;ZZ)V"}, at = @At("RETURN"))
-    private void academy$clearSisterLifecycle(CallbackInfo ci) {
+    private void academy$clearSisterLifecycle(CallbackInfo ignoredCi) {
         MisakaClientLifecycleGuard.tick();
     }
 }

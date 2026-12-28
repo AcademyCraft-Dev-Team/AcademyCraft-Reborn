@@ -15,7 +15,7 @@ import java.util.OptionalInt;
 public abstract class MixinServerPlayerNativeStructureMenu {
     @Inject(method = {"closeContainer", "doCloseContainer"}, at = @At("HEAD"), cancellable = true)
     private void academy$deferNativeMenuClose(CallbackInfo callback) {
-        var player = (ServerPlayer) (Object) this;
+        var player = ServerPlayer.class.cast(this);
         if (player.containerMenu instanceof NativeStructureChestMenu menu && menu.deferCloseIfMutating()) {
             callback.cancel();
         }
@@ -24,7 +24,7 @@ public abstract class MixinServerPlayerNativeStructureMenu {
     @Inject(method = "openMenu(Lnet/minecraft/world/MenuProvider;Ljava/util/function/Consumer;)Ljava/util/OptionalInt;",
             at = @At("HEAD"), cancellable = true)
     private void academy$refuseReplacingMutatingNativeMenu(CallbackInfoReturnable<OptionalInt> callback) {
-        var player = (ServerPlayer) (Object) this;
+        var player = ServerPlayer.class.cast(this);
         if (player.containerMenu instanceof NativeStructureChestMenu menu && menu.deferCloseIfMutating()) {
             callback.setReturnValue(OptionalInt.empty());
         }
@@ -32,7 +32,7 @@ public abstract class MixinServerPlayerNativeStructureMenu {
 
     @Inject(method = {"openHorseInventory", "openNautilusInventory"}, at = @At("HEAD"), cancellable = true)
     private void academy$refuseReplacingMutatingNativeMenuWithMount(CallbackInfo callback) {
-        var player = (ServerPlayer) (Object) this;
+        var player = ServerPlayer.class.cast(this);
         if (player.containerMenu instanceof NativeStructureChestMenu menu && menu.deferCloseIfMutating()) {
             callback.cancel();
         }

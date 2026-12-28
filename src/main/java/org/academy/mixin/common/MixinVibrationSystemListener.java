@@ -24,10 +24,10 @@ public abstract class MixinVibrationSystemListener {
 
     @Inject(method = "handleGameEvent", at = @At("HEAD"), cancellable = true)
     private void academy$rejectWardenVibrationsDuringMentalStupor(
-            ServerLevel level,
-            Holder<GameEvent> event,
+            ServerLevel ignoredLevel,
+            Holder<GameEvent> ignoredEvent,
             GameEvent.Context context,
-            Vec3 sourcePosition,
+            Vec3 ignoredSourcePosition,
             CallbackInfoReturnable<Boolean> cir
     ) {
         if (system instanceof Warden warden) {

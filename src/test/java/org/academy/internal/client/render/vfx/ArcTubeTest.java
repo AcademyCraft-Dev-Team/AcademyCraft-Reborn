@@ -23,9 +23,9 @@ class ArcTubeTest {
         );
     }
 
-    private static void updateUntilVisible(ArcTube tube, ArcPath path, float time) {
+    private static void updateUntilVisible(ArcTube tube, ArcPath path) {
         for (var frame = 0; frame < 200; frame++) {
-            tube.build(path, time);
+            tube.build(path, 0.0f);
             if (!tube.mesh().isEmpty()) return;
         }
         throw new AssertionError("mesh never became non-empty within 200 frames");
@@ -34,7 +34,7 @@ class ArcTubeTest {
     @Test
     void meshIsBuiltSynchronouslyWithDirectExecutor() {
         var tube = new ArcTube(Runnable::run);
-        updateUntilVisible(tube, path(new Vector3f(0, 0, 0), new Vector3f(10, 0, 0)), 0.0f);
+        updateUntilVisible(tube, path(new Vector3f(0, 0, 0), new Vector3f(10, 0, 0)));
 
         var mesh = tube.mesh();
         assertTrue(mesh.vertexCount() > 0, "arc mesh should have vertices");

@@ -470,7 +470,7 @@ public final class ViewTargetScanner {
 
     /** Returns the normalized entry progress of a segment through an AABB. */
     public static OptionalDouble intersectionProgress(Vec3 start, Vec3 end, AABB bounds) {
-        if (!finite(start) || !finite(end)) return OptionalDouble.empty();
+        if (isNonFinite(start) || isNonFinite(end)) return OptionalDouble.empty();
         var direction = end.subtract(start);
         var lengthSqr = direction.lengthSqr();
         if (!(lengthSqr > 1.0e-12) || !Double.isFinite(lengthSqr)) {
@@ -498,7 +498,7 @@ public final class ViewTargetScanner {
             AABB bounds
     ) {
         if (excludedEntity == null) return level.getEntitiesOfClass(entityType, bounds);
-        return (List<T>) (List<?>) level.getEntities(
+        return (List<T>) level.getEntities(
                 excludedEntity, bounds, entityType::isInstance);
     }
 
@@ -507,8 +507,8 @@ public final class ViewTargetScanner {
             Vec3 viewDirection,
             double range
     ) {
-        if (!finite(origin)
-                || !finite(viewDirection)
+        if (isNonFinite(origin)
+                || isNonFinite(viewDirection)
                 || !Double.isFinite(range)
                 || range < 0.0
                 || viewDirection.lengthSqr() < MIN_DIRECTION_LENGTH_SQUARED) {
@@ -517,10 +517,10 @@ public final class ViewTargetScanner {
         return viewDirection.normalize();
     }
 
-    private static boolean finite(Vec3 value) {
-        return Double.isFinite(value.x)
-                && Double.isFinite(value.y)
-                && Double.isFinite(value.z);
+    private static boolean isNonFinite(Vec3 value) {
+        return !Double.isFinite(value.x)
+                || !Double.isFinite(value.y)
+                || !Double.isFinite(value.z);
     }
 
     private static void requireNonNegativeFinite(double value, String name) {

@@ -11,6 +11,7 @@ import org.academy.api.server.ability.AbilitySystemServer;
 import org.academy.internal.server.world.level.storage.Player;
 
 import java.math.BigInteger;
+import java.util.ArrayList;
 import java.util.Map;
 import java.util.Optional;
 
@@ -78,13 +79,13 @@ public final class ProgramSharedVariables {
                     : new ProgramFactor.Vector(ProgramVector.addressed(phase.address()));
             case ProgramFactor.Collection collection -> {
                 var members = collection.values();
-                java.util.ArrayList<ProgramFactor> rewritten = null;
+                ArrayList<ProgramFactor> rewritten = null;
                 for (var index = 0; index < members.size(); index++) {
                     var member = members.get(index);
                     var stripped = stripProjectionHandles(member);
                     if (stripped != member) {
                         if (rewritten == null) {
-                            rewritten = new java.util.ArrayList<>(members.size());
+                            rewritten = new ArrayList<>(members.size());
                             for (var previous = 0; previous < index; previous++) rewritten.add(members.get(previous));
                         }
                         rewritten.add(stripped);

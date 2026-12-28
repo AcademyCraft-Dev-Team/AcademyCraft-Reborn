@@ -128,7 +128,7 @@ public final class ProgramNumericUpgrades {
         }
         var raw = node.configuration();
         if (!raw.isJsonObject()) return Reason.INVALID_CONFIGURATION;
-        if (raw.getAsJsonObject().size() != 0) return Reason.NONEMPTY_CONFIGURATION;
+        if (!raw.getAsJsonObject().isEmpty()) return Reason.NONEMPTY_CONFIGURATION;
         var legacy = CommonProgramNodeCatalog.INSTANCE.find(node.type());
         var target = CommonProgramNodeCatalog.INSTANCE.find(mapping.target());
         if (legacy == null || target == null || definition.nodeLookup().find(node.type()) != legacy

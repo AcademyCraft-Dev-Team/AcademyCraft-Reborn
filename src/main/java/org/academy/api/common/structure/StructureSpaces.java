@@ -4,6 +4,7 @@ import net.minecraft.server.MinecraftServer;
 import org.academy.internal.common.structure.StructureBackendRouter;
 
 import java.util.Objects;
+import java.util.Optional;
 
 /** Entry point for the server's selected structure-space backend. */
 public final class StructureSpaces {
@@ -21,7 +22,7 @@ public final class StructureSpaces {
     }
 
     /** Resolves an exact loaded identity in the selected backend without loading content. */
-    public static java.util.Optional<StructureHandle> resolve(MinecraftServer server, StructureRef reference) {
+    public static Optional<StructureHandle> resolve(MinecraftServer server, StructureRef reference) {
         return StructureBackendRouter.resolve(Objects.requireNonNull(server, "server"),
                 Objects.requireNonNull(reference, "reference"));
     }

@@ -4,19 +4,29 @@ import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
-import net.minecraft.server.level.ServerPlayer;
 import net.neoforged.neoforge.common.damagesource.DamageContainer;
 import net.neoforged.neoforge.common.NeoForge;
+import org.academy.api.common.damage.SkillDamageSource;
+import org.academy.api.server.entity.EntityExecutionService;
+import org.academy.api.server.entity.ShieldSuppressionService;
+import org.academy.api.server.entity.VitalSuppressionService;
+import org.academy.internal.common.ability.accelerator.reflection.ActorVectorReflection;
+import org.academy.internal.common.ability.program.ProgramDamage;
 import org.academy.internal.common.entitycontrol.EntityControlApi;
 import org.academy.internal.common.entitycontrol.TrueHealthOffsetRuntime;
 import org.academy.internal.common.ability.accelerator.skills.lv4.VectorReflection;
 import org.academy.internal.common.authority.CallerAuthority;
+import org.academy.internal.common.world.damagesource.CTAEntityActuallyHurt;
+import org.academy.internal.common.world.damagesource.DamageCompletionDeclaration;
+import org.academy.internal.common.world.damagesource.DamageTypes;
+import org.academy.internal.common.world.damagesource.SkillDamageUtil;
 import org.academy.internal.common.world.damagesource.TrueDamageCompatibility;
 import org.academy.internal.server.entity.CommittedDeathNotifications;
 import org.academy.mixin.common.LivingHealthDataAccessor;
 import org.jspecify.annotations.Nullable;
 
 import java.util.ArrayDeque;
+import java.util.Objects;
 import java.util.UUID;
 import java.util.function.BooleanSupplier;
 import java.util.function.Supplier;
@@ -30,13 +40,13 @@ public final class HealthDamageObservations {
     /** Wrap the entire damage settlement, including its completion event. Always unwinds on failure. */
     public static <T> T observe(LivingEntity subject, DamageSource source, Supplier<T> action) {
         try (var ignored = begin(subject, source)) {
-            return org.academy.api.server.entity.ShieldSuppressionService.observeDamage(subject, source, action);
+            return ShieldSuppressionService.observeDamage(subject, source, action);
         }
     }
 
     public static <T> T observe(LivingEntity subject, DamageSource source, float intendedDamage, Supplier<T> action) {
         try (var ignored = begin(subject, source, intendedDamage)) {
-            return org.academy.api.server.entity.ShieldSuppressionService.observeDamage(subject, source, action);
+            return ShieldSuppressionService.observeDamage(subject, source, action);
         }
     }
 
@@ -44,7 +54,7 @@ public final class HealthDamageObservations {
     public static boolean dispatch(LivingEntity subject, DamageSource source, float intendedDamage, BooleanSupplier action) {
         float before = healthBefore(subject);
         try (var ignored = begin(subject, source, intendedDamage)) {
-            boolean applied = org.academy.api.server.entity.ShieldSuppressionService.observeDamage(
+            boolean applied = ShieldSuppressionService.observeDamage(
                     subject, source, action::getAsBoolean);
             float enforced = commitIntendedDamage(subject, source);
             return applied || Float.isFinite(enforced) && enforced < before;
@@ -73,7 +83,7 @@ public final class HealthDamageObservations {
         }
         boolean ownsIntent = intent == null;
         if (ownsIntent) intent = new Intent(before, subject.getAbsorptionAmount(), intendedDamage,
-                org.academy.internal.common.world.damagesource.DamageTypes.bypassesAbsorption(source),
+                DamageTypes.bypassesAbsorption(source),
                 vectorProtected(subject));
         else if (!Float.isFinite(intent.damage) && Float.isFinite(intendedDamage)) intent.damage = intendedDamage;
         var observation = new Observation(subject, source, before, intent);
@@ -88,7 +98,7 @@ public final class HealthDamageObservations {
                     commitIntendedDamage(subject, source);
                     if (observation.intent.lethal != null) {
                         observation.intent.lethal.ready = true;
-                        org.academy.api.server.entity.EntityExecutionService.completeLethalDamage(observation.intent.lethal);
+                        EntityExecutionService.completeLethalDamage(observation.intent.lethal);
                     }
                     if (observation.intent.deferredDeath && observation.intent.deathCompleted
                             && !observation.intent.deathDeclared) {
@@ -136,8 +146,8 @@ public final class HealthDamageObservations {
         var observation = observation(subject, source);
         if (observation == null) return false;
         commitIntendedDamage(subject, source);
-        boolean owned = source instanceof org.academy.api.common.damage.SkillDamageSource
-                || org.academy.internal.common.world.damagesource.DamageTypes.isAcademyDamage(source);
+        boolean owned = source instanceof SkillDamageSource
+                || DamageTypes.isAcademyDamage(source);
         if (observation.intent.lethal == null && (!owned || !(observation.intent.beforeHealth > 0)
                 || TrueHealthOffsetRuntime.effectiveHealth(subject) > 0)) return false;
         observation.intent.deferredDeath = true;
@@ -177,17 +187,17 @@ public final class HealthDamageObservations {
         if (intent.enforced && healthDamage > 0 && Float.isFinite(healthDamage)
                 && (intent.lethal == null || intent.deathCompleted)) {
             if (!intent.lifecycleCompleted) {
-                org.academy.internal.common.world.damagesource.SkillDamageUtil.completeProjectedDamage(
+                SkillDamageUtil.completeProjectedDamage(
                         subject, source, intent.damage, healthDamage + absorptionDamage);
             } else {
-                org.academy.internal.common.world.damagesource.SkillDamageUtil.completeDamageFeedback(
+                SkillDamageUtil.completeDamageFeedback(
                         subject, source, intent.deathCompleted);
             }
         }
         var completion = intent.completion;
         if (completion == null) return;
-        boolean owned = source instanceof org.academy.api.common.damage.SkillDamageSource
-                || org.academy.internal.common.world.damagesource.DamageTypes.isAcademyDamage(source);
+        boolean owned = source instanceof SkillDamageSource
+                || DamageTypes.isAcademyDamage(source);
         if ((intent.enforced || owned && (healthDamage > 0 || absorptionDamage > 0))
                 && Float.isFinite(healthDamage) && Float.isFinite(absorptionDamage)) {
             completion.setNewDamage(healthDamage + absorptionDamage);
@@ -195,7 +205,7 @@ public final class HealthDamageObservations {
             completion.setNewDamage(healthDamage);
         }
         intent.finishing = true;
-        org.academy.internal.common.world.damagesource.DamageCompletionDeclaration.complete(
+        DamageCompletionDeclaration.complete(
                 subject, completion, intent.notifyTaken);
     }
 
@@ -242,7 +252,7 @@ public final class HealthDamageObservations {
     }
 
     private static boolean vectorProtected(LivingEntity subject) {
-        return org.academy.internal.common.ability.accelerator.reflection.ActorVectorReflection.protectedInstance(subject);
+        return ActorVectorReflection.protectedInstance(subject);
     }
 
     /**
@@ -269,7 +279,7 @@ public final class HealthDamageObservations {
     /** Captures vanilla completion before an overriding die method can rewrite the dead flag. */
     public static void recordDeathCompleted(LivingEntity subject) {
         var scopes = ACTIVE.get();
-        if (scopes == null || !org.academy.internal.common.authority.CallerAuthority
+        if (scopes == null || !CallerAuthority
                 .after(HealthDamageObservations.class, "recordDeathCompleted").isAcademy()) return;
         if (scopes != null) for (var observation : scopes) {
             if (observation.subject == subject) {
@@ -306,7 +316,7 @@ public final class HealthDamageObservations {
         var intent = observation.intent;
         if (!intent.formulaFinal || !intent.bypassAbsorption || intent.published
                 || !CallerAuthority.after(HealthDamageObservations.class, "projectTrueHealthIntent")
-                .isOriginalClass(org.academy.internal.common.world.damagesource.CTAEntityActuallyHurt.class)
+                .isOriginalClass(CTAEntityActuallyHurt.class)
                 || !(remaining >= 0 && remaining < intent.beforeHealth)
                 || remaining < intent.beforeHealth - admittedDamage(subject, source, intent.damage)) return false;
 
@@ -358,7 +368,7 @@ public final class HealthDamageObservations {
     }
 
     private static float healthBefore(LivingEntity subject) {
-        float protectedHealth = org.academy.api.server.entity.VitalSuppressionService.protectedHealth(subject);
+        float protectedHealth = VitalSuppressionService.protectedHealth(subject);
         if (!Float.isNaN(protectedHealth)) return protectedHealth;
         float effective = TrueHealthOffsetRuntime.effectiveHealth(subject);
         // A genuinely unbounded reader cannot be represented by a finite vanilla display mirror.
@@ -441,15 +451,15 @@ public final class HealthDamageObservations {
 
         private LethalReceipt(LivingEntity actor, LivingEntity target, DamageSource source, Identifier reason,
                              ServerLevel level, BooleanSupplier authorizationStillValid, Intent intent) {
-            this.actor = java.util.Objects.requireNonNull(actor);
+            this.actor = Objects.requireNonNull(actor);
             this.target = target;
             this.source = source;
-            this.reason = java.util.Objects.requireNonNull(reason);
+            this.reason = Objects.requireNonNull(reason);
             this.level = level;
             this.targetId = target.getUUID();
             this.entityId = target.getId();
             this.tick = level.getServer().getTickCount();
-            this.authorizationStillValid = java.util.Objects.requireNonNull(authorizationStillValid);
+            this.authorizationStillValid = Objects.requireNonNull(authorizationStillValid);
             this.intent = intent;
         }
 
@@ -470,7 +480,7 @@ public final class HealthDamageObservations {
         public boolean stillValid() {
             if (!ready || !claimed || !level.getServer().isSameThread()) return false;
             if (level.getServer().getTickCount() != tick || target.level() != level
-                    || (actor.level() != level && !org.academy.internal.common.ability.program.ProgramDamage
+                    || (actor.level() != level && !ProgramDamage
                             .permitsLethal(source, actor, target))
                     || target.isRemoved() || !target.getUUID().equals(targetId) || target.getId() != entityId
                     || level.getEntity(targetId) != target || level.getEntity(entityId) != target) return false;

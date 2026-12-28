@@ -9,6 +9,7 @@ import org.academy.api.client.gui.layout.Gravity
 import org.academy.api.client.gui.layout.Orientation
 import org.academy.api.client.gui.layout.SizeMode
 import org.academy.api.client.gui.screen.UiScreen
+import org.academy.api.client.gui.text.model.Ellipsize
 import org.academy.api.client.gui.util.WirelessPanelUtil
 import org.academy.api.client.gui.widget.*
 import org.academy.api.client.resources.R
@@ -173,7 +174,7 @@ class MisakaNetworkPanelScreen(
             text = listOf(Component.translatable("screen.academy.misaka_net_manage").string, packet.networkLabel())
                 .filter { it.isNotBlank() }.joinToString("  ")
             tooltipText = text
-            ellipsize = org.academy.api.client.gui.text.model.Ellipsize.END
+            ellipsize = Ellipsize.END
         }
         manageTotalCount = packet.totalCount()
         manageTotalMsk = packet.totalMskPerSecond()

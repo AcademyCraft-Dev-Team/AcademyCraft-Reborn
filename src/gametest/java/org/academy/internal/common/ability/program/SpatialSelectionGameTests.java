@@ -18,7 +18,9 @@ import net.minecraft.world.entity.projectile.arrow.Arrow;
 import net.minecraft.world.entity.projectile.throwableitemprojectile.Snowball;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.Rotation;
+import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
@@ -45,6 +47,7 @@ import org.academy.api.server.ability.AbilitySystemServer;
 import org.jspecify.annotations.NonNull;
 
 import java.util.*;
+import java.util.function.Supplier;
 
 @EventBusSubscriber
 public final class SpatialSelectionGameTests {
@@ -138,7 +141,8 @@ public final class SpatialSelectionGameTests {
     private static void chargedLaminarCut(GameTestHelper helper, ServerPlayer actor) {
         var definition = AbilityProgramDefinitions.require(AbilityCategories.AEROMANIP.get().getKey());
         var id = AeromanipProgramNodeIds.LAMINAR_CUT;
-        var configuration = definition.editorCatalog().entry(id).defaultConfiguration().getAsJsonObject();
+        var entry = Objects.requireNonNull(definition.editorCatalog().entry(id), id::toString);
+        var configuration = entry.defaultConfiguration().getAsJsonObject();
         configuration.addProperty(ProgramGroupAction.MODE, true);
         configuration.addProperty("charge_tier", "full");
         configuration.addProperty("charge_acceleration", "standard");
@@ -178,7 +182,7 @@ public final class SpatialSelectionGameTests {
     private static ProgramFactor projectileNode(ProgramVmContext context, String path, ProgramInputView inputs) {
         var id = AcademyCraft.academy("program/core/" + path);
         var definition = AbilityProgramDefinitions.require(AbilityCategories.ACCELERATOR.get().getKey());
-        var query = (ProgramNodeExecutor<Boolean>) definition.executors().find(id);
+        var query = (ProgramNodeExecutor<Boolean>) Objects.requireNonNull(definition.executors().find(id), id::toString);
         context.enterNode(1, id);
         return (ProgramFactor) query.execute(context, false, inputs).outputs().get("value").value();
     }
@@ -188,7 +192,7 @@ public final class SpatialSelectionGameTests {
         var level = helper.getLevel();
         var context = new ProgramVmContext(0, new HashMap<>(), new HashMap<>(), frame);
         var inputs = new ProgramInputView(Map.of());
-        java.util.function.Supplier<ProgramFactor> latest = () ->
+        Supplier<ProgramFactor> latest = () ->
                 projectileNode(context, "query/latest_owned_projectile", inputs);
         var snowball = new Snowball(EntityTypes.SNOWBALL, level);
         var arrow = new Arrow(EntityTypes.ARROW, level);
@@ -271,9 +275,9 @@ public final class SpatialSelectionGameTests {
     private static void blocks(GameTestHelper helper, ProgramGraph graph, ProgramExecutionFrame frame, Vec3 center) {
         var level = helper.getLevel();
         var origin = BlockPos.containing(center);
-        var stone = net.minecraft.world.level.block.Blocks.STONE.defaultBlockState();
-        var rare = net.minecraft.world.level.block.Blocks.DIAMOND_BLOCK.defaultBlockState();
-        var saved = new HashMap<BlockPos, net.minecraft.world.level.block.state.BlockState>();
+        var stone = Blocks.STONE.defaultBlockState();
+        var rare = Blocks.DIAMOND_BLOCK.defaultBlockState();
+        var saved = new HashMap<BlockPos, BlockState>();
         try {
             for (var pos : BlockPos.betweenClosed(origin.offset(-5, 1, -5), origin.offset(5, 11, 5))) {
                 saved.put(pos.immutable(), level.getBlockState(pos));

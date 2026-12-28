@@ -3,17 +3,14 @@ package org.academy.internal.common.ability.teleport.chunk;
 import net.minecraft.network.protocol.Packet;
 import net.minecraft.network.protocol.game.ClientGamePacketListener;
 import net.minecraft.network.protocol.game.ClientboundBundlePacket;
-import net.minecraft.network.protocol.game.ClientboundSoundPacket;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.phys.Vec3;
 import org.academy.AcademyCraft;
 import org.academy.internal.common.ability.teleport.chunk.ChunkLeapPackets.TravelPacket.Phase;
 import org.academy.internal.common.ability.teleport.targeting.TeleportSync;
 import org.academy.internal.common.entitycontrol.EntityMotionGuard;
-import org.academy.internal.common.sounds.SoundEvents;
 import org.jspecify.annotations.Nullable;
 import org.misaka.api.common.network.packet.S2CPacket;
 
@@ -59,8 +56,6 @@ final class ChunkLeapTravel {
             for (var player : carriers) {
                 if (arrived != null && player.level() == target) {
                     if (carried != null) carried.add(player);
-                    send(player, new ClientboundSoundPacket(SoundEvents.SELF_TELEPORT, SoundSource.PLAYERS,
-                            player.getX(), player.getY(), player.getZ(), 1, 1, player.getRandom().nextLong()));
                 } else {
                     notify(player, target, Phase.CANCEL);
                 }

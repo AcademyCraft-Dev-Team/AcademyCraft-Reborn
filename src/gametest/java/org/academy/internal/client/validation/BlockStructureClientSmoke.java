@@ -53,7 +53,7 @@ public final class BlockStructureClientSmoke {
     }
 
     @SubscribeEvent
-    public static void tick(ClientTickEvent.Post event) {
+    public static void tick(ClientTickEvent.Post ignored) {
         if (!Boolean.getBoolean("academy.blockStructureSmoke") || finished) return;
         var minecraft = Minecraft.getInstance();
         if (minecraft.level == null || minecraft.player == null) return;
@@ -131,7 +131,7 @@ public final class BlockStructureClientSmoke {
                     "Client did not receive the complete retained chest payload");
             var collisionShapes = new ArrayList<VoxelShape>();
             structure.collectCollisionShapes(new AABB(sourcePosition).inflate(0.1), collisionShapes::add);
-            if (collisionShapes.stream().noneMatch(shape -> !shape.isEmpty())) {
+            if (collisionShapes.stream().allMatch(VoxelShape::isEmpty)) {
                 synchronizedTicks = 0;
                 return;
             }

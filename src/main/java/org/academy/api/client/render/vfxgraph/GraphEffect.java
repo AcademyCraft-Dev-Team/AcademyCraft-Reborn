@@ -71,8 +71,7 @@ public final class GraphEffect {
      */
     public static GraphEffect container(VfxSystem system, VfxBlockRegistry blockRegistry,
                                         VfxOperatorRegistry operatorRegistry, List<GraphParameter> parameters) {
-        var effect = new GraphEffect(system, blockRegistry, operatorRegistry, parameters);
-        return effect;
+        return new GraphEffect(system, blockRegistry, operatorRegistry, parameters);
     }
 
     private GraphEffect(VfxSystem system, VfxBlockRegistry blockRegistry,

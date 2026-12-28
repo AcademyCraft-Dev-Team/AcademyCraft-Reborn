@@ -3,10 +3,19 @@ package org.academy.desktop.grapheditor.preview;
 import net.minecraft.client.CameraType;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.Screenshot;
+import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.screens.TitleScreen;
+import net.minecraft.client.input.MouseButtonEvent;
+import net.minecraft.client.input.MouseButtonInfo;
+import net.minecraft.client.tutorial.TutorialSteps;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.Difficulty;
+import net.minecraft.world.entity.EntityTypes;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.Mob;
+import net.minecraft.world.entity.animal.cow.Cow;
+import net.minecraft.world.entity.monster.zombie.Zombie;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.LevelSettings;
 import net.minecraft.world.level.WorldDataConfiguration;
@@ -18,12 +27,17 @@ import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
+import net.neoforged.neoforge.client.gui.LoadingErrorScreen;
 import org.academy.AcademyCraft;
 import org.academy.api.client.render.vfxgraph.runtime.ActiveEffect;
 import org.academy.api.client.render.vfxgraph.runtime.VfxGraphManager;
 import org.academy.api.client.render.graph.type.Value;
+import org.academy.api.client.render.vfxgraph.sim.ParticleBuffer;
+import org.academy.api.common.ability.Skill;
+import org.academy.api.common.ability.SyncTypes;
 import org.academy.api.server.ability.AbilitySystemServer;
 import org.academy.api.server.ability.DarkmatterGraphEffects;
+import org.academy.internal.client.render.vfx.InterferenceFieldClient;
 import org.academy.internal.common.ability.Skills;
 import org.academy.internal.common.ability.accelerator.skills.lv1.VectorBlast;
 import org.academy.internal.common.ability.accelerator.skills.lv5.PlasmaGeneration;
@@ -36,6 +50,7 @@ import org.misaka.MisakaNetworkClient;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.function.Consumer;
@@ -51,21 +66,21 @@ public final class AbilityVfxClientSmoke {
     private static float pitch;
     private static float yaw;
     private static float releaseSize;
-    private static net.minecraft.world.entity.LivingEntity hostile, friendly;
+    private static LivingEntity hostile, friendly;
     private static volatile boolean gameplayPassed;
 
-    @SubscribeEvent public static void tick(ClientTickEvent.Post event) {
+    @SubscribeEvent public static void tick(ClientTickEvent.Post ignored) {
         if (!Boolean.getBoolean("academy.abilityVfxSmoke")) return;
         var mc = Minecraft.getInstance();
         if (++total > 2800) throw new IllegalStateException("Ability VFX smoke timed out at " + ticks
                 + " (screen: " + (mc.gui.screen() == null ? "none" : mc.gui.screen().getClass().getSimpleName()) + ")");
         if (mc.level == null) {
-            if (mc.gui.screen() instanceof net.neoforged.neoforge.client.gui.LoadingErrorScreen warning) {
+            if (mc.gui.screen() instanceof LoadingErrorScreen warning) {
                 for (var widget : warning.children()) {
-                    if (widget instanceof net.minecraft.client.gui.components.Button button
+                    if (widget instanceof Button button
                             && button.getMessage().getString().equals("Proceed to main menu")) {
-                        button.onPress(new net.minecraft.client.input.MouseButtonEvent(0, 0,
-                                new net.minecraft.client.input.MouseButtonInfo(0, 0)));
+                        button.onPress(new MouseButtonEvent(0, 0,
+                                new MouseButtonInfo(0, 0)));
                         break;
                     }
                 }
@@ -90,7 +105,7 @@ public final class AbilityVfxClientSmoke {
         mc.player.setXRot(pitch); mc.player.xRotO = pitch;
         if (!configured) {
             configured = true;
-            mc.getTutorial().setStep(net.minecraft.client.tutorial.TutorialSteps.NONE);
+            mc.getTutorial().setStep(TutorialSteps.NONE);
             mc.options.setCameraType(CameraType.FIRST_PERSON);
             if (!mc.gui.hud.isHidden()) mc.gui.hud.toggle();
             server(p -> {
@@ -102,7 +117,7 @@ public final class AbilityVfxClientSmoke {
                 p.setGameMode(GameType.CREATIVE);
                 if (AEROMANIP_ONLY) learn(p, Skills.LAMINAR_CUTTER.get());
                 else learn(p, Skills.PLASMA_GENERATION.get(), Skills.VECTOR_BLAST.get());
-                for (var old : p.level().getEntitiesOfClass(net.minecraft.world.entity.Mob.class, p.getBoundingBox().inflate(80))) old.discard();
+                for (var old : p.level().getEntitiesOfClass(Mob.class, p.getBoundingBox().inflate(80))) old.discard();
                 var server = p.level().getServer();
                 server.getCommands().performPrefixedCommand(server.createCommandSourceStack(), "time set midnight");
                 server.getCommands().performPrefixedCommand(server.createCommandSourceStack(), "weather clear");
@@ -118,12 +133,12 @@ public final class AbilityVfxClientSmoke {
         if (ticks == 20) { pitch = -77; MisakaNetworkClient.send(PlasmaGeneration.StartPacket.INSTANCE); }
         if (ticks == 78) { require("plasma_cannon_focus"); capture("client_plasma_converging"); }
         if (ticks == 82) {
-            releaseSize = layerSize(require("plasma_cannon_focus"), "plasma_core");
+            releaseSize = plasmaCoreSize(require("plasma_cannon_focus"));
             require(releaseSize < 4f, "Three-second focus remains compact");
             MisakaNetworkClient.send(PlasmaGeneration.ReleasePacket.INSTANCE);
         }
         if (ticks == 85) {
-            float projectile = layerSize(require("plasma_cannon_projectile"), "plasma_core");
+            float projectile = plasmaCoreSize(require("plasma_cannon_projectile"));
             require(Math.abs(projectile - releaseSize) < 0.45, "Release preserves core size");
             capture("client_plasma_early_launch");
         }
@@ -131,10 +146,10 @@ public final class AbilityVfxClientSmoke {
             pitch = 0;
             server(p -> {
                 var level = p.level();
-                var zombie = new net.minecraft.world.entity.monster.zombie.Zombie(net.minecraft.world.entity.EntityTypes.ZOMBIE, level);
-                var cow = new net.minecraft.world.entity.animal.cow.Cow(net.minecraft.world.entity.EntityTypes.COW, level);
+                var zombie = new Zombie(EntityTypes.ZOMBIE, level);
+                var cow = new Cow(EntityTypes.COW, level);
                 zombie.setPos(0, 81, 183); cow.setPos(0, 81, 188);
-                for (var mob : java.util.List.of(zombie, cow)) {
+                for (var mob : List.of(zombie, cow)) {
                     mob.setNoAi(true); mob.setNoGravity(true);
                     SmokeClient.setMaxHealth(mob, 100);
                     mob.setHealth(100); level.addFreshEntity(mob);
@@ -186,7 +201,7 @@ public final class AbilityVfxClientSmoke {
             server(p -> p.teleportTo(p.level(), 0, 81, 174.5, Set.of(), 0, 0, false));
         }
         if (ticks == 175) server(p -> DarkmatterGraphEffects.interference(p, 24));
-        if (ticks == 178) { require(org.academy.internal.client.render.vfx.InterferenceFieldClient.activeCount() == 1, "Interference range shader active"); capture("client_darkmatter_interference"); }
+        if (ticks == 178) { require(InterferenceFieldClient.activeCount() == 1, "Interference range shader active"); capture("client_darkmatter_interference"); }
         if (ticks == 190) mc.options.setCameraType(CameraType.THIRD_PERSON_BACK);
         if (ticks == 200) server(DarkmatterGraphEffects::repair);
         if (ticks == 203) { require("darkmatter_repair"); capture("client_darkmatter_repair"); }
@@ -273,7 +288,7 @@ public final class AbilityVfxClientSmoke {
         return true;
     }
 
-    private static void learn(ServerPlayer player, org.academy.api.common.ability.Skill... skills) {
+    private static void learn(ServerPlayer player, Skill... skills) {
         var system = AbilitySystemServer.getSystem(player);
         var id = player.getUUID();
         system.setPlayerAbilityCategory(id, skills[0].getCategory());
@@ -286,8 +301,8 @@ public final class AbilityVfxClientSmoke {
         var data = system.getPlayerData(id);
         data.setAcademyMaxCp(100000); data.getCpData().setMaxCP(100000); data.getCpData().setAvailableCP(100000);
         if (AEROMANIP_ONLY) data.getCpData().setCurrMP(128);
-        for (var kind : java.util.List.of(org.academy.api.common.ability.SyncTypes.CP_DATA,
-                org.academy.api.common.ability.SyncTypes.SKILL_DATA, org.academy.api.common.ability.SyncTypes.ABILITY_CATEGORY)) {
+        for (var kind : List.of(SyncTypes.CP_DATA,
+                SyncTypes.SKILL_DATA, SyncTypes.ABILITY_CATEGORY)) {
             system.schedulePlayerSync(id, kind);
         }
     }
@@ -297,9 +312,10 @@ public final class AbilityVfxClientSmoke {
         for (int i = 0; i < buffer.count(); i++) max = Math.max(max, buffer.alpha(i));
         return max;
     }
-    private static float layerSize(ActiveEffect effect, String layer) {
+    private static float plasmaCoreSize(ActiveEffect effect) {
+        var layer = "plasma_core";
         var buffer = effect.effect().buffer();
-        for (int i = 0; i < buffer.count(); i++) if (buffer.layer(i) == org.academy.api.client.render.vfxgraph.sim.ParticleBuffer.layerByte(layer)) return buffer.size(i);
+        for (int i = 0; i < buffer.count(); i++) if (buffer.layer(i) == ParticleBuffer.layerByte(layer)) return buffer.size(i);
         throw new IllegalStateException("Missing layer " + layer);
     }
     private static ActiveEffect find(String name) {

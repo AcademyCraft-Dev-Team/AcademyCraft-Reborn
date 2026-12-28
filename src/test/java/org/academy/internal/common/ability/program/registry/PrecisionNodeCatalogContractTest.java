@@ -4,6 +4,8 @@ import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import com.mojang.serialization.JsonOps;
+import net.minecraft.resources.Identifier;
+import org.academy.AcademyCraft;
 import org.academy.api.common.ability.program.ProgramConfigurationPort;
 import org.academy.api.common.ability.program.ProgramNodeSchema;
 import org.academy.api.common.ability.program.ProgramNodeScope;
@@ -11,8 +13,14 @@ import org.academy.api.common.ability.program.ProgramValueTypes;
 import org.academy.api.common.ability.program.ProgramNodeType;
 import org.academy.api.common.ability.program.ProgramPortDefinition;
 import org.academy.internal.client.ability.program.ProgramConfigurationOptions;
+import org.academy.internal.common.ability.accelerator.program.AcceleratorProgramNodeIds;
+import org.academy.internal.common.ability.aeromanip.program.AeromanipProgramNodeIds;
+import org.academy.internal.common.ability.darkmatter.program.DarkmatterProgramNodeIds;
+import org.academy.internal.common.ability.meltdowner.program.MeltdownerProgramNodeIds;
+import org.academy.internal.common.ability.mentalout.precision.PrecisionGraph;
 import org.academy.internal.common.ability.program.ProgramFactorCatalog;
 import org.academy.internal.common.ability.program.editor.ProgramEditorNodeCatalog;
+import org.academy.internal.common.ability.teleport.program.TeleportProgramNodeIds;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 
@@ -30,6 +38,7 @@ import java.util.Set;
 import java.util.TreeMap;
 import java.util.TreeSet;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -54,30 +63,30 @@ class PrecisionNodeCatalogContractTest {
             "academy:program/darkmatter/action/disassemble_entity",
             "academy:program/darkmatter/action/disassembly_field");
     // New contracts and explicit retirements are tracked without rewriting the historical inventory.
-    private static final Set<net.minecraft.resources.Identifier> DECLARED_ADDITIONS = java.util.stream.Stream.concat(
-            ProgramFactorNodeContractTest.IDS.stream(), java.util.stream.Stream.of(
-            org.academy.internal.common.ability.aeromanip.program.AeromanipProgramNodeIds.VORTEX_PULL,
-            org.academy.internal.common.ability.aeromanip.program.AeromanipProgramNodeIds.ADIABATIC_COMPRESSION,
-            org.academy.internal.common.ability.darkmatter.program.DarkmatterProgramNodeIds.DARKMATTER_INTERFERENCE,
-            org.academy.internal.common.ability.darkmatter.program.DarkmatterProgramNodeIds.DISASSEMBLE,
+    private static final Set<Identifier> DECLARED_ADDITIONS = Stream.concat(
+            ProgramFactorNodeContractTest.IDS.stream(), Stream.of(
+            AeromanipProgramNodeIds.VORTEX_PULL,
+            AeromanipProgramNodeIds.ADIABATIC_COMPRESSION,
+            DarkmatterProgramNodeIds.DARKMATTER_INTERFERENCE,
+            DarkmatterProgramNodeIds.DISASSEMBLE,
             PrecisionProgramNodeIds.FILTER_MENTAL_IMMUNITY,
             PrecisionProgramNodeIds.COORDINATED_EMPOWER,
             PrecisionProgramNodeIds.WIDE_AREA_EMPOWER,
-            org.academy.AcademyCraft.academy("program/factor/target/sight_position"),
-            org.academy.AcademyCraft.academy("program/aeromanip/action/structure/extract_legacy"),
-            org.academy.AcademyCraft.academy("program/factor/aeromanip/action/structure/control"),
-            org.academy.AcademyCraft.academy("program/factor/aeromanip/action/structure/launch"),
-            org.academy.internal.common.ability.teleport.program.TeleportProgramNodeIds.FILTER_SPATIAL_IMMUNITY,
+            AcademyCraft.academy("program/factor/target/sight_position"),
+            AcademyCraft.academy("program/aeromanip/action/structure/extract_legacy"),
+            AcademyCraft.academy("program/factor/aeromanip/action/structure/control"),
+            AcademyCraft.academy("program/factor/aeromanip/action/structure/launch"),
+            TeleportProgramNodeIds.FILTER_SPATIAL_IMMUNITY,
             CommonProgramNodeIds.SAMPLE_VALUE,
-            org.academy.internal.common.ability.meltdowner.program.MeltdownerProgramNodeIds.ENTITY_TRANSFER,
-            org.academy.internal.common.ability.meltdowner.program.MeltdownerProgramNodeIds.SPATIAL_ADDRESS,
-            org.academy.internal.common.ability.meltdowner.program.MeltdownerProgramNodeIds.DIMENSION_CUT,
-            org.academy.internal.common.ability.meltdowner.program.MeltdownerProgramNodeIds.BLOCK_TRANSFER,
-            org.academy.internal.common.ability.accelerator.program.AcceleratorProgramNodeIds.SEPARATE_ENTITY,
-            org.academy.internal.common.ability.accelerator.program.AcceleratorProgramNodeIds.DISPLACE_TARGET,
-            org.academy.internal.common.ability.accelerator.program.AcceleratorProgramNodeIds.WING_SWEEP,
-            org.academy.internal.common.ability.accelerator.program.AcceleratorProgramNodeIds.WING_DASH,
-            org.academy.internal.common.ability.accelerator.program.AcceleratorProgramNodeIds.GUARD_ENTITY)
+            MeltdownerProgramNodeIds.ENTITY_TRANSFER,
+            MeltdownerProgramNodeIds.SPATIAL_ADDRESS,
+            MeltdownerProgramNodeIds.DIMENSION_CUT,
+            MeltdownerProgramNodeIds.BLOCK_TRANSFER,
+            AcceleratorProgramNodeIds.SEPARATE_ENTITY,
+            AcceleratorProgramNodeIds.DISPLACE_TARGET,
+            AcceleratorProgramNodeIds.WING_SWEEP,
+            AcceleratorProgramNodeIds.WING_DASH,
+            AcceleratorProgramNodeIds.GUARD_ENTITY)
     ).collect(Collectors.toUnmodifiableSet());
     private static JsonObject baseline;
     private static Map<String, JsonObject> expectedNodes;
@@ -163,7 +172,7 @@ class PrecisionNodeCatalogContractTest {
                 assertEquals(expected.get("purity").getAsString(), type.purity().name(), context);
                 var capabilities = strings(expected.getAsJsonArray("required_capabilities"));
                 if (entry.id().equals(PrecisionProgramNodeIds.id(
-                        org.academy.internal.common.ability.mentalout.precision.PrecisionGraph.NodeKind.TARGET_MISIDENTIFICATION))) {
+                        PrecisionGraph.NodeKind.TARGET_MISIDENTIFICATION))) {
                     capabilities.add("academy:target_misidentification");
                 }
                 assertEquals(capabilities,
@@ -244,7 +253,7 @@ class PrecisionNodeCatalogContractTest {
                 var context = category + " / " + entry.id();
                 assertEquals(fields.keySet(), defaults.keySet(), context + " configuration fields");
                 for (var field : defaults.entrySet()) {
-                    if (entry.id().equals(org.academy.internal.common.ability.accelerator.program.AcceleratorProgramNodeIds.KINETIC_SHOCKWAVE)
+                    if (entry.id().equals(AcceleratorProgramNodeIds.KINETIC_SHOCKWAVE)
                             && field.getKey().equals("directed")) {
                         var directed = defaults.deepCopy();
                         directed.addProperty("directed", true);
@@ -256,13 +265,12 @@ class PrecisionNodeCatalogContractTest {
                     }
                     var choices = rows(fields.getAsJsonObject(field.getKey()).getAsJsonArray("finite_options"));
                     var options = ProgramConfigurationOptions.options(entry, field.getKey(), field.getValue());
-                    if (entry.id().toString().equals("academy:program/electromaster/action/magnetic_move")
-                            && field.getKey().equals("mode")) {
+                    var magneticMove = entry.id().toString().equals("academy:program/electromaster/action/magnetic_move");
+                    if (magneticMove && field.getKey().equals("mode")) {
                         options = options.stream().filter(option -> !option.value().getAsString().equals("transfer")).toList();
                     }
                     var offeredChoices = choices.stream().map(choice -> choice.get("value"));
-                    if (entry.id().toString().equals("academy:program/electromaster/action/magnetic_move")
-                            && field.getKey().equals("target_type")) {
+                    if (magneticMove && field.getKey().equals("target_type")) {
                         offeredChoices = offeredChoices.filter(choice -> !choice.getAsString().equals("block"));
                     }
                     assertEquals(offeredChoices.toList(),

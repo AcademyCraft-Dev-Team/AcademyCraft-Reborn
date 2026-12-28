@@ -2,6 +2,7 @@ package org.academy.internal.common.ability.mentalout.precision;
 
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
@@ -17,6 +18,7 @@ import org.academy.api.common.ability.program.*;
 import org.academy.api.common.entitycontrol.*;
 import org.academy.api.server.ability.AbilitySystemServer;
 import org.academy.api.server.ability.HostileTargets;
+import org.academy.api.server.ability.program.ProgramSpacePolicy;
 import org.academy.api.server.team.TeamRelations;
 import org.academy.internal.common.ability.Skills;
 import org.academy.internal.common.ability.mentalout.control.MentalIntrusionManager;
@@ -29,8 +31,6 @@ import org.academy.internal.common.ability.mentalout.targeting.MentaloutTargetin
 import org.academy.internal.common.ability.program.*;
 import org.academy.internal.common.ability.program.compile.CompiledProgram;
 import org.academy.internal.common.ability.program.registry.AbilityProgramDefinitions;
-import org.academy.internal.common.ability.program.ProgramReach;
-import org.academy.internal.common.ability.program.ProgramProjection;
 import org.academy.internal.common.ability.program.registry.PrecisionProgramNodeCatalog;
 import org.academy.internal.common.world.damagesource.FriendlyFireSetting;
 import org.academy.internal.common.world.damagesource.PvpSetting;
@@ -143,11 +143,11 @@ public final class PrecisionOperationRuntime {
                         if (termination.kind() != ProgramSessionScheduler.TerminationKind.COMPLETED) {
                             var aborted = transaction.abort();
                             var phase = switch (termination.kind()) {
-                                case CANCELLED -> org.academy.api.common.ability.program.ProgramRunStatus.Phase.CANCELLED;
-                                case EXPIRED -> org.academy.api.common.ability.program.ProgramRunStatus.Phase.EXPIRED;
-                                default -> org.academy.api.common.ability.program.ProgramRunStatus.Phase.FAILED;
+                                case CANCELLED -> ProgramRunStatus.Phase.CANCELLED;
+                                case EXPIRED -> ProgramRunStatus.Phase.EXPIRED;
+                                default -> ProgramRunStatus.Phase.FAILED;
                             };
-                            org.academy.internal.common.ability.program.ProgramRunObservations.settled(invocation, phase,
+                            ProgramRunObservations.settled(invocation, phase,
                                     termination.nodeId(), termination.diagnostic(), termination.port(), termination.detail(),
                                     aborted.rollbackFailures() > 0, player.level().getGameTime());
                             return;
@@ -169,8 +169,8 @@ public final class PrecisionOperationRuntime {
             );
             if (!scheduled) {
                 var aborted = transaction.abort();
-                org.academy.internal.common.ability.program.ProgramRunObservations.settled(invocation,
-                        org.academy.api.common.ability.program.ProgramRunStatus.Phase.FAILED, vmResult.nodeId(),
+                ProgramRunObservations.settled(invocation,
+                        ProgramRunStatus.Phase.FAILED, vmResult.nodeId(),
                         ProgramVmDiagnostic.ACTION_REJECTED, null, "session_admission_rejected",
                         aborted.rollbackFailures() > 0, player.level().getGameTime());
             }
@@ -198,7 +198,7 @@ public final class PrecisionOperationRuntime {
             var aborted = transaction.abort();
             rollbackIncomplete = aborted.rollbackFailures() > 0;
         }
-        org.academy.internal.common.ability.program.ProgramRunObservations.settled(invocation,
+        ProgramRunObservations.settled(invocation,
                 ProgramRunStatus.Phase.FAILED, failure.nodeId(), failure.diagnostic(), failure.port(), failure.detail(),
                 rollbackIncomplete, player.level().getGameTime());
     }
@@ -207,7 +207,7 @@ public final class PrecisionOperationRuntime {
             ServerPlayer player,
             int slot,
             @Nullable ActiveContext[] slots,
-            ActiveContext previous,
+            @Nullable ActiveContext previous,
             boolean feedback,
             float costMultiplier,
             ProgramActionTransaction transaction,
@@ -226,7 +226,7 @@ public final class PrecisionOperationRuntime {
                 return ExecutionResult.failed(PrecisionGraph.Diagnostic.ACTION_FAILED).withVmFailure(failure);
             }
             transaction.release();
-            org.academy.internal.common.ability.program.ProgramRunObservations.settled(invocation,
+            ProgramRunObservations.settled(invocation,
                     ProgramRunStatus.Phase.COMPLETED, -1, ProgramVmDiagnostic.NONE, null, "committed", false, player.level().getGameTime());
             if (Arrays.stream(slots).allMatch(Objects::isNull)) ACTIVE.remove(player.getUUID(), slots);
             return ExecutionResult.completed();
@@ -285,8 +285,8 @@ public final class PrecisionOperationRuntime {
             slots[slot] = activeActions.isEmpty()
                     ? null : new ActiveContext(++nextContextSequence, activeActions, feedback);
             transaction.release();
-            org.academy.internal.common.ability.program.ProgramRunObservations.settled(invocation,
-                    org.academy.api.common.ability.program.ProgramRunStatus.Phase.COMPLETED, -1,
+            ProgramRunObservations.settled(invocation,
+                    ProgramRunStatus.Phase.COMPLETED, -1,
                     ProgramVmDiagnostic.NONE, null, "committed", false, player.level().getGameTime());
             if (Arrays.stream(slots).allMatch(Objects::isNull)) {
                 ACTIVE.remove(player.getUUID());
@@ -488,9 +488,8 @@ public final class PrecisionOperationRuntime {
                     }
                     fixedCost += fixedActionCost(player, action.kind);
                 }
-                case END_INTRUSION, REMOVE_CONTROL -> {
-                }
-                case HEALTH_RATIO_BRANCH, DISTANCE_BRANCH, ENTITY_TYPE_BRANCH,
+                case END_INTRUSION, REMOVE_CONTROL,
+                     HEALTH_RATIO_BRANCH, DISTANCE_BRANCH, ENTITY_TYPE_BRANCH,
                      STATUS_EFFECT_BRANCH -> {
                 }
                 case PATH_TO -> applyDirective(
@@ -503,7 +502,7 @@ public final class PrecisionOperationRuntime {
                         subjectHandles, subjectCosts);
                 case GUARD_MODE -> {
                     var settings = action.guardSettings;
-                    var ordered = action.entities.stream().sorted(java.util.Comparator.comparing(Entity::getUUID)).toList();
+                    var ordered = action.entities.stream().sorted(Comparator.comparing(Entity::getUUID)).toList();
                     for (var i = 0; i < ordered.size(); i++) {
                         var angle = i * 2.399963229728653;
                         var radius = Math.min(settings.spacing() * Math.sqrt(i), settings.detection() * 0.75);
@@ -1694,7 +1693,7 @@ public final class PrecisionOperationRuntime {
     private static boolean projectedPosition(ServerPlayer player, ResolvedPosition position) {
         if (position.dimension().equals(player.level().dimension().identifier())
                 && actionReach(player).contains(position.value())) return false;
-        if (!org.academy.api.server.ability.program.ProgramSpacePolicy.canProject(player)) return false;
+        if (!ProgramSpacePolicy.canProject(player)) return false;
         var p = position.value();
         ProgramProjection.requirePoint(player, new ProgramWorldPosition(position.dimension(), p.x, p.y, p.z));
         return true;
@@ -1713,7 +1712,7 @@ public final class PrecisionOperationRuntime {
     }
 
     private static boolean projectedSubject(ServerPlayer player, Entity entity) {
-        return entity.level() instanceof net.minecraft.server.level.ServerLevel level
+        return entity.level() instanceof ServerLevel level
                 && ProgramProjection.targetAny(player, level, entity.position(), entity) != null;
     }
 

@@ -12,9 +12,9 @@ import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.ClientChatReceivedEvent;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
 import org.academy.AcademyCraft;
-import org.academy.internal.common.ability.program.PrecisionFactorMultiplayerSmoke;
 import org.academy.internal.common.world.level.block.entity.DarkmatterBlockEntity;
 
+import java.io.IOException;
 import java.nio.file.Files;
 
 import static org.academy.internal.common.ability.program.PrecisionFactorMultiplayerSmoke.*;
@@ -85,10 +85,10 @@ public final class PrecisionFactorMultiplayerClientSmoke {
     }
 
     private static boolean clientRole() {
-        return PrecisionFactorMultiplayerSmoke.ROLE.equals("actor") || ROLE.equals("observer");
+        return ROLE.equals("actor") || ROLE.equals("observer");
     }
 
-    private static void report(String text) throws java.io.IOException {
+    private static void report(String text) throws IOException {
         if (reported) return;
         Files.writeString(root().resolve(ROLE + "-result.txt"), text);
         reported = true;

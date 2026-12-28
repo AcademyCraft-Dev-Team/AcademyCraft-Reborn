@@ -19,6 +19,7 @@ import org.academy.api.common.structure.StructureTransactions;
 import org.academy.internal.client.sublevel.SubLevelClientState;
 import org.academy.internal.common.sublevel.SubLevelCollisionRuntime;
 import org.academy.internal.common.sublevel.SubLevelId;
+import org.jspecify.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.Objects;
@@ -44,7 +45,7 @@ public final class SubLevelEmptySpaceSmoke {
     }
 
     @SubscribeEvent
-    public static void client(ClientTickEvent.Post event) {
+    public static void client(ClientTickEvent.Post ignored) {
         if (!ENABLED || finished) return;
         var mc = Minecraft.getInstance();
         if (mc.level == null || mc.player == null) return;
@@ -136,7 +137,7 @@ public final class SubLevelEmptySpaceSmoke {
         }
     }
 
-    private static void finish(Minecraft mc, Throwable problem) {
+    private static void finish(Minecraft mc, @Nullable Throwable problem) {
         if (finished) return;
         finished = true;
         INPUT.forward = false;

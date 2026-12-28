@@ -36,14 +36,15 @@ public final class PipelineMeshPlanner {
             if (section == null) throw new IllegalArgumentException("Dirty section key is required");
         }
         boolean blockEntities = request.containsBlockEntities();
-        if (request.cellCount() == 0) {
-            states.put(epoch, new MeshState(epoch.revision(), request.lightingRevision(),
-                    request.resourceEpoch(), request.cellCount(), blockEntities));
+        var next = new MeshState(epoch.revision(), request.lightingRevision(),
+                request.resourceEpoch(), request.cellCount(), blockEntities);
+        if (next.cells == 0) {
+            states.put(epoch, next);
             return new StructurePipeline.MeshPlan(List.of(), true, blockEntities);
         }
         var previous = states.get(epoch);
         boolean contentChanged = previous == null || previous.revision != epoch.revision()
-                || previous.cells == 0 && request.cellCount() > 0;
+                || previous.cells == 0;
         boolean resourceChanged = previous != null && previous.resource != request.resourceEpoch();
         boolean lightingChanged = previous != null && previous.lighting != request.lightingRevision();
         boolean dirty = !request.dirtySections().isEmpty();
@@ -63,8 +64,7 @@ public final class PipelineMeshPlanner {
         } else {
             plan = new StructurePipeline.MeshPlan(List.of(), true, blockEntities);
         }
-        states.put(epoch, new MeshState(epoch.revision(), request.lightingRevision(),
-                request.resourceEpoch(), request.cellCount(), blockEntities));
+        states.put(epoch, next);
         return plan;
     }
 

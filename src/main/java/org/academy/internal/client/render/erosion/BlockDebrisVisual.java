@@ -5,9 +5,11 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.renderer.rendertype.RenderTypes;
 import net.minecraft.client.renderer.texture.TextureAtlas;
+import net.minecraft.util.LightCoordsUtil;
 import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.phys.Vec3;
+import net.minecraft.world.phys.shapes.CollisionContext;
 import org.academy.api.client.render.LevelRenderEvent;
 import org.academy.api.common.geometry.MaterialGrid;
 import org.academy.internal.common.erosion.ErosionFragment;
@@ -37,10 +39,10 @@ public final class BlockDebrisVisual {
         var bounds = packet.grid.shape().bounds();
         var from = origin.add(bounds.getCenter().x, -.001, bounds.getCenter().z);
         var ground = level.clip(new ClipContext(from, from.add(0, -12, 0), ClipContext.Block.COLLIDER,
-                ClipContext.Fluid.NONE, net.minecraft.world.phys.shapes.CollisionContext.empty()));
+                ClipContext.Fluid.NONE, CollisionContext.empty()));
         if (chips.size() >= 32) chips.removeFirst();
         chips.addLast(new Chip(surface, origin, Math.max(0, origin.y + bounds.minY - ground.getLocation().y),
-                level.getGameTime(), net.minecraft.util.LightCoordsUtil.getLightCoords(level, pos)));
+                level.getGameTime(), LightCoordsUtil.getLightCoords(level, pos)));
     }
 
     public static void draw(LevelRenderEvent event, double now) {

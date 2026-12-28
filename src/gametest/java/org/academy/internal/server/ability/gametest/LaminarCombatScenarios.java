@@ -1,7 +1,6 @@
 package org.academy.internal.server.ability.gametest;
 
 import io.netty.buffer.Unpooled;
-import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.ai.attributes.Attributes;
@@ -22,6 +21,8 @@ import org.academy.internal.common.ability.aeromanip.skills.lv3.LaminarCutter;
 import org.academy.internal.common.ability.level0.skills.OutputControl;
 import org.academy.internal.common.world.damagesource.DestroyBlocksSetting;
 import org.jspecify.annotations.Nullable;
+
+import java.util.List;
 
 import static org.academy.internal.common.entitycontrol.GameTestAttributes.requireAttribute;
 import static org.academy.internal.server.ability.gametest.HostileTargetGameTests.check;
@@ -63,7 +64,7 @@ final class LaminarCombatScenarios {
 
     static void attack(GameTestHelper helper, ServerPlayer caster, ServerPlayer victim, String scenario, Runnable finish) {
         prepare(caster);
-        for (var player : java.util.List.of(caster, victim)) {
+        for (var player : List.of(caster, victim)) {
             requireAttribute(player, Attributes.MAX_HEALTH).setBaseValue(80);
             player.setHealth(80);
             player.invulnerableTime = 0;

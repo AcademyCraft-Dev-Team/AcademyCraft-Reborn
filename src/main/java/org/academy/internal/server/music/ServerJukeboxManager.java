@@ -7,6 +7,7 @@ import net.minecraft.server.level.ServerPlayer;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.entity.player.PlayerEvent;
+import org.academy.internal.common.music.PlaybackTimeline;
 import org.academy.internal.common.music.QueueSnapshot;
 import org.academy.internal.common.music.SharedPlaybackChannel;
 import org.academy.internal.common.music.SharedTrackEntry;
@@ -15,9 +16,9 @@ import org.academy.internal.common.network.MusicJukeboxPackets;
 import org.academy.internal.server.config.MusicConfig;
 import org.misaka.MisakaNetworkServer;
 
-import java.util.HashSet;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
@@ -223,7 +224,7 @@ public final class ServerJukeboxManager {
      * 只读查询：全服点播当前播放时间线（服务端空闲时为空）。
      * 供诊断/测试与后续精密操作接口查询点播状态喵。
      */
-    public static java.util.Optional<org.academy.internal.common.music.PlaybackTimeline> timeline() {
+    public static Optional<PlaybackTimeline> timeline() {
         return channel.timeline();
     }
 

@@ -2,8 +2,14 @@ package org.academy.desktop.grapheditor.preview;
 
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.Screenshot;
+import net.minecraft.client.gui.components.Button;
+import net.minecraft.client.gui.screens.TitleScreen;
+import net.minecraft.client.input.MouseButtonEvent;
+import net.minecraft.client.input.MouseButtonInfo;
+import net.minecraft.client.tutorial.TutorialSteps;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.EntityTypes;
+import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.animal.pig.Pig;
 import net.minecraft.world.level.GameType;
@@ -11,6 +17,7 @@ import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
+import net.neoforged.neoforge.client.gui.LoadingErrorScreen;
 import org.academy.api.client.render.vfxgraph.runtime.VfxGraphManager;
 import org.academy.api.server.ability.AbilitySystemServer;
 import org.academy.internal.common.ability.AbilityCategories;
@@ -34,23 +41,23 @@ public final class LightningNovaClientSmoke {
     private static float outwardHealth;
 
     @SubscribeEvent
-    public static void tick(ClientTickEvent.Post event) {
+    public static void tick(ClientTickEvent.Post ignored) {
         if (!Boolean.getBoolean("academy.lightningNovaSmoke")) return;
         var mc = Minecraft.getInstance();
         if (serverFailure != null) throw new IllegalStateException("Nova server assertion failed", serverFailure);
         if (++total > 2400) throw new IllegalStateException("Nova smoke timed out");
         if (mc.level == null) {
-            if (mc.gui.screen() instanceof net.neoforged.neoforge.client.gui.LoadingErrorScreen warning) {
+            if (mc.gui.screen() instanceof LoadingErrorScreen warning) {
                 for (var widget : warning.children()) {
-                    if (widget instanceof net.minecraft.client.gui.components.Button button
+                    if (widget instanceof Button button
                             && button.getMessage().getString().equals("Proceed to main menu")) {
-                        button.onPress(new net.minecraft.client.input.MouseButtonEvent(0, 0,
-                                new net.minecraft.client.input.MouseButtonInfo(0, 0)));
+                        button.onPress(new MouseButtonEvent(0, 0,
+                                new MouseButtonInfo(0, 0)));
                         break;
                     }
                 }
             }
-            if (!opened && mc.gui.screen() instanceof net.minecraft.client.gui.screens.TitleScreen) {
+            if (!opened && mc.gui.screen() instanceof TitleScreen) {
                 opened = true;
                 mc.createWorldOpenFlows().openWorld("railgun", mc::stop);
             }
@@ -62,7 +69,7 @@ public final class LightningNovaClientSmoke {
         mc.player.setXRot(25); mc.player.xRotO = 25;
         if (!configured) {
             configured = true;
-            mc.getTutorial().setStep(net.minecraft.client.tutorial.TutorialSteps.NONE);
+            mc.getTutorial().setStep(TutorialSteps.NONE);
             server(p -> {
                 var system = AbilitySystemServer.getSystem(p);
                 system.interruptActiveSkills(p);
@@ -80,7 +87,7 @@ public final class LightningNovaClientSmoke {
                 data.setAcademyMaxCp(1000);
                 data.getCpData().setMaxCP(1000);
                 data.getCpData().setAvailableCP(1000);
-                for (var old : p.level().getEntitiesOfClass(net.minecraft.world.entity.Mob.class,
+                for (var old : p.level().getEntitiesOfClass(Mob.class,
                         p.getBoundingBox().inflate(64))) old.discard();
                 target = new Pig(EntityTypes.PIG, p.level());
                 target.setPos(0, 81, 180); target.setNoAi(true); target.setNoGravity(true);

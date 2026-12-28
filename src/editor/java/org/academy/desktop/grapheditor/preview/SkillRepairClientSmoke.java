@@ -1,23 +1,54 @@
 package org.academy.desktop.grapheditor.preview;
 
+import com.mojang.authlib.GameProfile;
+import io.netty.channel.embedded.EmbeddedChannel;
+import net.minecraft.client.CameraType;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.Screenshot;
+import net.minecraft.client.gui.components.Button;
+import net.minecraft.client.gui.screens.TitleScreen;
+import net.minecraft.client.input.MouseButtonEvent;
+import net.minecraft.client.input.MouseButtonInfo;
+import net.minecraft.client.tutorial.TutorialSteps;
+import net.minecraft.core.BlockPos;
+import net.minecraft.network.Connection;
+import net.minecraft.network.protocol.PacketFlow;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.server.network.CommonListenerCookie;
 import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.entity.EntityTypes;
+import net.minecraft.world.entity.Mob;
+import net.minecraft.world.entity.Pose;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.block.Blocks;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
+import net.neoforged.neoforge.client.gui.LoadingErrorScreen;
 import org.academy.api.client.ability.AbilitySystemClient;
+import org.academy.api.common.entitycontrol.ControlDirective;
+import org.academy.api.common.entitycontrol.ControlHandle;
+import org.academy.api.common.entitycontrol.ControlRequest;
+import org.academy.api.common.entitycontrol.MentalControlApi;
 import org.academy.api.server.ability.AbilitySystemServer;
+import org.academy.internal.client.ability.mentalout.PlayerControlClientState;
 import org.academy.internal.common.ability.AbilityCategories;
 import org.academy.internal.common.ability.Skills;
+import org.academy.internal.common.ability.electromaster.skills.lv4.Railgun;
+import org.academy.internal.common.ability.mentalout.control.ImpressionRidingManager;
+import org.academy.internal.common.ability.mentalout.control.MentalIntrusionManager;
+import org.academy.internal.common.ability.mentalout.control.MentaloutControlContext;
+import org.academy.internal.common.ability.mentalout.control.PlayerControlSessionManager;
+import org.academy.internal.common.attachment.AttachmentTypes;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.List;
 import java.util.Set;
+import java.util.UUID;
 import java.util.function.Consumer;
 
 /** Opt-in visual regression in a copied world; excluded from mod artifacts. */
@@ -29,27 +60,27 @@ public final class SkillRepairClientSmoke {
     private static int ticks, total;
     private static boolean reconnected;
     private static ServerPlayer remote;
-    private static net.minecraft.world.entity.Mob subject;
-    private static org.academy.api.common.entitycontrol.ControlHandle relation;
+    private static Mob subject;
+    private static ControlHandle relation;
 
     @SubscribeEvent
-    public static void tick(ClientTickEvent.Post event) {
+    public static void tick(ClientTickEvent.Post ignored) {
         if (!Boolean.getBoolean("academy.skillRepairSmoke")) return;
         var mc = Minecraft.getInstance();
         if (failure != null) throw new IllegalStateException("Skill repair smoke failed", failure);
         if (++total > 4000) throw new IllegalStateException("Skill repair smoke timed out");
         if (mc.level == null) {
-            if (mc.gui.screen() instanceof net.neoforged.neoforge.client.gui.LoadingErrorScreen warning) {
+            if (mc.gui.screen() instanceof LoadingErrorScreen warning) {
                 for (var widget : warning.children()) {
-                    if (widget instanceof net.minecraft.client.gui.components.Button button
+                    if (widget instanceof Button button
                             && button.getMessage().getString().equals("Proceed to main menu")) {
-                        button.onPress(new net.minecraft.client.input.MouseButtonEvent(0, 0,
-                                new net.minecraft.client.input.MouseButtonInfo(0, 0)));
+                        button.onPress(new MouseButtonEvent(0, 0,
+                                new MouseButtonInfo(0, 0)));
                         break;
                     }
                 }
             }
-            if (!opened && mc.gui.screen() instanceof net.minecraft.client.gui.screens.TitleScreen) {
+            if (!opened && mc.gui.screen() instanceof TitleScreen) {
                 opened = true;
                 mc.createWorldOpenFlows().openWorld("railgun", mc::stop);
             }
@@ -61,8 +92,8 @@ public final class SkillRepairClientSmoke {
         mc.player.setXRot(0); mc.player.xRotO = 0;
         if (!configured) {
             configured = true;
-            mc.getTutorial().setStep(net.minecraft.client.tutorial.TutorialSteps.NONE);
-            mc.options.setCameraType(net.minecraft.client.CameraType.FIRST_PERSON);
+            mc.getTutorial().setStep(TutorialSteps.NONE);
+            mc.options.setCameraType(CameraType.FIRST_PERSON);
             mc.options.guiScale().set(2);
             mc.resizeGui();
             if (mc.gui.hud.isHidden()) mc.gui.hud.toggle();
@@ -70,10 +101,10 @@ public final class SkillRepairClientSmoke {
             server(player -> {
                 var level = player.level();
                 for (int x = -8; x <= 8; x++) for (int z = 170; z <= 190; z++) {
-                    level.setBlock(new net.minecraft.core.BlockPos(x, 80, z),
-                            net.minecraft.world.level.block.Blocks.SMOOTH_STONE.defaultBlockState(), 3);
-                    for (int y = 81; y <= 87; y++) level.setBlock(new net.minecraft.core.BlockPos(x, y, z),
-                            net.minecraft.world.level.block.Blocks.AIR.defaultBlockState(), 3);
+                    level.setBlock(new BlockPos(x, 80, z),
+                            Blocks.SMOOTH_STONE.defaultBlockState(), 3);
+                    for (int y = 81; y <= 87; y++) level.setBlock(new BlockPos(x, y, z),
+                            Blocks.AIR.defaultBlockState(), 3);
                 }
                 level.getServer().getCommands().performPrefixedCommand(
                         level.getServer().createCommandSourceStack(), "time set 1000");
@@ -95,9 +126,9 @@ public final class SkillRepairClientSmoke {
         ticks++;
         if (remote != null && ticks >= 260 && ticks < 470) {
             var entity = mc.level.getEntity(remote.getId());
-            if (entity instanceof net.minecraft.world.entity.player.Player avatar) {
+            if (entity instanceof Player avatar) {
                 avatar.setPose(ticks >= 350 && ticks < 410
-                        ? net.minecraft.world.entity.Pose.CROUCHING : net.minecraft.world.entity.Pose.STANDING);
+                        ? Pose.CROUCHING : Pose.STANDING);
                 avatar.setYRot(180); avatar.yRotO = 180;
                 avatar.setYHeadRot(180); avatar.yHeadRotO = 180;
                 avatar.setYBodyRot(180); avatar.yBodyRotO = 180;
@@ -112,16 +143,16 @@ public final class SkillRepairClientSmoke {
         if (ticks == 260) {
             mc.options.guiScale().set(2); mc.resizeGui();
             server(player -> {
-                var profile = new com.mojang.authlib.GameProfile(java.util.UUID.randomUUID(), "ChargeProbe");
-                var cookie = net.minecraft.server.network.CommonListenerCookie.createInitial(profile, false);
+                var profile = new GameProfile(UUID.randomUUID(), "ChargeProbe");
+                var cookie = CommonListenerCookie.createInitial(profile, false);
                 remote = new ServerPlayer(player.level().getServer(), player.level(), profile, cookie.clientInformation());
-                var connection = new net.minecraft.network.Connection(net.minecraft.network.protocol.PacketFlow.SERVERBOUND);
-                new io.netty.channel.embedded.EmbeddedChannel(connection);
+                var connection = new Connection(PacketFlow.SERVERBOUND);
+                new EmbeddedChannel(connection);
                 player.level().getServer().getPlayerList().placeNewPlayer(connection, remote, cookie);
                 remote.teleportTo(player.level(), 0, 81, 178, Set.of(), 180, 0, false);
                 remote.setYHeadRot(180); remote.setYBodyRot(180);
-                remote.setData(org.academy.internal.common.attachment.AttachmentTypes.RAILGUN_DATA,
-                        new org.academy.internal.common.ability.electromaster.skills.lv4.Railgun.Data(true, true, 40, false, false));
+                remote.setData(AttachmentTypes.RAILGUN_DATA,
+                        new Railgun.Data(true, true, 40, false, false));
             });
         }
         if (ticks == 330) captureImage("charge_remote_right");
@@ -129,8 +160,8 @@ public final class SkillRepairClientSmoke {
         if (ticks == 390) captureImage("charge_remote_crouching");
         if (ticks == 410) server(() -> {
             remote.setShiftKeyDown(false);
-            remote.setData(org.academy.internal.common.attachment.AttachmentTypes.RAILGUN_DATA,
-                    new org.academy.internal.common.ability.electromaster.skills.lv4.Railgun.Data(false, true, 40, false, false));
+            remote.setData(AttachmentTypes.RAILGUN_DATA,
+                    new Railgun.Data(false, true, 40, false, false));
         });
         if (ticks == 450) captureImage("charge_remote_left");
         if (ticks == 470) server(player -> {
@@ -140,7 +171,7 @@ public final class SkillRepairClientSmoke {
             system.setPlayerLevel(player.getUUID(), 5);
             for (var skill : AbilityCategories.MENTALOUT.get().getSkills())
                 system.addPlayerSkill(player, skill.getKeyString());
-            for (var skill : java.util.List.of(Skills.MENTAL_INTERVENTION.get(), Skills.MENTAL_INTRUSION.get(), Skills.MENTAL_TAKEOVER.get()))
+            for (var skill : List.of(Skills.MENTAL_INTERVENTION.get(), Skills.MENTAL_INTRUSION.get(), Skills.MENTAL_TAKEOVER.get()))
                 if (!skill.isEnabled(player)) skill.toggle(player);
             var data = system.getPlayerData(player.getUUID());
             data.setAcademyMaxCp(1_000_000);
@@ -152,19 +183,19 @@ public final class SkillRepairClientSmoke {
             subject.setYHeadRot(123); subject.setYBodyRot(123);
             subject.setPersistenceRequired();
             player.level().addFreshEntity(subject);
-            var added = org.academy.internal.common.ability.mentalout.control.MentaloutControlContext.addTarget(player, subject);
+            var added = MentaloutControlContext.addTarget(player, subject);
             if (!added.name().equals("ADDED")) throw new IllegalStateException("Roster: " + added);
         });
         if (ticks == 510) startTakeover();
         if (ticks == 540) verifyTakeover("standing");
-        if (ticks == 560) server(player -> org.academy.internal.common.ability.mentalout.control.PlayerControlSessionManager.toggle(player));
+        if (ticks == 560) server(PlayerControlSessionManager::toggle);
         if (ticks == 590) server(player -> {
-            relation = org.academy.api.common.entitycontrol.MentalControlApi.apply(
-                    org.academy.api.common.entitycontrol.ControlRequest.permanent(player, subject,
-                            net.minecraft.resources.Identifier.parse("academy:skill_repair_probe"), 100,
-                            new org.academy.api.common.entitycontrol.ControlDirective.ImpressionAlliance()));
+            relation = MentalControlApi.apply(
+                    ControlRequest.permanent(player, subject,
+                            Identifier.parse("academy:skill_repair_probe"), 100,
+                            new ControlDirective.ImpressionAlliance()));
             player.teleportTo(player.level(), subject.getX(), subject.getY(), subject.getZ() - 1, Set.of(), 0, 0, false);
-            var result = org.academy.internal.common.ability.mentalout.control.ImpressionRidingManager.requestMount(player, subject);
+            var result = ImpressionRidingManager.requestMount(player, subject);
             if (!result.name().equals("PENDING")) throw new IllegalStateException("Mount: " + result);
         });
         if (ticks == 620) {
@@ -173,7 +204,7 @@ public final class SkillRepairClientSmoke {
         }
         if (ticks == 650) verifyTakeover("riding");
         if (ticks == 670) server(player -> {
-            org.academy.internal.common.ability.mentalout.control.PlayerControlSessionManager.toggle(player);
+            PlayerControlSessionManager.toggle(player);
             relation.close(); subject.discard();
         });
         if (ticks == 710) {
@@ -182,7 +213,7 @@ public final class SkillRepairClientSmoke {
                 reconnected = true;
                 opened = false; configured = false; ready = false; ticks = 0;
                 remote = null; subject = null; relation = null;
-                mc.disconnect(new net.minecraft.client.gui.screens.TitleScreen(), false);
+                mc.disconnect(new TitleScreen(), false);
                 return;
             }
             System.out.println("[skill-repair-smoke] PASSED reconnect and fresh server session revisions");
@@ -192,18 +223,18 @@ public final class SkillRepairClientSmoke {
 
     private static void startTakeover() {
         server(player -> {
-            var session = org.academy.internal.common.ability.mentalout.control.MentalIntrusionManager.startPrecision(player, subject, Long.MAX_VALUE);
+            var session = MentalIntrusionManager.startPrecision(player, subject, Long.MAX_VALUE);
             if (session == null) throw new IllegalStateException("Intrusion setup failed");
-            var result = org.academy.internal.common.ability.mentalout.control.PlayerControlSessionManager.toggle(player);
+            var result = PlayerControlSessionManager.toggle(player);
             if (!result.name().equals("STARTED")) throw new IllegalStateException("Takeover: " + result);
         });
     }
 
     private static void verifyTakeover(String name) {
-        if (!org.academy.internal.client.ability.mentalout.PlayerControlClientState.isController())
+        if (!PlayerControlClientState.isController())
             throw new IllegalStateException("Takeover immediately cancelled: " + name);
         server(() -> {
-            var input = org.academy.internal.common.ability.mentalout.control.PlayerControlSessionManager.mobDirectInput(subject);
+            var input = PlayerControlSessionManager.mobDirectInput(subject);
             if (input.isEmpty()) throw new IllegalStateException("Missing active mob input: " + name);
             System.out.println("[skill-repair-smoke] takeover " + name + " yaw=" + subject.getYRot());
         });

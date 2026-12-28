@@ -1,6 +1,7 @@
 package org.academy.internal.common.ability.mentalout.precision;
 
 import net.minecraft.resources.Identifier;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.LivingEntity;
 import org.academy.api.common.entitycontrol.MentalControlApi;
 import org.academy.api.common.ability.program.*;
@@ -151,7 +152,7 @@ final class PrecisionProgramExecutionBridge {
         var result = new ProgramVm.Session(program).run(
                 gameTime,
                 MAX_FUEL,
-                org.academy.internal.common.ability.program.registry.ProgramExecutorLookup.firstOf(
+                ProgramExecutorLookup.firstOf(
                         categoryExecutors(), AbilityProgramDefinitions.mentalout().executors()),
                 frame
         );
@@ -164,9 +165,9 @@ final class PrecisionProgramExecutionBridge {
         return ReplayResult.failure(diagnostic, result.nodeId(), result.diagnostic());
     }
 
-    private static net.minecraft.server.level.ServerPlayer controller(ProgramExecutionFrame frame) {
+    private static ServerPlayer controller(ProgramExecutionFrame frame) {
         var env = frame.environment(NativeEnvironment.class).orElseThrow();
-        if (env.runtimeView.caster() instanceof net.minecraft.server.level.ServerPlayer player) return player;
+        if (env.runtimeView.caster() instanceof ServerPlayer player) return player;
         throw new IllegalStateException("Empowerment requires a server player");
     }
 

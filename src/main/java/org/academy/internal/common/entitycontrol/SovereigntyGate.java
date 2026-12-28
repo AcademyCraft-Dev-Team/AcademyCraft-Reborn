@@ -1,5 +1,6 @@
 package org.academy.internal.common.entitycontrol;
 
+import net.minecraft.client.Minecraft;
 import net.minecraft.server.level.ServerPlayerGameMode;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.player.Player;
@@ -25,7 +26,7 @@ public final class SovereigntyGate {
 
     private static final class Client {
         private static boolean protectedSite(String site) {
-            var mc = net.minecraft.client.Minecraft.getInstance();
+            var mc = Minecraft.getInstance();
             if (mc == null || mc.player == null || mc.gui.screen() != null) return false;
             return site.startsWith("net/minecraft/client/Minecraft.")
                     ? ControlSovereignty.actionReplay(mc.player) : ControlSovereignty.inputGuard(mc.player);

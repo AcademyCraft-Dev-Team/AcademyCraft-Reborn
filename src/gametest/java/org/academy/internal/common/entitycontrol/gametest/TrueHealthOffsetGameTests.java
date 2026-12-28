@@ -7,15 +7,24 @@ import net.minecraft.gametest.framework.*;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.resources.Identifier;
+import net.minecraft.world.InteractionHand;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.EntityTypes;
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.animal.cow.Cow;
 import net.minecraft.world.entity.ai.attributes.Attributes;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Rotation;
+import net.minecraft.world.phys.Vec3;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.event.RegisterGameTestsEvent;
+import net.neoforged.neoforge.event.entity.living.LivingDamageEvent;
+import net.neoforged.neoforge.event.entity.living.LivingDeathEvent;
+import net.neoforged.neoforge.event.entity.living.LivingHealEvent;
 import net.neoforged.neoforge.registries.RegisterEvent;
 import org.academy.AcademyCraft;
 import org.academy.api.common.damage.LawDetonationDamageSource;
@@ -28,10 +37,14 @@ import org.academy.internal.common.entitycontrol.*;
 import org.academy.internal.common.world.damagesource.CTAEntityActuallyHurt;
 import org.academy.internal.common.world.damagesource.DamageTypes;
 import org.academy.internal.common.world.damagesource.SkillDamageUtil;
+import org.academy.mixin.common.LivingHealthDataAccessor;
 import org.jspecify.annotations.NonNull;
 
+import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Objects;
+import java.util.function.Consumer;
 
 import static org.academy.internal.common.entitycontrol.GameTestAttributes.requireAttribute;
 
@@ -67,7 +80,7 @@ public final class TrueHealthOffsetGameTests {
         locked.locked = true;
         locked.setNoAi(true);
         locked.setNoGravity(true);
-        locked.setPos(helper.absoluteVec(new net.minecraft.world.phys.Vec3(3, 2, 3)));
+        locked.setPos(helper.absoluteVec(new Vec3(3, 2, 3)));
         level.addFreshEntity(locked);
         helper.assertTrue(SkillDamageUtil.applyVerifiedTrueHealth(locked, cta, 30), "Rejected setter must use projection");
         close(helper, 100, EntityControlApi.getAuthoritativeHealth(locked), "Raw health remains locked");
@@ -100,7 +113,7 @@ public final class TrueHealthOffsetGameTests {
         restored.locked = true;
         restored.setNoAi(true);
         restored.setNoGravity(true);
-        restored.setPos(helper.absoluteVec(new net.minecraft.world.phys.Vec3(7, 2, 3)));
+        restored.setPos(helper.absoluteVec(new Vec3(7, 2, 3)));
         restored.getPersistentData().merge(saved);
         level.addFreshEntity(restored);
         close(helper, 60, restored.getHealth(), "Serialized state restores with a new instance mask");
@@ -112,8 +125,8 @@ public final class TrueHealthOffsetGameTests {
         helper.assertTrue(lethalState != null && lethalState.dead, "Death freezes projection");
 
         var protectedCow = helper.spawn(EntityTypes.COW, 11, 2, 3);
-        protectedCow.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND,
-                new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.TOTEM_OF_UNDYING));
+        protectedCow.setItemInHand(InteractionHand.MAIN_HAND,
+                new ItemStack(Items.TOTEM_OF_UNDYING));
         helper.assertTrue(SkillDamageUtil.applyVerifiedTrueHealth(protectedCow, cta, 100), "Totem hit must commit");
         helper.assertTrue(protectedCow.getHealth() == 0 && protectedCow.isDeadOrDying(),
                 "Confirmed true-health death must remain committed after the totem callback");
@@ -124,9 +137,9 @@ public final class TrueHealthOffsetGameTests {
 
 
         var canceled = helper.spawn(EntityTypes.COW, 12, 2, 5);
-        java.util.function.Consumer<net.neoforged.neoforge.event.entity.living.LivingDeathEvent> cancelDeath =
+        Consumer<LivingDeathEvent> cancelDeath =
                 event -> { if (event.getEntity() == canceled) event.setCanceled(true); };
-        net.neoforged.neoforge.common.NeoForge.EVENT_BUS.addListener(cancelDeath);
+        NeoForge.EVENT_BUS.addListener(cancelDeath);
         try {
             SkillDamageUtil.applyVerifiedTrueHealth(canceled, cta, 100);
             helper.assertTrue(canceled.getHealth() == 0 && canceled.isDeadOrDying(),
@@ -135,7 +148,7 @@ public final class TrueHealthOffsetGameTests {
             helper.assertTrue(canceledState == null || canceledState.dead,
                     "Death notification cancellation retains the terminal offset state");
         } finally {
-            net.neoforged.neoforge.common.NeoForge.EVENT_BUS.unregister(cancelDeath);
+            NeoForge.EVENT_BUS.unregister(cancelDeath);
         }
 
         var health = (HealthOffsetAccess) (Object) locked;
@@ -145,14 +158,14 @@ public final class TrueHealthOffsetGameTests {
                 "Invalid damage cannot refresh the deadline");
 
 
-        java.util.function.Consumer<net.neoforged.neoforge.event.entity.living.LivingHealEvent> cancelHeal =
+        Consumer<LivingHealEvent> cancelHeal =
                 event -> { if (event.getEntity() == locked) event.setCanceled(true); };
-        net.neoforged.neoforge.common.NeoForge.EVENT_BUS.addListener(cancelHeal);
+        NeoForge.EVENT_BUS.addListener(cancelHeal);
         try {
             locked.heal(50);
             close(helper, 60, locked.getHealth(), "Canceled healing must not release offset");
         } finally {
-            net.neoforged.neoforge.common.NeoForge.EVENT_BUS.unregister(cancelHeal);
+            NeoForge.EVENT_BUS.unregister(cancelHeal);
         }
 
         verifyDetachedDeath(helper, cta, dm);
@@ -171,7 +184,7 @@ public final class TrueHealthOffsetGameTests {
         detached.setHealth(100);
         close(helper, 70, EntityControlApi.getTrueHealth(detached), "Storage rollback erased a committed hit");
         helper.assertTrue(!VitalSuppressionService.isSuppressed(detached), "Ordinary CTA acquired a persistent lease");
-        helper.assertTrue(java.util.Arrays.stream(net.minecraft.world.entity.LivingEntity.class.getDeclaredMethods())
+        helper.assertTrue(Arrays.stream(LivingEntity.class.getDeclaredMethods())
                         .noneMatch(method -> method.getName().contains("academy$inlineOffsetRead")),
                 "Runtime getHealth helper must have been removed after bytecode inlining");
 
@@ -185,7 +198,7 @@ public final class TrueHealthOffsetGameTests {
             close(helper, 100, locked.getHealth(), "Offset clears at twenty seconds");
             close(helper, 100, CTAEntityActuallyHurt.readTrueHealth(detached), "Detached projection did not expire");
             close(helper, 70, detached.getEntityData().get(
-                    org.academy.mixin.common.LivingHealthDataAccessor.academy$healthAccessor()),
+                    LivingHealthDataAccessor.academy$healthAccessor()),
                     "Offset decay refilled the physical health slot");
             helper.assertTrue(((HealthOffsetAccess) (Object) locked).academy$getHealthOffset() == null,
                     "Expired state must be removed");
@@ -216,14 +229,14 @@ public final class TrueHealthOffsetGameTests {
             }
         };
         requireAttribute(opaque, Attributes.MAX_HEALTH).setBaseValue(100);
-        opaque.setPos(helper.absoluteVec(new net.minecraft.world.phys.Vec3(8, 2, 5)));
+        opaque.setPos(helper.absoluteVec(new Vec3(8, 2, 5)));
         level.addFreshEntity(opaque);
         var vec = new DamageSource(level.registryAccess().lookupOrThrow(Registries.DAMAGE_TYPE)
                 .getOrThrow(DamageTypes.VEC));
-        var hits = new java.util.ArrayList<Float>();
-        java.util.function.Consumer<net.neoforged.neoforge.event.entity.living.LivingDamageEvent.Post> listener =
+        var hits = new ArrayList<Float>();
+        Consumer<LivingDamageEvent.Post> listener =
                 event -> { if (event.getEntity() == opaque) hits.add(event.getHealthDamage()); };
-        net.neoforged.neoforge.common.NeoForge.EVENT_BUS.addListener(listener);
+        NeoForge.EVENT_BUS.addListener(listener);
         try {
             helper.assertTrue(SkillDamageUtil.applyVerifiedTrueHealth(opaque, cta, 30), "Refused CTA write");
             close(helper, 70, CTAEntityActuallyHurt.readTrueHealth(opaque), "Independent getter projection");
@@ -241,7 +254,7 @@ public final class TrueHealthOffsetGameTests {
             close(helper, 0, CTAEntityActuallyHurt.readTrueHealth(opaque), "Committed zero");
             helper.assertTrue(hits.equals(List.of(30f, 20f, 49f, 1f)), "Incorrect damage receipts: " + hits);
         } finally {
-            net.neoforged.neoforge.common.NeoForge.EVENT_BUS.unregister(listener);
+            NeoForge.EVENT_BUS.unregister(listener);
             opaque.discard();
         }
     }

@@ -3,12 +3,12 @@ package org.academy.internal.client.validation;
 import com.google.gson.GsonBuilder;
 import net.minecraft.client.Minecraft;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.entity.ChestBlockEntity;
-import net.minecraft.world.phys.Vec3;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
@@ -16,7 +16,11 @@ import net.neoforged.neoforge.client.event.ClientTickEvent;
 import net.neoforged.neoforge.event.tick.ServerTickEvent;
 import org.academy.AcademyCraft;
 import org.academy.api.common.structure.StructureBlockData;
+import org.academy.api.common.structure.StructureRef;
 import org.academy.api.common.structure.upgrade.StructureProvenance;
+import org.academy.internal.client.sublevel.SubLevelClientState;
+import org.academy.internal.common.world.entity.EntityTypes;
+import org.academy.internal.common.world.entity.skill.HighSpeedJetNozzle;
 import org.academy.nativebridge.physics.PhysicsVector;
 import org.academy.internal.common.structure.transaction.StructureCellPayload;
 import org.academy.internal.common.structure.upgrade.lifecycle.LiveStructureProvenance;
@@ -36,19 +40,19 @@ public final class StructureFractureSmoke {
     private static ServerPlayer player;
     private static SubLevelRuntime runtime;
     private static SubLevelId parent;
-    private static org.academy.api.common.structure.StructureRef originalParent;
-    private static org.academy.internal.common.world.entity.skill.HighSpeedJetNozzle nozzle;
+    private static StructureRef originalParent;
+    private static HighSpeedJetNozzle nozzle;
     private static Set<SubLevelId> before;
     private static List<SubLevelId> children = List.of();
     private static Map<String, Object> result;
 
-    @SubscribeEvent public static void client(ClientTickEvent.Post event) {
+    @SubscribeEvent public static void client(ClientTickEvent.Post ignored) {
         if (!ENABLED) return;
         var mc = Minecraft.getInstance();
         directory = mc.gameDirectory.toPath();
         if (mc.level != null && mc.player != null) ready = true;
         if (!children.isEmpty() && mc.level != null
-                && org.academy.internal.client.sublevel.SubLevelClientState.snapshots(mc.level).size() >= children.size()) clientSamples++;
+                && SubLevelClientState.snapshots(mc.level).size() >= children.size()) clientSamples++;
         if (done) mc.stop();
     }
 
@@ -76,11 +80,11 @@ public final class StructureFractureSmoke {
                 parent = SubLevelCaptureService.capture(player.level(), runtime,
                         List.of(origin, origin.east(), origin.east(2), origin.east(3))).id();
                 var body = runtime.get(parent).orElseThrow();
-                nozzle = new org.academy.internal.common.world.entity.skill.HighSpeedJetNozzle(
-                        org.academy.internal.common.world.entity.EntityTypes.HIGH_SPEED_JET_NOZZLE.get(), player.level());
+                nozzle = new HighSpeedJetNozzle(
+                        EntityTypes.HIGH_SPEED_JET_NOZZLE.get(), player.level());
                 originalParent = SubLevelStructureRefs.of(body, player.level().dimension().identifier(),
                         SubLevelActivationRegistry.find(parent).orElseThrow().generation());
-                nozzle.attachToStructure(player.getUUID(), originalParent, new BlockPos(2, 0, 0), net.minecraft.core.Direction.UP);
+                nozzle.attachToStructure(player.getUUID(), originalParent, new BlockPos(2, 0, 0), Direction.UP);
                 nozzle.markTemporary();
                 check(player.level().addFreshEntity(nozzle), "fixture nozzle admission failed");
                 check(LiveStructureProvenance.commitCapture(event.getServer(), SubLevelStructureRefs.of(body,
@@ -97,7 +101,7 @@ public final class StructureFractureSmoke {
                 runtime.refreshGeometry(parent);
                 if ("before_commit".equals(System.getProperty("academy.structureFractureFault"))) {
                     check(runtime.get(parent).isPresent() && !SubLevelFractures.pending(player.level(), parent), "precommit rollback lost source");
-                    check(runtime.subLevels().stream().filter(it -> !before.contains(it.id()) && !it.id().equals(parent)).count() == 0,
+                    check(runtime.subLevels().stream().noneMatch(it -> !before.contains(it.id()) && !it.id().equals(parent)),
                             "precommit rollback retained target owner");
                     phase = 2;
                 } else phase = 3;
@@ -128,7 +132,7 @@ public final class StructureFractureSmoke {
                 check(cells == 3 && diamonds == 3, "inventory or block conservation failed");
                 var mount = nozzle.structureMount().orElseThrow();
                 check(!nozzle.isRemoved() && children.stream().anyMatch(id -> id.value().equals(mount.reference().id()))
-                        && mount.offset().equals(new BlockPos(2, 0, 0)) && mount.face() == net.minecraft.core.Direction.UP
+                        && mount.offset().equals(new BlockPos(2, 0, 0)) && mount.face() == Direction.UP
                         && player.getUUID().equals(nozzle.ownerUuid()) && nozzle.isTemporary() && nozzle.activeTicks() == 0,
                         "nozzle support did not follow its unique fragment without activation changes");
                 nozzle.attachToStructure(player.getUUID(), originalParent, mount.offset(), mount.face());

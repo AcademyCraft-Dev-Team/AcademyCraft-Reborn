@@ -29,15 +29,22 @@ import org.academy.internal.common.ability.proficiency.ProficiencySkillSettings;
 import org.academy.internal.common.ability.mentalout.precision.PrecisionOperationRuntime;
 import org.academy.internal.common.ability.program.AbilityProgramManager;
 import org.academy.internal.common.ability.program.ServerProgramScheduler;
+import org.academy.internal.common.network.EntityExecutionAckPacket;
 import org.academy.internal.common.network.MusicSyncPackets;
 import org.academy.internal.common.network.MusicAccountPackets;
 import org.academy.internal.common.network.MagneticHookActionPacket;
+import org.academy.internal.common.world.item.CoinItem;
+import org.academy.internal.server.ability.EntityAbilityRuntime;
 import org.academy.internal.server.music.MusicRoomManager;
 import org.academy.internal.server.music.ResolveService;
 import org.academy.internal.server.music.ServerJukeboxManager;
 import org.academy.internal.server.music.SharedAccountService;
 import org.academy.internal.common.network.misaka.*;
+import org.academy.internal.common.network.NativeStructureMinePacket;
+import org.academy.internal.common.network.NativeStructureUsePacket;
 import org.academy.internal.common.network.PlayerLeftClickSwingPacket;
+import org.academy.internal.common.network.SubLevelInteractPacket;
+import org.academy.internal.common.network.SubLevelMiningPacket;
 import org.academy.internal.common.world.damagesource.DestroyBlocksSetting;
 import org.academy.internal.common.world.damagesource.FriendlyFireSetting;
 import org.academy.internal.common.world.damagesource.PvpSetting;
@@ -51,10 +58,10 @@ import org.academy.internal.server.misaka.MisakaComputeDevicesBootstrap;
 import org.academy.internal.server.misaka.SatelliteMisakaRelayAccess;
 import org.academy.internal.server.misaka.ServerMisakaComputeAccess;
 import org.academy.internal.server.misaka.WirelessForwardingMisakaNAT;
-import org.academy.internal.server.world.level.storage.Player;
 import org.academy.internal.common.ability.accelerator.reflection.VectorReflectionRuntime;
 import org.academy.internal.server.world.level.storage.WorldData;
 import org.academy.internal.server.world.level.storage.WorldDataStore;
+import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 
 import java.nio.file.Path;
@@ -103,8 +110,8 @@ public final class AcademyCraftServer {
         temporalRuntime = new TemporalRuntime(server);
         vectorReflectionRuntime = new VectorReflectionRuntime(server);
         abilitySystemServer = new AbilitySystemServer(context, worldData, abilityConfig);
-        org.academy.internal.server.ability.EntityAbilityRuntime.install();
-        org.academy.internal.common.network.EntityExecutionAckPacket.initServer();
+        EntityAbilityRuntime.install();
+        EntityExecutionAckPacket.initServer();
         WirelessManager.initServer();
         PvpSetting.initServer();
         FriendlyFireSetting.initServer();
@@ -118,11 +125,11 @@ public final class AcademyCraftServer {
         ResolveService.init(musicConfig);
         MusicAccountPackets.initServer();
         PlayerLeftClickSwingPacket.initServer();
-        org.academy.internal.common.network.NativeStructureUsePacket.initServer();
-        org.academy.internal.common.network.NativeStructureMinePacket.initServer();
-        org.academy.internal.common.network.SubLevelInteractPacket.initServer();
-        org.academy.internal.common.network.SubLevelMiningPacket.initServer();
-        org.academy.internal.common.world.item.CoinItem.initServer();
+        NativeStructureUsePacket.initServer();
+        NativeStructureMinePacket.initServer();
+        SubLevelInteractPacket.initServer();
+        SubLevelMiningPacket.initServer();
+        CoinItem.initServer();
         MagneticHookActionPacket.initServer();
         MisakaPackets.initServer();
         MisakaNAT.install(WirelessForwardingMisakaNAT.INSTANCE);
@@ -225,7 +232,7 @@ public final class AcademyCraftServer {
      * World-generation gate for the imag-phase lake feature. Worldgen runs on worker threads, so this
      * reads the shared config independently of the gameplay runtime's later initialization.
      */
-    public static boolean isImagPhaseGenerationEnabled(net.minecraft.server.level.ServerLevel level) {
+    public static boolean isImagPhaseGenerationEnabled(@Nullable ServerLevel level) {
         if (level == null) return true;
         return isImagPhaseGenerationEnabledForServer(level.getServer());
     }

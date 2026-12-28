@@ -38,6 +38,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.stream.Stream;
 
 /** Real soft-break events, natural scheduled ticks and staged capture in an isolated copied save. */
 @EventBusSubscriber(modid = AcademyCraft.MOD_ID, value = Dist.CLIENT)
@@ -142,7 +143,7 @@ public final class StructureCapturePreparationSmoke {
         // setBlock can temporarily expose a chunk while teleport/player tracking is still
         // moving its FULL ticket. Observe ten consecutive loaded ticks before scheduling the
         // behavior under test; source-unloaded admission remains a production hard failure.
-        boolean loaded = java.util.stream.Stream.concat(FLOOR.keySet().stream(), PLANTS.stream()).allMatch(pos ->
+        boolean loaded = Stream.concat(FLOOR.keySet().stream(), PLANTS.stream()).allMatch(pos ->
                 player.level().getChunkSource().getChunkNow(pos.getX() >> 4, pos.getZ() >> 4) != null);
         loadedSourceTicks = loaded ? loadedSourceTicks + 1 : 0;
         if (loadedSourceTicks < 10 || player.level().getGameTime() - builtAt < 10) return;
@@ -276,7 +277,7 @@ public final class StructureCapturePreparationSmoke {
     }
 
     @SubscribeEvent
-    public static void clientTick(ClientTickEvent.Post event) {
+    public static void clientTick(ClientTickEvent.Post ignored) {
         if (!ENABLED || closing) return;
         var client = Minecraft.getInstance();
         if (failed || complete) { closing = true; client.stop(); return; }

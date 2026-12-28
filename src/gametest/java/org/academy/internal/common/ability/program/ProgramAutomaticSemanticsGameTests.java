@@ -4,18 +4,21 @@ import com.google.gson.JsonObject;
 import com.mojang.serialization.MapCodec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import net.minecraft.core.Holder;
+import net.minecraft.core.registries.Registries;
 import net.minecraft.gametest.framework.*;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.level.block.Rotation;
+import net.minecraft.world.phys.Vec3;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.RegisterGameTestsEvent;
 import net.neoforged.neoforge.registries.RegisterEvent;
 import org.academy.AcademyCraft;
 import org.academy.api.common.ability.program.*;
+import org.academy.api.common.data.AbilityData;
 import org.academy.api.server.ability.AbilitySystemServer;
 import org.academy.internal.common.ability.AbilityCategories;
 import org.academy.internal.common.ability.program.registry.AbilityProgramDefinition;
@@ -35,7 +38,7 @@ public final class ProgramAutomaticSemanticsGameTests {
 
     @SubscribeEvent
     private static void registerType(RegisterEvent event) {
-        event.register(net.minecraft.core.registries.Registries.TEST_INSTANCE_TYPE, TYPE, () -> Instance.CODEC);
+        event.register(Registries.TEST_INSTANCE_TYPE, TYPE, () -> Instance.CODEC);
     }
 
     @SubscribeEvent
@@ -62,14 +65,14 @@ public final class ProgramAutomaticSemanticsGameTests {
         private final CapturedProgramPlayer capture;
         private Peer(GameTestHelper helper) {
             var level = helper.getLevel();
-            var position = helper.absoluteVec(new net.minecraft.world.phys.Vec3(4, 4, 4));
+            var position = helper.absoluteVec(new Vec3(4, 4, 4));
             capture = CapturedProgramPlayer.create(level, UUID.randomUUID(), "precision-sema", position);
             player = capture.player();
             try {
                 var system = AbilitySystemServer.getSystem(player);
                 system.setPlayerAbilityCategory(player.getUUID(), AbilityCategories.ACCELERATOR.get());
                 system.setPlayerLevel(player.getUUID(), 5);
-                system.setPlayerStatus(player.getUUID(), org.academy.api.common.data.AbilityData.Status.NORMAL);
+                system.setPlayerStatus(player.getUUID(), AbilityData.Status.NORMAL);
                 if (system.getPlayerData(player.getUUID()) == null || system.getPlayerLevel(player.getUUID()) != 5) {
                     throw new IllegalStateException("Real ability data was not admitted");
                 }
@@ -171,9 +174,7 @@ public final class ProgramAutomaticSemanticsGameTests {
                 pulseFailure();
                 check(retryAt() == failureTick + 100, "A blocked retry changed the cooldown deadline");
             });
-            after(2, () -> {
-                check(failedTraces() == 0, "Failed loop retried before its cooldown");
-            });
+            after(2, () -> check(failedTraces() == 0, "Failed loop retried before its cooldown"));
             after(99, () -> {
                 check(peer.player.level().getGameTime() == failureTick + 99, "Expected exact final blocked tick");
                 pulseFailure();

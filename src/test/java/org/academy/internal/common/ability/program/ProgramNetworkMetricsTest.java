@@ -1,5 +1,6 @@
 package org.academy.internal.common.ability.program;
 
+import io.netty.buffer.ByteBuf;
 import io.netty.buffer.Unpooled;
 import net.minecraft.network.codec.StreamCodec;
 import org.academy.api.common.profiler.AcademyProfiler;
@@ -17,7 +18,7 @@ class ProgramNetworkMetricsTest {
 
     @Test void countsActualCodecBytesOnceWithoutMovingOtherIndices() {
         var encodes = new AtomicInteger(); var decodes = new AtomicInteger();
-        var raw = StreamCodec.<io.netty.buffer.ByteBuf, Integer>of((buffer, value) -> {
+        var raw = StreamCodec.<ByteBuf, Integer>of((buffer, value) -> {
             encodes.incrementAndGet(); buffer.writeInt(value);
         }, buffer -> { decodes.incrementAndGet(); return buffer.readInt(); });
         var codec = ProgramNetworkMetrics.instrument(ProgramNetworkMetrics.Kind.SAVE, raw);
@@ -37,8 +38,8 @@ class ProgramNetworkMetricsTest {
     }
 
     @Test void disabledAndReadOnlyObserverPathsDoNotRecordSyntheticReceives() {
-        var codec = ProgramNetworkMetrics.instrument(ProgramNetworkMetrics.Kind.RESULT,
-                StreamCodec.<io.netty.buffer.ByteBuf, Integer>of((buffer, value) -> buffer.writeInt(value), buffer -> buffer.readInt()));
+        StreamCodec<ByteBuf, Integer> codec = ProgramNetworkMetrics.instrument(ProgramNetworkMetrics.Kind.RESULT,
+                StreamCodec.of(ByteBuf::writeInt, ByteBuf::readInt));
         ProgramNetworkMetrics.resetCapture(false);
         var buffer = Unpooled.buffer();
         try {
@@ -57,7 +58,7 @@ class ProgramNetworkMetricsTest {
     @Test void codecFailureKeepsTheOriginalExceptionAndPartialWriteBehavior() {
         var failure = new IllegalArgumentException("original");
         var codec = ProgramNetworkMetrics.instrument(ProgramNetworkMetrics.Kind.IMPORT,
-                StreamCodec.<io.netty.buffer.ByteBuf, Integer>of((buffer, value) -> {
+                StreamCodec.<ByteBuf, Integer>of((buffer, value) -> {
                     buffer.writeByte(1); throw failure;
                 }, buffer -> { buffer.readByte(); throw failure; }));
         ProgramNetworkMetrics.resetCapture(true);

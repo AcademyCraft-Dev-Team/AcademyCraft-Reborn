@@ -8,7 +8,6 @@ import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.network.ServerGamePacketListenerImpl;
-import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
@@ -36,7 +35,7 @@ import org.academy.api.common.gson.TypeHandler;
 import org.academy.api.common.util.ViewTargetScanner;
 import org.academy.api.server.ability.AbilitySystemServer;
 import org.academy.api.server.effect.EntityCutEffects;
-import org.academy.internal.common.sounds.SoundEvents;
+import org.academy.internal.common.sounds.SkillSounds;
 import org.academy.api.server.ability.DarkmatterGraphEffects;
 import org.academy.api.server.vanilla.MinecraftServerContext;
 import org.academy.internal.common.ability.AbilityCategories;
@@ -234,7 +233,7 @@ public final class DarkmatterCut extends Skill {
         }
 
         @SubscribeEvent
-        public static void onStopped(ServerStoppedEvent event) {
+        public static void onStopped(ServerStoppedEvent ignored) {
             SLASH_ROLLS.clear();
         }
 
@@ -279,10 +278,10 @@ public final class DarkmatterCut extends Skill {
                     || damageScale < 0.0f
                     || damageScale > 2.0f
                     || !Float.isFinite(baseCost)
-                    || baseCost < -1.0f
-                    || !(player.level() instanceof ServerLevel level)) {
+                    || baseCost < -1.0f) {
                 return false;
             }
+            var level = player.level();
             var horizontal = new Vec3(direction.x, 0.0, direction.z);
             if (maximumRadius > 0.0 && horizontal.lengthSqr() < 1.0E-8) return false;
             var skill = Skills.DARKMATTER_CUT.get();
@@ -325,8 +324,8 @@ public final class DarkmatterCut extends Skill {
                         float rollRadians = nextSlashRollRadians(player.getUUID(), player.getRandom());
                         var normal = CutPlane.fromForwardAndRoll(origin, visualDirection, rollRadians).normal();
                         spawnSlash(player, visualDirection, phase.gamma() > 0.0f ? 2.0f : 1.0f, 1, rollRadians);
-                        level.playSound(null, player.blockPosition(), SoundEvents.DARKMATTER_CUT.get(),
-                                SoundSource.PLAYERS, 1.0f, 1.0f);
+                        var slashSound = phase.beta() > phase.alpha() ? SkillSounds.DARKMATTER_CUT_BETA : SkillSounds.DARKMATTER_CUT_ALPHA;
+                        slashSound.play(player);
                         var system = AbilitySystemServer.getSystem(player);
                         var damage = directDamage(phase.alpha(), phase.beta())
                                 * system.getPlayerAbilityPowerMultiplier(player.getUUID())
@@ -355,8 +354,7 @@ public final class DarkmatterCut extends Skill {
                                     context.milestone() >= 3 ? 4 : 8, () -> {
                                         if (!player.isAlive() || player.level() != level) return;
                                         spawnSlash(player, visualDirection, 1.5f, -1, -rollRadians);
-                                        level.playSound(null, player.blockPosition(), SoundEvents.DARKMATTER_CUT.get(),
-                                                SoundSource.PLAYERS, 1.0f, 1.18f);
+                                        slashSound.play(player);
                                         var reverseNormal = CutPlane.fromForwardAndRoll(
                                                 origin, visualDirection, -rollRadians).normal();
                                         for (var targetId : mirroredTargets) {

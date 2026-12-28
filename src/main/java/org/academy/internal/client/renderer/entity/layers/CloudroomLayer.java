@@ -19,6 +19,7 @@ import org.academy.internal.client.render.vfx.WorldLineOverlayPass;
 import org.academy.internal.client.render.entitycut.VanillaEntitySnapshot;
 import org.academy.internal.common.ability.Skills;
 import org.academy.internal.common.ability.meltdowner.skills.lv3.Cloudroom;
+import org.academy.internal.common.skilldata.SkillData;
 
 import java.util.function.Function;
 
@@ -43,7 +44,7 @@ public final class CloudroomLayer<S extends LivingEntityRenderState, M extends E
         if (player == null || !player.isAlive() || entity == player || entity.level() != player.level()
                 || !entity.isAlive() || entity.isSpectator()) return false;
         var skill = Skills.CLOUDROOM.get();
-        if (!AbilitySystemClient.getSkillData(skill).map(data -> data.isEnabled()).orElse(false)) return false;
+        if (!AbilitySystemClient.getSkillData(skill).map(SkillData::isEnabled).orElse(false)) return false;
         var milestone = AbilitySystemClient.getSkillProficiencyMilestone(skill);
         if (entity.isInvisibleTo(player) && milestone < 3) return false;
         var radius = Cloudroom.detectionRadius(milestone);

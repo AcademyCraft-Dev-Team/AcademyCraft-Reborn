@@ -5,13 +5,13 @@ import net.minecraft.core.BlockPos
 import net.minecraft.network.chat.Component
 import net.minecraft.util.Mth
 import net.minecraft.world.entity.player.Inventory
+import net.minecraft.world.inventory.ContainerLevelAccess
 import org.academy.api.client.gui.animation.EasingFunctions
 import org.academy.api.client.gui.animation.ObjectAnimator
 import org.academy.api.client.gui.dsl.*
 import org.academy.api.client.gui.layout.Gravity
 import org.academy.api.client.gui.layout.Orientation
 import org.academy.api.client.gui.screen.ContainerUiScreen
-import org.academy.api.client.gui.text.model.TextShapingOptions
 import org.academy.api.client.gui.util.attributeRow
 import org.academy.api.client.gui.util.infoArea
 import org.academy.api.client.gui.util.infoRow
@@ -162,7 +162,7 @@ class WirelessNodeScreen(
             val boundMenu = WirelessNodeMenu(
                 menu.containerId,
                 playerInventory,
-                net.minecraft.world.inventory.ContainerLevelAccess.create(level, mainPos),
+                ContainerLevelAccess.create(level, mainPos),
                 entity
             )
             return WirelessNodeScreen(boundMenu, playerInventory, title, entity)

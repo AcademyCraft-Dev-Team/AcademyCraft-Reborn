@@ -19,6 +19,7 @@ import net.minecraft.world.phys.EntityHitResult;
 import net.minecraft.world.phys.Vec3;
 import org.academy.api.common.damage.AbilityHitEffects;
 import org.academy.api.common.damage.SkillDamageSource;
+import org.academy.api.server.ability.DarkmatterGraphEffects;
 import org.academy.internal.common.ability.Skills;
 import org.academy.internal.common.ability.darkmatter.targeting.DarkmatterTargeting;
 import org.academy.internal.common.ability.level0.skills.OutputControl;
@@ -158,7 +159,7 @@ public final class DarkmatterFeatherProjectile extends AbstractArrow implements 
                 : hurtTarget(level, target, source, damage, exposureBurstDamage);
         if (hit && owner instanceof ServerPlayer player) {
             Skills.DARKMATTER_RADIATION.get().reportActivity(player, true);
-            org.academy.api.server.ability.DarkmatterGraphEffects.lightContact(target);
+            DarkmatterGraphEffects.lightContact(target);
         }
         var velocity = getDeltaMovement();
         if (!hit || velocity.lengthSqr() < 1.0e-8) { discard(); return; }

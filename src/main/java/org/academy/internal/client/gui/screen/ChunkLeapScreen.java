@@ -5,12 +5,14 @@ import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.input.MouseButtonEvent;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceKey;
+import net.minecraft.util.Util;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.Level;
-import org.academy.api.client.ability.AbilitySystemClient;
 import org.academy.api.client.gui.screen.UiScreen;
+import org.academy.api.client.resources.sounds.SkillSoundClient;
 import org.academy.internal.client.gui.AcademyGuiFont;
 import org.academy.internal.client.ability.teleport.ChunkLeapClientConfig;
 import org.academy.internal.client.ability.teleport.ChunkLeapGodView;
@@ -26,12 +28,14 @@ import org.academy.internal.common.ability.teleport.chunk.ChunkLeapPackets;
 import org.academy.internal.common.ability.teleport.chunk.ChunkLeapRegion;
 import org.academy.internal.common.ability.teleport.chunk.ChunkLeapSelection;
 import org.academy.internal.common.ability.teleport.map.ChunkMapClientState;
+import org.academy.internal.common.sounds.SkillSounds;
 import org.academy.internal.gui.map.ChunkMapRenderer;
 import org.academy.internal.gui.map.ChunkMapSelection;
 import org.jspecify.annotations.Nullable;
 import org.misaka.MisakaNetworkClient;
 
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -51,9 +55,7 @@ import java.util.UUID;
  * selection near the viewport's top-left and made panning fly off.
  */
 public final class ChunkLeapScreen extends UiScreen {
-    private static final int PANEL_BORDER = SkillGuiTokens.BORDER_PRIMARY;
     private static final int BORDER_DIM = SkillGuiTokens.DIVIDER_INNER;
-    private static final int PANEL = SkillGuiTokens.SURFACE_PANEL;
     private static final int INSET = SkillGuiTokens.SURFACE_ROW;
     private static final int TEXT = SkillGuiTokens.TEXT_PRIMARY;
     private static final int DIM = SkillGuiTokens.TEXT_SECONDARY;
@@ -186,7 +188,7 @@ public final class ChunkLeapScreen extends UiScreen {
         if (result.isEmpty() && minecraft.level != null) {
             result.add(minecraft.level.dimension());
         }
-        result.sort((a, b) -> a.identifier().toString().compareTo(b.identifier().toString()));
+        result.sort(Comparator.comparing(dimension -> dimension.identifier().toString()));
         return result;
     }
 
@@ -336,7 +338,7 @@ public final class ChunkLeapScreen extends UiScreen {
                 font.width(Component.translatable("chunk_leap.page.entities"))) * 2 + 16;
         var tabsLeft = (width - tabsWidth) / 2;
         var pickerRight = frame.right() - guideWidth - 2;
-        var pickerWidth = Math.min(142, Math.max(92, frame.width() / 4));
+        var pickerWidth = Math.clamp(frame.width() / 4, 92, 142);
         var pickerMinLeft = tabsLeft + tabsWidth + 4;
         var compactHeader = tabsLeft < titleRight || pickerRight - pickerMinLeft < 78;
         var titleY = SkillTypography.centerY(frame.y() + 5, CONTROL_H, font);
@@ -348,7 +350,8 @@ public final class ChunkLeapScreen extends UiScreen {
         var titleBounds = new Rect(titleLeft, frame.y() + 5, Math.max(0, titleLimitRight - titleLeft), CONTROL_H);
         var headerBottom = frame.y() + (compactHeader ? 41 : 26);
         var footer = new Rect(frame.x(), frame.bottom() - FOOTER_H, frame.width(), FOOTER_H);
-        var sideWidth = Math.min(frame.width() - 92, Math.clamp(frame.width() * 31 / 100, 139, 300));
+        var preferredSideWidth = frame.width() * 31 / 100;
+        var sideWidth = Math.min(frame.width() - 92, Math.clamp(preferredSideWidth, 139, 300));
         var divider = frame.right() - sideWidth;
         var tools = new Rect(frame.x() + pad, headerBottom + 1, divider - frame.x() - 2 * pad, 22);
         var map = new Rect(tools.x(), tools.bottom(), tools.width(), Math.max(1, footer.y() - pad - tools.bottom()));
@@ -361,8 +364,8 @@ public final class ChunkLeapScreen extends UiScreen {
      * Chunks per axis this client is willing to load, which bounds how much the map may show.
      */
     private static int loadableChunksPerAxis() {
-        return Math.max(4, Math.min(ChunkMapViewClient.MAX_REQUEST_SIDE,
-                ChunkLeapClientConfig.viewRadiusChunks() * 2));
+        int diameter = ChunkLeapClientConfig.viewRadiusChunks() * 2;
+        return Math.clamp(diameter, 4, ChunkMapViewClient.MAX_REQUEST_SIDE);
     }
 
     /**
@@ -438,7 +441,7 @@ public final class ChunkLeapScreen extends UiScreen {
     public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
         // God view replaces the whole map: the detached camera renders real terrain behind this screen, so
         // only a small hint bar is drawn. The screen stays open to keep receiving the C and Esc keys.
-        if (pendingTeleportId != null && net.minecraft.util.Util.getMillis() >= teleportDeadline) {
+        if (pendingTeleportId != null && Util.getMillis() >= teleportDeadline) {
             pendingTeleportId = null;
             flash("chunk_leap.status.teleport_timeout", DANGER);
         }
@@ -475,7 +478,7 @@ public final class ChunkLeapScreen extends UiScreen {
         }
         updateHoverInspection(g, mouseX, mouseY);
         renderCompass(graphics, g);
-        border(graphics, g.left(), g.top(), g.width(), g.height(), BORDER_DIM);
+        border(graphics, g.left(), g.top(), g.width(), g.height());
 
         renderSidePanel(graphics, mouseX, mouseY);
         if (coordinateBoxesVisible && coordinateXBox != null && coordinateZBox != null) {
@@ -521,7 +524,7 @@ public final class ChunkLeapScreen extends UiScreen {
         var visible = chunks.stream().filter(chunk -> chunk.x() >= g.minVisibleChunkX()
                         && chunk.x() <= g.maxVisibleChunkX() && chunk.z() >= g.minVisibleChunkZ()
                         && chunk.z() <= g.maxVisibleChunkZ())
-                .min(java.util.Comparator.comparingInt(ChunkPos::z).thenComparingInt(ChunkPos::x)).orElse(null);
+                .min(Comparator.comparingInt(ChunkPos::z).thenComparingInt(ChunkPos::x)).orElse(null);
         if (visible == null || g.height() < 16) return null;
         var label = Component.translatable(target ? "chunk_leap.region.b" : "chunk_leap.region.a");
         var w = font.width(label) + 6;
@@ -703,7 +706,7 @@ public final class ChunkLeapScreen extends UiScreen {
     /** Renders the inspection readout for the hovered chunk, if one has arrived. */
     private void renderInspection(GuiGraphicsExtractor graphics, int x, int y) {
         if (hoveredChunk == Long.MIN_VALUE || dimension == null) return;
-        var chunk = net.minecraft.world.level.ChunkPos.unpack(hoveredChunk);
+        var chunk = ChunkPos.unpack(hoveredChunk);
         var report = ChunkMapClientState.inspection(
                 dimension.identifier().toString(), chunk.x(), chunk.z());
         graphics.text(font, Component.translatable("chunk_leap.inspect.title"), x, y, DIM);
@@ -947,8 +950,8 @@ public final class ChunkLeapScreen extends UiScreen {
         }
     }
 
-    private static void border(GuiGraphicsExtractor graphics, int x, int y, int w, int h, int color) {
-        SkillChromeDraw.strokeRectExact(graphics, x, y, w, h, color);
+    private static void border(GuiGraphicsExtractor graphics, int x, int y, int w, int h) {
+        SkillChromeDraw.strokeRectExact(graphics, x, y, w, h, BORDER_DIM);
     }
 
     private static boolean inside(double mouseX, double mouseY, int x, int y, int w, int h) {
@@ -1189,6 +1192,7 @@ public final class ChunkLeapScreen extends UiScreen {
                 var g = geometry();
                 if (!gesture.dragged && inside(event.x(), event.y(), g.left(), g.top(), g.width(), g.height())
                         && selection.setTarget(targetAnchorAt(event.x(), event.y()))) {
+                        SkillSoundClient.playLocal(SkillSounds.CHUNK_LEAP_SELECT);
                     flash("chunk_leap.status.target_set", MUTED);
                 }
             }
@@ -1392,7 +1396,7 @@ public final class ChunkLeapScreen extends UiScreen {
     }
 
     private boolean hasConfirmation() {
-        if (confirmation != null && (net.minecraft.util.Util.getMillis() >= confirmationUntil
+        if (confirmation != null && (Util.getMillis() >= confirmationUntil
                 || !confirmation.equals(fingerprint()))) cancelConfirmation();
         return confirmation != null;
     }
@@ -1413,7 +1417,7 @@ public final class ChunkLeapScreen extends UiScreen {
         var operation = fingerprint();
         if (ChunkLeapClientConfig.confirmSwap() && !hasConfirmation()) {
             confirmation = operation;
-            confirmationUntil = net.minecraft.util.Util.getMillis() + 10_000;
+            confirmationUntil = Util.getMillis() + 10_000;
             operationGuide.reset();
             return;
         }
@@ -1427,7 +1431,7 @@ public final class ChunkLeapScreen extends UiScreen {
             var source = entity.source();
             var target = entity.target();
             pendingTeleportId = UUID.randomUUID();
-            teleportDeadline = net.minecraft.util.Util.getMillis() + 30_000;
+            teleportDeadline = Util.getMillis() + 30_000;
             var targetId = target.dimension().identifier().toString();
             var packet = source.structure() == null
                     ? ChunkLeapPackets.EntityTeleportPacket.forEntity(pendingTeleportId, source.uuid(),
@@ -1475,6 +1479,7 @@ public final class ChunkLeapScreen extends UiScreen {
             return;
         }
         if (selection.setEntityTarget(new ChunkMapSelection.EntityTarget(dimension, blockXAt(mouseX), blockZAt(mouseY)))) {
+            SkillSoundClient.playLocal(SkillSounds.CHUNK_LEAP_SELECT);
             cancelConfirmation();
             flash("chunk_leap.status.target_set", MUTED);
         }
@@ -1489,7 +1494,7 @@ public final class ChunkLeapScreen extends UiScreen {
 
     /** Localized name of an entity type id, for tooltips and the panel. */
     private Component entityName(int typeId) {
-        var type = net.minecraft.core.registries.BuiltInRegistries.ENTITY_TYPE.byId(typeId);
+        var type = BuiltInRegistries.ENTITY_TYPE.byId(typeId);
         return type == null ? Component.literal("?") : type.getDescription();
     }
     /** Draws the localized name of whatever entity dot is under the cursor. */

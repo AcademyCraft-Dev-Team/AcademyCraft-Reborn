@@ -2,19 +2,37 @@ package org.academy.desktop.grapheditor.preview;
 
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.Screenshot;
+import net.minecraft.client.gui.components.Button;
+import net.minecraft.client.gui.screens.TitleScreen;
+import net.minecraft.client.input.MouseButtonEvent;
+import net.minecraft.client.input.MouseButtonInfo;
+import net.minecraft.client.tutorial.TutorialSteps;
+import net.minecraft.core.BlockPos;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
+import net.neoforged.neoforge.client.gui.LoadingErrorScreen;
+import org.academy.api.client.ability.AbilitySystemClient;
 import org.academy.api.client.render.vfxgraph.runtime.VfxGraphManager;
+import org.academy.api.server.ability.AbilitySystemServer;
+import org.academy.internal.common.ability.AbilityCategories;
+import org.academy.internal.common.ability.Skills;
+import org.academy.internal.common.ability.electromaster.skills.lv4.Railgun;
 import org.academy.internal.common.world.entity.EntityTypes;
 import org.academy.internal.common.world.entity.skill.RailgunRay;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.HashSet;
 import java.util.Set;
+import java.util.UUID;
 
 /** Opt-in network/entity/render smoke test in an isolated save; excluded from both mod jars. */
 @EventBusSubscriber(modid = "academy", value = Dist.CLIENT)
@@ -25,28 +43,28 @@ public final class RailgunClientSmoke {
     private static float yaw = 90, pitch = 5;
     private static RailgunRay earlyRemoved;
     private static int observed;
-    private record Probe(java.util.UUID id, String name, float length, float width, boolean reflected) {}
+    private record Probe(UUID id, String name, float length, float width, boolean reflected) {}
     private static volatile Probe probe;
-    private static final Set<String> verified = new java.util.HashSet<>();
+    private static final Set<String> verified = new HashSet<>();
     private static boolean awaitingHandCast;
 
     @SubscribeEvent
-    public static void tick(ClientTickEvent.Post event) {
+    public static void tick(ClientTickEvent.Post ignored) {
         if (!Boolean.getBoolean("academy.railgunSmoke")) return;
         var mc = Minecraft.getInstance();
         if (++totalTicks > 2400) throw new IllegalStateException("Railgun smoke timed out");
         if (mc.level == null) {
-            if (mc.gui.screen() instanceof net.neoforged.neoforge.client.gui.LoadingErrorScreen warning) {
+            if (mc.gui.screen() instanceof LoadingErrorScreen warning) {
                 for (var widget : warning.children()) {
-                    if (widget instanceof net.minecraft.client.gui.components.Button button
+                    if (widget instanceof Button button
                             && button.getMessage().getString().equals("Proceed to main menu")) {
-                        button.onPress(new net.minecraft.client.input.MouseButtonEvent(0, 0,
-                                new net.minecraft.client.input.MouseButtonInfo(0, 0)));
+                        button.onPress(new MouseButtonEvent(0, 0,
+                                new MouseButtonInfo(0, 0)));
                         break;
                     }
                 }
             }
-            if (!opened && mc.gui.screen() instanceof net.minecraft.client.gui.screens.TitleScreen) {
+            if (!opened && mc.gui.screen() instanceof TitleScreen) {
                 opened = true;
                 mc.createWorldOpenFlows().openWorld("railgun", mc::stop);
             }
@@ -63,7 +81,7 @@ public final class RailgunClientSmoke {
         mc.player.xRotO = pitch;
         if (!configured) {
             configured = true;
-            mc.getTutorial().setStep(net.minecraft.client.tutorial.TutorialSteps.NONE);
+            mc.getTutorial().setStep(TutorialSteps.NONE);
             var id = mc.player.getUUID();
             server.execute(() -> {
                 var level = server.overworld();
@@ -72,8 +90,8 @@ public final class RailgunClientSmoke {
                 player.teleportTo(level, 35, 84, 195, Set.of(), yaw, pitch, false);
                 for (int x = -8; x <= 8; x++) {
                     for (int z = 169; z <= 219; z++) {
-                        level.setBlock(new net.minecraft.core.BlockPos(x, 80, z),
-                                net.minecraft.world.level.block.Blocks.SMOOTH_STONE.defaultBlockState(), 3);
+                        level.setBlock(new BlockPos(x, 80, z),
+                                Blocks.SMOOTH_STONE.defaultBlockState(), 3);
                     }
                 }
                 server.getCommands().performPrefixedCommand(server.createCommandSourceStack(), "time set 1000");
@@ -141,9 +159,9 @@ public final class RailgunClientSmoke {
             var id = mc.player.getUUID();
             server.execute(() -> {
                 var player = SmokeClient.requirePlayer(server, id);
-                var system = org.academy.api.server.ability.AbilitySystemServer.getSystem(player);
-                var skill = org.academy.internal.common.ability.Skills.RAILGUN.get();
-                system.setPlayerAbilityCategory(id, org.academy.internal.common.ability.AbilityCategories.ELECTROMASTER.get());
+                var system = AbilitySystemServer.getSystem(player);
+                var skill = Skills.RAILGUN.get();
+                system.setPlayerAbilityCategory(id, AbilityCategories.ELECTROMASTER.get());
                 system.setPlayerLevel(id, 5);
                 system.addPlayerSkill(player, skill.getKeyString());
                 var data = system.getPlayerData(id);
@@ -155,19 +173,19 @@ public final class RailgunClientSmoke {
                 player.getAbilities().flying = true;
                 player.onUpdateAbilities();
                 player.teleportTo(player.level(), 0, 81, 174.5, Set.of(), 0, 0, false);
-                player.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND,
-                        new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.IRON_INGOT, 16));
+                player.setItemInHand(InteractionHand.MAIN_HAND,
+                        new ItemStack(Items.IRON_INGOT, 16));
             });
         }
         if (ticks == 590) {
-            var status = org.academy.api.client.ability.AbilitySystemClient.getSkillUseStatus(
-                    org.academy.internal.common.ability.Skills.RAILGUN.get());
+            var status = AbilitySystemClient.getSkillUseStatus(
+                    Skills.RAILGUN.get());
             if (!status.allowed()) throw new IllegalStateException("Real railgun unavailable: " + status);
-            org.academy.internal.common.ability.electromaster.skills.lv4.Railgun.Client.start();
+            Railgun.Client.start();
         }
         if (ticks == 622) {
             awaitingHandCast = true;
-            org.academy.internal.common.ability.electromaster.skills.lv4.Railgun.Client.end();
+            Railgun.Client.end();
         }
         if (ticks == 675) {
             capture("ingame_cleared");

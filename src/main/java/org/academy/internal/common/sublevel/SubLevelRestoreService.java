@@ -2,6 +2,7 @@ package org.academy.internal.common.sublevel;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.SectionPos;
+import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
@@ -211,7 +212,7 @@ public final class SubLevelRestoreService {
     @SuppressWarnings("unchecked")
     private static boolean registered(ServerLevel level, Entity entity) {
         var manager = ((ServerLevelEntityManagerAccessor) level).academy$getEntityManager();
-        var access = (PersistentEntitySectionManagerAccessor<Entity>) (Object) manager;
+        var access = (PersistentEntitySectionManagerAccessor<Entity>) manager;
         var section = access.academy$getSectionStorage().getSection(SectionPos.asLong(entity.blockPosition()));
         return section != null && section.getEntities().anyMatch(candidate -> candidate == entity);
     }
@@ -222,6 +223,6 @@ public final class SubLevelRestoreService {
         }
     }
 
-    private record Planned(BlockPos position, BlockState state, net.minecraft.nbt.CompoundTag tag) {
+    private record Planned(BlockPos position, BlockState state, CompoundTag tag) {
     }
 }

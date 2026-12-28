@@ -1,5 +1,6 @@
 package org.academy.internal.server.misaka;
 
+import net.minecraft.server.MinecraftServer;
 import org.academy.api.common.ability.AbilityActorSnapshot;
 import org.academy.api.server.ability.EntityAbilityService;
 import net.minecraft.server.level.ServerLevel;
@@ -38,7 +39,7 @@ public final class MisakaPanelSupport {
     }
 
     public static Optional<MisakaSisterEntity> findLoadedEntityAnyDimension(
-            net.minecraft.server.MinecraftServer server,
+            MinecraftServer server,
             UUID entityUuid
     ) {
         for (var level : server.getAllLevels()) {
@@ -72,7 +73,7 @@ public final class MisakaPanelSupport {
             MisakaSisterEntity sister,
             MisakaSisterRecord record
     ) {
-        var level = (ServerLevel) player.level();
+        var level = player.level();
         var server = level.getServer();
         var overworld = server != null ? server.overworld() : level;
         String playerName = player.getGameProfile().name();
@@ -142,9 +143,10 @@ public final class MisakaPanelSupport {
      * their existing order.
      */
     public static @Nullable SisterInteraction load(ServerPlayer player, UUID entityUuid) {
-        if (player == null || entityUuid == null || !(player.level() instanceof ServerLevel level)) {
+        if (player == null || entityUuid == null) {
             return null;
         }
+        var level = player.level();
         var sister = findLoadedEntity(level, entityUuid).orElse(null);
         if (sister == null) {
             return null;

@@ -5,7 +5,9 @@ import org.academy.api.common.ability.program.ProgramRunStatus;
 import org.junit.jupiter.api.Test;
 
 import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
 import java.util.UUID;
+import java.util.concurrent.atomic.AtomicInteger;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -78,8 +80,8 @@ class ProgramRunStatusTrackerTest {
     }
 
     @Test void subscriptionAndRecentSenderTablesAreBoundedWithoutEvictingLiveRateLimits() {
-        var tracker = new ProgramRunStatusTracker(); var owners = new java.util.ArrayList<UUID>();
-        var tokens = new java.util.ArrayList<UUID>();
+        var tracker = new ProgramRunStatusTracker(); var owners = new ArrayList<UUID>();
+        var tokens = new ArrayList<UUID>();
         for (int i = 0; i < 256; i++) {
             var owner = UUID.randomUUID(); var token = UUID.randomUUID(); owners.add(owner); tokens.add(token);
             assertTrue(tracker.subscribe(owner, token, TARGET, 0, 0)); assertNotNull(tracker.poll(owner, 0));
@@ -98,7 +100,7 @@ class ProgramRunStatusTrackerTest {
         tracker.subscribe(owner, UUID.randomUUID(), TARGET, 0, 0);
         var handle = tracker.begin(owner, TARGET, 0, 0);
         assertNotNull(handle);
-        var transaction = new ProgramActionTransaction(); var calls = new java.util.concurrent.atomic.AtomicInteger();
+        var transaction = new ProgramActionTransaction(); var calls = new AtomicInteger();
         transaction.stage(7, () -> { calls.incrementAndGet(); throw new IllegalStateException("commit rejected"); });
         tracker.update(handle, new ProgramRunStatusTracker.Progress(ProgramRunStatus.Phase.RUNNING, ProgramRunStatus.WaitKind.NONE,
                 7, -1, null, 10, -1, 100, "NONE", "", "settling_transaction", false), 0);

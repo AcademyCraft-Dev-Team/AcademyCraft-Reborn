@@ -14,19 +14,19 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 public abstract class MixinMisakaClientLevel {
     @Inject(method = "removeEntity", at = @At("HEAD"), cancellable = true)
     private void academy$protectClientRemoval(int id, Entity.RemovalReason reason, CallbackInfo ci) {
-        Entity entity = ((ClientLevel) (Object) this).getEntity(id);
+        Entity entity = ClientLevel.class.cast(this).getEntity(id);
         if (entity instanceof MisakaSisterEntity && !MisakaLifecycleGuard.allowRemoval(entity, reason)) ci.cancel();
     }
 
     @Inject(method = "addEntity", at = @At("HEAD"), cancellable = true)
     private void academy$protectClientReplacement(Entity entity, CallbackInfo ci) {
-        Entity previous = ((ClientLevel) (Object) this).getEntity(entity.getId());
+        Entity previous = ClientLevel.class.cast(this).getEntity(entity.getId());
         if ((previous instanceof MisakaSisterEntity && !MisakaLifecycleGuard.allowRemoval(previous, Entity.RemovalReason.DISCARDED))
                 || (entity instanceof MisakaSisterEntity && !MisakaClientLifecycleGuard.mayAdd(entity))) ci.cancel();
     }
 
     @Inject(method = "addEntity", at = @At("RETURN"))
-    private void academy$recordClientSister(Entity entity, CallbackInfo ci) {
+    private void academy$recordClientSister(Entity entity, CallbackInfo ignoredCi) {
         MisakaLifecycleGuard.onAdded(entity);
     }
 }

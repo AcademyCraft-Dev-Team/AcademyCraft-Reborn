@@ -3,7 +3,10 @@ package org.academy.internal.common.ability.electromaster;
 import net.minecraft.resources.Identifier;
 import org.academy.api.client.resources.R;
 import org.academy.api.common.ability.AbilityCategory;
+import org.academy.api.common.ability.AbilityResourceSpec;
 import org.academy.internal.common.ability.development.AbilityDevelopmentProfiles;
+
+import java.util.Optional;
 
 public final class Electromaster extends AbilityCategory {
     public static final AbilityCategory INSTANCE = new Electromaster();
@@ -13,8 +16,8 @@ public final class Electromaster extends AbilityCategory {
     }
 
     @Override
-    public java.util.Optional<org.academy.api.common.ability.AbilityResourceSpec> getResourceSpec() {
-        return java.util.Optional.of(org.academy.api.common.ability.AbilityResourceSpec.fixed(100));
+    public Optional<AbilityResourceSpec> getResourceSpec() {
+        return Optional.of(AbilityResourceSpec.fixed(100));
     }
 
     @Override

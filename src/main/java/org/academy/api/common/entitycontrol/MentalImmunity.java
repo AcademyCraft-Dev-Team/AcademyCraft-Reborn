@@ -5,6 +5,7 @@ import net.minecraft.resources.Identifier;
 import net.minecraft.world.entity.LivingEntity;
 import org.academy.internal.common.ability.mentalout.control.MentalControlRuntime;
 import org.academy.internal.common.ability.mentalout.resistance.MentalResistanceManager;
+import org.jspecify.annotations.Nullable;
 
 import java.util.HashSet;
 import java.util.LinkedHashMap;
@@ -49,7 +50,7 @@ public final class MentalImmunity {
      * Strips mental immunity and resistance until explicit restoration or entity lifecycle cleanup,
      * including data-pack tags, instance sources, skill protection and accumulated break-free state.
      */
-    public static void suppress(LivingEntity subject) {
+    public static void suppress(@Nullable LivingEntity subject) {
         if (subject == null || subject.level().isClientSide()) return;
         SOURCES.remove(subject);
         SUPPRESSED.add(subject.getUUID());
@@ -57,16 +58,16 @@ public final class MentalImmunity {
         MentalControlRuntime.releaseBySubject(subject.level().getServer(), subject.getUUID());
     }
 
-    public static boolean isSuppressed(LivingEntity subject) {
+    public static boolean isSuppressed(@Nullable LivingEntity subject) {
         return subject != null && SUPPRESSED.contains(subject.getUUID());
     }
 
     /** Restores a suppressed subject, used when players die or respawn. */
-    public static void restore(LivingEntity subject) {
+    public static void restore(@Nullable LivingEntity subject) {
         if (subject != null) restore(subject.getUUID());
     }
 
-    public static void restore(UUID subjectId) {
+    public static void restore(@Nullable UUID subjectId) {
         if (subjectId != null) SUPPRESSED.remove(subjectId);
     }
 

@@ -44,14 +44,14 @@ public abstract class MixinMinecraftServer implements MinecraftServerContext {
     }
 
     @Inject(method = "halt", at = @At("HEAD"))
-    private void halt(boolean wait, CallbackInfo ci) {
+    private void halt(boolean ignoredWait, CallbackInfo ignoredCi) {
         getAcademyCraftServer().getAbilitySystemServer().halt();
     }
 
     @Inject(method = "tickServer", at = @At("HEAD"))
     private void academy$beginTemporalHeartbeat(
-            BooleanSupplier haveTime,
-            CallbackInfo ci
+            BooleanSupplier ignoredHaveTime,
+            CallbackInfo ignoredCi
     ) {
         var runtime = academy$temporalRuntime();
         if (runtime != null) runtime.beginServerHeartbeat();
@@ -59,8 +59,8 @@ public abstract class MixinMinecraftServer implements MinecraftServerContext {
 
     @Inject(method = "tickServer", at = @At("TAIL"))
     private void academy$finishTemporalHeartbeat(
-            BooleanSupplier haveTime,
-            CallbackInfo ci
+            BooleanSupplier ignoredHaveTime,
+            CallbackInfo ignoredCi
     ) {
         var runtime = academy$temporalRuntime();
         if (runtime != null) runtime.finishServerHeartbeat();
@@ -91,7 +91,7 @@ public abstract class MixinMinecraftServer implements MinecraftServerContext {
     }
 
     @Inject(method = "waitUntilNextTick", at = @At("RETURN"), require = 0)
-    private void academy$compensateTemporalWallClockDebt(CallbackInfo ci) {
+    private void academy$compensateTemporalWallClockDebt(CallbackInfo ignoredCi) {
         var runtime = academy$temporalRuntime();
         if (runtime != null) runtime.compensateWallClockDebt();
     }
@@ -123,6 +123,6 @@ public abstract class MixinMinecraftServer implements MinecraftServerContext {
 
     @Override
     public MinecraftServer getMinecraftServer() {
-        return (MinecraftServer) (Object) this;
+        return MinecraftServer.class.cast(this);
     }
 }

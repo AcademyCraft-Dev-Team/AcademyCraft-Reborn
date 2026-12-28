@@ -12,6 +12,7 @@ import org.junit.jupiter.api.Test;
 
 import java.util.*;
 
+import static org.academy.internal.common.ability.program.ProgramAssertions.assertCompiled;
 import static org.academy.internal.common.ability.program.ProgramAssertions.assertEntry;
 import static org.academy.internal.common.ability.program.ProgramAssertions.assertSchema;
 import static org.junit.jupiter.api.Assertions.*;
@@ -95,9 +96,8 @@ class ProgramStructureSelectionNodesTest {
             var restored = decoded.program();
             assertNotNull(restored);
             assertEquals(program, restored);
-            var compiled = definition.compile(restored.graph(), Set.of());
-            assertTrue(compiled.valid(), () -> compiled.diagnostics().toString());
-            var session = new ProgramVm.Session(Objects.requireNonNull(compiled.program()));
+            var compiled = assertCompiled(definition.compile(restored.graph(), Set.of()));
+            var session = new ProgramVm.Session(compiled);
             var result = session.run(0, 1000, definition.executors(), (ForwardingProgramTargetResolver) Resolver::new);
             assertEquals(ProgramVmResult.Status.COMPLETED, result.status(), result::toString);
             assertEquals(List.of(NEAR, FAR), session.variables().get("targets").value());

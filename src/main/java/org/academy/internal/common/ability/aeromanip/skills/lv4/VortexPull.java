@@ -7,8 +7,8 @@ import net.minecraft.server.level.ServerLevel;
 import org.academy.internal.common.ability.program.ProgramProjection;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.network.ServerGamePacketListenerImpl;
-import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.projectile.Projectile;
 import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.phys.Vec3;
@@ -43,8 +43,9 @@ import org.academy.internal.common.ability.aeromanip.field.AirflowField;
 import org.academy.internal.common.ability.aeromanip.skills.lv3.RejectingWind;
 import org.academy.internal.common.entitycontrol.EntityMotionGuard;
 import org.academy.internal.common.network.PacketTypes;
-import org.academy.internal.common.sounds.SoundEvents;
+import org.academy.internal.common.sounds.SkillSounds;
 import org.jspecify.annotations.NonNull;
+import org.jspecify.annotations.Nullable;
 import org.misaka.MisakaNetworkClient;
 import org.misaka.MisakaNetworkServer;
 import org.misaka.api.common.network.ThreadType;
@@ -58,6 +59,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import java.util.WeakHashMap;
+import java.util.function.Predicate;
 
 /** Tap pulse or maintained point vortex selected by a server-authoritative charge gesture. */
 public final class VortexPull extends Skill {
@@ -66,6 +68,7 @@ public final class VortexPull extends Skill {
     public VortexPull() {
         super(Builder.of(AbilityCategories.AEROMANIP.get())
                 .level(AbilityLevel.LEVEL4)
+                .programCast(player -> Server.pullAt(player, Server.targetCenter(player), 1.0f))
                 .energyCost(60_000)
                 .iterationTicks(15)
                 .maxStacks(5)
@@ -128,8 +131,6 @@ public final class VortexPull extends Skill {
     @Override
     public void initServer(@NonNull MinecraftServerContext context) {
         MisakaNetworkServer.NETWORK_MANAGER.register(Server.class);
-        org.academy.api.server.ability.program.ProgramSkillCasting.register(this,
-                player -> Server.pullAt(player, Server.targetCenter(player), 1.0f));
     }
 
     public static final class Client {
@@ -197,6 +198,7 @@ public final class VortexPull extends Skill {
         private static final class ChargeContext extends AeromanipChargeContext {
             private ChargeContext(ServerPlayer player) {
                 super(player, Skills.VORTEX_PULL.get());
+                SkillSounds.VORTEX_PULL_CHARGE.start(player);
             }
 
             @Override
@@ -221,9 +223,7 @@ public final class VortexPull extends Skill {
 
             @Override
             protected void onTierReached(@NonNull AeromanipChargeTier tier) {
-                player.level().playSound(null, player.blockPosition(),
-                        SoundEvents.AIRFLOW_FIELD.get(), SoundSource.PLAYERS,
-                        0.65f, tier == AeromanipChargeTier.FULL ? 0.6f : 0.8f);
+                (tier == AeromanipChargeTier.FULL ? SkillSounds.VORTEX_PULL_FULL : SkillSounds.VORTEX_PULL_HALF).play(player);
                 AeromanipVfx.vortex(player.level(),
                         player.position().add(0.0, 0.3, 0.0),
                         tier == AeromanipChargeTier.FULL ? 1.4 : 0.82);
@@ -231,6 +231,7 @@ public final class VortexPull extends Skill {
 
             @Override
             protected void onChargeEnded(boolean released) {
+                SkillSounds.VORTEX_PULL_CHARGE.stop(player);
                 CHARGES.remove(player, this);
             }
         }
@@ -248,12 +249,12 @@ public final class VortexPull extends Skill {
         }
 
         public static boolean pullAt(ServerPlayer player, Vec3 center, float cpMultiplier,
-                                     java.util.function.Predicate<Vec3> reachable) {
+                                     Predicate<Vec3> reachable) {
             return pullAt(player, center, cpMultiplier, reachable, point -> reachable.test(center) && reachable.test(point));
         }
 
         private static boolean pullAt(ServerPlayer player, Vec3 center, float cpMultiplier,
-                                      java.util.function.Predicate<Vec3> aimReach, java.util.function.Predicate<Vec3> effectReach) {
+                                      Predicate<Vec3> aimReach, Predicate<Vec3> effectReach) {
             var eye = player.getEyePosition();
             if (!aimReach.test(center) || !Float.isFinite(cpMultiplier) || cpMultiplier <= 0.0f) return false;
             var hit = WorldBlockTargets.clip(player, eye, center, ClipContext.Block.COLLIDER);
@@ -268,7 +269,7 @@ public final class VortexPull extends Skill {
         }
 
         private static void cast(ServerPlayer player, VortexPull skill, AeromanipChargeTier tier, Vec3 center,
-                                 java.util.function.Predicate<Vec3> effectReach) {
+                                 Predicate<Vec3> effectReach) {
             cast(player, skill, tier, center, effectReach, null);
         }
 
@@ -280,8 +281,14 @@ public final class VortexPull extends Skill {
         }
 
         private static void cast(ServerPlayer player, VortexPull skill, AeromanipChargeTier tier, Vec3 center,
-                java.util.function.Predicate<Vec3> effectReach, @org.jspecify.annotations.Nullable ProgramProjection handle) {
+                Predicate<Vec3> effectReach, @Nullable ProgramProjection handle) {
             AbilityCastPresentation.triggerPose(player, SkillCastPoseId.AERO_VORTEX_WEAVE, 11);
+            var sound = switch (tier) {
+                case INSTANT -> SkillSounds.VORTEX_PULL_PULL;
+                case HALF -> SkillSounds.VORTEX_PULL_FUNNEL;
+                case FULL -> SkillSounds.VORTEX_PULL_STORM;
+            };
+            sound.play(player.level(), center);
             var level = handle == null ? player.level() : handle.level();
             var milestone = skill.getEffectiveProficiencyMilestone(player);
             var radius = baseRadius(tier)
@@ -321,8 +328,8 @@ public final class VortexPull extends Skill {
                 AirflowField field,
                 int age,
                 ProjectileCapture capture,
-                boolean pulse, java.util.function.Predicate<Vec3> effectReach,
-                @org.jspecify.annotations.Nullable ProgramProjection handle
+                boolean pulse, Predicate<Vec3> effectReach,
+                @Nullable ProgramProjection handle
         ) {
             var handled = 0;
             var cap = ProficiencyPolicy.server(owner).maxBonusEntitiesPerTick();
@@ -333,7 +340,7 @@ public final class VortexPull extends Skill {
                 if (!field.contains(target.getBoundingBox().getCenter(), target.getBbWidth() * 0.5)) continue;
                 if (handle != null && (!handle.validOrigin(owner) || !level.mayInteract(owner, target.blockPosition())
                         || !ProgramProjection.loadedArea(level, target.getBoundingBox().inflate(2))
-                        || target instanceof net.minecraft.world.entity.LivingEntity living
+                        || target instanceof LivingEntity living
                         && ProgramProjection.target(owner, level, handle.origin(), living) == null)) continue;
                 if (!(target instanceof Projectile)
                         && !AeromanipTargeting.canAffectNegatively(owner, target)) continue;
@@ -387,7 +394,7 @@ public final class VortexPull extends Skill {
                 for (var index = 0; index < projectiles.size(); index++) {
                     var projectile = projectiles.get(index).projectile();
                     var angle = age * 0.15
-                            + index * Math.PI * 2.0 / Math.max(1, projectiles.size());
+                            + index * Math.PI * 2.0 / projectiles.size();
                     var orbit = Math.max(1.5, field.radius() * 0.35);
                     projectile.setPos(
                             field.center().x + Math.cos(angle) * orbit,

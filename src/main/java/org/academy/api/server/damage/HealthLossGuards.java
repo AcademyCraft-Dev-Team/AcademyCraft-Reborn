@@ -4,6 +4,8 @@ import net.minecraft.resources.Identifier;
 import net.minecraft.world.entity.LivingEntity;
 import org.academy.api.server.ability.AbilityResourceAccount;
 import org.academy.api.server.entity.EntityExecutionService;
+import org.academy.internal.common.entitycontrol.HealthOffsetAccess;
+import org.academy.internal.common.entitycontrol.TrueHealthOffsetRuntime;
 import org.academy.internal.common.util.WeakIdentityMap;
 import org.jspecify.annotations.Nullable;
 
@@ -11,6 +13,7 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.IdentityHashMap;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.function.DoublePredicate;
@@ -23,7 +26,7 @@ public final class HealthLossGuards {
     private static final WeakIdentityMap<LivingEntity, Map<Identifier, Protection>> PROTECTIONS = new WeakIdentityMap<>();
     private static final ThreadLocal<Set<LivingEntity>> WRITING = ThreadLocal.withInitial(
             () -> Collections.newSetFromMap(new IdentityHashMap<>()));
-    private static final ThreadLocal<Map<LivingEntity, java.util.List<DeathProtection>>> DEATH_PROTECTIONS =
+    private static final ThreadLocal<Map<LivingEntity, List<DeathProtection>>> DEATH_PROTECTIONS =
             ThreadLocal.withInitial(IdentityHashMap::new);
 
     private HealthLossGuards() {}
@@ -150,7 +153,7 @@ public final class HealthLossGuards {
         var success = false;
         WRITING.get().add(subject);
         try {
-            if (protections != null) for (var protection : java.util.List.copyOf(protections.values())) {
+            if (protections != null) for (var protection : List.copyOf(protections.values())) {
                 if (!protection.active.getAsBoolean()) continue;
                 var resolution = protection.policy.resolve(current, result, protection.account.current());
                 if (!(resolution.absorbed() > 0)) continue;
@@ -179,7 +182,7 @@ public final class HealthLossGuards {
     }
 
     /** Internal maintenance/reconciliation; callers must not use this to submit a new attack. */
-    public static <T> T maintenance(LivingEntity subject, Supplier<T> action) {
+    public static <T extends @Nullable Object> T maintenance(LivingEntity subject, Supplier<T> action) {
         var added = WRITING.get().add(subject);
         try { return action.get(); }
         finally {
@@ -189,9 +192,9 @@ public final class HealthLossGuards {
     }
 
     private static float effectiveCurrent(LivingEntity subject, float rawCurrent) {
-        if (((org.academy.internal.common.entitycontrol.HealthOffsetAccess) subject).academy$getHealthOffset() == null) return rawCurrent;
+        if (((HealthOffsetAccess) subject).academy$getHealthOffset() == null) return rawCurrent;
         // An existing projection is already committed damage, not a fresh bill for this resource.
-        return Math.min(rawCurrent, org.academy.internal.common.entitycontrol.TrueHealthOffsetRuntime.effectiveHealth(subject));
+        return Math.min(rawCurrent, TrueHealthOffsetRuntime.effectiveHealth(subject));
     }
 
     private static float protectLethalSubmission(LivingEntity subject, float current, float requested) {

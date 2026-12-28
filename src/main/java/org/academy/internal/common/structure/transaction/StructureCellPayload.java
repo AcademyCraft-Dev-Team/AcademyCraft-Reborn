@@ -6,6 +6,7 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.ChestBlock;
 import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.level.block.entity.ChestBlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.level.block.state.properties.ChestType;
@@ -16,6 +17,9 @@ import org.academy.api.common.structure.StructureBlockData;
 import org.academy.internal.common.structure.BlockStructureTransferState;
 import org.jspecify.annotations.Nullable;
 
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
 import java.util.*;
 
 /** Complete transfer images; coordinates are canonicalized, never included in inventory identity. */
@@ -30,8 +34,8 @@ public final class StructureCellPayload {
         if (state.hasBlockEntity() || entity != null) {
             if (!container(state)) return "block_entity_not_supported";
             if (entity == null || !entity.getType().isValid(state)) return "block_entity_missing_or_invalid";
-            if (entity instanceof net.minecraft.world.level.block.entity.ChestBlockEntity
-                    && net.minecraft.world.level.block.entity.ChestBlockEntity.getOpenCount(level, pos) > 0
+            if (entity instanceof ChestBlockEntity
+                    && ChestBlockEntity.getOpenCount(level, pos) > 0
                     || state.is(Blocks.BARREL) && state.getValue(BlockStateProperties.OPEN)) return "container_in_use";
         }
         return classifyAdmission(state.hasBlockEntity() || entity != null, container(state),
@@ -91,7 +95,7 @@ public final class StructureCellPayload {
         var input = TagValueInput.create(ProblemReporter.DISCARDING, level.registryAccess(), tag);
         var state = input.read("state", BlockState.CODEC).orElseThrow();
         var entity = tag.getCompound("block_entity").orElse(null);
-        if (state.hasBlockEntity() != (entity != null)) throw new IllegalStateException("Incomplete block entity transfer image");
+        if (state.hasBlockEntity() == (entity == null)) throw new IllegalStateException("Incomplete block entity transfer image");
         return normalize(new StructureBlockData(state, entity));
     }
 
@@ -109,9 +113,9 @@ public final class StructureCellPayload {
         if (tag == null) return "";
         tag.putInt("x", 0); tag.putInt("y", 0); tag.putInt("z", 0);
         try {
-            return HexFormat.of().formatHex(java.security.MessageDigest.getInstance("SHA-256")
-                    .digest(canonical(tag).getBytes(java.nio.charset.StandardCharsets.UTF_8)));
-        } catch (java.security.NoSuchAlgorithmException impossible) { throw new IllegalStateException(impossible); }
+            return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256")
+                    .digest(canonical(tag).getBytes(StandardCharsets.UTF_8)));
+        } catch (NoSuchAlgorithmException impossible) { throw new IllegalStateException(impossible); }
     }
 
     private static String canonical(Tag tag) {

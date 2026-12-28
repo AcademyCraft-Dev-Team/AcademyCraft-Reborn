@@ -367,7 +367,7 @@ impl PhysicsHooks for ContactSurfaces {
         let Some(contact) = context.rigid_mut() else { return; };
         let original = *contact.normal;
         #[cfg(test)]
-        let diagnostic = self.diagnostic_contacts.fetch_update(
+        let diagnostic = self.diagnostic_contacts.try_update(
             std::sync::atomic::Ordering::Relaxed, std::sync::atomic::Ordering::Relaxed,
             |remaining| remaining.checked_sub(1)).is_ok();
         #[cfg(test)]

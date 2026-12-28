@@ -4,6 +4,7 @@ import net.minecraft.util.Mth;
 import org.academy.AcademyCraft;
 import org.academy.internal.common.ability.SkillNames;
 import org.academy.internal.common.skilldata.SkillData;
+import org.jspecify.annotations.Nullable;
 
 import java.util.Map;
 
@@ -24,7 +25,7 @@ final class CommonSkillBonuses {
     private CommonSkillBonuses() {
     }
 
-    static Bonuses calculate(Map<String, SkillData> learnedSkills, int abilityLevel,
+    static Bonuses calculate(@Nullable Map<String, SkillData> learnedSkills, int abilityLevel,
                              boolean commonSkillsAvailable) {
         if (!commonSkillsAvailable || learnedSkills == null || learnedSkills.isEmpty()) return NONE;
 
@@ -47,7 +48,7 @@ final class CommonSkillBonuses {
         );
     }
 
-    static int tier(SkillData data) {
+    static int tier(@Nullable SkillData data) {
         return data == null ? 0 : proficiencyTier(data.getProficiency());
     }
 

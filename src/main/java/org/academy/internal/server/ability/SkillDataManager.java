@@ -1,5 +1,6 @@
 package org.academy.internal.server.ability;
 
+import net.minecraft.core.Holder;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerPlayer;
 import org.academy.AcademyCraft;
@@ -103,7 +104,7 @@ public class SkillDataManager implements AbilitySubsystem {
         for (var entry : playerData.getSkillDataMap().entrySet()) {
             var id = Identifier.tryParse(entry.getKey());
             if (id == null) continue;
-            var skill = Registries.SKILLS.get(id).map(reference -> reference.value()).orElse(null);
+            var skill = Registries.SKILLS.get(id).map(Holder.Reference::value).orElse(null);
             if (skill == null) continue;
             var data = entry.getValue();
             if (!data.isEnabled() || overload || !LearningHelper.isSkillAvailableForCategory(category, skill)) continue;
@@ -164,7 +165,7 @@ public class SkillDataManager implements AbilitySubsystem {
     public int getSkillLevel(UUID uuid, String skillKey) {
         var id = Identifier.tryParse(skillKey);
         if (id == null) return 0;
-        var skill = Registries.SKILLS.get(id).map(reference -> reference.value()).orElse(null);
+        var skill = Registries.SKILLS.get(id).map(Holder.Reference::value).orElse(null);
         if (skill == null) return 0;
         var result = new int[]{0};
         query(uuid, skillKey, data -> result[0] = skill.getLevelForProficiency(data.getProficiency()));
@@ -177,12 +178,12 @@ public class SkillDataManager implements AbilitySubsystem {
         return result[0];
     }
 
-    public boolean addSkillProficiency(UUID uuid, Skill skill, ProficiencyEvent event) {
+    public boolean addSkillProficiency(UUID uuid, @Nullable Skill skill, ProficiencyEvent event) {
         if (skill == null || event == null) return false;
         return addSkillProficiency(uuid, skill, event.getIncrement());
     }
 
-    public boolean addSkillProficiency(UUID uuid, Skill skill, float increment) {
+    public boolean addSkillProficiency(UUID uuid, @Nullable Skill skill, float increment) {
         if (skill == null || !Float.isFinite(increment) || increment == 0.0f) return false;
         var playerData = playerDataManager.getData(uuid);
         if (playerData == null) return false;
@@ -198,7 +199,7 @@ public class SkillDataManager implements AbilitySubsystem {
         return true;
     }
 
-    public boolean setSkillProficiency(UUID uuid, Skill skill, float proficiency) {
+    public boolean setSkillProficiency(UUID uuid, @Nullable Skill skill, float proficiency) {
         if (skill == null) return false;
         var playerData = playerDataManager.getData(uuid);
         if (playerData == null) return false;
@@ -215,7 +216,7 @@ public class SkillDataManager implements AbilitySubsystem {
         return true;
     }
 
-    public void reportSkillActivity(UUID uuid, Skill skill, SkillActivity activity) {
+    public void reportSkillActivity(@Nullable UUID uuid, @Nullable Skill skill, SkillActivity activity) {
         if (uuid == null || skill == null || activity == null) return;
         pendingActivities.computeIfAbsent(uuid, _ -> new ConcurrentHashMap<>())
                 .merge(skill.getKeyString(), activity, SkillDataManager::strongestActivity);
@@ -262,7 +263,7 @@ public class SkillDataManager implements AbilitySubsystem {
     public void removeSkill(UUID uuid, String skillKey) {
         var skillId = Identifier.tryParse(skillKey);
         var skill = skillId == null ? null : Registries.SKILLS.get(skillId)
-                .map(reference -> reference.value())
+                .map(Holder.Reference::value)
                 .orElse(null);
         if (skill == null) return;
         var caller = STATE_STACK_WALKER.walk(frames -> frames
@@ -344,7 +345,7 @@ public class SkillDataManager implements AbilitySubsystem {
     public void toggleSkill(UUID uuid, String skillId) {
         var id = Identifier.tryParse(skillId);
         var skill = id == null ? null : Registries.SKILLS.get(id)
-                .map(reference -> reference.value())
+                .map(Holder.Reference::value)
                 .orElse(null);
         if (skill == null) return;
         var caller = STATE_STACK_WALKER.walk(frames -> frames
@@ -392,7 +393,7 @@ public class SkillDataManager implements AbilitySubsystem {
     ) {
         var id = Identifier.tryParse(skillId);
         if (id == null) return false;
-        var skill = Registries.SKILLS.get(id).map(reference -> reference.value()).orElse(null);
+        var skill = Registries.SKILLS.get(id).map(Holder.Reference::value).orElse(null);
         if (skill == null) return false;
 
         if (!data.isActivationProtectedFor(skill.getClass())) {

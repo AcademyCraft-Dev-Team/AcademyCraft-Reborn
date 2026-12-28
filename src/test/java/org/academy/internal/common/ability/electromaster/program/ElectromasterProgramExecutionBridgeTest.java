@@ -5,6 +5,7 @@ import net.minecraft.resources.Identifier;
 import org.academy.api.common.ability.program.ProgramBlockPosition;
 import org.academy.api.common.ability.program.ProgramDirection;
 import org.academy.api.common.ability.program.ProgramGraph;
+import org.academy.api.common.ability.program.ProgramPortDefinition;
 import org.academy.api.common.ability.program.ProgramStructureAnchor;
 import org.academy.api.common.ability.program.ProgramStructureControl;
 import org.academy.api.common.ability.program.ProgramStructurePose;
@@ -19,6 +20,7 @@ import org.junit.jupiter.api.Test;
 
 import java.util.*;
 
+import static org.academy.internal.common.ability.program.ProgramAssertions.assertCompiled;
 import static org.academy.internal.common.ability.program.ProgramAssertions.assertNode;
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -57,7 +59,7 @@ class ElectromasterProgramExecutionBridgeTest {
                 ElectromasterProgramNodeIds.MAGNETIC_MOVE, magneticBlock);
         assertNotNull(magneticSchema);
         assertEquals(List.of("flow", "block", "destination", "power"),
-                magneticSchema.inputs().stream().map(port -> port.name()).toList());
+                magneticSchema.inputs().stream().map(ProgramPortDefinition::name).toList());
         assertFalse(magneticSchema.input("power").orElseThrow().required());
 
         var energyBlock = new JsonObject();
@@ -68,7 +70,7 @@ class ElectromasterProgramExecutionBridgeTest {
                 ElectromasterProgramNodeIds.ENERGY_DETECTION, energyBlock);
         assertNotNull(energySchema);
         assertEquals(List.of("block", "percent"),
-                energySchema.inputs().stream().map(port -> port.name()).toList());
+                energySchema.inputs().stream().map(ProgramPortDefinition::name).toList());
         assertFalse(energySchema.input("percent").orElseThrow().required());
 
         var invalid = new JsonObject();
@@ -81,22 +83,20 @@ class ElectromasterProgramExecutionBridgeTest {
         var graph = new ProgramGraph(
                 List.of(
                         node(1, ElectromasterProgramNodeIds.LOOK_TARGET, new JsonObject()),
-                        powerNode(2, ElectromasterProgramNodeIds.ARC_DISCHARGE, 2)
+                        node(2, ElectromasterProgramNodeIds.ARC_DISCHARGE, powerConfiguration())
                 ),
                 List.of(edge(1, "entity", 2, "entity"))
         );
-        var compiled = DeclaredProgramDefinitionFixture.require(
+        var compiled = assertCompiled(DeclaredProgramDefinitionFixture.require(
                         ElectromasterProgramNodeCatalog.ELECTROMASTER)
-                .compile(graph, Set.of(ElectromasterProgramCapabilities.ARC_DISCHARGE));
-        assertTrue(compiled.valid(), () -> compiled.diagnostics().toString());
-        var compiledProgram = compiled.program();
-        assertNotNull(compiledProgram);
-        assertEquals(2, compiledProgram.entryNodeId());
+                .compile(graph, Set.of(ElectromasterProgramCapabilities.ARC_DISCHARGE)));
+        assertNotNull(compiled);
+        assertEquals(2, compiled.entryNodeId());
         var runtime = new FakeRuntime();
         var transaction = new ProgramActionTransaction();
 
         var result = DeclaredProgramDefinitionFixture.execute(ElectromasterProgramNodeCatalog.ELECTROMASTER,
-                compiled.program(), 20L, runtime, transaction);
+                compiled, 20L, runtime, transaction);
 
         assertEquals(ProgramVmResult.Status.COMPLETED, result.status());
         assertEquals(1, transaction.size());
@@ -121,15 +121,14 @@ class ElectromasterProgramExecutionBridgeTest {
                         edge(2, "position", 3, "destination")
                 )
         );
-        var compiled = DeclaredProgramDefinitionFixture.require(
+        var compiled = assertCompiled(DeclaredProgramDefinitionFixture.require(
                         ElectromasterProgramNodeCatalog.ELECTROMASTER)
-                .compile(graph, Set.of(ElectromasterProgramCapabilities.MAGNETIC_MOVE));
-        assertTrue(compiled.valid(), () -> compiled.diagnostics().toString());
+                .compile(graph, Set.of(ElectromasterProgramCapabilities.MAGNETIC_MOVE)));
         var runtime = new FakeRuntime();
         var transaction = new ProgramActionTransaction();
 
         var result = DeclaredProgramDefinitionFixture.execute(ElectromasterProgramNodeCatalog.ELECTROMASTER,
-                compiled.program(), 40L, runtime, transaction);
+                compiled, 40L, runtime, transaction);
 
         assertEquals(ProgramVmResult.Status.COMPLETED, result.status());
         assertTrue(transaction.commit().successful());
@@ -146,7 +145,7 @@ class ElectromasterProgramExecutionBridgeTest {
         var graph = new ProgramGraph(
                 List.of(
                         worldPositionNode(1, 0.0, 64.0, 0.0),
-                        floatNode(2, 12.0),
+                        node(2, CommonProgramNodeIds.FLOAT_CONSTANT, floatConfiguration()),
                         node(3, ElectromasterProgramNodeIds.MAGNETIC_ENTITIES,
                                 new JsonObject()),
                         node(4, ElectromasterProgramNodeIds.CHAIN_DISCHARGE, chain)
@@ -157,15 +156,14 @@ class ElectromasterProgramExecutionBridgeTest {
                         edge(3, "entities", 4, "entities")
                 )
         );
-        var compiled = DeclaredProgramDefinitionFixture.require(
+        var compiled = assertCompiled(DeclaredProgramDefinitionFixture.require(
                         ElectromasterProgramNodeCatalog.ELECTROMASTER)
-                .compile(graph, Set.of(ElectromasterProgramCapabilities.CHAIN_DISCHARGE));
-        assertTrue(compiled.valid(), () -> compiled.diagnostics().toString());
+                .compile(graph, Set.of(ElectromasterProgramCapabilities.CHAIN_DISCHARGE)));
         var runtime = new FakeRuntime();
         var transaction = new ProgramActionTransaction();
 
         var result = DeclaredProgramDefinitionFixture.execute(ElectromasterProgramNodeCatalog.ELECTROMASTER,
-                compiled.program(), 80L, runtime, transaction);
+                compiled, 80L, runtime, transaction);
 
         assertEquals(ProgramVmResult.Status.COMPLETED, result.status());
         assertEquals(2, transaction.size());
@@ -186,14 +184,10 @@ class ElectromasterProgramExecutionBridgeTest {
         return new ProgramGraph.Node(id, type, nodeType.schemaVersion(), configuration);
     }
 
-    private static ProgramGraph.Node powerNode(
-            int id,
-            Identifier type,
-            int power
-    ) {
+    private static JsonObject powerConfiguration() {
         var configuration = new JsonObject();
-        configuration.addProperty("power", power);
-        return node(id, type, configuration);
+        configuration.addProperty("power", 2);
+        return configuration;
     }
 
     private static ProgramGraph.Node worldPositionNode(
@@ -210,10 +204,10 @@ class ElectromasterProgramExecutionBridgeTest {
         return node(id, CommonProgramNodeIds.WORLD_POSITION_CONSTANT, configuration);
     }
 
-    private static ProgramGraph.Node floatNode(int id, double value) {
+    private static JsonObject floatConfiguration() {
         var configuration = new JsonObject();
-        configuration.addProperty("value", value);
-        return node(id, CommonProgramNodeIds.FLOAT_CONSTANT, configuration);
+        configuration.addProperty("value", 12.0);
+        return configuration;
     }
 
     private static ProgramGraph.Edge edge(

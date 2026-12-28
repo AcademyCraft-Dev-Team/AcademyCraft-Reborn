@@ -35,6 +35,7 @@ import org.academy.internal.common.ability.shared.linear.LinearAttackExecutor;
 import org.academy.internal.common.ability.electromaster.arc.ElectromasterArcActions;
 import org.academy.api.server.ability.ElectromasterGraphEffects;
 import org.academy.internal.common.network.PacketTypes;
+import org.academy.internal.common.sounds.SkillSounds;
 import org.academy.internal.common.world.damagesource.PvpSetting;
 import org.joml.Quaternionf;
 import org.joml.Vector3f;
@@ -60,6 +61,7 @@ public final class ArcGenerate extends Skill {
                         .of(AbilityCategories.ELECTROMASTER.get())
                         .damage()
                         .level(AbilityLevel.LEVEL1)
+                        .programCast(Server::tryAutomatedAttack)
                         .energyCost(5_000)
                         .cpCost(10)
                         .iterationTicks(5)
@@ -96,7 +98,6 @@ public final class ArcGenerate extends Skill {
 
     @Override
     public void initServer(MinecraftServerContext context) {
-        org.academy.api.server.ability.program.ProgramSkillCasting.register(this, Server::tryAutomatedAttack);
         MisakaNetworkServer.NETWORK_MANAGER.register(Server.class);
     }
 
@@ -199,6 +200,7 @@ public final class ArcGenerate extends Skill {
                 var target = candidates.get(index);
                 if (!ElectromasterArcActions.strikeChain(
                         level, player, source, origin, target, damage * factors[index])) break;
+                SkillSounds.ARC_GENERATE_CHAIN.play(target);
                 origin = target;
             }
         }

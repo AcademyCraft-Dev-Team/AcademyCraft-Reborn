@@ -47,7 +47,7 @@ public final class AxialBurstEmitter {
     }
 
     /** A straight cylindrical layer with a narrow muzzle and optional flat terminal disk. */
-    public static SimNode beam(VfxBlock block, PortValueSource ports) {
+    public static SimNode beam(VfxBlock block, PortValueSource ignoredPorts) {
         long group = SkyDischargeEmitter.newGroup();
         float[] epoch = {Float.NaN};
         return (buffer, ctx) -> {
@@ -95,7 +95,7 @@ public final class AxialBurstEmitter {
     }
 
     /** Seeded, irregular blue-white discharge paths with depth, forks, and independent flicker. */
-    public static SimNode discharge(VfxBlock block, PortValueSource ports) {
+    public static SimNode discharge(VfxBlock block, PortValueSource ignoredPorts) {
         long group = SkyDischargeEmitter.newGroup();
         float[] epoch = {Float.NaN};
         return (buffer, ctx) -> {
@@ -170,7 +170,7 @@ public final class AxialBurstEmitter {
     }
 
     /** Broken pressure rings and outward ballistic streaks; never pretends to damage terrain. */
-    public static SimNode shock(VfxBlock block, PortValueSource ports) {
+    public static SimNode shock(VfxBlock block, PortValueSource ignoredPorts) {
         long group = SkyDischargeEmitter.newGroup();
         float[] epoch = {Float.NaN};
         return (buffer, ctx) -> {

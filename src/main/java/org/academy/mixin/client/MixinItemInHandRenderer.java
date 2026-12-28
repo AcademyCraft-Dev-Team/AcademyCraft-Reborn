@@ -87,9 +87,9 @@ public abstract class MixinItemInHandRenderer implements ControlledItemInHandRen
             LivingEntity entity,
             ItemStack stack,
             ItemDisplayContext displayContext,
-            PoseStack poseStack,
-            SubmitNodeCollector collector,
-            int packedLight,
+            PoseStack ignoredPoseStack,
+            SubmitNodeCollector ignoredCollector,
+            int ignoredPackedLight,
             CallbackInfo ci
     ) {
         AbilityControlTabletSpecialRenderer.prepareItemRender(entity, stack, displayContext);
@@ -110,8 +110,8 @@ public abstract class MixinItemInHandRenderer implements ControlledItemInHandRen
     @Inject(method = "submitArmWithItem", at = @At("HEAD"), cancellable = true)
     private void academy$submitCarryArms(
             AbstractClientPlayer player,
-            float frameInterp,
-            float xRot,
+            float ignoredFrameInterp,
+            float ignoredXRot,
             InteractionHand hand,
             float attack,
             ItemStack itemStack,

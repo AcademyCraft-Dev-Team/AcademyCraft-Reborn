@@ -15,10 +15,10 @@ public abstract class MixinArmedEntityRenderState {
     @Inject(method = "extractArmedEntityRenderState", at = @At("HEAD"))
     private static void prepareAbilityControlTabletAnimation(
             LivingEntity entity,
-            ArmedEntityRenderState renderState,
-            ItemModelResolver itemModelResolver,
-            float partialTick,
-            CallbackInfo ci
+            ArmedEntityRenderState ignoredRenderState,
+            ItemModelResolver ignoredItemModelResolver,
+            float ignoredPartialTick,
+            CallbackInfo ignoredCi
     ) {
         AbilityControlTabletSpecialRenderer.prepareThirdPersonRender(entity);
         ImagPhaseDowsingRodSpecialRenderer.prepareThirdPersonRender(entity);

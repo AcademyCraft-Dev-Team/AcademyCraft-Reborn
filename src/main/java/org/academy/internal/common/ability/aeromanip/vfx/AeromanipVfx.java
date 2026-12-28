@@ -1,5 +1,6 @@
 package org.academy.internal.common.ability.aeromanip.vfx;
 
+import org.jspecify.annotations.Nullable;
 import java.util.Map;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
@@ -77,8 +78,8 @@ public final class AeromanipVfx {
         blade(level, origin, direction, bladeRight, length, width, 1f);
     }
 
-    public static void blade(ServerLevel level, Vec3 origin, Vec3 direction,
-            Vec3 bladeRight, double length, double width, float intensity) {
+    public static void blade(ServerLevel level, Vec3 origin, @Nullable Vec3 direction,
+            @Nullable Vec3 bladeRight, double length, double width, float intensity) {
         var forward = direction != null && finite(direction) && direction.lengthSqr() > 1.0e-8
                 ? direction.normalize() : UP;
         var right = bladeRight != null && finite(bladeRight)
@@ -100,29 +101,11 @@ public final class AeromanipVfx {
     }
 
     private static void spawn(ServerLevel level, Identifier graph, Vec3 position,
-            Vec3 direction, double scale, float lifetimeSeconds) {
-        spawn(level, graph, position, direction, Vec3.ZERO, scale, lifetimeSeconds, 1f);
-    }
-
-    private static void spawn(ServerLevel level, Identifier graph, Vec3 position,
-            Vec3 direction, double scale, float lifetimeSeconds, float intensity) {
-        spawn(level, graph, position, direction, Vec3.ZERO, scale, lifetimeSeconds, intensity);
-    }
-
-    private static void spawn(ServerLevel level, Identifier graph, Vec3 position,
-            Vec3 direction, Vec3 localXDirection, double scale, float lifetimeSeconds) {
-        spawn(level, graph, position, direction, localXDirection, scale, lifetimeSeconds, 1f);
-    }
-
-    private static void spawn(ServerLevel level, Identifier graph, Vec3 position,
-            Vec3 direction, Vec3 localXDirection, double scale, float lifetimeSeconds, float intensity) {
+            @Nullable Vec3 direction, double scale, float lifetimeSeconds, float intensity) {
         var safeDirection = direction != null && direction.lengthSqr() > 1.0e-8
                 ? direction.normalize()
                 : UP;
-        var safeLocalXDirection = localXDirection != null && localXDirection.lengthSqr() > 1.0e-8
-                ? localXDirection.normalize()
-                : Vec3.ZERO;
-        SpawnVfxGraphPacket.broadcast(level, graph, position, safeDirection, safeLocalXDirection,
+        SpawnVfxGraphPacket.broadcast(level, graph, position, safeDirection, Vec3.ZERO,
                 -1, finiteScale(scale), lifetimeSeconds,
                 Map.of("intensity", resolvedIntensity(intensity)));
     }

@@ -13,6 +13,7 @@ import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.network.protocol.Packet;
 import net.minecraft.network.protocol.PacketFlow;
 import net.minecraft.network.protocol.game.ClientboundPlayerCombatKillPacket;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.network.CommonListenerCookie;
 import net.minecraft.stats.Stats;
@@ -27,6 +28,7 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Rotation;
 import net.minecraft.world.level.gamerules.GameRules;
+import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.scores.criteria.ObjectiveCriteria;
 import net.neoforged.bus.api.EventPriority;
 import net.neoforged.bus.api.SubscribeEvent;
@@ -35,6 +37,7 @@ import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.event.RegisterGameTestsEvent;
 import net.neoforged.neoforge.event.entity.living.LivingDeathEvent;
 import net.neoforged.neoforge.event.entity.living.LivingDropsEvent;
+import net.neoforged.neoforge.network.registration.NetworkRegistry;
 import net.neoforged.neoforge.registries.RegisterEvent;
 import org.academy.AcademyCraft;
 import org.academy.api.server.entity.EntityDeathService;
@@ -45,6 +48,7 @@ import org.academy.internal.common.world.damagesource.SkillDamageUtil;
 import org.jspecify.annotations.NonNull;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Objects;
 import java.util.UUID;
@@ -53,7 +57,7 @@ import java.util.function.Consumer;
 /** Runs the real player death/loot/packet/stat paths with reviving and bypassing callbacks. */
 @EventBusSubscriber(modid = AcademyCraft.MOD_ID)
 public final class LethalDeathGameTests {
-    private static final net.minecraft.resources.Identifier TYPE = AcademyCraft.academy("lethal_death_function");
+    private static final Identifier TYPE = AcademyCraft.academy("lethal_death_function");
 
     @SubscribeEvent
     public static void registerType(RegisterEvent event) {
@@ -65,7 +69,7 @@ public final class LethalDeathGameTests {
         var environment = event.registerEnvironment(AcademyCraft.academy("lethal_death"),
                 new TestEnvironmentDefinition.AllOf(List.of()));
         event.registerTest(AcademyCraft.academy("lethal_death"), new DeathTest(new TestData<>(environment,
-                net.minecraft.resources.Identifier.withDefaultNamespace("empty"), 100, 0, true,
+                Identifier.withDefaultNamespace("empty"), 100, 0, true,
                 Rotation.NONE, false, 1, 1, false, 16)));
     }
 
@@ -90,7 +94,7 @@ public final class LethalDeathGameTests {
             verifyPlayer(helper, players, owner, trueSource, false, true, true);
 
             var bypass = new BypassingZombie(level);
-            bypass.setPos(helper.absoluteVec(new net.minecraft.world.phys.Vec3(4, 4, 4)));
+            bypass.setPos(helper.absoluteVec(new Vec3(4, 4, 4)));
             bypass.setNoAi(true);
             level.addFreshEntity(bypass);
             entities.add(bypass);
@@ -132,7 +136,7 @@ public final class LethalDeathGameTests {
                 EntityDeathService.completeLethalDamage(level, bypass, source);
                 helper.assertTrue(deathEvents[0] == 1, "Repeated lethal receipt repeated death effects");
                 var advancement = level.getServer().getAdvancements().get(
-                        net.minecraft.resources.Identifier.withDefaultNamespace("adventure/kill_a_mob"));
+                        Identifier.withDefaultNamespace("adventure/kill_a_mob"));
                 helper.assertTrue(advancement != null && owner.getAdvancements().getOrStartProgress(advancement).isDone(),
                         "Simulated entity kill did not trigger PLAYER_KILLED_ENTITY");
             } finally {
@@ -221,7 +225,7 @@ public final class LethalDeathGameTests {
             helper.assertTrue(applied, "Player death was incomplete");
             EntityDeathService.completeLethalDamage(level, victim, source);
             helper.assertTrue(counts[0] == 0 && counts[1] == 1 && counts[2] == 1,
-                    "Normal/simulated notification delivery differs: " + java.util.Arrays.toString(counts));
+                    "Normal/simulated notification delivery differs: " + Arrays.toString(counts));
             helper.assertTrue(counts[3] == (keep ? 0 : 7), "Death loot was lost or duplicated");
             helper.assertTrue(victim.getInventory().countItem(Items.DIAMOND) == (keep ? 7 : 0),
                     "KEEP_INVENTORY was ignored");
@@ -261,12 +265,12 @@ public final class LethalDeathGameTests {
         var cookie = CommonListenerCookie.createInitial(profile, false);
         var player = new ServerPlayer(level.getServer(), level, profile, cookie.clientInformation());
         new EmbeddedChannel(connection);
-        net.neoforged.neoforge.network.registration.NetworkRegistry.configureMockConnection(connection);
+        NetworkRegistry.configureMockConnection(connection);
         level.getServer().getPlayerList().placeNewPlayer(connection, player, cookie);
         player.connection.markClientLoaded();
         player.setGameMode(GameType.SURVIVAL);
         player.setNoGravity(true);
-        player.setPos(helper.absoluteVec(new net.minecraft.world.phys.Vec3(4, 4, 4)));
+        player.setPos(helper.absoluteVec(new Vec3(4, 4, 4)));
         players.add(player);
         return player;
     }

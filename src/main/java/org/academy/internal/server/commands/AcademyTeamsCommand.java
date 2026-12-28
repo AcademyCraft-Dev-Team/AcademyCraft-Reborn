@@ -11,8 +11,8 @@ import net.minecraft.commands.Commands;
 import net.minecraft.commands.SharedSuggestionProvider;
 import net.minecraft.commands.arguments.EntityArgument;
 import net.minecraft.network.chat.Component;
-import net.minecraft.server.level.ServerPlayer;
 import org.academy.internal.server.team.AcademyTeamData;
+import org.jspecify.annotations.Nullable;
 
 import java.util.Locale;
 import java.util.concurrent.CompletableFuture;
@@ -46,7 +46,7 @@ public final class AcademyTeamsCommand {
         );
     }
 
-    static boolean canUse(CommandSourceStack ignored) {
+    static boolean canUse(@Nullable CommandSourceStack ignored) {
         return true;
     }
 

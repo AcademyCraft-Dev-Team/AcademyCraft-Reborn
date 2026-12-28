@@ -5,6 +5,7 @@ import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.phys.Vec3;
+import org.academy.AcademyCraft;
 import org.academy.api.client.render.graph.type.Value;
 import org.academy.api.client.render.vfx.VfxFrameContext;
 import org.academy.api.client.render.vfxgraph.runtime.ActiveEffect;
@@ -12,7 +13,6 @@ import org.academy.api.client.render.vfxgraph.runtime.VfxGraphManager;
 import org.academy.api.client.render.vfxgraph.shape.FeatheredWingGeometry;
 import org.academy.api.client.render.vfxgraph.shape.HumanoidSurfacePose;
 import org.academy.api.common.arc.ArcPath;
-import org.academy.api.common.arc.PathModifier;
 import org.academy.api.common.arc.modifier.TaperModifier;
 import org.academy.api.common.arc.modifier.TransformModifier;
 import org.academy.api.common.arc.path.CirclePath;
@@ -62,7 +62,7 @@ public final class WhiteWingVfxClient {
         float poseTime;
         float framePhase;
         Vec3 impactPoint = Vec3.ZERO;
-        Vec3 actionOrigin = Vec3.ZERO;
+        Vec3 actionOrigin;
         Vec3 actorPosition = Vec3.ZERO;
         int points = 16, primaries = 10, secondaries = 8, coverts = 6;
         Visual(WhiteWingStatePacket.State state) { this.state = state; actionOrigin = state.start(); }
@@ -93,9 +93,10 @@ public final class WhiteWingVfxClient {
         var visual = VISUALS.get(state.entityId());
         if (visual != null) {
             var old = visual.state;
-            if (old.uuid().equals(state.uuid()) && (state.epoch() < old.epoch()
+            boolean sameEntity = old.uuid().equals(state.uuid());
+            if (sameEntity && (state.epoch() < old.epoch()
                     || state.epoch() == old.epoch() && state.sequence() <= old.sequence())) return;
-            if (!old.uuid().equals(state.uuid())) { visual.stop(); VISUALS.remove(state.entityId()); visual = null; }
+            if (!sameEntity) { visual.stop(); VISUALS.remove(state.entityId()); visual = null; }
         }
         boolean created = visual == null;
         if (created) { visual = new Visual(state); VISUALS.put(state.entityId(), visual); }
@@ -218,7 +219,7 @@ public final class WhiteWingVfxClient {
     }
 
     private static ActiveEffect create(Visual visual, int index) {
-        var effect = VfxGraphManager.INSTANCE.spawn(org.academy.AcademyCraft.academy("vfxgraph/" + GRAPHS[index]), new Vector3f());
+        var effect = VfxGraphManager.INSTANCE.spawn(AcademyCraft.academy("vfxgraph/" + GRAPHS[index]), new Vector3f());
         effect.setRenderDistance(160);
         effect.bindAnchor((transform, partialTick) -> {
             if (level == null) return false;
@@ -295,7 +296,7 @@ public final class WhiteWingVfxClient {
     private static List<ArcPath> transform(List<ArcPath> source, Matrix4f transform, float widthScale) {
         var result = new ArrayList<ArcPath>(source.size());
         for (var path : source) {
-            var modifiers = new ArrayList<PathModifier>(path.modifiers());
+            var modifiers = new ArrayList<>(path.modifiers());
             modifiers.add(new TransformModifier(transform));
             modifiers.add(new TaperModifier(UNIFORM_WIDTH, widthScale));
             result.add(new ArcPath(path.path(), modifiers, path.resolution(), path.branches()));

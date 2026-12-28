@@ -100,7 +100,7 @@ public final class RelaySatelliteTrailVfxClient {
     }
 
     @SubscribeEvent
-    public static void onClientTick(ClientTickEvent.Post event) {
+    public static void onClientTick(ClientTickEvent.Post ignored) {
         var level = Minecraft.getInstance().level;
         if (level == null) {
             stopAll();
@@ -199,7 +199,7 @@ public final class RelaySatelliteTrailVfxClient {
         bundle.smokeParams.alpha = 0.7f;
         try {
             firePadBlast(padSurface);
-            pulseExhaust(0f, anchors, true);
+            pulseExhaust(0f, anchors);
         } catch (RuntimeException exception) {
             AcademyCraft.getLogger().warn("Unable to spawn relay satellite launch pulse VFX", exception);
         }
@@ -268,7 +268,7 @@ public final class RelaySatelliteTrailVfxClient {
             bundle.steamPulseTicks++;
             if (bundle.steamPulseTicks >= interval) {
                 bundle.steamPulseTicks = 0;
-                pulseExhaust(t, resolveAnchors(satellite, TrailMode.LAUNCH, 1.0f), true);
+                pulseExhaust(t, resolveAnchors(satellite, TrailMode.LAUNCH, 1.0f));
             }
         } else {
             bundle.steamPulseTicks++;
@@ -319,15 +319,15 @@ public final class RelaySatelliteTrailVfxClient {
         bundle.smokeParams.frame = satellite.tickCount & 3;
     }
 
-    private static void pulseExhaust(float t, Anchors anchors, boolean includeExtras) {
+    private static void pulseExhaust(float t, Anchors anchors) {
         float streamScale = Mth.lerp(t, 1.05f, 0.42f);
         float puffScale = Mth.lerp(t, 0.8f, 0.32f);
         float streamAlong = Mth.lerp(t, STREAM_ALONG, STREAM_ALONG + 0.45f);
         spawnTimed(MIST_STREAM, along(anchors.nozzle, anchors.exhaust, streamAlong), anchors.rotation, streamScale, 0.75f);
-        if (includeExtras && t < 0.65f) {
+        if (t < 0.65f) {
             spawnTimed(MIST_BURST, along(anchors.nozzle, anchors.exhaust, PUFF_ALONG), anchors.rotation, puffScale, 0.7f);
         }
-        if (includeExtras && t < 0.12f) {
+        if (t < 0.12f) {
             spawnTimed(MIST_RING, along(anchors.nozzle, anchors.exhaust, 0.2f), anchors.rotation, 0.55f, 0.55f);
         }
     }

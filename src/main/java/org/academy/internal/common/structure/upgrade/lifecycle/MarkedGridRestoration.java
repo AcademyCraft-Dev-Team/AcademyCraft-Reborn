@@ -1,18 +1,26 @@
 package org.academy.internal.common.structure.upgrade.lifecycle;
 
+import net.minecraft.commands.CommandSourceStack;
+import net.minecraft.commands.Commands;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.registries.Registries;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.util.ProblemReporter;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.entity.EntitySection;
 import net.minecraft.world.level.storage.LevelResource;
 import net.minecraft.world.level.storage.TagValueInput;
 import net.minecraft.world.level.storage.TagValueOutput;
 import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.common.NeoForge;
@@ -22,22 +30,36 @@ import net.neoforged.neoforge.event.server.ServerStoppedEvent;
 import org.academy.AcademyCraft;
 import org.academy.api.common.structure.*;
 import org.academy.api.common.structure.upgrade.*;
+import org.academy.internal.common.structure.BlockStructureTransferState;
 import org.academy.internal.common.structure.StructureBackendRouter;
 import org.academy.internal.common.structure.BlockStructureOrientedBox;
 import org.academy.internal.common.structure.transaction.CaptureTarget;
+import org.academy.internal.common.structure.transaction.StructureCaptureCoordinator;
 import org.academy.internal.common.structure.transaction.StructureCellPayload;
 import org.academy.internal.common.structure.transaction.PayloadIsolation;
 import org.academy.internal.common.structure.transaction.StructureTransactionJournal;
 import org.academy.internal.common.structure.transaction.SubLevelCaptureTarget;
+import org.academy.internal.common.structure.upgrade.control.LiveStructureExtraction;
+import org.academy.internal.common.structure.upgrade.control.LiveStructureOrientation;
 import org.academy.internal.common.structure.upgrade.control.OrientationBackendAccess;
+import org.academy.internal.common.structure.upgrade.control.OrientationController;
+import org.academy.internal.common.structure.upgrade.control.OrientationTargets;
 import org.academy.internal.common.structure.upgrade.control.StructureRestSupport;
+import org.academy.internal.common.sublevel.SubLevelActivationRegistry;
 import org.academy.internal.common.sublevel.SubLevelCaptureService;
+import org.academy.internal.common.sublevel.SubLevelEnhancementBootstrap;
+import org.academy.internal.common.sublevel.SubLevelId;
+import org.academy.internal.common.sublevel.SubLevelServer;
+import org.academy.internal.common.sublevel.SubLevelState;
 import org.academy.internal.common.sublevel.SubLevelStructureRefs;
 import org.academy.internal.common.sublevel.TargetedChunkDurability;
+import org.academy.mixin.common.PersistentEntitySectionManagerAccessor;
+import org.academy.mixin.common.ServerLevelEntityManagerAccessor;
 import org.jspecify.annotations.Nullable;
 
 import java.io.IOException;
 import java.util.*;
+import java.util.function.Consumer;
 
 /** Loaded-only, air-only transfer with a durable target-before-source ownership decision. */
 @EventBusSubscriber(modid = AcademyCraft.MOD_ID)
@@ -45,7 +67,7 @@ public final class MarkedGridRestoration implements StructureGridRestoration {
     public static final MarkedGridRestoration INSTANCE = new MarkedGridRestoration();
     public static final Identifier POLICY_ID = Identifier.fromNamespaceAndPath("academy", "marked_rest");
     private static final Map<MinecraftServer, Registry> SERVERS = new IdentityHashMap<>();
-    private static final Map<MinecraftServer, java.util.function.Consumer<Checkpoint>> OBSERVERS = new IdentityHashMap<>();
+    private static final Map<MinecraftServer, Consumer<Checkpoint>> OBSERVERS = new IdentityHashMap<>();
     private static final int PREVIEW_TICKS = 20;
     private static final int MAX_RECEIPTS = 256;
 
@@ -55,7 +77,7 @@ public final class MarkedGridRestoration implements StructureGridRestoration {
     public record Checkpoint(ServerLevel host, StructureRef reference, UUID operationId, CheckpointPhase phase) {}
 
     /** Internal failure-injection observation; production installs no listener. */
-    public static void observeCheckpoints(MinecraftServer server, java.util.function.Consumer<Checkpoint> observer) {
+    public static void observeCheckpoints(MinecraftServer server, Consumer<Checkpoint> observer) {
         if (!server.isSameThread()) throw new IllegalStateException("Restoration observation requires the server thread");
         OBSERVERS.put(server, Objects.requireNonNull(observer));
     }
@@ -71,11 +93,12 @@ public final class MarkedGridRestoration implements StructureGridRestoration {
     }
 
     private StructureOperation.Result<Preview> preview(Access access, boolean administrative) {
-        requireThread(access.host());
+        var host = access.host();
+        requireThread(host);
         if (!administrative && authorized(access).isEmpty()) return failure(StructureOperation.Status.DENIED, "restoration_owner_or_policy");
-        var registry = registry(access.host().getServer());
+        var registry = registry(host.getServer());
         if (registry == null) return failure(StructureOperation.Status.BLOCKED, "restoration_journal_unavailable");
-        prune(access.host(), registry);
+        prune(host, registry);
         try {
             var plan = plan(access, administrative);
             if (plan == null) return failure(StructureOperation.Status.BLOCKED, "restoration_target_or_content_unavailable");
@@ -84,7 +107,7 @@ public final class MarkedGridRestoration implements StructureGridRestoration {
             var preview = new Preview(id, access.reference(), body.runtimeId(), body.contentRevision(), 0,
                     body.motion().pose(), plan.alignment().pose(), plan.cells().stream()
                     .map(cell -> new Placement(cell.local(), cell.target())).toList());
-            registry.previews.put(id, new Prepared(access, preview, plan, access.host().getGameTime(), administrative));
+            registry.previews.put(id, new Prepared(access, preview, plan, host.getGameTime(), administrative));
             while (registry.previews.size() > MAX_RECEIPTS) registry.previews.remove(registry.previews.keySet().iterator().next());
             return result(StructureOperation.Status.READY, "restoration_preview", null, preview);
         } catch (RuntimeException failure) {
@@ -99,11 +122,11 @@ public final class MarkedGridRestoration implements StructureGridRestoration {
     }
 
     /** The only administrative entry point requires the real server command permission. */
-    public StructureOperation.Result<Progress> restoreAdministrative(net.minecraft.commands.CommandSourceStack source,
+    public StructureOperation.Result<Progress> restoreAdministrative(CommandSourceStack source,
             ServerLevel host, StructureRef reference) {
         requireThread(host);
         if (source.getServer() != host.getServer()
-                || !net.minecraft.commands.Commands.hasPermission(net.minecraft.commands.Commands.LEVEL_GAMEMASTERS).test(source)
+                || !Commands.hasPermission(Commands.LEVEL_GAMEMASTERS).test(source)
                 || !SubLevelStructureRefs.isSubLevel(reference)
                 || !reference.dimension().equals(host.dimension().identifier())
                 || !LiveStructureProvenance.healthy(host.getServer())) {
@@ -117,28 +140,29 @@ public final class MarkedGridRestoration implements StructureGridRestoration {
     }
 
     private StructureOperation.Result<Progress> request(Access access, Request request, boolean administrative) {
-        requireThread(access.host());
-        var metadata = administrative ? LiveStructureProvenance.metadata(access.host().getServer(), access.reference()).orElse(null)
+        var host = access.host();
+        requireThread(host);
+        var metadata = administrative ? LiveStructureProvenance.metadata(host.getServer(), access.reference()).orElse(null)
                 : authorized(access).orElse(null);
         if (!administrative && metadata == null) return failure(StructureOperation.Status.DENIED, "restoration_owner_or_policy");
-        var registry = registry(access.host().getServer());
+        var registry = registry(host.getServer());
         if (registry == null) return failure(StructureOperation.Status.BLOCKED, "restoration_journal_unavailable");
-        prune(access.host(), registry);
+        prune(host, registry);
         var prepared = registry.previews.get(request.previewId());
         if (prepared == null || prepared.administrative() != administrative || !prepared.access().equals(access)) return failure(StructureOperation.Status.STALE, "restoration_preview_stale");
-        if (busy(access.host(), access.reference()) || activityBusy(access, administrative)) {
+        if (busy(host, access.reference()) || activityBusy(access, administrative)) {
             return failure(StructureOperation.Status.CONFLICT, "restoration_in_use");
         }
-        var target = target(access.host(), access.reference()).orElse(null);
+        var target = target(host, access.reference()).orElse(null);
         var current = plan(access, administrative);
         if (target == null || current == null || !prepared.plan().same(current)) {
             return failure(StructureOperation.Status.STALE, "restoration_preview_changed");
         }
-        if (!administrative && !atRest(access.host(), current.body())) return failure(StructureOperation.Status.BLOCKED, "restoration_not_at_rest");
+        if (!administrative && !atRest(host, current.body())) return failure(StructureOperation.Status.BLOCKED, "restoration_not_at_rest");
         var owner = player(access);
         boolean offlineOwner = metadata == null || metadata.ownerId()
-                .map(id -> access.host().getServer().getPlayerList().getPlayer(id)).isEmpty();
-        var event = new StructureRestorationEvent(access.host(), access.reference(), metadata,
+                .map(id -> host.getServer().getPlayerList().getPlayer(id)).isEmpty();
+        var event = new StructureRestorationEvent(host, access.reference(), metadata,
                 prepared.preview().placements(), offlineOwner, request.cause(), access.actor().ownerId());
         if (NeoForge.EVENT_BUS.post(event).isCanceled()) return failure(StructureOperation.Status.DENIED, "restoration_event_cancelled");
         // Listeners may edit content, acquire a controller or move entities; never trust the earlier snapshot.
@@ -162,36 +186,36 @@ public final class MarkedGridRestoration implements StructureGridRestoration {
             if (!target.isolateRestoration(access.reference())) throw new IllegalStateException("Source isolation failed");
             var snapshots = new ArrayList<BlockSnapshot>();
             for (var cell : current.cells()) {
-                if (owner != null) snapshots.add(BlockSnapshot.create(access.host().dimension(), access.host(), cell.target()));
-                if (!loaded(access.host(), cell.target()) || !access.host().getBlockState(cell.target()).isAir()) {
+                if (owner != null) snapshots.add(BlockSnapshot.create(host.dimension(), host, cell.target()));
+                if (!loaded(host, cell.target()) || !host.getBlockState(cell.target()).isAir()) {
                     throw new IllegalStateException("Target changed during restoration");
                 }
                 written.add(cell);
-                StructureCellPayload.write(access.host(), cell.target(), cell.placedData(), SubLevelCaptureService.TRANSACTION_FLAGS);
+                StructureCellPayload.write(host, cell.target(), cell.placedData(), SubLevelCaptureService.TRANSACTION_FLAGS);
             }
             if (owner != null && NeoForge.EVENT_BUS.post(new BlockEvent.EntityMultiPlaceEvent(snapshots,
                     Blocks.AIR.defaultBlockState(), owner)).isCanceled()) throw new IllegalStateException("Placement event cancelled");
-            if (!matchesTargets(access.host(), current.cells()) || !matchesSource(target, access.reference(), current.cells())
-                    || !target.restorationEvidence(access.reference()).filter(evidence::equals).isPresent()
-                    || !(administrative ? LiveStructureProvenance.healthy(access.host().getServer())
-                            && Objects.equals(metadata, LiveStructureProvenance.metadata(access.host().getServer(), access.reference()).orElse(null))
+            if (hasTargetMismatch(host, current.cells()) || !matchesSource(target, access.reference(), current.cells())
+                    || target.restorationEvidence(access.reference()).filter(evidence::equals).isEmpty()
+                    || !(administrative ? LiveStructureProvenance.healthy(host.getServer())
+                            && Objects.equals(metadata, LiveStructureProvenance.metadata(host.getServer(), access.reference()).orElse(null))
                             : authorized(access).filter(metadata::equals).isPresent())
                     || !targetsSafe(access, current.cells())) {
                 throw new IllegalStateException("Content changed during placement callbacks");
             }
-            if (!TargetedChunkDurability.saveAround(access.host(), current.cells().stream().map(Cell::target).toList())) {
+            if (!TargetedChunkDurability.saveAround(host, current.cells().stream().map(Cell::target).toList())) {
                 throw new IllegalStateException("Target durability failed");
             }
-            checkpoint(access.host(), access.reference(), record.transactionId(), CheckpointPhase.TARGET_SAVED);
+            checkpoint(host, access.reference(), record.transactionId(), CheckpointPhase.TARGET_SAVED);
             deciding = true;
             record = record.withStage(StructureTransactionJournal.Stage.COMMIT_DECIDED);
             registry.journal.persist(record);
             registry.put(record);
-            checkpoint(access.host(), access.reference(), record.transactionId(), CheckpointPhase.COMMIT_SAVED);
-            return finish(access.host(), registry, record);
+            checkpoint(host, access.reference(), record.transactionId(), CheckpointPhase.COMMIT_SAVED);
+            return finish(host, registry, record);
         } catch (IOException | RuntimeException failure) {
             AcademyCraft.LOGGER.error("Marked restoration retained/rolled back for {}", access.reference(), failure);
-            if (!deciding && matchesSource(target, access.reference(), current.cells()) && rollback(access.host(), written)) {
+            if (!deciding && matchesSource(target, access.reference(), current.cells()) && rollback(host, written)) {
                 try { registry.journal.delete(record.transactionId()); registry.remove(record.transactionId()); }
                 catch (IOException cleanup) { AcademyCraft.LOGGER.error("Restoration rollback journal retained", cleanup); }
                 return failure(StructureOperation.Status.BLOCKED, "restoration_rolled_back");
@@ -321,60 +345,71 @@ public final class MarkedGridRestoration implements StructureGridRestoration {
 
     @Override
     public StructureOperation.Result<Hold> hold(StructureOperation.Context context, HoldRequest request) {
-        if (!controller(context, request.controllerId())) return failure(StructureOperation.Status.DENIED, "restoration_hold_authority");
-        var registry = registry(context.host().getServer());
+        if (invalidController(context, request.controllerId())) {
+            return failure(StructureOperation.Status.DENIED, "restoration_hold_authority");
+        }
+        var host = context.host();
+        var registry = registry(host.getServer());
         if (registry == null) return failure(StructureOperation.Status.BLOCKED, "restoration_hold_capacity");
-        prune(context.host(), registry);
+        prune(host, registry);
         if (registry.holds.size() >= MAX_RECEIPTS) return failure(StructureOperation.Status.BLOCKED, "restoration_hold_capacity");
         var hold = new Hold(UUID.randomUUID(), context.reference(), request.controllerId(), request.reason(),
-                context.host().getGameTime() + request.leaseTicks());
+                host.getGameTime() + request.leaseTicks());
         registry.holds.put(hold.holdId(), new Held(context, hold));
         return result(StructureOperation.Status.READY, "restoration_held", null, hold);
     }
 
     @Override
     public StructureOperation.Result<Hold> renewHold(StructureOperation.Context context, UUID holdId, HoldRequest request) {
-        var registry = registry(context.host().getServer());
+        var host = context.host();
+        var registry = registry(host.getServer());
         var held = registry == null ? null : registry.holds.get(holdId);
-        if (!owns(held, context) || !held.hold().controllerId().equals(request.controllerId())
-                || held.hold().expiresAtGameTime() <= context.host().getGameTime()
-                || !controller(context, request.controllerId())) return failure(StructureOperation.Status.DENIED, "restoration_hold_authority");
+        if (wrongOwner(held, context) || !held.hold().controllerId().equals(request.controllerId())
+                || held.hold().expiresAtGameTime() <= host.getGameTime()
+                || invalidController(context, request.controllerId())) {
+            return failure(StructureOperation.Status.DENIED, "restoration_hold_authority");
+        }
         var hold = new Hold(holdId, context.reference(), request.controllerId(), request.reason(),
-                context.host().getGameTime() + request.leaseTicks());
+                host.getGameTime() + request.leaseTicks());
         registry.holds.put(holdId, new Held(context, hold));
         return result(StructureOperation.Status.READY, "restoration_hold_renewed", null, hold);
     }
 
     @Override
     public StructureOperation.Result<Void> releaseHold(StructureOperation.Context context, UUID holdId) {
-        requireThread(context.host());
-        var registry = registry(context.host().getServer());
-        if (registry == null || !owns(registry.holds.get(holdId), context)) return failure(StructureOperation.Status.DENIED, "restoration_hold_authority");
+        var host = context.host();
+        requireThread(host);
+        var registry = registry(host.getServer());
+        if (registry == null || wrongOwner(registry.holds.get(holdId), context)) {
+            return failure(StructureOperation.Status.DENIED, "restoration_hold_authority");
+        }
         registry.holds.remove(holdId);
         return result(StructureOperation.Status.COMPLETED, "restoration_hold_released", null, null);
     }
 
-    private static boolean controller(StructureOperation.Context context, UUID controlId) {
+    private static boolean invalidController(StructureOperation.Context context, UUID controlId) {
         requireThread(context.host());
         var body = StructureBackendRouter.orientationAccess(context.host(), context.reference())
                 .flatMap(value -> value.observe(context.host(), context.reference())).orElse(null);
-        return body != null && body.runtimeId().equals(context.runtimeId()) && body.contentRevision() == context.expectedContentRevision()
-                && StructureDirectControl.validate(context.host(), context.reference(), context.actor(), controlId) == StructureDirectControl.Status.ACTIVE;
+        return body == null || !body.runtimeId().equals(context.runtimeId()) || body.contentRevision() != context.expectedContentRevision()
+                || StructureDirectControl.validate(context.host(), context.reference(), context.actor(), controlId)
+                != StructureDirectControl.Status.ACTIVE;
     }
 
-    private static boolean owns(Held held, StructureOperation.Context context) {
-        return held != null && held.context().host() == context.host() && held.context().reference().equals(context.reference())
-                && held.context().runtimeId().equals(context.runtimeId()) && held.context().actor() == context.actor();
+    private static boolean wrongOwner(Held held, StructureOperation.Context context) {
+        return held == null || held.context().host() != context.host() || !held.context().reference().equals(context.reference())
+                || !held.context().runtimeId().equals(context.runtimeId()) || held.context().actor() != context.actor();
     }
 
     private static Optional<StructureProvenance.Metadata> authorized(Access access) {
         if (!access.actor().policyId().equals(POLICY_ID) || !access.reference().dimension().equals(access.host().dimension().identifier())
                 || !LiveStructureProvenance.healthy(access.host().getServer())) return Optional.empty();
-        var metadata = LiveStructureProvenance.metadata(access.host().getServer(), access.reference())
+        var host = access.host();
+        var metadata = LiveStructureProvenance.metadata(host.getServer(), access.reference())
                 .filter(value -> value.ownerId().isPresent() && value.ownerId().equals(access.actor().ownerId())
                         && value.restorePolicy().id().equals(POLICY_ID) && value.restorePolicy().version() == 1
                         && value.restorePolicy().parameters().isEmpty());
-        if (player(access) == null && !StructureRestSettings.get(access.host().getServer()).allowOfflineOwners()) return Optional.empty();
+        if (player(access) == null && !StructureRestSettings.get(host.getServer()).allowOfflineOwners()) return Optional.empty();
         return metadata;
     }
 
@@ -383,15 +418,16 @@ public final class MarkedGridRestoration implements StructureGridRestoration {
     }
 
     private static boolean activityBusy(Access access, boolean administrative) {
-        if (!administrative) return StructureRestorationActivity.isBusy(access.host(), access.reference());
-        var activation = org.academy.internal.common.sublevel.SubLevelActivationRegistry
-                .find(new org.academy.internal.common.sublevel.SubLevelId(access.reference().id())).orElse(null);
+        var host = access.host();
+        if (!administrative) return StructureRestorationActivity.isBusy(host, access.reference());
+        var activation = SubLevelActivationRegistry
+                .find(new SubLevelId(access.reference().id())).orElse(null);
         return activation == null
-                || org.academy.internal.common.structure.transaction.StructureCaptureCoordinator.isPending(access.host().getServer(), access.reference())
+                || StructureCaptureCoordinator.isPending(host.getServer(), access.reference())
                 || StructureDirectControl.occupied(access.reference(), activation.runtimeId())
-                || org.academy.internal.common.structure.upgrade.control.LiveStructureExtraction.controls(access.host(), access.reference())
-                || org.academy.internal.common.structure.upgrade.control.LiveStructureOrientation.controls(access.host(), access.reference())
-                || org.academy.internal.common.sublevel.SubLevelEnhancementBootstrap.INTERACTIONS.restorationBusy(access.host(), access.reference());
+                || LiveStructureExtraction.controls(host, access.reference())
+                || LiveStructureOrientation.controls(host, access.reference())
+                || SubLevelEnhancementBootstrap.INTERACTIONS.restorationBusy(host, access.reference());
     }
 
     private static Plan plan(Access access, boolean administrative) {
@@ -424,7 +460,7 @@ public final class MarkedGridRestoration implements StructureGridRestoration {
                 }
                 var state = item.state().rotate(candidate.rotation());
                 var placed = new StructureBlockData(state, item.data().blockEntityData());
-                org.academy.internal.common.structure.BlockStructureTransferState.validateWrite(host, destination, state, placed.blockEntityData());
+                BlockStructureTransferState.validateWrite(host, destination, state, placed.blockEntityData());
                 cells.add(new Cell(item.localPosition(), destination, item.data(), placed));
             }
             if (!obstructed) return targetsSafe(access, cells) ? new Plan(body, candidate, List.copyOf(cells)) : null;
@@ -434,29 +470,29 @@ public final class MarkedGridRestoration implements StructureGridRestoration {
 
     /** Maintenance can read an inactive/terrain-paused local plot without manufacturing a solver body. */
     private static OrientationBackendAccess.Body administrativeBody(Access access) {
-        var runtime = org.academy.internal.common.sublevel.SubLevelServer.runtime(access.host()).orElse(null);
-        var id = new org.academy.internal.common.sublevel.SubLevelId(access.reference().id());
+        var runtime = SubLevelServer.runtime(access.host()).orElse(null);
+        var id = new SubLevelId(access.reference().id());
         var source = runtime == null ? null : runtime.get(id).orElse(null);
-        var activation = org.academy.internal.common.sublevel.SubLevelActivationRegistry.find(id).orElse(null);
+        var activation = SubLevelActivationRegistry.find(id).orElse(null);
         if (source == null || activation == null || activation.generation() != access.reference().generation()
-                || source.state() == org.academy.internal.common.sublevel.SubLevelState.ALLOCATED
-                || source.state() == org.academy.internal.common.sublevel.SubLevelState.LOADING
-                || source.state() == org.academy.internal.common.sublevel.SubLevelState.REMOVED) return null;
+                || source.state() == SubLevelState.ALLOCATED
+                || source.state() == SubLevelState.LOADING
+                || source.state() == SubLevelState.REMOVED) return null;
         return new OrientationBackendAccess.Body(access.reference(), activation.runtimeId(), source.geometryRevision(), source.revision(),
-                new org.academy.internal.common.structure.upgrade.control.OrientationController.State(source.pose(),
-                        net.minecraft.world.phys.Vec3.ZERO, net.minecraft.world.phys.Vec3.ZERO, 1),
-                net.minecraft.world.phys.Vec3.ZERO, net.minecraft.world.phys.Vec3.ZERO, List.of(source.localBounds()),
-                new org.academy.internal.common.structure.upgrade.control.OrientationTargets.Baselines(Optional.empty(), Optional.empty()), false);
+                new OrientationController.State(source.pose(),
+                        Vec3.ZERO, Vec3.ZERO, 1),
+                Vec3.ZERO, Vec3.ZERO, List.of(source.localBounds()),
+                new OrientationTargets.Baselines(Optional.empty(), Optional.empty()), false);
     }
 
     /** Rechecked after placement listeners, which can move entities or edit supporting cells. */
     private static boolean targetsSafe(Access access, List<Cell> cells) {
         var host = access.host();
         var owner = player(access);
-        var entityManager = ((org.academy.mixin.common.ServerLevelEntityManagerAccessor) host).academy$getEntityManager();
+        var entityManager = ((ServerLevelEntityManagerAccessor) host).academy$getEntityManager();
         @SuppressWarnings("unchecked")
-        var managerAccess = (org.academy.mixin.common.PersistentEntitySectionManagerAccessor<net.minecraft.world.entity.Entity>)
-                (Object) entityManager;
+        var managerAccess = (PersistentEntitySectionManagerAccessor<Entity>)
+                entityManager;
         var entityStorage = managerAccess.academy$getSectionStorage();
         var inspectedChunks = new HashSet<Long>();
         AABB area = null;
@@ -464,23 +500,23 @@ public final class MarkedGridRestoration implements StructureGridRestoration {
             if (!loaded(host, cell.target()) || !host.getWorldBorder().isWithinBounds(cell.target())
                     || owner != null && !host.mayInteract(owner, cell.target())) return false;
             var box = new AABB(cell.target()).deflate(1e-5);
-            long chunk = new net.minecraft.world.level.ChunkPos(cell.target().getX() >> 4, cell.target().getZ() >> 4).pack();
+            long chunk = new ChunkPos(cell.target().getX() >> 4, cell.target().getZ() >> 4).pack();
             if (!entityManager.areEntitiesLoaded(chunk)) {
                 managerAccess.academy$ensureChunkQueuedForLoad(chunk);
                 return false;
             }
             if (inspectedChunks.add(chunk) && entityStorage.getExistingSectionsInChunk(chunk)
-                    .flatMap(section -> section.getEntities()).filter(entity -> !entity.isRemoved())
+                    .flatMap(EntitySection::getEntities).filter(entity -> !entity.isRemoved())
                     .anyMatch(entity -> cells.stream().anyMatch(candidate -> entity.getBoundingBox()
                             .intersects(new AABB(candidate.target()).deflate(1e-5))))) return false;
-            if (!host.getEntities((net.minecraft.world.entity.Entity) null, box, entity -> !entity.isRemoved()).isEmpty()) return false;
+            if (!host.getEntities((Entity) null, box, entity -> !entity.isRemoved()).isEmpty()) return false;
             area = area == null ? box : area.minmax(box);
         }
         if (!StructureRestSupport.legacyClear(host, area)) return false;
-        var localRuntime = org.academy.internal.common.sublevel.SubLevelServer.runtime(host).orElse(null);
+        var localRuntime = SubLevelServer.runtime(host).orElse(null);
         if (localRuntime != null) for (var other : localRuntime.subLevels()) {
             // Inactive plots can retain a collision/view image even without a solver observation.
-            if (other.state() != org.academy.internal.common.sublevel.SubLevelState.INACTIVE
+            if (other.state() != SubLevelState.INACTIVE
                     || SubLevelStructureRefs.isSubLevel(access.reference()) && other.id().value().equals(access.reference().id())) continue;
             if (other.worldBounds().intersects(area)) return false;
         }
@@ -503,7 +539,9 @@ public final class MarkedGridRestoration implements StructureGridRestoration {
     private static StructureOperation.Result<Progress> finish(ServerLevel host, Registry registry, StructureTransactionJournal.Record record) throws IOException {
         var reference = reference(record);
         var target = target(host, reference).orElse(null);
-        if (!matchesTargets(host, decodeCells(host, record))) return progress(record, Phase.RECOVERY_REQUIRED, StructureOperation.Status.RUNNING, "restoration_target_image_changed");
+        if (hasTargetMismatch(host, decodeCells(host, record))) {
+            return progress(record, Phase.RECOVERY_REQUIRED, StructureOperation.Status.RUNNING, "restoration_target_image_changed");
+        }
         if (target == null || !target.retireRestored(reference, record.cells().getFirst().payload().getCompound("source_evidence").orElseThrow())) {
             return progress(record, Phase.RECOVERY_REQUIRED, StructureOperation.Status.RUNNING, "restoration_source_cleanup_pending");
         }
@@ -568,8 +606,8 @@ public final class MarkedGridRestoration implements StructureGridRestoration {
                 () -> TargetedChunkDurability.saveAround(host, cells.stream().map(Cell::target).toList()));
     }
 
-    private static boolean matchesTargets(ServerLevel host, List<Cell> cells) {
-        return cells.stream().allMatch(cell -> loaded(host, cell.target()) && StructureCellPayload.read(host, cell.target()).equals(cell.placedData()));
+    private static boolean hasTargetMismatch(ServerLevel host, List<Cell> cells) {
+        return cells.stream().anyMatch(cell -> !loaded(host, cell.target()) || !StructureCellPayload.read(host, cell.target()).equals(cell.placedData()));
     }
 
     private static boolean matchesSource(CaptureTarget backend, StructureRef reference, List<Cell> cells) {
@@ -609,7 +647,7 @@ public final class MarkedGridRestoration implements StructureGridRestoration {
                 record.cells().size(), phase == Phase.RESTORED ? record.cells().size() : 0));
     }
 
-    private static <T> StructureOperation.Result<T> result(StructureOperation.Status status, String detail, UUID id, T value) {
+    private static <T> StructureOperation.Result<T> result(StructureOperation.Status status, String detail, @Nullable UUID id, @Nullable T value) {
         return new StructureOperation.Result<>(status, detail, Optional.ofNullable(id), Optional.ofNullable(value));
     }
     private static <T> StructureOperation.Result<T> failure(StructureOperation.Status status, String detail) { return result(status, detail, null, null); }
@@ -634,7 +672,7 @@ public final class MarkedGridRestoration implements StructureGridRestoration {
     private static void prune(ServerLevel host, Registry registry) {
         registry.previews.values().removeIf(value -> value.access().host() == host && host.getGameTime() - value.tick() > PREVIEW_TICKS);
         registry.holds.values().removeIf(value -> value.context().host() == host
-                && (value.hold().expiresAtGameTime() <= host.getGameTime() || !controller(value.context(), value.hold().controllerId())));
+                && (value.hold().expiresAtGameTime() <= host.getGameTime() || invalidController(value.context(), value.hold().controllerId())));
     }
 
     private static void trim(Registry registry) throws IOException {
@@ -678,7 +716,7 @@ public final class MarkedGridRestoration implements StructureGridRestoration {
         Registry(MinecraftServer server, StructureTransactionJournal journal) { this.server = server; this.journal = journal; }
         void isolate(StructureTransactionJournal.Record record) {
             if (record.stage() == StructureTransactionJournal.Stage.PUBLISHED) { PayloadIsolation.release(server, record.transactionId()); return; }
-            var host = server.getLevel(net.minecraft.resources.ResourceKey.create(net.minecraft.core.registries.Registries.DIMENSION, record.hostDimension()));
+            var host = server.getLevel(ResourceKey.create(Registries.DIMENSION, record.hostDimension()));
             if (host == null) return;
             PayloadIsolation.lock(host, record.cells().stream().map(StructureTransactionJournal.Cell::position).toList(), record.transactionId());
             var backend = target(host, reference(record)).orElse(null);

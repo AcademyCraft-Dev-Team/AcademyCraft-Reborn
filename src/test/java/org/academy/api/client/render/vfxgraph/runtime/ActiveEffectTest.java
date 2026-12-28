@@ -1,12 +1,19 @@
 package org.academy.api.client.render.vfxgraph.runtime;
 
+import com.google.gson.JsonParser;
 import org.academy.api.client.render.graph.model.Graph;
 import org.academy.api.client.render.graph.model.GraphNode;
 import org.academy.api.client.render.graph.registry.SimpleNodeRegistry;
 import org.academy.api.client.render.graph.type.Value;
+import org.academy.api.client.render.vfxgraph.nodes.VfxBlockRegistry;
+import org.academy.api.client.render.vfxgraph.nodes.VfxBlocks;
 import org.academy.api.client.render.vfxgraph.nodes.VfxNodeRegistry;
 import org.academy.api.client.render.vfxgraph.nodes.VfxNodes;
+import org.academy.api.client.render.vfxgraph.operator.VfxOperatorRegistry;
 import org.academy.api.client.render.vfxgraph.render.WorldTransform;
+import org.academy.api.client.render.vfxgraph.serialize.JsonVfxGraphCodec;
+import org.academy.api.common.arc.ArcPath;
+import org.academy.api.common.arc.path.LinePath;
 import org.joml.Quaternionf;
 import org.joml.Matrix4f;
 import org.academy.api.client.render.vfxgraph.render.GraphCamera;
@@ -14,6 +21,8 @@ import org.joml.Vector3f;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
+import java.io.InputStreamReader;
+import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -24,16 +33,16 @@ class ActiveEffectTest {
     @Test
     void proceduralPathBindingSurvivesContainerReloadAndHonorsEmptyInput() throws Exception {
         var metadata = new SimpleNodeRegistry();
-        var blocks = new org.academy.api.client.render.vfxgraph.nodes.VfxBlockRegistry();
-        org.academy.api.client.render.vfxgraph.nodes.VfxBlocks.registerAll(metadata, blocks);
+        var blocks = new VfxBlockRegistry();
+        VfxBlocks.registerAll(metadata, blocks);
         try (var stream = Objects.requireNonNull(getClass().getResourceAsStream("/assets/academy/vfxgraph/magnetic_weapon.json"))) {
-            var system = new org.academy.api.client.render.vfxgraph.serialize.JsonVfxGraphCodec(metadata).decode(
-                    com.google.gson.JsonParser.parseReader(new java.io.InputStreamReader(stream,
-                            java.nio.charset.StandardCharsets.UTF_8)).getAsJsonObject());
+            var system = new JsonVfxGraphCodec(metadata).decode(
+                    JsonParser.parseReader(new InputStreamReader(stream,
+                            StandardCharsets.UTF_8)).getAsJsonObject());
             var active = new ActiveEffect("magnetic", system, vfxRegistry, blocks,
-                    new org.academy.api.client.render.vfxgraph.operator.VfxOperatorRegistry(), new Vector3f());
+                    new VfxOperatorRegistry(), new Vector3f());
             boolean[] visible = {true};
-            var path = new org.academy.api.common.arc.ArcPath(new org.academy.api.common.arc.path.LinePath(
+            var path = new ArcPath(new LinePath(
                     new Vector3f(), new Vector3f(0, 2, 0)), List.of(), 4, List.of());
             active.bindArcs("paths", _ -> visible[0] ? List.of(path) : List.of());
             active.tick(0.05f);
@@ -56,14 +65,14 @@ class ActiveEffectTest {
     @Test
     void sampledSurfaceSurvivesReloadAndMissingSurfaceHidesPatches() throws Exception {
         var metadata = new SimpleNodeRegistry();
-        var blocks = new org.academy.api.client.render.vfxgraph.nodes.VfxBlockRegistry();
-        org.academy.api.client.render.vfxgraph.nodes.VfxBlocks.registerAll(metadata, blocks);
+        var blocks = new VfxBlockRegistry();
+        VfxBlocks.registerAll(metadata, blocks);
         try (var stream = Objects.requireNonNull(getClass().getResourceAsStream("/assets/academy/vfxgraph/darkmatter_repair.json"))) {
-            var system = new org.academy.api.client.render.vfxgraph.serialize.JsonVfxGraphCodec(metadata).decode(
-                    com.google.gson.JsonParser.parseReader(new java.io.InputStreamReader(stream,
-                            java.nio.charset.StandardCharsets.UTF_8)).getAsJsonObject());
+            var system = new JsonVfxGraphCodec(metadata).decode(
+                    JsonParser.parseReader(new InputStreamReader(stream,
+                            StandardCharsets.UTF_8)).getAsJsonObject());
             var active = new ActiveEffect("surface", system, vfxRegistry, blocks,
-                    new org.academy.api.client.render.vfxgraph.operator.VfxOperatorRegistry(), new Vector3f());
+                    new VfxOperatorRegistry(), new Vector3f());
             boolean[] available = {true};
             active.bind("progress", () -> Value.of(0.5f));
             // A surface has two independent tangents: a constant point is intentionally rejected by volumetric layers.

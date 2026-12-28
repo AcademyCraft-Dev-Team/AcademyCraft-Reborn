@@ -544,7 +544,7 @@ public final class NativeStructurePhysics implements AutoCloseable {
         public Diagnostics diagnostics() {
             requireThread();
             return new Diagnostics(sessionId, steps, geometryEpoch, terrainEpoch,
-                    (int) members.values().stream().filter(member -> member.hasBody()).count(),
+                    (int) members.values().stream().filter(Member::hasBody).count(),
                     terrainBoxes.size(), rebuilds, terrainCache.diagnostics());
         }
 
@@ -629,11 +629,11 @@ public final class NativeStructurePhysics implements AutoCloseable {
 
         private void validateControl(Member member, StructurePhysicsControl control) {
             Objects.requireNonNull(control, "control");
-            if (!containsPoint(member.geometry.bounds(), control.localPoint())) {
+            if (pointOutside(member.geometry.bounds(), control.localPoint())) {
                 throw new IllegalArgumentException("Control point must lie inside the current local collision bounds");
             }
             if (control instanceof StructurePhysicsControl.Anchor anchor
-                    && (!containsPoint(bounds, anchor.targetPosition())
+                    && (pointOutside(bounds, anchor.targetPosition())
                     || !host.getWorldBorder().isWithinBounds(BlockPos.containing(anchor.targetPosition())))) {
                 throw new IllegalArgumentException("Anchor target must lie inside the current host physics region");
             }
@@ -815,6 +815,7 @@ public final class NativeStructurePhysics implements AutoCloseable {
                     rebuildRequired = true;
                 }
             }
+            var handles = new ArrayList<StructureHandle>(members.size());
             for (var member : List.copyOf(members.values())) {
                 var current = runtime.resolve(member.reference).orElse(null);
                 if (current == null || current.lifecycle() != StructureLifecycle.ACTIVE) {
@@ -827,6 +828,7 @@ public final class NativeStructurePhysics implements AutoCloseable {
                     runtime.invalidateInteractionHistory(member.reference);
                 }
                 if (!runtime.physicsAvailable(current)) { pause("structure_busy"); return; }
+                handles.add(current);
             }
             if (members.isEmpty()) {
                 try { disposeWorld(); }
@@ -838,7 +840,6 @@ public final class NativeStructurePhysics implements AutoCloseable {
             if (server.getLevel(host.dimension()) != host || !host.tickRateManager().runsNormally()) {
                 pause("host_unavailable_or_tick_freeze"); return;
             }
-            var handles = members.values().stream().map(member -> member.handle).toList();
             if (!runtime.beginPhysicsStep(handles)) { pause("structure_busy"); return; }
             busy = true;
             try {
@@ -886,7 +887,7 @@ public final class NativeStructurePhysics implements AutoCloseable {
                         || members.values().stream().anyMatch(member -> member.invalidated) || !normalTime()) {
                     pause("geometry_changed_before_step"); return;
                 }
-                if (members.values().stream().noneMatch(member -> member.hasBody())) {
+                if (members.values().stream().noneMatch(Member::hasBody)) {
                     publish(Map.of());
                     status = Status.READY;
                     diagnostic = "empty_collision_geometry";
@@ -1080,7 +1081,7 @@ public final class NativeStructurePhysics implements AutoCloseable {
                     member.geometry.sourceRevision(), geometryEpoch);
         }
 
-        private NativeStructurePhysicsAttachment attachment(Member member, StructureMotionState motion) {
+        private NativeStructurePhysicsAttachment attachment(Member member, @Nullable StructureMotionState motion) {
             var saved = motion == null ? null : new NativeStructurePhysicsAttachment.Motion(
                     motion.linearVelocity(), motion.angularVelocity(), motion.localCenterOfMass(), motion.sleeping(),
                     NativeStructurePhysicsGeometryDigest.of(member.geometry.boxes()));
@@ -1252,10 +1253,10 @@ public final class NativeStructurePhysics implements AutoCloseable {
                 && inner.maxX <= outer.maxX && inner.maxY <= outer.maxY && inner.maxZ <= outer.maxZ;
     }
 
-    private static boolean containsPoint(AABB bounds, Vec3 point) {
-        return point.x >= bounds.minX && point.x <= bounds.maxX
+    private static boolean pointOutside(AABB bounds, Vec3 point) {
+        return !(point.x >= bounds.minX && point.x <= bounds.maxX
                 && point.y >= bounds.minY && point.y <= bounds.maxY
-                && point.z >= bounds.minZ && point.z <= bounds.maxZ;
+                && point.z >= bounds.minZ && point.z <= bounds.maxZ);
     }
 
     private static PhysicsVector vector(Vec3 value) { return new PhysicsVector(value.x, value.y, value.z); }

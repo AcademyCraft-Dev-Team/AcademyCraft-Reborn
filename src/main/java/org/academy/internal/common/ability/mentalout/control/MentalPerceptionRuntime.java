@@ -4,6 +4,8 @@ import net.minecraft.resources.Identifier;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import org.academy.AcademyCraft;
+import org.academy.api.server.ability.mentalout.MentaloutEffects;
 import org.academy.internal.common.ability.program.ProgramProjection;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
@@ -11,7 +13,6 @@ import net.minecraft.world.entity.ai.Brain;
 import net.minecraft.world.entity.ai.memory.MemoryModuleType;
 import net.minecraft.world.entity.ai.memory.NearestVisibleLivingEntities;
 import org.academy.api.common.entitycontrol.PerceptionDecision;
-import org.academy.internal.common.ability.mentalout.control.MentalIntrusionManager;
 import org.academy.internal.common.ability.mentalout.resistance.MentalResistanceManager;
 import org.academy.internal.common.ability.Skills;
 import org.academy.internal.common.ability.mentalout.control.MentalIntrusionManager;
@@ -42,9 +43,9 @@ public final class MentalPerceptionRuntime {
         if (controller == null || observer == null || hidden == null || source == null) {
             throw new IllegalArgumentException("Perception mask arguments must not be null");
         }
-        var projection = controller.level() != observer.level() && observer.level() instanceof net.minecraft.server.level.ServerLevel level
-                && (source.equals(org.academy.AcademyCraft.academy("precision_operation"))
-                || org.academy.api.server.ability.mentalout.MentaloutEffects.inProgram(controller))
+        var projection = controller.level() != observer.level() && observer.level() instanceof ServerLevel level
+                && (source.equals(AcademyCraft.academy("precision_operation"))
+                || MentaloutEffects.inProgram(controller))
                 ? ProgramProjection.target(controller, level, observer.position(), observer) : null;
         if (observer == hidden || !observer.isAlive() || !hidden.isAlive()
                 || observer.level() != hidden.level() || controller.level() != observer.level() && projection == null) {
@@ -83,7 +84,7 @@ public final class MentalPerceptionRuntime {
         return new Handle(id);
     }
 
-    public static PerceptionDecision decision(LivingEntity observer, LivingEntity target) {
+    public static PerceptionDecision decision(@Nullable LivingEntity observer, @Nullable LivingEntity target) {
         if (observer == null || target == null || observer == target) return PerceptionDecision.PASS;
         if (observer instanceof Mob mob && MentalControlRuntime.getForcedTarget(mob) == target) {
             return PerceptionDecision.PASS;
@@ -122,7 +123,7 @@ public final class MentalPerceptionRuntime {
     }
 
 
-    public static boolean isAffected(LivingEntity entity) {
+    public static boolean isAffected(@Nullable LivingEntity entity) {
         if (entity == null) return false;
         return RELATIONS.values().stream()
                 .anyMatch(relation -> relation.observer == entity && !relation.leases.isEmpty());

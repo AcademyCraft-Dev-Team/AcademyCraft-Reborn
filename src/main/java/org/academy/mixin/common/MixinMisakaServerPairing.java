@@ -5,6 +5,7 @@ import net.minecraft.network.protocol.Packet;
 import net.minecraft.server.level.ServerEntity;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
+import org.academy.AcademyCraft;
 import org.academy.internal.common.world.entity.misaka.protection.MisakaLifecycleGuard;
 import org.academy.internal.common.world.entity.misaka.MisakaSisterEntity;
 import org.academy.internal.server.misaka.MisakaTrackingProtocol;
@@ -22,14 +23,14 @@ public abstract class MixinMisakaServerPairing {
 
     @Inject(method = "removePairing", at = @At("HEAD"), cancellable = true)
     private void academy$protectPairing(ServerPlayer player, CallbackInfo ci) {
-        if (entity instanceof MisakaSisterEntity && !MisakaLifecycleGuard.mayStopTracking((ServerEntity) (Object) this, entity, player)) ci.cancel();
+        if (entity instanceof MisakaSisterEntity && !MisakaLifecycleGuard.mayStopTracking(ServerEntity.class.cast(this), entity, player)) ci.cancel();
     }
 
     @Inject(method = "addPairing", at = @At("HEAD"), cancellable = true)
     private void academy$protectPairingStart(ServerPlayer player, CallbackInfo ci) {
         if (entity instanceof MisakaSisterEntity) {
-            boolean allowed = MisakaLifecycleGuard.mayStartTracking((ServerEntity) (Object) this, entity, player);
-            if (Boolean.getBoolean("academy.misakaProtectionSmoke")) org.academy.AcademyCraft.LOGGER.info(
+            boolean allowed = MisakaLifecycleGuard.mayStartTracking(ServerEntity.class.cast(this), entity, player);
+            if (Boolean.getBoolean("academy.misakaProtectionSmoke")) AcademyCraft.LOGGER.info(
                     "[Misaka lifecycle] server pairing id={} allowed={}", entity.getId(), allowed);
             if (!allowed) ci.cancel();
         }
@@ -38,12 +39,12 @@ public abstract class MixinMisakaServerPairing {
     @ModifyArg(method = "addPairing", at = @At(value = "INVOKE",
             target = "Lnet/minecraft/server/network/ServerGamePacketListenerImpl;send(Lnet/minecraft/network/protocol/Packet;)V"), index = 0)
     private Packet<?> academy$announcePairing(Packet<?> packet, @Local(argsOnly = true) ServerPlayer player) {
-        return MisakaTrackingProtocol.start((ServerEntity) (Object) this, entity, player, packet);
+        return MisakaTrackingProtocol.start(ServerEntity.class.cast(this), entity, player, packet);
     }
 
     @ModifyArg(method = "removePairing", at = @At(value = "INVOKE",
             target = "Lnet/minecraft/server/network/ServerGamePacketListenerImpl;send(Lnet/minecraft/network/protocol/Packet;)V"), index = 0)
     private Packet<?> academy$authorizeUnpairing(Packet<?> packet, @Local(argsOnly = true) ServerPlayer player) {
-        return MisakaTrackingProtocol.stop((ServerEntity) (Object) this, entity, player, packet);
+        return MisakaTrackingProtocol.stop(ServerEntity.class.cast(this), entity, player, packet);
     }
 }

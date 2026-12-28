@@ -24,6 +24,8 @@ import org.jspecify.annotations.Nullable;
 import org.lwjgl.system.MemoryStack;
 import org.lwjgl.system.MemoryUtil;
 import java.nio.ByteBuffer;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Optional;
 
 /** One shared quad, one persistent instance buffer and one draw for depth-independent hollow markers. */
@@ -51,8 +53,8 @@ public final class FlowSenseRenderer implements AutoCloseable {
         if (profile != null) profile.close();
         profile = RenderSystem.getDevice().createTimestampQueryPool(256); profileSlots = 0;
     }
-    public java.util.List<Long> gpuSamples() {
-        var samples = new java.util.ArrayList<Long>();
+    public List<Long> gpuSamples() {
+        var samples = new ArrayList<Long>();
         if (profile == null) return samples;
         double period = RenderSystem.getDevice().getDeviceInfo().timestampPeriod();
         for (int i = 0; i < profileSlots; i += 2) {

@@ -11,8 +11,6 @@ import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.network.ServerGamePacketListenerImpl;
-import net.minecraft.sounds.SoundEvents;
-import net.minecraft.sounds.SoundSource;
 import net.minecraft.tags.DamageTypeTags;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.LivingEntity;
@@ -52,7 +50,9 @@ import org.academy.internal.common.ability.aeromanip.vfx.AeromanipVfx;
 import org.academy.internal.common.ability.aeromanip.skills.lv2.BreathingBubble;
 import org.academy.internal.common.attribute.PlayerAttributeRuntime;
 import org.academy.internal.common.network.PacketTypes;
+import org.academy.internal.common.sounds.SkillSounds;
 import org.jspecify.annotations.NonNull;
+import org.jspecify.annotations.Nullable;
 import org.misaka.MisakaNetworkClient;
 import org.misaka.MisakaNetworkServer;
 import org.misaka.api.common.network.ThreadType;
@@ -240,12 +240,13 @@ public final class AtmosphereShield extends Skill {
             ControlSovereignty.maintain(player, Skills.ATMOSPHERE_SHIELD.get().getKey(), true);
             if (ACTIVE.add(player)) {
                 AbilityCastPresentation.triggerPose(player, SkillCastPoseId.AERO_DOME_HOLD, 10);
+                SkillSounds.ATMOSPHERE_SHIELD_ON.play(player);
             }
         }
 
         private static void stop(ServerPlayer player) {
             ControlSovereignty.maintain(player, Skills.ATMOSPHERE_SHIELD.get().getKey(), false);
-            ACTIVE.remove(player);
+            if (ACTIVE.remove(player)) SkillSounds.ATMOSPHERE_SHIELD_OFF.play(player);
         }
     }
 
@@ -317,14 +318,7 @@ public final class AtmosphereShield extends Skill {
             if (!tryConsumeEffectAir(player)) return;
             beginDefenseResistance(player);
             event.setAmount(event.getAmount() - prevented);
-            player.level().playSound(
-                    null,
-                    player.getX(), player.getY(), player.getZ(),
-                    SoundEvents.SHIELD_BLOCK,
-                    SoundSource.PLAYERS,
-                    1.0f,
-                    0.9f + player.getRandom().nextFloat() * 0.2f
-            );
+            SkillSounds.ATMOSPHERE_SHIELD_SOFT.pulse(player, player.position(), 3);
         }
 
         @SubscribeEvent
@@ -344,7 +338,6 @@ public final class AtmosphereShield extends Skill {
                     .getPlayerAbilityPowerMultiplier(player.getUUID());
             syncModifier(
                     player.getAttribute(Attributes.ATTACK_KNOCKBACK),
-                    ATTACK_KNOCKBACK_MODIFIER_ID,
                     0.5 * power,
                     true
             );
@@ -387,6 +380,7 @@ public final class AtmosphereShield extends Skill {
                 STOPPED_PROJECTILES.put(projectile.getUUID(),
                         new StoppedProjectile(player.getUUID(), now + 20));
                 expireStoppedProjectile(player, projectile, skill);
+                SkillSounds.ATMOSPHERE_SHIELD_STOP.pulse(player, projectile.position(), 3);
             }
             projectile.setDeltaMovement(Vec3.ZERO);
             projectile.hurtMarked = true;
@@ -437,7 +431,6 @@ public final class AtmosphereShield extends Skill {
             BOOSTED_ATTACKERS.remove(player);
             syncModifier(
                     player.getAttribute(Attributes.ATTACK_KNOCKBACK),
-                    ATTACK_KNOCKBACK_MODIFIER_ID,
                     0.0,
                     false
             );
@@ -456,16 +449,19 @@ public final class AtmosphereShield extends Skill {
             if (!TimedSkillEffectRuntime.put(player, projectile.getUUID(), skill,
                     "stopped_projectile", 20, 1.0f)) return;
             TimedSkillEffectRuntime.schedule(player, 20, () -> {
-                if (projectile.isAlive()) projectile.discard();
+                if (projectile.isAlive()) {
+                        SkillSounds.ATMOSPHERE_SHIELD_DROP.pulse(player, projectile.position(), 3);
+                        projectile.discard();
+                    }
             });
         }
 
         private static void syncModifier(
-                AttributeInstance attribute,
-                Identifier id,
+                @Nullable AttributeInstance attribute,
                 double amount,
                 boolean enabled
         ) {
+            var id = ATTACK_KNOCKBACK_MODIFIER_ID;
             if (attribute == null) return;
             var current = attribute.getModifier(id);
             if (!enabled) {

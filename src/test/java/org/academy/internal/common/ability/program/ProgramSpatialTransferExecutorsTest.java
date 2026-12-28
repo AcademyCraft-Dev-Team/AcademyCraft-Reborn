@@ -17,6 +17,8 @@ import java.util.List;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.function.BooleanSupplier;
+import java.util.function.Function;
 
 import static org.academy.internal.common.ability.program.ProgramAssertions.assertSchema;
 import static org.junit.jupiter.api.Assertions.*;
@@ -58,7 +60,7 @@ class ProgramSpatialTransferExecutorsTest {
         var context = context(transaction);
         var handle = new Handle();
         var prepares = new AtomicInteger();
-        java.util.function.Function<java.util.function.BooleanSupplier, SpatialTransferOperations.Handle> prepare = active -> {
+        Function<BooleanSupplier, SpatialTransferOperations.Handle> prepare = active -> {
             assertTrue(active.getAsBoolean());
             prepares.incrementAndGet();
             return handle;

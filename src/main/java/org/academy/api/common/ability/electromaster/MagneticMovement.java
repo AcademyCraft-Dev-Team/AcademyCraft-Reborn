@@ -57,8 +57,8 @@ public final class MagneticMovement {
         if (!Double.isFinite(input) || !Double.isFinite(clearance) || tuning == null) return 0.0;
         var ceiling = Double.isFinite(maxClearance) && maxClearance >= MIN_CLEARANCE
                 ? maxClearance : Double.POSITIVE_INFINITY;
-        var target = Math.min(ceiling, Math.max(MIN_CLEARANCE,
-                tuning.restClearance() + Math.clamp(input, -1.0, 1.0) * tuning.inputClearanceOffset()));
+        var target = Math.clamp(tuning.restClearance() + Math.clamp(input, -1.0, 1.0) * tuning.inputClearanceOffset(),
+                MIN_CLEARANCE, ceiling);
         var error = target - clearance;
         return Math.clamp(error * tuning.followGain(), -tuning.maxDescentSpeed(), tuning.maxClimbSpeed());
     }
@@ -67,7 +67,7 @@ public final class MagneticMovement {
      * Sink target while a lost field is still recoverable. Without support, upward input cannot generate
      * lift; downward input remains capped at the ordinary descent speed.
      */
-    public static double degradedVertical(double input, LevitationTuning tuning) {
+    public static double degradedVertical(double input, @Nullable LevitationTuning tuning) {
         if (tuning == null) return 0.0;
         var intent = Double.isFinite(input) ? Math.clamp(input, -1.0, 1.0) : 0.0;
         return Math.clamp(Math.min(0.0, intent) * tuning.inputVerticalSpeed() - tuning.sinkSpeed(),
@@ -79,7 +79,7 @@ public final class MagneticMovement {
      * The caller must capture entry velocity once on support loss, never from the latest jump input.
      */
     public static double degradedVertical(double input, double entryVelocity, int elapsedTicks,
-                                          LevitationTuning tuning) {
+                                          @Nullable LevitationTuning tuning) {
         if (tuning == null) return 0.0;
         var entry = Double.isFinite(entryVelocity)
                 ? Math.clamp(entryVelocity, -tuning.maxDescentSpeed(), tuning.maxClimbSpeed()) : 0.0;
@@ -90,7 +90,7 @@ public final class MagneticMovement {
     }
 
     public static Vec3 approachVelocity(Vec3 current, Vec3 feet, Vec3 destination, double maxSpeed) {
-        if (!finite(current) || !finite(feet) || !finite(destination)
+        if (isNonFinite(current) || isNonFinite(feet) || isNonFinite(destination)
                 || !Double.isFinite(maxSpeed) || maxSpeed <= 0.0) return Vec3.ZERO;
         var offset = destination.subtract(feet);
         var desired = offset.scale(0.4);
@@ -99,7 +99,7 @@ public final class MagneticMovement {
     }
 
     public static Vec3 approach(Vec3 current, Vec3 desired) {
-        if (!finite(current) || !finite(desired)) return Vec3.ZERO;
+        if (isNonFinite(current) || isNonFinite(desired)) return Vec3.ZERO;
         var change = desired.subtract(current);
         return change.length() <= ACCELERATION ? desired
                 : current.add(change.normalize().scale(ACCELERATION));
@@ -110,14 +110,14 @@ public final class MagneticMovement {
      * already rate-limited, so it must not be slowed down again by horizontal acceleration limits.
      */
     public static Vec3 approachHorizontal(Vec3 current, Vec3 desired) {
-        if (!finite(current) || !finite(desired)) return Vec3.ZERO;
+        if (isNonFinite(current) || isNonFinite(desired)) return Vec3.ZERO;
         var smoothed = approach(new Vec3(current.x, 0.0, current.z), new Vec3(desired.x, 0.0, desired.z));
         return new Vec3(smoothed.x, 0.0, smoothed.z);
     }
 
     public static Vec3 calculatePullVelocity(Vec3 currentVelocity, Vec3 origin, Vec3 target,
                                       Vec3 fallbackDirection, double maxSpeed, double stopDistance) {
-        if (!finite(currentVelocity) || !finite(origin) || !finite(target) || !finite(fallbackDirection)) {
+        if (isNonFinite(currentVelocity) || isNonFinite(origin) || isNonFinite(target) || isNonFinite(fallbackDirection)) {
             return Vec3.ZERO;
         }
         var direction = target.subtract(origin);
@@ -134,8 +134,8 @@ public final class MagneticMovement {
     }
 
 
-    private static boolean finite(Vec3 value) {
-        return Double.isFinite(value.x)
-                && Double.isFinite(value.y) && Double.isFinite(value.z);
+    private static boolean isNonFinite(Vec3 value) {
+        return !Double.isFinite(value.x)
+                || !Double.isFinite(value.y) || !Double.isFinite(value.z);
     }
 }

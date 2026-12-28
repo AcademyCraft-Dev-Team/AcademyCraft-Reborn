@@ -1,6 +1,7 @@
 package org.academy.internal.common.structure.transaction;
 
 import net.minecraft.core.BlockPos;
+import net.minecraft.nbt.CompoundTag;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.block.state.BlockState;
@@ -25,7 +26,7 @@ public interface CaptureTarget {
     default Optional<List<RestorationCell>> restorationCells(StructureRef reference) { return Optional.empty(); }
 
     /** Durable backend location evidence retained before restoration removes the source. */
-    default Optional<net.minecraft.nbt.CompoundTag> restorationEvidence(StructureRef reference) { return Optional.empty(); }
+    default Optional<CompoundTag> restorationEvidence(StructureRef reference) { return Optional.empty(); }
 
     /** Persist the complete original content before a transfer can need crash rollback. */
     default boolean checkpointRestoration(StructureRef reference) { return false; }
@@ -34,7 +35,7 @@ public interface CaptureTarget {
     default boolean isolateRestoration(StructureRef reference) { return false; }
 
     /** Idempotent source retirement, including its persistent owner and allocation. */
-    default boolean retireRestored(StructureRef reference, net.minecraft.nbt.CompoundTag evidence) { return false; }
+    default boolean retireRestored(StructureRef reference, CompoundTag evidence) { return false; }
 
     record RestorationCell(BlockPos localPosition, StructureBlockData data) {
         public RestorationCell { localPosition = localPosition.immutable(); data = StructureCellPayload.normalize(data); }
@@ -54,7 +55,7 @@ public interface CaptureTarget {
     }
 
     default StructureWriteResult clearData(StructureRef target, BlockPos local, StructureBlockData expected) {
-        if (!readData(target, local).filter(StructureCellPayload.normalize(expected)::equals).isPresent()) return StructureWriteResult.CONFLICT;
+        if (readData(target, local).filter(StructureCellPayload.normalize(expected)::equals).isEmpty()) return StructureWriteResult.CONFLICT;
         return clearCell(target, local, expected.state());
     }
     /**

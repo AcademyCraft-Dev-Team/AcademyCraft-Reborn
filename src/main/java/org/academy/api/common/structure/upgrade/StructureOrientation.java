@@ -132,7 +132,7 @@ public interface StructureOrientation {
         public Plan {
             Objects.requireNonNull(kind, "kind");
             Objects.requireNonNull(baselineSource, "baselineSource");
-            targetRotation = Objects.requireNonNull(targetRotation, "targetRotation");
+            Objects.requireNonNull(targetRotation, "targetRotation");
             targetRotation.ifPresent(StructureOrientation::requireRotation);
             if (kind == Kind.SPIN && targetRotation.isPresent()
                     || kind != Kind.SPIN && targetRotation.isEmpty()) {

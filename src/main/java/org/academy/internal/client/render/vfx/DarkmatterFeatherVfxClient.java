@@ -2,6 +2,7 @@ package org.academy.internal.client.render.vfx;
 
 import net.minecraft.client.Minecraft;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.projectile.Projectile;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
@@ -81,7 +82,7 @@ public final class DarkmatterFeatherVfxClient {
         }
     }
 
-    @SubscribeEvent public static void tick(ClientTickEvent.Post event) {
+    @SubscribeEvent public static void tick(ClientTickEvent.Post ignored) {
         var mc = Minecraft.getInstance();
         CANDIDATES.removeIf(entity -> {
             if (!entity.isRemoved() && entity.level() == mc.level) return false;
@@ -95,7 +96,7 @@ public final class DarkmatterFeatherVfxClient {
         for (var entity : CANDIDATES) {
             double dx = entity.getX() - VIEW_POSITION.x, dy = entity.getY() - VIEW_POSITION.y, dz = entity.getZ() - VIEW_POSITION.z;
             double distance = dx * dx + dy * dy + dz * dz;
-            boolean local = entity instanceof net.minecraft.world.entity.projectile.Projectile projectile && projectile.getOwner() == mc.player;
+            boolean local = entity instanceof Projectile projectile && projectile.getOwner() == mc.player;
             boolean exit = entity instanceof DarkmatterFeatherProjectile feather && feather.hasPassedTarget();
             ADMISSION.offer(entity, local ? 3 : exit || distance < 64 ? 2 : 1, distance);
         }

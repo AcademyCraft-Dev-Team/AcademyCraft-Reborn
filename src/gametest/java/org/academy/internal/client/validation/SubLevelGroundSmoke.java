@@ -16,6 +16,7 @@ import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
 import net.neoforged.neoforge.event.tick.ServerTickEvent;
 import org.academy.AcademyCraft;
+import org.academy.api.common.data.AbilityData;
 import org.academy.api.common.structure.*;
 import org.academy.api.server.ability.AbilitySystemServer;
 import org.academy.internal.client.sublevel.SubLevelClientState;
@@ -240,7 +241,7 @@ public final class SubLevelGroundSmoke {
     }
 
     @SubscribeEvent
-    public static void clientTick(ClientTickEvent.Post event) {
+    public static void clientTick(ClientTickEvent.Post ignored) {
         if (!ENABLED || closing) return;
         var minecraft = Minecraft.getInstance();
         if (failed || complete) {
@@ -340,7 +341,7 @@ public final class SubLevelGroundSmoke {
         system.setPlayerLevel(actor, 5);
         system.setPlayerBaseMaxCP(actor, 100_000);
         system.setPlayerAvailableCP(actor, 100_000);
-        system.setPlayerStatus(actor, org.academy.api.common.data.AbilityData.Status.NORMAL);
+        system.setPlayerStatus(actor, AbilityData.Status.NORMAL);
         system.addPlayerSkill(player, skill.getKeyString());
         if (!skill.isEnabled(player)) system.toggleSkill(actor, skill.getKeyString());
         player.setGameMode(GameType.SURVIVAL);

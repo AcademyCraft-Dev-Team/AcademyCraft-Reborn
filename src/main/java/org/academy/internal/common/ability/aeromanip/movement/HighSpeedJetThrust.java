@@ -3,6 +3,7 @@ package org.academy.internal.common.ability.aeromanip.movement;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.projectile.Projectile;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.bus.api.SubscribeEvent;
@@ -36,7 +37,7 @@ public final class HighSpeedJetThrust {
         if (target.level() != level || !EntityMotionGuard.canApplyMotionFrom(owner, target)) return;
         if (projection != null && (!projection.validOrigin(owner) || !level.mayInteract(owner, target.blockPosition())
                 || !ProgramProjection.loadedArea(level, target.getBoundingBox().inflate(1))
-                || target instanceof net.minecraft.world.entity.LivingEntity living
+                || target instanceof LivingEntity living
                 && ProgramProjection.target(owner, level, target.position(), living) == null)) return;
         var pending = PENDING.computeIfAbsent(level, ignored -> new IdentityHashMap<>())
                 .computeIfAbsent(target, ignored -> new Pending(owner, new Thrust(), projection));
@@ -65,7 +66,7 @@ public final class HighSpeedJetThrust {
     }
 
     @SubscribeEvent
-    public static void onServerStopped(ServerStoppedEvent event) {
+    public static void onServerStopped(ServerStoppedEvent ignored) {
         PENDING.clear();
     }
 

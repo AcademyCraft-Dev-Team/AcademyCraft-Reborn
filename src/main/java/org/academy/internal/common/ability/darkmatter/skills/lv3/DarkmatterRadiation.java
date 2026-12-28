@@ -9,7 +9,6 @@ import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.sounds.SoundSource;
 import net.minecraft.server.network.ServerGamePacketListenerImpl;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
@@ -24,6 +23,7 @@ import net.neoforged.neoforge.event.entity.player.PlayerEvent;
 import net.neoforged.neoforge.event.tick.PlayerTickEvent;
 import org.academy.AcademyCraft;
 import org.academy.api.common.ability.SkillCastPoseId;
+import org.academy.api.common.vfx.DirectionalArea;
 import org.academy.api.server.ability.AbilityCastPresentation;
 import org.academy.api.server.ability.DarkmatterGraphEffects;
 import org.academy.AcademyCraftClient;
@@ -41,8 +41,7 @@ import org.academy.api.common.damage.LawDetonationDamageSource;
 import org.academy.api.common.gson.TypeHandler;
 import org.academy.api.common.util.ViewTargetScanner;
 import org.academy.api.server.ability.AbilitySystemServer;
-import org.academy.api.server.ability.AbilitySoundFeedback;
-import org.academy.internal.common.sounds.SoundEvents;
+import org.academy.internal.common.sounds.SkillSounds;
 import org.academy.api.server.vanilla.MinecraftServerContext;
 import org.academy.internal.common.ability.AbilityCategories;
 import org.academy.internal.common.ability.SkillNames;
@@ -54,6 +53,7 @@ import org.academy.internal.common.ability.darkmatter.skills.lv2.DarkmatterPhase
 import org.academy.internal.common.ability.darkmatter.skills.lv5.DarkmatterSixWings;
 import org.academy.internal.common.ability.level0.skills.OutputControl;
 import org.academy.internal.common.network.PacketTypes;
+import org.academy.internal.common.world.damagesource.DamageTypes;
 import org.academy.internal.common.world.entity.EntityTypes;
 import org.academy.internal.common.world.entity.projectile.DarkmatterFeatherProjectile;
 import org.jspecify.annotations.NonNull;
@@ -300,6 +300,7 @@ public final class DarkmatterRadiation extends Skill {
             if (ACTIVE.remove(player.getUUID(), state)) {
                 AbilityCastPresentation.setLoopPose(player, SkillCastPoseId.DARKMATTER_MATTER_WEAVE, DarkmatterRadiation.class, false);
                 DarkmatterGraphEffects.stopInterference(player);
+                if (state.soundActive) SkillSounds.DARKMATTER_INTERFERENCE_END.play(player);
                 if (!player.hasDisconnected()) updateExposure(player, state, INACTIVE_EXPOSURE);
             }
         }
@@ -378,11 +379,12 @@ public final class DarkmatterRadiation extends Skill {
             var queryRange = Math.max(alphaRange, betaRange);
             var alphaMinimumDot = Math.cos(Math.toRadians(alphaHalfAngle(phase.alpha())));
             var betaMinimumDot = Math.cos(Math.toRadians(betaHalfAngle(phase.beta())));
-            var volume = new org.academy.api.common.vfx.DirectionalArea(eye, look,
-                    new org.academy.api.common.vfx.DirectionalArea.Cone(alphaRange, alphaMinimumDot),
-                    new org.academy.api.common.vfx.DirectionalArea.Cone(betaRange, betaMinimumDot));
+            var volume = new DirectionalArea(eye, look,
+                    new DirectionalArea.Cone(alphaRange, alphaMinimumDot),
+                    new DirectionalArea.Cone(betaRange, betaMinimumDot));
             DarkmatterGraphEffects.interference(player, volume);
-            playRadiationSound(player);
+            state.soundActive = true;
+            SkillSounds.DARKMATTER_INTERFERENCE_OPEN.pulse(player, player.position(), 12);
             var alphaArea = volume.first().shape();
             var betaArea = volume.second().shape();
             var phaseArea = volume.shape();
@@ -454,13 +456,15 @@ public final class DarkmatterRadiation extends Skill {
                 var betaContact = inBeta && phase.beta() > 0.0f && target.isAlive()
                         && !target.isInvulnerableTo(level, lawSource)
                         && !(target instanceof Player victim
-                        && org.academy.internal.common.world.damagesource.DamageTypes.isImmunePlayer(victim));
+                        && DamageTypes.isImmunePlayer(victim));
                 if (betaContact) {
                     applyExposureEffects(target, phase.beta());
+                    SkillSounds.DARKMATTER_INTERFERENCE_PULSE.pulse(player, center, 20);
                     var exposure = Exposure.contact(exposures.get(target.getUUID()), now,
                             pulseInterval(state.milestone));
                     if (exposure.ticks() >= exposurePulseTicks(state.milestone)) {
                         exposure = new Exposure(0, now);
+                        SkillSounds.DARKMATTER_INTERFERENCE_BURST.pulse(player, center, 5);
                         target.invulnerableTime = 0;
                         var bonus = claimExposureBonus(target, phase.beta() / phaseTotal);
                         DarkmatterLawMark.damageDetonation(target, darkmatterSource,
@@ -616,7 +620,7 @@ public final class DarkmatterRadiation extends Skill {
             var spawned = false;
             for (var index = 0; index < count; index++) {
                 var target = targets.isEmpty() ? null : targets.get(index % targets.size());
-                var angle = Math.PI * 2.0 * index / Math.max(1, count);
+                var angle = Math.PI * 2.0 * index / count;
                 var direction = target == null
                         ? new Vec3(Math.cos(angle), 0.05, Math.sin(angle))
                         : target.getBoundingBox().getCenter().subtract(player.getEyePosition());
@@ -625,23 +629,18 @@ public final class DarkmatterRadiation extends Skill {
                 feather.configure(player, target, direction, damage, exposureBurstDamage);
                 spawned |= level.addFreshEntity(feather);
             }
-            if (spawned) playRadiationSound(player);
-        }
-
-        private static void playRadiationSound(ServerPlayer player) {
-            AbilitySoundFeedback.playThrottled(player, "academy:darkmatter_radiation", 12,
-                    SoundEvents.DARKMATTER_WINGS.get(), SoundSource.PLAYERS, 0.55f, 1.25f);
+            if (spawned) SkillSounds.DARKMATTER_INTERFERENCE_OPEN.pulse(player, player.position(), 12);
         }
 
         public static void tick(ServerPlayer player) {
             var state = ACTIVE.get(player.getUUID());
             if (state == null) return;
             var skill = Skills.DARKMATTER_RADIATION.get();
-            if (!player.isAlive() || player.hasDisconnected() || !skill.isEnabled(player)
-                    || !(player.level() instanceof ServerLevel level)) {
+            if (!player.isAlive() || player.hasDisconnected() || !skill.isEnabled(player)) {
                 endChannel(player, state);
                 return;
             }
+            var level = player.level();
             var now = level.getGameTime();
             if (now > state.leaseExpiresAt || now >= state.deadline) {
                 endChannel(player, state);
@@ -670,10 +669,9 @@ public final class DarkmatterRadiation extends Skill {
         private static boolean payMaintenance(ServerPlayer player, DarkmatterRadiation skill) {
             var manager = AbilitySystemServer.getSystem(player).getDarkmatterResourceManager();
             var paid = new boolean[1];
-            var executed = skill.executeContinuous(player, _ -> 0.0f, (context, _) -> {
-                paid[0] = manager.consume(player, maintenanceCost(context.milestone()),
-                        skill, skill.getIterationTicks(player));
-            }, true);
+            var executed = skill.executeContinuous(player, _ -> 0.0f, (context, _) ->
+                    paid[0] = manager.consume(player, maintenanceCost(context.milestone()),
+                            skill, skill.getIterationTicks(player)), true);
             return executed && paid[0];
         }
 
@@ -698,6 +696,7 @@ public final class DarkmatterRadiation extends Skill {
             private long nextAlphaFeatherTick;
             private long nextGammaTick;
             private long leaseExpiresAt;
+            private boolean soundActive;
             private boolean toggled;
             private int lastAimedExposure = INACTIVE_EXPOSURE;
 

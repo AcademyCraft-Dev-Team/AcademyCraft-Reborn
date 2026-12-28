@@ -7,6 +7,7 @@ import org.junit.jupiter.api.Test;
 
 import java.util.*;
 import java.util.function.Consumer;
+import java.util.stream.IntStream;
 
 import static org.academy.api.common.ability.program.ProgramStructureOrientationRuntime.Operation;
 import static org.junit.jupiter.api.Assertions.*;
@@ -17,21 +18,23 @@ class ProgramStructureGroupControlTest {
     @Test void deduplicatesSnapshotsAndRejectsBudgetsOrConflictingEpochsBeforeCallbacks() {
         var values = new ArrayList<>(List.of(A, A, B));
         var backend = new Backend();
-        var group = new ProgramStructureGroupControl(values, backend);
-        values.clear();
-        assertEquals(List.of(A, B), group.members().stream().map(ProgramStructureGroupControl.Member::target).toList());
-        assertThrows(UnsupportedOperationException.class, () -> group.members().clear());
-        assertThrows(IllegalArgumentException.class, () -> new ProgramStructureGroupControl(java.util.stream.IntStream.rangeClosed(1, 9).mapToObj(ProgramStructureGroupControlTest::target).toList(), backend));
+        try (var group = new ProgramStructureGroupControl(values, backend)) {
+            values.clear();
+            assertEquals(List.of(A, B), group.members().stream().map(ProgramStructureGroupControl.Member::target).toList());
+            assertThrows(UnsupportedOperationException.class, () -> group.members().clear());
+        }
+        assertThrows(IllegalArgumentException.class, () -> new ProgramStructureGroupControl(IntStream.rangeClosed(1, 9).mapToObj(ProgramStructureGroupControlTest::target).toList(), backend));
         assertThrows(IllegalArgumentException.class, () -> new ProgramStructureGroupControl(List.of(A, new ProgramStructureReference(A.reference(), UUID.randomUUID())), backend));
         assertThrows(IllegalArgumentException.class, () -> new ProgramStructureGroupControl(Collections.nCopies(129, A), backend));
         assertTrue(backend.events.isEmpty());
     }
     @Test void validatesEveryMemberBeforeAcquiringAnything() {
         var backend = new Backend(); backend.reject = B;
-        var group = new ProgramStructureGroupControl(List.of(A, B), backend);
-        assertEquals("group_member_2:unavailable", group.start().result().detail());
-        assertTrue(backend.events.isEmpty()); assertTrue(group.finished());
-        assertFalse(group.workStarted());
+        try (var group = new ProgramStructureGroupControl(List.of(A, B), backend)) {
+            assertEquals("group_member_2:unavailable", group.start().result().detail());
+            assertTrue(backend.events.isEmpty()); assertTrue(group.finished());
+            assertFalse(group.workStarted());
+        }
     }
     @Test void cancellationDuringSubmissionStopsTheNextMemberAndReleasesInFlightWork() {
         for (var phase : List.of("check", "acquire", "start")) {
@@ -98,54 +101,66 @@ class ProgramStructureGroupControlTest {
         assertEquals(events, backend.events.size());
     }
     @Test void emptyGroupsCompleteWithoutCallbacks() {
-        var backend = new Backend(); var group = new ProgramStructureGroupControl(List.of(), backend);
-        assertEquals("group_empty", group.start().result().detail()); assertTrue(backend.events.isEmpty());
+        var backend = new Backend();
+        try (var group = new ProgramStructureGroupControl(List.of(), backend)) {
+            assertEquals("group_empty", group.start().result().detail()); assertTrue(backend.events.isEmpty());
+        }
     }
     @Test void partialAcquisitionFailureReleasesOnlyItsOwnTokensBeforeAnyCommand() {
         var backend = new Backend(); var successor = UUID.randomUUID(); backend.leases.put(B, successor);
-        var group = new ProgramStructureGroupControl(List.of(A, B), backend);
-        assertEquals(ProgramStructureOperationResult.Status.REJECTED, group.start().result().status());
-        assertEquals(Map.of(B, successor), backend.leases);
-        assertTrue(backend.events.stream().noneMatch(event -> event.startsWith("start:")));
+        try (var group = new ProgramStructureGroupControl(List.of(A, B), backend)) {
+            assertEquals(ProgramStructureOperationResult.Status.REJECTED, group.start().result().status());
+            assertEquals(Map.of(B, successor), backend.leases);
+            assertTrue(backend.events.stream().noneMatch(event -> event.startsWith("start:")));
+        }
     }
     @Test void throwingAcquisitionIsIncludedInCleanup() {
         var backend = new Backend(); backend.throwAcquire = B;
-        var group = new ProgramStructureGroupControl(List.of(A, B), backend);
-        assertThrows(IllegalStateException.class, group::start);
-        assertTrue(backend.leases.isEmpty()); assertTrue(group.finished());
+        try (var group = new ProgramStructureGroupControl(List.of(A, B), backend)) {
+            assertThrows(IllegalStateException.class, group::start);
+            assertTrue(backend.leases.isEmpty()); assertTrue(group.finished());
+        }
     }
     @Test void partialCommandFailureCancelsAlreadyStartedMembers() {
         var backend = new Backend(); backend.failStart = B;
-        var group = new ProgramStructureGroupControl(List.of(A, B), backend);
-        assertEquals("group_member_2:denied", group.start().result().detail());
-        assertTrue(backend.leases.isEmpty()); assertTrue(backend.running.isEmpty());
-        assertTrue(group.workStarted(), "partial accepted work remains payable after cancellation");
+        try (var group = new ProgramStructureGroupControl(List.of(A, B), backend)) {
+            assertEquals("group_member_2:denied", group.start().result().detail());
+            assertTrue(backend.leases.isEmpty()); assertTrue(backend.running.isEmpty());
+            assertTrue(group.workStarted(), "partial accepted work remains payable after cancellation");
+        }
     }
     @Test void firstRejectedCommandDoesNotChargeButUncertainSubmissionDoes() {
         var rejected = new Backend(); rejected.failStart = A;
-        var untouched = new ProgramStructureGroupControl(List.of(A, B), rejected);
-        assertEquals("group_member_1:denied", untouched.start().result().detail());
-        assertFalse(untouched.workStarted()); assertTrue(rejected.leases.isEmpty());
+        try (var untouched = new ProgramStructureGroupControl(List.of(A, B), rejected)) {
+            assertEquals("group_member_1:denied", untouched.start().result().detail());
+            assertFalse(untouched.workStarted()); assertTrue(rejected.leases.isEmpty());
+        }
 
         var throwing = new Backend(); throwing.throwStart = true;
-        var uncertain = new ProgramStructureGroupControl(List.of(A, B), throwing);
-        assertThrows(IllegalStateException.class, uncertain::start);
-        assertTrue(uncertain.workStarted(), "a throwing submission may already have affected the body");
-        assertTrue(throwing.leases.isEmpty()); assertTrue(throwing.running.isEmpty());
+        try (var uncertain = new ProgramStructureGroupControl(List.of(A, B), throwing)) {
+            assertThrows(IllegalStateException.class, uncertain::start);
+            assertTrue(uncertain.workStarted(), "a throwing submission may already have affected the body");
+            assertTrue(throwing.leases.isEmpty()); assertTrue(throwing.running.isEmpty());
+        }
     }
     @Test void unloadOfAnAlreadyCompletedMemberStillEndsTheWholeGroup() {
-        var backend = new Backend(); var group = new ProgramStructureGroupControl(List.of(A, B), backend);
-        group.start(); backend.complete.add(A); group.poll(); backend.reject = A;
-        assertEquals("group_member_1:unavailable", group.poll().result().detail());
-        assertTrue(backend.running.isEmpty()); assertTrue(backend.leases.isEmpty());
+        var backend = new Backend();
+        try (var group = new ProgramStructureGroupControl(List.of(A, B), backend)) {
+            group.start(); backend.complete.add(A); group.poll(); backend.reject = A;
+            assertEquals("group_member_1:unavailable", group.poll().result().detail());
+            assertTrue(backend.running.isEmpty()); assertTrue(backend.leases.isEmpty());
+        }
     }
     @Test void changedReceiptAndPollingFailureBothCleanEveryMember() {
         for (boolean throwing : List.of(false, true)) {
-            var backend = new Backend(); var group = new ProgramStructureGroupControl(List.of(A, B), backend); group.start();
-            backend.throwStatus = throwing; backend.changedReceipt = !throwing;
-            if (throwing) assertThrows(IllegalStateException.class, group::poll);
-            else assertEquals("group_member_1:orientation_receipt_changed", group.poll().result().detail());
-            assertTrue(backend.running.isEmpty()); assertTrue(backend.leases.isEmpty());
+            var backend = new Backend();
+            try (var group = new ProgramStructureGroupControl(List.of(A, B), backend)) {
+                group.start();
+                backend.throwStatus = throwing; backend.changedReceipt = !throwing;
+                if (throwing) assertThrows(IllegalStateException.class, group::poll);
+                else assertEquals("group_member_1:orientation_receipt_changed", group.poll().result().detail());
+                assertTrue(backend.running.isEmpty()); assertTrue(backend.leases.isEmpty());
+            }
         }
     }
     @Test void cancellationRetainsSuccessorAndAttemptsAllReleasesEvenWhenOneThrows() {

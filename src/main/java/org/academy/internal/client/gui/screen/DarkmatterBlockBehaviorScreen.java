@@ -4,7 +4,6 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
-import org.academy.api.client.gui.drawable.ColorDrawable;
 import org.academy.api.client.gui.layout.Gravity;
 import org.academy.api.client.gui.layout.Orientation;
 import org.academy.api.client.gui.layout.SizeMode;
@@ -28,6 +27,7 @@ import java.util.Arrays;
 import java.util.UUID;
 import java.util.function.BiConsumer;
 import java.util.function.Consumer;
+import java.util.stream.Collectors;
 
 final class DarkmatterBlockBehaviorScreen extends UiScreen {
     private static final String KEY = "screen.academy.darkmatter_shaping.block_behavior.";
@@ -65,13 +65,12 @@ final class DarkmatterBlockBehaviorScreen extends UiScreen {
         int pad = twoColumns ? 10 : 8;
         int colGap = 8;
         int colWidth = twoColumns ? (scrollWidth - pad * 2 - colGap) / 2 : (scrollWidth - pad * 2);
-        int col1X = pad;
         int col2X = twoColumns ? pad + colWidth + colGap : pad;
         int labelWidth = twoColumns ? Math.min(104, scrollWidth * 38 / 100) : Math.max(52, scrollWidth * 36 / 100);
         int controlX = pad + labelWidth + 4;
         int controlWidth = Math.max(48, scrollWidth - pad - controlX);
         int toggleRightX = scrollWidth - pad - TOGGLE_WIDTH;
-        int glintToggleX = twoColumns ? col1X + colWidth - TOGGLE_WIDTH : toggleRightX;
+        int glintToggleX = twoColumns ? pad + colWidth - TOGGLE_WIDTH : toggleRightX;
         int jadeToggleX = twoColumns ? col2X + colWidth - TOGGLE_WIDTH : toggleRightX;
         int triggerCount = DarkmatterBlockBehavior.Trigger.values().length;
         int triggerRows = twoColumns ? (triggerCount + 1) / 2 : triggerCount;
@@ -89,7 +88,7 @@ final class DarkmatterBlockBehaviorScreen extends UiScreen {
         int formHeight = Math.max(40, visibleHeight - FOOTER_HEIGHT);
         return new BehaviorLayout(
                 frameWidth, visibleHeight, scrollWidth, formHeight, contentHeight,
-                twoColumns, pad, col1X, col2X, colWidth, labelWidth,
+                twoColumns, pad, pad, col2X, colWidth, labelWidth,
                 controlX, controlWidth, toggleRightX, glintToggleX, jadeToggleX
         );
     }
@@ -135,6 +134,7 @@ final class DarkmatterBlockBehaviorScreen extends UiScreen {
         int col2X = lo.col2X();
         int colW = lo.colWidth();
         int labelW = lo.labelWidth();
+        int toggleLabelWidth = Math.max(24, lo.toggleRightX() - pad - 4);
         int ctrlX = lo.controlX();
         int ctrlW = lo.controlWidth();
 
@@ -166,19 +166,18 @@ final class DarkmatterBlockBehaviorScreen extends UiScreen {
             label(panel, "gravity", col2X, y + 1, Math.max(24, colW - TOGGLE_WIDTH - 4));
             toggle(panel, "gravity", col2X + colW - TOGGLE_WIDTH, y, gravity, checked -> gravity = checked)
                     .setTooltipText(Component.translatable(KEY + "gravity_hint").getString());
-            y += 18;
         } else {
-            label(panel, "real_shaping", pad, y + 1, Math.max(24, lo.toggleRightX() - pad - 4));
+            label(panel, "real_shaping", pad, y + 1, toggleLabelWidth);
             toggle(panel, "real_shaping", lo.toggleRightX(), y, realShaping, checked -> {
                 realShaping = checked;
                 updateBehaviorControls(panel);
             }).setTooltipText(Component.translatable(KEY + "real_shaping_hint").getString());
             y += 16;
-            label(panel, "gravity", pad, y + 1, Math.max(24, lo.toggleRightX() - pad - 4));
+            label(panel, "gravity", pad, y + 1, toggleLabelWidth);
             toggle(panel, "gravity", lo.toggleRightX(), y, gravity, checked -> gravity = checked)
                     .setTooltipText(Component.translatable(KEY + "gravity_hint").getString());
-            y += 18;
         }
+        y += 18;
 
         label(panel, "template", pad, y + 3, labelW);
         var template = field(panel, "template_input", current.template().map(Identifier::toString).orElse(""), ctrlX, y, ctrlW, 96);
@@ -194,7 +193,7 @@ final class DarkmatterBlockBehaviorScreen extends UiScreen {
         TextInputWidget range;
         TextInputWidget delay;
         if (lo.twoColumns()) {
-            int numW = Math.min(42, Math.max(32, colW / 3));
+            int numW = Math.clamp(colW / 3, 32, 42);
             label(panel, "range", col1X, y + 3, Math.max(20, colW - numW - 4));
             range = field(panel, "range_input", Integer.toString(current.range()), col1X + colW - numW, y, numW, 2);
             hint(range, "range", "");
@@ -226,7 +225,7 @@ final class DarkmatterBlockBehaviorScreen extends UiScreen {
                         .setTooltipText(Component.translatable(KEY + labelKey + "_hint").getString());
             } else {
                 int ty = y + 16 * trigger.ordinal();
-                label(panel, labelKey, pad, ty + 1, Math.max(24, lo.toggleRightX() - pad - 4));
+                label(panel, labelKey, pad, ty + 1, toggleLabelWidth);
                 toggle(panel, key, lo.toggleRightX(), ty, (triggers & trigger.mask()) != 0,
                         checked -> triggers = checked ? triggers | trigger.mask() : triggers & ~trigger.mask())
                         .setTooltipText(Component.translatable(KEY + labelKey + "_hint").getString());
@@ -280,15 +279,14 @@ final class DarkmatterBlockBehaviorScreen extends UiScreen {
             toggle(panel, "glint", lo.glintToggleX(), y, glint, checked -> glint = checked);
             label(panel, "jade_disguise", col2X, y + 1, Math.max(24, colW - TOGGLE_WIDTH - 4));
             toggle(panel, "jade_disguise", lo.jadeToggleX(), y, jadeDisguise, checked -> jadeDisguise = checked);
-            y += 20;
         } else {
-            label(panel, "glint", pad, y + 1, Math.max(24, lo.toggleRightX() - pad - 4));
+            label(panel, "glint", pad, y + 1, toggleLabelWidth);
             toggle(panel, "glint", lo.glintToggleX(), y, glint, checked -> glint = checked);
             y += 16;
-            label(panel, "jade_disguise", pad, y + 1, Math.max(24, lo.toggleRightX() - pad - 4));
+            label(panel, "jade_disguise", pad, y + 1, toggleLabelWidth);
             toggle(panel, "jade_disguise", lo.jadeToggleX(), y, jadeDisguise, checked -> jadeDisguise = checked);
-            y += 20;
         }
+        y += 20;
 
         int finalContentH = Math.max(formHeight, y + 6);
         panel.setLayoutParams(new FrameLayoutWidget.LayoutParams().size(scrollWidth, finalContentH));
@@ -303,7 +301,7 @@ final class DarkmatterBlockBehaviorScreen extends UiScreen {
             frame.addChild("scrollbar", scrollbar);
         }
 
-        int doneW = Math.min(80, Math.max(52, frameWidth / 3));
+        int doneW = Math.clamp(frameWidth / 3, 52, 80);
         var status = new TextWidget("");
         status.setTextSize(SkillGuiTokens.FONT_MIN_READABLE);
         status.setLayoutParams(at(pad, formHeight + 13, Math.max(24, frameWidth - doneW - pad * 2 - 8), 16));
@@ -383,7 +381,7 @@ final class DarkmatterBlockBehaviorScreen extends UiScreen {
     private static TextInputWidget rule(FrameLayoutWidget panel, String key, DarkmatterBlockBehavior.AccessRule rule,
                                         int y, int pad, int labelW, int inputX, int toggleX, Consumer<Boolean> changed) {
         label(panel, key, pad, y + 3, labelW);
-        var ids = rule.members().stream().map(UUID::toString).collect(java.util.stream.Collectors.joining(","));
+        var ids = rule.members().stream().map(UUID::toString).collect(Collectors.joining(","));
         int inputW = Math.max(36, toggleX - inputX - 4);
         var input = field(panel, key + "_input", ids, inputX, y, inputW, DarkmatterBlockBehavior.AccessRule.MAX_MEMBERS * 37);
         hint(input, key, "UUID");

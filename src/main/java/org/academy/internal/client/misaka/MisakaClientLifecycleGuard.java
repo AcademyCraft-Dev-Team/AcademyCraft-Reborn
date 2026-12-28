@@ -9,6 +9,7 @@ import net.minecraft.client.multiplayer.ClientPacketListener;
 import net.minecraft.core.SectionPos;
 import net.minecraft.network.Connection;
 import net.minecraft.network.PacketBundlePacker;
+import net.minecraft.network.PacketListener;
 import net.minecraft.network.protocol.Packet;
 import net.minecraft.network.protocol.PacketFlow;
 import net.minecraft.network.protocol.game.ClientboundAddEntityPacket;
@@ -22,6 +23,7 @@ import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.entity.EntityInLevelCallback;
 import org.academy.internal.common.network.misaka.MisakaTrackingPacket;
 import org.academy.AcademyCraft;
+import org.academy.internal.common.world.entity.EntityTypes;
 import org.academy.internal.common.world.entity.misaka.MisakaSisterEntity;
 import org.academy.internal.common.world.entity.misaka.MisakaTrackingLedger;
 import org.academy.internal.common.world.entity.misaka.protection.MisakaLifecycleGuard;
@@ -103,7 +105,7 @@ public final class MisakaClientLifecycleGuard {
         List<Packet<?>> batch = new ArrayList<>();
         flatten(packet, batch);
         if (TRACE_ENABLED && batch.stream().anyMatch(child -> child instanceof ClientboundAddEntityPacket add
-                && add.getType() == org.academy.internal.common.world.entity.EntityTypes.MISAKA_SISTER.get())) {
+                && add.getType() == EntityTypes.MISAKA_SISTER.get())) {
             trace("ingress accepted={} batch={} stack={}", accepted, batch.stream().map(child -> child.getClass().getSimpleName()).toList(),
                     WALKER.walk(frames -> frames.limit(16).map(frame -> frame.getClassName() + "." + frame.getMethodName()).toList()));
         }
@@ -232,12 +234,12 @@ public final class MisakaClientLifecycleGuard {
         ensureContext();
         Receipt receipt = take(packet);
         MisakaTrackingPacket statement = ADDITIONS.remove(packet);
-        if (packet.getType() == org.academy.internal.common.world.entity.EntityTypes.MISAKA_SISTER.get()) {
+        if (packet.getType() == EntityTypes.MISAKA_SISTER.get()) {
             trace("add id={} statement={} receipt={}", packet.getId(), statement != null, valid(receipt));
         }
         if (statement == null || !valid(receipt) || listener != Minecraft.getInstance().getConnection()) {
             // Other entity types use their normal vanilla path; they cannot replace a protected instance.
-            if (packet.getType() != org.academy.internal.common.world.entity.EntityTypes.MISAKA_SISTER.get()) action.run();
+            if (packet.getType() != EntityTypes.MISAKA_SISTER.get()) action.run();
             return;
         }
         Scope previous = SCOPE.get();
@@ -503,7 +505,7 @@ public final class MisakaClientLifecycleGuard {
             if ((operation == MisakaLifecycleGuard.IndexOperation.SECTION || operation == MisakaLifecycleGuard.IndexOperation.TICK)
                     && nativeMove(entity)) return true;
             return operation == MisakaLifecycleGuard.IndexOperation.TICK && scope != null && scope.forgottenChunk != null
-                    && entity.level() == world && entity.chunkPosition().equals(scope.forgottenChunk)
+                    && entity.level() == world && scope.forgottenChunk.equals(entity.chunkPosition())
                     && clientPath("handleForgetLevelChunk");
         }
 
@@ -511,8 +513,7 @@ public final class MisakaClientLifecycleGuard {
         public boolean isRemoved(Entity entity, boolean vanilla) {
             if (RETIRED.contains(entity)) return true;
             Scope scope = SCOPE.get();
-            if (scope != null && scope.removed != null && scope.removed.entity == entity && scope.removalCommitted) return true;
-            return false;
+            return scope != null && scope.removed != null && scope.removed.entity == entity && scope.removalCommitted;
         }
 
         @Override
@@ -532,7 +533,7 @@ public final class MisakaClientLifecycleGuard {
         }
     }
 
-    private record Receipt(Connection connection, net.minecraft.network.PacketListener listener, List<Packet<?>> batch,
+    private record Receipt(Connection connection, PacketListener listener, List<Packet<?>> batch,
                            int index, @Nullable Float health, @Nullable Integer serial,
                            List<ClientboundUpdateAttributesPacket.AttributeSnapshot> attributes) {
     }

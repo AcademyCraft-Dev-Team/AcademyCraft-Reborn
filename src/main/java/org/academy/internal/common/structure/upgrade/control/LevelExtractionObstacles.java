@@ -92,7 +92,7 @@ final class LevelExtractionObstacles implements ExtractionPlanner.ObstacleSnapsh
             var nearby = backend.nearby(host, envelope, 2);
             if (!nearby.complete()) return false;
             for (var body : nearby.bodies()) {
-                if (controlled == null || !body.reference().equals(controlled)) return false;
+                if (!body.reference().equals(controlled)) return false;
             }
         }
         return true;

@@ -17,6 +17,7 @@ import org.jspecify.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Objects;
 
 /** Frame state with a snapshot-stable moving-block cache and neighbor-aware block view. */
 public final class BlockStructureRenderState extends EntityRenderState {
@@ -35,7 +36,7 @@ public final class BlockStructureRenderState extends EntityRenderState {
             BlockPos currentSampleOrigin
     ) {
         if (cachedSnapshot != snapshot) rebuild(snapshot, level);
-        if (currentSampleOrigin.equals(sampleOrigin)) return;
+        if (Objects.equals(currentSampleOrigin, sampleOrigin)) return;
         sampleOrigin = currentSampleOrigin.immutable();
         for (var block : blocks) {
             block.renderState.updateSamplePosition(level, sampleOrigin);

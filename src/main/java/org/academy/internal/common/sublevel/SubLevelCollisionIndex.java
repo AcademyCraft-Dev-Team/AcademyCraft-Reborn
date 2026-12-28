@@ -6,6 +6,7 @@ import org.academy.internal.common.structure.NativeStructureCollisionBoxes;
 import org.jspecify.annotations.Nullable;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -209,7 +210,7 @@ public final class SubLevelCollisionIndex {
             }
             int current = ++stamp;
             if (current == 0) {
-                java.util.Arrays.fill(marks, 0);
+                Arrays.fill(marks, 0);
                 current = ++stamp;
             }
             // Large merged floors/walls deliberately do not populate every grid cell, but
@@ -246,7 +247,7 @@ public final class SubLevelCollisionIndex {
         private int size;
 
         private void add(int value) {
-            if (size == values.length) values = java.util.Arrays.copyOf(values, size * 2);
+            if (size == values.length) values = Arrays.copyOf(values, size * 2);
             values[size++] = value;
         }
     }

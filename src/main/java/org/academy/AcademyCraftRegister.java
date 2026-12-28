@@ -32,18 +32,20 @@ import org.academy.internal.common.ability.Skills;
 import org.academy.internal.common.ability.teleport.chunk.ChunkLeapTickets;
 import org.academy.internal.common.ability.mentalout.control.*;
 import org.academy.internal.common.ability.program.registry.AbilityProgramNodeTypes;
-import org.academy.internal.common.ability.program.ProgramNodeExtensionIndex;
 import org.academy.internal.common.arc.PathModifierTypes;
 import org.academy.internal.common.arc.PathTypes;
 import org.academy.internal.common.attachment.AttachmentTypes;
+import org.academy.internal.common.compatibility.MisakaEquipmentCuriosCompat;
 import org.academy.internal.common.compatibility.SpatialStorageCuriosCompat;
 import org.academy.internal.common.core.particles.ParticleTypes;
 import org.academy.internal.common.compatibility.MagneticHookCuriosCompat;
 import org.academy.internal.common.network.PacketTypes;
 import org.academy.internal.common.network.syncher.EntityDataSerializers;
-import org.academy.internal.common.sounds.SoundEvents;
+import org.academy.internal.common.sounds.SkillSounds;
 import org.academy.internal.common.structure.space.NativeStructureTickets;
+import org.academy.internal.common.structure.upgrade.StructureUpgradeBootstrap;
 import org.academy.internal.common.sublevel.SubLevelEnhancementBootstrap;
+import org.academy.internal.common.sublevel.pipeline.SubLevelPipelineBootstrap;
 import org.academy.internal.common.sync.DataTypes;
 import org.academy.internal.common.sync.SyncKeys;
 import org.academy.internal.common.world.effect.StatusEffects;
@@ -61,6 +63,7 @@ import org.academy.internal.common.world.level.block.entity.BlockEntityTypes;
 import org.academy.internal.common.world.level.levelgen.feature.Features;
 import org.academy.internal.common.world.level.levelgen.structure.ImaginaryDistrictStructures;
 import org.academy.internal.common.world.level.material.Fluids;
+import org.academy.internal.server.misaka.MisakaComputeDevicesBootstrap;
 
 import static org.academy.AcademyCraft.MOD_ID;
 import static org.academy.AcademyCraft.MOD_NAME;
@@ -98,7 +101,7 @@ public final class AcademyCraftRegister {
         RecipeSerializers.RECIPE_SERIALIZERS.register(modEventBus);
         BlockEntityTypes.BLOCK_ENTITY_TYPES.register(modEventBus);
         EntityDataSerializers.ENTITY_DATA_SERIALIZERS.register(modEventBus);
-        SoundEvents.SOUND_EVENTS.register(modEventBus);
+        SkillSounds.register(modEventBus);
         MenuTypes.MENU_TYPES.register(modEventBus);
         ParticleTypes.PARTICLE_TYPES.register(modEventBus);
         StatusEffects.MOB_EFFECTS.register(modEventBus);
@@ -115,8 +118,8 @@ public final class AcademyCraftRegister {
         ChunkLeapTickets.TICKET_TYPES.register(modEventBus);
         NativeStructureTickets.TICKET_TYPES.register(modEventBus);
         SubLevelEnhancementBootstrap.register(modEventBus);
-        org.academy.internal.common.sublevel.pipeline.SubLevelPipelineBootstrap.register(modEventBus);
-        org.academy.internal.common.structure.upgrade.StructureUpgradeBootstrap.register(modEventBus);
+        SubLevelPipelineBootstrap.register(modEventBus);
+        StructureUpgradeBootstrap.register(modEventBus);
         AbilityProgramNodeTypes.REGISTER.register(modEventBus);
 
         DataTypes.SYNC_DATA_TYPES.register(modEventBus);
@@ -145,11 +148,11 @@ public final class AcademyCraftRegister {
     private static void onCommonSetup(FMLCommonSetupEvent event) {
         event.enqueueWork(() -> {
             AbilityRegistrationFinalizer.resolve();
-            org.academy.internal.server.misaka.MisakaComputeDevicesBootstrap.registerBuiltins();
+            MisakaComputeDevicesBootstrap.registerBuiltins();
             if (ModList.get().isLoaded("curios")) {
                 MagneticHookCuriosCompat.register();
                 SpatialStorageCuriosCompat.register();
-                org.academy.internal.common.compatibility.MisakaEquipmentCuriosCompat.register();
+                MisakaEquipmentCuriosCompat.register();
             }
             MentalControlApi.registerAdapter(
                     Identifier.fromNamespaceAndPath(MOD_ID, "warden"),

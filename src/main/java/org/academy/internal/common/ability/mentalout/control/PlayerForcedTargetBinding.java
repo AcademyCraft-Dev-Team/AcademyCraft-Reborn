@@ -1,7 +1,6 @@
 package org.academy.internal.common.ability.mentalout.control;
 
 import net.minecraft.network.protocol.game.ClientboundSetHeldSlotPacket;
-import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.tags.ItemTags;
 import net.minecraft.util.Mth;
@@ -169,7 +168,7 @@ final class PlayerForcedTargetBinding implements ControlBinding {
     }
 
     private void useRangedWeapon(long now) {
-        if (!(subject.level() instanceof ServerLevel level)) return;
+        var level = subject.level();
         var stack = subject.getMainHandItem();
         if (subject.isUsingItem()) {
             var chargeTicks = stack.getItem() instanceof CrossbowItem

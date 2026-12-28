@@ -15,14 +15,14 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 @Mixin(KeyboardHandler.class)
 public abstract class MixinKeyboardHandler {
     @Inject(method = "charTyped", at = @At("HEAD"), cancellable = true)
-    private void charTyped(long handle, CharacterEvent event, CallbackInfo ci) {
+    private void charTyped(long ignoredHandle, CharacterEvent event, CallbackInfo ci) {
         if (TerminalHud.Companion.handleCharacterInput(event)) {
             ci.cancel();
         }
     }
 
     @Inject(method = "preeditCallback", at = @At("HEAD"), cancellable = true)
-    private void preeditCallback(long handle, PreeditEvent event, CallbackInfo ci) {
+    private void preeditCallback(long ignoredHandle, PreeditEvent event, CallbackInfo ci) {
         if (TerminalHud.Companion.handlePreeditInput(event)) {
             ci.cancel();
         }

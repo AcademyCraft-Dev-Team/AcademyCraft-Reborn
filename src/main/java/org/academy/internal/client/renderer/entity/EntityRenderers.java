@@ -1,10 +1,12 @@
 package org.academy.internal.client.renderer.entity;
 
+import net.minecraft.client.renderer.entity.NoopRenderer;
 import net.minecraft.client.renderer.entity.ThrownItemRenderer;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.EntityRenderersEvent;
+import org.academy.internal.client.render.erosion.ErosionFragmentRenderer;
 import org.academy.internal.common.world.entity.EntityTypes;
 
 @EventBusSubscriber(Dist.CLIENT)
@@ -15,7 +17,7 @@ public final class EntityRenderers {
     @SubscribeEvent
     public static void onRegister(EntityRenderersEvent.RegisterRenderers event) {
         event.registerEntityRenderer(EntityTypes.THROWN_COIN.get(), ThrownCoinRenderer::new);
-        event.registerEntityRenderer(EntityTypes.EROSION_FRAGMENT.get(), org.academy.internal.client.render.erosion.ErosionFragmentRenderer::new);
+        event.registerEntityRenderer(EntityTypes.EROSION_FRAGMENT.get(), ErosionFragmentRenderer::new);
         event.registerEntityRenderer(EntityTypes.PAPER_AIRPLANE.get(),
                 context -> new ThrownItemRenderer<>(context, 0.75f, true));
         event.registerEntityRenderer(EntityTypes.MAGNETIC_HOOK.get(),
@@ -35,9 +37,9 @@ public final class EntityRenderers {
         event.registerEntityRenderer(EntityTypes.ARC_EFFECT.get(), ArcEffectRenderer::new);
         event.registerEntityRenderer(EntityTypes.DARKMATTER_CUT_SLASH.get(), DarkmatterCutSlashRenderer::new);
         event.registerEntityRenderer(EntityTypes.DARKMATTER_FEATHER_PROJECTILE.get(),
-                net.minecraft.client.renderer.entity.NoopRenderer::new);
+                NoopRenderer::new);
         event.registerEntityRenderer(EntityTypes.DARKMATTER_CREATURE_PROJECTILE.get(),
-                net.minecraft.client.renderer.entity.NoopRenderer::new);
+                NoopRenderer::new);
         event.registerEntityRenderer(EntityTypes.DARKMATTER_SPEAR_PROJECTILE.get(),
                 context -> new ThrownItemRenderer<>(context, 1.25f, true));
         event.registerEntityRenderer(EntityTypes.DARKMATTER_BEETLE.get(), DarkmatterBeetleRenderer::new);

@@ -3,14 +3,15 @@ package org.academy.internal.common.ability.teleport.chunk;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.levelgen.Heightmap;
+import net.minecraft.world.phys.AABB;
 
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
-import java.util.Map;
 
 /**
  * Reads a short, human-readable summary of one chunk: what its surface is, where it is, and roughly
@@ -88,8 +89,8 @@ public final class ChunkLeapInspector {
 
         var biome = level.getBiome(new BlockPos(baseX + 8, surfaceY, baseZ + 8))
                 .unwrapKey().map(key -> key.identifier().toString()).orElse("");
-        var entityCount = level.getEntitiesOfClass(net.minecraft.world.entity.Entity.class,
-                new net.minecraft.world.phys.AABB(baseX, level.getMinY(), baseZ,
+        var entityCount = level.getEntitiesOfClass(Entity.class,
+                new AABB(baseX, level.getMinY(), baseZ,
                         baseX + 16.0, level.getMaxY(), baseZ + 16.0),
                 candidate -> !candidate.isRemoved()).size();
 

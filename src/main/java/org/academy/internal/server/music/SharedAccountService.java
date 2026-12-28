@@ -4,10 +4,14 @@ import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
+import net.minecraft.commands.Commands;
+import net.minecraft.server.level.ServerPlayer;
 import org.academy.AcademyCraft;
 import org.academy.internal.common.music.provider.MusicProviders;
 import org.academy.internal.common.music.provider.ProviderCredential;
+import org.academy.internal.common.network.MusicAccountPackets;
 import org.academy.internal.server.config.MusicConfig;
+import org.misaka.MisakaNetworkServer;
 
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
@@ -153,19 +157,19 @@ public final class SharedAccountService {
      * 处理客户端凭证操作：UPLOAD/CLEAR 需 OP 权限，STATUS 所有玩家可查（不含凭证内容）喵。
      */
     public static void handleAction(
-            org.academy.internal.common.network.MusicAccountPackets.AccountActionPacket packet,
-            net.minecraft.server.level.ServerPlayer player
+            MusicAccountPackets.AccountActionPacket packet,
+            ServerPlayer player
     ) {
         var provider = normalize(packet.provider());
         String messageKey = "";
         boolean ok = true;
         switch (packet.action()) {
             case UPLOAD, CLEAR -> {
-                if (!net.minecraft.commands.Commands.LEVEL_GAMEMASTERS.check(player.permissions())) {
+                if (!Commands.LEVEL_GAMEMASTERS.check(player.permissions())) {
                     sendStatus(player, provider, "message.academy.music_account.no_permission", false);
                     return;
                 }
-                if (packet.action() == org.academy.internal.common.network.MusicAccountPackets.AccountAction.UPLOAD) {
+                if (packet.action() == MusicAccountPackets.AccountAction.UPLOAD) {
                     try {
                         upload(provider, packet.payload());
                         messageKey = "message.academy.music_account.uploaded";
@@ -180,17 +184,15 @@ public final class SharedAccountService {
                     messageKey = "message.academy.music_account.cleared";
                 }
             }
-            case STATUS -> {
-                messageKey = "message.academy.music_account.status";
-            }
+            case STATUS -> messageKey = "message.academy.music_account.status";
         }
         sendStatus(player, provider, messageKey, ok);
     }
 
-    private static void sendStatus(net.minecraft.server.level.ServerPlayer player, String provider, String messageKey, boolean ok) {
+    private static void sendStatus(ServerPlayer player, String provider, String messageKey, boolean ok) {
         var status = status(provider);
-        org.misaka.MisakaNetworkServer.send(player,
-                new org.academy.internal.common.network.MusicAccountPackets.AccountStatusPacket(
+        MisakaNetworkServer.send(player,
+                new MusicAccountPackets.AccountStatusPacket(
                         isEnabled(),
                         provider,
                         status != null,

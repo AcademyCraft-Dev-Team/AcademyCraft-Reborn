@@ -2,8 +2,10 @@ package org.academy.internal.common.sublevel.validation;
 
 import com.google.gson.GsonBuilder;
 import net.minecraft.core.BlockPos;
+import net.minecraft.network.chat.Component;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.storage.LevelResource;
@@ -15,7 +17,9 @@ import net.neoforged.neoforge.event.tick.ServerTickEvent;
 import org.academy.AcademyCraft;
 import org.academy.internal.common.sublevel.*;
 import org.academy.nativebridge.physics.PhysicsVector;
+import java.io.ByteArrayOutputStream;
 import java.net.InetSocketAddress;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.*;
 import java.util.*;
 
@@ -46,12 +50,12 @@ public final class SubLevelBatchMultiplayerSmoke {
         catch(Exception error) { throw new IllegalStateException(error); }
     }
     public static void write(Path path,Properties values) {
-        var bytes=new java.io.ByteArrayOutputStream();
+        var bytes=new ByteArrayOutputStream();
         try { values.store(bytes,"isolated TCP batch test"); publish(path,bytes.toByteArray()); }
         catch(Exception error) { throw new IllegalStateException(error); }
     }
     public static void json(Path path,Object values) {
-        publish(path,new GsonBuilder().setPrettyPrinting().create().toJson(values).getBytes(java.nio.charset.StandardCharsets.UTF_8));
+        publish(path,new GsonBuilder().setPrettyPrinting().create().toJson(values).getBytes(StandardCharsets.UTF_8));
     }
     private static void publish(Path path,byte[] bytes) {
         var temporary=path.resolveSibling(path.getFileName()+"."+ProcessHandle.current().pid()+".tmp");
@@ -75,7 +79,7 @@ public final class SubLevelBatchMultiplayerSmoke {
     }
     private static final class State {
         final MinecraftServer server; final Path root; final List<SubLevelId> ids=new ArrayList<>();
-        final List<net.minecraft.world.level.ChunkPos> tickets=new ArrayList<>();
+        final List<ChunkPos> tickets=new ArrayList<>();
         SubLevelRuntime runtime; int ticks,phase,phaseAge,bodiesAfterRemove=-1; long moveSteps,previousMovingTick; boolean done;
         final List<Long> intervals=new ArrayList<>();
         State(MinecraftServer server) {
@@ -114,7 +118,7 @@ public final class SubLevelBatchMultiplayerSmoke {
                 }
                 var host=server.overworld(); check(SubLevelServer.ensureForMaintenance(server),"native backend unavailable");
                 runtime=SubLevelServer.runtime(host).orElseThrow(); check(runtime.size()==0,"fresh test world has existing bodies");
-                for(int x=-1;x<=2;x++) for(int z=-1;z<=1;z++) { host.setChunkForced(x,z,true); tickets.add(new net.minecraft.world.level.ChunkPos(x,z)); }
+                for(int x=-1;x<=2;x++) for(int z=-1;z<=1;z++) { host.setChunkForced(x,z,true); tickets.add(new ChunkPos(x,z)); }
                 createBodies();
                 for(var role:List.of("actor","observer")) { var p=player(role); p.setGameMode(GameType.CREATIVE); p.setNoGravity(true); p.connection.teleport(role.equals("actor")?10:14,100.5,-24,0,5); }
                 check(runtime.size()==8,"expected exactly eight native bodies");
@@ -146,8 +150,8 @@ public final class SubLevelBatchMultiplayerSmoke {
             } else if(phase==6 && acknowledged()) {
                 check(runtime.size()==8,"expected live bodies at disconnect");
                 var ordered=intervals.stream().sorted().toList();
-                var result=new LinkedHashMap<String,Object>();
-                result.putAll(Map.of("passed",true,"actual_tcp_clients",2,"bodies",8,"moving_server_ticks",moveSteps,
+                var result = new LinkedHashMap<String, Object>(Map.of(
+                        "passed",true,"actual_tcp_clients",2,"bodies",8,"moving_server_ticks",moveSteps,
                         "near_far_return_remove",true,"server_bodies_after_remove",bodiesAfterRemove,
                         "moving_tick_interval_samples",ordered.size(),"moving_tick_interval_p50_ms",ordered.get(ordered.size()/2)/1e6,
                         "moving_tick_interval_p95_ms",ordered.get((ordered.size()-1)*95/100)/1e6,
@@ -157,7 +161,7 @@ public final class SubLevelBatchMultiplayerSmoke {
                 // Close both TCP channels while their eight projections are still live. The
                 // clients must clean the old level even without receiving removal packets.
                 for(var role:List.of("actor","observer")) player(role).connection.getConnection().disconnect(
-                        net.minecraft.network.chat.Component.literal("Batch snapshot lifecycle validation complete"));
+                        Component.literal("Batch snapshot lifecycle validation complete"));
                 done=true; for(var chunk:tickets) server.overworld().setChunkForced(chunk.x(),chunk.z(),false); server.halt(false);
             }
         }

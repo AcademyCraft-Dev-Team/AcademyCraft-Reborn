@@ -7,7 +7,9 @@ import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.phys.Vec3;
+import org.academy.internal.client.ability.aeromanip.FlowSenseClient;
 import org.academy.internal.common.network.PacketTypes;
 import org.misaka.MisakaNetworkClient;
 import org.misaka.MisakaNetworkServer;
@@ -35,7 +37,7 @@ public final class FlowSensePacket extends Packet<ClientPacketListener, FlowSens
 
     public record Sample(int id, UUID uuid, int x, int y, int z, float width) {
         public Vec3 position() { return new Vec3(x / 32.0, y / 32.0, z / 32.0); }
-        public static Sample of(net.minecraft.world.entity.LivingEntity entity) {
+        public static Sample of(LivingEntity entity) {
             var position = entity.getBoundingBox().getCenter();
             return new Sample(entity.getId(), entity.getUUID(), quantize(position.x), quantize(position.y),
                     quantize(position.z), Math.clamp(entity.getBbWidth(), .2f, 32));
@@ -89,13 +91,13 @@ public final class FlowSensePacket extends Packet<ClientPacketListener, FlowSens
     }
     public static void initClient() {
         MisakaNetworkClient.NETWORK_MANAGER.register(Client.class);
-        org.academy.internal.client.ability.aeromanip.FlowSenseClient.init();
+        FlowSenseClient.init();
     }
     public void sendTo(ServerPlayer player) { MisakaNetworkServer.send(player, this); }
     @Override public PacketType<ClientPacketListener, FlowSensePacket> getPacketType() { return PacketTypes.FLOW_SENSE_SYNC.get(); }
     public static final class Client {
         @SubscribePacket public static void receive(FlowSensePacket packet) {
-            org.academy.internal.client.ability.aeromanip.FlowSenseClient.receive(packet);
+            FlowSenseClient.receive(packet);
         }
     }
 }

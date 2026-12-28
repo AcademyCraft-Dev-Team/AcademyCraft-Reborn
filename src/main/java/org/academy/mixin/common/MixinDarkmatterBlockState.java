@@ -5,6 +5,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockBehaviour;
+import net.minecraft.world.level.block.state.BlockState;
 import org.academy.internal.common.world.level.block.DarkmatterConfigurableBlock;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
@@ -17,7 +18,7 @@ abstract class MixinDarkmatterBlockState {
     @ModifyReturnValue(method = "blocksMotion", at = @At("RETURN"))
     private boolean academy$darkmatterWeatherCover(boolean original) {
         return getBlock() instanceof DarkmatterConfigurableBlock
-                ? ((net.minecraft.world.level.block.state.BlockState) (Object) this).getValue(DarkmatterConfigurableBlock.WEATHER_COVER)
+                ? BlockState.class.cast(this).getValue(DarkmatterConfigurableBlock.WEATHER_COVER)
                 : original;
     }
 

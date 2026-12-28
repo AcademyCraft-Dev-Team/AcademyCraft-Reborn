@@ -12,6 +12,8 @@ import org.academy.AcademyCraft;
 import org.academy.api.common.ability.program.*;
 import org.academy.internal.common.ability.AbilityCategoryNames;
 import org.academy.internal.common.ability.aeromanip.movement.HighSpeedJetStructureService;
+import org.academy.internal.common.ability.program.ProgramStructureMovementNodes;
+import org.academy.internal.common.ability.program.ProgramStructureOrientationNodes;
 import org.academy.internal.common.ability.program.registry.ProgramNodeLookup;
 import org.jspecify.annotations.NonNull;
 
@@ -40,15 +42,13 @@ public final class AeromanipProgramNodeCatalog implements ProgramNodeLookup {
                 querySchema(), ProgramNodeRole.QUERY, ProgramNodePurity.WORLD_QUERY,
                 categoryScope()));
         put(result, AeromanipProgramNodeIds.AIRFLOW_PUSH, powerType(
-                airflowPushSchema(), AeromanipProgramCapabilities.AIRFLOW_PUSH));
+                airflowPushSchema()));
         put(result, AeromanipProgramNodeIds.CONVERGING_AIRFLOW, fixedType(
                 ConvergingAirflowConfiguration.CODEC,
                 convergingAirflowSchema(), AeromanipProgramCapabilities.CONVERGING_AIRFLOW));
         put(result, AeromanipProgramNodeIds.LAMINAR_CUT, dynamicType(
                 LaminarCutConfiguration.CODEC,
                 configuration -> laminarCutSchema(configuration.planeMode()),
-                ProgramNodeRole.ACTION,
-                ProgramNodePurity.ACTION,
                 capabilityScope(AeromanipProgramCapabilities.LAMINAR_CUT)));
         put(result, AeromanipProgramNodeIds.VORTEX_PULL, unitType(
                 pointActionSchema(), ProgramNodeRole.ACTION, ProgramNodePurity.ACTION,
@@ -59,8 +59,6 @@ public final class AeromanipProgramNodeCatalog implements ProgramNodeLookup {
         put(result, AeromanipProgramNodeIds.PLACE_TEMPORARY_JET_NOZZLE, dynamicType(
                 TemporaryNozzleConfiguration.CODEC,
                 configuration -> temporaryNozzleSchema(configuration.targetType()),
-                ProgramNodeRole.ACTION,
-                ProgramNodePurity.ACTION,
                 capabilityScope(AeromanipProgramCapabilities.HIGH_SPEED_JET)));
         put(result, AeromanipProgramNodeIds.FIRE_JETS, fixedType(
                 JetActivationConfiguration.CODEC,
@@ -83,21 +81,21 @@ public final class AeromanipProgramNodeCatalog implements ProgramNodeLookup {
                 capabilityScope(AeromanipProgramCapabilities.STRUCTURE)));
         put(result, AeromanipProgramNodeIds.STRUCTURE_MOVE, structureMoveType());
         put(result, AeromanipProgramNodeIds.STRUCTURE_MOVE_GROUP,
-                org.academy.internal.common.ability.program.ProgramStructureMovementNodes.type(capabilityScope(AeromanipProgramCapabilities.STRUCTURE)));
+                ProgramStructureMovementNodes.type(capabilityScope(AeromanipProgramCapabilities.STRUCTURE)));
         put(result, AeromanipProgramNodeIds.STRUCTURE_ROTATE_GROUP,
-                org.academy.internal.common.ability.program.ProgramStructureOrientationNodes.groupRotateType(
+                ProgramStructureOrientationNodes.groupRotateType(
                         capabilityScope(AeromanipProgramCapabilities.STRUCTURE)));
         put(result, AeromanipProgramNodeIds.STRUCTURE_RESET_GROUP,
-                org.academy.internal.common.ability.program.ProgramStructureOrientationNodes.groupResetType(
+                ProgramStructureOrientationNodes.groupResetType(
                         capabilityScope(AeromanipProgramCapabilities.STRUCTURE)));
         put(result, AeromanipProgramNodeIds.STRUCTURE_SPIN_GROUP,
-                org.academy.internal.common.ability.program.ProgramStructureOrientationNodes.groupSpinType(
+                ProgramStructureOrientationNodes.groupSpinType(
                         capabilityScope(AeromanipProgramCapabilities.STRUCTURE)));
         put(result, AeromanipProgramNodeIds.STRUCTURE_RESET_ORIENTATION,
-                org.academy.internal.common.ability.program.ProgramStructureOrientationNodes.resetType(
+                ProgramStructureOrientationNodes.resetType(
                         capabilityScope(AeromanipProgramCapabilities.STRUCTURE)));
         put(result, AeromanipProgramNodeIds.STRUCTURE_SPIN,
-                org.academy.internal.common.ability.program.ProgramStructureOrientationNodes.spinType(
+                ProgramStructureOrientationNodes.spinType(
                         capabilityScope(AeromanipProgramCapabilities.STRUCTURE)));
         put(result, AeromanipProgramNodeIds.STRUCTURE_ROTATE, unitType(
                 structureRotateSchema(),
@@ -427,9 +425,9 @@ public final class AeromanipProgramNodeCatalog implements ProgramNodeLookup {
     }
 
     private static ProgramNodeType<PowerConfiguration> powerType(
-            ProgramNodeSchema schema,
-            Identifier capability
+            ProgramNodeSchema schema
     ) {
+        var capability = AeromanipProgramCapabilities.AIRFLOW_PUSH;
         return new FixedNodeType<>(
                 PowerConfiguration.CODEC,
                 schema,
@@ -456,11 +454,9 @@ public final class AeromanipProgramNodeCatalog implements ProgramNodeLookup {
     private static <C> ProgramNodeType<C> dynamicType(
             Codec<C> codec,
             Function<C, ProgramNodeSchema> schema,
-            ProgramNodeRole role,
-            ProgramNodePurity purity,
             ProgramNodeScope scope
     ) {
-        return new DynamicNodeType<>(codec, schema, role, purity, scope);
+        return new DynamicNodeType<>(codec, schema, ProgramNodeRole.ACTION, ProgramNodePurity.ACTION, scope);
     }
 
     private static ProgramNodeType<EmptyConfiguration> unitType(

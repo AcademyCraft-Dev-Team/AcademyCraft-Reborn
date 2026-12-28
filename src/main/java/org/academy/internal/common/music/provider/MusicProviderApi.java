@@ -1,5 +1,7 @@
 package org.academy.internal.common.music.provider;
 
+import org.academy.internal.common.music.SharedTrackEntry;
+
 import java.io.IOException;
 import java.util.List;
 
@@ -49,7 +51,7 @@ public interface MusicProviderApi {
     /**
      * 拉取提供者歌单详情（服务器预设歌单导入用）；不支持歌单导入的音源抛 IOException 喵。
      */
-    default java.util.List<org.academy.internal.common.music.SharedTrackEntry> importPlaylist(
+    default List<SharedTrackEntry> importPlaylist(
             String playlistId,
             ProviderCredential credential
     ) throws IOException {

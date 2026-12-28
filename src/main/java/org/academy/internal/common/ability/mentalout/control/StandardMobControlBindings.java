@@ -28,6 +28,7 @@ import org.academy.internal.common.world.damagesource.PvpSetting;
 import org.jspecify.annotations.Nullable;
 
 import java.util.Comparator;
+import java.util.HashMap;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
@@ -135,7 +136,7 @@ final class StandardMobControlBindings {
             combat.lookAt(target);
             combat.observeAdapterAttack(target);
 
-            if (!canExecuteCombat()) {
+            if (isCombatBlocked()) {
                 navigator.stop();
                 return;
             }
@@ -149,13 +150,13 @@ final class StandardMobControlBindings {
 
         @Override
         public void beforeNavigationTick() {
-            if (!canExecuteCombat() || destination == null || combat.inAttackPosition(target)) return;
+            if (isCombatBlocked() || destination == null || combat.inAttackPosition(target)) return;
             navigator.advance(destination, 1.1, true);
         }
 
         @Override
         public void beforeMoveControlTick() {
-            if (!canExecuteCombat() || destination == null || combat.inAttackPosition(target)) return;
+            if (isCombatBlocked() || destination == null || combat.inAttackPosition(target)) return;
             navigator.reassert(destination, 1.1, true);
             combat.lookAt(target);
         }
@@ -165,14 +166,14 @@ final class StandardMobControlBindings {
             combat.lookAt(target);
         }
 
-        private boolean canExecuteCombat() {
+        private boolean isCombatBlocked() {
             if (target == null || !target.isAlive() || target.isRemoved()
-                    || target.level() != mob.level() || MentalControlRuntime.isFrozen(mob)) return false;
+                    || target.level() != mob.level() || MentalControlRuntime.isFrozen(mob)) return true;
             // A separately arbitrated movement/action command keeps ownership. Target policy is
             // still maintained, but its generic combat fallback must not steal that executor.
-            return MentalControlRuntime.effectiveDirective(mob, ControlCapability.PATH_CONTROL).isEmpty()
-                    && MentalControlRuntime.effectiveDirective(mob, ControlCapability.DIRECT_CONTROL).isEmpty()
-                    && MentalControlRuntime.effectiveDirective(mob, ControlCapability.GUARD_CONTROL).isEmpty();
+            return MentalControlRuntime.effectiveDirective(mob, ControlCapability.PATH_CONTROL).isPresent()
+                    || MentalControlRuntime.effectiveDirective(mob, ControlCapability.DIRECT_CONTROL).isPresent()
+                    || MentalControlRuntime.effectiveDirective(mob, ControlCapability.GUARD_CONTROL).isPresent();
         }
 
         @Override
@@ -558,7 +559,7 @@ final class StandardMobControlBindings {
             var comparator = Comparator.comparingDouble((LivingEntity candidate) -> candidate.position()
                     .distanceToSqr(attackArea.map(area -> area.bounds().getCenter()).orElse(point)));
             if (attackArea.isPresent() && attackArea.get().spread()) {
-                var counts = new java.util.HashMap<UUID, Integer>();
+                var counts = new HashMap<UUID, Integer>();
                 for (var memberId : attackArea.get().members()) {
                     if (mob.level() instanceof ServerLevel level && level.getEntity(memberId) instanceof LivingEntity member) {
                         var target = MentalControlRuntime.getGuardTarget(member);
@@ -577,7 +578,7 @@ final class StandardMobControlBindings {
                     .orElse(null);
         }
 
-        private boolean validThreat(LivingEntity candidate, ResolvedDestination anchor) {
+        private boolean validThreat(@Nullable LivingEntity candidate, ResolvedDestination anchor) {
             if (candidate == null || candidate == mob || candidate == controller
                     || !candidate.isAlive() || candidate.isRemoved()
                     || candidate.level() != mob.level()
@@ -737,7 +738,7 @@ final class StandardMobControlBindings {
             var targetBlock = target.blockPosition();
             var targetEntity = target.entity() == null ? null : target.entity().getUUID();
             var entityChanged = !Objects.equals(targetEntity, requestedEntity);
-            var positionChanged = !targetBlock.equals(requestedTarget);
+            var positionChanged = !Objects.equals(targetBlock, requestedTarget);
             var changed = requestedTarget == null
                     || entityChanged
                     || targetEntity == null && positionChanged
@@ -834,7 +835,6 @@ final class StandardMobControlBindings {
                     ? (10L << Math.max(0, pathFailures - 1)) + Math.floorMod(mob.getId(), 5)
                     : REPATH_INTERVAL_TICKS);
             if (activePath == null) {
-                activePath = null;
                 if (isCubeMob()) return advanceDirect(target, speed);
                 if (hasClearDirectApproach(target.position())) {
                     return advanceDirect(target, speed);

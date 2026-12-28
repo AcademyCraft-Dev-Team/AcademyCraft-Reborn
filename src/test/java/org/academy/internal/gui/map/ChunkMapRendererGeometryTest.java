@@ -3,6 +3,8 @@ package org.academy.internal.gui.map;
 import org.academy.internal.common.ability.teleport.chunk.ChunkLeapPackets;
 import org.junit.jupiter.api.Test;
 
+import java.util.HashSet;
+
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -37,7 +39,7 @@ class ChunkMapRendererGeometryTest {
 
     @Test
     void markerColourIsDistinctPerCategory() {
-        var seen = new java.util.HashSet<Integer>();
+        var seen = new HashSet<Integer>();
         for (byte category = 0; category < ChunkLeapPackets.CATEGORY_COUNT; category++) {
             assertTrue(seen.add(ChunkMapRenderer.markerColor(category)),
                     "category " + category + " must not reuse another category's colour");

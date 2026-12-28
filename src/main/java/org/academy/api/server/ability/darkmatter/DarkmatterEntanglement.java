@@ -166,9 +166,9 @@ public final class DarkmatterEntanglement {
         if (target instanceof BlockPos pos) {
             return new DarkmatterEntanglementData.Location(owner.level().dimension().identifier(), pos);
         }
-        if (target instanceof ProgramBlockPosition location) {
-            return new DarkmatterEntanglementData.Location(location.dimension(),
-                    new BlockPos(location.x(), location.y(), location.z()));
+        if (target instanceof ProgramBlockPosition(var dimension, var x, var y, var z)) {
+            return new DarkmatterEntanglementData.Location(dimension,
+                    new BlockPos(x, y, z));
         }
         return null;
     }

@@ -1,5 +1,6 @@
 package org.academy.mixin.client;
 
+import org.academy.AcademyCraftClient;
 import org.academy.internal.client.ability.ActionReplay;
 import org.academy.internal.client.ability.InputSovereignty;
 import net.minecraft.client.KeyMapping;
@@ -18,8 +19,10 @@ import org.academy.internal.client.ability.AbilityAttackInput;
 import org.academy.internal.client.ability.mentalout.MentalIntrusionClientState;
 import org.academy.internal.client.ability.mentalout.MentalResistanceClientState;
 import org.academy.internal.client.ability.mentalout.PlayerControlClientState;
+import org.academy.internal.client.structure.NativeStructureClientInteraction;
 import org.academy.internal.client.structure.NativeStructureMiningClient;
 import org.academy.internal.client.sublevel.SubLevelClientInteraction;
+import org.academy.internal.client.sublevel.SubLevelClientState;
 import org.academy.internal.client.time.TemporalClientClocks;
 import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
@@ -51,24 +54,24 @@ public abstract class MixinMinecraft {
     }
 
     @Inject(method = "startAttack", at = @At(value = "INVOKE", target = "Lnet/neoforged/neoforge/client/ClientHooks;onClickInput"))
-    private void academy$attackReached(CallbackInfoReturnable<Boolean> cir) {
+    private void academy$attackReached(CallbackInfoReturnable<Boolean> ignoredCir) {
         ActionReplay.markAttack();
     }
 
     @Inject(method = "continueAttack", at = @At(value = "INVOKE", target = "Lnet/neoforged/neoforge/client/ClientHooks;onClickInput"))
-    private void academy$mineReached(CallbackInfo ci) {
+    private void academy$mineReached(CallbackInfo ignoredCi) {
         ActionReplay.markAttack();
     }
 
     @Inject(method = "startUseItem", at = @At(value = "INVOKE", target = "Lnet/neoforged/neoforge/client/ClientHooks;onClickInput"))
-    private void academy$useReached(CallbackInfo ci) {
+    private void academy$useReached(CallbackInfo ignoredCi) {
         ActionReplay.markUse();
     }
     @Shadow @Final private DeltaTracker.Timer deltaTracker;
 
     @WrapMethod(method = "renderFrame")
     private void academy$withRenderClock(boolean advanceGameTime, Operation<Void> original) {
-        TemporalClientClocks.beginFrame((Minecraft) (Object) this, deltaTracker, advanceGameTime);
+        TemporalClientClocks.beginFrame(Minecraft.class.cast(this), deltaTracker, advanceGameTime);
         try {
             original.call(advanceGameTime);
         } finally {
@@ -97,39 +100,39 @@ public abstract class MixinMinecraft {
 
     @Inject(method = "startAttack", at = @At("HEAD"), cancellable = true)
     private void academy$blockMentalIntrusionAttack(CallbackInfoReturnable<Boolean> cir) {
-        if (TerminalHud.Companion.blocksWorldAction(((Minecraft) (Object) this).options.keyAttack)
+        if (TerminalHud.Companion.blocksWorldAction(Minecraft.class.cast(this).options.keyAttack)
                 || MentalIntrusionClientState.blocksWorldInteraction()
                 || PlayerControlClientState.blocksWorldInteraction(true)) {
-            NativeStructureMiningClient.abort((Minecraft) (Object) this);
+            NativeStructureMiningClient.abort(Minecraft.class.cast(this));
             cir.setReturnValue(false);
             return;
         }
-        if (SubLevelClientInteraction.attack((Minecraft) (Object) this)) {
+        if (SubLevelClientInteraction.attack(Minecraft.class.cast(this))) {
             ActionReplay.markAttack();
             cir.setReturnValue(false);
             return;
         }
-        if (NativeStructureMiningClient.startAttack((Minecraft) (Object) this, missTime)) cir.setReturnValue(false);
+        if (NativeStructureMiningClient.startAttack(Minecraft.class.cast(this), missTime)) cir.setReturnValue(false);
     }
 
     @Inject(method = "continueAttack", at = @At("HEAD"), cancellable = true)
     private void academy$blockMentalIntrusionMining(boolean down, CallbackInfo ci) {
         if (MentalIntrusionClientState.blocksWorldInteraction()
                 || PlayerControlClientState.blocksWorldInteraction(down)) {
-            NativeStructureMiningClient.abort((Minecraft) (Object) this);
+            NativeStructureMiningClient.abort(Minecraft.class.cast(this));
             ci.cancel();
             return;
         }
-        if (SubLevelClientInteraction.continueAttack((Minecraft) (Object) this, down)) {
+        if (SubLevelClientInteraction.continueAttack(Minecraft.class.cast(this), down)) {
             ci.cancel();
             return;
         }
-        if (NativeStructureMiningClient.continueAttack((Minecraft) (Object) this, down, missTime)) ci.cancel();
+        if (NativeStructureMiningClient.continueAttack(Minecraft.class.cast(this), down, missTime)) ci.cancel();
     }
 
     @Inject(method = "startUseItem", at = @At("HEAD"), cancellable = true)
     private void startUseItem(CallbackInfo ci) {
-        if (TerminalHud.Companion.blocksWorldAction(((Minecraft) (Object) this).options.keyUse)
+        if (TerminalHud.Companion.blocksWorldAction(Minecraft.class.cast(this).options.keyUse)
                 || NativeStructureMiningClient.isActive() || SubLevelClientInteraction.isMining()) {
             ci.cancel();
             return;
@@ -139,35 +142,35 @@ public abstract class MixinMinecraft {
             ci.cancel();
             return;
         }
-        if (SubLevelClientInteraction.use((Minecraft) (Object) this)) {
+        if (SubLevelClientInteraction.use(Minecraft.class.cast(this))) {
             ActionReplay.markUse();
             ci.cancel();
             return;
         }
-        if (org.academy.internal.client.structure.NativeStructureClientInteraction.tryUse(
-                (Minecraft) (Object) this)) ci.cancel();
+        if (NativeStructureClientInteraction.tryUse(
+                Minecraft.class.cast(this))) ci.cancel();
     }
 
     @Inject(method = "runTick", at = @At("HEAD"))
-    private void runTick(CallbackInfo info) {
-        AbilityAttackInput.tick((Minecraft) (Object) this);
+    private void runTick(CallbackInfo ignoredInfo) {
+        AbilityAttackInput.tick(Minecraft.class.cast(this));
         NeoForge.EVENT_BUS.post(new MainLoopEvent());
-        VectorReflectionClientRuntime.tick((Minecraft) (Object) this);
-        SubLevelClientInteraction.tick((Minecraft) (Object) this);
+        VectorReflectionClientRuntime.tick(Minecraft.class.cast(this));
+        SubLevelClientInteraction.tick(Minecraft.class.cast(this));
         MentalIntrusionClientState.tick();
         MentalResistanceClientState.tick();
         PlayerControlClientState.tick();
     }
 
     @Inject(method = "tick", at = @At("HEAD"))
-    private void academy$tickSubLevelContact(CallbackInfo ci) {
-        org.academy.internal.client.sublevel.SubLevelClientState.tick();
+    private void academy$tickSubLevelContact(CallbackInfo ignoredCi) {
+        SubLevelClientState.tick();
     }
 
     @Inject(method = "close", at = @At("HEAD"), require = 0)
-    private void close(CallbackInfo ci) {
+    private void close(CallbackInfo ignoredCi) {
         VectorReflectionClientRuntime.shutdown();
-        org.academy.AcademyCraftClient.closeClientResources();
+        AcademyCraftClient.closeClientResources();
         MentalIntrusionClientState.clearLocal();
         MentalResistanceClientState.clearLocal();
         PlayerControlClientState.clearLocal();
@@ -177,7 +180,7 @@ public abstract class MixinMinecraft {
      * For ResizeDisplayEvent
      */
     @Inject(method = "resizeGui", at = @At("TAIL"))
-    private void resize(CallbackInfo ci) {
+    private void resize(CallbackInfo ignoredCi) {
         var event = new ResizeDisplayEvent(window.getWidth(), window.getHeight());
         NeoForge.EVENT_BUS.post(event);
     }

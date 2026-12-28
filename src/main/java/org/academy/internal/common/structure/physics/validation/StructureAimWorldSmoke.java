@@ -44,7 +44,7 @@ public final class StructureAimWorldSmoke {
             evidence.append("physical_structure_plasma_aim_skipped=true\n");
             return;
         }
-        var host = (ServerLevel) player.level();
+        var host = player.level();
         var pose = handle.pose();
         // Aim above the separately pickable nozzle on the bottom of the jet fixture.
         var from = pose.localToWorldPoint(new Vec3(0.5, 0.9, 5));

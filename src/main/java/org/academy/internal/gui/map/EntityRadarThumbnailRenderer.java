@@ -8,6 +8,7 @@ import net.minecraft.client.gui.navigation.ScreenRectangle;
 import net.minecraft.client.gui.render.pip.PictureInPictureRenderer;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.renderer.SubmitNodeCollector;
+import net.minecraft.client.renderer.entity.EntityRenderDispatcher;
 import net.minecraft.client.renderer.entity.EntityRenderer;
 import net.minecraft.client.renderer.entity.state.EntityRenderState;
 import net.minecraft.client.renderer.entity.state.LivingEntityRenderState;
@@ -178,7 +179,7 @@ public final class EntityRadarThumbnailRenderer {
      */
     private static final class ThumbnailPictureInPictureRenderer
             extends PictureInPictureRenderer<ThumbnailState> {
-        private final net.minecraft.client.renderer.entity.EntityRenderDispatcher dispatcher =
+        private final EntityRenderDispatcher dispatcher =
                 Minecraft.getInstance().getEntityRenderDispatcher();
         private LivingEntity cachedPrototype;
 

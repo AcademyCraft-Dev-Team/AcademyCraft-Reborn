@@ -6,6 +6,7 @@ import net.minecraft.world.phys.Vec3;
 import org.academy.internal.common.network.MentaloutVisualPacket;
 import org.academy.internal.common.network.MentaloutVisualPacket.Kind;
 import org.academy.internal.server.ability.AbilityVisualBroadcast;
+import org.jspecify.annotations.Nullable;
 
 /** One-shot presentation for settled Mentalout actions. Call on the logical server thread. */
 public final class MentaloutVisualEffects {
@@ -38,7 +39,7 @@ public final class MentaloutVisualEffects {
         emit(target, target, Kind.STAR_SHATTER, target.getBoundingBox().getCenter(), 12);
     }
 
-    private static void emit(LivingEntity actor, @org.jspecify.annotations.Nullable LivingEntity target,
+    private static void emit(LivingEntity actor, @Nullable LivingEntity target,
                              Kind kind, Vec3 position, int durationTicks) {
         if (!(actor.level() instanceof ServerLevel level) || !level.getServer().isSameThread()
                 || target != null && target.level() != level) return;

@@ -5,6 +5,7 @@ import net.minecraft.client.renderer.entity.state.EntityRenderState;
 import net.minecraft.client.renderer.entity.state.LivingEntityRenderState;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec3;
 import org.academy.api.server.time.TemporalTimeline;
@@ -175,7 +176,7 @@ public final class TemporalReplayClient {
         }
 
         public double time(float partialTick) {
-            return Mth.lerp((double) Math.clamp(partialTick, 0, 1), start, state.time());
+            return Mth.lerp(Math.clamp(partialTick, 0, 1), start, state.time());
         }
     }
 
@@ -196,7 +197,7 @@ public final class TemporalReplayClient {
         var previous = track == null ? null : track.previous.get(entity);
         if (previous == null) return null;
         var position = previous.position().lerp(entity.position(), frame);
-        float body = entity instanceof net.minecraft.world.entity.LivingEntity living ? living.yBodyRot : entity.getYRot();
+        float body = entity instanceof LivingEntity living ? living.yBodyRot : entity.getYRot();
         return new Anchor(position, Mth.rotLerp(frame, previous.yaw(), entity.getYRot()),
                 Mth.lerp(frame, previous.pitch(), entity.getXRot()), Mth.rotLerp(frame, previous.bodyYaw(), body),
                 Mth.rotLerp(frame, previous.headYaw(), entity.getYHeadRot()));

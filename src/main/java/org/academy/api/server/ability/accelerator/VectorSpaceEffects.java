@@ -8,6 +8,7 @@ import net.minecraft.world.phys.Vec3;
 import org.academy.api.server.ability.AbilityActorContext;
 import org.academy.api.server.ability.AbilityExecutionHandle;
 import org.academy.api.server.ability.program.PrecisionOperationAreas;
+import org.academy.api.server.ability.program.PrecisionTarget;
 import org.academy.internal.common.ability.accelerator.program.AcceleratorProgramNodeCatalog;
 import org.academy.internal.common.ability.accelerator.space.VectorSpaceRuntime;
 import org.academy.internal.common.ability.program.OwnedProjectileLaunches;
@@ -32,7 +33,7 @@ public final class VectorSpaceEffects {
     public record PrecisionTranslation(ServerPlayer caster, boolean preview, Predicate<Vec3> additional)
             implements Predicate<Vec3> {
         @Override public boolean test(Vec3 point) {
-            var binding = org.academy.api.server.ability.program.PrecisionTarget.current(caster);
+            var binding = PrecisionTarget.current(caster);
             if (binding != null) return binding.permits(point) && additional.test(point);
             var category = AcceleratorProgramNodeCatalog.ACCELERATOR;
             return PrecisionOperationAreas.permits(caster, category, PrecisionOperationAreas.Use.ACTION, point)

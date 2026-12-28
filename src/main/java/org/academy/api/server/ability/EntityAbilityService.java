@@ -14,7 +14,6 @@ import org.academy.api.server.team.TeamRelations;
 import org.academy.internal.common.attachment.AttachmentTypes;
 import org.academy.internal.common.world.damagesource.FriendlyFireSetting;
 import org.academy.internal.server.config.AbilityConfig;
-import org.academy.api.server.vanilla.MinecraftServerContext;
 import org.jspecify.annotations.Nullable;
 import java.util.*;
 
@@ -61,7 +60,7 @@ public final class EntityAbilityService {
                         Math.max(state.cooldown(id), state.globalCooldown()), isRunning(actor, id))).toList());
     }
     public static AbilityConfig config(LivingEntity actor) {
-        return ((MinecraftServerContext) ((ServerLevel) actor.level()).getServer()).getAcademyCraftServer().getAbilityConfig();
+        return ((ServerLevel) actor.level()).getServer().getAcademyCraftServer().getAbilityConfig();
     }
     public static boolean canAct(LivingEntity actor) { return !actor.isRemoved() && provider(actor).canAct(actor); }
     /** Shared exclusions for a contact whose hostility is already confirmed by its live controller. */

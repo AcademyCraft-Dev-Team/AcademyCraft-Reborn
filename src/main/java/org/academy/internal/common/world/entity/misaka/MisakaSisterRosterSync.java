@@ -1,15 +1,22 @@
 package org.academy.internal.common.world.entity.misaka;
 
+import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import org.academy.AcademyCraft;
 import org.academy.api.common.misaka.MisakaNAT;
 import org.academy.internal.common.world.entity.misaka.favor.FavorService;
+import org.academy.internal.common.world.entity.misaka.protection.MisakaVitalState;
 import org.academy.internal.server.misaka.MisakaComputeContribution;
 import org.academy.internal.server.misaka.MisakaComputeIndex;
 import org.academy.internal.server.misaka.MisakaLoadedSisterIndex;
+import org.academy.internal.server.misaka.MisakaNetworkCoverage;
 import org.academy.internal.server.world.level.storage.MisakaSisterRecord;
 import org.academy.internal.server.world.level.storage.MisakaSisterRoster;
+
+import java.util.Objects;
+import java.util.Optional;
+import java.util.UUID;
 
 /**
  * Roster registration, synched-data mirroring, coverage/awake-window ticks, and bind/wander writebacks.
@@ -141,7 +148,7 @@ public final class MisakaSisterRosterSync {
     }
 
     public static void syncFromRecord(MisakaSisterEntity sister, MisakaSisterRecord record) {
-        if (!org.academy.internal.common.world.entity.misaka.protection.MisakaVitalState.reconcileRoster(sister, record)) return;
+        if (!MisakaVitalState.reconcileRoster(sister, record)) return;
         var data = sister.getEntityData();
         boolean wasIncap = data.get(MisakaSisterEntity.INCAPACITATED);
         data.set(MisakaSisterEntity.SERIAL, record.serial);
@@ -195,7 +202,7 @@ public final class MisakaSisterRosterSync {
         var feet = sister.blockPosition();
         sister.rosterRecord().ifPresent(record -> {
             boolean sameChunk = chunk.equals(record.lastKnownChunk);
-            boolean sameBlock = feet.equals(record.lastKnownBlockPos);
+            boolean sameBlock = Objects.equals(feet, record.lastKnownBlockPos);
             boolean sameDim = sister.level().dimension().equals(record.lastKnownDimension);
             if (sameChunk && sameBlock && sameDim) {
                 return;
@@ -269,7 +276,7 @@ public final class MisakaSisterRosterSync {
     }
 
     public static void bindToRecord(MisakaSisterEntity sister, MisakaSisterRecord record) {
-        if (!org.academy.internal.common.world.entity.misaka.protection.MisakaVitalState.acceptsRecord(sister, record)) return;
+        if (!MisakaVitalState.acceptsRecord(sister, record)) return;
         sister.setPersistenceRequired();
         sister.misakaUuid = record.misakaUuid;
         sister.pendingSerial = record.serial;
@@ -289,12 +296,12 @@ public final class MisakaSisterRosterSync {
     }
 
     /** Find a loaded entity bound to this roster uuid (any dimension). */
-    public static java.util.Optional<MisakaSisterEntity> findLoadedSister(
-            net.minecraft.server.MinecraftServer server,
-            java.util.UUID misakaUuid
+    public static Optional<MisakaSisterEntity> findLoadedSister(
+            MinecraftServer server,
+            UUID misakaUuid
     ) {
-        return java.util.Optional.ofNullable(
-                org.academy.internal.server.misaka.MisakaNetworkCoverage.findLoadedSister(server, misakaUuid)
+        return Optional.ofNullable(
+                MisakaNetworkCoverage.findLoadedSister(server, misakaUuid)
         );
     }
 }

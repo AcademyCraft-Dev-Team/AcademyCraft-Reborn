@@ -14,6 +14,7 @@ import org.junit.jupiter.api.Test;
 import java.lang.reflect.Proxy;
 import java.util.*;
 
+import static org.academy.internal.common.ability.program.ProgramAssertions.assertCompiled;
 import static org.junit.jupiter.api.Assertions.*;
 
 class ProgramStructureFilterNodesTest {
@@ -118,9 +119,8 @@ class ProgramStructureFilterNodesTest {
                 var capability = Identifier.parse("academy:" + switch (category) {
                     case "accelerator" -> "kinetic_throw"; case "electromaster" -> "magnet_manipulation"; default -> "high_speed_jet";
                 });
-                var compiled = definition.compile(restored.graph(), Set.of(capability));
-                assertTrue(compiled.valid(), () -> compiled.diagnostics().toString());
-                var result = new ProgramVm.Session(Objects.requireNonNull(compiled.program())).run(0, 1000, definition.executors(),
+                var compiled = assertCompiled(definition.compile(restored.graph(), Set.of(capability)));
+                var result = new ProgramVm.Session(compiled).run(0, 1000, definition.executors(),
                         new ProgramExecutionFrame(new ProgramActionTransaction(), runtime));
                 assertEquals(mode.equals("fragment") ? ProgramVmResult.Status.COMPLETED : ProgramVmResult.Status.FAILED,
                         result.status(), result::toString);

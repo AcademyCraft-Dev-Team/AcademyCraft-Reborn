@@ -3,7 +3,6 @@ package org.academy.internal.common.sublevel.pipeline;
 import net.minecraft.core.BlockPos;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.phys.AABB;
-import net.minecraft.world.phys.Vec3;
 import org.academy.api.common.structure.StructurePipeline;
 import org.academy.api.common.structure.StructureRef;
 import org.junit.jupiter.api.Test;

@@ -1,6 +1,7 @@
 package org.academy.internal.common.network;
 
 import io.netty.buffer.ByteBuf;
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientPacketListener;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.codec.StreamCodec;
@@ -9,6 +10,7 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
+import org.academy.AcademyCraft;
 import org.academy.api.common.structure.StructurePose;
 import org.academy.internal.client.sublevel.SubLevelClientState;
 import org.academy.internal.common.sublevel.PlotPos;
@@ -165,9 +167,9 @@ public final class SubLevelStatePacket extends Packet<ClientPacketListener, SubL
 
     public static final class Client {
         @SubscribePacket public static void handle(SubLevelStatePacket packet) {
-            org.academy.AcademyCraft.LOGGER.debug("SubLevelStatePacket received id={} cells={}",
+            AcademyCraft.LOGGER.debug("SubLevelStatePacket received id={} cells={}",
                     packet.id().value(), packet.view().cells().size());
-            net.minecraft.client.Minecraft.getInstance().execute(() -> SubLevelClientState.accept(packet));
+            Minecraft.getInstance().execute(() -> SubLevelClientState.accept(packet));
         }
     }
 }

@@ -91,7 +91,7 @@ public final class MagneticWeaponBladeArcVfx {
             emitActivation(quality, bladePosition, seed);
         }
         if (blade.getAttackTick() == 0 && !blade.isRemoved()) {
-            emitIdleSpark(quality, bladePosition, seed);
+            emitIdleSpark(bladePosition, seed);
         }
 
         emitTrail(quality, bladePosition, seed);
@@ -195,8 +195,7 @@ public final class MagneticWeaponBladeArcVfx {
         }
     }
 
-    private void emitIdleSpark(Quality quality,
-                               Vec3 bladePosition, long seed) {
+    private void emitIdleSpark(Vec3 bladePosition, long seed) {
         var interval = 12 + Mth.positiveModulo(blade.getId(), 8);
         if (Mth.positiveModulo(blade.tickCount, interval) >= 2) return;
         var direction = Vec3.directionFromRotation(blade.getXRot(), blade.getYRot()).normalize();

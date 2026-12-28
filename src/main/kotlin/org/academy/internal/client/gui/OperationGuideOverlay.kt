@@ -142,6 +142,5 @@ class OperationGuideOverlay {
         private const val MARGIN = 4
         private const val WHITE = -1
         private const val DIM = 0xBFFFFFFF.toInt()
-        private const val BODY = 0xF0161B1D.toInt()
     }
 }

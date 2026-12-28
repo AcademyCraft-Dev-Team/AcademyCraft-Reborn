@@ -1,7 +1,8 @@
 package org.academy.internal.common.ability.electromaster.skills.lv4;
 
+import net.minecraft.resources.ResourceKey;
+import net.minecraft.world.level.Level;
 import org.academy.api.common.ability.SkillCastPoseId;
-import org.academy.api.server.ability.AbilityCastPresentation;
 
 import com.mojang.blaze3d.platform.InputConstants;
 import io.netty.buffer.ByteBuf;
@@ -22,6 +23,7 @@ import net.neoforged.neoforge.client.event.ClientPlayerNetworkEvent;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
 import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.event.tick.EntityTickEvent;
+import net.neoforged.neoforge.event.tick.PlayerTickEvent;
 import net.neoforged.neoforge.event.tick.ServerTickEvent;
 import org.academy.AcademyCraft;
 import org.academy.AcademyCraftClient;
@@ -44,6 +46,8 @@ import org.academy.internal.common.ability.SkillNames;
 import org.academy.internal.common.ability.Skills;
 import org.academy.internal.common.attachment.AttachmentTypes;
 import org.academy.internal.common.network.PacketTypes;
+import org.academy.internal.common.sounds.SkillSounds;
+import org.jspecify.annotations.Nullable;
 import org.misaka.MisakaNetworkClient;
 import org.misaka.MisakaNetworkServer;
 import org.misaka.api.common.network.ThreadType;
@@ -52,6 +56,7 @@ import org.misaka.api.common.network.annotation.SubscribePacket;
 import org.misaka.api.common.network.packet.Packet;
 import org.misaka.api.common.network.packet.PacketType;
 
+import java.util.Locale;
 import java.util.Map;
 import java.util.WeakHashMap;
 
@@ -68,12 +73,13 @@ public class IronSandArsenal extends Skill {
     @Override public void initClient() { Client.init(this); }
     @Override public void initServer(MinecraftServerContext context) { MisakaNetworkServer.NETWORK_MANAGER.register(Server.class); }
 
-    private boolean whip(ServerPlayer player) {
-        return executeActiveWithResource(player, _ -> 0, ctx -> (float) IronSandTuning.massCost(5, ctx.milestone()),
+    private void whip(ServerPlayer player) {
+        executeActiveWithResource(player, _ -> 0, ctx -> (float) IronSandTuning.massCost(5, ctx.milestone()),
                 (_, _) -> {
                     IronSandActions.whip(Server.actor(player), scaledRange(player,
                             IronSandTuning.whipRange(getEffectiveProficiencyMilestone(player))));
                     AbilityCastPresentation.triggerPose(player, SkillCastPoseId.ELECTRO_ARC_SNAP, 9);
+                    SkillSounds.IRON_SAND_ARSENAL_WHIP.play(player);
                     Server.SWING_UNTIL.put(player, player.level().getServer().getTickCount() + 10L);
                     Server.COOLDOWN_UNTIL.put(player, (long) player.level().getServer().getTickCount() + IronSandTuning.HIT_INTERVAL_TICKS);
                     Server.syncData(player);
@@ -92,10 +98,12 @@ public class IronSandArsenal extends Skill {
                         AbilityCastPresentation.setLoopPose(player, SkillCastPoseId.ELECTRO_MAGNET_CHANNEL,
                                 IronSandArsenal.class, true);
                     }
+                    SkillSounds.IRON_SAND_ARSENAL_STORM.loop(player);
                     if (context.paidTicks % IronSandTuning.HIT_INTERVAL_TICKS == 0) {
                         var hits = IronSandActions.cloudPulse(Server.actor(player), scaledRange(player,
                                 IronSandTuning.cloudRadius(getEffectiveProficiencyMilestone(player))));
                         if (hits > 0) reportActivity(player, true);
+                        SkillSounds.IRON_SAND_ARSENAL_CUT.play(player);
                     }
                 }, false);
     }
@@ -144,7 +152,7 @@ public class IronSandArsenal extends Skill {
                             && Minecraft.getInstance().gui.screen() == null && AbilitySystemClient.canUseSkill(skill));
             ToggleStatusHud.Companion.registerStateProvider(skill, () -> Minecraft.getInstance().player != null
                     && Minecraft.getInstance().player.getData(AttachmentTypes.IRON_SAND_DATA.get()).defense());
-            ToggleStatusHud.Companion.registerDetailProvider(skill, () -> String.format(java.util.Locale.ROOT, "%.1f / %.1f MP",
+            ToggleStatusHud.Companion.registerDetailProvider(skill, () -> String.format(Locale.ROOT, "%.1f / %.1f MP",
                     AbilitySystemClient.getCurrMP(), AbilitySystemClient.getMaxMP()));
             ElectromasterWeaponVfxClient.register();
         }
@@ -161,11 +169,11 @@ public class IronSandArsenal extends Skill {
         @SubscribePacket public static void handleDefenseVisual(DefenseVisualPacket packet) {
             IronSandVfxClient.defenseEvent(packet.entityId, packet.intercept, packet.vector);
         }
-        @SubscribeEvent public static void onClientTick(ClientTickEvent.Post event) {
+        @SubscribeEvent public static void onClientTick(ClientTickEvent.Post ignored) {
             IronSandVfxClient.tick();
             if (activeSequence != 0 && (Minecraft.getInstance().player == null || Minecraft.getInstance().gui.screen() != null)) stop(true);
         }
-        @SubscribeEvent public static void onLogout(ClientPlayerNetworkEvent.LoggingOut event) {
+        @SubscribeEvent public static void onLogout(ClientPlayerNetworkEvent.LoggingOut ignored) {
             activeSequence = 0;
             sequence = 0;
             IronSandVfxClient.clear();
@@ -208,6 +216,7 @@ public class IronSandArsenal extends Skill {
             var player = packet.getPacketListener().getPlayer();
             var service = AbilitySystemServer.getSystem(player).getIronSandResourceService();
             service.setDefense(player, !service.isDefenseActive(player));
+            (service.isDefenseActive(player) ? SkillSounds.IRON_SAND_ARSENAL_WALL : SkillSounds.IRON_SAND_ARSENAL_END).play(player);
         }
         @SubscribePacket public static void handleAction(ActionPacket packet) {
             var player = packet.getPacketListener().getPlayer();
@@ -221,6 +230,7 @@ public class IronSandArsenal extends Skill {
                 var context = new Context(player, packet.sequence);
                 CONTEXTS.put(player, context);
                 AbilitySystemServer.registerContext(context);
+                SkillSounds.IRON_SAND_ARSENAL_FORM.start(player);
             } else if (existing != null && packet.sequence == existing.sequence) {
                 if (packet.action == 3) existing.heartbeat = now;
                 else if (packet.action == 1 || packet.action == 2) {
@@ -256,12 +266,13 @@ public class IronSandArsenal extends Skill {
             var destroyed = HostileProjectiles.tryDestroy(player, projectile, service.account(player), IronSandTuning.INTERCEPTION_RADIUS, cost);
             if (destroyed) {
                 Skills.IRON_SAND_ARSENAL.get().reportActivity(player, true);
+                SkillSounds.IRON_SAND_ARSENAL_GUARD.pulse(player, player.position(), 3);
                 if (impact != null) broadcast(player, new DefenseVisualPacket(player.getId(), true, impact));
             }
             return destroyed;
         }
 
-        public static void absorbed(ServerPlayer player, @org.jspecify.annotations.Nullable DamageSource source) {
+        public static void absorbed(ServerPlayer player, @Nullable DamageSource source) {
             // Read this health-write transaction, not the previous hurt animation's source.
             var origin = source == null ? null : source.getDirectEntity() != null
                     ? source.getDirectEntity().getBoundingBox().getCenter() : source.getSourcePosition();
@@ -285,7 +296,7 @@ public class IronSandArsenal extends Skill {
     public static final class Context extends ServerContext {
         private final int sequence;
         private final long started;
-        private final net.minecraft.resources.ResourceKey<net.minecraft.world.level.Level> dimension;
+        private final ResourceKey<Level> dimension;
         private long heartbeat;
         private int paidTicks;
         private boolean cloud;
@@ -298,7 +309,7 @@ public class IronSandArsenal extends Skill {
             dimension = player.level().dimension();
         }
 
-        @SubscribeEvent public void tick(ServerTickEvent.Pre event) {
+        @SubscribeEvent public void tick(ServerTickEvent.Pre ignored) {
             if (ended) return;
             var now = player.level().getServer().getTickCount();
             var skill = Skills.IRON_SAND_ARSENAL.get();
@@ -315,6 +326,11 @@ public class IronSandArsenal extends Skill {
         @Override protected void onUnregistered() {
             ended = true;
             Server.CONTEXTS.remove(player, this);
+            SkillSounds.IRON_SAND_ARSENAL_FORM.stop(player);
+            if (paidTicks > 0) {
+                SkillSounds.IRON_SAND_ARSENAL_STORM.stop(player);
+                SkillSounds.IRON_SAND_ARSENAL_END.play(player);
+            }
             AbilityCastPresentation.setLoopPose(player, SkillCastPoseId.ELECTRO_MAGNET_CHANNEL,
                     IronSandArsenal.class, false);
             Server.syncData(player);
@@ -330,7 +346,7 @@ public class IronSandArsenal extends Skill {
                 if (Server.intercept(player, projectile)) { event.setCanceled(true); return; }
             }
         }
-        @SubscribeEvent public static void playerTick(net.neoforged.neoforge.event.tick.PlayerTickEvent.Post event) {
+        @SubscribeEvent public static void playerTick(PlayerTickEvent.Post event) {
             if (event.getEntity() instanceof ServerPlayer player) Server.syncData(player);
         }
     }

@@ -23,6 +23,7 @@ import org.academy.AcademyCraft;
 import org.academy.api.common.ability.program.ProgramFactor;
 import org.academy.api.common.ability.program.ProgramWorldPosition;
 import org.academy.api.common.entitycontrol.PerceptionDecision;
+import org.academy.api.server.ability.HostileProjectiles;
 import org.academy.api.server.ability.program.ProgramSpacePolicy;
 import org.academy.api.server.team.TeamRelations;
 import org.academy.internal.common.ability.mentalout.control.MentalPerceptionRuntime;
@@ -33,6 +34,7 @@ import org.jspecify.annotations.Nullable;
 import java.lang.ref.WeakReference;
 import java.util.LinkedHashMap;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.WeakHashMap;
@@ -80,12 +82,13 @@ public final class ProgramProjection {
     }
 
     private static Object generation(Object subject) {
-        return GENERATIONS.computeIfAbsent(java.util.Objects.requireNonNull(subject), ignored -> new Object());
+        return GENERATIONS.computeIfAbsent(Objects.requireNonNull(subject), ignored -> new Object());
     }
 
     @SubscribeEvent
     public static void unloaded(ChunkEvent.Unload event) {
-        if (event.getLevel() instanceof ServerLevel && event.getChunk() instanceof LevelChunk chunk) {
+        if (event.getLevel() instanceof ServerLevel) {
+            var chunk = event.getChunk();
             GENERATIONS.remove(chunk);
         }
     }
@@ -96,7 +99,7 @@ public final class ProgramProjection {
     }
 
     @SubscribeEvent
-    public static void stopped(ServerStoppedEvent event) {
+    public static void stopped(ServerStoppedEvent ignored) {
         GENERATIONS.clear();
     }
 
@@ -168,7 +171,7 @@ public final class ProgramProjection {
                 || loaded(level, shot.blockPosition()) == null || !level.mayInteract(actor, shot.blockPosition())) return false;
         var owner = shot.getOwner();
         return owner == actor || owner instanceof LivingEntity living && accepts(actor, level, living, true)
-                || owner == null && org.academy.api.server.ability.HostileProjectiles.isThreatTo(actor, shot);
+                || owner == null && HostileProjectiles.isThreatTo(actor, shot);
     }
 
     public static @Nullable LevelChunk loaded(ServerLevel level, BlockPos pos) {
@@ -221,7 +224,7 @@ public final class ProgramProjection {
         return handles(context).require(factor);
     }
 
-    public boolean permitsMovement(ServerPlayer actor, net.minecraft.world.entity.Entity entity, Vec3 destination,
+    public boolean permitsMovement(ServerPlayer actor, Entity entity, Vec3 destination,
                                    boolean continuous) {
         var end = BlockPos.containing(destination);
         if (!permitsEntity(actor, entity, true) || !level.mayInteract(actor, end)) return false;

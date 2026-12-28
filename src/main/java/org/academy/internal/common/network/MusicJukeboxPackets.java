@@ -8,6 +8,7 @@ import net.minecraft.server.network.ServerGamePacketListenerImpl;
 import org.academy.internal.common.music.PlaybackTimeline;
 import org.academy.internal.common.music.QueueSnapshot;
 import org.academy.internal.common.music.SharedTrackEntry;
+import org.academy.internal.server.music.ServerJukeboxManager;
 import org.jetbrains.annotations.Nullable;
 import org.misaka.MisakaNetworkServer;
 import org.misaka.api.common.network.ThreadType;
@@ -15,6 +16,8 @@ import org.misaka.api.common.network.annotation.PacketTarget;
 import org.misaka.api.common.network.annotation.SubscribePacket;
 import org.misaka.api.common.network.packet.Packet;
 import org.misaka.api.common.network.packet.PacketType;
+
+import java.util.List;
 
 /**
  * 全服点播网络包：客户端点播/投票切歌/订阅操作与服务端点播状态同步喵。
@@ -165,7 +168,7 @@ public final class MusicJukeboxPackets {
             this.enabled = enabled;
             this.mode = mode;
             this.timeline = timeline;
-            this.queue = queue == null ? new QueueSnapshot(java.util.List.of(), 0) : queue;
+            this.queue = queue == null ? new QueueSnapshot(List.of(), 0) : queue;
             this.voteActive = voteActive;
             this.voteCount = Math.max(0, voteCount);
             this.voteThreshold = Math.max(0, voteThreshold);
@@ -222,7 +225,7 @@ public final class MusicJukeboxPackets {
 
         @SubscribePacket
         public static void onAction(ActionPacket packet) {
-            org.academy.internal.server.music.ServerJukeboxManager.handleAction(packet);
+            ServerJukeboxManager.handleAction(packet);
         }
     }
 }

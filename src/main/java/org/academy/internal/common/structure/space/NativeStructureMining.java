@@ -11,6 +11,7 @@ import net.minecraft.util.ProblemReporter;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.block.LiquidBlock;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.storage.TagValueOutput;
 import net.minecraft.world.phys.AABB;
@@ -79,7 +80,7 @@ public final class NativeStructureMining {
                 outcome.storage = storage;
                 var event = new StructureMiningEvent(player, hit, context, StructureMiningEvent.Phase.FINISH, before, tool);
                 if (NeoForge.EVENT_BUS.post(event).isCanceled()) return;
-                if (!authorized(player, host, storage, runtime, handle, hit, initial, true, targetReceipt)
+                if (unauthorized(player, host, storage, runtime, handle, hit, initial, true, targetReceipt)
                         || !hit.equals(revalidate.get())) return;
 
                 // Construct the actual 26.2 event without CommonHooks' local-coordinate
@@ -88,14 +89,14 @@ public final class NativeStructureMining {
                 breakEvent.setCanceled(!tool.isEmpty() && !tool.canDestroyBlock(before.state(), storage, position, player)
                         || player.blockActionRestricted(storage, position, initial.gameType));
                 NeoForge.EVENT_BUS.post(breakEvent);
-                if (breakEvent.isCanceled() || !authorized(player, host, storage, runtime, handle, hit, initial, true, targetReceipt)
+                if (breakEvent.isCanceled() || unauthorized(player, host, storage, runtime, handle, hit, initial, true, targetReceipt)
                         || !hit.equals(revalidate.get())) return;
 
                 // Closing returns carried items through the real player's inventory exactly once.
                 // Close callbacks run before final validation and before any inventory is split.
                 if (blockEntity != null) NativeStructureChestSessions.closeBlock(host.getServer(), handle.reference(),
                         handle.runtimeId(), position);
-                if (!authorized(player, host, storage, runtime, handle, hit, initial, true, targetReceipt)
+                if (unauthorized(player, host, storage, runtime, handle, hit, initial, true, targetReceipt)
                         || !hit.equals(revalidate.get())) return;
 
                 try (var drops = NativeStructureBreakDrops.open(host, storage, hit, before, blockEntity)) {
@@ -103,12 +104,12 @@ public final class NativeStructureMining {
                     drops.recoveryEvidence();
                     var block = before.state().getBlock();
                     var adjusted = block.playerWillDestroy(storage, position, before.state(), player);
-                    if (adjusted != before.state() || !authorized(player, host, storage, runtime, handle, hit, initial, true, targetReceipt)
+                    if (adjusted != before.state() || unauthorized(player, host, storage, runtime, handle, hit, initial, true, targetReceipt)
                             || !hit.equals(revalidate.get())) {
                         throw new IllegalStateException("Native mining changed during will-destroy callbacks");
                     }
                     boolean harvest = !player.preventsBlockDrops() && adjusted.canHarvestBlock(storage, position, player);
-                    if (!authorized(player, host, storage, runtime, handle, hit, initial, true, targetReceipt)
+                    if (unauthorized(player, host, storage, runtime, handle, hit, initial, true, targetReceipt)
                             || !hit.equals(revalidate.get())) {
                         throw new IllegalStateException("Native mining changed during harvest callbacks");
                     }
@@ -116,7 +117,7 @@ public final class NativeStructureMining {
                     // Session validation includes the original tool components. Durability has now
                     // legitimately changed. The independent pinned target receipt still verifies
                     // actor, motion history and current visibility without rejecting that wear.
-                    if (!authorized(player, host, storage, runtime, handle, hit, initial, false, targetReceipt)) {
+                    if (unauthorized(player, host, storage, runtime, handle, hit, initial, false, targetReceipt)) {
                         throw new IllegalStateException("Native mining changed during tool callbacks");
                     }
                     outcome.writeAttempted = true;
@@ -124,7 +125,7 @@ public final class NativeStructureMining {
                             initial.toolBefore.copy(), harvest, storage.getFluidState(position));
                     var replacement = storage.getBlockState(position);
                     if (!removed || !replacement.isAir()
-                            && !(replacement.getBlock() instanceof net.minecraft.world.level.block.LiquidBlock)) {
+                            && !(replacement.getBlock() instanceof LiquidBlock)) {
                         throw new IllegalStateException("Native mining removal did not produce its expected empty cell");
                     }
                     outcome.removed = true;
@@ -156,7 +157,7 @@ public final class NativeStructureMining {
         return guarded && outcome.completed;
     }
 
-    private static boolean authorized(ServerPlayer player, ServerLevel host, ServerLevel storage,
+    private static boolean unauthorized(ServerPlayer player, ServerLevel host, ServerLevel storage,
                                       NativeStructureRuntime runtime, StructureHandle handle, StructureHit hit,
                                       Ownership initial, boolean unchangedTool,
                                       Supplier<@Nullable StructureHit> targetReceipt) {
@@ -164,8 +165,8 @@ public final class NativeStructureMining {
                 || storage.getBlockEntity(hit.block().localPosition()) != initial.blockEntity
                 || !initial.before.equals(handle.world().read(hit.block().localPosition()))
                 || player.blockActionRestricted(storage, hit.block().localPosition(), initial.gameType)
-                || !hostMayBreak(player, host, handle, hit.block().localPosition())) return false;
-        if (!hit.equals(targetReceipt.get())) return false;
+                || !hostMayBreak(player, host, handle, hit.block().localPosition())) return true;
+        if (!hit.equals(targetReceipt.get())) return true;
         var from = player.getEyePosition();
         // A historical view ray selected a local face which has since moved. Current obstacles
         // are checked along the authorized face's current world segment, not the old look line.
@@ -174,18 +175,18 @@ public final class NativeStructureMining {
         int visited = 0;
         for (var entity : host.getEntities(player, new AABB(from, to).inflate(1),
                 candidate -> !candidate.isSpectator() && candidate.isPickable())) {
-            if (++visited > 256) return false;
+            if (++visited > 256) return true;
             if (NativeStructurePlayerTarget.occludes(entity.getBoundingBox(), entity.getPickRadius(),
-                    from, to, targetDistance)) return false;
+                    from, to, targetDistance)) return true;
         }
         // Shapes and entity predicates may call mod code. Recheck host protection before
         // the final receipt and plain ownership/version checks. Never adopt a different hit.
-        return hostMayBreak(player, host, handle, hit.block().localPosition())
-                && hit.equals(targetReceipt.get())
-                && runtime.isPresented(handle.reference())
-                && storage.getBlockEntity(hit.block().localPosition()) == initial.blockEntity
-                && initial.before.equals(handle.world().read(hit.block().localPosition()))
-                && owns(player, host, initial, unchangedTool);
+        return !hostMayBreak(player, host, handle, hit.block().localPosition())
+                || !hit.equals(targetReceipt.get())
+                || !runtime.isPresented(handle.reference())
+                || storage.getBlockEntity(hit.block().localPosition()) != initial.blockEntity
+                || !initial.before.equals(handle.world().read(hit.block().localPosition()))
+                || !owns(player, host, initial, unchangedTool);
     }
 
     private static @Nullable StructureHit strictTarget(ServerPlayer player, StructureHit hit) {

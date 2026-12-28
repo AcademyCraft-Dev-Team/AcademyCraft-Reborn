@@ -3,6 +3,7 @@ package org.academy.internal.common.ability.development;
 import net.minecraft.resources.Identifier;
 import org.academy.AcademyCraft;
 import org.academy.api.common.ability.AbilityCategory;
+import org.academy.api.common.ability.LearningHelper;
 import org.academy.api.common.ability.Skill;
 import org.jspecify.annotations.NonNull;
 import org.junit.jupiter.api.Test;
@@ -15,7 +16,7 @@ import static org.junit.jupiter.api.Assertions.*;
 class AbilityRegistrationValidatorTest {
     @Test
     void hiddenDependenciesAreAllowedOutsideTheLearningPath() {
-        var category = new TestCategory("hidden_dependency");
+        var category = new TestCategory();
         var hiddenDependency = new TestSkill(category, true);
         var hiddenDependent = new TestSkill(category, true);
 
@@ -24,7 +25,7 @@ class AbilityRegistrationValidatorTest {
 
     @Test
     void visibleSkillsStillRequireAnAvailableDependency() {
-        var category = new TestCategory("visible_dependency");
+        var category = new TestCategory();
         var hiddenDependency = new TestSkill(category, true);
         var visibleSkill = new TestSkill(category, false);
 
@@ -35,15 +36,15 @@ class AbilityRegistrationValidatorTest {
 
     @Test
     void explicitGrantPathKeepsHiddenPrerequisitesWithinItsCategory() {
-        var category = new TestCategory("grant_path");
+        var category = new TestCategory();
         var granted = new TestSkill(Skill.Builder.of(category).allowHiddenDependencies());
         var hidden = new TestSkill(category, true);
-        var other = new TestSkill(new TestCategory("other"), true);
+        var other = new TestSkill(new TestCategory(), true);
 
         assertFalse(granted.isHidden());
         assertTrue(granted.allowsHiddenDependencies());
-        assertTrue(org.academy.api.common.ability.LearningHelper.isSkillAvailableForCategory(category, granted));
-        assertFalse(org.academy.api.common.ability.LearningHelper.isSkillAvailableForCategory(category, hidden));
+        assertTrue(LearningHelper.isSkillAvailableForCategory(category, granted));
+        assertFalse(LearningHelper.isSkillAvailableForCategory(category, hidden));
         assertTrue(AbilityRegistrationValidator.acceptsCategoryDependency(granted, hidden));
         assertFalse(AbilityRegistrationValidator.acceptsCategoryDependency(granted, other));
         assertFalse(AbilityRegistrationValidator.acceptsCategoryDependency(granted,
@@ -106,7 +107,7 @@ class AbilityRegistrationValidatorTest {
     }
 
     private static final class TestCategory extends AbilityCategory {
-        private TestCategory(String name) {
+        private TestCategory() {
             super(1.0f);
         }
 

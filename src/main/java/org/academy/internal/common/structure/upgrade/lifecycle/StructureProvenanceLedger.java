@@ -17,6 +17,7 @@ import java.nio.file.LinkOption;
 import java.nio.file.Path;
 import java.util.Collection;
 import java.util.Collections;
+import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
@@ -78,7 +79,7 @@ public final class StructureProvenanceLedger {
     public boolean healthy() { return healthy; }
 
     /** O(1), weakly consistent view; a bounded scan need not restart when another mark changes. */
-    public Collection<Entry> entries() { return healthy ? view : java.util.List.of(); }
+    public Collection<Entry> entries() { return healthy ? view : List.of(); }
 
     public Optional<StructureProvenance.Metadata> metadata(StructureRef reference) {
         if (!healthy) return Optional.empty();

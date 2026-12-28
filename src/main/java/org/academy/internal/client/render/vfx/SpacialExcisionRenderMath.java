@@ -28,7 +28,7 @@ final class SpacialExcisionRenderMath {
     private SpacialExcisionRenderMath() {
     }
 
-    static WorldOrientationWeights worldOrientationWeights(Vector3fc tangent) {
+    static WorldOrientationWeights worldOrientationWeights(@Nullable Vector3fc tangent) {
         if (tangent == null || !tangent.isFinite()) return WorldOrientationWeights.NONE;
         var length = tangent.length();
         if (!Float.isFinite(length) || length <= SCREEN_DIRECTION_EPSILON) {
@@ -45,8 +45,8 @@ final class SpacialExcisionRenderMath {
     }
 
     static Vector3f worldDisplacement(
-            Vector3fc tangent,
-            Vector3fc planeUp,
+            @Nullable Vector3fc tangent,
+            @Nullable Vector3fc planeUp,
             float horizontalDistance,
             float verticalDistance,
             float progress
@@ -290,7 +290,7 @@ final class SpacialExcisionRenderMath {
         for (var i = 0; i < polygon.size(); i++) {
             var current = polygon.get(i);
             var next = polygon.get((i + 1) % polygon.size());
-            if (!current.isFinite() || !next.isFinite()
+            if (current.isNonFinite() || next.isNonFinite()
                     || current.w() < nearW || next.w() < nearW) {
                 return 0.0;
             }
@@ -331,7 +331,7 @@ final class SpacialExcisionRenderMath {
                     intersection = new ClipPoint(
                             intersection.x(), intersection.y(), nearW);
                 }
-                if (!intersection.isFinite()) return List.of();
+                if (intersection.isNonFinite()) return List.of();
                 output.add(intersection);
             }
             if (currentInside) output.add(current);
@@ -343,7 +343,7 @@ final class SpacialExcisionRenderMath {
     }
 
     private static float clipDistance(ClipPoint point, int boundary, float nearW) {
-        if (!point.isFinite()) return Float.NaN;
+        if (point.isNonFinite()) return Float.NaN;
         return switch (boundary) {
             case 0 -> point.w() - nearW;
             case 1 -> point.x() + point.w();
@@ -376,7 +376,7 @@ final class SpacialExcisionRenderMath {
         return new BreathParams(speed, unitFloat(phaseHash), amplitude);
     }
 
-    static float breathScale(BreathParams params, float gameTime) {
+    static float breathScale(@Nullable BreathParams params, float gameTime) {
         if (params == null) return 1.0f;
         if (!Float.isFinite(gameTime)) return 1.0f;
         var angle = gameTime * params.speed() * (float) (2.0 * Math.PI)
@@ -416,8 +416,8 @@ final class SpacialExcisionRenderMath {
     }
 
     record ClipPoint(float x, float y, float w) {
-        private boolean isFinite() {
-            return Float.isFinite(x) && Float.isFinite(y) && Float.isFinite(w);
+        private boolean isNonFinite() {
+            return !Float.isFinite(x) || !Float.isFinite(y) || !Float.isFinite(w);
         }
 
         private ClipPoint lerp(ClipPoint other, float t) {

@@ -16,11 +16,6 @@ import com.mojang.blaze3d.textures.*;
 import com.mojang.blaze3d.vertex.BufferBuilder;
 import com.mojang.blaze3d.vertex.ByteBufferBuilder;
 import com.mojang.blaze3d.vertex.VertexFormat;
-import java.nio.ByteBuffer;
-import java.util.List;
-import java.util.Optional;
-import java.util.OptionalDouble;
-import java.util.Random;
 import net.minecraft.client.Minecraft;
 import net.minecraft.resources.Identifier;
 import java.util.function.Function;
@@ -53,7 +48,6 @@ public final class VfxGraphRenderer {
     private static final int INITIAL_INSTANCES = 4096;
     private static final int INITIAL_VERTICES = 16384;
     private static final int NOISE_SIZE = 256;
-    private static final int ARC_SEGMENT_RESOLUTION = 4;
     private static final int ARC_LIGHTNING_UBO_SIZE = 16;
 
     private static final VertexFormat TRAIL_FORMAT = VertexFormat.builder(0)
@@ -170,7 +164,7 @@ public final class VfxGraphRenderer {
     private @Nullable GpuBuffer curveStripVertexBuffer;
     private @Nullable ByteBuffer curveStripData;
     private final @Nullable Function<Identifier, GpuTextureView> textureLoader;
-    private final Map<Identifier, GpuTextureView> loadedTextures = new java.util.HashMap<>();
+    private final Map<Identifier, GpuTextureView> loadedTextures = new HashMap<>();
 
     public VfxGraphRenderer() {
         this(null);
@@ -196,7 +190,7 @@ public final class VfxGraphRenderer {
         noiseView = device.createTextureView(noiseTexture);
         noiseSampler = device.createSampler(
                 AddressMode.REPEAT, AddressMode.REPEAT, FilterMode.LINEAR, FilterMode.LINEAR, 1, OptionalDouble.empty());
-        var noiseBytes = buildNoiseTile(NOISE_SIZE);
+        var noiseBytes = buildNoiseTile();
         device.createCommandEncoder().writeToTexture(noiseTexture, noiseBytes, 0, 0, 0, 0, NOISE_SIZE, NOISE_SIZE);
         farTexture = device.createTexture(
                 () -> "VfxGraph FarDepth", GpuTexture.USAGE_COPY_DST | GpuTexture.USAGE_TEXTURE_BINDING,
@@ -235,10 +229,6 @@ public final class VfxGraphRenderer {
                 GpuBuffer.USAGE_VERTEX | GpuBuffer.USAGE_COPY_DST,
                 (long) SIMPLE_FORMAT.getVertexSize() * 1024);
         surfaceCapacity = 1024;
-    }
-
-    private RenderPipeline pipelineFor(RenderSpec spec) {
-        return pipelineFor(spec, false);
     }
 
     /**
@@ -488,7 +478,7 @@ public final class VfxGraphRenderer {
 
     public void drawArcTubes(
             RenderPass pass,
-            ArcBuffer arcBuffer,
+            @Nullable ArcBuffer arcBuffer,
             GraphCamera camera, WorldTransform transform, boolean bloomPass,
             RenderSpec spec
     ) {
@@ -956,7 +946,7 @@ public final class VfxGraphRenderer {
 
     private static void clearTarget(GpuDevice device, GpuTextureView target, @Nullable GpuTextureView depth) {
         var encoder = device.createCommandEncoder();
-        try (var pass = encoder.createRenderPass(() -> "VfxGraph Clear", target, Optional.of(CLEAR_COLOR), depth, OptionalDouble.of(0.0))) {
+        try (var _ = encoder.createRenderPass(() -> "VfxGraph Clear", target, Optional.of(CLEAR_COLOR), depth, OptionalDouble.of(0.0))) {
         }
     }
 
@@ -1029,32 +1019,32 @@ public final class VfxGraphRenderer {
         if (old != null) old.close();
     }
 
-    private static ByteBuffer buildNoiseTile(int size) {
+    private static ByteBuffer buildNoiseTile() {
         var rng = new Random(0xC0FFEEL);
-        var grid = new float[size + 1][size + 1];
+        var grid = new float[NOISE_SIZE + 1][NOISE_SIZE + 1];
         for (var row : grid) {
-            for (var x = 0; x <= size; x++) {
+            for (var x = 0; x <= NOISE_SIZE; x++) {
                 row[x] = rng.nextFloat();
             }
         }
-        var data = new float[size * size];
+        var data = new float[NOISE_SIZE * NOISE_SIZE];
         var min = Float.MAX_VALUE;
         var max = -Float.MAX_VALUE;
-        for (var y = 0; y < size; y++) {
-            for (var x = 0; x < size; x++) {
+        for (var y = 0; y < NOISE_SIZE; y++) {
+            for (var x = 0; x < NOISE_SIZE; x++) {
                 var sum = 0f;
                 var amp = 0.5f;
                 for (var o = 0; o < 3; o++) {
                     var freq = (float) (1 << o);
-                    sum += amp * valueNoise(x * freq, y * freq, size, grid);
+                    sum += amp * valueNoise(x * freq, y * freq, grid);
                     amp *= 0.5f;
                 }
-                data[y * size + x] = sum;
+                data[y * NOISE_SIZE + x] = sum;
                 min = Math.min(min, sum);
                 max = Math.max(max, sum);
             }
         }
-        var out = BufferUtils.createByteBuffer(size * size * 4);
+        var out = BufferUtils.createByteBuffer(NOISE_SIZE * NOISE_SIZE * 4);
         var range = Math.max(max - min, 1e-6f);
         for (var value : data) {
             var b = (int) ((value - min) / range * 255f);
@@ -1065,13 +1055,13 @@ public final class VfxGraphRenderer {
         return out;
     }
 
-    private static float valueNoise(float x, float y, int size, float[][] grid) {
-        var xi = Math.floorMod((int) Math.floor(x), size);
-        var yi = Math.floorMod((int) Math.floor(y), size);
+    private static float valueNoise(float x, float y, float[][] grid) {
+        var xi = Math.floorMod((int) Math.floor(x), NOISE_SIZE);
+        var yi = Math.floorMod((int) Math.floor(y), NOISE_SIZE);
         var xf = x - (float) Math.floor(x);
         var yf = y - (float) Math.floor(y);
-        var x1 = (xi + 1) % size;
-        var y1 = (yi + 1) % size;
+        var x1 = (xi + 1) % NOISE_SIZE;
+        var y1 = (yi + 1) % NOISE_SIZE;
         var a = grid[yi][xi];
         var b = grid[yi][x1];
         var c = grid[y1][xi];

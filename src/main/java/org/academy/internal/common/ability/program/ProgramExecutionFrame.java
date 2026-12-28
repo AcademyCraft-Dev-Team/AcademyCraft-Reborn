@@ -5,9 +5,11 @@ import org.academy.api.common.ability.program.ProgramTargetResolver;
 import org.academy.api.server.ability.program.ProgramSpacePolicy;
 import org.jspecify.annotations.Nullable;
 
+import java.util.HashSet;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.OptionalLong;
+import java.util.Set;
 import java.util.UUID;
 import java.util.function.LongSupplier;
 
@@ -38,13 +40,13 @@ public final class ProgramExecutionFrame {
     private final @Nullable ProgramInvocationContext invocation;
     private final @Nullable LongSupplier gameTime;
     private boolean soundsMuted;
-    private final java.util.Set<java.util.UUID> pendingWorkOrders = new java.util.HashSet<>();
+    private final Set<UUID> pendingWorkOrders = new HashSet<>();
 
-    void markWorkPending(java.util.UUID order) {
+    void markWorkPending(UUID order) {
         pendingWorkOrders.add(order);
     }
 
-    boolean isWorkPending(java.util.UUID order) {
+    boolean isWorkPending(UUID order) {
         return pendingWorkOrders.contains(order);
     }
 

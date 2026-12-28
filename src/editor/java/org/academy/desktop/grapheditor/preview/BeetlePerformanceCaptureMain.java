@@ -1,6 +1,7 @@
 package org.academy.desktop.grapheditor.preview;
 
 import com.google.gson.GsonBuilder;
+import com.mojang.blaze3d.vertex.PoseStack;
 import net.minecraft.client.model.geom.ModelPart;
 import org.academy.internal.client.model.DarkmatterCreatureModel;
 import org.academy.internal.client.renderer.entity.state.DarkmatterCreatureRenderState;
@@ -44,7 +45,7 @@ public final class BeetlePerformanceCaptureMain {
         var order = new ArrayList<PoseCase>(324);
         for (var i = 0; i < styles.getFirst().size(); i++) for (var torso : new int[]{1, 2, 0}) order.add(styles.get(torso).get(i));
         for (var pass = 0; pass < 250; pass++) exercise(model, order);
-        var batches = new ArrayList<Object>();
+        var batches = new ArrayList<>();
         var collector = ManagementFactory.getGarbageCollectorMXBeans();
         var gcBefore = collector.stream().mapToLong(b -> Math.max(0, b.getCollectionCount())).sum();
         var means = new double[6];
@@ -67,7 +68,7 @@ public final class BeetlePerformanceCaptureMain {
         Arrays.sort(means); report.put("medianBatchMeanPoseNanos", (means[2] + means[3]) * .5);
         report.put("gcCollectionsDuringMeasurement", collector.stream().mapToLong(b -> Math.max(0, b.getCollectionCount())).sum() - gcBefore);
         report.put("bakedParts", root.getAllParts().size());
-        var cubeCount = new int[1]; root.visit(new com.mojang.blaze3d.vertex.PoseStack(), (pose, path, index, cube) -> cubeCount[0]++);
+        var cubeCount = new int[1]; root.visit(new PoseStack(), (pose, path, index, cube) -> cubeCount[0]++);
         report.put("bakedCubes", cubeCount[0]); report.put("poseChecksum", consumedPose);
         report.put("limitations", List.of("Measures CPU setupAnim with the detailed rig only, not GPU or actual FPS.",
                 "Batch means include fixed state iteration and a pose checksum; they are not per-call latency percentiles.",

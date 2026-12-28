@@ -1,15 +1,18 @@
 package org.academy.internal.client.validation;
 
+import com.google.gson.JsonParser;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.Screenshot;
+import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.client.tutorial.TutorialSteps;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
 import org.academy.AcademyCraft;
 import org.academy.internal.client.sublevel.SubLevelClientState;
+import org.academy.internal.common.sublevel.SubLevelCollisionRuntime;
 import org.academy.internal.common.sublevel.SubLevelId;
-import org.academy.internal.common.sublevel.validation.SubLevelBatchMultiplayerSmoke;
 import net.minecraft.world.phys.Vec3;
 import java.nio.file.*;
 import java.util.*;
@@ -23,7 +26,7 @@ public final class SubLevelBatchMultiplayerClientSmoke {
     private static final Map<SubLevelId,Vec3> origins=new HashMap<>();
     private static final Map<String,Object> evidence=new LinkedHashMap<>();
     private static SubLevelClientState.Diagnostics initial;
-    private static net.minecraft.client.multiplayer.ClientLevel connectedLevel;
+    private static ClientLevel connectedLevel;
     private SubLevelBatchMultiplayerClientSmoke() {}
     @SubscribeEvent public static void tick(ClientTickEvent.Post event) {
         if(!ENABLED || role().equals("server") || stopped) return;
@@ -35,9 +38,9 @@ public final class SubLevelBatchMultiplayerClientSmoke {
     }
     private static void advance() throws Exception {
         var mc=Minecraft.getInstance(); check(++ticks<6500,"client batch timeout");
-        if(root==null) { role=role(); root=verifyRoot(role,mc.gameDirectory.toPath()); mc.getTutorial().setStep(net.minecraft.client.tutorial.TutorialSteps.NONE); mc.options.pauseOnLostFocus=false; mc.options.framerateLimit().set(60); mc.options.enableVsync().set(false); mc.options.renderDistance().set(6); }
+        if(root==null) { role=role(); root=verifyRoot(role,mc.gameDirectory.toPath()); mc.getTutorial().setStep(TutorialSteps.NONE); mc.options.pauseOnLostFocus=false; mc.options.framerateLimit().set(60); mc.options.enableVsync().set(false); mc.options.renderDistance().set(6); }
         if(Files.isRegularFile(root.resolve("server-result.json"))) {
-            var result=com.google.gson.JsonParser.parseString(Files.readString(root.resolve("server-result.json"))).getAsJsonObject();
+            var result=JsonParser.parseString(Files.readString(root.resolve("server-result.json"))).getAsJsonObject();
             check(result.get("passed").getAsBoolean(),"server fixture failed"); success=true;
         }
         if(mc.level==null || mc.player==null || mc.getConnection()==null) {
@@ -48,7 +51,7 @@ public final class SubLevelBatchMultiplayerClientSmoke {
                 var lifecycle=SubLevelClientState.lifecycleDiagnostics();
                 check(lifecycle.retainedLevels()==0 && lifecycle.projectionIds()==0 && lifecycle.pendingCarryFrames()==0,"old client level retained after disconnect: "+lifecycle);
                 check(lifecycle.discardedProjections()>=8,"disconnect did not discard the live projection entities");
-                check(connectedLevel!=null && org.academy.internal.common.sublevel.SubLevelCollisionRuntime.index(connectedLevel).isEmpty(),"old collision runtime still registered");
+                check(connectedLevel!=null && SubLevelCollisionRuntime.index(connectedLevel).isEmpty(),"old collision runtime still registered");
                 evidence.put("client_ticks_observing_disconnect",disconnectTicks);
                 evidence.put("lifecycle_after_disconnect",lifecycle); evidence.put("old_collision_runtime_unregistered",true);
                 evidence.put("passed",true); evidence.put("actual_tcp_client",true); evidence.put("disconnect_observed",true);

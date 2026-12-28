@@ -13,6 +13,7 @@ import org.academy.internal.common.structure.transaction.CaptureTarget;
 import org.academy.internal.common.structure.upgrade.control.OrientationBackendAccess;
 
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 
 /** A single inventory block materialized directly in the selected physics backend. */
@@ -53,7 +54,7 @@ public record VectorDeliveryBody(ServerLevel level, CaptureTarget backend, Struc
         return observed != null && motion.teleport(level, observed, pose(center), Vec3.ZERO, Vec3.ZERO);
     }
 
-    public java.util.Optional<Vec3> center() {
+    public Optional<Vec3> center() {
         return current().map(body -> body.motion().pose().localToWorldPoint(new Vec3(0.5, 0.5, 0.5)));
     }
 
@@ -76,7 +77,7 @@ public record VectorDeliveryBody(ServerLevel level, CaptureTarget backend, Struc
                 && backend.releaseEmpty(reference);
     }
 
-    private java.util.Optional<OrientationBackendAccess.Body> current() {
+    private Optional<OrientationBackendAccess.Body> current() {
         return motion.observe(level, reference).filter(this::matches);
     }
 

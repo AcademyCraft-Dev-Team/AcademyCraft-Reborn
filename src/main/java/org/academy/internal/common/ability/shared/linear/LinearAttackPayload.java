@@ -6,7 +6,7 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import org.academy.api.common.ability.Skill;
 import org.academy.api.server.team.TeamRelations;
-import org.academy.internal.common.world.damagesource.PvpSetting;
+import org.academy.internal.common.world.damagesource.FriendlyFireSetting;
 import org.jspecify.annotations.Nullable;
 
 import java.util.Objects;
@@ -83,11 +83,11 @@ public final class LinearAttackPayload {
         return Float.isFinite(value) ? Math.max(0.0f, value) : 0.0f;
     }
 
-    boolean canTarget(Entity target, boolean reflected, @Nullable LivingEntity reflector) {
+    boolean canTarget(@Nullable Entity target, boolean reflected, @Nullable LivingEntity reflector) {
         if (target == null || !target.isAlive() || !targetFilter.test(target)) return false;
         var effectiveAttacker = reflected ? reflector : attacker;
         if (effectiveAttacker instanceof ServerPlayer player && target instanceof LivingEntity living
-                && org.academy.internal.common.world.damagesource.FriendlyFireSetting.shouldPrevent(player, living)) return false;
+                && FriendlyFireSetting.shouldPrevent(player, living)) return false;
         if (reflected) {
             return reflector != null
                     && target != reflector

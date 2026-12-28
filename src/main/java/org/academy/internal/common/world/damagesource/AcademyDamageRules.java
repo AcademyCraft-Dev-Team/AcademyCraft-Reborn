@@ -7,6 +7,8 @@ import net.neoforged.neoforge.event.entity.living.LivingDamageEvent;
 import net.neoforged.neoforge.event.entity.living.LivingIncomingDamageEvent;
 import org.academy.api.common.damage.DamageComposition;
 import org.academy.api.server.ability.AbilitySystemServer;
+import org.academy.api.server.ability.SkillTuning;
+import org.academy.api.server.damage.HealthDamageObservations;
 import org.academy.internal.common.ability.accelerator.reflection.compat.VectorExternalInterceptionService;
 import org.academy.internal.common.ability.accelerator.skills.lv2.KineticEnergyApplied;
 import org.academy.internal.common.ability.aeromanip.skills.lv3.AtmosphereShield;
@@ -75,9 +77,9 @@ public final class AcademyDamageRules {
                     * (1.0f - percentage / container.getOriginalDamage()));
         }
         event.setNewDamage(CategoryDamageRuntime.outgoingDamage(container.getSource(), event.getNewDamage()));
-        event.setNewDamage(org.academy.api.server.ability.SkillTuning.scaleSkillDamage(
+        event.setNewDamage(SkillTuning.scaleSkillDamage(
                 container.getSource(), event.getNewDamage(),
-                org.academy.api.common.damage.DamageComposition.maximumHealthPart(
+                DamageComposition.maximumHealthPart(
                         target, container.getSource())));
         if (container.getSource() instanceof NeedleDamage) {
             event.setNewDamage(NeedleDamage.finalDamage(event.getNewDamage()));
@@ -86,7 +88,7 @@ public final class AcademyDamageRules {
         if (target instanceof ServerPlayer player) {
             AbilitySystemServer.getSystem(player).getPropsManager().onDamagePre(event);
         }
-        org.academy.api.server.damage.HealthDamageObservations.freezeIntendedDamage(target, container.getSource(),
+        HealthDamageObservations.freezeIntendedDamage(target, container.getSource(),
                 event.getNewDamage(), DamageTypes.bypassesAbsorption(container.getSource()));
         return event.getNewDamage();
     }

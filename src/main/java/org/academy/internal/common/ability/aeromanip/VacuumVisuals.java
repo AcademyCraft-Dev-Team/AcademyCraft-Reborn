@@ -7,6 +7,7 @@ import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.phys.Vec3;
+import org.academy.internal.client.ability.aeromanip.VacuumVisualClient;
 import org.academy.internal.common.network.PacketTypes;
 import org.misaka.MisakaNetworkClient;
 import org.misaka.MisakaNetworkServer;
@@ -79,7 +80,7 @@ public final class VacuumVisuals {
     }
     public static final class Client {
         @SubscribePacket public static void receive(Update packet) {
-            org.academy.internal.client.ability.aeromanip.VacuumVisualClient.receive(packet);
+            VacuumVisualClient.receive(packet);
         }
     }
 }

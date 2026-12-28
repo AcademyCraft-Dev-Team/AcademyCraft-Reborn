@@ -59,7 +59,7 @@ public final class VectorDefenseProficiency {
         if (!(requiredActualCost > 0.0) || !Double.isFinite(requiredActualCost)) {
             return new Result(0.0f, incomingDamage, 0.0f);
         }
-        var spentActualCost = Math.min((double) availableCp, requiredActualCost);
+        var spentActualCost = Math.min(availableCp, requiredActualCost);
         var processingRatio = spentActualCost / requiredActualCost;
         var processedDamage = processingRatio >= 1.0
                 ? incomingDamage

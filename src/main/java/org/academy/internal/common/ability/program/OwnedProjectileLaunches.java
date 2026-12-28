@@ -20,6 +20,7 @@ import org.academy.api.server.ability.program.ProgramSkillCasting;
 import org.academy.api.server.time.TemporalApi;
 import org.academy.api.server.time.TemporalChannel;
 import org.academy.internal.common.ability.accelerator.reflection.compat.VectorAttackAttributionResolver;
+import org.jspecify.annotations.Nullable;
 
 import java.lang.ref.WeakReference;
 import java.util.Comparator;
@@ -93,7 +94,7 @@ public final class OwnedProjectileLaunches {
         return latest(owner, _ -> true);
     }
 
-    static Optional<Projectile> latest(LivingEntity owner, Predicate<Projectile> inScope) {
+    static Optional<Projectile> latest(@Nullable LivingEntity owner, Predicate<Projectile> inScope) {
         if (owner == null || !(owner.level() instanceof ServerLevel level)
                 || !level.getServer().isSameThread() || !owner.isAlive()) return Optional.empty();
         Predicate<Projectile> eligible = shot -> shot.getOwner() == owner && inScope.test(shot)
@@ -115,7 +116,7 @@ public final class OwnedProjectileLaunches {
     }
 
     @SubscribeEvent
-    public static void stop(ServerStoppedEvent event) {
+    public static void stop(ServerStoppedEvent ignored) {
         PENDING.clear();
         launchOrder = 0;
     }

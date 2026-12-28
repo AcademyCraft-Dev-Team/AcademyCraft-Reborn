@@ -11,7 +11,10 @@ import org.junit.jupiter.api.Test;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.HashMap;
 import java.util.Map;
+import java.util.Set;
+import java.util.TreeSet;
 import java.util.regex.Pattern;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -120,12 +123,12 @@ class AbilityDescriptionFormatterTest {
                 AcademyCraft.academy(AbilityCategoryNames.MENTALOUT),
                 AbilityDescriptionFormatter.SkillLookup.DEFAULT
         );
-        var leftoverToken = Pattern.compile("\\{(?!value\\})[a-z0-9_]+(?::[^}]+)?\\}");
-        var dynamicKeysByLang = new java.util.HashMap<String, java.util.Set<String>>();
+        var leftoverToken = Pattern.compile("\\{(?!value})[a-z0-9_]+(?::[^}]+)?}");
+        var dynamicKeysByLang = new HashMap<String, Set<String>>();
         for (var lang : new String[]{"zh_cn", "en_us"}) {
             var langPath = Path.of("src/main/resources/assets/academy/lang/" + lang + ".json");
             var root = JsonParser.parseString(Files.readString(langPath, StandardCharsets.UTF_8)).getAsJsonObject();
-            var dynamicKeys = new java.util.TreeSet<String>();
+            var dynamicKeys = new TreeSet<String>();
             for (var entry : root.entrySet()) {
                 String key = entry.getKey();
                 if (!key.startsWith("skill.academy.")

@@ -42,6 +42,11 @@ import net.minecraft.world.level.Level;
 import org.jspecify.annotations.NonNull;
 
 import java.util.List;
+import java.util.Map;
+import java.util.function.Consumer;
+import java.util.function.Function;
+import java.util.function.Supplier;
+import java.util.function.UnaryOperator;
 
 import static org.academy.internal.common.entitycontrol.GameTestAttributes.requireAttribute;
 import static org.academy.internal.server.ability.gametest.HostileTargetGameTests.check;
@@ -78,12 +83,12 @@ public final class VectorHealthCoremodGameTests {
         try {
             var bridge = Class.forName("org.academy.internal.coremod.transform.VectorVitalityInstrumentation", false,
                     VectorHealthCoremodGameTests.class.getClassLoader());
-            var session = (java.util.Map<?, ?>) bridge.getMethod("newSession").invoke(null);
-            check(helper, session.get("discover") instanceof java.util.function.Function<?, ?>
-                    && session.get("transform") instanceof java.util.function.UnaryOperator<?>, "Agent bytecode bridge is not visible");
+            var session = (Map<?, ?>) bridge.getMethod("newSession").invoke(null);
+            check(helper, session.get("discover") instanceof Function<?, ?>
+                    && session.get("transform") instanceof UnaryOperator<?>, "Agent bytecode bridge is not visible");
             if (Boolean.getBoolean("academy.requireVitalityAgent")) {
                 var agent = Class.forName("org.academy.inverse.agent.InverseReasoningAgent", false, ClassLoader.getSystemClassLoader());
-                var state = (java.util.Map<?, ?>) agent.getMethod("inspectVitalityFields").invoke(null);
+                var state = (Map<?, ?>) agent.getMethod("inspectVitalityFields").invoke(null);
                 check(helper, ((Number) state.get("targets")).intValue() > 0
                         && ((Number) state.get("failures")).longValue() == 0, "Agent field hooks were not prepared");
             }
@@ -178,7 +183,7 @@ public final class VectorHealthCoremodGameTests {
         check(helper, auxiliary.narrow == 0 && auxiliary.small == 10 && auxiliary.unsigned == 0,
                 "narrow numeric death states bypassed protection");
         var deathEvents = new int[1];
-        java.util.function.Consumer<LivingDeathEvent> listener = event -> {
+        Consumer<LivingDeathEvent> listener = event -> {
             if (event.getEntity() == player) { deathEvents[0]++; event.setCanceled(true); }
         };
         NeoForge.EVENT_BUS.addListener(listener);
@@ -235,7 +240,7 @@ public final class VectorHealthCoremodGameTests {
             near(helper, cp, system.getPlayerAvailableCP(victim.getUUID()), "probe or query charged CP");
             near(helper, 20, victim.getHealth(), "probe or query changed health");
             var calls = new int[1];
-            java.util.function.Supplier<Pair<Boolean, Float>> settle = () -> Pair.of(true, (float) ++calls[0]);
+            Supplier<Pair<Boolean, Float>> settle = () -> Pair.of(true, (float) ++calls[0]);
             VectorAttackScope.attack(victim, source, () -> {
                 var first = VectorAttackScope.resolve(victim, source, 20, settle);
                 check(helper, !VectorAttackScope.blockExternalIncrease(victim, 0, 1, 1), "partial admission was lost");

@@ -192,7 +192,7 @@ public final class SubLevelCollisionRegressionSmoke {
     }
 
     @SubscribeEvent
-    public static void client(ClientTickEvent.Post event) {
+    public static void client(ClientTickEvent.Post ignored) {
         if (!ENABLED) return;
         var minecraft = Minecraft.getInstance();
         if (failed) { minecraft.stop(); return; }

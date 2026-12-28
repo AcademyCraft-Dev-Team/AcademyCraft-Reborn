@@ -10,7 +10,7 @@ import org.spongepowered.asm.mixin.Mixin;
 public abstract class MixinBlaze implements DirectMobMovementAccess {
     @Override
     public void academy$moveDirectly(Vec3 destination, double speedModifier) {
-        var blaze = (Blaze) (Object) this;
+        var blaze = Blaze.class.cast(this);
         blaze.getNavigation().stop();
         blaze.getMoveControl().setWantedPosition(
                 destination.x,
@@ -34,7 +34,7 @@ public abstract class MixinBlaze implements DirectMobMovementAccess {
 
     @Override
     public void academy$stopDirectMovement() {
-        var blaze = (Blaze) (Object) this;
+        var blaze = Blaze.class.cast(this);
         blaze.getMoveControl().setWantedPosition(blaze.getX(), blaze.getY(), blaze.getZ(), 0.0);
         blaze.setDeltaMovement(blaze.getDeltaMovement().scale(0.25));
     }

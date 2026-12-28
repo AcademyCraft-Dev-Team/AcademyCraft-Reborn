@@ -1,5 +1,6 @@
 package org.academy.internal.common.ability.accelerator.flight;
 
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
@@ -25,7 +26,7 @@ public final class WingFlightRuntime {
 
     private static final class Session {
         final Skill skill;
-        final net.minecraft.server.level.ServerLevel level;
+        final ServerLevel level;
         final WingControlIntent.Mailbox controls = new WingControlIntent.Mailbox();
         long sequence;
         int lastPlayerTick = Integer.MIN_VALUE;
@@ -82,7 +83,7 @@ public final class WingFlightRuntime {
     }
 
     @SubscribeEvent
-    public static void onServerStopped(ServerStoppedEvent event) {
+    public static void onServerStopped(ServerStoppedEvent ignored) {
         SESSIONS.clear();
     }
 }

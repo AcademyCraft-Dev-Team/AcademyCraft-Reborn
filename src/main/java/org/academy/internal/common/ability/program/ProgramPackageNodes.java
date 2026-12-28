@@ -12,8 +12,10 @@ import org.academy.internal.common.ability.program.registry.ProgramNodeExecutor;
 import org.jspecify.annotations.Nullable;
 
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.function.Function;
 
 import static org.academy.api.common.ability.program.ProgramValueTypes.FLOW;
 import static org.academy.api.common.ability.program.ProgramValueTypes.TEXT;
@@ -71,7 +73,7 @@ public final class ProgramPackageNodes {
                 signature -> new ProgramNodeSchema(inputs(signature.outputs(), true, false), List.of())));
         types.put(CALL, new Type<>(CALL_CODEC, ProgramNodeRole.ACTION, ProgramNodePurity.ACTION,
                 config -> new ProgramNodeSchema(inputs(config.signature().inputs(), true, true),
-                        outputs(config.signature().outputs(), true))));
+                        outputs(config.signature().outputs()))));
         types.put(QUERY, new Type<>(CALL_CODEC, ProgramNodeRole.QUERY, ProgramNodePurity.WORLD_QUERY,
                 config -> new ProgramNodeSchema(inputs(config.signature().inputs(), false, true),
                         dataOutputs(config.signature().outputs()))));
@@ -90,7 +92,7 @@ public final class ProgramPackageNodes {
         });
         executors.put(RETURN, (context, config, inputs) -> {
             var signature = (Signature) config;
-            var result = new java.util.LinkedHashMap<String, ProgramValue<?>>();
+            var result = new LinkedHashMap<String, ProgramValue<?>>();
             for (var port : signature.outputs()) {
                 if (port.type().equals(FLOW)) continue;
                 inputs.first(port.name()).ifPresent(value -> result.put(port.name(), value));
@@ -135,9 +137,9 @@ public final class ProgramPackageNodes {
         return result;
     }
 
-    private static List<ProgramPortDefinition> outputs(List<ProgramPackage.Port> ports, boolean flow) {
+    private static List<ProgramPortDefinition> outputs(List<ProgramPackage.Port> ports) {
         var result = new ArrayList<>(dataOutputs(ports));
-        if (flow) result.addAll(0, flowOutputs(ports));
+        result.addAll(0, flowOutputs(ports));
         return result;
     }
 
@@ -188,7 +190,7 @@ public final class ProgramPackageNodes {
     }
 
     private record Type<C>(Codec<C> configurationCodec, ProgramNodeRole role, ProgramNodePurity purity,
-                           java.util.function.Function<C, ProgramNodeSchema> schemas) implements ProgramNodeType<C> {
+                           Function<C, ProgramNodeSchema> schemas) implements ProgramNodeType<C> {
         @Override public int schemaVersion() { return 1; }
         @Override public ProgramNodeSchema schema(C configuration) { return schemas.apply(configuration); }
         @Override public ProgramNodeScope scope() { return ProgramNodeScope.COMMON; }

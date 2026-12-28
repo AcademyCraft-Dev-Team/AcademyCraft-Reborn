@@ -6,7 +6,6 @@ import net.minecraft.world.level.entity.EntityAccess;
 import net.minecraft.world.level.entity.EntitySection;
 import net.minecraft.world.level.entity.EntitySectionStorage;
 import org.academy.internal.common.world.entity.misaka.protection.MisakaGuardedCollections;
-import org.academy.internal.common.world.entity.misaka.protection.MisakaLifecycleGuard;
 import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Mutable;
@@ -21,7 +20,7 @@ public abstract class MixinMisakaEntitySectionStorage<T extends EntityAccess> {
     @Shadow @Final @Mutable private LongSortedSet sectionIds;
 
     @Inject(method = "<init>", at = @At("RETURN"))
-    private void academy$guardMisakaWholeSections(CallbackInfo ci) {
+    private void academy$guardMisakaWholeSections(CallbackInfo ignoredCi) {
         sections = MisakaGuardedCollections.longs(sections, MisakaGuardedCollections::mayRemoveSection);
         sectionIds = MisakaGuardedCollections.sortedLongs(sectionIds, MisakaGuardedCollections.sectionKeys(sections));
     }

@@ -1,7 +1,6 @@
 package org.academy.internal.common.sublevel;
 
 import net.minecraft.core.BlockPos;
-import net.minecraft.server.level.ServerChunkCache;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.chunk.LevelChunk;
@@ -11,7 +10,6 @@ import org.academy.mixin.common.ChunkMapAccessor;
 
 import java.util.Collection;
 import java.util.LinkedHashSet;
-import java.util.List;
 import java.util.Objects;
 
 /**
@@ -38,12 +36,12 @@ public final class TargetedChunkDurability {
             throw new IllegalStateException("Targeted chunk durability requires the server thread");
         }
         if (chunks.isEmpty()) return true;
-        if (!(level.getChunkSource() instanceof ServerChunkCache cache)) return false;
+        var cache = level.getChunkSource();
         try {
             for (var pos : chunks) {
                 LevelChunk chunk = cache.getChunkNow(pos.x(), pos.z());
                 if (chunk == null) return false;
-                ((ChunkMapAccessor) (Object) cache.chunkMap).academy$save(chunk);
+                ((ChunkMapAccessor) cache.chunkMap).academy$save(chunk);
             }
             // ChunkMap.save queues region writes; join the same synchronize barrier used by
             // ServerChunkCache.save(true) before the journal retires the transaction.

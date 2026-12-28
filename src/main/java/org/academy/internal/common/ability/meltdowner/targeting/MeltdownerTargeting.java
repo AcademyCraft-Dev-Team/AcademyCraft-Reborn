@@ -1,7 +1,5 @@
 package org.academy.internal.common.ability.meltdowner.targeting;
 
-import org.academy.internal.common.ability.meltdowner.Meltdowner;
-
 
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
@@ -17,7 +15,7 @@ public final class MeltdownerTargeting {
     private MeltdownerTargeting() {
     }
 
-    public static boolean canAffectNegatively(ServerPlayer attacker, @Nullable Entity target) {
+    public static boolean canAffectNegatively(@Nullable ServerPlayer attacker, @Nullable Entity target) {
         if (attacker == null || target == null || target == attacker) return false;
         if (PvpSetting.shouldPrevent(attacker, target)) return false;
         if (target instanceof LivingEntity living && FriendlyFireSetting.shouldPrevent(attacker, living)) return false;

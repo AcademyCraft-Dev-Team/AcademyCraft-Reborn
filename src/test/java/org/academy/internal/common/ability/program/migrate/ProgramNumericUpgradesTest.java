@@ -1,5 +1,6 @@
 package org.academy.internal.common.ability.program.migrate;
 
+import com.google.gson.JsonElement;
 import com.google.gson.JsonNull;
 import com.google.gson.JsonObject;
 import com.mojang.serialization.Codec;
@@ -236,7 +237,7 @@ class ProgramNumericUpgradesTest {
     private record Rejection(AbilityProgram program, ProgramNumericUpgrades.Reason reason) {}
 
     private static AbilityProgram allOperations() {
-        var nodes = new ArrayList<ProgramGraph.Node>(List.of(entry(), stop()));
+        var nodes = new ArrayList<>(List.of(entry(), stop()));
         var edges = new ArrayList<>(List.of(edge(1, "flow", 2, "flow")));
         int id = 10;
         for (var kind : List.of("integer", "big_integer", "float")) {
@@ -252,7 +253,7 @@ class ProgramNumericUpgradesTest {
         return program(new ProgramGraph(nodes, edges));
     }
 
-    private static AbilityProgram singleOperation(Identifier id, com.google.gson.JsonElement raw, int version) {
+    private static AbilityProgram singleOperation(Identifier id, JsonElement raw, int version) {
         var nodes = List.of(entry(), stop(), scalar(3, "integer", "7"), scalar(4, "integer", "3"),
                 new ProgramGraph.Node(5, id, version, raw));
         return program(new ProgramGraph(nodes, List.of(edge(1, "flow", 2, "flow"),
@@ -302,11 +303,11 @@ class ProgramNumericUpgradesTest {
         return Objects.requireNonNull(CommonProgramNodeCatalog.INSTANCE.find(id));
     }
 
-    private static <C> ProgramNodeSchema resolved(ProgramNodeType<C> type, com.google.gson.JsonElement json) {
+    private static <C> ProgramNodeSchema resolved(ProgramNodeType<C> type, JsonElement json) {
         return type.resolvedSchema(type.configurationCodec().parse(JsonOps.INSTANCE, json).getOrThrow());
     }
 
-    private static <C> List<ProgramConfigurationPort> configurationPorts(ProgramNodeType<C> type, com.google.gson.JsonElement json) {
+    private static <C> List<ProgramConfigurationPort> configurationPorts(ProgramNodeType<C> type, JsonElement json) {
         return type.configurationPorts(type.configurationCodec().parse(JsonOps.INSTANCE, json).getOrThrow());
     }
 

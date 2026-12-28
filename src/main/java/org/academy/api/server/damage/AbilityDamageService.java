@@ -11,6 +11,7 @@ import org.academy.api.common.ability.Skill;
 import org.academy.api.common.damage.AbilityDamageProfile;
 import org.academy.api.common.damage.DamageComposition;
 import org.academy.api.common.damage.SkillDamageSource;
+import org.academy.api.server.team.TeamRelations;
 import org.academy.internal.common.world.damagesource.AbilityDamageProfiles;
 import org.academy.internal.common.world.damagesource.CTAEntityActuallyHurt;
 import org.academy.internal.common.world.damagesource.SkillDamageTypeResolver;
@@ -76,9 +77,9 @@ public final class AbilityDamageService {
 
     public static Result apply(LivingEntity controller, LivingEntity target, Skill skill, Request request) {
         if (controller instanceof ServerPlayer player) return apply(player, target, skill, request);
-        if (!(controller.level() instanceof net.minecraft.server.level.ServerLevel level)
+        if (!(controller.level() instanceof ServerLevel level)
                 || target.level() != level || controller == target
-                || org.academy.api.server.team.TeamRelations.areAllied(controller, target)) return new Result(false, 0, 0);
+                || TeamRelations.areAllied(controller, target)) return new Result(false, 0, 0);
         if (!level.getServer().isSameThread()) throw new IllegalStateException("Ability damage requires the server thread");
         var type = request.damageType() != null ? request.damageType()
                 : request.damageProfile() != null ? AbilityDamageProfiles.require(request.damageProfile()).damageType()

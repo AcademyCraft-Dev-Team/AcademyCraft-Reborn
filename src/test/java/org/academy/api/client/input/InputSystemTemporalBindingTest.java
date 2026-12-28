@@ -29,7 +29,7 @@ class InputSystemTemporalBindingTest {
         var ordinaryCalls = new AtomicInteger();
         registerEscape(escapeCalls);
         InputSystem.addKeyBinding(ORDINARY, combo(InputConstants.KEY_R), ignored -> ordinaryCalls.incrementAndGet());
-        try (var ignored = raw(InputConstants.KEY_R, InputConstants.PRESS, true)) {
+        try (var ignored = rawPress(InputConstants.KEY_R, true)) {
             assertEquals(1, escapeCalls.get());
             assertEquals(0, ordinaryCalls.get(), "A canceled raw event must not dispatch ordinary skills");
             InputSystem.dispatch(KEYBOARD, InputConstants.KEY_R, InputConstants.PRESS, InputConstants.MOD_ALT);
@@ -44,10 +44,10 @@ class InputSystemTemporalBindingTest {
         var calls = new AtomicInteger();
         registerEscape(calls);
         InputSystem.updateKeyBinding(ESCAPE, combo(InputConstants.KEY_J));
-        try (var ignored = raw(InputConstants.KEY_R, InputConstants.PRESS, true)) {
+        try (var ignored = rawPress(InputConstants.KEY_R, true)) {
             assertEquals(0, calls.get());
         }
-        try (var ignored = raw(InputConstants.KEY_J, InputConstants.PRESS, true)) {
+        try (var ignored = rawPress(InputConstants.KEY_J, true)) {
             assertEquals(1, calls.get());
         }
         InputSystem.updateKeyBinding(ESCAPE, InputSystem.combo(InputSystem.InputType.MOUSE,
@@ -63,31 +63,31 @@ class InputSystemTemporalBindingTest {
     @Test void userDisableScreenHudRebindingAndEligibilityRemainAuthoritative() {
         var calls = new AtomicInteger();
         registerEscape(calls);
-        try (var ignored = raw(InputConstants.KEY_R, InputConstants.PRESS, false)) {
+        try (var ignored = rawPress(InputConstants.KEY_R, false)) {
             assertEquals(0, calls.get());
         }
         UiInputContext.run(() -> {
-            try (var ignored = raw(InputConstants.KEY_R, InputConstants.PRESS, true)) {
+            try (var ignored = rawPress(InputConstants.KEY_R, true)) {
                 assertEquals(0, calls.get());
             }
         });
         InputSystem.beginRebind(ESCAPE, () -> {});
-        try (var ignored = raw(InputConstants.KEY_R, InputConstants.PRESS, true)) {
+        try (var ignored = rawPress(InputConstants.KEY_R, true)) {
             assertEquals(0, calls.get());
         }
         InputSystem.cancelRebind();
         InputSystem.addExclusiveKeyBinding(HUD, combo(InputConstants.KEY_R), ignored -> {}, () -> true);
-        try (var ignored = raw(InputConstants.KEY_R, InputConstants.PRESS, true)) {
+        try (var ignored = rawPress(InputConstants.KEY_R, true)) {
             assertEquals(0, calls.get());
         }
         InputSystem.removeKeyBinding(HUD);
         InputSystem.markTimeIndependentKeyBinding(ESCAPE, () -> false);
-        try (var ignored = raw(InputConstants.KEY_R, InputConstants.PRESS, true)) {
+        try (var ignored = rawPress(InputConstants.KEY_R, true)) {
             assertEquals(0, calls.get());
         }
         InputSystem.markTimeIndependentKeyBinding(ESCAPE, () -> true);
         UiInputContext.run(() -> InputSystem.setKeyBindingEnabled(ESCAPE, false));
-        try (var ignored = raw(InputConstants.KEY_R, InputConstants.PRESS, true)) {
+        try (var ignored = rawPress(InputConstants.KEY_R, true)) {
             assertEquals(0, calls.get());
         }
     }
@@ -97,8 +97,8 @@ class InputSystemTemporalBindingTest {
         InputSystem.addKeyBinding(ESCAPE, InputSystem.combo(KEYBOARD, InputConstants.KEY_R,
                 InputSystem.ANY_ACTION, InputConstants.MOD_ALT, true), event -> phases.add(event.action()));
         InputSystem.markTimeIndependentKeyBinding(ESCAPE, () -> true);
-        try (var outer = raw(InputConstants.KEY_R, InputConstants.PRESS, true)) {
-            try (var inner = InputSystem.beginTimeIndependentInput(KEYBOARD, InputConstants.KEY_R,
+        try (var _ = rawPress(InputConstants.KEY_R, true)) {
+            try (var _ = InputSystem.beginTimeIndependentInput(KEYBOARD, InputConstants.KEY_R,
                     InputConstants.RELEASE, 0, true)) {
                 assertEquals(InputConstants.MOD_ALT, InputSystem.modifiersForDispatch(
                         KEYBOARD, InputConstants.KEY_R, InputConstants.RELEASE, 0));
@@ -114,7 +114,11 @@ class InputSystemTemporalBindingTest {
             throw new IllegalStateException("fixture");
         });
         InputSystem.markTimeIndependentKeyBinding(ESCAPE, () -> true);
-        assertThrows(IllegalStateException.class, () -> raw(InputConstants.KEY_R, InputConstants.PRESS, true));
+        assertThrows(IllegalStateException.class, () -> {
+            try (var _ = rawPress(InputConstants.KEY_R, true)) {
+                fail("Expected the early handler to throw");
+            }
+        });
         var calls = new AtomicInteger();
         InputSystem.addKeyBinding(ESCAPE, combo(InputConstants.KEY_R), ignored -> calls.incrementAndGet());
         InputSystem.dispatch(KEYBOARD, InputConstants.KEY_R, InputConstants.PRESS, InputConstants.MOD_ALT);
@@ -130,7 +134,7 @@ class InputSystemTemporalBindingTest {
         return InputSystem.combo(KEYBOARD, key, InputConstants.PRESS, InputConstants.MOD_ALT, true);
     }
 
-    private static InputSystem.TemporalDispatchScope raw(int key, int action, boolean gameplay) {
-        return InputSystem.beginTimeIndependentInput(KEYBOARD, key, action, InputConstants.MOD_ALT, gameplay);
+    private static InputSystem.TemporalDispatchScope rawPress(int key, boolean gameplay) {
+        return InputSystem.beginTimeIndependentInput(KEYBOARD, key, InputConstants.PRESS, InputConstants.MOD_ALT, gameplay);
     }
 }

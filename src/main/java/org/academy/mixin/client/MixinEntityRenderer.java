@@ -32,8 +32,8 @@ public abstract class MixinEntityRenderer<T extends Entity, S extends EntityRend
     private void academy$highlightHighSpeedJetSupport(
             T entity,
             S state,
-            float partialTick,
-            CallbackInfo ci
+            float ignoredPartialTick,
+            CallbackInfo ignoredCi
     ) {
         if (WideAreaInterferenceClientState.shouldOutline(entity)) {
             state.outlineColor = WideAreaInterferenceClientState.outlineColor(entity);

@@ -4,6 +4,7 @@ import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.MobCategory;
 import net.neoforged.neoforge.registries.DeferredHolder;
 import net.neoforged.neoforge.registries.DeferredRegister;
+import org.academy.internal.common.erosion.ErosionFragment;
 import org.academy.internal.common.world.entity.ability.DarkmatterBeetle;
 import org.academy.internal.common.world.entity.misaka.MisakaSisterEntity;
 import org.academy.internal.common.world.entity.misaka.OrbitalStrikeProxyEntity;
@@ -23,8 +24,8 @@ import static org.academy.AcademyCraft.MOD_ID;
 
 public class EntityTypes {
     public static final DeferredRegister.Entities ENTITY_TYPES = DeferredRegister.createEntities(MOD_ID);
-    public static final DeferredHolder<EntityType<?>, EntityType<org.academy.internal.common.erosion.ErosionFragment>> EROSION_FRAGMENT =
-            ENTITY_TYPES.registerEntityType("erosion_fragment", org.academy.internal.common.erosion.ErosionFragment::new,
+    public static final DeferredHolder<EntityType<?>, EntityType<ErosionFragment>> EROSION_FRAGMENT =
+            ENTITY_TYPES.registerEntityType("erosion_fragment", ErosionFragment::new,
                     MobCategory.MISC, builder -> builder.sized(.5f, .5f).clientTrackingRange(10).updateInterval(1).noSave().noSummon());
 
     public static final DeferredHolder<EntityType<?>, EntityType<ThrownCoin>> THROWN_COIN =

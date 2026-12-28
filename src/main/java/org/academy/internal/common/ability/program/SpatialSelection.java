@@ -7,6 +7,7 @@ import net.minecraft.world.phys.AABB;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.chunk.LevelChunkSection;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.ExperienceOrb;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.animal.Animal;
@@ -48,7 +49,7 @@ final class SpatialSelection implements Predicate<Entity> {
             var id = Identifier.parse(name);
             if (name.equals("minecraft:player")) narrow(Player.class);
             if (name.equals("minecraft:item")) narrow(ItemEntity.class);
-            if (name.equals("minecraft:experience_orb")) narrow(net.minecraft.world.entity.ExperienceOrb.class);
+            if (name.equals("minecraft:experience_orb")) narrow(ExperienceOrb.class);
             entity(e -> id.equals(BuiltInRegistries.ENTITY_TYPE.getKey(e.getType())));
         } else {
             var kind = EntityKind.byName(name);

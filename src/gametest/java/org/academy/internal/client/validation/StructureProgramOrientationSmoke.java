@@ -3,6 +3,7 @@ package org.academy.internal.client.validation;
 import com.google.gson.GsonBuilder;
 import com.google.gson.JsonObject;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.screens.PauseScreen;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.resources.Identifier;
@@ -20,6 +21,7 @@ import net.neoforged.neoforge.client.event.ClientTickEvent;
 import net.neoforged.neoforge.event.tick.ServerTickEvent;
 import org.academy.AcademyCraft;
 import org.academy.api.common.ability.program.*;
+import org.academy.api.common.data.AbilityData;
 import org.academy.api.common.structure.*;
 import org.academy.api.common.structure.upgrade.StructureCaptureExtractions;
 import org.academy.api.server.ability.AbilitySystemServer;
@@ -39,6 +41,7 @@ import org.academy.internal.common.sublevel.SubLevelStructureRefs;
 import org.academy.internal.common.world.entity.EntityTypes;
 import org.academy.internal.common.world.entity.skill.HighSpeedJetNozzle;
 import org.academy.mixin.common.MixinServerGamePacketListenerNativeStructureAccess;
+import org.lwjgl.glfw.GLFW;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -64,7 +67,7 @@ public final class StructureProgramOrientationSmoke {
     private static Path output;
     private static ServerPlayer player;
     private static Vec3 oldPosition, oldVelocity, hoverCenter;
-    private static float oldYaw, oldPitch, aimYaw, aimPitch;
+    private static float oldYaw, oldPitch;
     private static boolean oldNoGravity;
     private static GameType oldMode;
     private static int categoryIndex, age, lastTick = -1;
@@ -107,7 +110,7 @@ public final class StructureProgramOrientationSmoke {
                 oldPosition = player.position(); oldVelocity = player.getDeltaMovement();
                 oldYaw = player.getYRot(); oldPitch = player.getXRot();
                 oldNoGravity = player.isNoGravity(); oldMode = player.gameMode.getGameModeForPlayer();
-                prepare(server);
+                prepare();
                 return;
             }
             player.setNoGravity(true);
@@ -115,7 +118,7 @@ public final class StructureProgramOrientationSmoke {
             player.resetFallDistance();
             if (awaitingArena) { awaitArena(server); return; }
             check(++age < 800, "VM graph timed out category=" + category + " nodes=" + COMPLETED);
-            if (termination != null) { finishCategory(server); return; }
+            if (termination != null) { finishCategory(); return; }
             if (control != null) holdTranslation();
             if (age % 40 == 0) AcademyCraft.LOGGER.info(
                     "STRUCTURE_PROGRAM_ORIENTATION_PROGRESS category={} backend={} age={} completed={} spin_after_200={} late_speed={}",
@@ -123,7 +126,7 @@ public final class StructureProgramOrientationSmoke {
         } catch (Throwable error) { fail(error); }
     }
 
-    private static void prepare(MinecraftServer server) {
+    private static void prepare() {
         if (PREPARATION_VM) {
             check(StructureCaptureExtractions.enabled(), "preparation VM regression requires shared extraction gameplay");
             check(!StructurePayloadFixtureSupport.ENABLED, "preparation VM regression requires an ordinary iron source");
@@ -144,7 +147,7 @@ public final class StructureProgramOrientationSmoke {
         system.setPlayerLevel(player.getUUID(), 5);
         system.setPlayerBaseMaxCP(player.getUUID(), 100_000);
         system.setPlayerAvailableCP(player.getUUID(), 100_000);
-        system.setPlayerStatus(player.getUUID(), org.academy.api.common.data.AbilityData.Status.NORMAL);
+        system.setPlayerStatus(player.getUUID(), AbilityData.Status.NORMAL);
         system.addPlayerSkill(player, skill.getKeyString());
         if (!skill.isEnabled(player)) system.toggleSkill(player.getUUID(), skill.getKeyString());
         if (categoryIndex == 2) {
@@ -161,8 +164,8 @@ public final class StructureProgramOrientationSmoke {
         player.setNoGravity(true);
         var position = new Vec3(seed.getX() - 6, seed.getY(), seed.getZ() + 0.5);
         var aim = Vec3.atCenterOf(seed).subtract(position.add(0, player.getEyeHeight(), 0));
-        aimYaw = (float) Math.toDegrees(Math.atan2(-aim.x, aim.z));
-        aimPitch = (float) -Math.toDegrees(Math.atan2(aim.y, Math.hypot(aim.x, aim.z)));
+        float aimYaw = (float) Math.toDegrees(Math.atan2(-aim.x, aim.z));
+        float aimPitch = (float) -Math.toDegrees(Math.atan2(aim.y, Math.hypot(aim.x, aim.z)));
         // The teleport packet must carry the real aim. A later client acknowledgement of
         // yaw=0 can otherwise overwrite a server-only setYRot before the extract node runs.
         player.connection.teleport(position.x, position.y, position.z, aimYaw, aimPitch);
@@ -355,7 +358,7 @@ public final class StructureProgramOrientationSmoke {
                     check(now - STARTED.get(context.nodeId()) >= 20, "single movement continued before its force window ended");
                     check(control.equals(step.outputs().get("control").value()), "single movement lost the next action's control");
                 } else if (id.equals(action("rotate"))) {
-                    rotationError = angleError(motion().pose(), ROTATION);
+                    rotationError = rotationError(motion().pose());
                     check(now > STARTED.get(context.nodeId()), "rotate reported immediate success without physics steps");
                     check(rotationError <= ANGLE_TOLERANCE && motion().angularVelocity().length() <= 0.03,
                             "rotate completed outside angular tolerance: " + rotationError);
@@ -393,9 +396,9 @@ public final class StructureProgramOrientationSmoke {
             default -> HighSpeedJetStructureService.pendingProgramCapture(player);
         };
         var observed = switch (categoryIndex) {
-            case 0 -> VectorStructureService.diagnostic(player).map(state -> state.reference());
-            case 1 -> MagneticStructureService.programSession(player).map(state -> state.reference());
-            default -> HighSpeedJetStructureService.diagnostic(player).map(state -> state.reference());
+            case 0 -> VectorStructureService.diagnostic(player).map(VectorStructureService.Diagnostic::reference);
+            case 1 -> MagneticStructureService.programSession(player).map(MagneticStructureService.Session::reference);
+            default -> HighSpeedJetStructureService.diagnostic(player).map(HighSpeedJetStructureService.Diagnostic::reference);
         };
         if (cpDebit > .001) extractionCpDebitCount++;
         if (first) {
@@ -431,9 +434,9 @@ public final class StructureProgramOrientationSmoke {
     private static void observePublishedCapture(long now) {
         if (capturePublishedAt >= 0) return;
         var observed = switch (categoryIndex) {
-            case 0 -> VectorStructureService.diagnostic(player).map(state -> state.reference());
-            case 1 -> MagneticStructureService.programSession(player).map(state -> state.reference());
-            default -> HighSpeedJetStructureService.diagnostic(player).map(state -> state.reference());
+            case 0 -> VectorStructureService.diagnostic(player).map(VectorStructureService.Diagnostic::reference);
+            case 1 -> MagneticStructureService.programSession(player).map(MagneticStructureService.Session::reference);
+            default -> HighSpeedJetStructureService.diagnostic(player).map(HighSpeedJetStructureService.Diagnostic::reference);
         };
         observed.ifPresent(candidate -> {
             var handle = StructureSpaces.resolve(player.level().getServer(), candidate).orElse(null);
@@ -443,7 +446,7 @@ public final class StructureProgramOrientationSmoke {
         });
     }
 
-    private static void finishCategory(MinecraftServer server) {
+    private static void finishCategory() {
         check(settlementFailure == null, "VM settlement failed: " + settlementFailure);
         check(termination.kind() == ProgramSessionScheduler.TerminationKind.COMPLETED,
                 "VM terminated: " + termination + " completed=" + COMPLETED);
@@ -477,7 +480,7 @@ public final class StructureProgramOrientationSmoke {
         RESULTS.add(row);
         AcademyCraft.LOGGER.info("STRUCTURE_PROGRAM_ORIENTATION_CASE_PASSED result={}", row);
         cleanupBody();
-        if (++categoryIndex < 3) { prepare(server); return; }
+        if (++categoryIndex < 3) { prepare(); return; }
         restorePlayer();
         write(true, ""); finished = true;
         AcademyCraft.LOGGER.info("STRUCTURE_PROGRAM_ORIENTATION_SMOKE_PASSED categories=3 real_vm=true spin_ticks={}", SPIN_TICKS);
@@ -614,8 +617,8 @@ public final class StructureProgramOrientationSmoke {
         return new ProgramGraph.Edge(new ProgramGraph.Endpoint(from, output), new ProgramGraph.Endpoint(to, input));
     }
     private static StructureDynamics.State motion() { return StructureDynamics.motion(player.level(), reference).orElseThrow(); }
-    private static double angleError(StructurePose actual, StructurePose target) {
-        return 2 * Math.acos(Math.min(1, Math.abs(actual.rotation().dot(target.rotation()))));
+    private static double rotationError(StructurePose actual) {
+        return 2 * Math.acos(Math.min(1, Math.abs(actual.rotation().dot(ROTATION.rotation()))));
     }
 
     private static void cleanupBody() {
@@ -661,7 +664,7 @@ public final class StructureProgramOrientationSmoke {
         write(false, error.toString());
     }
     @SubscribeEvent
-    public static void clientTick(ClientTickEvent.Post event) {
+    public static void clientTick(ClientTickEvent.Post ignored) {
         if (!ENABLED || closing) return;
         var client = Minecraft.getInstance();
         if (finished || failed) {
@@ -679,7 +682,7 @@ public final class StructureProgramOrientationSmoke {
             fail(new IllegalStateException("program orientation probe requires isolated native-sublevel-direct-smoke* directory")); return;
         }
         output = directory.resolve("structure-program-orientation-result.json");
-        if (StructurePayloadFixtureSupport.ENABLED && client.gui.screen() instanceof net.minecraft.client.gui.screens.PauseScreen) {
+        if (StructurePayloadFixtureSupport.ENABLED && client.gui.screen() instanceof PauseScreen) {
             client.gui.setScreen(null);
         }
         client.player.setNoGravity(true); client.player.setDeltaMovement(Vec3.ZERO); client.player.resetFallDistance();
@@ -692,7 +695,7 @@ public final class StructureProgramOrientationSmoke {
                     ? setup.generation() : -1;
             client.player.setYRot(setup.yaw()); client.player.setXRot(setup.pitch());
         }
-        if (!ready) org.lwjgl.glfw.GLFW.glfwIconifyWindow(client.getWindow().handle());
+        if (!ready) GLFW.glfwIconifyWindow(client.getWindow().handle());
         ready = true;
     }
     private record ArenaSetup(int generation, Vec3 position, BlockPos seed, float yaw, float pitch) {}

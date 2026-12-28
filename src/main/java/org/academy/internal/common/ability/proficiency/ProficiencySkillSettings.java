@@ -45,7 +45,7 @@ public final class ProficiencySkillSettings {
                 .getOrDefault(option, true);
     }
 
-    public static void setEnabled(Player player, String option, boolean enabled) {
+    public static void setEnabled(@Nullable Player player, String option, boolean enabled) {
         if (player == null || !ALLOWED_OPTIONS.contains(option)) return;
         var values = new HashMap<>(player.getData(AttachmentTypes.SKILL_PROFICIENCY_OPTIONS.get()));
         if (enabled) values.remove(option);
@@ -62,7 +62,7 @@ public final class ProficiencySkillSettings {
                 .getOrDefault(option, 0));
     }
 
-    public static void setMode(Player player, String option, int mode) {
+    public static void setMode(@Nullable Player player, String option, int mode) {
         if (player == null || !MAX_MODE_VALUES.containsKey(option)) return;
         var normalized = sanitizeMode(option, mode);
         var values = new HashMap<>(player.getData(AttachmentTypes.SKILL_PROFICIENCY_MODES.get()));

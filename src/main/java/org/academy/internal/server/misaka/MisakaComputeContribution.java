@@ -313,7 +313,7 @@ public final class MisakaComputeContribution {
      * Immediately apply the device-budget cut for {@code networkId} to this player and reopen
      * their ACTUAL/FORCE window. Used when ActiveNetwork changes mid settle-window (e.g. laser
      * designator binds to a satellite network). Spending still goes only through
-     * {@link org.academy.api.common.misaka.MisakaComputeAccess#consumeRate}.
+     * {@link MisakaComputeAccess#consumeRate}.
      */
     public static void syncPlayerDeviceBudget(ServerPlayer player, UUID networkId) {
         if (player == null || networkId == null) {
@@ -569,23 +569,11 @@ public final class MisakaComputeContribution {
                 reachable.put(name, false);
                 continue;
             }
-            var level = (net.minecraft.server.level.ServerLevel) player.level();
+            var level = player.level();
             boolean ok = MisakaNAT.get().canUseMisakaService(level, networkId, player.blockPosition());
             reachable.put(name, ok);
         }
         return reachable;
-    }
-
-    private static void mergeFloatMap(Map<String, Float> target, Map<String, Float> source) {
-        if (source == null) {
-            return;
-        }
-        for (var entry : source.entrySet()) {
-            float add = entry.getValue() == null ? 0.0f : entry.getValue();
-            if (add != 0.0f) {
-                target.merge(entry.getKey(), add, Float::sum);
-            }
-        }
     }
 
     /** Scale group supply so a direct network burn is removed before CP allocation. */

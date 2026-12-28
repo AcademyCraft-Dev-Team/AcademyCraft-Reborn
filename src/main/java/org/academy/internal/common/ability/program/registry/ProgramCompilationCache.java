@@ -10,9 +10,16 @@ import org.academy.internal.common.ability.aeromanip.program.AeromanipProgramNod
 import org.academy.internal.common.ability.darkmatter.program.DarkmatterProgramNodeCatalog;
 import org.academy.internal.common.ability.electromaster.program.ElectromasterProgramNodeCatalog;
 import org.academy.internal.common.ability.meltdowner.program.MeltdownerProgramNodeCatalog;
+import org.academy.internal.common.ability.program.ProgramFactorAbilityNodes;
+import org.academy.internal.common.ability.program.ProgramFactorAlgebra;
+import org.academy.internal.common.ability.program.ProgramFactorSpatialNodes;
+import org.academy.internal.common.ability.program.ProgramGroupAction;
+import org.academy.internal.common.ability.program.ProgramPackageNodes;
+import org.academy.internal.common.ability.program.ProgramPowerScale;
 import org.academy.internal.common.ability.program.ProgramStructureMovementNodes;
 import org.academy.internal.common.ability.program.ProgramSamplingNodes;
 import org.academy.internal.common.ability.program.ProgramStructureOrientationNodes;
+import org.academy.internal.common.ability.program.ProgramTriggers;
 import org.academy.internal.common.ability.program.compile.ProgramCompileResult;
 import org.academy.internal.common.ability.teleport.program.TeleportProgramNodeCatalog;
 import org.jspecify.annotations.Nullable;
@@ -45,17 +52,17 @@ final class ProgramCompilationCache {
             CommonProgramNodeCatalog.NumericConversionConfiguration.class,
             CommonProgramNodeCatalog.NumericArithmeticConfiguration.class,
             CommonProgramNodeCatalog.LoopTriggerConfiguration.class,
-            org.academy.internal.common.ability.program.ProgramTriggers.ThresholdConfiguration.class,
-            org.academy.internal.common.ability.program.ProgramFactorAlgebra.RandomConfiguration.class,
-            org.academy.internal.common.ability.program.ProgramFactorAlgebra.HealthConfiguration.class,
-            org.academy.internal.common.ability.program.ProgramFactorSpatialNodes.BoxConfiguration.class,
-            org.academy.internal.common.ability.program.ProgramFactorAbilityNodes.Construction.class,
-            org.academy.internal.common.ability.program.ProgramPowerScale.Configuration.class,
-            org.academy.internal.common.ability.program.ProgramGroupAction.Configuration.class,
-            org.academy.internal.common.ability.program.ProgramFactorAbilityNodes.ThrowConfiguration.class,
-            org.academy.internal.common.ability.program.ProgramFactorAbilityNodes.SpatialInterferenceConfiguration.class,
-            org.academy.internal.common.ability.program.ProgramFactorAbilityNodes.MentalAttackConfiguration.class,
-            org.academy.internal.common.ability.program.ProgramFactorAbilityNodes.WorkItemConfiguration.class,
+            ProgramTriggers.ThresholdConfiguration.class,
+            ProgramFactorAlgebra.RandomConfiguration.class,
+            ProgramFactorAlgebra.HealthConfiguration.class,
+            ProgramFactorSpatialNodes.BoxConfiguration.class,
+            ProgramFactorAbilityNodes.Construction.class,
+            ProgramPowerScale.Configuration.class,
+            ProgramGroupAction.Configuration.class,
+            ProgramFactorAbilityNodes.ThrowConfiguration.class,
+            ProgramFactorAbilityNodes.SpatialInterferenceConfiguration.class,
+            ProgramFactorAbilityNodes.MentalAttackConfiguration.class,
+            ProgramFactorAbilityNodes.WorkItemConfiguration.class,
             CommonProgramNodeCatalog.ValueTypeConfiguration.class,
             CommonProgramNodeCatalog.CollectionBuilderConfiguration.class,
             CommonProgramNodeCatalog.EntityPositionConfiguration.class,
@@ -273,10 +280,10 @@ final class ProgramCompilationCache {
         output.append(value.length()).append(':').append(value);
     }
 
-    static boolean immutableConfiguration(Object value, int depth) {
+    static boolean immutableConfiguration(@Nullable Object value, int depth) {
         if (value == null || depth > 8) return false;
-        if (value instanceof org.academy.internal.common.ability.program.ProgramPackageNodes.Signature
-                || value instanceof org.academy.internal.common.ability.program.ProgramPackageNodes.Call) return true;
+        if (value instanceof ProgramPackageNodes.Signature
+                || value instanceof ProgramPackageNodes.Call) return true;
         var type = value.getClass();
         if (IMMUTABLE_LEAVES.contains(type)) return true;
         try {

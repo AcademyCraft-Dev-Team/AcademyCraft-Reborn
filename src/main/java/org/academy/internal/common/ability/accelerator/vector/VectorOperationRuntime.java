@@ -17,7 +17,6 @@ import org.academy.AcademyCraft;
 import org.academy.api.common.ability.vector.*;
 import org.academy.api.common.registries.AcademyRegistrationsReadyEvent;
 import org.academy.api.server.ability.AbilityActorContext;
-import org.academy.api.server.ability.AbilityExecutionHandle;
 import org.academy.api.server.ability.vector.*;
 import org.academy.api.server.team.TeamRelations;
 import org.academy.internal.common.ability.accelerator.reflection.compat.VectorProjectileRedirects;
@@ -64,7 +63,7 @@ public final class VectorOperationRuntime {
     }
 
     @SubscribeEvent
-    public static synchronized void onReady(AcademyRegistrationsReadyEvent event) { frozen = true; }
+    public static synchronized void onReady(AcademyRegistrationsReadyEvent ignored) { frozen = true; }
 
     private static ServerLevel requireServer(Projectile projectile) {
         Objects.requireNonNull(projectile);

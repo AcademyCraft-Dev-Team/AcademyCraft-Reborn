@@ -9,6 +9,7 @@ import org.academy.api.common.ability.program.ProgramNodeEditorMetadata;
 import org.academy.api.common.ability.program.ProgramValueType;
 import org.academy.api.common.ability.program.ProgramValueTypes;
 import org.academy.api.common.ability.program.ProgramValueSnapshots;
+import org.academy.api.common.registries.Registries;
 import org.academy.internal.common.ability.accelerator.program.AcceleratorProgramNodeIds;
 import org.academy.internal.common.ability.aeromanip.program.AeromanipProgramNodeIds;
 import org.academy.internal.common.ability.electromaster.program.ElectromasterProgramNodeIds;
@@ -24,6 +25,7 @@ import org.academy.internal.common.ability.teleport.program.TeleportProgramNodeI
 import java.util.Arrays;
 import java.util.List;
 import java.util.stream.IntStream;
+import java.util.stream.StreamSupport;
 
 /**
  * Finite node-configuration choices for the inspector.
@@ -177,10 +179,9 @@ public final class ProgramConfigurationOptions {
         if (field.equals("skill") && (entry.id().getPath().equals("program/core/action/cast_skill")
                 || entry.id().getPath().equals("program/core/flow/skill_trigger"))) {
             if (entry.id().getPath().equals("program/core/action/cast_skill")) {
-                var casts = org.academy.api.server.ability.program.ProgramSkillCasting.skills();
-                if (!casts.isEmpty()) return casts.stream().map(id -> skillOption(id.toString())).toList();
+                return entry.castSkills().stream().map(id -> skillOption(id.toString())).toList();
             }
-            return java.util.stream.StreamSupport.stream(org.academy.api.common.registries.Registries.SKILLS.spliterator(), false)
+            return StreamSupport.stream(Registries.SKILLS.spliterator(), false)
                     .map(skill -> skill.getKey().toString()).sorted().map(ProgramConfigurationOptions::skillOption).toList();
         }
         var sourceId = ProgramFactorCatalog.source(entry.id());
@@ -513,10 +514,13 @@ public final class ProgramConfigurationOptions {
     }
 
     public static Option selected(List<Option> options, JsonElement currentValue) {
-        return options.stream()
-                .filter(option -> sameValue(option.value(), currentValue))
-                .findFirst()
-                .orElseGet(options::getFirst);
+        for (var option : options) {
+            if (sameValue(option.value(), currentValue)) return option;
+        }
+        if (currentValue instanceof JsonPrimitive saved && saved.isString() && saved.getAsString().contains(":")) {
+            return new Option(saved, Component.literal(saved.getAsString()));
+        }
+        return options.getFirst();
     }
 
     private static List<Option> scalarTypes(boolean includeBoolean) {
@@ -572,7 +576,8 @@ public final class ProgramConfigurationOptions {
     }
 
     private static Option skillOption(String id) {
-        return new Option(new JsonPrimitive(id), Component.literal(id));
+        var translation = "skill." + id.replace(':', '.').replace('/', '.');
+        return new Option(new JsonPrimitive(id), Component.translatableWithFallback(translation, id));
     }
 
     private static boolean sameValue(JsonPrimitive option, JsonElement currentValue) {

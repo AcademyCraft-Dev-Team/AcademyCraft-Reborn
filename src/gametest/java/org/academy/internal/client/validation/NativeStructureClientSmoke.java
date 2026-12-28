@@ -44,8 +44,10 @@ import java.io.IOException;
 import java.lang.management.ManagementFactory;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.StandardOpenOption;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 import java.util.Objects;
 import java.util.UUID;
 
@@ -84,7 +86,7 @@ public final class NativeStructureClientSmoke {
     }
 
     @SubscribeEvent
-    public static void clientTick(ClientTickEvent.Post event) {
+    public static void clientTick(ClientTickEvent.Post ignored) {
         if (MODE.isEmpty() || finished) return;
         require(MODE.equals("write") || MODE.equals("read"),
                 "academy.nativeStructureSmoke must be write or read");
@@ -134,7 +136,7 @@ public final class NativeStructureClientSmoke {
         }
         if (!serverComplete) return;
         AcademyCraft.LOGGER.info("NATIVE_STRUCTURE_SMOKE_{}_PASSED pid={} second_process={}",
-                MODE.toUpperCase(java.util.Locale.ROOT), PROCESS_ID, MODE.equals("read"));
+                MODE.toUpperCase(Locale.ROOT), PROCESS_ID, MODE.equals("read"));
         finished = true;
         minecraft.stop();
     }
@@ -224,7 +226,7 @@ public final class NativeStructureClientSmoke {
                         && runtime.resolve(handle.reference()).orElseThrow() == handle,
                 "Write must preserve ACTIVE ownership for restart auto-activation");
         // CREATE_NEW prevents accidentally replacing proof from a previous write process.
-        try (var output = Files.newOutputStream(evidencePath, java.nio.file.StandardOpenOption.CREATE_NEW)) {
+        try (var output = Files.newOutputStream(evidencePath, StandardOpenOption.CREATE_NEW)) {
             NbtIo.writeCompressed(evidence, output);
         }
         AcademyCraft.LOGGER.info(

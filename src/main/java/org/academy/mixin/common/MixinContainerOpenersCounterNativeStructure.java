@@ -3,6 +3,7 @@ package org.academy.mixin.common;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.entity.ContainerUser;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.entity.ChestBlockEntity;
@@ -23,14 +24,14 @@ import java.util.List;
 @Mixin(ContainerOpenersCounter.class)
 public abstract class MixinContainerOpenersCounterNativeStructure {
     @Inject(method = "decrementOpeners", at = @At("HEAD"), cancellable = true)
-    private void academy$preventNativeCounterUnderflow(LivingEntity entity, Level level, BlockPos position,
+    private void academy$preventNativeCounterUnderflow(LivingEntity ignoredEntity, Level level, BlockPos position,
             BlockState state, CallbackInfo callback) {
         // Closing callbacks may recheck the container before vanilla stopOpen executes.
         // A zero count has already been reconciled; decrementing again would become negative.
         if (NativeStructureDimensions.isStorageLevel(level.dimension()) && state.is(Blocks.CHEST)
                 && level.hasChunkAt(position) && level.getBlockEntity(position) instanceof ChestBlockEntity chest
                 && chest.getClass() == ChestBlockEntity.class
-                && ((ContainerOpenersCounter) (Object) this).getOpenerCount() <= 0) callback.cancel();
+                && ContainerOpenersCounter.class.cast(this).getOpenerCount() <= 0) callback.cancel();
     }
 
     @Inject(method = "getEntitiesWithContainerOpen", at = @At("RETURN"), cancellable = true)
@@ -38,10 +39,10 @@ public abstract class MixinContainerOpenersCounterNativeStructure {
             CallbackInfoReturnable<List<ContainerUser>> callback) {
         var additional = NativeStructureChestSessions.viewers(level, position);
         if (additional.isEmpty()) return;
-        var counter = (ContainerOpenersCounter) (Object) this;
+        var counter = ContainerOpenersCounter.class.cast(this);
         var result = new ArrayList<>(callback.getReturnValue());
         for (var user : additional) {
-            if (user instanceof net.minecraft.world.entity.player.Player player
+            if (user instanceof Player player
                     && counter.isOwnContainer(player) && !result.contains(user)) result.add(user);
         }
         callback.setReturnValue(result);

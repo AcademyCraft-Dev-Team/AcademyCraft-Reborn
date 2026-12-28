@@ -5,7 +5,9 @@ import com.mojang.serialization.Codec;
 import com.mojang.serialization.MapCodec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import io.netty.channel.embedded.EmbeddedChannel;
+import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.core.Holder;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.gametest.framework.*;
@@ -14,6 +16,7 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.network.protocol.PacketFlow;
 import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.network.CommonListenerCookie;
 import net.minecraft.stats.Stats;
@@ -23,12 +26,19 @@ import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.entity.ExperienceOrb;
 import net.minecraft.world.entity.ai.attributes.AttributeModifier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
+import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.enchantment.Enchantments;
+import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.Rotation;
+import net.minecraft.world.level.block.state.properties.BlockStateProperties;
+import net.minecraft.world.level.levelgen.structure.StructureStart;
+import net.minecraft.world.level.levelgen.structure.pieces.PiecesContainer;
+import net.minecraft.world.level.levelgen.structure.structures.BuriedTreasurePieces;
+import net.minecraft.world.phys.AABB;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.RegisterGameTestsEvent;
@@ -41,7 +51,7 @@ import org.academy.internal.common.ability.teleport.skills.lv4.area.AreaTeleport
 import org.academy.internal.common.world.level.block.AbilityDeveloperSleep;
 import org.academy.internal.common.world.level.block.MultiBlock;
 import org.academy.internal.common.world.level.block.entity.AbilityDeveloperBlockEntity;
-import org.academy.api.common.attribute.AbilityFactor;
+import org.academy.internal.common.world.level.block.entity.OmniCraftingTableBlockEntity;
 import org.academy.api.common.attribute.PlayerAttributes;
 import org.academy.api.server.ability.AbilityBlockDrops;
 import org.academy.api.server.ability.AbilitySystemServer;
@@ -49,9 +59,12 @@ import org.academy.internal.common.attribute.BlockLootPlayerContext;
 import org.academy.internal.common.attribute.PlayerAttributeRuntime;
 import org.academy.internal.common.attribute.PropsMath;
 import org.academy.internal.common.world.damagesource.DamageTypes;
+import org.academy.internal.server.ability.PropsManager;
 import org.jspecify.annotations.NonNull;
 
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.UUID;
 
@@ -118,10 +131,10 @@ public final class PropsGameTests {
         var level = helper.getLevel();
         var pos = helper.absolutePos(new BlockPos(3, 3, 4));
         var dest = pos.east(6);
-        var facing = net.minecraft.core.Direction.NORTH;
+        var facing = Direction.NORTH;
         var block = org.academy.internal.common.world.level.block.Blocks.ABILITY_DEVELOPER.get();
         var state = block.defaultBlockState().setValue(MultiBlock.TYPE, MultiBlock.MultiBlockType.MAIN)
-                .setValue(net.minecraft.world.level.block.state.properties.BlockStateProperties.HORIZONTAL_FACING, facing);
+                .setValue(BlockStateProperties.HORIZONTAL_FACING, facing);
         level.setBlock(pos, state, 2);
         block.setPlacedBy(level, pos, state, player, ItemStack.EMPTY);
         var source = new AreaTeleportState.Region(level.dimension(), pos, pos.offset(0, 2, 2));
@@ -131,7 +144,7 @@ public final class PropsGameTests {
 
         var main = (AbilityDeveloperBlockEntity) level.getBlockEntity(dest);
         var subjects = MultiBlock.getRotatedSubjectBlocks(dest, facing, block.getSubBlocks());
-        helper.assertTrue(main != null && main.isMain() && dest.equals(main.mainPos)
+        helper.assertTrue(main != null && main.isMain() && Objects.equals(dest, main.mainPos)
                 && subjects.stream().allMatch(part -> block.getMainBlockEntity(level, part) == main),
                 "A transferred developer part lost its main");
         level.setBlockAndUpdate(dest.south().east().below(), Blocks.STONE.defaultBlockState());
@@ -143,9 +156,9 @@ public final class PropsGameTests {
         level.destroyBlock(subjects.getFirst(), true, player);
         helper.assertTrue(level.isEmptyBlock(dest) && subjects.stream().allMatch(level::isEmptyBlock),
                 "Breaking a subject left a duplicate developer");
-        var drops = level.getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class,
-                new net.minecraft.world.phys.AABB(dest).inflate(4));
-        helper.assertTrue(drops.stream().map(net.minecraft.world.entity.item.ItemEntity::getItem)
+        var drops = level.getEntitiesOfClass(ItemEntity.class,
+                new AABB(dest).inflate(4));
+        helper.assertTrue(drops.stream().map(ItemEntity::getItem)
                 .filter(item -> item.is(block.asItem())).mapToInt(ItemStack::getCount).sum() == 1,
                 "Expected exactly one developer drop");
     }
@@ -154,20 +167,20 @@ public final class PropsGameTests {
         var level = helper.getLevel();
         var pos = helper.absolutePos(new BlockPos(4, 2, 4));
         var missing = pos.offset(16_384, 0, 16_384);
-        var main = org.academy.internal.common.world.level.block.MultiBlock.MultiBlockType.MAIN;
-        var subject = org.academy.internal.common.world.level.block.MultiBlock.MultiBlockType.SUBJECT;
-        var type = org.academy.internal.common.world.level.block.MultiBlock.TYPE;
+        var main = MultiBlock.MultiBlockType.MAIN;
+        var subject = MultiBlock.MultiBlockType.SUBJECT;
+        var type = MultiBlock.TYPE;
         var developerState = org.academy.internal.common.world.level.block.Blocks.ABILITY_DEVELOPER.get()
                 .defaultBlockState().setValue(type, main);
-        var developer = new org.academy.internal.common.world.level.block.entity.AbilityDeveloperBlockEntity(pos, developerState);
+        var developer = new AbilityDeveloperBlockEntity(pos, developerState);
         developer.setLevel(level);
         developer.setConnectedNodePosition(missing);
         var tableState = org.academy.internal.common.world.level.block.Blocks.OMNI_CRAFTING_TABLE.get()
                 .defaultBlockState().setValue(type, main);
-        var table = new org.academy.internal.common.world.level.block.entity.OmniCraftingTableBlockEntity(pos, tableState);
+        var table = new OmniCraftingTableBlockEntity(pos, tableState);
         table.setLevel(level);
         table.setConnectedNodePosition(missing);
-        var part = new org.academy.internal.common.world.level.block.entity.AbilityDeveloperBlockEntity(
+        var part = new AbilityDeveloperBlockEntity(
                 pos, developerState.setValue(type, subject));
         part.setLevel(level);
         part.mainPos = missing;
@@ -184,13 +197,13 @@ public final class PropsGameTests {
         }
         helper.assertTrue(developer.getEnergyStored() == 200 && table.getEnergyStored() == 200,
                 "Packet coalescing must not delay or lose energy mutations");
-        helper.assertTrue(missing.equals(developer.getConnectedNodePosition()),
+        helper.assertTrue(Objects.equals(missing, developer.getConnectedNodePosition()),
                 "A temporarily unloaded developer node must remain connected");
-        helper.assertTrue(missing.equals(table.getConnectedNodePosition()),
+        helper.assertTrue(Objects.equals(missing, table.getConnectedNodePosition()),
                 "A temporarily unloaded crafting-table node must remain connected");
         helper.assertTrue(level.getChunkSource().getChunkNow(missing.getX() >> 4, missing.getZ() >> 4) == null,
                 "Repeated device ticks must not load the endpoint chunk");
-        var tablePart = new org.academy.internal.common.world.level.block.entity.OmniCraftingTableBlockEntity(
+        var tablePart = new OmniCraftingTableBlockEntity(
                 pos, tableState.setValue(type, subject));
         tablePart.setLevel(level);
         tablePart.mainPos = missing;
@@ -213,15 +226,15 @@ public final class PropsGameTests {
         var pos = helper.absolutePos(new BlockPos(3, 2, 3));
         player.setPos(pos.getX() + 0.5, pos.getY(), pos.getZ() + 0.5);
         var chunk = level.getChunkAt(pos);
-        var originalStarts = new java.util.HashMap<>(chunk.getAllStarts());
-        var originalReferences = new java.util.HashMap<>(chunk.getAllReferences());
+        var originalStarts = new HashMap<>(chunk.getAllStarts());
+        var originalReferences = new HashMap<>(chunk.getAllReferences());
         var structure = level.registryAccess().lookupOrThrow(Registries.STRUCTURE).getOrThrow(
-                net.minecraft.resources.ResourceKey.create(Registries.STRUCTURE,
+                ResourceKey.create(Registries.STRUCTURE,
                         Identifier.withDefaultNamespace("buried_treasure"))).value();
         var ownPos = chunk.getPos();
-        var missingPos = new net.minecraft.world.level.ChunkPos(ownPos.x() + 1_024, ownPos.z() + 1_024);
-        var ownReference = net.minecraft.world.level.ChunkPos.pack(ownPos.x(), ownPos.z());
-        var missingReference = net.minecraft.world.level.ChunkPos.pack(missingPos.x(), missingPos.z());
+        var missingPos = new ChunkPos(ownPos.x() + 1_024, ownPos.z() + 1_024);
+        var ownReference = ChunkPos.pack(ownPos.x(), ownPos.z());
+        var missingReference = ChunkPos.pack(missingPos.x(), missingPos.z());
         var keyPrefix = level.dimension().identifier() + "|minecraft:buried_treasure|";
         var system = AbilitySystemServer.getSystem(player);
         var manager = system.getPropsManager();
@@ -229,11 +242,11 @@ public final class PropsGameTests {
         try {
             helper.assertTrue(level.getChunkSource().getChunkNow(missingPos.x(), missingPos.z()) == null,
                     "The referenced start chunk must initially be unloaded");
-            chunk.setAllReferences(java.util.Map.of(structure,
-                    new it.unimi.dsi.fastutil.longs.LongOpenHashSet(new long[]{missingReference, ownReference})));
-            chunk.setAllStarts(java.util.Map.of(structure, new net.minecraft.world.level.levelgen.structure.StructureStart(
-                    structure, ownPos, 0, new net.minecraft.world.level.levelgen.structure.pieces.PiecesContainer(
-                    List.of(new net.minecraft.world.level.levelgen.structure.structures.BuriedTreasurePieces.BuriedTreasurePiece(pos))))));
+            chunk.setAllReferences(Map.of(structure,
+                    new LongOpenHashSet(new long[]{missingReference, ownReference})));
+            chunk.setAllStarts(Map.of(structure, new StructureStart(
+                    structure, ownPos, 0, new PiecesContainer(
+                    List.of(new BuriedTreasurePieces.BuriedTreasurePiece(pos))))));
 
             manager.reset(player);
             scanStructures(player);
@@ -262,7 +275,7 @@ public final class PropsGameTests {
     private static void scanStructures(ServerPlayer player) {
         try {
             // Keep the private injection ABI used by addons; exercise the actual production scan.
-            var scan = org.academy.internal.server.ability.PropsManager.class
+            var scan = PropsManager.class
                     .getDeclaredMethod("checkStructures", ServerPlayer.class);
             scan.setAccessible(true);
             scan.invoke(AbilitySystemServer.getSystem(player).getPropsManager(), player);
@@ -320,7 +333,8 @@ public final class PropsGameTests {
         for (var value : new int[]{1, 17, 2477}) {
             var before = data.total();
             var accumulatedExperience = data.getPerceptionExperienceRemainder() + value;
-            var expectedReward = accumulatedExperience / 10 * 0.1;
+            var rewardUnits = accumulatedExperience / 10;
+            var expectedReward = rewardUnits * 0.1;
             var expectedRemainder = accumulatedExperience % 10;
             player.takeXpDelay = 0;
             var orb = new ExperienceOrb(helper.getLevel(), 0.0, 5.0, 0.0, value);

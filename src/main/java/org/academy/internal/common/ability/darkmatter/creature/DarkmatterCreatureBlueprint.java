@@ -2,6 +2,7 @@ package org.academy.internal.common.ability.darkmatter.creature;
 
 import com.google.gson.annotations.SerializedName;
 import net.minecraft.resources.Identifier;
+import org.academy.api.common.ability.darkmatter.DarkmatterCreatureModuleType;
 import org.academy.api.common.ability.darkmatter.DarkmatterCreaturePartType;
 import org.academy.api.common.ability.darkmatter.DarkmatterCreatureRegistries;
 
@@ -124,7 +125,7 @@ public final class DarkmatterCreatureBlueprint {
             if (!seen.add(raw)) continue;
             var id = Identifier.tryParse(raw);
             if (id != null) used += DarkmatterCreatureRegistries.module(id)
-                    .map(type -> type.budgetCost()).orElse(0);
+                    .map(DarkmatterCreatureModuleType::budgetCost).orElse(0);
         }
         return used;
     }

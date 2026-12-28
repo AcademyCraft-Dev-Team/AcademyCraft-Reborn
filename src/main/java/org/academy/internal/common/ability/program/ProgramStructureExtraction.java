@@ -1,6 +1,5 @@
 package org.academy.internal.common.ability.program;
 
-import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import org.academy.api.common.ability.program.ProgramStructureOperationResult;
 import org.academy.api.common.structure.StructureRef;
@@ -18,7 +17,7 @@ public final class ProgramStructureExtraction {
         }
         var handle = StructureCaptureExtractions.owned(actor, reference).orElse(null);
         if (handle == null) return ProgramStructureOperationResult.rejected("extraction_session_foreign_actor");
-        var result = StructureCaptureExtractions.advance((ServerLevel) actor.level(), actor, reference);
+        var result = StructureCaptureExtractions.advance(actor.level(), actor, reference);
         if (StructureCaptureExtractions.arrived(result)) {
             StructureCaptureExtractions.release(handle);
             return ProgramStructureOperationResult.completed("extraction_clear", reference);

@@ -47,7 +47,7 @@ public final class StructureSupportClientSmoke {
 
     private StructureSupportClientSmoke() {}
 
-    @SubscribeEvent public static void tick(ClientTickEvent.Post event) {
+    @SubscribeEvent public static void tick(ClientTickEvent.Post ignored) {
         if (!Boolean.getBoolean("academy.structureSupportSmoke") || finished) return;
         var mc = Minecraft.getInstance();
         if (mc.player == null || mc.level == null) return;

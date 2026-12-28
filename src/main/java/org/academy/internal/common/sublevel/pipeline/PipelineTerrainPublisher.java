@@ -2,6 +2,8 @@ package org.academy.internal.common.sublevel.pipeline;
 
 import net.minecraft.server.level.ServerLevel;
 import org.academy.api.common.structure.StructurePipeline;
+import org.academy.api.common.structure.StructureRef;
+import org.jspecify.annotations.Nullable;
 
 import java.util.HashMap;
 import java.util.HashSet;
@@ -70,7 +72,7 @@ public final class PipelineTerrainPublisher {
 
     /** Pure publication decision, shared by the live gate and unit tests. */
     public static StructurePipeline.TerrainReceipt evaluate(StructurePipeline.TerrainPublication publication,
-                                                            PublicationState previous) {
+                                                            @Nullable PublicationState previous) {
         if (publication == null) {
             return new StructurePipeline.TerrainReceipt(
                     StructurePipeline.PublicationStatus.UNAVAILABLE, -1, "publication_required");
@@ -168,7 +170,7 @@ public final class PipelineTerrainPublisher {
         return revisions;
     }
 
-    public record PublicationState(org.academy.api.common.structure.StructureRef reference, long revision,
+    public record PublicationState(StructureRef reference, long revision,
                                    long coverageGeneration,
                                    Map<Long, Long> sourceRevisions, Set<Long> required) {
         public PublicationState {

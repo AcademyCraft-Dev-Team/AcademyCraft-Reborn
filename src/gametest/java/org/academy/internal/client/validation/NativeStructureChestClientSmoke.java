@@ -132,7 +132,7 @@ public final class NativeStructureChestClientSmoke {
     private NativeStructureChestClientSmoke() {}
 
     @SubscribeEvent
-    public static void clientTick(ClientTickEvent.Post event) {
+    public static void clientTick(ClientTickEvent.Post ignored) {
         if (!ENABLED || finished) return;
         var minecraft = Minecraft.getInstance();
         if (minecraft.level == null || minecraft.player == null) return;
@@ -235,7 +235,7 @@ public final class NativeStructureChestClientSmoke {
             require(minecraft.getConnection() != null, "Client connection unavailable");
             minecraft.getConnection().send(new ServerboundContainerClickPacket(oldMenuId, oldStateId,
                     (short) 0, (byte) 0, ContainerInput.QUICK_MOVE,
-                    new Int2ObjectOpenHashMap<HashedStack>(), HashedStack.EMPTY));
+                    new Int2ObjectOpenHashMap<>(), HashedStack.EMPTY));
             staleSent = true;
             AcademyCraft.LOGGER.info("NATIVE_STRUCTURE_CHEST_CLIENT_STALE_MENU_SENT id={} epoch={}", oldMenuId, expectedRuntime);
         } else if (current == Phase.FINAL_VIEW) {

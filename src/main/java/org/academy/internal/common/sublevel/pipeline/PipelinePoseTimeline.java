@@ -1,5 +1,6 @@
 package org.academy.internal.common.sublevel.pipeline;
 
+import net.minecraft.world.phys.Vec3;
 import org.academy.api.common.structure.StructurePipeline;
 import org.academy.api.common.structure.StructurePose;
 import org.joml.Quaterniond;
@@ -120,12 +121,12 @@ public final class PipelinePoseTimeline {
         if (frame.sequence() < 0 || frame.serverTick() < 0) {
             throw new IllegalArgumentException("Pose frame identity must be nonnegative");
         }
-        if (!finite(frame.linearVelocity()) || !finite(frame.angularVelocity())) {
+        if (isNonFinite(frame.linearVelocity()) || isNonFinite(frame.angularVelocity())) {
             throw new IllegalArgumentException("Pose frame velocity must be finite");
         }
     }
 
-    private static boolean finite(net.minecraft.world.phys.Vec3 value) {
-        return Double.isFinite(value.x) && Double.isFinite(value.y) && Double.isFinite(value.z);
+    private static boolean isNonFinite(Vec3 value) {
+        return !Double.isFinite(value.x) || !Double.isFinite(value.y) || !Double.isFinite(value.z);
     }
 }

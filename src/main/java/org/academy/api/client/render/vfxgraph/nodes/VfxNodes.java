@@ -192,7 +192,7 @@ public final class VfxNodes {
         metadata.register(type("vfx.init_color", "init", "Set Color",
                 List.of(prop("color", ValueType.COLOR, Value.color(1f, 1f, 1f, 1f)), prop("param", ValueType.STRING, Value.string("")))));
         vfx.register("vfx.init_color", node -> {
-            var color = propColor(node, "color");
+            var color = propColor(node);
             var param = propString(node, "param", "");
             return (buf, ctx) -> {
                 float r = color[0], g = color[1], b = color[2], a = color[3];
@@ -367,7 +367,6 @@ public final class VfxNodes {
                     var len = (float) Math.sqrt(vx * vx + vy * vy + vz * vz);
                     if (len < 1e-5f) continue;
                     vx /= len;
-                    vy /= len;
                     vz /= len;
                     var tx = vz;
                     var ty = 0f;
@@ -472,7 +471,7 @@ public final class VfxNodes {
         metadata.register(type("vfx.collision_ground", "collision", "Ground Collision", BOUNCE_KILL_PROPS));
         vfx.register("vfx.collision_ground", node -> {
             var bounce = propFloat(node, "bounce", 0.5f);
-            var kill = propBool(node, "kill", false);
+            var kill = killEnabled(node);
             return (buf, ctx) -> {
                 var i = 0;
                 while (i < buf.count()) {
@@ -494,7 +493,7 @@ public final class VfxNodes {
         vfx.register("vfx.collision_plane", node -> {
             var height = propFloat(node, "height", 0f);
             var bounce = propFloat(node, "bounce", 0.5f);
-            var kill = propBool(node, "kill", false);
+            var kill = killEnabled(node);
             return (buf, ctx) -> {
                 var i = 0;
                 while (i < buf.count()) {
@@ -839,7 +838,7 @@ public final class VfxNodes {
     private static SimNode spawnRate(GraphNode node) {
         var lifetime = propFloat(node, "lifetime", 1f);
         var size = propFloat(node, "size", 0.1f);
-        var color = propColor(node, "color");
+        var color = propColor(node);
         var vx = propFloat(node, "vx", 0f);
         var vy = propFloat(node, "vy", 0f);
         var vz = propFloat(node, "vz", 0f);
@@ -872,10 +871,10 @@ public final class VfxNodes {
     }
 
     private static SimNode spawnBurst(GraphNode node) {
-        var count = propInt(node, "count", 10);
+        var count = propInt(node, 10);
         var lifetime = propFloat(node, "lifetime", 1f);
         var size = propFloat(node, "size", 0.1f);
-        var color = propColor(node, "color");
+        var color = propColor(node);
         var vx = propFloat(node, "vx", 0f);
         var vy = propFloat(node, "vy", 0f);
         var vz = propFloat(node, "vz", 0f);
@@ -907,11 +906,11 @@ public final class VfxNodes {
     }
 
     private static SimNode spawnPeriodic(GraphNode node) {
-        var count = propInt(node, "count", 5);
+        var count = propInt(node, 5);
         var interval = propFloat(node, "interval", 1f);
         var lifetime = propFloat(node, "lifetime", 1f);
         var size = propFloat(node, "size", 0.1f);
-        var color = propColor(node, "color");
+        var color = propColor(node);
         var vx = propFloat(node, "vx", 0f);
         var vy = propFloat(node, "vy", 0f);
         var vz = propFloat(node, "vz", 0f);
@@ -945,7 +944,7 @@ public final class VfxNodes {
         var speed = propFloat(node, "speed", 1f);
         var lifetime = propFloat(node, "lifetime", 1f);
         var size = propFloat(node, "size", 0.1f);
-        var color = propColor(node, "color");
+        var color = propColor(node);
         var vx = propFloat(node, "vx", 0f);
         var vy = propFloat(node, "vy", 0f);
         var vz = propFloat(node, "vz", 0f);
@@ -1040,22 +1039,21 @@ public final class VfxNodes {
         return v == null ? def : Float.parseFloat(v);
     }
 
-    private static int propInt(GraphNode node, String id, int def) {
-        var v = node.properties().get(id);
+    private static int propInt(GraphNode node, int def) {
+        var v = node.properties().get("count");
         return v == null ? def : Integer.parseInt(v);
     }
 
-    private static boolean propBool(GraphNode node, String id, boolean def) {
-        var v = node.properties().get(id);
-        return v == null ? def : Boolean.parseBoolean(v);
+    private static boolean killEnabled(GraphNode node) {
+        return Boolean.parseBoolean(node.properties().get("kill"));
     }
 
     private static String propString(GraphNode node, String id, String def) {
         return node.properties().getOrDefault(id, def);
     }
 
-    private static float[] propColor(GraphNode node, String id) {
-        var csv = node.properties().get(id);
+    private static float[] propColor(GraphNode node) {
+        var csv = node.properties().get("color");
         if (csv == null) return new float[]{1f, 1f, 1f, 1f};
         var parts = csv.split(",");
         return new float[]{

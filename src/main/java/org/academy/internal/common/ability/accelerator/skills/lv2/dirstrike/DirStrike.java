@@ -4,9 +4,9 @@ import com.mojang.blaze3d.platform.InputConstants;
 import io.netty.buffer.ByteBuf;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.network.ServerGamePacketListenerImpl;
-import net.minecraft.sounds.SoundSource;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.phys.AABB;
@@ -23,7 +23,6 @@ import org.academy.AcademyCraftConfig;
 import org.academy.api.client.ability.AbilitySystemClient;
 import org.academy.api.client.config.KeyBindingConfig;
 import org.academy.api.client.input.InputSystem;
-import org.academy.api.client.render.vfxgraph.runtime.VfxGraphManager;
 import org.academy.api.client.resources.R;
 import org.academy.api.common.ability.AbilityLevel;
 import org.academy.api.common.ability.DevCondition;
@@ -39,7 +38,7 @@ import org.academy.internal.common.ability.effect.TimedSkillEffectRuntime;
 import org.academy.internal.common.ability.accelerator.skills.lv1.VectorBlast;
 import org.academy.internal.common.entitycontrol.EntityMotionGuard;
 import org.academy.internal.common.network.PacketTypes;
-import org.academy.internal.common.sounds.SoundEvents;
+import org.academy.internal.common.sounds.SkillSounds;
 import org.academy.internal.common.world.damagesource.DamageTypes;
 import org.academy.internal.common.world.damagesource.PvpSetting;
 import org.academy.internal.common.world.damagesource.SkillDamageUtil;
@@ -55,6 +54,7 @@ import java.util.List;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.function.Predicate;
 
 public class DirStrike extends Skill {
     public static final int EFFECT_RADIUS = 12;
@@ -220,24 +220,23 @@ public class DirStrike extends Skill {
 
         private static void executeStrike(ServerPlayer player, boolean airborne) {
             var skill = Skills.DIR_STRIKE.get();
-            skill.executeActive(player, (ctx, actualCost) -> {
-                strike(player, player.level(), airborne, skill.getEffectiveProficiencyMilestone(player),
-                        skill.scaledRange(player, 1), getDamage(ctx.system().getPlayerAbilityPowerMultiplier(player.getUUID()),
-                        ctx.system().getPlayerDamageMultiplier(player.getUUID())), target -> !TeamRelations.areAllied(player, target)
-                                && !PvpSetting.shouldPrevent(player, target));
-            });
+            skill.executeActive(player, (ctx, actualCost) ->
+                    strike(player, player.level(), airborne, skill.getEffectiveProficiencyMilestone(player),
+                            skill.scaledRange(player, 1), getDamage(ctx.system().getPlayerAbilityPowerMultiplier(player.getUUID()),
+                            ctx.system().getPlayerDamageMultiplier(player.getUUID())), target -> !TeamRelations.areAllied(player, target)
+                                    && !PvpSetting.shouldPrevent(player, target)));
         }
 
-        public static void strike(LivingEntity player, net.minecraft.server.level.ServerLevel level, boolean airborne,
-                                  int milestone, float rangeScale, float damage, java.util.function.Predicate<LivingEntity> permitted) {
+        public static void strike(LivingEntity player, ServerLevel level, boolean airborne,
+                                  int milestone, float rangeScale, float damage, Predicate<LivingEntity> permitted) {
                 var skill = Skills.DIR_STRIKE.get();
                 var playerPos = player.blockPosition();
                 var baseRadius = milestone >= 2 ? 14 : ATTACK_RADIUS;
                 var radius = airborne ? baseRadius + AIRBORNE_RADIUS_BONUS : baseRadius;
                 var targetRadius = rangeScale * radius;
                 var look = horizontalLook(player);
-                level.playSound(null, playerPos, SoundEvents.DIR_STRIKE.get(),
-                        SoundSource.PLAYERS, 1.0f, 1.0f);
+                (airborne ? SkillSounds.DIR_STRIKE_AIR : SkillSounds.DIR_STRIKE_STOMP).play(player);
+                SkillSounds.DIR_STRIKE_SPREAD.play(player);
                 AbilityCastPresentation.triggerPose(player, SkillCastPoseId.VECTOR_GROUND_STOMP, 12);
                 DirStrikeVisualPacket.broadcast(
                         level, player.position(), playerPos, radius, airborne, look);

@@ -68,13 +68,13 @@ class ProgramClipboardCodecTest {
                                 new ProgramGraph.Node(0, entryId, 1, new JsonObject()),
                                 new ProgramGraph.Node(
                                         1, CommonProgramNodeIds.BLOCK_POSITION_CONSTANT, 1,
-                                        blockPosition(10, 64, 10)),
+                                        blockPosition()),
                                 new ProgramGraph.Node(
                                         2, AeromanipProgramNodeIds.LAUNCH_BLOCK_STRUCTURE, 1,
                                         legacyConfiguration),
                                 new ProgramGraph.Node(
                                         3, CommonProgramNodeIds.DIRECTION_CONSTANT, 1,
-                                        direction(0.0, 1.0, 0.0))
+                                        upwardDirection())
                         ),
                         List.of(
                                 edge(0, "flow", 2, "flow"),
@@ -122,20 +122,20 @@ class ProgramClipboardCodecTest {
                         && edge.to().nodeId() == toNode && edge.to().port().equals(toPort));
     }
 
-    private static JsonObject blockPosition(int x, int y, int z) {
+    private static JsonObject blockPosition() {
         var configuration = new JsonObject();
         configuration.addProperty("dimension", "minecraft:overworld");
-        configuration.addProperty("x", x);
-        configuration.addProperty("y", y);
-        configuration.addProperty("z", z);
+        configuration.addProperty("x", 10);
+        configuration.addProperty("y", 64);
+        configuration.addProperty("z", 10);
         return configuration;
     }
 
-    private static JsonObject direction(double x, double y, double z) {
+    private static JsonObject upwardDirection() {
         var configuration = new JsonObject();
-        configuration.addProperty("x", x);
-        configuration.addProperty("y", y);
-        configuration.addProperty("z", z);
+        configuration.addProperty("x", 0.0);
+        configuration.addProperty("y", 1.0);
+        configuration.addProperty("z", 0.0);
         return configuration;
     }
 

@@ -67,6 +67,7 @@ import org.academy.api.server.ability.AbilityBlockDrops;
 import org.academy.api.server.ability.AbilitySystemServer;
 import org.academy.internal.common.ability.Skills;
 import org.academy.internal.common.ability.darkmatter.skills.lv1.DarkmatterShaping;
+import org.academy.internal.common.world.entity.EntityTypes;
 import org.academy.internal.common.world.item.DarkmatterItemUtil;
 import org.academy.internal.common.world.item.ItemDataComponents;
 import org.academy.internal.common.world.item.SpatialStorageUnitItem;
@@ -164,11 +165,11 @@ public final class DarkmatterModifierRuntime {
                 weapon, DarkmatterModifiers.FEATHER_PURSUIT);
         if (feathers > 0 && target.level() instanceof ServerLevel level) {
             for (var index = 0; index < feathers; index++) {
-                var feather = org.academy.internal.common.world.entity.EntityTypes
+                var feather = EntityTypes
                         .DARKMATTER_FEATHER_PROJECTILE.get().create(
                                 level, EntitySpawnReason.TRIGGERED);
                 if (feather == null) continue;
-                var angle = Math.PI * 2.0 * index / Math.max(1, feathers);
+                var angle = Math.PI * 2.0 * index / feathers;
                 feather.configure(attacker, target,
                         new Vec3(Math.cos(angle), 0.1, Math.sin(angle)),
                         0.5f + 0.35f * DarkmatterItemUtil.effectAlphaPower(weapon),
@@ -273,14 +274,13 @@ public final class DarkmatterModifierRuntime {
         return ItemStack.EMPTY;
     }
 
-    private static boolean randomTeleport(LivingEntity entity, int maximumRange) {
+    private static void randomTeleport(LivingEntity entity, int maximumRange) {
         for (var attempt = 0; attempt < 16; attempt++) {
             var x = entity.getX() + (entity.getRandom().nextDouble() - 0.5) * maximumRange * 2.0;
             var y = entity.getY() + entity.getRandom().nextIntBetweenInclusive(-8, 8);
             var z = entity.getZ() + (entity.getRandom().nextDouble() - 0.5) * maximumRange * 2.0;
-            if (entity.randomTeleport(x, y, z, true)) return true;
+            if (entity.randomTeleport(x, y, z, true)) return;
         }
-        return false;
     }
 
     @EventBusSubscriber(modid = AcademyCraft.MOD_ID)
@@ -467,10 +467,9 @@ public final class DarkmatterModifierRuntime {
                                    InteractionHand hand, BlockPos center,
                                    int level, BlockHitResult originalHit) {
         var changed = false;
-        var radius = level;
         var world = player.level();
-        for (var x = -radius; x <= radius; x++)
-            for (var z = -radius; z <= radius; z++) {
+        for (var x = -level; x <= level; x++)
+            for (var z = -level; z <= level; z++) {
                 var pos = center.offset(x, 0, z);
                 var state = world.getBlockState(pos);
                 if (state.is(INTERACT_HARVESTABLES)) {

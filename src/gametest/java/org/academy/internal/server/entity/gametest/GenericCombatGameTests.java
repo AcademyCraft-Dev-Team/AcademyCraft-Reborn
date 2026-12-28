@@ -38,6 +38,7 @@ import org.academy.api.server.entity.ShieldSuppressionService;
 import org.academy.internal.common.ability.accelerator.reflection.compat.VectorProjectileCollisionPolicy;
 import org.jspecify.annotations.NonNull;
 
+import java.lang.reflect.InvocationTargetException;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
@@ -156,7 +157,7 @@ public final class GenericCombatGameTests {
                 try {
                     unsafeImpact.invoke(incoming, new EntityHitResult(peer));
                     throw new IllegalStateException("Regression fixture did not expose its original null-owner failure");
-                } catch (java.lang.reflect.InvocationTargetException expected) {
+                } catch (InvocationTargetException expected) {
                     check(expected.getCause() instanceof NullPointerException, "Original impact failure must be the null-owner dereference");
                 }
             } catch (ReflectiveOperationException failure) { throw new IllegalStateException(failure); }

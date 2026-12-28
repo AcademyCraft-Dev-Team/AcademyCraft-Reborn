@@ -113,7 +113,8 @@ public final class PrecisionOperationAreasGameTest {
             rejects(action::validate);
             BINDINGS.put(player.getUUID(), anchor);
             var bound = new ProgramSpaceGameTest.Run(player, category, query);
-            var nearby = bound.execute(AcademyCraft.academy("program/core/query/factor_nearby"), "entity",
+            var nearby = bound.execute(AcademyCraft.academy("program/core/query/factor_nearby"),
+                    new ProgramFactorSpatialNodes.BoxConfiguration("entity", false),
                     Map.of("position", List.of(vector(Vec3.atCenterOf(anchor)))));
             checkTarget(nearby, target, true, "bound area");
             var ray = AcademyCraft.academy("program/core/query/factor_raycast");
@@ -151,7 +152,7 @@ public final class PrecisionOperationAreasGameTest {
     private static void checkTarget(Map<String, ProgramValue<?>> outputs, ArmorStand target, boolean expected, String label) {
         var value = outputs.get("value").value();
         var ref = new ProgramFactor.Entity(target.getUUID());
-        boolean found = value instanceof ProgramFactor.Collection c ? c.values().contains(ref) : value.equals(ref);
+        boolean found = value instanceof ProgramFactor.Collection(var members) ? members.contains(ref) : value.equals(ref);
         if (found != expected) throw new AssertionError(label + " expected=" + expected + " got " + value);
     }
 
@@ -159,6 +160,7 @@ public final class PrecisionOperationAreasGameTest {
         var level = player.level();
         var original = player.position();
         var attribute = requireAttribute(player, PlayerAttributes.PRECISION_OPERATION_RANGE_MULTIPLIER);
+        var entityQuery = new ProgramFactorSpatialNodes.BoxConfiguration("entity", false);
         var pos = Vec3.atCenterOf(helper.absolutePos(new BlockPos(4, 10, 4)));
         var target = new ArmorStand(level, pos.x, pos.y, pos.z);
         helper.assertTrue(level.addFreshEntity(target), Component.literal("Range fixture failed to spawn"));
@@ -184,16 +186,15 @@ public final class PrecisionOperationAreasGameTest {
                         var look = AcademyCraft.academy("program/core/query/factor_look_target");
                         var near = AcademyCraft.academy("program/core/query/factor_nearby");
                         checkTarget(run.execute(look, "entity", Map.of()), target, expected, label + " sight");
-                        checkTarget(run.execute(near, "entity", Map.of("position", List.of(vector(origin)))),
+                        checkTarget(run.execute(near, entityQuery, Map.of("position", List.of(vector(origin)))),
                                 target, expected, label + " nearby");
-                        checkTarget(run.execute(near, "entity", Map.of("position", List.of(vector(origin)),
+                        checkTarget(run.execute(near, entityQuery, Map.of("position", List.of(vector(origin)),
                                 "radius", List.of(new ProgramValue<>(ProgramValueTypes.FLOAT, 2.0)))), target, false, label + " small");
                         checkTarget(run.execute(AcademyCraft.academy("program/core/query/factor_raycast"), "entity",
                                 Map.of("position", List.of(vector(origin.add(0, 1, 0))),
                                         "direction", List.of(vector(new Vec3(0, 0, 1))))), target, expected, label + " ray");
                         if (expected) checkTarget(run.execute(AcademyCraft.academy("program/core/query/factor_box_targets"),
-                                new ProgramFactorSpatialNodes.BoxConfiguration("entity", false),
-                                Map.of("from", List.of(vector(pos)), "to", List.of(vector(pos)))), target, true, label + " box");
+                                entityQuery, Map.of("from", List.of(vector(pos)), "to", List.of(vector(pos)))), target, true, label + " box");
                     }
                 }
                 AcademyCraft.LOGGER.info("RANGE PASS {} base={} x1/x2/x4", category, base);

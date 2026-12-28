@@ -10,9 +10,9 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 @Mixin(value = NetworkManager.class, remap = false)
 public abstract class MixinMisakaNetworkManager {
     @Inject(method = "register(Ljava/lang/Class;)V", at = @At("HEAD"), remap = false)
-    private void academy$replaceStaticRegistration(Class<?> listenerClass, CallbackInfo ci) {
+    private void academy$replaceStaticRegistration(Class<?> listenerClass, CallbackInfo ignoredCi) {
         NetworkRegistrationPolicy.replaceStaticRegistration(
-                (NetworkManager) (Object) this,
+                NetworkManager.class.cast(this),
                 listenerClass
         );
     }

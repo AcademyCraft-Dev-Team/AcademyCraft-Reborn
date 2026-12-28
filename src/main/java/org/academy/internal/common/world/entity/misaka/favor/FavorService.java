@@ -207,7 +207,7 @@ public final class FavorService {
             @Nullable ResourceKey<Level> dimA,
             @Nullable ResourceKey<Level> dimB
     ) {
-        if (chunkA == null || chunkB == null || dimA == null || dimB == null || !dimA.equals(dimB)) {
+        if (chunkA == null || chunkB == null || dimA == null || !dimA.equals(dimB)) {
             return false;
         }
         return Math.max(Math.abs(chunkA.x() - chunkB.x()), Math.abs(chunkA.z() - chunkB.z()))

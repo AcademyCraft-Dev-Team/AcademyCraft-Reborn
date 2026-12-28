@@ -10,6 +10,7 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.ChunkPos;
+import net.minecraft.world.level.CommonLevelAccessor;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.entity.ChestBlockEntity;
@@ -170,9 +171,15 @@ public final class NativeStructurePhysicsRegionsSmoke {
         // The automatically restored B must fail closed on a digest mismatch while A proceeds.
         // Mutate before its first native step; changing an already running body is ordinary rebuild.
         put(b, CELL, new StructureBlockData(Blocks.STONE_SLAB.defaultBlockState()));
-        report.append("automatic_region_handles_restored=true\nregion_ids_retained=true\n"
-                + "pre_step_checkpoint_preserved=true\nduplicate_resume_rejected=true\n"
-                + "ambiguous_singular_calls_rejected=true\nunknown_uuid_isolated=true\nresumed_rebased_bounds=true\n");
+        report.append("""
+                automatic_region_handles_restored=true
+                region_ids_retained=true
+                pre_step_checkpoint_preserved=true
+                duplicate_resume_rejected=true
+                ambiguous_singular_calls_rejected=true
+                unknown_uuid_isolated=true
+                resumed_rebased_bounds=true
+                """);
         server.tickRateManager().setFrozen(false); frozen = false;
         next(Phase.RESUME_A);
     }
@@ -472,7 +479,8 @@ public final class NativeStructurePhysicsRegionsSmoke {
     }
 
     private double minimumY(StructureHandle handle) {
-        var bounds = NativeStructurePhysicsGeometry.captureStructure(storage(handle)).bounds();
+        var bounds = NativeStructurePhysicsGeometry.captureStructure(
+                runtime.storageLevel(handle.reference()).orElseThrow()).bounds();
         double result = Double.POSITIVE_INFINITY;
         for (int x = 0; x < 2; x++) for (int y = 0; y < 2; y++) for (int z = 0; z < 2; z++) {
             result = Math.min(result, handle.pose().localToWorldPoint(new Vec3(x == 0 ? bounds.minX : bounds.maxX,
@@ -630,7 +638,9 @@ public final class NativeStructurePhysicsRegionsSmoke {
     private record RegionBounds(UUID id, AABB bounds) {}
     private static String resultName(String stage) { return "native-physics-regions-" + stage + "-result.txt"; }
     private static String exitName(String stage) { return "native-physics-regions-" + stage + "-exit.txt"; }
-    private ServerLevel storage(StructureHandle handle) { return runtime.storageLevel(handle.reference()).orElseThrow(); }
+    private CommonLevelAccessor storage(StructureHandle handle) {
+        return runtime.storageLevel(handle.reference()).orElseThrow();
+    }
     private static NativeStructurePhysics.Diagnostics diagnostics(StructurePhysicsRegion region) { return ((NativeStructurePhysics.Region) region).diagnostics(); }
     private static void ready(StructurePhysicsRegion region) { require(region.status() == StructurePhysicsRegion.Status.READY, "Unexpected region state: " + region.id() + " " + region.status() + " " + region.diagnostic()); }
     private static Vec3 center(StructureHandle handle) { return handle.pose().localToWorldPoint(CENTER); }

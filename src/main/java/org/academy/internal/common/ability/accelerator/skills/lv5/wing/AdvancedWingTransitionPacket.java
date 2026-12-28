@@ -4,6 +4,7 @@ import io.netty.buffer.ByteBuf;
 import net.minecraft.client.multiplayer.ClientPacketListener;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
+import org.academy.internal.client.render.vfx.WhiteWingVfxClient;
 import org.academy.internal.client.render.vfx.WingVfx;
 import org.academy.internal.common.network.PacketTypes;
 import org.misaka.MisakaNetworkClient;
@@ -44,7 +45,7 @@ public final class AdvancedWingTransitionPacket extends Packet<ClientPacketListe
         @SubscribePacket
         public static void handleTransition(AdvancedWingTransitionPacket packet) {
             WingVfx.enqueueBlackToWhiteTransition(packet.entityId);
-            org.academy.internal.client.render.vfx.WhiteWingVfxClient.transition(packet.entityId);
+            WhiteWingVfxClient.transition(packet.entityId);
         }
     }
 }

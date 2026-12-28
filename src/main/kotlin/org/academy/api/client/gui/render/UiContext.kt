@@ -20,6 +20,7 @@ import org.academy.api.client.gui.layout.MeasureSpec
 import org.academy.api.client.gui.render.BatchProcessor.UboUploader
 import org.academy.api.client.gui.widget.WidgetContainer
 import org.academy.api.client.render.UniformPayload
+import org.academy.api.client.render.post.BackdropBlurEngine
 import org.academy.api.client.thread.MainThread
 import org.academy.api.client.thread.RenderThread
 import org.academy.api.client.thread.runOnRenderThread
@@ -140,7 +141,7 @@ open class UiContext {
         guiScaledH: Float,
         aboveTarget: RenderTarget?,
         blurRegions: List<BlurRegion>,
-        backdropBlur: org.academy.api.client.render.post.BackdropBlurEngine? = null
+        backdropBlur: BackdropBlurEngine? = null
     ) {
         for (ubo in dynamicUniformStorages.values) ubo.endFrame()
 
@@ -176,7 +177,7 @@ open class UiContext {
         guiScaledW: Float,
         guiScaledH: Float,
         effectiveScale: Float,
-        backdropBlur: org.academy.api.client.render.post.BackdropBlurEngine
+        backdropBlur: BackdropBlurEngine
     ) {
         if (segments.isEmpty()) return
 

@@ -3,6 +3,7 @@ package org.academy.internal.common.skilldata;
 import com.google.gson.annotations.SerializedName;
 import net.minecraft.resources.Identifier;
 import org.academy.AcademyCraft;
+import org.jspecify.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -11,7 +12,7 @@ public final class LocationTeleportData extends SkillData {
     public static final Identifier ID = AcademyCraft.academy("location_teleport_data");
 
     @SerializedName("marks")
-    private List<Mark> marks = new ArrayList<>();
+    private @Nullable List<Mark> marks = new ArrayList<>();
     private transient long marksRevision;
 
     @SerializedName("selectedMarkIndex")
@@ -54,19 +55,19 @@ public final class LocationTeleportData extends SkillData {
         }
         migrateLegacySelection();
         for (var index = last; index >= first; index--) {
-            marks.remove(index);
+            getMarks().remove(index);
             adjustSelectionsAfterRemoval(index);
         }
         marksRevision++;
         return true;
     }
 
-    @Deprecated(forRemoval = false)
+    @Deprecated
     public int getSelectedMarkIndex() {
         return getQuickMarkIndex();
     }
 
-    @Deprecated(forRemoval = false)
+    @Deprecated
     public void setSelectedMarkIndex(int selectedMarkIndex) {
         this.selectedMarkIndex = selectedMarkIndex;
         quickMarkIndex = selectedMarkIndex;

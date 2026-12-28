@@ -1,5 +1,6 @@
 package org.academy.api.common.structure;
 
+import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 import org.academy.internal.common.structure.upgrade.launch.KineticStructureFlight;
 
@@ -21,7 +22,7 @@ public final class StructureProjectileFlight {
         return KineticStructureFlight.observe(actor, source, tier);
     }
 
-    public static boolean active(net.minecraft.server.MinecraftServer server, StructureRef source) {
+    public static boolean active(MinecraftServer server, StructureRef source) {
         return KineticStructureFlight.active(server, source);
     }
 }

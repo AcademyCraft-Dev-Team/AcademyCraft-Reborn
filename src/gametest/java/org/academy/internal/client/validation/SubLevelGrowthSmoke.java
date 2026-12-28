@@ -1,13 +1,18 @@
 package org.academy.internal.client.validation;
 
 import com.google.gson.GsonBuilder;
+import io.netty.buffer.Unpooled;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.screens.PauseScreen;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.nbt.*;
+import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.Container;
 import net.minecraft.world.InteractionHand;
+import net.minecraft.world.entity.item.ItemEntity;
+import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.GameType;
@@ -18,15 +23,20 @@ import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
+import net.neoforged.neoforge.event.level.BlockDropsEvent;
 import net.neoforged.neoforge.event.tick.ServerTickEvent;
+import net.neoforged.neoforge.network.connection.ConnectionType;
 import org.academy.AcademyCraft;
 import org.academy.api.common.structure.*;
 import org.academy.api.common.structure.upgrade.*;
 import org.academy.internal.client.sublevel.SubLevelClientState;
+import org.academy.internal.common.structure.space.NativeStructureView;
+import org.academy.internal.common.world.damagesource.DestroyBlocksSetting;
 import org.academy.nativebridge.physics.*;
 import org.academy.internal.common.structure.transaction.*;
 import org.academy.internal.common.structure.upgrade.lifecycle.*;
 import org.academy.internal.common.sublevel.*;
+import org.lwjgl.glfw.GLFW;
 import java.nio.file.*;
 import java.util.*;
 
@@ -53,7 +63,7 @@ public final class SubLevelGrowthSmoke {
             if (player == null) {
                 player = event.getServer().getPlayerList().getPlayers().getFirst();
                 player.setGameMode(GameType.SURVIVAL);
-                org.academy.internal.common.world.damagesource.DestroyBlocksSetting.setDestroyBlocksEnabled(player, true);
+                DestroyBlocksSetting.setDestroyBlocksEnabled(player, true);
                 runtime = SubLevelServer.runtime(player.level()).orElseThrow();
             }
             player.setNoGravity(true); player.setDeltaMovement(Vec3.ZERO); player.resetFallDistance();
@@ -176,7 +186,7 @@ public final class SubLevelGrowthSmoke {
         CHECKS.add("placement_cancel_preserves_stack_and_door_keeps_both_halves");
         CHECKS.add("removal_shrinks_view_and_collision_without_rebasing");
     }
-    private static void place(SubLevel body, BlockPos clicked, Direction face, net.minecraft.world.item.Item item, boolean cancel) {
+    private static void place(SubLevel body, BlockPos clicked, Direction face, Item item, boolean cancel) {
         var point = Vec3.atCenterOf(clicked).add(Vec3.atLowerCornerOf(face.getUnitVec3i()).scale(.5));
         var eye = body.pose().localToWorldPoint(point.add(Vec3.atLowerCornerOf(face.getUnitVec3i()).scale(2.5)));
         player.connection.teleport(eye.x,eye.y-player.getEyeHeight(),eye.z,0,0);
@@ -205,12 +215,12 @@ public final class SubLevelGrowthSmoke {
         controller.tick(player.level().getServer(),SubLevelServer.MINING_FEEDBACK);
         check(handle.world().read(local).state().isAir(),"outer mining did not remove block");
         check(dropEvents == prior+1,"outer mining bypassed global BlockDropsEvent");
-        var drops = player.level().getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class,
+        var drops = player.level().getEntitiesOfClass(ItemEntity.class,
                 new AABB(body.pose().localToWorldPoint(Vec3.atCenterOf(local)),body.pose().localToWorldPoint(Vec3.atCenterOf(local))).inflate(2));
         check(drops.stream().filter(drop -> drop.getItem().is(Items.SLIME_BLOCK)).mapToInt(drop -> drop.getItem().getCount()).sum() == 1,"outer drop was lost or duplicated");
         CHECKS.add("outer_survival_mining_emits_global_drop_event_and_one_host_drop");
     }
-    @SubscribeEvent public static void drops(net.neoforged.neoforge.event.level.BlockDropsEvent event) {
+    @SubscribeEvent public static void drops(BlockDropsEvent event) {
         if (!MODE.isEmpty() && runtime != null && event.getLevel() == runtime.storage().level()) dropEvents++;
     }
 
@@ -240,20 +250,21 @@ public final class SubLevelGrowthSmoke {
         CHECKS.add("restart_restores_all_expanded_cells_and_full_chest_payload");
     }
     private static void verifyWideCodec() {
-        var view = new org.academy.internal.common.structure.space.NativeStructureView(List.of(
-                new org.academy.internal.common.structure.space.NativeStructureView.Cell(new BlockPos(-200,-2,201),Blocks.STONE.defaultBlockState())));
-        var buffer = new net.minecraft.network.RegistryFriendlyByteBuf(io.netty.buffer.Unpooled.buffer(),player.level().registryAccess(),
-                net.neoforged.neoforge.network.connection.ConnectionType.OTHER);
+        var view = new NativeStructureView(List.of(
+                new NativeStructureView.Cell(new BlockPos(-200,-2,201),Blocks.STONE.defaultBlockState())));
+        var buffer = new RegistryFriendlyByteBuf(Unpooled.buffer(),player.level().registryAccess(),
+                ConnectionType.OTHER);
         try {
-            org.academy.internal.common.structure.space.NativeStructureView.STREAM_CODEC.encode(buffer,view);
-            var decoded = org.academy.internal.common.structure.space.NativeStructureView.STREAM_CODEC.decode(buffer);
+            NativeStructureView.STREAM_CODEC.encode(buffer,view);
+            var decoded = NativeStructureView.STREAM_CODEC.decode(buffer);
             check(decoded.cells().equals(view.cells()) && !buffer.isReadable(),"wide view codec truncated coordinates");
         } finally { buffer.release(); }
         CHECKS.add("wide_view_codec_preserves_signed_coordinates");
     }
     @SubscribeEvent public static void restoration(StructureRestorationEvent event) {
         if (restoring == null || !event.reference().id().equals(restoring.id().value())) return;
-        var alignment = RestorationGrid.align(restoring.pose(),event.placements().stream().map(value -> value.localPosition()).toList());
+        var alignment = RestorationGrid.align(restoring.pose(),
+                event.placements().stream().map(StructureGridRestoration.Placement::localPosition).toList());
         RESTORED.clear(); var world = handle(restoring).world();
         for (var placement : event.placements()) {
             var data = StructureCellPayload.normalize(world.read(placement.localPosition()));
@@ -264,15 +275,15 @@ public final class SubLevelGrowthSmoke {
         try { Files.writeString(directory.resolve("growth-"+MODE+"-result.json"),new GsonBuilder().setPrettyPrinting().create().toJson(Map.of("passed",!failed,"failure",failure,"checks",CHECKS,"server_ticks",ticks))); }
         catch (Exception error) { AcademyCraft.LOGGER.error("Growth report failed",error); }
     }
-    @SubscribeEvent public static void clientTick(ClientTickEvent.Post event) {
+    @SubscribeEvent public static void clientTick(ClientTickEvent.Post ignored) {
         if (MODE.isEmpty() || closing) return;
         var mc = Minecraft.getInstance();
         if (complete || failed) { closing = true; mc.stop(); return; }
         if (mc.player == null || mc.level == null) return;
         directory = mc.gameDirectory.toPath().toAbsolutePath().normalize();
         check(directory.getFileName().toString().startsWith("native-sublevel-direct-smoke"),"isolated fixture required");
-        if (mc.gui.screen() instanceof net.minecraft.client.gui.screens.PauseScreen) mc.gui.setScreen(null);
-        if (!ready) org.lwjgl.glfw.GLFW.glfwIconifyWindow(mc.getWindow().handle());
+        if (mc.gui.screen() instanceof PauseScreen) mc.gui.setScreen(null);
+        if (!ready) GLFW.glfwIconifyWindow(mc.getWindow().handle());
         ready = true;
         clientSawExpansion |= SubLevelClientState.snapshots(mc.level).stream().anyMatch(snapshot ->
                 !snapshot.view().getBlockState(new BlockPos(-33,0,0)).isAir() && !snapshot.view().getBlockState(new BlockPos(34,0,0)).isAir());

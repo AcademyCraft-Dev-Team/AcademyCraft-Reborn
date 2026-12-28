@@ -1,5 +1,6 @@
 package org.academy.api.common.ability;
 
+import io.netty.buffer.Unpooled;
 import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -60,7 +61,7 @@ class WingControlIntentTest {
         var changed = new WingControlIntent(5, 30, 0, 0.37f);
         assertTrue(sender.shouldSend(initial, 0));
         assertTrue(sender.shouldSend(changed, 1));
-        var buf = io.netty.buffer.Unpooled.buffer();
+        var buf = Unpooled.buffer();
         try {
             WingControlIntent.CODEC.encode(buf, changed);
             assertEquals(changed, WingControlIntent.CODEC.decode(buf));

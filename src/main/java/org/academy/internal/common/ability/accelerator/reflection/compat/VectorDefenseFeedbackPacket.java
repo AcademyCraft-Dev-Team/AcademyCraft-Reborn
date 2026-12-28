@@ -4,7 +4,6 @@ import io.netty.buffer.ByteBuf;
 import net.minecraft.client.multiplayer.ClientPacketListener;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
-import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import org.academy.internal.client.ability.VectorReflectionClientRuntime;
 import org.academy.internal.common.network.PacketTypes;
@@ -42,7 +41,7 @@ public final class VectorDefenseFeedbackPacket
     }
 
     public static void broadcast(ServerPlayer defender, long serverTick) {
-        if (!(defender.level() instanceof ServerLevel level)) return;
+        var level = defender.level();
         var packet = new VectorDefenseFeedbackPacket(defender.getId(), serverTick);
         for (var observer : level.players()) {
             if (observer.distanceToSqr(defender) <= 128.0 * 128.0) {

@@ -27,6 +27,7 @@ import org.jspecify.annotations.NonNull;
 import org.misaka.api.common.network.packet.Packet;
 
 import java.lang.management.ManagementFactory;
+import java.lang.management.ThreadMXBean;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.security.MessageDigest;
@@ -170,7 +171,7 @@ public final class ProgramNetworkBenchmarkGameTests {
         else throw new IllegalArgumentException("Expected clientbound packet");
     }
     @SuppressWarnings("unchecked") private static StreamCodec<ByteBuf, Packet<?, ?>> codec(Packet<?, ?> packet) {
-        return (StreamCodec<ByteBuf, Packet<?, ?>>) (StreamCodec<?, ?>) packet.getPacketType().codec();
+        return (StreamCodec<ByteBuf, Packet<?, ?>>) packet.getPacketType().codec();
     }
     private static byte[] encode(Packet<?, ?> packet) {
         return ProgramNetworkMetrics.observeUnprofiled(() -> {
@@ -189,10 +190,10 @@ public final class ProgramNetworkBenchmarkGameTests {
     private static void validate(Observation observation, byte[] expected) {
         check(observation.payloadBytes() == expected.length && Arrays.equals(expected, encode(observation.packet())), "codec payload changed");
     }
-    private static long cpu(java.lang.management.ThreadMXBean bean) {
+    private static long cpu(ThreadMXBean bean) {
         return bean.isCurrentThreadCpuTimeSupported() && bean.isThreadCpuTimeEnabled() ? bean.getCurrentThreadCpuTime() : -1;
     }
-    private static long allocated(java.lang.management.ThreadMXBean bean) {
+    private static long allocated(ThreadMXBean bean) {
         return bean instanceof com.sun.management.ThreadMXBean value && value.isThreadAllocatedMemorySupported()
                 && value.isThreadAllocatedMemoryEnabled() ? value.getThreadAllocatedBytes(Thread.currentThread().threadId()) : -1;
     }

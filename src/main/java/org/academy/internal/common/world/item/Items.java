@@ -6,6 +6,7 @@ import net.minecraft.world.item.equipment.ArmorType;
 import net.neoforged.neoforge.registries.DeferredHolder;
 import net.neoforged.neoforge.registries.DeferredRegister;
 import org.academy.AcademyCraft;
+import org.academy.api.common.ability.AbilityResourceItem;
 import org.academy.internal.common.world.entity.EntityTypes;
 import org.academy.internal.common.world.level.block.Blocks;
 
@@ -120,10 +121,10 @@ public final class Items {
                     new MisakaEquipmentItem(properties, MisakaEquipmentItem.Kind.BANDAGE));
     public static final DeferredHolder<Item, ResourceContainerItem> COMPRESSED_AIR_CANISTER =
             ITEMS.registerItem("compressed_air_canister", properties -> new ResourceContainerItem(properties,
-                    org.academy.api.common.ability.AbilityResourceItem.Type.COMPRESSED_AIR));
+                    AbilityResourceItem.Type.COMPRESSED_AIR));
     public static final DeferredHolder<Item, ResourceContainerItem> IRON_SAND_UNIT =
             ITEMS.registerItem("iron_sand_unit", properties -> new ResourceContainerItem(properties,
-                    org.academy.api.common.ability.AbilityResourceItem.Type.IRON_SAND));
+                    AbilityResourceItem.Type.IRON_SAND));
     public static final DeferredHolder<Item, BlockItem> LABORATORY_LIGHT_WALL_PANEL =
             ITEMS.registerSimpleBlockItem("laboratory_light_wall_panel", Blocks.LABORATORY_LIGHT_WALL_PANEL);
     public static final DeferredHolder<Item, BlockItem> LABORATORY_GRAY_WALL_PANEL =

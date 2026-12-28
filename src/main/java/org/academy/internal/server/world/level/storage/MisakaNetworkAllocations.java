@@ -81,7 +81,7 @@ public final class MisakaNetworkAllocations extends SavedData {
             if (entry.getKey() == null || entry.getValue() == null) {
                 continue;
             }
-            int value = Math.max(0, Math.min(100, entry.getValue()));
+            int value = Math.clamp(entry.getValue(), 0, 100);
             if (sum + value > 100) {
                 value = 100 - sum;
             }
@@ -96,7 +96,7 @@ public final class MisakaNetworkAllocations extends SavedData {
         return out;
     }
 
-    public static int sum(Map<UUID, Integer> percents) {
+    public static int sum(@Nullable Map<UUID, Integer> percents) {
         if (percents == null) {
             return 0;
         }
@@ -111,7 +111,7 @@ public final class MisakaNetworkAllocations extends SavedData {
         return server.overworld().getDataStorage().computeIfAbsent(SAVED_DATA_TYPE);
     }
 
-    public Map<UUID, Integer> get(UUID networkId) {
+    public Map<UUID, Integer> get(@Nullable UUID networkId) {
         if (networkId == null) {
             return Map.of();
         }
@@ -124,7 +124,7 @@ public final class MisakaNetworkAllocations extends SavedData {
         return stored == null ? 0 : stored.getOrDefault(playerId, 0);
     }
 
-    public void set(UUID networkId, Map<UUID, Integer> percents) {
+    public void set(@Nullable UUID networkId, Map<UUID, Integer> percents) {
         if (networkId == null) {
             return;
         }
@@ -139,7 +139,7 @@ public final class MisakaNetworkAllocations extends SavedData {
     }
 
     /** Ensure integrated networks without rows default 100% to {@code privilegePlayer}. */
-    public void ensureDefaultPrivilege(UUID networkId, UUID privilegePlayer) {
+    public void ensureDefaultPrivilege(@Nullable UUID networkId, @Nullable UUID privilegePlayer) {
         if (networkId == null || privilegePlayer == null) {
             return;
         }

@@ -20,7 +20,7 @@ public final class ElectricRingEmitter {
                 number("opacity", 1), number("detail", 1), number("flicker_rate", 18));
     }
 
-    public static SimNode create(VfxBlock block, PortValueSource ports) {
+    public static SimNode create(VfxBlock block, PortValueSource ignoredPorts) {
         long group = SkyDischargeEmitter.newGroup();
         float[] epoch = {Float.NaN};
         var path = new ArcCurve();

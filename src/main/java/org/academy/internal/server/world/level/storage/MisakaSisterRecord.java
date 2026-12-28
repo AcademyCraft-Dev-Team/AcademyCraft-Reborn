@@ -6,6 +6,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.Level;
+import org.academy.api.common.ability.AbilityActorState;
 import org.academy.internal.common.world.entity.misaka.MisakaPersonality;
 import org.academy.internal.common.world.entity.misaka.WanderStyle;
 import org.jspecify.annotations.Nullable;
@@ -113,11 +114,11 @@ public final class MisakaSisterRecord {
             AwakeState.CODEC.fieldOf("awake").forGetter(MisakaSisterRecord::awakeSnapshot),
             DailyState.CODEC.fieldOf("daily").forGetter(MisakaSisterRecord::dailySnapshot),
             Codec.INT.fieldOf("rescued_day_index").forGetter(r -> r.rescuedDayIndex),
-            org.academy.api.common.ability.AbilityActorState.CODEC.optionalFieldOf("ability").forGetter(r -> Optional.ofNullable(r.ability))
+            AbilityActorState.CODEC.optionalFieldOf("ability").forGetter(r -> Optional.ofNullable(r.ability))
     ).apply(instance, MisakaSisterRecord::fromCodec));
 
     public final UUID misakaUuid;
-    public org.academy.api.common.ability.@Nullable AbilityActorState ability;
+    public @Nullable AbilityActorState ability;
     public final int serial;
     public MisakaPersonality personality;
     public boolean awakened;
@@ -170,7 +171,7 @@ public final class MisakaSisterRecord {
             AwakeState awake,
             DailyState daily,
             int rescuedDayIndex,
-            Optional<org.academy.api.common.ability.AbilityActorState> ability
+            Optional<AbilityActorState> ability
     ) {
         var record = new MisakaSisterRecord(misakaUuid, serial, personality, rescuedDayIndex);
         record.ability = ability.orElse(null);

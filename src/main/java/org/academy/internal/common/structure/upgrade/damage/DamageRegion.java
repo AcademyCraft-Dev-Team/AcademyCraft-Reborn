@@ -5,6 +5,7 @@ import net.minecraft.util.Mth;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 
+import java.util.Collections;
 import java.util.Iterator;
 
 /** Sphere tests in the cell's own frame; broad-phase bounds never count as occupied content. */
@@ -30,9 +31,9 @@ public final class DamageRegion {
 
     public static Iterator<BlockPos> cells(Vec3 center, double radius, AABB envelope) {
         var region = bounds(center, radius);
-        if (!region.intersects(envelope)) return java.util.Collections.emptyIterator();
+        if (!region.intersects(envelope)) return Collections.emptyIterator();
         var area = region.intersect(envelope);
-        if (area.getXsize() <= 0 || area.getYsize() <= 0 || area.getZsize() <= 0) return java.util.Collections.emptyIterator();
+        if (area.getXsize() <= 0 || area.getYsize() <= 0 || area.getZsize() <= 0) return Collections.emptyIterator();
         // Lazy enumeration is essential: a radius-256 query must not allocate a 513^3 list.
         return BlockPos.betweenClosed(Mth.floor(area.minX), Mth.floor(area.minY), Mth.floor(area.minZ),
                 Mth.floor(area.maxX), Mth.floor(area.maxY), Mth.floor(area.maxZ)).iterator();

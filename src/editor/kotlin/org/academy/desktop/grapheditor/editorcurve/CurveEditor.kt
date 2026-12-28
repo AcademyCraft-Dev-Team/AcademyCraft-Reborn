@@ -18,8 +18,6 @@ class CurveEditor {
     private var selected = -1
     private var draggingKey = -1
     private var draggingTangent = 0 // 1=in, 2=out
-    private var hoverTime = 0f
-    private var hoverValue = 0f
 
     private var plotX = 0f
     private var plotY = 0f
@@ -57,7 +55,7 @@ class CurveEditor {
         drawGrid(draw)
         drawCurveLine(draw)
         drawKeyframes(draw)
-        handleInteraction(draw)
+        handleInteraction()
 
         ImGui.endChild()
 
@@ -121,7 +119,7 @@ class CurveEditor {
         draw.addCircleFilled(hx, hy, 4f, col(0.9f, 0.6f, 0.3f))
     }
 
-    private fun handleInteraction(draw: imgui.ImDrawList) {
+    private fun handleInteraction() {
         val mouseX = ImGui.getMousePosX()
         val mouseY = ImGui.getMousePosY()
         val hovered = ImGui.isWindowHovered()
@@ -296,6 +294,6 @@ class CurveEditor {
     companion object {
         private const val PAD = 20f
         private const val HANDLE_PX = 40f
-        private val CHILD_FLAGS = ImGuiWindowFlags.NoScrollbar or ImGuiWindowFlags.NoScrollWithMouse
+        private const val CHILD_FLAGS = ImGuiWindowFlags.NoScrollbar or ImGuiWindowFlags.NoScrollWithMouse
     }
 }

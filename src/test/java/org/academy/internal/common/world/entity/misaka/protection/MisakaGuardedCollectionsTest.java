@@ -21,6 +21,8 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.NoSuchElementException;
+import java.util.Set;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.stream.Stream;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -49,7 +51,7 @@ class MisakaGuardedCollectionsTest {
     @MethodSource("guardedMaps")
     <K> void valuesIteratorSkipsRemovedSnapshotKeys(Map<K, String> map, List<K> keys) {
         var iterator = map.values().iterator();
-        map.remove(keys.get(0));
+        map.remove(keys.getFirst());
         assertTrue(iterator.hasNext());
         assertTrue(iterator.hasNext());
         assertEquals("second", iterator.next());
@@ -83,9 +85,9 @@ class MisakaGuardedCollectionsTest {
         var entries = map.entrySet().iterator();
         var values = map.values().iterator();
         var keyIterator = map.keySet().iterator();
-        assertEquals(keys.get(0), entries.next().getKey());
+        assertEquals(keys.getFirst(), entries.next().getKey());
         assertEquals("first", values.next());
-        assertEquals(keys.get(0), keyIterator.next());
+        assertEquals(keys.getFirst(), keyIterator.next());
         map.clear();
         assertFalse(entries.hasNext());
         assertFalse(values.hasNext());
@@ -123,13 +125,13 @@ class MisakaGuardedCollectionsTest {
     <K> void iteratorMutationsCheckCurrentValuePermissions(Map<K, String> map, List<K> keys) {
         var iterator = map.entrySet().iterator();
         var protectedEntry = iterator.next();
-        map.put(keys.get(0), "protected");
+        map.put(keys.getFirst(), "protected");
         assertEquals("protected", protectedEntry.setValue("replacement"));
         assertEquals("protected", protectedEntry.getValue());
         map.remove(keys.get(1));
         assertTrue(iterator.hasNext());
         iterator.remove();
-        assertEquals("protected", map.get(keys.get(0)));
+        assertEquals("protected", map.get(keys.getFirst()));
         assertThrows(IllegalStateException.class, iterator::remove);
         var ordinaryEntry = iterator.next();
         assertEquals(keys.get(2), ordinaryEntry.getKey());
@@ -296,7 +298,7 @@ class MisakaGuardedCollectionsTest {
             }
             assertEquals(List.of("protected", "protected"), list);
             list.removeAll(List.of("protected"));
-            list.retainAll(List.of());
+            list.retainAll(List.<String>of());
             list.subList(0, list.size()).clear();
             assertEquals(List.of("protected", "protected"), list);
             list.listIterator().next();
@@ -327,12 +329,12 @@ class MisakaGuardedCollectionsTest {
         assertFalse(set.add("forged"));
         set.removeIf(value -> true);
         set.clear();
-        assertEquals(java.util.Set.of("protected"), set);
+        assertEquals(Set.of("protected"), set);
     }
 
     @Test
     void authorizingTheOperationAllowsNormalMutation() {
-        var permitted = new java.util.concurrent.atomic.AtomicBoolean(false);
+        var permitted = new AtomicBoolean(false);
         var map = MisakaGuardedCollections.map(new HashMap<>(Map.of(1, "protected")), ignored -> permitted.get());
         map.clear();
         assertEquals(1, map.size());

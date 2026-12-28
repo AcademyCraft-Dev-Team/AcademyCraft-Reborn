@@ -35,6 +35,7 @@ import org.academy.internal.common.ability.teleport.skills.lv3.LocationTeleport;
 import org.academy.internal.common.entitycontrol.EntityMotionGuard;
 import org.academy.internal.common.entitycontrol.MultipartEntityTargeting;
 import org.academy.internal.common.network.PacketTypes;
+import org.academy.internal.common.sounds.SkillSounds;
 import org.jspecify.annotations.Nullable;
 import org.misaka.MisakaNetworkClient;
 import org.misaka.MisakaNetworkServer;
@@ -168,6 +169,7 @@ public final class QuickLocationTeleport extends Skill {
                 }
                 if (teleported) {
                     AbilityCastPresentation.triggerPose(player, SkillCastPoseId.TELEPORT_SNAP_BLINK, 9);
+                    SkillSounds.QUICK_LOCATION_TELEPORT_QUICK.play(player);
                 }
                 finalTarget.resetFallDistance();
             });
@@ -209,6 +211,7 @@ public final class QuickLocationTeleport extends Skill {
             var moved = new boolean[1];
             skill.executeActive(player, (ctx, actualCost) -> moved[0] =
                     StructureTeleports.teleport(player.level(), player, request) == StructureTeleports.Result.TELEPORTED);
+            if (moved[0]) SkillSounds.QUICK_LOCATION_TELEPORT_MASS.play(player);
             if (moved[0]) AbilityCastPresentation.triggerPose(player, SkillCastPoseId.TELEPORT_SNAP_BLINK, 9);
             return moved[0];
         }

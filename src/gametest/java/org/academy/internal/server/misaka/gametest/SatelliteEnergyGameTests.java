@@ -39,7 +39,9 @@ import org.academy.internal.common.world.level.block.Blocks;
 import org.academy.internal.common.world.level.block.entity.EnergyLaserTowerBlockEntity;
 import org.academy.internal.common.world.level.block.entity.SolarGenBlockEntity;
 import org.academy.internal.common.world.level.block.entity.WirelessNodeBlockEntity;
+import org.academy.internal.server.misaka.MisakaEquipmentCharging;
 import org.academy.internal.server.misaka.MisakaOrbitalStrikeSupport;
+import org.academy.internal.server.world.level.storage.MisakaEquipmentChargingData;
 import org.academy.internal.server.world.level.storage.MisakaNetworkGovernance;
 import org.academy.internal.server.world.level.storage.MisakaRelayEntry;
 import org.academy.internal.server.world.level.storage.MisakaRelayRegistry;
@@ -149,8 +151,8 @@ public final class SatelliteEnergyGameTests {
                 fixture.tower().setEnergyStored(200_000);
                 fixture.feed();
                 var item = (AbilityControlTabletItem) tablet.getItem();
-                item.setStoredEnergy(tablet, item.getMaxEnergyStored(tablet) - 7);
-                item.setStoredEnergy(second, item.getMaxEnergyStored(second));
+                AbilityControlTabletItem.setStoredEnergy(tablet, item.getMaxEnergyStored(tablet) - 7);
+                AbilityControlTabletItem.setStoredEnergy(second, item.getMaxEnergyStored(second));
                 int before = fixture.tower().getEnergyStored();
                 helper.assertTrue(SatelliteEnergyService.chargeEquipment(receiver, receiver, fixture.network(), 1000) == 7,
                         "Partially full equipment requests only its remaining capacity");
@@ -165,12 +167,12 @@ public final class SatelliteEnergyGameTests {
                                 && before - fixture.tower().getEnergyStored() == 300,
                         "FE is written back to the inventory slot without losing items or energy");
                 receiver.getInventory().setItem(21, ItemStack.EMPTY);
-                item.setStoredEnergy(tablet, 0);
+                AbilityControlTabletItem.setStoredEnergy(tablet, 0);
                 var governance = MisakaNetworkGovernance.get(server);
                 governance.revoke(fixture.network(), receiver.getUUID(), MisakaNetworkPermission.ENERGY_USE);
-                var preferences = org.academy.internal.server.world.level.storage.MisakaEquipmentChargingData.get(server);
+                var preferences = MisakaEquipmentChargingData.get(server);
                 preferences.configure(receiver.getUUID(), fixture.network(), true);
-                org.academy.internal.server.misaka.MisakaEquipmentCharging.configure(receiver, fixture.network(), false);
+                MisakaEquipmentCharging.configure(receiver, fixture.network(), false);
                 helper.assertTrue(!preferences.settings(receiver.getUUID()).enabled(),
                         "A player can disable charging after energy permission has been revoked");
                 governance.grant(fixture.network(), receiver.getUUID(), receiver.getGameProfile().name(), MisakaNetworkPermission.ACCESS);

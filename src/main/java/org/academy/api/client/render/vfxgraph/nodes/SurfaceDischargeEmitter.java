@@ -33,7 +33,7 @@ public final class SurfaceDischargeEmitter {
                 number("crawl_rate", 5), number("surface_detail", 1));
     }
 
-    public static SimNode create(VfxBlock block, PortValueSource ports) {
+    public static SimNode create(VfxBlock block, PortValueSource ignoredPorts) {
         return new Emitter(block);
     }
 

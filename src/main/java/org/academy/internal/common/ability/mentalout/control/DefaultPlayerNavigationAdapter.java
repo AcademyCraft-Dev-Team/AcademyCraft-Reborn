@@ -32,7 +32,7 @@ public final class DefaultPlayerNavigationAdapter implements PlayerNavigationAda
     };
 
     private static @Nullable PlayerMovementMode vehicleMode(Entity vehicle, ServerPlayer subject) {
-        if (vehicle == null || vehicle.getControllingPassenger() != subject) return null;
+        if (vehicle.getControllingPassenger() != subject) return null;
         var id = BuiltInRegistries.ENTITY_TYPE.getKey(vehicle.getType()).getPath();
         if (id.equals("boat") || id.endsWith("_boat")) return PlayerMovementMode.BOAT;
         if (id.contains("minecart")) return PlayerMovementMode.RAIL;

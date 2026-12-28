@@ -2,6 +2,7 @@ package org.academy.internal.server.misaka;
 
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
+import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.item.ItemStack;
 import net.neoforged.fml.ModList;
@@ -13,6 +14,7 @@ import org.jspecify.annotations.Nullable;
 import top.theillusivec4.curios.api.CuriosApi;
 
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 
 /** Scans whether registered Misaka compute devices are present on a player. */
@@ -68,13 +70,13 @@ public final class MisakaDevicePresence {
                 out.add(device);
             }
         }
-        out.sort((a, b) -> a.id().compareTo(b.id()));
+        out.sort(Comparator.comparing(MisakaComputeDevice::id));
         return out;
     }
 
     private static boolean hasWorn(ServerPlayer player, MisakaComputeDevice device) {
-        for (var slot : net.minecraft.world.entity.EquipmentSlot.values()) {
-            if (slot.getType() == net.minecraft.world.entity.EquipmentSlot.Type.HUMANOID_ARMOR
+        for (var slot : EquipmentSlot.values()) {
+            if (slot.getType() == EquipmentSlot.Type.HUMANOID_ARMOR
                     && safeMatches(device, player.getItemBySlot(slot))) return true;
         }
         if (!ModList.get().isLoaded("curios")) {

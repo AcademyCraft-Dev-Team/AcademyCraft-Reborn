@@ -78,7 +78,7 @@ public final class FrozenExecutionClient {
         });
     }
 
-    @SubscribeEvent public static void tick(ClientTickEvent.Post event) {
+    @SubscribeEvent public static void tick(ClientTickEvent.Post ignored) {
         updateScene();
         if (scene == null || Minecraft.getInstance().isPaused()) return;
         ACTIVE.values().removeIf(effect -> scene.getGameTime() - effect.started >= effect.duration);
@@ -101,7 +101,7 @@ public final class FrozenExecutionClient {
         if (level != scene) { ACTIVE.clear(); scene = level; }
     }
 
-    @SubscribeEvent public static void logout(ClientPlayerNetworkEvent.LoggingOut event) { ACTIVE.clear(); scene = null; }
+    @SubscribeEvent public static void logout(ClientPlayerNetworkEvent.LoggingOut ignored) { ACTIVE.clear(); scene = null; }
 
     @SubscribeEvent public static void playerCloned(ClientPlayerNetworkEvent.Clone event) {
         ACTIVE.values().removeIf(effect -> effect.targetId.equals(event.getNewPlayer().getUUID()));

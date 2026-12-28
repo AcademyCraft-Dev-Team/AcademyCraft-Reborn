@@ -110,7 +110,7 @@ public final class WirelessNetworkData extends SavedData {
      * @param fallbackOverworld when the node is missing in {@code level}, also try the server overworld
      *                          (Misaka topology is overworld-authoritative).
      */
-    public static String displayName(ServerLevel level, @Nullable BlockPos pos, boolean fallbackOverworld) {
+    public static String displayName(@Nullable ServerLevel level, @Nullable BlockPos pos, boolean fallbackOverworld) {
         if (level == null || pos == null) {
             return "";
         }

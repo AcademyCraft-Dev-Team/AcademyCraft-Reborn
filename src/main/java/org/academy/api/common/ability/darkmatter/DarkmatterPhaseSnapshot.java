@@ -22,10 +22,9 @@ public record DarkmatterPhaseSnapshot(
         var beta = total - alpha;
         // Gamma is an independent, fully available phase reserve. Alpha/beta tuning only
         // redistributes their shared pool; it must never weaken the ultimate phase.
-        var gamma = total;
         return new DarkmatterPhaseSnapshot(
-                level, total, alpha, beta, gamma,
-                alpha / 50.0f, beta / 50.0f, gamma / 50.0f, gammaActive
+                level, total, alpha, beta, total,
+                alpha / 50.0f, beta / 50.0f, total / 50.0f, gammaActive
         );
     }
 

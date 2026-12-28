@@ -30,6 +30,7 @@ import org.academy.api.client.gui.layout.SizeMode
 import org.academy.api.client.gui.widget.*
 import org.academy.api.client.render.Render
 import org.academy.api.client.resources.R
+import org.academy.api.client.gui.event.KeyEvent as GuiKeyEvent
 
 abstract class ContainerUiScreen<T : AbstractContainerMenu> protected constructor(
     menu: T,
@@ -299,7 +300,7 @@ abstract class ContainerUiScreen<T : AbstractContainerMenu> protected constructo
         }
 
         val event =
-            org.academy.api.client.gui.event.KeyEvent(EventType.KEY_PRESSED, e.key(), e.scancode(), e.modifiers())
+            GuiKeyEvent(EventType.KEY_PRESSED, e.key(), e.scancode(), e.modifiers())
         root.dispatchEvent(event)
         if (event.isConsumed) return true
         if (e.key() == InputConstants.KEY_ESCAPE && shouldCloseOnEsc()) {

@@ -6,6 +6,7 @@ import net.minecraft.world.entity.PositionMoveRotation;
 import net.minecraft.world.entity.Relative;
 import org.academy.api.common.damage.AbilityHitEffects;
 import org.academy.api.server.vanilla.MinecraftServerContext;
+import org.academy.internal.common.ability.accelerator.flight.WingFlightPose;
 import org.academy.internal.common.ability.mentalout.control.PlayerControlSessionManager;
 import org.academy.internal.common.ability.mentalout.control.MentalControlRuntime;
 import org.academy.internal.common.entitycontrol.EntityMotionGuard;
@@ -26,16 +27,16 @@ public abstract class MixinServerGamePacketListenerImpl {
 
     @Inject(method = "teleport(Lnet/minecraft/world/entity/PositionMoveRotation;Ljava/util/Set;)V", at = @At("HEAD"), cancellable = true)
     private void academy$guardSpatialTeleport(PositionMoveRotation change, Set<Relative> relatives, CallbackInfo ci) {
-        var player = ((ServerGamePacketListenerImpl) (Object) this).player;
+        var player = ServerGamePacketListenerImpl.class.cast(this).player;
         var destination = PositionMoveRotation.calculateAbsolute(PositionMoveRotation.of(player), change, relatives).position();
         if (EntityMotionGuard.shouldBlockSpatialTeleport(player, destination)) ci.cancel();
     }
 
     @Inject(method = "tick", at = @At("HEAD"))
-    private void academy$allowActiveMagneticHover(CallbackInfo ci) {
-        var player = ((ServerGamePacketListenerImpl) (Object) this).player;
+    private void academy$allowActiveMagneticHover(CallbackInfo ignoredCi) {
+        var player = ServerGamePacketListenerImpl.class.cast(this).player;
         if (MagnetManipulation.Server.isControllingSelfMovement(player)
-                || org.academy.internal.common.ability.accelerator.flight.WingFlightPose.hasActiveWing(player)) clientIsFloating = false;
+                || WingFlightPose.hasActiveWing(player)) clientIsFloating = false;
     }
 
     private static final String ENSURE_MAIN_THREAD =
@@ -54,9 +55,9 @@ public abstract class MixinServerGamePacketListenerImpl {
             ServerboundMovePlayerPacket packet,
             CallbackInfo ci
     ) {
-        var listener = (ServerGamePacketListenerImpl) (Object) this;
+        var listener = ServerGamePacketListenerImpl.class.cast(this);
         var player = listener.player;
-        if (org.academy.api.common.damage.AbilityHitEffects.electricalInterruptionTicks(player) > 0) {
+        if (AbilityHitEffects.electricalInterruptionTicks(player) > 0) {
             player.connection.teleport(player.getX(), player.getY(), player.getZ(),
                     packet.getYRot(player.getYRot()), packet.getXRot(player.getXRot()));
             ci.cancel();
@@ -77,38 +78,38 @@ public abstract class MixinServerGamePacketListenerImpl {
 
     @Inject(method = "handleInteract", at = @At(value = "INVOKE", target = ENSURE_MAIN_THREAD,
             shift = At.Shift.AFTER), cancellable = true)
-    private void academy$blockControlledInteract(ServerboundInteractPacket packet, CallbackInfo ci) {
+    private void academy$blockControlledInteract(ServerboundInteractPacket ignoredPacket, CallbackInfo ci) {
         if (academy$blocksUntrustedAction()) ci.cancel();
     }
 
     @Inject(method = "handlePlayerAction", at = @At(value = "INVOKE", target = ENSURE_MAIN_THREAD,
             shift = At.Shift.AFTER), cancellable = true)
-    private void academy$blockControlledPlayerAction(ServerboundPlayerActionPacket packet, CallbackInfo ci) {
+    private void academy$blockControlledPlayerAction(ServerboundPlayerActionPacket ignoredPacket, CallbackInfo ci) {
         if (academy$blocksUntrustedAction()) ci.cancel();
     }
 
     @Inject(method = "handleUseItemOn", at = @At(value = "INVOKE", target = ENSURE_MAIN_THREAD,
             shift = At.Shift.AFTER), cancellable = true)
-    private void academy$blockControlledUseItemOn(ServerboundUseItemOnPacket packet, CallbackInfo ci) {
+    private void academy$blockControlledUseItemOn(ServerboundUseItemOnPacket ignoredPacket, CallbackInfo ci) {
         if (academy$blocksUntrustedAction()) ci.cancel();
     }
 
     @Inject(method = "handleUseItem", at = @At(value = "INVOKE", target = ENSURE_MAIN_THREAD,
             shift = At.Shift.AFTER), cancellable = true)
-    private void academy$blockControlledUseItem(ServerboundUseItemPacket packet, CallbackInfo ci) {
+    private void academy$blockControlledUseItem(ServerboundUseItemPacket ignoredPacket, CallbackInfo ci) {
         if (academy$blocksUntrustedAction()) ci.cancel();
     }
 
     @Inject(method = "handleSetCarriedItem", at = @At(value = "INVOKE", target = ENSURE_MAIN_THREAD,
             shift = At.Shift.AFTER), cancellable = true)
-    private void academy$blockControlledHotbar(ServerboundSetCarriedItemPacket packet, CallbackInfo ci) {
+    private void academy$blockControlledHotbar(ServerboundSetCarriedItemPacket ignoredPacket, CallbackInfo ci) {
         if (academy$blocksUntrustedAction()) ci.cancel();
     }
 
     @Inject(method = "handlePlayerCommand", at = @At(value = "INVOKE", target = ENSURE_MAIN_THREAD,
             shift = At.Shift.AFTER), cancellable = true)
     private void academy$blockControlledPlayerCommand(
-            ServerboundPlayerCommandPacket packet,
+            ServerboundPlayerCommandPacket ignoredPacket,
             CallbackInfo ci
     ) {
         if (academy$blocksUntrustedAction()) ci.cancel();
@@ -117,14 +118,14 @@ public abstract class MixinServerGamePacketListenerImpl {
     @Inject(method = "handlePlayerAbilities", at = @At(value = "INVOKE", target = ENSURE_MAIN_THREAD,
             shift = At.Shift.AFTER), cancellable = true)
     private void academy$blockControlledPlayerAbilities(
-            ServerboundPlayerAbilitiesPacket packet,
+            ServerboundPlayerAbilitiesPacket ignoredPacket,
             CallbackInfo ci
     ) {
         if (academy$blocksUntrustedAction()) ci.cancel();
     }
 
     private boolean academy$blocksUntrustedAction() {
-        var player = ((ServerGamePacketListenerImpl) (Object) this).player;
+        var player = ServerGamePacketListenerImpl.class.cast(this).player;
         var context = (MinecraftServerContext) player.level().getServer();
         var temporallyPaused = context.hasAcademyCraftServer()
                 && !((TemporalRuntime) context.getAcademyCraftServer()

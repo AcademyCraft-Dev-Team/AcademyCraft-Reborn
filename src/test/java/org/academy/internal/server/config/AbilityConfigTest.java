@@ -8,6 +8,7 @@ import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class AbilityConfigTest {
@@ -114,7 +115,7 @@ class AbilityConfigTest {
         var config = AbilityConfig.Action.INSTANCE.getDefault();
 
         assertEquals(1.0f, config.damageMultiplier);
-        assertTrue(SkillTuning.globalDamageMultiplier(config) == 1.0f);
+        assertEquals(1.0f, SkillTuning.globalDamageMultiplier(config));
         // A skill with no entry must still resolve to neutral values.
         assertEquals(1.0f, SkillTuning.damageMultiplier(config, "vector_blast"));
         assertEquals(1.0f, SkillTuning.rangeMultiplier(config, "vector_blast"));
@@ -143,7 +144,7 @@ class AbilityConfigTest {
         var first = config.seed("disarm");
         var second = config.seed("disarm");
 
-        assertTrue(first == second);
+        assertSame(first, second);
         assertEquals(1, config.group("teleport").size());
     }
 

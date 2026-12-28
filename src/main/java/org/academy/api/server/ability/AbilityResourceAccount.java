@@ -1,5 +1,7 @@
 package org.academy.api.server.ability;
 
+import org.jspecify.annotations.Nullable;
+
 /** Server-thread resource ledger. Amounts are final costs, with discounts already applied. */
 public interface AbilityResourceAccount {
     double current();
@@ -15,7 +17,7 @@ public interface AbilityResourceAccount {
     }
 
     /** Accounts backed by occupations should override this with an exact reservation receipt. */
-    default @org.jspecify.annotations.Nullable Debit debit(double amount) {
+    default @Nullable Debit debit(double amount) {
         if (!Double.isFinite(amount) || amount < 0 || !tryConsume(amount)) return null;
         return new Debit() {
             private boolean completed;

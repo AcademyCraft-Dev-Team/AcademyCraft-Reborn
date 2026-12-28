@@ -3,9 +3,15 @@ package org.academy.desktop.grapheditor.preview;
 import net.minecraft.client.CameraType;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.Screenshot;
+import net.minecraft.client.gui.components.Button;
+import net.minecraft.client.gui.screens.TitleScreen;
+import net.minecraft.client.input.MouseButtonEvent;
+import net.minecraft.client.input.MouseButtonInfo;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.util.Mth;
+import net.minecraft.world.entity.Mob;
+import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Blocks;
 import net.neoforged.api.distmarker.Dist;
@@ -13,6 +19,7 @@ import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
 import net.neoforged.neoforge.client.event.RenderFrameEvent;
+import net.neoforged.neoforge.client.gui.LoadingErrorScreen;
 import org.academy.api.client.render.graph.type.Value;
 import org.academy.api.client.render.vfxgraph.runtime.ActiveEffect;
 import org.academy.api.client.render.vfxgraph.shape.BlockSurfaceOcclusionSampler;
@@ -42,20 +49,20 @@ public final class SixWingsBlockClientSmoke {
     private static float expectedYaw, expectedPitch;
     private static boolean rotationSample;
 
-    @SubscribeEvent public static void tick(ClientTickEvent.Post event) {
+    @SubscribeEvent public static void tick(ClientTickEvent.Post ignored) {
         if (!Boolean.getBoolean("academy.sixWingsBlockSmoke") || finished) return;
         if (failure != null) throw new IllegalStateException("Wing block scenario failed", failure);
         if (++total > 2500) throw new IllegalStateException("Wing block scenario timed out");
         var mc = Minecraft.getInstance();
         if (mc.level == null) {
-            if (mc.gui.screen() instanceof net.neoforged.neoforge.client.gui.LoadingErrorScreen warning) {
-                for (var widget : warning.children()) if (widget instanceof net.minecraft.client.gui.components.Button button
+            if (mc.gui.screen() instanceof LoadingErrorScreen warning) {
+                for (var widget : warning.children()) if (widget instanceof Button button
                         && button.getMessage().getString().equals("Proceed to main menu")) {
-                    button.onPress(new net.minecraft.client.input.MouseButtonEvent(0, 0,
-                            new net.minecraft.client.input.MouseButtonInfo(0, 0))); break;
+                    button.onPress(new MouseButtonEvent(0, 0,
+                            new MouseButtonInfo(0, 0))); break;
                 }
             }
-            if (!opened && mc.gui.screen() instanceof net.minecraft.client.gui.screens.TitleScreen) {
+            if (!opened && mc.gui.screen() instanceof TitleScreen) {
                 opened = true; mc.createWorldOpenFlows().openWorld("railgun", mc::stop);
             }
             return;
@@ -75,8 +82,8 @@ public final class SixWingsBlockClientSmoke {
                     p.level().setBlock(new BlockPos(x, 80, z), Blocks.SMOOTH_STONE.defaultBlockState(), 3);
                     for (int y = 81; y <= 94; y++) p.level().setBlock(new BlockPos(x, y, z), Blocks.AIR.defaultBlockState(), 3);
                 }
-                for (var old : p.level().getEntitiesOfClass(net.minecraft.world.entity.Mob.class, p.getBoundingBox().inflate(100))) old.discard();
-                for (var old : p.level().getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class, p.getBoundingBox().inflate(100))) old.discard();
+                for (var old : p.level().getEntitiesOfClass(Mob.class, p.getBoundingBox().inflate(100))) old.discard();
+                for (var old : p.level().getEntitiesOfClass(ItemEntity.class, p.getBoundingBox().inflate(100))) old.discard();
                 p.setGameMode(GameType.CREATIVE); p.setNoGravity(false); p.getInventory().clearContent(); p.removeAllEffects();
                 p.getAbilities().flying = false; p.onUpdateAbilities();
                 p.teleportTo(p.level(), 0, 81, 185, Set.of(), 0, 0, false);
@@ -100,7 +107,7 @@ public final class SixWingsBlockClientSmoke {
         if (ticks == 10) server(p -> require(DarkmatterSixWings.Server.debugSetActive(p, true), "Authoritative gamma state enabled"));
         if (ticks == 25) {
             wings = DarkmatterSixWingsVfxClient.attach(mc.player);
-            diagnoseBoundary("open");
+            diagnoseOpenBoundary();
             require(mc.player.onGround() && !mc.player.isNoGravity() && !mc.player.getAbilities().flying,
                     "Open view uses a real grounded player with gravity enabled");
             require(clipped() == 0, "Open space has no artificial clip plane"); capture("angles_open");
@@ -162,7 +169,7 @@ public final class SixWingsBlockClientSmoke {
     }
 
     /** Drive known tick poses through the real render loop, including both sides of the yaw seam. */
-    @SubscribeEvent public static void beforeFrame(RenderFrameEvent.Pre event) {
+    @SubscribeEvent public static void beforeFrame(RenderFrameEvent.Pre ignored) {
         rotationSample = false;
         if (!Boolean.getBoolean("academy.sixWingsBlockSmoke") || ticks < 155 || ticks >= 215) return;
         var mc = Minecraft.getInstance();
@@ -186,7 +193,7 @@ public final class SixWingsBlockClientSmoke {
         rotationSample = partialTick > .05f && partialTick < .95f;
     }
 
-    @SubscribeEvent public static void afterFrame(RenderFrameEvent.Post event) {
+    @SubscribeEvent public static void afterFrame(RenderFrameEvent.Post ignored) {
         if (!rotationSample) return;
         rotationSample = false;
         int stage = (ticks - 155) / 20;
@@ -213,10 +220,10 @@ public final class SixWingsBlockClientSmoke {
                 + Math.abs(buffer.surfaceClipZ(i)) > .001f) count++;
         return count;
     }
-    private static void diagnoseBoundary(String stage) {
+    private static void diagnoseOpenBoundary() {
         var actor = SmokeClient.getPlayer();
         var graph = wings.effect();
-        System.out.println("[six-wings-block-smoke] Diagnostic " + stage + " position=" + actor.position()
+        System.out.println("[six-wings-block-smoke] Diagnostic open position=" + actor.position()
                 + " onGround=" + actor.onGround() + " flying=" + actor.getAbilities().flying
                 + " noGravity=" + actor.isNoGravity()
                 + " fallFlying=" + actor.isFallFlying() + " anchor=" + wings.position() + " rotation=" + wings.rotation()

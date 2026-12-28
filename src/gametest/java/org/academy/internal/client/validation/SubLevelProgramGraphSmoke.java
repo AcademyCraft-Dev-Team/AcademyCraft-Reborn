@@ -17,6 +17,7 @@ import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
 import org.academy.AcademyCraft;
 import org.academy.api.common.ability.program.*;
+import org.academy.api.common.data.AbilityData;
 import org.academy.api.common.structure.*;
 import org.academy.api.server.ability.AbilitySystemServer;
 import org.academy.internal.common.ability.AbilityCategories;
@@ -112,7 +113,7 @@ final class SubLevelProgramGraphSmoke {
     }
 
     @SubscribeEvent
-    public static void clientTick(ClientTickEvent.Post event) {
+    public static void clientTick(ClientTickEvent.Post ignored) {
         var minecraft = Minecraft.getInstance();
         if (minecraft.getConnection() == null) return;
         if (started && !complete && minecraft.player != null) {
@@ -171,9 +172,9 @@ final class SubLevelProgramGraphSmoke {
         scheduled |= running;
         check(scheduled || ++executionWait < 40, "execute packet never produced a resumable graph; inspect node failure above");
         var observed = switch (run % 3) {
-            case 0 -> VectorStructureService.diagnostic(player).map(state -> state.reference());
-            case 1 -> HighSpeedJetStructureService.diagnostic(player).map(state -> state.reference());
-            default -> MagneticStructureService.programSession(player).map(state -> state.reference());
+            case 0 -> VectorStructureService.diagnostic(player).map(VectorStructureService.Diagnostic::reference);
+            case 1 -> HighSpeedJetStructureService.diagnostic(player).map(HighSpeedJetStructureService.Diagnostic::reference);
+            default -> MagneticStructureService.programSession(player).map(MagneticStructureService.Session::reference);
         };
         observed.ifPresent(value -> {
             check(SubLevelStructureRefs.isSubLevel(value), "default graph selected legacy backend " + value.backend());
@@ -343,7 +344,7 @@ final class SubLevelProgramGraphSmoke {
         system.setPlayerLevel(player.getUUID(), 5);
         system.setPlayerBaseMaxCP(player.getUUID(), 100_000);
         system.setPlayerAvailableCP(player.getUUID(), 100_000);
-        system.setPlayerStatus(player.getUUID(), org.academy.api.common.data.AbilityData.Status.NORMAL);
+        system.setPlayerStatus(player.getUUID(), AbilityData.Status.NORMAL);
         system.addPlayerSkill(player, skill.getKeyString());
         if (!skill.isEnabled(player)) system.toggleSkill(player.getUUID(), skill.getKeyString());
         if (run % 3 == 1) {

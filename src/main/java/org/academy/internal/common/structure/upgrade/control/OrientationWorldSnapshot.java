@@ -133,9 +133,9 @@ final class OrientationWorldSnapshot implements ExtractionPlanner.ObstacleSnapsh
         if (runtime != null) {
             for (var reference : runtime.loadedReferences()) {
                 if (!reference.dimension().equals(host.dimension().identifier())) continue;
-                var region = runtime.attachedPhysicsRegion(host, reference).orElse(null);
                 // The old native engine guarantees containment in this fixed region, including its next step.
-                if (region != null && region.bounds().intersects(bounds)) return false;
+                if (runtime.attachedPhysicsRegion(host, reference)
+                        .filter(region -> region.bounds().intersects(bounds)).isPresent()) return false;
             }
         }
         // The entity backend caps movement at 16 blocks per outer tick. Its broad-phase index

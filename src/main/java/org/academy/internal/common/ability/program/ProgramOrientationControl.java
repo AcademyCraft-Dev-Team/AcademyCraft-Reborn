@@ -4,6 +4,7 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.phys.Vec3;
 import org.academy.api.common.ability.Skill;
 import org.academy.api.common.ability.program.ProgramStructureControl;
+import org.academy.api.common.ability.program.ProgramStructureOperationResult;
 import org.academy.api.common.ability.program.ProgramStructureOrientationRuntime;
 import org.academy.api.common.ability.program.ProgramStructurePose;
 import org.academy.api.common.structure.StructureDirectControl;
@@ -14,6 +15,7 @@ import org.academy.api.common.structure.upgrade.StructureOrientation;
 import org.academy.api.common.structure.upgrade.StructureOrientations;
 import org.jspecify.annotations.Nullable;
 
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -126,7 +128,7 @@ public final class ProgramOrientationControl {
         if (pending.size() >= MAX_PENDING && pending.values().stream().noneMatch(value -> value.control().equals(control))) {
             return Operation.rejected("orientation_receipt_budget");
         }
-        var submitted = new java.util.ArrayList<Operation>(1);
+        var submitted = new ArrayList<Operation>(1);
         try {
             // This shared gate checks spendable CP before invoking action and charges only accepted work.
             return StructureProgramActions.execute(player, skill, cost, () -> {
@@ -186,7 +188,7 @@ public final class ProgramOrientationControl {
             case RUNNING -> Operation.pending(result.operationId().orElseThrow(), result.detail());
             case TERRAIN_PENDING -> result.operationId().map(id -> Operation.pending(id, result.detail()))
                     .orElseGet(() -> Operation.blocked(result.detail()));
-            case COMPLETED -> new Operation(org.academy.api.common.ability.program.ProgramStructureOperationResult
+            case COMPLETED -> new Operation(ProgramStructureOperationResult
                     .completed(result.detail()), result.operationId().orElse(null));
             case BLOCKED -> Operation.blocked(result.detail());
             case UNSUPPORTED -> Operation.unavailable(result.detail());
@@ -197,12 +199,12 @@ public final class ProgramOrientationControl {
 
     private static boolean accepted(Operation operation) {
         return isPending(operation) || operation.result().status()
-                == org.academy.api.common.ability.program.ProgramStructureOperationResult.Status.COMPLETED;
+                == ProgramStructureOperationResult.Status.COMPLETED;
     }
 
     private static boolean isPending(Operation operation) {
         return operation.result().status()
-                == org.academy.api.common.ability.program.ProgramStructureOperationResult.Status.PENDING;
+                == ProgramStructureOperationResult.Status.PENDING;
     }
 
     private record Pending(ProgramStructureControl control, StructureOperation.Context context,

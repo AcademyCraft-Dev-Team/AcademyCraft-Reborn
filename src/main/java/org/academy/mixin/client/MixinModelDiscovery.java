@@ -19,7 +19,7 @@ public abstract class MixinModelDiscovery {
      * 用于添加 CoinModelGenerator 喵, 没 API 只能 mixin 了喵
      */
     @Inject(method = "<init>", at = @At("TAIL"))
-    private void coin(CallbackInfo ci) {
+    private void coin(CallbackInfo ignoredCi) {
         addSpecialModel(CoinModelGenerator.COIN_ITEM_MODEL_ID, CoinModelGenerator.INSTANCE);
     }
 }

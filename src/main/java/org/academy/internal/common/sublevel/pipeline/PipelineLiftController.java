@@ -24,7 +24,7 @@ public final class PipelineLiftController {
         if (request.epoch() == null || request.epoch().reference() == null || request.epoch().runtimeId() == null) {
             throw new IllegalArgumentException("Lift request epoch is invalid");
         }
-        if (!finite(request.sourceCenter())) throw new IllegalArgumentException("Lift source center must be finite");
+        if (isInvalidVector(request.sourceCenter())) throw new IllegalArgumentException("Lift source center must be finite");
         if (!Double.isFinite(request.rise()) || !TIERS.contains(request.rise())) {
             throw new IllegalArgumentException("Lift rise must be one of 3/5/7 blocks");
         }
@@ -39,7 +39,7 @@ public final class PipelineLiftController {
         if (previous != null && terminal(previous.phase())) return previous;
 
         var actualCenter = actual.pose().localToWorldPoint(actual.localCenterOfMass());
-        if (!finite(actualCenter)) throw new IllegalStateException("Lift observation produced a non-finite center");
+        if (isInvalidVector(actualCenter)) throw new IllegalStateException("Lift observation produced a non-finite center");
         double rise = actualCenter.y - request.sourceCenter().y;
         double horizontal = Math.hypot(actualCenter.x - request.sourceCenter().x, actualCenter.z - request.sourceCenter().z);
         boolean arrived = rise >= request.rise() - HEIGHT_TOLERANCE && horizontal <= HORIZONTAL_TOLERANCE;
@@ -91,7 +91,7 @@ public final class PipelineLiftController {
                 || phase == StructurePipeline.LiftPhase.CANCELLED;
     }
 
-    private static boolean finite(Vec3 value) {
-        return value != null && Double.isFinite(value.x) && Double.isFinite(value.y) && Double.isFinite(value.z);
+    private static boolean isInvalidVector(Vec3 value) {
+        return value == null || !Double.isFinite(value.x) || !Double.isFinite(value.y) || !Double.isFinite(value.z);
     }
 }

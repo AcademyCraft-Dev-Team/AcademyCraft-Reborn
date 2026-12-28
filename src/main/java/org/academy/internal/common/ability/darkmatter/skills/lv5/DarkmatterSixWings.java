@@ -7,7 +7,6 @@ import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.sounds.SoundSource;
 import net.minecraft.server.network.ServerGamePacketListenerImpl;
 import net.minecraft.world.entity.LivingEntity;
 import net.neoforged.bus.api.EventPriority;
@@ -35,8 +34,7 @@ import org.academy.api.common.damage.SkillDamageSource;
 import org.academy.api.common.effect.CutPlane;
 import org.academy.api.common.gson.TypeHandler;
 import org.academy.api.server.ability.AbilitySystemServer;
-import org.academy.api.server.ability.AbilitySoundFeedback;
-import org.academy.internal.common.sounds.SoundEvents;
+import org.academy.internal.common.sounds.SkillSounds;
 import org.academy.api.server.ability.DarkmatterGraphEffects;
 import org.academy.api.server.effect.EntityCutEffects;
 import org.academy.api.server.vanilla.MinecraftServerContext;
@@ -64,6 +62,7 @@ import org.misaka.api.common.network.packet.PacketType;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.WeakHashMap;
 import java.util.concurrent.ConcurrentHashMap;
 
 public final class DarkmatterSixWings extends Skill {
@@ -175,7 +174,7 @@ public final class DarkmatterSixWings extends Skill {
     }
 
     public static final class Server {
-        private static final Map<ServerPlayer, SixWingFlightState.Tracker> FLIGHT_TRACKERS = new java.util.WeakHashMap<>();
+        private static final Map<ServerPlayer, SixWingFlightState.Tracker> FLIGHT_TRACKERS = new WeakHashMap<>();
         private Server() {
         }
 
@@ -201,9 +200,6 @@ public final class DarkmatterSixWings extends Skill {
             skill.toggle(player);
             if (!wasEnabled && skill.isEnabled(player)) {
                 AbilityCastPresentation.triggerPose(player, SkillCastPoseId.DARKMATTER_WINGS_SPREAD, 13);
-            }
-            if (skill.isEnabled(player) != wasEnabled) {
-                AbilitySoundFeedback.play(player, SoundEvents.DARKMATTER_WINGS.get(), SoundSource.PLAYERS, 1.0f, 1.0f);
             }
             sync(player);
             AbilitySystemServer.getSystem(player).getDarkmatterResourceManager().requestSync(player);
@@ -278,6 +274,7 @@ public final class DarkmatterSixWings extends Skill {
             ControlSovereignty.maintain(player, Skills.DARKMATTER_SIX_WINGS.get().getKey(), active);
             var type = AttachmentTypes.DARKMATTER_SIX_WINGS.get();
             if (player.getData(type) != active) {
+                (active ? SkillSounds.DARKMATTER_SIX_WINGS_OPEN : SkillSounds.DARKMATTER_SIX_WINGS_FOLD).play(player);
                 player.setData(type, active);
                 player.syncData(type);
             }
@@ -299,6 +296,11 @@ public final class DarkmatterSixWings extends Skill {
                 FLIGHT_TRACKERS.remove(player);
             }
             var flightState = AttachmentTypes.SIX_WING_FLIGHT.get();
+            if (pose != SixWingFlightState.GROUND) {
+                    SkillSounds.DARKMATTER_SIX_WINGS_FLY.loop(player);
+                } else if (player.getData(flightState) != SixWingFlightState.GROUND) {
+                    SkillSounds.DARKMATTER_SIX_WINGS_FLY.stop(player);
+                }
             if (player.getData(flightState) != pose) {
                 player.setData(flightState, pose);
                 player.syncData(flightState);
@@ -365,8 +367,7 @@ public final class DarkmatterSixWings extends Skill {
                     () -> DarkmatterTargeting.hurt(level, target, source, 1.0f + alpha))) {
                 DarkmatterGraphEffects.lightContact(target);
                 AbilityCastPresentation.triggerPose(player, SkillCastPoseId.DARKMATTER_WINGS_SPREAD, 6, 0.0f, false);
-                AbilitySoundFeedback.playThrottled(player, "academy:darkmatter_wing_strike", 8,
-                        SoundEvents.DARKMATTER_WINGS.get(), SoundSource.PLAYERS, 1.0f, 1.15f);
+                SkillSounds.DARKMATTER_INTERFERENCE_EDGE.pulse(player, target.position(), 8);
             }
         }
 

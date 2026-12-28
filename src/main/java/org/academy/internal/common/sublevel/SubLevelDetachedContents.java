@@ -37,13 +37,14 @@ final class SubLevelDetachedContents {
             if (state.isAir()) continue; // An earlier support update may already have dropped it.
             if (!state.getCollisionShape(level, position).isEmpty()) return;
             var hostPosition = BlockPos.containing(subLevel.pose().localToWorldPoint(Vec3.atCenterOf(local)));
-            if (actor.level() != runtime.host() || !actor.isAlive() || actor.isRemoved()) return;
-            if (!runtime.host().mayInteract(actor, hostPosition)
+            var host = runtime.host();
+            if (actor.level() != host || !actor.isAlive() || actor.isRemoved()) return;
+            if (!host.mayInteract(actor, hostPosition)
                     || !SubLevelMiningRules.canMine(actor, level, position, state, level.getBlockEntity(position))) continue;
             var event = new BreakBlockEvent(level, position, state, actor);
             if (NeoForge.EVENT_BUS.post(event).isCanceled()) continue;
-            if (actor.level() != runtime.host() || !actor.isAlive() || actor.isRemoved()) return;
-            if (level.getBlockState(position) != state || !runtime.host().mayInteract(actor, hostPosition)
+            if (actor.level() != host || !actor.isAlive() || actor.isRemoved()) return;
+            if (level.getBlockState(position) != state || !host.mayInteract(actor, hostPosition)
                     || !SubLevelMiningRules.canMine(actor, level, position, state, level.getBlockEntity(position))) continue;
             level.destroyBlock(position, !actor.preventsBlockDrops(), actor);
         }

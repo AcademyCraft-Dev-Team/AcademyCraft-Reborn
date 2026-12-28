@@ -40,6 +40,7 @@ import org.academy.api.server.time.TemporalTimeline;
 import org.academy.internal.common.ability.program.ServerProgramScheduler;
 import org.academy.internal.common.network.TemporalImmunitySyncPacket;
 import org.academy.internal.common.authority.CallerAuthority;
+import org.academy.internal.common.time.ControlTerminalImmunity;
 import org.academy.internal.common.time.TemporalPlayerImmunity;
 import org.academy.mixin.common.LevelTicksAccessor;
 import org.jspecify.annotations.NonNull;
@@ -57,6 +58,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
 import java.util.WeakHashMap;
@@ -195,17 +197,17 @@ public final class TemporalRuntime implements TemporalService {
         requireServerThread();
         requireActive();
         replayAdapters.requireIdle();
-        java.util.Objects.requireNonNull(profile, "profile");
+        Objects.requireNonNull(profile, "profile");
         if (historyTicks < 1 || historyTicks > TemporalTimeline.MAX_TICKS) {
             throw new IllegalArgumentException("History must be 1.." + TemporalTimeline.MAX_TICKS + " ticks");
         }
         ServerLevel level;
-        if (scope instanceof TemporalScope.Dimension dimension) {
-            level = server.getLevel(dimension.dimension());
+        if (scope instanceof TemporalScope.Dimension(var dimension)) {
+            level = server.getLevel(dimension);
         } else if (scope instanceof TemporalScope.Sphere sphere && sphere.radius() <= TemporalTimeline.MAX_RADIUS) {
             level = server.getLevel(sphere.dimension());
-        } else if (scope instanceof TemporalScope.Entities entities && entities.entityIds().size() == 1) {
-            var entity = resolveEntity(entities.entityIds().iterator().next());
+        } else if (scope instanceof TemporalScope.Entities(var entityIds) && entityIds.size() == 1) {
+            var entity = resolveEntity(entityIds.iterator().next());
             if (entity == null || !entity.isAlive() || entity.isPassenger() || entity.isVehicle()) {
                 throw new IllegalArgumentException("Target must be alive, loaded and not riding or carrying passengers");
             }
@@ -569,7 +571,7 @@ public final class TemporalRuntime implements TemporalService {
         if (sources.isEmpty()) {
             throw new IllegalArgumentException("At least one pause source is required.");
         }
-        java.util.Objects.requireNonNull(policy, "policy");
+        Objects.requireNonNull(policy, "policy");
 
         var ownedSources = EnumSet.copyOf(sources);
         var entityId = entity.getUUID();
@@ -595,7 +597,7 @@ public final class TemporalRuntime implements TemporalService {
 
     private static boolean hasTerminalImmunity(Entity entity, TemporalPauseSource source) {
         return source == TemporalPauseSource.CONTROL_TERMINAL_DIMENSION
-                && org.academy.internal.common.time.ControlTerminalImmunity.carriesTerminal(entity);
+                && ControlTerminalImmunity.carriesTerminal(entity);
     }
 
     @Override
@@ -1239,7 +1241,7 @@ public final class TemporalRuntime implements TemporalService {
             serverTickSnapshots.clear();
             return;
         }
-        runFallbacks(null, serverTickSnapshots, ForcedTickReason.SERVER_HEARTBEAT, true);
+        runFallbacks(null, serverTickSnapshots, ForcedTickReason.SERVER_HEARTBEAT);
         entityTracking.flushSamples();
     }
 
@@ -1264,7 +1266,7 @@ public final class TemporalRuntime implements TemporalService {
             snapshots.clear();
             return;
         }
-        runFallbacks(level, snapshots, ForcedTickReason.SERVER_LEVEL, true);
+        runFallbacks(level, snapshots, ForcedTickReason.SERVER_LEVEL);
     }
 
     public boolean tryEnterGuardBypass(Level level, Entity entity) {
@@ -1294,7 +1296,7 @@ public final class TemporalRuntime implements TemporalService {
         var active = new HashSet<UUID>();
         for (var entityId : protectedEntityIds()) {
             var entity = resolveEntity(entityId);
-            if (entity == null || !shouldTrack(entity, null)) continue;
+            if (entity == null || shouldSkipTracking(entity, null)) continue;
             active.add(entityId);
 
             var state = wallClockDebtStates.computeIfAbsent(
@@ -1314,7 +1316,7 @@ public final class TemporalRuntime implements TemporalService {
                     break;
                 }
                 state.consumeForcedTick(entity.tickCount);
-                if (!shouldTrack(entity, level)) break;
+                if (shouldSkipTracking(entity, level)) break;
             }
         }
         wallClockDebtStates.keySet().removeIf(entityId -> !active.contains(entityId));
@@ -1418,22 +1420,22 @@ public final class TemporalRuntime implements TemporalService {
 
     private static String describeScope(TemporalScope scope) {
         if (scope instanceof TemporalScope.Save) return "save";
-        if (scope instanceof TemporalScope.Dimension dimension) {
-            return "dimension " + dimension.dimension().identifier();
+        if (scope instanceof TemporalScope.Dimension(var dimension)) {
+            return "dimension " + dimension.identifier();
         }
-        if (scope instanceof TemporalScope.Sphere sphere) {
+        if (scope instanceof TemporalScope.Sphere(var dimension, var center, var radius)) {
             return String.format(
                     Locale.ROOT,
                     "sphere %s (%.1f, %.1f, %.1f) r=%.1f",
-                    sphere.dimension().identifier(),
-                    sphere.center().x,
-                    sphere.center().y,
-                    sphere.center().z,
-                    sphere.radius()
+                    dimension.identifier(),
+                    center.x,
+                    center.y,
+                    center.z,
+                    radius
             );
         }
-        if (scope instanceof TemporalScope.Entities entities) {
-            return "entities " + entities.entityIds().stream()
+        if (scope instanceof TemporalScope.Entities(var entityIds)) {
+            return "entities " + entityIds.stream()
                     .map(UUID::toString)
                     .sorted()
                     .collect(Collectors.joining(","));
@@ -1456,7 +1458,7 @@ public final class TemporalRuntime implements TemporalService {
                     && existing.channel == channel) {
                 return existing;
             }
-            var binding = new ScheduledQueueBinding<T>(
+            var binding = new ScheduledQueueBinding<>(
                     this,
                     level,
                     queue,
@@ -1685,7 +1687,7 @@ public final class TemporalRuntime implements TemporalService {
     private double resolveScale(
             ResourceKey<Level> dimension,
             Vec3 position,
-            Entity subject,
+            @Nullable Entity subject,
             TemporalChannel channel
     ) {
         if (temporalFields.isEmpty()) return 1.0D;
@@ -1793,8 +1795,7 @@ public final class TemporalRuntime implements TemporalService {
     }
 
     private void resetScaleAccumulators(TemporalField field) {
-        if (field.scope() instanceof TemporalScope.Entities entities) {
-            var ids = entities.entityIds();
+        if (field.scope() instanceof TemporalScope.Entities(var ids)) {
             if (field.channels().contains(TemporalChannel.ENTITY)) {
                 ids.forEach(entityTickAccumulators::remove);
                 ids.forEach(playerTickAccumulators::remove);
@@ -1870,7 +1871,7 @@ public final class TemporalRuntime implements TemporalService {
         destination.clear();
         for (var entityId : protectedEntityIds()) {
             var entity = resolveEntity(entityId);
-            if (entity == null || !shouldTrack(entity, expectedLevel)) continue;
+            if (entity == null || shouldSkipTracking(entity, expectedLevel)) continue;
             destination.put(entityId, new TickSnapshot(
                     entity.tickCount,
                     entity.level().dimension(),
@@ -1882,14 +1883,13 @@ public final class TemporalRuntime implements TemporalService {
     private void runFallbacks(
             @Nullable ServerLevel expectedLevel,
             Map<UUID, TickSnapshot> snapshots,
-            ForcedTickReason reason,
-            boolean onePerHeartbeat
+            ForcedTickReason reason
     ) {
         for (var entry : Map.copyOf(snapshots).entrySet()) {
             var entity = resolveEntity(entry.getKey());
             var snapshot = entry.getValue();
             if (entity == null || !shouldFallback(entity, expectedLevel, snapshot)) continue;
-            forceTick((ServerLevel) entity.level(), entity, reason, onePerHeartbeat);
+            forceTick((ServerLevel) entity.level(), entity, reason, true);
         }
         snapshots.clear();
     }
@@ -1899,7 +1899,7 @@ public final class TemporalRuntime implements TemporalService {
             @Nullable ServerLevel expectedLevel,
             TickSnapshot snapshot
     ) {
-        if (snapshot.heartbeat != heartbeat || !shouldTrack(entity, expectedLevel)) {
+        if (snapshot.heartbeat != heartbeat || shouldSkipTracking(entity, expectedLevel)) {
             return false;
         }
         return entity.tickCount == snapshot.tickCount
@@ -1912,7 +1912,7 @@ public final class TemporalRuntime implements TemporalService {
             ForcedTickReason reason,
             boolean onePerHeartbeat
     ) {
-        if (!shouldTrack(entity, level)) return false;
+        if (shouldSkipTracking(entity, level)) return false;
         var entityId = entity.getUUID();
         if (onePerHeartbeat && lastFallbackHeartbeats.getOrDefault(entityId, Long.MIN_VALUE)
                 == heartbeat) {
@@ -2000,13 +2000,13 @@ public final class TemporalRuntime implements TemporalService {
         return null;
     }
 
-    private boolean shouldTrack(Entity entity, @Nullable ServerLevel expectedLevel) {
-        if (entity.isRemoved() || entity.isPassenger()) return false;
+    private boolean shouldSkipTracking(Entity entity, @Nullable ServerLevel expectedLevel) {
+        if (entity.isRemoved() || entity.isPassenger()) return true;
         if (!(entity.level() instanceof ServerLevel level) || level.getServer() != server) {
-            return false;
+            return true;
         }
-        if (expectedLevel != null && level != expectedLevel) return false;
-        return isTimeStopImmune(entity);
+        if (expectedLevel != null && level != expectedLevel) return true;
+        return !isTimeStopImmune(entity);
     }
 
     private void requireOwnedEntity(Entity entity) {

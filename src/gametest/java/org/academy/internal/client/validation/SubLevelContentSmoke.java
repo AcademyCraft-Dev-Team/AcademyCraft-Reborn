@@ -6,12 +6,15 @@ import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.entity.ChestBlockEntity;
 import net.minecraft.world.level.ChunkPos;
+import net.minecraft.world.level.entity.EntitySection;
 import net.minecraft.world.level.entity.EntitySectionStorage;
 import net.minecraft.world.level.entity.Visibility;
 import net.minecraft.world.phys.AABB;
@@ -92,10 +95,10 @@ final class SubLevelContentSmoke {
             var restored = SubLevelRestoreService.staticize(host, runtime, capture.id(), target);
             check(restored.succeeded() && restored.blocks() == 3, "staticize failed: " + restored.detail());
             migrated = entitySections(host).getExistingSectionsInChunk(hostChunk.pack())
-                    .flatMap(section -> section.getEntities())
+                    .flatMap(EntitySection::getEntities)
                     .filter(entity -> entity.getUUID().equals(itemId)).findFirst().orElse(null);
             check(entitySections(plotLevel).getExistingSectionsInChunk(plotChunk.pack())
-                    .flatMap(section -> section.getEntities()).noneMatch(entity -> entity.getUUID().equals(itemId)),
+                    .flatMap(EntitySection::getEntities).noneMatch(entity -> entity.getUUID().equals(itemId)),
                     "entity remains in hidden released plot");
         } finally {
             plotManager.updateChunkStatus(plotChunk, plotStatus);
@@ -134,7 +137,7 @@ final class SubLevelContentSmoke {
     @SuppressWarnings("unchecked")
     private static EntitySectionStorage<Entity> entitySections(ServerLevel level) {
         var manager = ((ServerLevelEntityManagerAccessor) level).academy$getEntityManager();
-        return ((PersistentEntitySectionManagerAccessor<Entity>) (Object) manager).academy$getSectionStorage();
+        return ((PersistentEntitySectionManagerAccessor<Entity>) manager).academy$getSectionStorage();
     }
 
     private static void captureAllocationFailure(MinecraftServer server) {
@@ -174,8 +177,8 @@ final class SubLevelContentSmoke {
         chest.setChanged();
     }
 
-    private static void checkChest(net.minecraft.world.level.block.entity.BlockEntity entity,
-                                   net.minecraft.world.item.Item item, int count, String label) {
+    private static void checkChest(BlockEntity entity,
+                                   Item item, int count, String label) {
         check(entity instanceof ChestBlockEntity, label + " missing");
         var stack = ((ChestBlockEntity) entity).getItem(0);
         check(stack.is(item) && stack.getCount() == count, label + " inventory changed");

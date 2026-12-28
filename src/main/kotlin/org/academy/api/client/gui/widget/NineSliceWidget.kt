@@ -2,6 +2,8 @@ package org.academy.api.client.gui.widget
 
 import com.mojang.blaze3d.systems.RenderSystem
 import com.mojang.blaze3d.textures.FilterMode
+import com.mojang.blaze3d.textures.GpuSampler
+import com.mojang.blaze3d.textures.GpuTextureView
 import net.minecraft.resources.Identifier
 import org.academy.api.client.gui.command.ImageDrawCommand
 import org.academy.api.client.gui.environment.UiEnvironment
@@ -145,8 +147,8 @@ open class NineSliceWidget(
 
     private fun submitPatch(
         context: Canvas,
-        textureView: com.mojang.blaze3d.textures.GpuTextureView,
-        sampler: com.mojang.blaze3d.textures.GpuSampler,
+        textureView: GpuTextureView,
+        sampler: GpuSampler,
         alpha: Float,
         x: Float, y: Float, w: Float, h: Float,
         u0: Float, v0: Float, u1: Float, v1: Float

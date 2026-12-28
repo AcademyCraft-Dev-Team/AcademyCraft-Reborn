@@ -9,7 +9,6 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.network.ServerGamePacketListenerImpl;
 import net.minecraft.sounds.SoundSource;
-import net.minecraft.util.Mth;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.entity.LivingEntity;
@@ -37,7 +36,9 @@ import org.academy.api.common.damage.SkillDamageSource;
 import org.academy.api.common.data.AbilityData;
 import org.academy.api.common.gson.TypeHandler;
 import org.academy.api.server.ability.AbilitySystemServer;
+import org.academy.api.server.ability.EntityAbilityService;
 import org.academy.api.server.ability.VectorDefenseProtection;
+import org.academy.api.server.damage.HealthDamageObservations;
 import org.academy.api.server.vfx.SkillVfxService;
 import org.academy.api.server.vanilla.MinecraftServerContext;
 import org.academy.internal.common.ability.AbilityCategories;
@@ -53,6 +54,7 @@ import org.academy.internal.common.ability.accelerator.skills.lv3.VectorDeviatio
 import org.academy.internal.common.attribute.PlayerAttributeRuntime;
 import org.academy.internal.common.entitycontrol.EntityControlApi;
 import org.academy.internal.common.network.PacketTypes;
+import org.academy.internal.common.skilldata.SkillData;
 import org.academy.internal.common.sounds.SoundEvents;
 import org.academy.internal.common.world.damagesource.ReflectedSkillDamageSource;
 import org.apache.commons.lang3.tuple.Pair;
@@ -102,7 +104,7 @@ public class VectorReflection extends Skill {
         InputSystem.markTimeIndependentKeyBinding(Client.KEY_NAME_TOGGLE,
                 () -> AbilitySystemClient.canToggleSkill(Skills.VECTOR_REFLECTION.get())
                         || AbilitySystemClient.getSkillData(Skills.VECTOR_REFLECTION.get())
-                        .map(data -> data.isEnabled()).orElse(false));
+                        .map(SkillData::isEnabled).orElse(false));
     }
 
     @Override
@@ -168,7 +170,7 @@ public class VectorReflection extends Skill {
                 }
 
                 @Override
-                public VectorReflection.Client.Config getDefault() {
+                public Config getDefault() {
                     return new Config();
                 }
 
@@ -390,7 +392,7 @@ public class VectorReflection extends Skill {
                     serverPlayer, source, originalDamage);
             boolean stillFullyProtected = usesFullInstanceProtection(serverPlayer);
             if (wasFullyProtected || stillFullyProtected || coordinated.handled()) {
-                org.academy.api.server.damage.HealthDamageObservations.recordVectorAdmission(serverPlayer, source,
+                HealthDamageObservations.recordVectorAdmission(serverPlayer, source,
                         stillFullyProtected ? 0.0f : coordinated.remainingDamage());
             }
             return Pair.of(coordinated.handled(), coordinated.remainingDamage());
@@ -653,7 +655,7 @@ public class VectorReflection extends Skill {
             if (!ActorVectorReflection.active(entity) || !Float.isFinite(amount) || amount <= 0) return;
             float remaining = Math.max(0, entity.getHealth() - amount);
             if (remaining <= 0) {
-                org.academy.api.server.ability.EntityAbilityService.stop(entity, Skills.VECTOR_REFLECTION.get().getKey());
+                EntityAbilityService.stop(entity, Skills.VECTOR_REFLECTION.get().getKey());
                 entity.kill((ServerLevel) entity.level());
             } else VectorHealthLedger.writeAuthorized(entity, remaining, () -> setOriginalHealth(entity, remaining));
         }

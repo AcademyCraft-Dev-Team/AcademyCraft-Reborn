@@ -9,12 +9,9 @@ import net.minecraft.world.effect.MobEffect;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.LivingEntity;
-import net.minecraft.world.entity.Mob;
-import net.minecraft.world.entity.ai.attributes.Attribute;
 import net.minecraft.world.entity.ai.attributes.AttributeInstance;
 import net.minecraft.world.entity.ai.attributes.AttributeModifier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
-import net.minecraft.world.entity.monster.Enemy;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.entity.living.LivingDeathEvent;
@@ -114,11 +111,11 @@ public final class MentaloutEmpowermentRuntime {
         return new Session(controller.getUUID(), Mode.WIDE_AREA, null, explicitIds);
     }
 
-    public static boolean startCoordinated(ServerPlayer controller, LivingEntity target) {
+    public static boolean startCoordinated(@Nullable ServerPlayer controller, LivingEntity target) {
         return controller != null && start(controller, coordinated(controller, target));
     }
 
-    public static boolean startWideArea(ServerPlayer controller, @Nullable Collection<? extends LivingEntity> explicitTargets) {
+    public static boolean startWideArea(@Nullable ServerPlayer controller, @Nullable Collection<? extends LivingEntity> explicitTargets) {
         return controller != null && start(controller, wideArea(controller, explicitTargets));
     }
 
@@ -219,7 +216,7 @@ public final class MentaloutEmpowermentRuntime {
         }
     }
 
-    public static void stop(ServerPlayer controller) {
+    public static void stop(@Nullable ServerPlayer controller) {
         if (controller == null) return;
         stop(controller.getUUID(), controller.level().getServer());
     }
@@ -444,7 +441,7 @@ public final class MentaloutEmpowermentRuntime {
     }
 
     @SubscribeEvent
-    public static void onServerStopped(ServerStoppedEvent event) {
+    public static void onServerStopped(ServerStoppedEvent ignored) {
         BY_CONTROLLER.clear();
         COORDINATED_TARGET_TO_CONTROLLER.clear();
         currentServer = null;
@@ -509,10 +506,8 @@ public final class MentaloutEmpowermentRuntime {
                 if (FriendlyFireSetting.shouldPrevent(coordinator, candidate)) return true;
             }
             var session = BY_CONTROLLER.get(player.getUUID());
-            if (session != null && session.mode == Mode.COORDINATED && session.coordinatedTarget != null) {
-                if (candidate.getUUID().equals(session.coordinatedTarget)) return true;
-            }
-            return false;
+            return session != null && session.mode == Mode.COORDINATED && session.coordinatedTarget != null
+                    && session.coordinatedTarget.equals(candidate.getUUID());
         }
 
         @Override

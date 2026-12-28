@@ -24,6 +24,7 @@ import org.academy.internal.common.ability.program.compile.ProgramBookCodec;
 import org.academy.internal.common.ability.program.registry.BaseAbilityProgramDefinition;
 import org.academy.internal.common.ability.program.registry.CommonProgramNodeIds;
 
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.*;
@@ -50,7 +51,7 @@ public final class PrecisionAutomaticNetworkSmoke {
     private PrecisionAutomaticNetworkSmoke() {}
 
     @SubscribeEvent
-    public static void tick(ClientTickEvent.Post event) {
+    public static void tick(ClientTickEvent.Post ignored) {
         if (!ENABLED || finished) return;
         var client = Minecraft.getInstance();
         if (client.player == null || client.level == null || client.getSingleplayerServer() == null) return;
@@ -206,7 +207,7 @@ public final class PrecisionAutomaticNetworkSmoke {
     }
 
     @SubscribeEvent
-    public static void render(RenderFrameEvent.Post event) {
+    public static void render(RenderFrameEvent.Post ignored) {
         if (!ENABLED || !screenshotRequested) return;
         var client = Minecraft.getInstance();
         if (client.gui.overlay() != null) return;
@@ -225,7 +226,7 @@ public final class PrecisionAutomaticNetworkSmoke {
         var entry = new JsonObject();
         if (automatic) { entry.addProperty("enabled", false); entry.addProperty("interval", 1); }
         var ticks = new JsonObject(); ticks.addProperty("value", 20);
-        return new AbilityProgram(1, UUID.nameUUIDFromBytes(name.getBytes(java.nio.charset.StandardCharsets.UTF_8)), name,
+        return new AbilityProgram(1, UUID.nameUUIDFromBytes(name.getBytes(StandardCharsets.UTF_8)), name,
                 CATEGORY, new ProgramGraph(List.of(
                         new ProgramGraph.Node(0, automatic ? CommonProgramNodeIds.TRIGGER_LOOP : BaseAbilityProgramDefinition.entryId(CATEGORY), 1, entry),
                         new ProgramGraph.Node(1, CommonProgramNodeIds.INTEGER_CONSTANT, 1, ticks),

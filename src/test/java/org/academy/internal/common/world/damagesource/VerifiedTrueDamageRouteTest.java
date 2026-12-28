@@ -13,6 +13,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class VerifiedTrueDamageRouteTest {
@@ -27,7 +28,7 @@ class VerifiedTrueDamageRouteTest {
                 Skill.class,
                 DamageSource.class, float.class);
         assertTrue(Modifier.isStatic(method.getModifiers()));
-        assertTrue(method.getReturnType() == boolean.class);
+        assertSame(boolean.class, method.getReturnType());
     }
 
     @Test

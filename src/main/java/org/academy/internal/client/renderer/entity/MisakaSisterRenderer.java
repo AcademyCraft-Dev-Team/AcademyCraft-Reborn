@@ -137,14 +137,14 @@ public final class MisakaSisterRenderer extends GeoEntityRenderer<MisakaSisterEn
             if (clip == null || !clip.equals(next.clip)) return (phase < 0.5F ? seconds : next.seconds) % length;
             double start = seconds % length;
             double end = next.seconds % length;
-            return Mth.lerp((double) phase, start, end < start ? end + length : end) % length;
+            return Mth.lerp(phase, start, end < start ? end + length : end) % length;
         }
     }
 
     @Override
     @SuppressWarnings({"rawtypes", "unchecked"})
     public void adjustModelBonesForRender(RenderPassInfo renderPassInfo, BoneSnapshots snapshots) {
-        GeoRenderState geoState = (GeoRenderState) renderPassInfo.renderState();
+        GeoRenderState geoState = renderPassInfo.renderState();
         if (Boolean.TRUE.equals(geoState.getOrDefaultGeckolibData(CARRIED, false))) {
             applyCarriedPose(snapshots);
             return;
@@ -191,6 +191,6 @@ public final class MisakaSisterRenderer extends GeoEntityRenderer<MisakaSisterEn
     }
 
     private static GeoRenderState asGeo(LivingEntityRenderState state) {
-        return (GeoRenderState) (Object) state;
+        return state;
     }
 }

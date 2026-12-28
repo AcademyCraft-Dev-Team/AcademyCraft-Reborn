@@ -1,5 +1,6 @@
 package org.academy.internal.common.ability.program;
 
+import com.google.gson.JsonElement;
 import com.google.gson.JsonParser;
 import com.mojang.serialization.Codec;
 import net.minecraft.resources.Identifier;
@@ -19,6 +20,7 @@ import java.util.UUID;
 import java.util.concurrent.Callable;
 import java.util.concurrent.Executors;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.stream.IntStream;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -67,13 +69,13 @@ class ProgramStoredBookCacheTest {
         decode(entries, sources.get(0), loads); decode(entries, sources.get(2), loads);
         decode(entries, sources.get(1), loads);
         assertEquals(4, loads.get()); assertEquals(2, entries.stats().entries()); assertEquals(2, entries.stats().evictions());
-        var probe = new ProgramStoredBookCache(); decode(probe, sources.get(0), new AtomicInteger());
+        var probe = new ProgramStoredBookCache(); decode(probe, sources.getFirst(), new AtomicInteger());
         long oneWeight = probe.stats().weight();
         var byWeight = new ProgramStoredBookCache(64, oneWeight + 1);
         decode(byWeight, sources.get(0), loads); decode(byWeight, sources.get(1), loads);
         assertEquals(1, byWeight.stats().entries()); assertTrue(byWeight.stats().weight() <= oneWeight + 1);
         var oversized = new ProgramStoredBookCache(64, oneWeight - 1);
-        decode(oversized, sources.get(0), loads); decode(oversized, sources.get(0), loads);
+        decode(oversized, sources.getFirst(), loads); decode(oversized, sources.getFirst(), loads);
         assertEquals(0, oversized.stats().entries()); assertEquals(2, oversized.stats().bypasses());
         entries.clear(); assertEquals(new ProgramStoredBookCache.Stats(0, 0, 0, 0, 0, 0), entries.stats());
     }
@@ -155,7 +157,7 @@ class ProgramStoredBookCacheTest {
 
     @Test void concurrentRequestsRetainOnePureDecodePerExactKeyWithinBothBounds() throws Exception {
         var cache = new ProgramStoredBookCache(); var loads = new AtomicInteger();
-        var sources = java.util.stream.IntStream.range(0, 16).mapToObj(i -> encoded(book(i, "7"))).toList();
+        var sources = IntStream.range(0, 16).mapToObj(i -> encoded(book(i, "7"))).toList();
         try (var pool = Executors.newFixedThreadPool(4)) {
             var jobs = new ArrayList<Callable<@Nullable Void>>();
             for (int thread = 0; thread < 4; thread++) jobs.add(() -> {
@@ -179,7 +181,7 @@ class ProgramStoredBookCacheTest {
         return program;
     }
 
-    private static com.google.gson.JsonElement configuration(ProgramBookCodec.DecodeResult result) {
+    private static JsonElement configuration(ProgramBookCodec.DecodeResult result) {
         return storedProgram(result).graph().nodes().getFirst().configuration();
     }
     private static String encoded(ProgramBook book) { return Base64.getEncoder().encodeToString(ProgramBookCodec.encode(book)); }

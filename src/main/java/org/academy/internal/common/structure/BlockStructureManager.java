@@ -5,10 +5,10 @@ import net.minecraft.core.Direction;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.item.FallingBlockEntity;
-import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.phys.Vec3;
 import org.academy.api.common.structure.BlockStructure;
 import org.academy.api.common.structure.BlockStructureCaptureOptions;
@@ -22,6 +22,8 @@ import org.academy.api.common.structure.BlockStructureSettlementMode;
 import org.academy.api.common.structure.BlockStructureSnapshot;
 import org.academy.internal.common.world.entity.structure.BlockStructureEntity;
 import org.academy.AcademyCraft;
+import org.academy.mixin.common.FallingBlockEntityInvoker;
+import org.jspecify.annotations.Nullable;
 
 import java.util.ArrayDeque;
 import java.util.ArrayList;
@@ -474,7 +476,7 @@ public final class BlockStructureManager {
             Vec3 forward,
             double minimumForwardDistance
     ) {
-        if (candidates == null || !finite(origin) || !finite(forward)
+        if (candidates == null || isInvalidVector(origin) || isInvalidVector(forward)
                 || forward.lengthSqr() <= 1.0e-8
                 || !Double.isFinite(minimumForwardDistance)
                 || minimumForwardDistance < 0.0
@@ -640,7 +642,7 @@ public final class BlockStructureManager {
             ServerLevel level, BlockStructureSnapshot snapshot, Vec3 position,
             boolean gravityEnabled, boolean restoreWhenSettled, BlockStructureTransferState transfer
     ) {
-        if (level == null || snapshot == null || snapshot.isEmpty() || !finite(position)) {
+        if (level == null || snapshot == null || snapshot.isEmpty() || isInvalidVector(position)) {
             return Optional.empty();
         }
         var blockPosition = BlockPos.containing(position);
@@ -788,10 +790,10 @@ public final class BlockStructureManager {
             for (var cell : cells) {
                 if (!falls(cell)) continue;
                 // Constructing the candidate does not mutate the block grid.
-                var state = cell.state.hasProperty(net.minecraft.world.level.block.state.properties.BlockStateProperties.WATERLOGGED)
-                        ? cell.state.setValue(net.minecraft.world.level.block.state.properties.BlockStateProperties.WATERLOGGED, false)
+                var state = cell.state.hasProperty(BlockStateProperties.WATERLOGGED)
+                        ? cell.state.setValue(BlockStateProperties.WATERLOGGED, false)
                         : cell.state;
-                var falling = org.academy.mixin.common.FallingBlockEntityInvoker.academy$create(
+                var falling = FallingBlockEntityInvoker.academy$create(
                         level, cell.position.getX() + 0.5, cell.position.getY(), cell.position.getZ() + 0.5, state);
                 fallingCells.add(falling);
                 falling.setNoGravity(true);
@@ -846,8 +848,8 @@ public final class BlockStructureManager {
         }
         var sorted = new ArrayList<>(unique);
         sorted.sort(Comparator.comparingInt((BlockPos position) -> position.getY())
-                .thenComparingInt(position -> position.getX())
-                .thenComparingInt(position -> position.getZ()));
+                .thenComparingInt(BlockPos::getX)
+                .thenComparingInt(BlockPos::getZ));
         return sorted;
     }
 
@@ -908,16 +910,16 @@ public final class BlockStructureManager {
         }
     }
 
-    private static CompoundTag saveBlockEntity(BlockEntity blockEntity, ServerLevel level) {
+    private static CompoundTag saveBlockEntity(@Nullable BlockEntity blockEntity, ServerLevel level) {
         return blockEntity == null ? null
                 : blockEntity.saveWithFullMetadata(level.registryAccess());
     }
 
-    private static boolean finite(Vec3 value) {
-        return value != null
-                && Double.isFinite(value.x)
-                && Double.isFinite(value.y)
-                && Double.isFinite(value.z);
+    private static boolean isInvalidVector(Vec3 value) {
+        return value == null
+                || !Double.isFinite(value.x)
+                || !Double.isFinite(value.y)
+                || !Double.isFinite(value.z);
     }
 
     private static void updateBoundaries(ServerLevel level, Collection<BlockPos> positions) {

@@ -11,6 +11,7 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.piston.PistonMovingBlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.chunk.LevelChunk;
 import net.neoforged.bus.api.EventPriority;
@@ -97,7 +98,7 @@ public final class RealShapingOrigins {
         var pending = PISTONS.get(level);
         var moves = pending == null ? null : pending.remove(event.getPos());
         if (moves != null) moves.forEach((pos, origin) -> {
-            if (level.getBlockEntity(pos) instanceof net.minecraft.world.level.block.piston.PistonMovingBlockEntity moving
+            if (level.getBlockEntity(pos) instanceof PistonMovingBlockEntity moving
                     && origin.matches(moving.getMovedState())) put(level.getChunkAt(pos), pos, origin);
         });
     }

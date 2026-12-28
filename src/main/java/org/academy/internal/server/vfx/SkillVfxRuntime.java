@@ -307,7 +307,7 @@ public final class SkillVfxRuntime {
     }
 
     @SubscribeEvent
-    public static void clear(ServerStoppedEvent event) {
+    public static void clear(ServerStoppedEvent ignored) {
         ACTIVE.clear();
         UPDATES.clear();
         // IDs never repeat during this JVM session, including integrated-server restarts.

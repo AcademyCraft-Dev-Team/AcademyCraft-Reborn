@@ -2,6 +2,7 @@ package org.academy.internal.client.ability.meltdowner;
 
 import com.mojang.blaze3d.platform.InputConstants;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.components.Tooltip;
@@ -85,7 +86,8 @@ public final class ZeroDimensionTransferScreen extends UiScreen {
         if (acknowledged != null) pending = null;
         boolean success = "settings_saved".equals(next.message());
         // Coordinate and corner commands also persist the draft and may echo the previous value.
-        if (!previous.settings().equals(next.settings()) || success) {
+        boolean settingsChanged = !previous.settings().equals(next.settings());
+        if (settingsChanged || success) {
             draft = editable(next.settings());
             edits.keySet().removeIf(key -> !key.equals("mark_name") && !key.equals("player"));
         }
@@ -98,7 +100,7 @@ public final class ZeroDimensionTransferScreen extends UiScreen {
         page = nextPage;
         boolean choicesChanged = previous.session() != null && next.session() != null
                 && !previous.session().candidates().equals(next.session().candidates());
-        if (acknowledged != null || success || sessionChanged || choicesChanged || !previous.settings().equals(next.settings())
+        if (acknowledged != null || success || sessionChanged || choicesChanged || settingsChanged
                 || !previous.marks().equals(next.marks()) || !previous.consent().equals(next.consent())
                 || !previous.dimensions().equals(next.dimensions()) || previous.enabled() != next.enabled()) {
             error = null;
@@ -429,7 +431,7 @@ public final class ZeroDimensionTransferScreen extends UiScreen {
     private static String number(double value) { return value == Math.rint(value) ? Long.toString((long) value) : Double.toString(value); }
     private static Component text(String key, Object... args) { return Component.translatable("screen.academy.zero_transfer." + key, args); }
     private static Component name(String key, Enum<?> value) { return text(key + "." + value.name().toLowerCase(Locale.ROOT)); }
-    private static String coordinate(Point p) { return p == null ? "—" : p.dimension() + "  " + number(p.x()) + ", " + number(p.y()) + ", " + number(p.z()); }
+    private static String coordinate(@Nullable Point p) { return p == null ? "—" : p.dimension() + "  " + number(p.x()) + ", " + number(p.y()) + ", " + number(p.z()); }
 
     private int cell(int columns) { return Math.max(12, (contentWidth - 16) / columns); }
     private int x(int column, int columns) { return contentLeft + column * cell(columns); }
@@ -506,7 +508,7 @@ public final class ZeroDimensionTransferScreen extends UiScreen {
             control.active = control.visible && control.available && pending == null;
             if (control.symbol != null) control.active &= control.symbol.equals("▴") ? scroll > 0 : scroll < maxScroll();
         }
-        if (getFocused() instanceof net.minecraft.client.gui.components.AbstractWidget widget && !widget.visible) setFocused(null);
+        if (getFocused() instanceof AbstractWidget widget && !widget.visible) setFocused(null);
     }
 
     private boolean visible(int row) { return row >= scroll && row < scroll + visibleRows(); }

@@ -8,6 +8,7 @@ import org.objectweb.asm.Opcodes;
 import org.objectweb.asm.tree.ClassNode;
 import org.objectweb.asm.tree.MethodInsnNode;
 
+import java.lang.reflect.InvocationTargetException;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
@@ -64,7 +65,7 @@ class ExternalAttachmentFieldTransformerTest {
         assertEquals(800.0, (double) storageClass.getMethod("getRadiation").invoke(instance));
         assertEquals(800.0, (double) readerClass.getMethod("readRadiation", storageClass).invoke(null, instance));
         // Null receiver preserves original NullPointerException on GETFIELD.
-        var npe = assertThrows(java.lang.reflect.InvocationTargetException.class,
+        var npe = assertThrows(InvocationTargetException.class,
                 () -> readerClass.getMethod("readRadiation", storageClass).invoke(null, new Object[]{null}));
         assertInstanceOf(NullPointerException.class, npe.getCause());
     }

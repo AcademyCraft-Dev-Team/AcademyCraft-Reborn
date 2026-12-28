@@ -43,8 +43,8 @@ class InitialAbilitySelectorTest {
 
     @Test
     void unprofiledAndLevel0CategoriesAreExcluded() {
-        var profiled = new TestCategory(0.1f, AbilityDevelopmentProfiles.RESERVED_A);
-        var categories = List.of(new Level0(), new TestCategory(0.1f, null), profiled);
+        var profiled = new TestCategory(AbilityDevelopmentProfiles.RESERVED_A);
+        var categories = List.of(new Level0(), new TestCategory(null), profiled);
 
         assertEquals(List.of(profiled), InitialAbilitySelector.bestCandidates(categories, _ -> 0.0));
     }
@@ -62,8 +62,8 @@ class InitialAbilitySelectorTest {
     }
 
     private static final class TestCategory extends AbilityCategory {
-        private TestCategory(float probability, @Nullable AbilityFactorProfile profile) {
-            super(probability, profile);
+        private TestCategory(@Nullable AbilityFactorProfile profile) {
+            super(0.1f, profile);
         }
 
         @Override

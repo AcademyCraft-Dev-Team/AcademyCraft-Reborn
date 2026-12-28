@@ -6,6 +6,7 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.AABB;
 import org.academy.api.common.structure.SpaceBlockRef;
 import org.academy.api.common.structure.upgrade.*;
 import org.academy.api.common.util.LevelUtil;
@@ -31,24 +32,24 @@ final class DamageAuthorization {
         projection = grant != null && grant.actor() == authority ? grant.handle() : null;
     }
     static @Nullable DamageAuthorization resolve(StructureDamage.Authority authority) {
-        if (authority instanceof StructureDamage.ActiveActor active && active.context().actor() instanceof ServerPlayer) {
-            return new DamageAuthorization(authority, active.context().host(), active.context().actor().getUUID());
+        if (authority instanceof StructureDamage.ActiveActor(var actorContext) && actorContext.actor() instanceof ServerPlayer) {
+            return new DamageAuthorization(authority, actorContext.host(), actorContext.actor().getUUID());
         }
-        if (authority instanceof StructureDamage.Launched launched) {
-            var grant = LiveStructureLaunches.resolve(launched.authority()).orElse(null);
-            if (grant != null) return new DamageAuthorization(authority, launched.authority().host(), grant.ownerId().orElse(grant.actorId()));
+        if (authority instanceof StructureDamage.Launched(var launch)) {
+            var grant = LiveStructureLaunches.resolve(launch).orElse(null);
+            if (grant != null) return new DamageAuthorization(authority, launch.host(), grant.ownerId().orElse(grant.actorId()));
         }
         return null;
     }
     ServerLevel host() { return host; }
     @Nullable Entity actor() {
-        if (authority instanceof StructureDamage.ActiveActor active) return active.context().actor();
+        if (authority instanceof StructureDamage.ActiveActor(var actorContext)) return actorContext.actor();
         var grant = LiveStructureLaunches.resolve(((StructureDamage.Launched)authority).authority()).orElse(null);
         return grant == null ? null : LiveStructureLaunches.actor(host, grant);
     }
     @Nullable ServerPlayer player() { return actor() instanceof ServerPlayer player ? player : null; }
     boolean available() {
-        if (authority instanceof StructureDamage.Launched launched) return LiveStructureLaunches.resolve(launched.authority()).isPresent();
+        if (authority instanceof StructureDamage.Launched(var launch)) return LiveStructureLaunches.resolve(launch).isPresent();
         var player = player();
         if (player == null || !player.isAlive() || player.isRemoved() || player.hasDisconnected()
                 || host.getServer().getLevel(host.dimension()) != host) return false;
@@ -58,19 +59,19 @@ final class DamageAuthorization {
     boolean allowed() { return available() && AbilityEffectPolicy.blockDestruction(host) != AbilityEffectPolicy.Decision.DENY; }
     boolean mayBreak(BlockPos world, BlockState block, Optional<SpaceBlockRef> cell) {
         if (!allowed()) return false;
-        if (authority instanceof StructureDamage.Launched launched) return LiveStructureLaunches.mayBreak(launched.authority(), world, block, cell);
+        if (authority instanceof StructureDamage.Launched(var launch)) return LiveStructureLaunches.mayBreak(launch, world, block, cell);
         var player = player();
-        return player != null && (projection == null || ProgramProjection.loadedArea(host, new net.minecraft.world.phys.AABB(world).inflate(1)))
+        return player != null && (projection == null || ProgramProjection.loadedArea(host, new AABB(world).inflate(1)))
                 && host.mayInteract(player, world) && LevelUtil.canAbilityBreak(host, world, block, player)
                 && allowed() && host.mayInteract(player, world);
     }
     boolean claim(UUID effect) {
-        return !(authority instanceof StructureDamage.Launched launched) || LiveStructureLaunches.claim(launched.authority(), effect);
+        return !(authority instanceof StructureDamage.Launched(var launch)) || LiveStructureLaunches.claim(launch, effect);
     }
     boolean same(DamageAuthorization other) {
         if (host != other.host) return false;
-        if (authority instanceof StructureDamage.ActiveActor active) {
-            return other.authority instanceof StructureDamage.ActiveActor candidate && active.context().actor() == candidate.context().actor();
+        if (authority instanceof StructureDamage.ActiveActor(var actorContext)) {
+            return other.authority instanceof StructureDamage.ActiveActor(var otherContext) && actorContext.actor() == otherContext.actor();
         }
         return authority.equals(other.authority);
     }

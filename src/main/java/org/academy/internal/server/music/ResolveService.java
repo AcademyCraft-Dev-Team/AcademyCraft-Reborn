@@ -1,11 +1,14 @@
 package org.academy.internal.server.music;
 
+import net.minecraft.server.level.ServerPlayer;
 import org.academy.AcademyCraft;
 import org.academy.internal.common.music.SlidingWindowRateLimiter;
+import org.academy.internal.common.music.provider.MusicProviderApi;
 import org.academy.internal.common.music.provider.MusicProviders;
 import org.academy.internal.common.music.provider.ProviderCredential;
-import org.academy.internal.common.music.provider.TrackCandidate;
+import org.academy.internal.common.network.MusicAccountPackets;
 import org.academy.internal.server.config.MusicConfig;
+import org.misaka.MisakaNetworkServer;
 
 import java.util.List;
 import java.util.Locale;
@@ -89,7 +92,7 @@ public final class ResolveService {
     }
 
     private static ResolveResult doResolve(
-            org.academy.internal.common.music.provider.MusicProviderApi providerApi,
+            MusicProviderApi providerApi,
             String trackId,
             ProviderCredential credential
     ) {
@@ -126,15 +129,15 @@ public final class ResolveService {
     }
 
     public static void handleRequest(
-            org.academy.internal.common.network.MusicAccountPackets.ResolveRequestPacket packet,
-            net.minecraft.server.level.ServerPlayer player
+            MusicAccountPackets.ResolveRequestPacket packet,
+            ServerPlayer player
     ) {
         var server = player.level().getServer();
         resolve(packet.provider(), packet.trackId())
                 .thenAccept(result -> server.execute(() -> {
                     if (player.hasDisconnected()) return;
-                    org.misaka.MisakaNetworkServer.send(player,
-                            new org.academy.internal.common.network.MusicAccountPackets.ResolveResponsePacket(
+                    MisakaNetworkServer.send(player,
+                            new MusicAccountPackets.ResolveResponsePacket(
                                     packet.provider(), packet.trackId(), result.error(), result.urls()));
                 }));
     }

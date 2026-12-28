@@ -7,6 +7,7 @@ import net.minecraft.world.phys.Vec3;
 import org.academy.api.common.ability.program.ProgramFactor;
 import org.academy.api.common.ability.program.ProgramInputView;
 import org.academy.api.common.ability.program.ProgramNodeStep;
+import org.academy.api.common.ability.program.ProgramNodeType;
 import org.academy.api.common.ability.program.ProgramStructureReference;
 import org.academy.api.common.ability.program.ProgramTextOperations;
 import org.academy.api.common.ability.program.ProgramValue;
@@ -21,6 +22,8 @@ import org.academy.internal.common.ability.program.registry.CommonProgramNodeIds
 import org.junit.jupiter.api.Test;
 
 import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -71,7 +74,7 @@ class ProgramFactorTargetNodesTest {
         assertEquals(ProgramNodeStep.Directive.RETRY, action.execute(context, settings, shared).directive());
         assertEquals(ProgramNodeStep.Directive.CONTINUE, action.execute(context, settings, shared).directive());
         assertEquals(positions, origins.stream().map(ProgramFactor.Vector::new).toList());
-        assertEquals(java.util.Collections.nCopies(9, forward), directions);
+        assertEquals(Collections.nCopies(9, forward), directions);
         var pair = new ProgramValue<>(FACTOR_COLLECTION, new ProgramFactor.Collection(positions.subList(0, 2)));
         var mismatch = new ProgramInputView(Map.of("origin", List.of(start), "direction", List.of(pair)));
         assertEquals("origin", assertThrows(ProgramActionFailure.class,
@@ -84,7 +87,7 @@ class ProgramFactorTargetNodesTest {
 
     @Test
     void spatialSelectionsKeepLegacyDefaultsAndDecodeTheEntityPicker() {
-        var types = new HashMap<Identifier, org.academy.api.common.ability.program.ProgramNodeType<?>>();
+        var types = new HashMap<Identifier, ProgramNodeType<?>>();
         ProgramFactorSpatialNodes.registerTypes(types);
         for (var path : List.of("factor_nearby", "factor_box_targets", "crosshair_region")) {
             var id = Identifier.parse("academy:program/core/query/" + path);
@@ -207,7 +210,7 @@ class ProgramFactorTargetNodesTest {
     @Test
     @SuppressWarnings("unchecked")
     void constructVectorUsesWiredComponentsAndFallsBackToInlineValues() {
-        var type = (org.academy.api.common.ability.program.ProgramNodeType<CommonProgramNodeCatalog.VectorConfiguration>)
+        var type = (ProgramNodeType<CommonProgramNodeCatalog.VectorConfiguration>)
                 Objects.requireNonNull(CommonProgramNodeCatalog.INSTANCE.find(CommonProgramNodeIds.VECTOR_CONSTRUCT));
         var config = new JsonObject();
         config.addProperty("x", -2.5);
@@ -264,7 +267,7 @@ class ProgramFactorTargetNodesTest {
     }
 
     private static ProgramFactor.Collection texts(String... values) {
-        return new ProgramFactor.Collection(java.util.Arrays.stream(values).map(ProgramFactor.Text::new)
+        return new ProgramFactor.Collection(Arrays.stream(values).map(ProgramFactor.Text::new)
                 .map(ProgramFactor.class::cast).toList());
     }
 }

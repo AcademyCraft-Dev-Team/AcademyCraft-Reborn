@@ -12,6 +12,8 @@ import net.minecraft.world.entity.TamableAnimal;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.event.entity.player.PlayerEvent;
+import net.neoforged.neoforge.event.server.ServerStoppedEvent;
 import net.neoforged.neoforge.event.tick.PlayerTickEvent;
 import org.academy.AcademyCraft;
 import org.academy.AcademyCraftClient;
@@ -44,6 +46,8 @@ import org.academy.internal.common.ability.aeromanip.VacuumVisuals;
 import org.academy.internal.common.ability.aeromanip.skills.lv2.BreathingBubble;
 import org.academy.internal.common.ability.aeromanip.skills.lv4.VortexPull;
 import org.academy.internal.common.network.PacketTypes;
+import org.academy.internal.common.skilldata.SkillData;
+import org.academy.internal.common.sounds.SkillSounds;
 import org.academy.internal.common.world.damagesource.DamageTypes;
 import org.academy.internal.server.ability.AeromanipResourceManager;
 import org.jspecify.annotations.NonNull;
@@ -129,7 +133,7 @@ public final class VacuumDomain extends Skill {
         ToggleStatusHud.Companion.registerStateProvider(
                 Skills.VACUUM_DOMAIN.get(),
                 () -> AbilitySystemClient.getSkillData(Skills.VACUUM_DOMAIN.get())
-                        .map(data -> data.isEnabled())
+                        .map(SkillData::isEnabled)
                         .orElse(false));
     }
 
@@ -205,6 +209,10 @@ public final class VacuumDomain extends Skill {
 
         public static void stop(ServerPlayer player) {
             var domain = ACTIVE.remove(player);
+            if (domain != null) {
+                SkillSounds.VACUUM_DOMAIN_VACUUM.stop(player);
+                SkillSounds.VACUUM_DOMAIN_RETURN.play(player);
+            }
             if (domain != null) domain.query.close();
         }
         private static void disable(ServerPlayer player, VacuumDomain skill) {
@@ -312,17 +320,19 @@ public final class VacuumDomain extends Skill {
                 Server.disable(player, skill);
                 return;
             }
+            SkillSounds.VACUUM_DOMAIN_VACUUM.loop(player);
+            if (opened) SkillSounds.VACUUM_DOMAIN_OPEN.play(player);
             if (opened) AbilityCastPresentation.triggerPose(player, SkillCastPoseId.AERO_DOME_HOLD, 10);
             Server.applyDomain(player, skill.getEffectiveProficiencyMilestone(player));
         }
 
-        @SubscribeEvent public static void logout(net.neoforged.neoforge.event.entity.player.PlayerEvent.PlayerLoggedOutEvent event) {
+        @SubscribeEvent public static void logout(PlayerEvent.PlayerLoggedOutEvent event) {
             if (event.getEntity() instanceof ServerPlayer player) Server.stop(player);
         }
-        @SubscribeEvent public static void dimension(net.neoforged.neoforge.event.entity.player.PlayerEvent.PlayerChangedDimensionEvent event) {
+        @SubscribeEvent public static void dimension(PlayerEvent.PlayerChangedDimensionEvent event) {
             if (event.getEntity() instanceof ServerPlayer player) Server.stop(player);
         }
-        @SubscribeEvent public static void stopped(net.neoforged.neoforge.event.server.ServerStoppedEvent event) {
+        @SubscribeEvent public static void stopped(ServerStoppedEvent ignored) {
             Server.ACTIVE.values().forEach(domain -> domain.query.close()); Server.ACTIVE.clear();
         }
     }

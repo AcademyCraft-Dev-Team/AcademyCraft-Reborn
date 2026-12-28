@@ -8,6 +8,7 @@ import net.minecraft.world.entity.LivingEntity;
 import org.academy.AcademyCraft;
 import org.academy.api.common.entitycontrol.MentalControlFeedbackApi.ImmuneFeedbackProvider;
 import org.academy.api.common.entitycontrol.MentalControlTags;
+import org.academy.api.common.entitycontrol.MentalImmunity;
 
 import java.util.Objects;
 import java.util.Set;
@@ -32,7 +33,7 @@ public final class MentalControlFeedbackRegistry {
         Objects.requireNonNull(controller, "controller");
         Objects.requireNonNull(subject, "subject");
         Objects.requireNonNull(fallback, "fallback");
-        var instanceFeedback = org.academy.api.common.entitycontrol.MentalImmunity.feedback(subject);
+        var instanceFeedback = MentalImmunity.feedback(subject);
         if (instanceFeedback.isPresent()) return instanceFeedback.get();
         if (!subject.getType().builtInRegistryHolder().is(MentalControlTags.IMMUNE)) return fallback.copy();
         var id = BuiltInRegistries.ENTITY_TYPE.getKey(subject.getType());

@@ -1,5 +1,7 @@
 package org.academy.internal.common.ability.program;
 
+import net.minecraft.world.level.block.state.BlockState;
+import org.academy.api.server.ability.program.ProgramSpacePolicy;
 import org.academy.internal.common.ability.program.registry.CommonProgramNodeCatalog;
 import org.academy.internal.common.ability.program.registry.CommonProgramNodeCatalog.ArithmeticOperator;
 import org.academy.internal.common.ability.program.registry.CommonProgramNodeCatalog.ComparisonOperator;
@@ -37,8 +39,8 @@ import org.academy.api.common.ability.program.ProgramBlockPosition;
 import org.academy.api.common.ability.program.ProgramDirection;
 import org.academy.api.common.ability.program.ProgramFactor;
 import org.academy.api.common.ability.program.ProgramStructureAnchor;
+import org.academy.api.common.ability.program.ProgramStructureFilters;
 import org.academy.api.common.ability.program.ProgramStructurePose;
-import org.academy.api.common.ability.program.ProgramStructureReference;
 import org.academy.api.common.ability.program.ProgramInputView;
 import org.academy.api.common.ability.program.ProgramNodeStep;
 import org.academy.api.common.ability.program.ProgramNumericMath;
@@ -67,7 +69,9 @@ import java.util.Optional;
 import java.util.OptionalDouble;
 import java.util.Locale;
 import java.util.concurrent.ThreadLocalRandom;
+import java.util.function.IntSupplier;
 import java.util.function.Predicate;
+import java.util.stream.Collectors;
 
 /**
  * Runtime implementations of the common node algebra.
@@ -153,9 +157,7 @@ public final class CommonProgramExecutors implements ProgramExecutorLookup {
                             "count", value(ProgramValueTypes.INTEGER, parts.size()),
                             "exists", value(ProgramValueTypes.BOOLEAN, exists)));
                 });
-        put(result, CommonProgramNodeIds.TEXT_TO_VEC3,
-                (ProgramVmContext context, CommonProgramNodeCatalog.TextToVec3Configuration configuration,
-                 ProgramInputView inputs) -> textToVec3(context, configuration, inputs));
+        put(result, CommonProgramNodeIds.TEXT_TO_VEC3, CommonProgramExecutors::textToVec3);
     }
 
     private static ProgramNodeStep textToVec3(ProgramVmContext context,
@@ -790,10 +792,10 @@ public final class CommonProgramExecutors implements ProgramExecutorLookup {
         put(result, CommonProgramNodeIds.FILTER_STRUCTURE_VALID, (context, _, inputs) ->
                 filterStructures(context, inputs, resolver(context)::isStructureValid));
         put(result, CommonProgramNodeIds.FILTER_STRUCTURE_BLOCKS,
-                (ProgramVmContext context, org.academy.api.common.ability.program.ProgramStructureFilters.Blocks configuration, ProgramInputView inputs) ->
+                (ProgramVmContext context, ProgramStructureFilters.Blocks configuration, ProgramInputView inputs) ->
                         filterStructures(context, inputs, reference -> resolver(context).structureContents(reference).filter(configuration::matches).isPresent()));
         put(result, CommonProgramNodeIds.FILTER_STRUCTURE_SOURCE,
-                (ProgramVmContext context, org.academy.api.common.ability.program.ProgramStructureFilters.Source configuration, ProgramInputView inputs) ->
+                (ProgramVmContext context, ProgramStructureFilters.Source configuration, ProgramInputView inputs) ->
                         filterStructures(context, inputs, reference -> resolver(context).structureSource(reference).filter(configuration::matches).isPresent()));
         for (var id : List.of(CommonProgramNodeIds.STRUCTURES_AROUND, CommonProgramNodeIds.NEAREST_STRUCTURE)) {
             put(result, id, (context, _, inputs) -> {
@@ -876,7 +878,7 @@ public final class CommonProgramExecutors implements ProgramExecutorLookup {
                  ProgramInputView inputs) -> {
                     var targets = resolver(context);
                     var range = targets.caster() instanceof ServerPlayer player
-                            ? (org.academy.api.server.ability.program.ProgramSpacePolicy.canProject(player)
+                            ? (ProgramSpacePolicy.canProject(player)
                                     ? ProjectedQuery.RAY_LIMIT
                                     : ProgramReach.query(player).resolve().maximumRadius())
                             : 32.0;
@@ -1113,7 +1115,7 @@ public final class CommonProgramExecutors implements ProgramExecutorLookup {
                     record MeasuredPoint(Object value, double distance) {}
                     var values = collection(inputs, "values", domain).stream()
                             .map(value -> new MeasuredPoint(value, pointDistanceSquared(context, origin, value)))
-                            .collect(java.util.stream.Collectors.toCollection(ArrayList::new));
+                            .collect(Collectors.toCollection(ArrayList::new));
                     var comparator = Comparator.comparingDouble(MeasuredPoint::distance);
                     if (configuration.order().reversed()) comparator = comparator.reversed();
                     values.sort(comparator);
@@ -1189,7 +1191,7 @@ public final class CommonProgramExecutors implements ProgramExecutorLookup {
             var scaled = vector(inputs, "value", configuration.kind())
                     .scale(floatValue(inputs, "scalar"));
             return vectorResult(configuration.kind(), scaled,
-                    worldDimension(inputs, "value", configuration.kind()));
+                    worldDimension(inputs, configuration.kind()));
         }
 
         var left = vector(inputs, "left", configuration.kind());
@@ -1238,11 +1240,10 @@ public final class CommonProgramExecutors implements ProgramExecutorLookup {
 
     private static @Nullable Identifier worldDimension(
             ProgramInputView inputs,
-            String port,
             CommonProgramNodeCatalog.Vec3Kind kind
     ) {
         return kind == CommonProgramNodeCatalog.Vec3Kind.WORLD_POSITION
-                ? worldPosition(inputs, port).dimension() : null;
+                ? worldPosition(inputs, "value").dimension() : null;
     }
 
     private static @Nullable Identifier sharedWorldDimension(
@@ -1356,7 +1357,7 @@ public final class CommonProgramExecutors implements ProgramExecutorLookup {
         return matchesBlockState(chunk.getBlockState(blockPosition), selectors);
     }
 
-    private static boolean matchesBlockState(net.minecraft.world.level.block.state.BlockState state, List<String> selectors) {
+    private static boolean matchesBlockState(BlockState state, List<String> selectors) {
         var blockId = BuiltInRegistries.BLOCK.getKey(state.getBlock());
         for (var selector : selectors) {
             if (selector.startsWith("#")) {
@@ -1394,7 +1395,7 @@ public final class CommonProgramExecutors implements ProgramExecutorLookup {
                 (ProgramVmContext _,
                  CommonProgramNodeCatalog.CollectionBuilderConfiguration configuration,
                  ProgramInputView inputs) -> {
-                    var values = new ArrayList<Object>(configuration.inputs());
+                    var values = new ArrayList<>(configuration.inputs());
                     for (var index = 1; index <= configuration.inputs(); index++) {
                         values.add(raw(inputs, "value_" + index, domain.elementType()));
                     }
@@ -1660,7 +1661,7 @@ public final class CommonProgramExecutors implements ProgramExecutorLookup {
 
     private static int compareNumeric(
             ProgramInputView inputs,
-            CommonProgramNodeCatalog.NumericKind kind
+            NumericKind kind
     ) {
         return switch (kind) {
             case INTEGER -> Integer.compare(integer(inputs, "left"), integer(inputs, "right"));
@@ -1739,7 +1740,7 @@ public final class CommonProgramExecutors implements ProgramExecutorLookup {
         };
     }
 
-    private static int checkedInteger(java.util.function.IntSupplier operation) {
+    private static int checkedInteger(IntSupplier operation) {
         try {
             return operation.getAsInt();
         } catch (ArithmeticException overflow) {

@@ -3,6 +3,7 @@ package org.academy.internal.server.ability;
 import net.minecraft.network.protocol.Packet;
 import net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket;
 import net.minecraft.server.level.ServerPlayer;
+import org.academy.internal.common.world.level.block.entity.BlockEntityTypes;
 import org.academy.internal.common.world.level.block.entity.DarkmatterBlockEntity;
 import org.jspecify.annotations.Nullable;
 
@@ -32,7 +33,7 @@ public final class DarkmatterBlockViews {
 
     public static Packet<?> forObserver(ServerPlayer player, Packet<?> packet) {
         if (packet instanceof ClientboundBlockEntityDataPacket update
-                && update.getType() == org.academy.internal.common.world.level.block.entity.BlockEntityTypes.DARKMATTER_BLOCK.get()
+                && update.getType() == BlockEntityTypes.DARKMATTER_BLOCK.get()
                 && player.level().hasChunkAt(update.getPos())
                 && player.level().getBlockEntity(update.getPos()) instanceof DarkmatterBlockEntity darkmatter) {
             return ClientboundBlockEntityDataPacket.create(darkmatter, (entity, access) -> darkmatter.updateFor(player.getUUID()));

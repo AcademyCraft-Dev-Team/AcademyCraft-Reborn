@@ -10,6 +10,8 @@ import org.academy.api.client.render.graph.type.ValueType
 import org.academy.desktop.grapheditor.clipboard.GraphClipboard
 import org.academy.desktop.grapheditor.document.FrameData
 import org.academy.desktop.grapheditor.document.NoteData
+import kotlin.math.ceil
+import kotlin.math.floor
 
 /**
  * ImGui 节点画布：网格 + 平移缩放 + 节点/端口/贝塞尔连线 + 选择/成组移动/框选/
@@ -351,10 +353,10 @@ class NodeCanvas(
         val step = 100f * camera.zoom
         if (step < 4f) return
 
-        val startGx = Math.floor(camera.screenToGraphX(originX).toDouble() / 100.0).toInt() - 1
-        val endGx = Math.ceil(camera.screenToGraphX(originX + width).toDouble() / 100.0).toInt() + 1
-        val startGy = Math.floor(camera.screenToGraphY(originY).toDouble() / 100.0).toInt() - 1
-        val endGy = Math.ceil(camera.screenToGraphY(originY + height).toDouble() / 100.0).toInt() + 1
+        val startGx = floor(camera.screenToGraphX(originX).toDouble() / 100.0).toInt() - 1
+        val endGx = ceil(camera.screenToGraphX(originX + width).toDouble() / 100.0).toInt() + 1
+        val startGy = floor(camera.screenToGraphY(originY).toDouble() / 100.0).toInt() - 1
+        val endGy = ceil(camera.screenToGraphY(originY + height).toDouble() / 100.0).toInt() + 1
 
         for (gx in startGx..endGx) {
             val sx = camera.graphToScreenX(gx * 100f)

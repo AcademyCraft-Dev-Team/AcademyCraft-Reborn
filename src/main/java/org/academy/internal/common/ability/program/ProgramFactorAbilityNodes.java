@@ -6,6 +6,7 @@ import com.mojang.serialization.DataResult;
 import com.mojang.serialization.MapCodec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -18,6 +19,7 @@ import org.academy.api.common.ability.darkmatter.DarkmatterBlockBehavior;
 import org.academy.api.common.ability.darkmatter.DarkmatterBlockProfile;
 import org.academy.api.common.ability.darkmatter.DarkmatterLiquid;
 import org.academy.api.common.ability.program.*;
+import org.academy.api.common.entitycontrol.ControlHandle;
 import org.academy.api.common.entitycontrol.GroupControlHandle;
 import org.academy.api.common.entitycontrol.MentalControlRosterApi;
 import org.academy.api.common.entitycontrol.MentalRosterRole;
@@ -29,6 +31,13 @@ import org.academy.api.server.ability.aeromanip.CompressedAirPlatforms;
 import org.academy.api.server.ability.darkmatter.DarkmatterEntanglement;
 import org.academy.api.server.ability.mentalout.MentaloutEffects;
 import org.academy.api.common.structure.upgrade.StructureOrientation;
+import org.academy.api.server.ability.program.ProgramSpacePolicy;
+import org.academy.internal.common.ability.aeromanip.program.AeromanipProgramRuntime;
+import org.academy.internal.common.ability.darkmatter.program.DarkmatterProgramRuntime;
+import org.academy.internal.common.ability.electromaster.program.ElectromasterProgramNodeCatalog;
+import org.academy.internal.common.ability.electromaster.program.ElectromasterProgramRuntime;
+import org.academy.internal.common.ability.meltdowner.program.MeltdownerProgramRuntime;
+import org.academy.internal.common.ability.program.registry.CommonProgramNodeIds;
 import org.academy.internal.common.ability.program.registry.ProgramNodeExecutor;
 import org.academy.internal.common.ability.Skills;
 import org.academy.internal.common.ability.accelerator.program.AcceleratorProgramRuntime;
@@ -43,7 +52,10 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
+import java.util.function.BiPredicate;
+import java.util.function.BooleanSupplier;
 import java.util.function.Function;
+import java.util.stream.Collectors;
 
 import static org.academy.api.common.ability.program.ProgramPortDefinition.optionalInput;
 import static org.academy.api.common.ability.program.ProgramPortDefinition.requiredInput;
@@ -93,7 +105,7 @@ public final class ProgramFactorAbilityNodes {
                         var velocity = ((Number) inputs.requireCompatible("velocity", FLOAT).value()).doubleValue();
                         var direction = pushDirection(inputs, velocity);
                         var runtime = frame(context)
-                                .environment(org.academy.internal.common.ability.aeromanip.program.AeromanipProgramRuntime.class)
+                                .environment(AeromanipProgramRuntime.class)
                                 .orElseThrow();
                         return stage(context, runtime.pushVelocity(entity, direction, velocity,
                                 number(inputs, "power", ProgramPowerScale.DEFAULT)));
@@ -111,7 +123,7 @@ public final class ProgramFactorAbilityNodes {
                     kind -> List.of(requiredInput(kind, FACTOR), requiredInput("direction", VECTOR),
                             requiredInput("velocity", FLOAT)), (context, kind, inputs) -> {
                         var speed = ((Number) inputs.requireCompatible("velocity", FLOAT).value()).doubleValue();
-                        var runtime = frame(context).environment(org.academy.internal.common.ability.accelerator.program.AcceleratorProgramRuntime.class)
+                        var runtime = frame(context).environment(AcceleratorProgramRuntime.class)
                                 .orElseThrow();
                         var direction = pushDirection(inputs, speed);
                         var target = factor(inputs, kind);
@@ -154,7 +166,7 @@ public final class ProgramFactorAbilityNodes {
                     ignored -> signedPushPorts(), (context, forced, inputs) -> {
                         var target = BridgeKind.ENTITY.unpack(context, factor(inputs, "entity"));
                         var speed = ((Number) inputs.requireCompatible("velocity", FLOAT).value()).doubleValue();
-                        var runtime = frame(context).environment(org.academy.internal.common.ability.electromaster.program.ElectromasterProgramRuntime.class)
+                        var runtime = frame(context).environment(ElectromasterProgramRuntime.class)
                                 .orElseThrow();
                         return stage(context, runtime.pushVelocity(target, pushDirection(inputs, speed), speed, forced));
                     }),
@@ -166,7 +178,7 @@ public final class ProgramFactorAbilityNodes {
                     (context, config, inputs) -> {
                         var entity = BridgeKind.ENTITY.unpack(context, factor(inputs, "entity"));
                         var runtime = frame(context)
-                                .environment(org.academy.internal.common.ability.meltdowner.program.MeltdownerProgramRuntime.class)
+                                .environment(MeltdownerProgramRuntime.class)
                                 .orElseThrow();
                         return stage(context, runtime.destroyProjectile(entity));
                     }),
@@ -178,11 +190,11 @@ public final class ProgramFactorAbilityNodes {
                     },
                     (context, mode, inputs) -> {
                         var runtime = frame(context)
-                                .environment(org.academy.internal.common.ability.electromaster.program.ElectromasterProgramRuntime.class)
+                                .environment(ElectromasterProgramRuntime.class)
                                 .orElseThrow();
                         if (mode.equals("entity")) {
                             return stage(context, runtime.currentRecharge(BridgeKind.LIVING.unpack(context, factor(inputs, "entity")),
-                                    org.academy.internal.common.ability.electromaster.program.ElectromasterProgramNodeCatalog
+                                    ElectromasterProgramNodeCatalog
                                             .EnergyTargetType.ENTITY));
                         }
                         var factors = (ProgramFactor.Collection) inputs.require("blocks", FACTOR_COLLECTION).value();
@@ -193,11 +205,11 @@ public final class ProgramFactorAbilityNodes {
                         var local = actor.level().dimension().identifier();
                         var area = ProgramReach.action(actor).resolve();
                         if (factors.values().stream().anyMatch(f -> f instanceof ProgramFactor.Projection
-                                || f instanceof ProgramFactor.Vector v && ProgramProjection.remote(actor, v.value().position(local), area))) {
+                                || f instanceof ProgramFactor.Vector(var vector) && ProgramProjection.remote(actor, vector.position(local), area))) {
                             var handles = frame(context).projections();
                             return stage(context, runtime.rechargeProjectedBlocks(
-                                    factors.values().stream().map(f -> f instanceof ProgramFactor.Vector v
-                                            ? ProgramProjection.requirePoint(actor, v.value().position(local))
+                                    factors.values().stream().map(f -> f instanceof ProgramFactor.Vector(var vector)
+                                            ? ProgramProjection.requirePoint(actor, vector.position(local))
                                             : handles.require(f)).toList(), redstone, parameter));
                         }
                         var blocks = factors.values().stream()
@@ -218,7 +230,7 @@ public final class ProgramFactorAbilityNodes {
                             optionalInput("placement_face", TEXT)),
                     (context, config, inputs) -> {
                         var position = (ProgramBlockPosition) BridgeKind.BLOCK.unpack(context, factor(inputs, "position"));
-                        var runtime = frame(context).environment(org.academy.internal.common.ability.darkmatter.program.DarkmatterProgramRuntime.class)
+                        var runtime = frame(context).environment(DarkmatterProgramRuntime.class)
                                 .orElseThrow();
                         if (config.mode().equals("liquid")) {
                             return stage(context, runtime.constructLiquid(position, config.liquid()));
@@ -247,7 +259,7 @@ public final class ProgramFactorAbilityNodes {
                         }
                         var face = text(inputs, "placement_face");
                         if (face.isEmpty()) return stage(context, runtime.constructBlock(position, profile));
-                        var direction = net.minecraft.core.Direction.byName(face.get());
+                        var direction = Direction.byName(face.get());
                         if (direction == null || !behavior.realShaping()) throw new ProgramActionFailure(
                                 ProgramVmDiagnostic.CONFIGURATION_INPUT_RANGE, "placement_face");
                         return stage(context, runtime.constructBlock(position, profile, direction));
@@ -286,7 +298,7 @@ public final class ProgramFactorAbilityNodes {
                         var mp = number(inputs, "mp", 0);
                         return stage(context, () -> {
                             var local = frame(context).invocation().flatMap(ProgramInvocationContext::blockEvent)
-                                    .map(org.academy.api.server.ability.darkmatter.DarkmatterBlocks.Event::endpoint).orElse(null);
+                                    .map(DarkmatterBlocks.Event::endpoint).orElse(null);
                             if (!DarkmatterEntanglement.settleNetwork(player, local, cp, mp)) {
                                 throw new ProgramActionFailure(ProgramVmDiagnostic.ENTANGLEMENT_BALANCE_INSUFFICIENT, null);
                             }
@@ -366,11 +378,11 @@ public final class ProgramFactorAbilityNodes {
                             if (projection != null && !projection.validOrigin(player) || !ProgramProjection.loadedArea(world, bounds)
                                     || members.stream().anyMatch(member -> member.level() != world))
                                 throw ProgramProjection.unavailable();
-                            var handles = new java.util.ArrayList<org.academy.api.common.entitycontrol.ControlHandle>();
+                            var handles = new ArrayList<ControlHandle>();
                             if (!MentaloutEffects.precision(player, () -> handles.addAll(MentaloutEffects.orderAreaAttack(
                                     player, world, members, bounds, rally, spread, ticks))))
                                 throw new ProgramActionFailure(ProgramVmDiagnostic.TARGET_REJECTED, "entities");
-                            return () -> handles.forEach(org.academy.api.common.entitycontrol.ControlHandle::close);
+                            return () -> handles.forEach(ControlHandle::close);
                         });
                     }),
             new ProgramFactorNodes.Entry<>("query/mental_work_order", UNIT, false,
@@ -401,7 +413,7 @@ public final class ProgramFactorAbilityNodes {
                                             .requireLiving(caster(context)).getUUID();
                                     default -> throw new ProgramActionFailure(ProgramVmDiagnostic.TARGET_TYPE_UNSUPPORTED, "entities");
                                 })
-                                .collect(java.util.stream.Collectors.toUnmodifiableSet());
+                                .collect(Collectors.toUnmodifiableSet());
                         MentaloutEffects.release(caster(context), ids);
                         return true;
                     }))
@@ -422,7 +434,7 @@ public final class ProgramFactorAbilityNodes {
         for (var entry : ENTRIES) {
             if (entry.id().equals(id)) {
                 var config = entry.encodeDefault();
-                if (id.equals(org.academy.internal.common.ability.program.registry.CommonProgramNodeIds.FACTOR_VECTOR_PUSH)) {
+                if (id.equals(CommonProgramNodeIds.FACTOR_VECTOR_PUSH)) {
                     config.addProperty("kind", "entity");
                 } else if (id.getPath().equals("program/core/action/factor_magnetic_push")) {
                     config.addProperty("force_magnetize", false);
@@ -512,7 +524,7 @@ public final class ProgramFactorAbilityNodes {
             var unit = vector.direction();
             aim = origin.add(unit.x() * distance, unit.y() * distance, unit.z() * distance);
         } else {
-            aim = point(context, inputs, "position");
+            aim = point(context, inputs);
             if (origin.distanceToSqr(aim) > effectiveRange * effectiveRange) {
                 throw new ProgramActionFailure(ProgramVmDiagnostic.TARGET_OUT_OF_RANGE, targetPort);
             }
@@ -648,13 +660,13 @@ public final class ProgramFactorAbilityNodes {
     }
 
     private static ProgramFactorNodes.Entry<Boolean> mentalBatch(String name, String skill,
-            java.util.function.BiPredicate<ServerPlayer, List<LivingEntity>> action) {
+            BiPredicate<ServerPlayer, List<LivingEntity>> action) {
         return action(name, "mentalout", skill, UNIT, false,
                 ignored -> List.of(requiredInput("entities", FACTOR_COLLECTION)),
                 (context, ignored, inputs) -> mental(context, () -> action.test(caster(context), subjects(context, inputs))));
     }
 
-    private static ProgramNodeStep mental(ProgramVmContext context, java.util.function.BooleanSupplier operation) {
+    private static ProgramNodeStep mental(ProgramVmContext context, BooleanSupplier operation) {
         return stage(context, () -> {
             if (!MentaloutEffects.precision(caster(context), operation))
                 throw new ProgramActionFailure(ProgramVmDiagnostic.TARGET_REJECTED, "entity", null);
@@ -761,8 +773,8 @@ public final class ProgramFactorAbilityNodes {
         return new BlockPos(position.x(), position.y(), position.z());
     }
 
-    private static Vec3 point(ProgramVmContext context, ProgramInputView inputs, String port) {
-        var position = (ProgramVector) inputs.requireCompatible(port, VECTOR).value();
+    private static Vec3 point(ProgramVmContext context, ProgramInputView inputs) {
+        var position = (ProgramVector) inputs.requireCompatible("position", VECTOR).value();
         if (position.dimension() != null && !position.dimension().equals(caster(context).level().dimension().identifier())) {
             throw ProgramProjection.unavailable();
         }
@@ -795,7 +807,7 @@ public final class ProgramFactorAbilityNodes {
         var collection = (ProgramFactor.Collection) inputs.require("entities", FACTOR_COLLECTION).value();
         var player = caster(context);
         var level = player.level();
-        var canProject = org.academy.api.server.ability.program.ProgramSpacePolicy.canProject(player);
+        var canProject = ProgramSpacePolicy.canProject(player);
         return collection.values().stream().map(member -> switch (member) {
                     case ProgramFactor.Entity entity -> {
                         var found = level.getEntity(entity.id());
@@ -828,7 +840,7 @@ public final class ProgramFactorAbilityNodes {
                     .map(dimension -> new ProgramBlockPosition(dimension, position.x(), position.y(), position.z()))
                     .orElse(position);
         }
-        if (target instanceof ProgramFactor.Entity entity) return entity.id();
+        if (target instanceof ProgramFactor.Entity(var entityId)) return entityId;
         throw new IllegalArgumentException("Entanglement requires an entity or a block position");
     }
 

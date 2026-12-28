@@ -1,10 +1,15 @@
 package org.academy.internal.common.ability.darkmatter.program;
 
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import org.academy.api.common.ability.Skill;
+import org.academy.api.common.ability.darkmatter.DarkmatterBlockProfile;
 import org.academy.api.common.ability.darkmatter.DarkmatterLiquid;
 import org.academy.api.common.ability.program.ForwardingProgramTargetResolver;
 import org.academy.api.common.ability.program.ProgramBlockPosition;
@@ -14,6 +19,7 @@ import org.academy.api.common.ability.program.ProgramTargetResolver;
 import org.academy.api.common.ability.program.ProgramWorldPosition;
 import org.academy.api.server.ability.AbilitySystemServer;
 import org.academy.api.server.ability.darkmatter.DarkmatterBlocks;
+import org.academy.api.server.ability.program.ProgramSpacePolicy;
 import org.academy.internal.common.ability.Skills;
 import org.academy.internal.common.ability.darkmatter.resource.DarkmatterPhase;
 import org.academy.internal.common.ability.darkmatter.skills.lv1.DarkmatterDisassemble;
@@ -30,9 +36,14 @@ import org.academy.internal.common.ability.program.registry.AbilityProgramSpatia
 import org.academy.internal.common.ability.program.ProgramPowerScale;
 import org.academy.internal.common.ability.program.ServerProgramTargetResolver;
 
+import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.UUID;
+import java.util.function.Function;
+import java.util.function.Predicate;
 import org.jspecify.annotations.NonNull;
 import org.jspecify.annotations.Nullable;
 
@@ -104,13 +115,13 @@ public final class ServerDarkmatterProgramRuntime implements DarkmatterProgramRu
 
     @Override
     public ProgramActionTransaction.ProgramAction constructBlock(ProgramBlockPosition position,
-            org.academy.api.common.ability.darkmatter.DarkmatterBlockProfile profile) {
-        return constructBlock(position, profile, net.minecraft.core.Direction.UP);
+            DarkmatterBlockProfile profile) {
+        return constructBlock(position, profile, Direction.UP);
     }
 
     @Override
     public ProgramActionTransaction.ProgramAction constructBlock(ProgramBlockPosition position,
-            org.academy.api.common.ability.darkmatter.DarkmatterBlockProfile profile, net.minecraft.core.Direction face) {
+            DarkmatterBlockProfile profile, Direction face) {
         var projection = actionReach.projection(position.center());
         return () -> {
             requireCasterReady(Skills.DARKMATTER_SHAPING.get());
@@ -147,27 +158,27 @@ public final class ServerDarkmatterProgramRuntime implements DarkmatterProgramRu
 
     @Override
     public ProgramActionTransaction.ProgramAction disassemble(
-            org.academy.api.common.ability.program.ProgramFactor.Collection members, float power
+            ProgramFactor.Collection members, float power
     ) {
         return disassemble(members, power, phase -> { throw ProgramProjection.unavailable(); });
     }
 
     ProgramActionTransaction.ProgramAction disassemble(ProgramFactor.Collection members, float power,
-            java.util.function.Function<ProgramFactor.Projection, ProgramProjection> resolve) {
-        var actions = new java.util.ArrayList<ProgramActionTransaction.ProgramAction>();
-        var positions = new java.util.HashSet<ProgramBlockPosition>();
-        var entities = new java.util.HashSet<java.util.UUID>();
-        var level = targets.level();
+            Function<ProgramFactor.Projection, ProgramProjection> resolve) {
+        var actions = new ArrayList<ProgramActionTransaction.ProgramAction>();
+        var positions = new HashSet<ProgramBlockPosition>();
+        var entities = new HashSet<UUID>();
+        var level = player.level();
         for (var member : members.values()) {
             var handle = member instanceof ProgramFactor.Projection phase ? resolve.apply(phase) : null;
             if (member instanceof ProgramFactor.Entity || member instanceof ProgramFactor.Projection phase && phase.entity().isPresent()) {
-                net.minecraft.world.entity.Entity subject;
+                Entity subject;
                 if (handle != null) {
                     subject = handle.requireHostileLiving(player);
                 } else {
                     var id = ((ProgramFactor.Entity) member).id();
                     subject = level.getEntity(id);
-                    if (subject == null && org.academy.api.server.ability.program.ProgramSpacePolicy.canProject(player)) {
+                    if (subject == null && ProgramSpacePolicy.canProject(player)) {
                         for (var other : level.getServer().getAllLevels()) {
                             if (other == level) continue;
                             subject = other.getEntity(id);
@@ -177,14 +188,14 @@ public final class ServerDarkmatterProgramRuntime implements DarkmatterProgramRu
                 }
                 if (!(subject instanceof LivingEntity living) || !living.isAlive() || !entities.add(living.getUUID())) continue;
                 if (handle == null && (living.level() != level || !actionReach.contains(living.position()))) {
-                    handle = living.level() instanceof net.minecraft.server.level.ServerLevel targetLevel
+                    handle = living.level() instanceof ServerLevel targetLevel
                             ? ProgramProjection.target(player, targetLevel, living.position(), living) : null;
                     if (handle == null) throw ProgramProjection.unavailable();
                 }
                 actions.add(disassembleEntity(living, power, handle));
             } else if (member instanceof ProgramFactor.Vector || handle != null) {
-                var block = ProgramBlockPosition.containing(member instanceof ProgramFactor.Vector vector
-                        ? vector.value().position(level.dimension().identifier()) : ((ProgramFactor.Projection) member).address());
+                var block = ProgramBlockPosition.containing(member instanceof ProgramFactor.Vector(var vector)
+                        ? vector.position(level.dimension().identifier()) : ((ProgramFactor.Projection) member).address());
                 if (!positions.add(block)) continue;
                 if (handle == null) handle = actionReach.projection(block.center());
                 var pos = checkedBlock(block, handle);
@@ -316,13 +327,13 @@ public final class ServerDarkmatterProgramRuntime implements DarkmatterProgramRu
             float power
     ) {
         var handle = actionReach.projection(position);
-        var level = handle == null ? targets.level() : handle.level();
+        var level = handle == null ? player.level() : handle.level();
         var point = handle == null ? beetlePosition(position) : handle.origin();
         if (blockEvent != null && !blockEvent.dimension().equals(level.dimension().identifier())) throw ProgramProjection.unavailable();
         requireInBlockRange(point);
-        java.util.function.Predicate<Vec3> reachable = handle == null ? actionReach::contains
+        Predicate<Vec3> reachable = handle == null ? actionReach::contains
                 : pos -> handle.validOrigin(player) && ProgramProjection.loadedArea(level,
-                new net.minecraft.world.phys.AABB(pos, pos).inflate(2));
+                new AABB(pos, pos).inflate(2));
         return new ProgramActionTransaction.ProgramAction() {
             @Override
             public void validate() {
@@ -381,17 +392,17 @@ public final class ServerDarkmatterProgramRuntime implements DarkmatterProgramRu
         if (projection != null) {
             var pos = projection.requireBlock(player);
             if (blockEvent != null && !projection.level().dimension().identifier().equals(blockEvent.dimension())
-                    || !ProgramProjection.loadedArea(projection.level(), new net.minecraft.world.phys.AABB(pos).inflate(1)))
+                    || !ProgramProjection.loadedArea(projection.level(), new AABB(pos).inflate(1)))
                 throw ProgramProjection.unavailable();
             requireInBlockRange(Vec3.atCenterOf(pos));
             return pos;
         }
         Objects.requireNonNull(block, "block");
-        if (!block.dimension().equals(targets.level().dimension().identifier())) {
+        if (!block.dimension().equals(player.level().dimension().identifier())) {
             throw new IllegalArgumentException("Block is in another dimension");
         }
         var position = new BlockPos(block.x(), block.y(), block.z());
-        if (!targets.level().hasChunkAt(position) || !actionReach.contains(Vec3.atCenterOf(position)))
+        if (!player.level().hasChunkAt(position) || !actionReach.contains(Vec3.atCenterOf(position)))
             throw ProgramProjection.unavailable();
         requireInBlockRange(Vec3.atCenterOf(position));
         return position;
@@ -413,7 +424,7 @@ public final class ServerDarkmatterProgramRuntime implements DarkmatterProgramRu
     }
 
     private void requireInBlockRange(Vec3 position) {
-        if (blockEvent != null && (!targets.level().dimension().identifier().equals(blockEvent.dimension())
+        if (blockEvent != null && (!player.level().dimension().identifier().equals(blockEvent.dimension())
                 || !blockEvent.position().closerToCenterThan(position, blockEvent.range()))) {
             throw new IllegalArgumentException("Target is outside the darkmatter block influence range");
         }

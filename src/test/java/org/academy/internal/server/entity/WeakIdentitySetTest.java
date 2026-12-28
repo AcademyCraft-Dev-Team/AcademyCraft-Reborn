@@ -5,6 +5,7 @@ import org.junit.jupiter.api.Test;
 import java.lang.ref.Reference;
 import java.util.Map;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.TimeUnit;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -12,7 +13,7 @@ class WeakIdentitySetTest {
     @Test
     @SuppressWarnings({"rawtypes", "unchecked"})
     void collidingBucketEntriesAreComparedByReferenceAndUnlinkedIndependently() throws Exception {
-        var values = new WeakIdentitySet<Object>();
+        var values = new WeakIdentitySet<>();
         var target = new Object();
         var other = new Object();
         values.add(target);
@@ -64,7 +65,7 @@ class WeakIdentitySetTest {
 
     @Test
     void queuedReferencesAreRemovedWithoutCollectingOtherInstances() throws Exception {
-        var values = new WeakIdentitySet<Object>();
+        var values = new WeakIdentitySet<>();
         var first = new Object();
         var other = new Object();
         values.add(first);
@@ -84,15 +85,15 @@ class WeakIdentitySetTest {
 
     @Test
     void readersSeePublishedMembershipWhileWriterLockIsHeld() throws Exception {
-        var values = new WeakIdentitySet<Object>();
+        var values = new WeakIdentitySet<>();
         var value = new Object();
         synchronized (values) {
             values.add(value);
             assertTrue(CompletableFuture.supplyAsync(() -> values.contains(value))
-                    .get(2, java.util.concurrent.TimeUnit.SECONDS));
+                    .get(2, TimeUnit.SECONDS));
         }
         values.removeIf(candidate -> candidate == value);
         assertFalse(CompletableFuture.supplyAsync(() -> values.contains(value))
-                .get(2, java.util.concurrent.TimeUnit.SECONDS));
+                .get(2, TimeUnit.SECONDS));
     }
 }

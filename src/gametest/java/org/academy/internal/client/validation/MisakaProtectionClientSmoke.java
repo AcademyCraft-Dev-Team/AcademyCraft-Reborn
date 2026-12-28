@@ -4,8 +4,10 @@ import com.google.gson.GsonBuilder;
 import net.minecraft.client.CameraType;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.Screenshot;
+import net.minecraft.client.tutorial.TutorialSteps;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.protocol.game.ClientboundRemoveEntitiesPacket;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntitySpawnReason;
@@ -55,7 +57,7 @@ public final class MisakaProtectionClientSmoke {
     private MisakaProtectionClientSmoke() {}
 
     @SubscribeEvent
-    public static void tick(ClientTickEvent.Post event) {
+    public static void tick(ClientTickEvent.Post ignored) {
         if (!ENABLED || finished) return;
         var mc = Minecraft.getInstance();
         try {
@@ -69,7 +71,7 @@ public final class MisakaProtectionClientSmoke {
             if (phase == 0) {
                 if (ticks == 1) {
                     mc.options.setCameraType(CameraType.FIRST_PERSON);
-                    mc.getTutorial().setStep(net.minecraft.client.tutorial.TutorialSteps.NONE);
+                    mc.getTutorial().setStep(TutorialSteps.NONE);
                     server(player -> {
                         player.setGameMode(GameType.CREATIVE);
                         player.setNoGravity(true);
@@ -173,7 +175,7 @@ public final class MisakaProtectionClientSmoke {
                 server(player -> {
                     require(!serverSister.isRemoved(), "destination fixture remains loaded before return transfer");
                     require(serverSister.getHealth() == 10, "destination fixture remains unharmed before return transfer");
-                    var destination = (net.minecraft.server.level.ServerLevel) serverSister.level();
+                    var destination = (ServerLevel) serverSister.level();
                     var moved = serverSister.teleport(new TeleportTransition(player.level(), new Vec3(2048.5, 201, 2048.5),
                             Vec3.ZERO, 180, 0, TeleportTransition.DO_NOTHING));
                     require(moved instanceof MisakaSisterEntity, "return transfer");

@@ -1,5 +1,6 @@
 package org.academy.internal.client.validation;
 
+import net.minecraft.client.Minecraft;
 import net.minecraft.commands.arguments.EntityAnchorArgument;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.MinecraftServer;
@@ -9,6 +10,7 @@ import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.phys.Vec3;
 import org.academy.AcademyCraft;
 import org.academy.api.common.structure.*;
+import org.academy.internal.client.sublevel.SubLevelClientState;
 import org.academy.nativebridge.physics.PhysicsVector;
 import org.academy.internal.common.sublevel.*;
 
@@ -122,8 +124,8 @@ final class SubLevelTractionSmoke {
     }
 
     static boolean clientSnapshotsCleared() {
-        var level = net.minecraft.client.Minecraft.getInstance().level;
-        return level != null && org.academy.internal.client.sublevel.SubLevelClientState.snapshots(level).isEmpty();
+        var level = Minecraft.getInstance().level;
+        return level != null && SubLevelClientState.snapshots(level).isEmpty();
     }
 
     private static void check(boolean condition, String message) {

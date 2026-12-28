@@ -12,11 +12,11 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 @Mixin(ServerPlayerGameMode.class)
 abstract class MixinSovereigntyGameMode {
     @Inject(method = "useItem", at = @At(value = "INVOKE", target = "Lnet/neoforged/neoforge/common/CommonHooks;onItemRightClick"))
-    private void academy$use(CallbackInfoReturnable<InteractionResult> cir) { SovereigntyRecheck.reached(); }
+    private void academy$use(CallbackInfoReturnable<InteractionResult> ignoredCir) { SovereigntyRecheck.reached(); }
 
     @Inject(method = "useItemOn", at = @At(value = "INVOKE", target = "Lnet/neoforged/neoforge/common/CommonHooks;onRightClickBlock"))
-    private void academy$block(CallbackInfoReturnable<InteractionResult> cir) { SovereigntyRecheck.reached(); }
+    private void academy$block(CallbackInfoReturnable<InteractionResult> ignoredCir) { SovereigntyRecheck.reached(); }
 
     @Inject(method = "handleBlockBreakAction", at = @At(value = "INVOKE", target = "Lnet/neoforged/neoforge/common/CommonHooks;onLeftClickBlock"))
-    private void academy$mine(CallbackInfo ci) { SovereigntyRecheck.reached(); }
+    private void academy$mine(CallbackInfo ignoredCi) { SovereigntyRecheck.reached(); }
 }

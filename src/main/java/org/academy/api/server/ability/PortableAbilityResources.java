@@ -9,7 +9,9 @@ import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.neoforged.fml.ModList;
 import org.academy.AcademyCraft;
+import org.academy.api.common.ability.AbilityCategory;
 import org.academy.api.common.ability.AbilityResourceItem;
+import org.academy.api.common.ability.SyncTypes;
 import org.academy.internal.common.ability.AbilityCategories;
 import org.academy.internal.common.ability.mentalout.control.MentalControlRuntime;
 import org.academy.internal.common.ability.mentalout.control.PlayerControlSessionManager;
@@ -20,6 +22,7 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.IdentityHashMap;
 import java.util.List;
+import java.util.Set;
 
 /** Shared portable-resource routing for players, living actors and Precision Operation callers. */
 public final class PortableAbilityResources {
@@ -29,7 +32,7 @@ public final class PortableAbilityResources {
     private PortableAbilityResources() {
     }
 
-    public static AbilityResourceItem.@Nullable Type resourceType(org.academy.api.common.ability.AbilityCategory category) {
+    public static AbilityResourceItem.@Nullable Type resourceType(AbilityCategory category) {
         if (category == AbilityCategories.AEROMANIP.get()) return AbilityResourceItem.Type.COMPRESSED_AIR;
         if (category == AbilityCategories.ELECTROMASTER.get()) return AbilityResourceItem.Type.IRON_SAND;
         return null;
@@ -53,7 +56,7 @@ public final class PortableAbilityResources {
         return List.copyOf(result);
     }
 
-    private static void add(List<ItemStack> result, java.util.Set<ItemStack> seen, ItemStack stack,
+    private static void add(List<ItemStack> result, Set<ItemStack> seen, ItemStack stack,
                             AbilityResourceItem.Type type) {
         if (!stack.isEmpty() && stack.getItem() instanceof AbilityResourceItem item
                 && item.resourceType() == type && seen.add(stack)) result.add(stack);
@@ -123,7 +126,7 @@ public final class PortableAbilityResources {
         }
         payment.commit();
         player.getInventory().setChanged();
-        system.schedulePlayerSync(player.getUUID(), org.academy.api.common.ability.SyncTypes.CP_DATA);
+        system.schedulePlayerSync(player.getUUID(), SyncTypes.CP_DATA);
         return inserted;
     }
 

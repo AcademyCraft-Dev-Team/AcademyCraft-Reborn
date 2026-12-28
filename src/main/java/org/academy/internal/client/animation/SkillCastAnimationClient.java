@@ -1,7 +1,6 @@
 package org.academy.internal.client.animation;
 
 import com.geckolib.constant.dataticket.DataTicket;
-import com.geckolib.renderer.base.GeoRenderState;
 import com.mojang.blaze3d.vertex.PoseStack;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.model.HumanoidModel;
@@ -32,6 +31,7 @@ import org.jspecify.annotations.Nullable;
 import org.misaka.MisakaNetworkClient;
 import org.misaka.api.common.network.annotation.SubscribePacket;
 
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.Map;
 
@@ -116,7 +116,7 @@ public final class SkillCastAnimationClient {
                 && !charging
                 && now < existing.expiresAtTick) {
             existing.pendingResume = new PendingLoop(
-                    packet.pose, mirrorHand, Math.max(1, packet.durationTicks),
+                    packet.pose, mirrorHand, packet.durationTicks,
                     nowNanos + leaseNanos, packet.rollRadians
             );
             return;
@@ -140,10 +140,9 @@ public final class SkillCastAnimationClient {
         if (ACTIVE.size() >= MAX_ENTRIES && !ACTIVE.containsKey(packet.actorEntityId)) {
             prune(level);
             if (ACTIVE.size() >= MAX_ENTRIES) {
-                var oldest = ACTIVE.entrySet().stream()
-                        .min(java.util.Comparator.comparingDouble(e -> e.getValue().startedAtTick))
-                        .orElse(null);
-                if (oldest != null) ACTIVE.remove(oldest.getKey());
+                ACTIVE.entrySet().stream()
+                        .min(Comparator.comparingDouble(e -> e.getValue().startedAtTick))
+                        .ifPresent(oldest -> ACTIVE.remove(oldest.getKey()));
             }
         }
 
@@ -159,7 +158,7 @@ public final class SkillCastAnimationClient {
                 charging,
                 mirrorHand,
                 now,
-                Math.max(1, packet.durationTicks),
+                packet.durationTicks,
                 now + packet.durationTicks,
                 nowNanos + leaseNanos,
                 packet.rollRadians,
@@ -177,7 +176,7 @@ public final class SkillCastAnimationClient {
     }
 
     @SubscribeEvent
-    public static void onClientTick(ClientTickEvent.Post event) {
+    public static void onClientTick(ClientTickEvent.Post ignored) {
         var level = Minecraft.getInstance().level;
         if (level != trackedLevel) {
             reset(level);
@@ -209,7 +208,7 @@ public final class SkillCastAnimationClient {
     }
 
     @SubscribeEvent
-    public static void onLogout(ClientPlayerNetworkEvent.LoggingOut event) {
+    public static void onLogout(ClientPlayerNetworkEvent.LoggingOut ignored) {
         reset(null);
     }
 
@@ -263,7 +262,7 @@ public final class SkillCastAnimationClient {
     public static void apply(AvatarRenderState state, @Nullable FirstPersonSnapshot cast, boolean airborneOrFlying) {
         var overlay = cast == null ? null : new EvaluatedOverlay(
                 cast, cast.mirrorHand ^ (state.mainArm == HumanoidArm.LEFT), airborneOrFlying);
-        ((GeoRenderState) state).addGeckolibData(OVERLAY_TICKET, overlay);
+        state.addGeckolibData(OVERLAY_TICKET, overlay);
     }
 
     /**
@@ -272,7 +271,7 @@ public final class SkillCastAnimationClient {
     public static boolean applyUpperBodyOverlay(HumanoidModel<?> model, AvatarRenderState state) {
         if (MisakaCarryClient.shouldApplyCarryArmPose(state.id)) return false;
         if (state.isUsingItem) return false;
-        var overlay = ((GeoRenderState) state).getGeckolibData(OVERLAY_TICKET);
+        var overlay = state.getGeckolibData(OVERLAY_TICKET);
         if (overlay == null || overlay.cast.weight <= 0.005f) return false;
         var cast = overlay.cast;
 

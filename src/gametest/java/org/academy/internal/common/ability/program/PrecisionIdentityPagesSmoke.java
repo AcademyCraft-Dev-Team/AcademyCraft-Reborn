@@ -3,11 +3,7 @@ package org.academy.internal.common.ability.program;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.decoration.ArmorStand;
-import net.minecraft.world.level.block.Block;
-import net.minecraft.world.level.block.Blocks;
 import org.academy.api.common.ability.program.*;
-import org.academy.api.common.structure.StructureRef;
-import org.academy.api.common.structure.StructureSpaces;
 import org.academy.internal.common.ability.accelerator.program.AcceleratorProgramNodeCatalog;
 import org.academy.internal.common.ability.program.registry.*;
 
@@ -29,7 +25,7 @@ public final class PrecisionIdentityPagesSmoke {
                 fixtures.add(stand);
                 expected.add(new ProgramFactor.Entity(stand.getUUID()));
             }
-            return verify(player, "entity", low, expected);
+            return verifyEntities(player, low, expected);
         } finally {
             fixtures.forEach(ArmorStand::discard);
         }
@@ -40,7 +36,8 @@ public final class PrecisionIdentityPagesSmoke {
     }
 
     @SuppressWarnings("unchecked")
-    private static String verify(ServerPlayer player, String kind, BlockPos low, Set<ProgramFactor> expected) {
+    private static String verifyEntities(ServerPlayer player, BlockPos low, Set<ProgramFactor> expected) {
+        var kind = "entity";
         var program = UUID.randomUUID();
         var box = (ProgramNodeExecutor<ProgramFactorSpatialNodes.BoxConfiguration>)
                 Objects.requireNonNull(AbilityProgramDefinitions

@@ -19,6 +19,7 @@ import org.academy.internal.common.world.damagesource.DamageTypes;
 import org.academy.internal.common.world.damagesource.SkillDamageUtil;
 import org.academy.api.server.ability.AbilitySystemServer;
 import org.academy.api.server.damage.HealthLossGuards;
+import org.academy.mixin.common.LivingHealthDataAccessor;
 
 import java.util.UUID;
 import java.util.function.Consumer;
@@ -54,7 +55,7 @@ public final class ProgramDamageGameTests {
         reflection.toggle(defender);
         helper.assertTrue(VectorReflection.Server.usesFullInstanceProtection(defender), "Reflection not active");
         var cp = system.getPlayerAvailableCP(victim);
-        var healthId = org.academy.mixin.common.LivingHealthDataAccessor.academy$healthAccessor();
+        var healthId = LivingHealthDataAccessor.academy$healthAccessor();
         var source = SkillDamageSource.of(player, Skills.VECTOR_BLAST.get(), DamageTypes.VEC);
         var calls = new int[2];
         Consumer<LivingDamageIntentEvent> intent = event -> {

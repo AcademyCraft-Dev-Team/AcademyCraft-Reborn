@@ -14,7 +14,7 @@ public abstract class MixinVectorSpaceRandomTeleport {
     @WrapMethod(method = "randomTeleport(DDDZLnet/minecraft/world/item/ItemStack;)Z")
     private boolean academy$observeRandomTeleport(double x, double y, double z, boolean particles, ItemStack item,
                                                   Operation<Boolean> original) {
-        var subject = (LivingEntity) (Object) this;
+        var subject = LivingEntity.class.cast(this);
         var level = subject.level();
         var from = subject.position();
         boolean success = original.call(x, y, z, particles, item);

@@ -142,7 +142,7 @@ public final class TemporalAuthorityGameTests {
         player.setGameMode(GameType.SURVIVAL);
         for (var source : TemporalPauseSource.values()) {
             for (double scale : new double[]{0.0D, 0.5D, 4.0D}) {
-                try (var field = runtime.acquireField(new TemporalField(scope, channels, scale, source))) {
+                try (var _ = runtime.acquireField(new TemporalField(scope, channels, scale, source))) {
                     var unprotectedTicks = new int[1];
                     runtime.dispatchPlayerSimulationTicks(player, () -> unprotectedTicks[0]++);
                     if (scale == 0.0D) {

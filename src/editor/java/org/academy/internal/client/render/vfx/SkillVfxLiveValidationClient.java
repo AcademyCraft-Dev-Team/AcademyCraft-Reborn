@@ -42,7 +42,7 @@ public final class SkillVfxLiveValidationClient {
         if (!ROLE.isEmpty()) LOGGER.info("VFX_LIVE_SCREEN {} {}", ROLE, event.getScreen().getClass().getName());
     }
     @SubscribeEvent
-    public static void tick(ClientTickEvent.Post event) {
+    public static void tick(ClientTickEvent.Post ignored) {
         if (ROLE.isEmpty()) return;
         var mc = Minecraft.getInstance();
         if (finished) { if (mc.level == null) mc.stop(); return; }
@@ -68,7 +68,7 @@ public final class SkillVfxLiveValidationClient {
     }
 
     @SubscribeEvent
-    public static void before(RenderFrameEvent.Pre event) {
+    public static void before(RenderFrameEvent.Pre ignored) {
         if (ROLE.isEmpty() || finished || Minecraft.getInstance().level == null) return;
         frames++;
         began = System.nanoTime();
@@ -78,7 +78,7 @@ public final class SkillVfxLiveValidationClient {
     }
 
     @SubscribeEvent
-    public static void after(RenderFrameEvent.Post event) {
+    public static void after(RenderFrameEvent.Post ignored) {
         if (ROLE.isEmpty() || finished || began == 0 || Minecraft.getInstance().level == null) return;
         long now = System.nanoTime();
         if (profiling) { gpu.endProfile(); profiling = false; }

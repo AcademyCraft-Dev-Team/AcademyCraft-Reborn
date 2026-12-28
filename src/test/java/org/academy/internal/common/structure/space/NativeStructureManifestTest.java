@@ -18,6 +18,7 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
+import java.util.Set;
 import java.util.UUID;
 import java.util.function.Consumer;
 
@@ -302,11 +303,11 @@ class NativeStructureManifestTest {
         var root = read(directory.resolve("metadata.dat"));
         assertEquals(3, root.getInt("version").orElseThrow());
         var physics = savedEntry(root).getCompound("physics").orElseThrow();
-        assertEquals(java.util.Set.of("region_id", "bounds", "motion", "resume_allowed"), physics.keySet());
+        assertEquals(Set.of("region_id", "bounds", "motion", "resume_allowed"), physics.keySet());
         var movingPhysics = moving.physicsAttachment();
         assertNotNull(movingPhysics);
         assertEquals(movingPhysics.regionId().toString(), physics.getString("region_id").orElseThrow());
-        assertEquals(java.util.Set.of("linear_velocity", "angular_velocity", "local_center_of_mass", "sleeping", "geometry_digest"),
+        assertEquals(Set.of("linear_velocity", "angular_velocity", "local_center_of_mass", "sleeping", "geometry_digest"),
                 physics.getCompound("motion").orElseThrow().keySet());
         assertEquals(List.of(moving, blocked, awaiting), new NativeStructureManifest(directory).entries());
         assertEquals(moving.physicsAttachment(), moving.withPose(StructurePose.identity(Vec3.ZERO)).physicsAttachment());

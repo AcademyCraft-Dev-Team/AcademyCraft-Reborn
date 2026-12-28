@@ -46,7 +46,7 @@ public final class NativeStructureMinePacket extends Packet<ServerGamePacketList
 
     public NativeStructureMinePacket(Action action, long requestId, @Nullable StructureHit observation) {
         this.action = Objects.requireNonNull(action, "action");
-        if (requestId <= 0 || (action != Action.ABORT) != (observation != null)) {
+        if (requestId <= 0 || (action == Action.ABORT) != (observation == null)) {
             throw new IllegalArgumentException("Invalid mining request identity or observation");
         }
         this.requestId = requestId;

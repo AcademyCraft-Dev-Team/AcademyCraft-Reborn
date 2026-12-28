@@ -19,6 +19,7 @@ import org.academy.internal.common.world.entity.misaka.favor.rules.AttackedByPla
 import org.academy.internal.common.world.entity.misaka.favor.rules.FeedFavoriteFoodRule;
 import org.academy.internal.common.world.entity.misaka.favor.rules.HotSpringSoakRule;
 import org.academy.internal.common.world.entity.misaka.favor.rules.KilledByPlayerRule;
+import org.academy.internal.common.world.entity.misaka.protection.MisakaVitalState;
 import org.academy.internal.server.misaka.MisakaComputeContribution;
 import org.academy.internal.server.world.level.storage.MisakaSisterRecord;
 import org.academy.internal.server.world.level.storage.MisakaSisterRoster;
@@ -89,7 +90,7 @@ public final class FavorRuleRegistry {
 
         if (event.getEntity() instanceof MisakaSisterEntity sister) {
             event.setCanceled(true);
-            org.academy.internal.common.world.entity.misaka.protection.MisakaVitalState.maintain(sister);
+            MisakaVitalState.maintain(sister);
             return;
         }
 
@@ -130,7 +131,7 @@ public final class FavorRuleRegistry {
     }
 
     private static void propagateWitnessDeaths(ServerLevel level, LivingEntity killer, LivingEntity victim) {
-        if (killer == null || !(killer instanceof Player player)) {
+        if (!(killer instanceof Player player)) {
             return;
         }
         int delta;

@@ -7,7 +7,6 @@ import org.academy.api.server.ability.AbilityCastPresentation;
 import com.mojang.blaze3d.platform.InputConstants;
 import io.netty.buffer.ByteBuf;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.resources.sounds.SoundInstance;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
@@ -33,7 +32,6 @@ import org.academy.api.client.config.KeyBindingConfig;
 import org.academy.api.client.input.InputSystem;
 import org.academy.api.client.renderer.RendererManager;
 import org.academy.api.client.resources.R;
-import org.academy.api.client.resources.sounds.LoopingPlayerSoundInstance;
 import org.academy.api.client.util.ClientUtil;
 import org.academy.api.common.ability.AbilityLevel;
 import org.academy.api.common.ability.DevCondition;
@@ -43,6 +41,7 @@ import org.academy.api.common.damage.SkillDamageSource;
 import org.academy.api.common.gson.TypeHandler;
 import org.academy.api.server.ability.AbilitySystemServer;
 import org.academy.api.server.ability.ServerContext;
+import org.academy.api.server.ability.meltdowner.MeltdownerProjectileEffects;
 import org.academy.api.server.team.TeamRelations;
 import org.academy.api.server.vanilla.MinecraftServerContext;
 import org.academy.internal.client.renderer.effect.LightShieldEffectRenderer;
@@ -55,8 +54,8 @@ import org.academy.internal.common.attachment.AttachmentTypes;
 import org.academy.internal.common.attribute.PlayerAttributeRuntime;
 import org.academy.internal.common.network.PacketTypes;
 import org.academy.internal.common.skilldata.SkillData;
+import org.academy.internal.common.sounds.SkillSounds;
 import org.academy.internal.common.sounds.SoundEvents;
-import org.jspecify.annotations.Nullable;
 import org.misaka.MisakaNetworkClient;
 import org.misaka.MisakaNetworkServer;
 import org.misaka.api.common.network.ThreadType;
@@ -144,37 +143,18 @@ public final class LightShield extends Skill {
         public static final String KEY_NAME_END = SkillNames.LIGHT_SHIELD + "_end";
         private static final String OLD_KEY_NAME_STOP = SkillNames.LIGHT_SHIELD + "_stop";
         public static Config CONFIG = new Config();
-        private static @Nullable SoundInstance loopSound;
-        private static boolean enabled;
 
         private static void start() {
             if (ClientUtil.hasScreen() || !AbilitySystemClient.canUseSkill(Skills.LIGHT_SHIELD.get())) return;
             var player = Minecraft.getInstance().player;
             if (player == null) return;
-            enabled = true;
-            player.level().playLocalSound(
-                    player.getX(), player.getY(), player.getZ(),
-                    SoundEvents.LIGHT_SHIELD_STARTUP.get(), SoundSource.PLAYERS,
-                    1.0f, 1.0f, false);
-            stopLoopSound();
-            loopSound = new LoopingPlayerSoundInstance(
-                    player, SoundEvents.LIGHT_SHIELD_LOOP.get(), 0.8f, 1.0f,
-                    () -> enabled && Minecraft.getInstance().player == player);
-            Minecraft.getInstance().getSoundManager().play(loopSound);
             MisakaNetworkClient.send(StartPacket.INSTANCE);
         }
 
         private static void stop() {
-            enabled = false;
-            stopLoopSound();
             MisakaNetworkClient.send(StopPacket.INSTANCE);
         }
 
-        private static void stopLoopSound() {
-            if (loopSound == null) return;
-            Minecraft.getInstance().getSoundManager().stop(loopSound);
-            loopSound = null;
-        }
 
         public static class Config extends KeyBindingConfig {
             public static final class Action implements TypeHandler<Config> {
@@ -304,7 +284,7 @@ public final class LightShield extends Skill {
         }
 
         @SubscribeEvent
-        public void onTick(ServerTickEvent.Pre event) {
+        public void onTick(ServerTickEvent.Pre ignored) {
             var skill = Skills.LIGHT_SHIELD.get();
             if (player.level() != initialLevel
                     || !skill.isEnabled(player)
@@ -317,6 +297,7 @@ public final class LightShield extends Skill {
             ticks++;
             if (ticks % 20 == 1) refundedThisSecond = 0;
             skill.reportActivity(player, true);
+            SkillSounds.LIGHT_SHIELD_SUSTAIN.loop(player);
             var system = AbilitySystemServer.getSystem(player);
             if (ticks % CP_INTERVAL_TICKS == 0
                     && !system.tryTimedOccupation(player.getUUID(), 4.0f, skill)) {
@@ -343,16 +324,17 @@ public final class LightShield extends Skill {
             for (var projectile : initialLevel.getEntitiesOfClass(
                     Projectile.class,
                     player.getBoundingBox().inflate(4.0),
-                    projectile -> org.academy.api.server.ability.meltdowner.MeltdownerProjectileEffects.canDissolve(player, projectile)
+                    projectile -> MeltdownerProjectileEffects.canDissolve(player, projectile)
             )) {
                 var delta = projectile.position().subtract(origin);
                 var forwardDistance = delta.dot(forward);
                 var sideDistance = Math.abs(delta.dot(right));
                 if (forwardDistance >= 0.0 && forwardDistance <= 3.0
                         && sideDistance <= 1.0 && Math.abs(delta.y) <= 1.5) {
-                    if (!org.academy.api.server.ability.meltdowner.MeltdownerProjectileEffects.dissolve(player, projectile, false)) {
+                    if (!MeltdownerProjectileEffects.dissolve(player, projectile, false)) {
                         continue;
                     }
+                    SkillSounds.LIGHT_SHIELD_DEFLECT.pulse(player, projectile.position(), 3);
                     if (refundedThisSecond < 10) {
                         var refund = Math.min(2, 10 - refundedThisSecond);
                         var system = AbilitySystemServer.getSystem(player);
@@ -388,6 +370,7 @@ public final class LightShield extends Skill {
                             skill.hasProficiencyMilestone(player, 2) ? 0.78 : 0.65);
                     target.push(direction.x, 0.25, direction.z);
                 }
+                SkillSounds.LIGHT_SHIELD_REPEL.pulse(player, target.position(), 4);
                 target.hurtServer(initialLevel, source, damage);
             }
         }
@@ -402,6 +385,8 @@ public final class LightShield extends Skill {
             ended = true;
             ControlSovereignty.maintain(player, Skills.LIGHT_SHIELD.get().getKey(), false);
             AbilityCastPresentation.setLoopPose(player, SkillCastPoseId.MELT_SHIELD_WALL, LightShield.class, false);
+            SkillSounds.LIGHT_SHIELD_SUSTAIN.stop(player);
+            SkillSounds.LIGHT_SHIELD_CLOSE.play(player);
             player.setData(AttachmentTypes.LIGHT_SHIELD_ACTIVE.get(), false);
             player.syncData(AttachmentTypes.LIGHT_SHIELD_ACTIVE.get());
             PlayerAttributeRuntime.syncTrueResistanceModifier(

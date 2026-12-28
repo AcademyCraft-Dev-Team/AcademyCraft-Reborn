@@ -6,11 +6,13 @@ import org.academy.api.client.render.vfxgraph.nodes.VfxBlockRegistry;
 import org.academy.api.client.render.vfxgraph.nodes.VfxBlocks;
 import org.academy.api.client.render.vfxgraph.operator.VfxOperatorRegistry;
 import org.academy.api.client.render.vfxgraph.operator.VfxOperators;
+import org.academy.api.client.render.vfxgraph.sim.ParticleBuffer;
 import org.academy.api.client.render.vfxgraph.validate.VfxGraphValidator;
 import org.junit.jupiter.api.Test;
 
 import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
+import java.util.HashMap;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -22,14 +24,14 @@ class VfxContainerAssetsTest {
     void kineticSmokeAndSparksUseDistinctRuntimeLayers() throws Exception {
         try (var input = getClass().getResourceAsStream("/assets/academy/vfxgraph/kinetic_throw_impact.json")) {
             assertNotNull(input);
-            var layers = new java.util.HashMap<String, Byte>();
+            var layers = new HashMap<String, Byte>();
             var graph = JsonParser.parseReader(new InputStreamReader(input, StandardCharsets.UTF_8)).getAsJsonObject();
             for (var context : graph.getAsJsonArray("contexts")) {
                 for (var entry : context.getAsJsonObject().getAsJsonArray("blocks")) {
                     var block = entry.getAsJsonObject();
                     var properties = block.getAsJsonObject("properties");
                     if (properties.has("layer")) layers.put(block.get("id").getAsString(),
-                            org.academy.api.client.render.vfxgraph.sim.ParticleBuffer.layerByte(properties.get("layer").getAsString()));
+                            ParticleBuffer.layerByte(properties.get("layer").getAsString()));
                 }
             }
             assertNotNull(layers.get("billow"));

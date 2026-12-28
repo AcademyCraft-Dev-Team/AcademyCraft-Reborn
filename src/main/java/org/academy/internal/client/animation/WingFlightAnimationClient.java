@@ -100,7 +100,7 @@ public final class WingFlightAnimationClient {
     }
 
     @SubscribeEvent
-    public static void onLogout(ClientPlayerNetworkEvent.LoggingOut event) {
+    public static void onLogout(ClientPlayerNetworkEvent.LoggingOut ignored) {
         TIMELINES.clear();
     }
 
@@ -115,7 +115,7 @@ public final class WingFlightAnimationClient {
 
     /** The body and every armor layer share one Gecko evaluation per render state. */
     public static Map<String, BoneSnapshot> bonePose(AvatarRenderState state) {
-        var pose = ((GeoRenderState) state).getGeckolibData(BONE_POSE);
+        var pose = state.getGeckolibData(BONE_POSE);
         return pose == null ? null : pose.bones();
     }
 

@@ -3,6 +3,7 @@ package org.academy.internal.common.ability.program;
 import com.google.gson.JsonObject;
 import com.mojang.serialization.JsonOps;
 import net.minecraft.core.BlockPos;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.level.block.Blocks;
 import org.academy.api.common.ability.program.*;
@@ -54,7 +55,7 @@ public final class StructureFilterFixtureSupport {
         check(filter(CommonProgramNodeIds.FILTER_STRUCTURE_SOURCE, config, List.of(reference), resolver).isEmpty(), "unknown provenance treated as unmarked");
     }
 
-    private static List<?> filter(net.minecraft.resources.Identifier id, JsonObject config, List<ProgramStructureReference> values, ProgramTargetResolver resolver) {
+    private static List<?> filter(Identifier id, JsonObject config, List<ProgramStructureReference> values, ProgramTargetResolver resolver) {
         @SuppressWarnings("unchecked") var executor = (ProgramNodeExecutor<Object>)
                 Objects.requireNonNull(CommonProgramExecutors.INSTANCE.find(id));
         var parsed = Objects.requireNonNull(CommonProgramNodeCatalog.INSTANCE.find(id)).configurationCodec().parse(JsonOps.INSTANCE, config).getOrThrow();

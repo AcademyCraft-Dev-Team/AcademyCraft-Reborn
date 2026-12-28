@@ -14,10 +14,10 @@ import java.util.function.BooleanSupplier;
 public abstract class MixinServerLevelTimeImmunity {
     @Inject(method = "tick", at = @At("HEAD"))
     private void academy$beginTemporalLevelTick(
-            BooleanSupplier haveTime,
-            CallbackInfo ci
+            BooleanSupplier ignoredHaveTime,
+            CallbackInfo ignoredCi
     ) {
-        var level = (ServerLevel) (Object) this;
+        var level = ServerLevel.class.cast(this);
         var context = (MinecraftServerContext) level.getServer();
         if (!context.hasAcademyCraftServer()) return;
         ((TemporalRuntime) context.getAcademyCraftServer().getTemporalService())
@@ -26,10 +26,10 @@ public abstract class MixinServerLevelTimeImmunity {
 
     @Inject(method = "tick", at = @At("TAIL"))
     private void academy$finishTemporalLevelTick(
-            BooleanSupplier haveTime,
-            CallbackInfo ci
+            BooleanSupplier ignoredHaveTime,
+            CallbackInfo ignoredCi
     ) {
-        var level = (ServerLevel) (Object) this;
+        var level = ServerLevel.class.cast(this);
         var context = (MinecraftServerContext) level.getServer();
         if (!context.hasAcademyCraftServer()) return;
         ((TemporalRuntime) context.getAcademyCraftServer().getTemporalService())

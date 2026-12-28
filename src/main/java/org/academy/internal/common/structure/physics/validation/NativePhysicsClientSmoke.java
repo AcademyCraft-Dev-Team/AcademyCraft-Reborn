@@ -16,7 +16,7 @@ public final class NativePhysicsClientSmoke {
     private NativePhysicsClientSmoke() {}
 
     @SubscribeEvent
-    public static void tick(ClientTickEvent.Post event) {
+    public static void tick(ClientTickEvent.Post ignored) {
         if (!"client".equals(System.getProperty("academy.nativePhysicsSmoke")) || finished) return;
         var minecraft = Minecraft.getInstance();
         var directory = NativePhysicsSmokeSupport.verifyDirectory("client", minecraft.gameDirectory.toPath());

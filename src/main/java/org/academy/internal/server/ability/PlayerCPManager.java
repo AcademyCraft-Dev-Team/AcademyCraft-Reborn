@@ -1,11 +1,11 @@
 package org.academy.internal.server.ability;
 
 import net.minecraft.advancements.AdvancementType;
+import net.minecraft.core.Holder;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.util.Mth;
-import net.minecraft.server.MinecraftServer;
 import net.minecraft.world.item.Item;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.neoforge.common.NeoForge;
@@ -32,6 +32,8 @@ import org.academy.internal.server.config.AbilityConfig;
 import org.academy.internal.server.misaka.MisakaComputeIndex;
 import org.academy.internal.server.misaka.MisakaComputeUsageTracker;
 import org.academy.internal.server.misaka.MisakaDeviceQuotaSync;
+import org.academy.internal.server.misaka.MisakaEquipmentRuntime;
+import org.academy.internal.server.misaka.MisakaOrbitalCharge;
 import org.academy.internal.server.misaka.ServerMisakaComputeAccess;
 import org.academy.internal.server.world.level.storage.Player;
 import org.jspecify.annotations.Nullable;
@@ -81,7 +83,7 @@ public class PlayerCPManager implements AbilitySubsystem {
     }
 
     static boolean advanceTimedOccupationIterations(
-            List<AbilityData.CpOccupationData> occupations,
+            @Nullable List<AbilityData.@Nullable CpOccupationData> occupations,
             int recoverySteps
     ) {
         if (occupations == null || occupations.isEmpty() || recoverySteps <= 0) return false;
@@ -236,8 +238,8 @@ public class PlayerCPManager implements AbilitySubsystem {
         MisakaComputeIndex.get(player.level().getServer()).removePlayerName(player.getGameProfile().name());
         ServerMisakaComputeAccess.INSTANCE.clearPlayer(player.getUUID());
         MisakaComputeUsageTracker.clearPlayer(player.getUUID());
-        org.academy.internal.server.misaka.MisakaOrbitalCharge.clear(player.getUUID());
-        org.academy.internal.server.misaka.MisakaEquipmentRuntime.clear(player.getUUID());
+        MisakaOrbitalCharge.clear(player.getUUID());
+        MisakaEquipmentRuntime.clear(player.getUUID());
     }
 
     @Override
@@ -385,7 +387,7 @@ public class PlayerCPManager implements AbilitySubsystem {
             var recoveryRate = (float) (getCpIterationRate(debugMode)
                     * PlayerAttributeRuntime.neuralIterationMultiplier(player)
                     * getBonuses(player.getUUID()).iterationMultiplier());
-            var progress = cpIterationProgress.merge(player.getUUID(), recoveryRate, Float::sum);
+            float progress = cpIterationProgress.merge(player.getUUID(), recoveryRate, Float::sum);
             recoverySteps = Mth.floor(progress / TICKS_PER_ITERATION_POINT);
             if (recoverySteps > 0) {
                 cpIterationProgress.put(
@@ -650,7 +652,7 @@ public class PlayerCPManager implements AbilitySubsystem {
         return availableCp + CP_EPSILON >= cpCost && currentMp + CP_EPSILON >= mpCost;
     }
 
-    static long countTimedStacks(List<AbilityData.CpOccupationData> occupations, String stackGroup) {
+    static long countTimedStacks(@Nullable List<AbilityData.CpOccupationData> occupations, @Nullable String stackGroup) {
         if (occupations == null || stackGroup == null || stackGroup.isBlank()) return 0;
         return occupations.stream()
                 .filter(occupation -> !occupation.isPermanent())
@@ -840,7 +842,7 @@ public class PlayerCPManager implements AbilitySubsystem {
 
     public boolean tryTimedOccupations(
             UUID uuid,
-            Skill skill,
+            @Nullable Skill skill,
             List<TimedOccupationCharge> timedCharges
     ) {
         var playerData = playerDataManager.getData(uuid);
@@ -1100,7 +1102,7 @@ public class PlayerCPManager implements AbilitySubsystem {
         return BASE_MAX_CP;
     }
 
-    public void setMaxCP(UUID uuid, float newMaxCP) {
+    public void setMaxCP(@Nullable UUID uuid, float newMaxCP) {
         if (uuid == null) return;
         var safeMaxCP = normalizeDebugMaxCP(newMaxCP);
         debugMaxCpOverrides.put(uuid, safeMaxCP);
@@ -1394,7 +1396,7 @@ public class PlayerCPManager implements AbilitySubsystem {
     }
 
     static boolean releaseInvalidOccupations(
-            AbilityData cpData, List<AbilityData.CpOccupationData> occupations,
+            AbilityData cpData, List<AbilityData.@Nullable CpOccupationData> occupations,
             Predicate<String> availableSkill, float maximum
     ) {
         var changed = false;
@@ -1428,7 +1430,7 @@ public class PlayerCPManager implements AbilitySubsystem {
         for (var entry : playerData.getSkillDataMap().entrySet()) {
             var id = Identifier.tryParse(entry.getKey());
             if (id == null) continue;
-            var skill = Registries.SKILLS.get(id).map(reference -> reference.value()).orElse(null);
+            var skill = Registries.SKILLS.get(id).map(Holder.Reference::value).orElse(null);
             if (skill == null || !LearningHelper.isSkillAvailableForCategory(category, skill)) continue;
             skillBonus += CommonSkillBonuses.reachedProficiencyThresholds(
                     entry.getValue().getProficiency()
@@ -1515,7 +1517,7 @@ public class PlayerCPManager implements AbilitySubsystem {
             }
             @Override public double recover(double amount) {
                 if (!Double.isFinite(amount) || amount <= 0) return 0;
-                double received = Math.min(amount, Math.max(0, capacity() - current()));
+                double received = Math.clamp(capacity() - current(), 0.0, amount);
                 if (received > 0) {
                     setCurrMP(uuid, (float) (current() + received));
                     syncManager.schedulePlayerSync(uuid, SyncTypes.CP_DATA);

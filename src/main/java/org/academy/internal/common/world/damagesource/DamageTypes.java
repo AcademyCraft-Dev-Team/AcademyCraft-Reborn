@@ -1,18 +1,21 @@
 package org.academy.internal.common.world.damagesource;
 
-import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.ResourceKey;
+import net.minecraft.tags.DamageTypeTags;
+import net.minecraft.tags.TagKey;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.damagesource.DamageType;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.core.registries.Registries;
 import org.academy.api.common.ability.Skill;
+import org.academy.api.common.damage.AbilityDamageProfile;
 import org.academy.api.common.damage.SkillDamageSource;
 import org.academy.AcademyCraft;
 import org.academy.api.common.damage.DamageSettlement;
 import org.academy.api.common.damage.AsphyxiationDamageSource;
 import org.academy.api.common.damage.LawDetonationDamageSource;
+import org.academy.api.common.damage.TrueHealthDamageSource;
 import org.jspecify.annotations.Nullable;
 
 import java.util.Set;
@@ -51,21 +54,21 @@ public final class DamageTypes {
         return ACADEMY_DAMAGE_TYPES.contains(type);
     }
 
-    public static boolean isAcademyDamage(DamageSource source) {
+    public static boolean isAcademyDamage(@Nullable DamageSource source) {
         return source != null && (ACADEMY_DAMAGE_TYPES.stream().anyMatch(source::is) || AbilityDamageProfiles.find(source).isPresent());
     }
 
     public static boolean usesResistanceBackdoor(DamageSource source) {
-        return org.academy.api.common.damage.TrueHealthDamageSource.matches(source)
-                || source instanceof org.academy.api.common.damage.LawDetonationDamageSource
+        return TrueHealthDamageSource.matches(source)
+                || source instanceof LawDetonationDamageSource
                 || source instanceof AsphyxiationDamageSource
                 || source != null && (source.is(VEC) || source.is(CTA) || source.is(ZERO_DIMENSION_POINT))
                 || AbilityDamageProfiles.uses(source, DamageSettlement.TRUE_HEALTH);
     }
 
-    public static boolean bypassesAbsorption(DamageSource source) {
+    public static boolean bypassesAbsorption(@Nullable DamageSource source) {
         return source != null && (source.is(SPACE_DAMAGE) || source.is(MENTAL_DAMAGE)
-                || AbilityDamageProfiles.find(source).map(profile -> profile.bypassAbsorption()).orElse(false));
+                || AbilityDamageProfiles.find(source).map(AbilityDamageProfile::bypassAbsorption).orElse(false));
     }
 
     public static boolean usesDirectActuallyHurt(ResourceKey<DamageType> type) {
@@ -80,14 +83,14 @@ public final class DamageTypes {
         }
 
         @Override
-        public boolean is(net.minecraft.tags.TagKey<DamageType> tag) {
-            return tag == net.minecraft.tags.DamageTypeTags.BYPASSES_ARMOR || super.is(tag);
+        public boolean is(TagKey<DamageType> tag) {
+            return tag == DamageTypeTags.BYPASSES_ARMOR || super.is(tag);
         }
     }
 
     public static boolean usesDirectActuallyHurt(DamageSource source) {
-        return org.academy.api.common.damage.TrueHealthDamageSource.matches(source)
-                || source instanceof org.academy.api.common.damage.LawDetonationDamageSource
+        return TrueHealthDamageSource.matches(source)
+                || source instanceof LawDetonationDamageSource
                 || source instanceof AsphyxiationDamageSource
                 || source instanceof FullLaminarCut
                 || source != null && DIRECT_ACTUALLY_HURT_TYPES.stream().anyMatch(source::is)
@@ -100,14 +103,14 @@ public final class DamageTypes {
     }
 
     public static boolean usesVerifiedTrueHealth(DamageSource source) {
-        return org.academy.api.common.damage.TrueHealthDamageSource.matches(source)
-                || source instanceof org.academy.api.common.damage.LawDetonationDamageSource
+        return TrueHealthDamageSource.matches(source)
+                || source instanceof LawDetonationDamageSource
                 || source instanceof AsphyxiationDamageSource
                 || source != null && VERIFIED_TRUE_HEALTH_TYPES.stream().anyMatch(source::is)
                 || AbilityDamageProfiles.uses(source, DamageSettlement.TRUE_HEALTH);
     }
 
-    public static boolean isImmunePlayer(Player player, DamageSource source) {
+    public static boolean isImmunePlayer(@Nullable Player player, DamageSource source) {
         return player != null && isAcademyDamage(source) && (player.isCreative() || player.isSpectator());
     }
 

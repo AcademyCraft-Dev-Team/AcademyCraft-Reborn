@@ -11,6 +11,7 @@ import net.minecraft.world.phys.Vec3;
 import org.academy.api.common.ability.program.ProgramFactor;
 import org.academy.api.common.ability.program.ProgramStructureReference;
 import org.academy.api.common.ability.program.ProgramVector;
+import org.academy.api.common.ability.program.ProgramWorldPosition;
 import org.academy.api.server.ability.program.PrecisionOperationAreas.Sphere;
 import org.academy.internal.common.structure.space.LoadedStructureProximity;
 import org.academy.internal.common.world.damagesource.PvpSetting;
@@ -210,7 +211,6 @@ final class ProgramFactorBoxQuery {
     private static @Nullable BlockPos scan(@Nullable ProgramVmContext context, ServerPlayer player, ServerLevel level,
                                           BlockPos minimum, BlockPos maximum, @Nullable Sphere sphere,
                                           boolean includeAir, @Nullable BlockPos start, List<ProgramFactor> result, SpatialSelection selection) {
-        int limit = RESULT_LIMIT;
         int remaining = NearbyBlockQuery.SCAN_LIMIT;
         var air = new ArrayList<ProgramFactor>();
         var minimumY = Math.max(minimum.getY(), level.getMinY());
@@ -248,7 +248,7 @@ final class ProgramFactorBoxQuery {
                                 }
                                 var point = new Vec3(x + .5, y + .5, z + .5);
                                 if (sphere != null && !sphere.contains(point)) continue;
-                                if (result.size() + air.size() == limit) {
+                                if (result.size() + air.size() == RESULT_LIMIT) {
                                     result.addAll(air);
                                     return new BlockPos(x, y, z);
                                 }
@@ -258,7 +258,7 @@ final class ProgramFactorBoxQuery {
                                         result.addAll(air);
                                         return new BlockPos(x, y, z);
                                     }
-                                    var handle = ProgramProjection.at(player, new org.academy.api.common.ability.program.ProgramWorldPosition(
+                                    var handle = ProgramProjection.at(player, new ProgramWorldPosition(
                                             level.dimension().identifier(), point.x, point.y, point.z));
                                     if (handle != null) {
                                         output.add(ProgramProjection.handles(Objects.requireNonNull(context)).issue(handle));

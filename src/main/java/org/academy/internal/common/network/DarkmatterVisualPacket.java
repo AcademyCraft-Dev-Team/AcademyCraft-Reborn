@@ -9,6 +9,7 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.phys.Vec3;
 import org.academy.api.common.vfx.RepairVisualParts;
 import org.academy.api.common.vfx.DirectionalArea;
+import org.jspecify.annotations.Nullable;
 import org.misaka.MisakaNetworkServer;
 import org.misaka.api.common.network.ThreadType;
 import org.misaka.api.common.network.annotation.PacketTarget;
@@ -95,12 +96,12 @@ public final class DarkmatterVisualPacket extends Packet<ClientPacketListener, D
     public final float width, height, range;
     public final int parts;
     public final long seed;
-    public final @org.jspecify.annotations.Nullable DirectionalArea area;
+    public final @Nullable DirectionalArea area;
     public final float alpha, beta, gamma;
     public final int variant;
     public final Vec3 direction;
     public final float roll;
-    public final @org.jspecify.annotations.Nullable SurfaceContact surfaceContact;
+    public final @Nullable SurfaceContact surfaceContact;
 
     public DarkmatterVisualPacket(Identifier dimension, Kind kind, int entityId, boolean active, Vec3 position,
                                   float width, float height, float range, int parts, boolean finished, long seed) {
@@ -109,14 +110,14 @@ public final class DarkmatterVisualPacket extends Packet<ClientPacketListener, D
 
     public DarkmatterVisualPacket(Identifier dimension, Kind kind, int entityId, boolean active, Vec3 position,
                                   float width, float height, float range, int parts, boolean finished, long seed,
-                                  @org.jspecify.annotations.Nullable DirectionalArea area) {
+                                  @Nullable DirectionalArea area) {
         this(dimension, kind, entityId, active, position, width, height, range, parts, finished, seed,
                 area, 0.5f, 0.5f, 0, 0, new Vec3(0, 0, 1));
     }
 
     public DarkmatterVisualPacket(Identifier dimension, Kind kind, int entityId, boolean active, Vec3 position,
                                   float width, float height, float range, int parts, boolean finished, long seed,
-                                  @org.jspecify.annotations.Nullable DirectionalArea area,
+                                  @Nullable DirectionalArea area,
                                   float alpha, float beta, float gamma, int variant, Vec3 direction) {
         this(dimension, kind, entityId, active, position, width, height, range, parts, finished, seed,
                 area, alpha, beta, gamma, variant, direction, null);
@@ -124,21 +125,21 @@ public final class DarkmatterVisualPacket extends Packet<ClientPacketListener, D
 
     public DarkmatterVisualPacket(Identifier dimension, Kind kind, int entityId, boolean active, Vec3 position,
                                   float width, float height, float range, int parts, boolean finished, long seed,
-                                  @org.jspecify.annotations.Nullable DirectionalArea area,
+                                  @Nullable DirectionalArea area,
                                   float alpha, float beta, float gamma, int variant, Vec3 direction,
-                                  @org.jspecify.annotations.Nullable SurfaceContact surfaceContact) {
+                                  @Nullable SurfaceContact surfaceContact) {
         this(dimension, kind, entityId, active, position, width, height, range, parts, finished, seed,
                 area, alpha, beta, gamma, variant, direction, surfaceContact, 0.0f);
     }
 
     public DarkmatterVisualPacket(Identifier dimension, Kind kind, int entityId, boolean active, Vec3 position,
                                   float width, float height, float range, int parts, boolean finished, long seed,
-                                  @org.jspecify.annotations.Nullable DirectionalArea area,
+                                  @Nullable DirectionalArea area,
                                   float alpha, float beta, float gamma, int variant, Vec3 direction,
-                                  @org.jspecify.annotations.Nullable SurfaceContact surfaceContact, float roll) {
-        if (entityId < -1 || !Double.isFinite(position.lengthSqr()) || !finiteBound(width, 32)
-                || !finiteBound(height, 64) || !finiteBound(range, 512) || (parts & ~RepairVisualParts.ALL) != 0
-                || !finiteBound(alpha, 16) || !finiteBound(beta, 16) || !finiteBound(gamma, 16)
+                                  @Nullable SurfaceContact surfaceContact, float roll) {
+        if (entityId < -1 || !Double.isFinite(position.lengthSqr()) || outOfBounds(width, 32)
+                || outOfBounds(height, 64) || outOfBounds(range, 512) || (parts & ~RepairVisualParts.ALL) != 0
+                || outOfBounds(alpha, 16) || outOfBounds(beta, 16) || outOfBounds(gamma, 16)
                 || variant < -1 || variant > 32
                 || !Float.isFinite(roll)) {
             throw new IllegalArgumentException("Invalid matter visual state");
@@ -157,7 +158,7 @@ public final class DarkmatterVisualPacket extends Packet<ClientPacketListener, D
         this.roll = kind == Kind.CUT || kind == Kind.WING_STRIKE ? roll : 0.0f;
     }
 
-    private static boolean finiteBound(float value, float max) { return Float.isFinite(value) && value >= 0 && value <= max; }
+    private static boolean outOfBounds(float value, float max) { return !Float.isFinite(value) || value < 0 || value > max; }
 
     private static Vec3 normalizedDirection(Vec3 vector) {
         if (vector == null || !Double.isFinite(vector.x) || !Double.isFinite(vector.y) || !Double.isFinite(vector.z)) {

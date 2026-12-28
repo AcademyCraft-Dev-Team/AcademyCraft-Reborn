@@ -3,7 +3,6 @@ package org.academy.internal.client.renderer.entity.layers;
 import com.geckolib.cache.GeckoLibResources;
 import com.geckolib.cache.model.BakedGeoModel;
 import com.geckolib.constant.dataticket.DataTicket;
-import com.geckolib.renderer.base.GeoRenderState;
 import com.mojang.blaze3d.vertex.PoseStack;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.model.player.PlayerModel;
@@ -58,7 +57,7 @@ public final class DarkmatterSixWingLayer extends RenderLayer<AvatarRenderState,
     public static void apply(Avatar actor, AvatarRenderState state, SixWingMotion.@Nullable Frame frame) {
         var client = Minecraft.getInstance();
         boolean insideActor = client.getCameraEntity() == actor && client.options.getCameraType().isFirstPerson();
-        ((GeoRenderState) state).addGeckolibData(FRAME, insideActor ? null : frame);
+        state.addGeckolibData(FRAME, insideActor ? null : frame);
     }
 
     private static boolean groundUnderLowerWings(Avatar actor) {
@@ -82,7 +81,7 @@ public final class DarkmatterSixWingLayer extends RenderLayer<AvatarRenderState,
 
     @Override
     public void submit(PoseStack poses, SubmitNodeCollector collector, int light, AvatarRenderState state, float yaw, float pitch) {
-        var frame = ((GeoRenderState) state).getGeckolibData(FRAME);
+        var frame = state.getGeckolibData(FRAME);
         if (frame == null || state.isInvisible) return;
         var body = HumanoidSurfacePose.get(state.id);
         var model = GeckoLibResources.getBakedModels().cache().get(MODEL);

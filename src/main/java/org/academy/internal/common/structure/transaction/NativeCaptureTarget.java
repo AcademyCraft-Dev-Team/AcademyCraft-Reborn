@@ -7,6 +7,7 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.Vec3;
+import org.academy.AcademyCraft;
 import org.academy.api.common.structure.StructureBlockData;
 import org.academy.api.common.structure.StructureHandle;
 import org.academy.api.common.structure.StructureLifecycle;
@@ -132,14 +133,14 @@ public final class NativeCaptureTarget implements CaptureTarget {
         try {
             region = StructurePhysics.openRegion(host, bounds);
         } catch (RuntimeException | LinkageError failure) {
-            org.academy.AcademyCraft.LOGGER.error("Cannot open the capture physics region for {}", target, failure);
+            AcademyCraft.LOGGER.error("Cannot open the capture physics region for {}", target, failure);
             return false;
         }
         try {
             region.attach(handle);
             return true;
         } catch (RuntimeException | LinkageError failure) {
-            org.academy.AcademyCraft.LOGGER.error("Cannot attach the captured structure {}", target, failure);
+            AcademyCraft.LOGGER.error("Cannot attach the captured structure {}", target, failure);
             try { region.close(); }
             catch (RuntimeException | LinkageError cleanup) { failure.addSuppressed(cleanup); }
             return false;
@@ -153,12 +154,12 @@ public final class NativeCaptureTarget implements CaptureTarget {
         try {
             region.detach(target);
         } catch (RuntimeException | LinkageError failure) {
-            org.academy.AcademyCraft.LOGGER.error("Cannot detach rolled-back capture {}", target, failure);
+            AcademyCraft.LOGGER.error("Cannot detach rolled-back capture {}", target, failure);
         }
         try {
             region.close();
         } catch (RuntimeException | LinkageError failure) {
-            org.academy.AcademyCraft.LOGGER.error("Cannot close rolled-back capture region for {}", target, failure);
+            AcademyCraft.LOGGER.error("Cannot close rolled-back capture region for {}", target, failure);
         }
     }
 

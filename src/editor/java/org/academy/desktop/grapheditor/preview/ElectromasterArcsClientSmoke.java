@@ -3,28 +3,45 @@ package org.academy.desktop.grapheditor.preview;
 import net.minecraft.client.CameraType;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.Screenshot;
+import net.minecraft.client.gui.components.Button;
+import net.minecraft.client.gui.screens.TitleScreen;
+import net.minecraft.client.input.MouseButtonEvent;
+import net.minecraft.client.input.MouseButtonInfo;
+import net.minecraft.client.tutorial.TutorialSteps;
+import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.HumanoidArm;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
+import net.neoforged.neoforge.client.gui.LoadingErrorScreen;
+import org.academy.api.client.ability.AbilitySystemClient;
 import org.academy.api.client.render.vfxgraph.runtime.ActiveEffect;
 import org.academy.api.client.render.vfxgraph.runtime.VfxGraphManager;
+import org.academy.api.common.ability.SyncTypes;
 import org.academy.internal.common.ability.AbilityCategories;
 import org.academy.internal.common.ability.Skills;
 import org.academy.internal.common.ability.electromaster.arc.ElectromasterArcEffects;
+import org.academy.api.server.ability.AbilitySystemServer;
 import org.academy.api.server.ability.ElectromasterGraphEffects;
 import org.academy.internal.common.ability.electromaster.skystrike.SkyStrikeProfile;
 import org.academy.internal.common.ability.electromaster.skills.lv1.ArcGenerate;
 import org.academy.internal.common.ability.electromaster.skills.lv2.ThunderLance;
 import org.academy.internal.common.ability.electromaster.skills.lv4.Railgun;
 import org.academy.internal.common.attachment.AttachmentTypes;
+import org.joml.Quaternionf;
+import org.joml.Vector3f;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.List;
 import java.util.Set;
 import java.util.function.Consumer;
 
@@ -37,22 +54,22 @@ public final class ElectromasterArcsClientSmoke {
     private static float yaw, pitch;
 
     @SubscribeEvent
-    public static void tick(ClientTickEvent.Post event) {
+    public static void tick(ClientTickEvent.Post ignored) {
         if (!Boolean.getBoolean("academy.electromasterArcsSmoke")) return;
         var mc = Minecraft.getInstance();
         if (++total > 2400) throw new IllegalStateException("Electric arc smoke timed out");
         if (mc.level == null) {
-            if (mc.gui.screen() instanceof net.neoforged.neoforge.client.gui.LoadingErrorScreen warning) {
+            if (mc.gui.screen() instanceof LoadingErrorScreen warning) {
                 for (var widget : warning.children()) {
-                    if (widget instanceof net.minecraft.client.gui.components.Button button
+                    if (widget instanceof Button button
                             && button.getMessage().getString().equals("Proceed to main menu")) {
-                        button.onPress(new net.minecraft.client.input.MouseButtonEvent(0, 0,
-                                new net.minecraft.client.input.MouseButtonInfo(0, 0)));
+                        button.onPress(new MouseButtonEvent(0, 0,
+                                new MouseButtonInfo(0, 0)));
                         break;
                     }
                 }
             }
-            if (!opened && mc.gui.screen() instanceof net.minecraft.client.gui.screens.TitleScreen) {
+            if (!opened && mc.gui.screen() instanceof TitleScreen) {
                 opened = true;
                 mc.createWorldOpenFlows().openWorld("railgun", mc::stop);
             }
@@ -64,7 +81,7 @@ public final class ElectromasterArcsClientSmoke {
         mc.player.setXRot(pitch); mc.player.xRotO = pitch;
         if (!configured) {
             configured = true;
-            mc.getTutorial().setStep(net.minecraft.client.tutorial.TutorialSteps.NONE);
+            mc.getTutorial().setStep(TutorialSteps.NONE);
             mc.options.setCameraType(CameraType.FIRST_PERSON);
             if (mc.gui.hud.isHidden()) mc.gui.hud.toggle();
             server(player -> {
@@ -72,19 +89,19 @@ public final class ElectromasterArcsClientSmoke {
                 for (int x = -12; x <= 12; x++) {
                     for (int z = 169; z <= 225; z++) {
                         int height = x >= 4 && x <= 8 && z >= 185 && z <= 200 ? (z - 185) / 4 : 0;
-                        for (int y = 80; y <= 80 + height; y++) level.setBlock(new net.minecraft.core.BlockPos(x, y, z),
-                                net.minecraft.world.level.block.Blocks.SMOOTH_STONE.defaultBlockState(), 3);
+                        for (int y = 80; y <= 80 + height; y++) level.setBlock(new BlockPos(x, y, z),
+                                Blocks.SMOOTH_STONE.defaultBlockState(), 3);
                     }
                 }
                 player.setGameMode(GameType.CREATIVE);
                 player.getAbilities().flying = true;
                 player.onUpdateAbilities();
                 player.teleportTo(level, 0, 81, 174.5, Set.of(), 0, 0, false);
-                var system = org.academy.api.server.ability.AbilitySystemServer.getSystem(player);
+                var system = AbilitySystemServer.getSystem(player);
                 var id = player.getUUID();
                 system.setPlayerAbilityCategory(id, AbilityCategories.ELECTROMASTER.get());
                 system.setPlayerLevel(id, 5);
-                for (var skill : java.util.List.of(Skills.RAILGUN.get(), Skills.ARC_GENERATE.get(), Skills.THUNDER_LANCE.get())) {
+                for (var skill : List.of(Skills.RAILGUN.get(), Skills.ARC_GENERATE.get(), Skills.THUNDER_LANCE.get())) {
                     system.addPlayerSkill(player, skill.getKeyString());
                     if (!skill.isEnabled(player)) skill.toggle(player);
                 }
@@ -92,11 +109,11 @@ public final class ElectromasterArcsClientSmoke {
                 data.setAcademyMaxCp(1_000_000);
                 data.getCpData().setMaxCP(1_000_000);
                 data.getCpData().setAvailableCP(1_000_000);
-                system.schedulePlayerSync(id, org.academy.api.common.ability.SyncTypes.CP_DATA);
-                system.schedulePlayerSync(id, org.academy.api.common.ability.SyncTypes.SKILL_DATA);
-                system.schedulePlayerSync(id, org.academy.api.common.ability.SyncTypes.ABILITY_CATEGORY);
-                player.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND,
-                        new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.IRON_INGOT, 32));
+                system.schedulePlayerSync(id, SyncTypes.CP_DATA);
+                system.schedulePlayerSync(id, SyncTypes.SKILL_DATA);
+                system.schedulePlayerSync(id, SyncTypes.ABILITY_CATEGORY);
+                player.setItemInHand(InteractionHand.MAIN_HAND,
+                        new ItemStack(Items.IRON_INGOT, 32));
                 player.setMainArm(HumanoidArm.RIGHT);
                 var server = player.level().getServer();
                 var commands = server.getCommands();
@@ -135,7 +152,7 @@ public final class ElectromasterArcsClientSmoke {
         });
         if (ticks == 345) { require("arc_generate"); capture("arc_generate"); }
         if (ticks == 380) {
-            var status = org.academy.api.client.ability.AbilitySystemClient.getSkillUseStatus(Skills.THUNDER_LANCE.get());
+            var status = AbilitySystemClient.getSkillUseStatus(Skills.THUNDER_LANCE.get());
             if (!status.allowed()) throw new IllegalStateException("Thunder Lance test setup rejected: " + status);
             ThunderLance.Client.onQuickUse();
         }
@@ -218,8 +235,8 @@ public final class ElectromasterArcsClientSmoke {
     private static void verifyCharge(boolean right) {
         var effect = require("railgun_charge");
         var mc = Minecraft.getInstance();
-        var relative = effect.position().sub(mc.gameRenderer.mainCamera().position().toVector3f(), new org.joml.Vector3f());
-        relative.rotate(new org.joml.Quaternionf(mc.gameRenderer.mainCamera().rotation()).conjugate());
+        var relative = effect.position().sub(mc.gameRenderer.mainCamera().position().toVector3f(), new Vector3f());
+        relative.rotate(new Quaternionf(mc.gameRenderer.mainCamera().rotation()).conjugate());
         if (Math.abs(relative.x - (right ? 0.30f : -0.30f)) > 0.08f || Math.abs(relative.z + 0.46f) > 0.08f)
             throw new IllegalStateException("Hand anchor drifted: " + relative);
     }

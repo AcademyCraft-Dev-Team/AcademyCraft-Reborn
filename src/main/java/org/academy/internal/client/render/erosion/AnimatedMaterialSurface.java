@@ -1,5 +1,6 @@
 package org.academy.internal.client.render.erosion;
 
+import net.minecraft.world.phys.Vec3;
 import org.academy.api.client.render.cut.CutMesh;
 import org.academy.api.client.render.cut.CutTriangle;
 import org.academy.api.client.render.cut.CutVertex;
@@ -23,7 +24,7 @@ public final class AnimatedMaterialSurface {
             return ab.interpolate(tri.c(), cb);
         }
     }
-    private record Face(int triangle, Point a, Point b, Point c, MaterialGrid.Finish finish, net.minecraft.world.phys.Vec3 position) {}
+    private record Face(int triangle, Point a, Point b, Point c, MaterialGrid.Finish finish, Vec3 position) {}
     private record Binding(long topology, MaterialGrid solid, MaterialGrid original, List<Face> faces) {}
     private AnimatedMaterialSurface() {}
 

@@ -95,7 +95,7 @@ public final class WingFlightClient {
     }
 
     @SubscribeEvent
-    public static void onClientTick(ClientTickEvent.Pre event) {
+    public static void onClientTick(ClientTickEvent.Pre ignored) {
         var player = Minecraft.getInstance().player;
         if (player != previousPlayer || player == null || !WingFlightPose.hasActiveWing(player)) {
             previousPlayer = null;

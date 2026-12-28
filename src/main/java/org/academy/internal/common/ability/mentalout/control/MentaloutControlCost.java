@@ -13,6 +13,7 @@ import net.minecraft.world.entity.animal.fish.WaterAnimal;
 import net.minecraft.world.entity.monster.Monster;
 import net.minecraft.world.entity.player.Player;
 import org.academy.api.server.ability.AbilitySystemServer;
+import org.jspecify.annotations.Nullable;
 
 import java.util.Collection;
 import java.util.Set;
@@ -72,7 +73,7 @@ public final class MentaloutControlCost {
         return family;
     }
 
-    public static int countFamilyMembers(LivingEntity subject, Collection<? extends LivingEntity> roster) {
+    public static int countFamilyMembers(LivingEntity subject, @Nullable Collection<? extends LivingEntity> roster) {
         Class<?> key = familyKey(subject);
         int count = 0;
         boolean includesSubject = false;

@@ -25,34 +25,34 @@ public final class OutputControlData extends SkillData {
 
     public float getAbilityOutput() {
         abilityOutput = clamp(
-                abilityOutput, ProgramPowerScale.MIN, ProgramPowerScale.MAX, 1.0f);
+                abilityOutput, ProgramPowerScale.MIN, ProgramPowerScale.MAX);
         return abilityOutput;
     }
 
     public void setAbilityOutput(float abilityOutput) {
         this.abilityOutput = clamp(
-                abilityOutput, ProgramPowerScale.MIN, ProgramPowerScale.MAX, 1.0f);
+                abilityOutput, ProgramPowerScale.MIN, ProgramPowerScale.MAX);
     }
 
     public float getMovementSpeed() {
-        movementSpeed = clamp(movementSpeed, 0.0f, 1.0f, 1.0f);
+        movementSpeed = clamp(movementSpeed, 0.0f, 1.0f);
         return movementSpeed;
     }
 
     public void setMovementSpeed(float movementSpeed) {
-        this.movementSpeed = clamp(movementSpeed, 0.0f, 1.0f, 1.0f);
+        this.movementSpeed = clamp(movementSpeed, 0.0f, 1.0f);
     }
 
     public float getJumpHeight() {
-        jumpHeight = clamp(jumpHeight, 0.0f, 1.0f, 1.0f);
+        jumpHeight = clamp(jumpHeight, 0.0f, 1.0f);
         return jumpHeight;
     }
 
     public void setJumpHeight(float jumpHeight) {
-        this.jumpHeight = clamp(jumpHeight, 0.0f, 1.0f, 1.0f);
+        this.jumpHeight = clamp(jumpHeight, 0.0f, 1.0f);
     }
 
-    private static float clamp(float value, float min, float max, float fallback) {
-        return Float.isFinite(value) ? Mth.clamp(value, min, max) : fallback;
+    private static float clamp(float value, float min, float max) {
+        return Float.isFinite(value) ? Mth.clamp(value, min, max) : 1.0f;
     }
 }

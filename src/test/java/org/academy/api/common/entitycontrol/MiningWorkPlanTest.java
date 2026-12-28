@@ -4,18 +4,21 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.phys.Vec3;
 import org.junit.jupiter.api.Test;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.UUID;
+import java.util.concurrent.atomic.AtomicInteger;
 import static org.junit.jupiter.api.Assertions.*;
 
 class MiningWorkPlanTest {
     @Test void exactPositionsNeverScanOrClaimUnlistedBlocks() {
         var second = new BlockPos(4, 0, 0);
         var region = new BlockWorkRegion(Identifier.parse("minecraft:overworld"), BlockPos.ZERO, second);
-        var plan = new MiningWorkPlan(region, java.util.List.of(BlockPos.ZERO, second));
-        var visits = new java.util.ArrayList<BlockPos>();
+        var plan = new MiningWorkPlan(region, List.of(BlockPos.ZERO, second));
+        var visits = new ArrayList<BlockPos>();
         plan.changed(new BlockPos(2, 0, 0));
         plan.refresh(0, true, pos -> { visits.add(pos); return MiningWorkPlan.Eligibility.ELIGIBLE; });
-        assertEquals(java.util.List.of(BlockPos.ZERO, second), visits);
+        assertEquals(List.of(BlockPos.ZERO, second), visits);
         assertEquals(BlockPos.ZERO, plan.claim(UUID.randomUUID(), Vec3.ZERO, 0, pos -> true));
         assertEquals(second, plan.claim(UUID.randomUUID(), Vec3.ZERO, 0, pos -> true));
     }
@@ -26,12 +29,12 @@ class MiningWorkPlanTest {
         assertTrue(plan.completionVerified());
         plan.changed(BlockPos.ZERO);
         assertFalse(plan.completionVerified());
-        var visits = new java.util.ArrayList<BlockPos>();
+        var visits = new ArrayList<BlockPos>();
         plan.refresh(1, false, pos -> {
             visits.add(pos);
             return pos.equals(BlockPos.ZERO) ? MiningWorkPlan.Eligibility.ELIGIBLE : MiningWorkPlan.Eligibility.EXCLUDED;
         }, 1, () -> true);
-        assertEquals(java.util.List.of(BlockPos.ZERO), visits);
+        assertEquals(List.of(BlockPos.ZERO), visits);
         assertEquals(1, plan.progress().remaining());
         assertEquals(BlockPos.ZERO, plan.claim(UUID.randomUUID(), Vec3.ZERO, 1, ignored -> true));
         assertFalse(plan.completionVerified());
@@ -39,7 +42,7 @@ class MiningWorkPlanTest {
     @Test void scanSlicesAreBoundedAndCannotAnnounceCompletionEarly() {
         var plan = new MiningWorkPlan(new BlockWorkRegion(Identifier.parse("minecraft:overworld"),
                 BlockPos.ZERO, new BlockPos(15, 15, 15)));
-        var visits = new java.util.concurrent.atomic.AtomicInteger();
+        var visits = new AtomicInteger();
         for (int tick = 0; tick < 64; tick++) {
             int before = visits.get();
             plan.refresh(tick, true, pos -> { visits.incrementAndGet(); return MiningWorkPlan.Eligibility.EXCLUDED; }, 64, () -> true);
@@ -53,7 +56,7 @@ class MiningWorkPlanTest {
                 BlockPos.ZERO, new BlockPos(15, 15, 15)));
         plan.refresh(0, true, pos -> MiningWorkPlan.Eligibility.ELIGIBLE);
         for (int tick = 1; tick <= 64; tick++) {
-            var allowed = new java.util.concurrent.atomic.AtomicInteger(64);
+            var allowed = new AtomicInteger(64);
             plan.refresh(tick, true, pos -> MiningWorkPlan.Eligibility.EXCLUDED, 4096, () -> allowed.getAndDecrement() > 0);
             assertEquals(4096 - tick * 64, plan.progress().remaining());
         }

@@ -27,7 +27,7 @@ public final class SubLevelScenePerformanceSmoke {
     private SubLevelScenePerformanceSmoke() {}
 
     @SubscribeEvent
-    public static void tick(ClientTickEvent.Post event) {
+    public static void tick(ClientTickEvent.Post ignored) {
         if (!ENABLED || finished) return;
         var mc = Minecraft.getInstance();
         if (mc.player == null || mc.level == null) return;
@@ -50,7 +50,7 @@ public final class SubLevelScenePerformanceSmoke {
     }
 
     @SubscribeEvent
-    public static void frame(RenderFrameEvent.Pre event) {
+    public static void frame(RenderFrameEvent.Pre ignored) {
         if (!ENABLED || finished || !paused) return;
         long now = System.nanoTime();
         if (now - ready < 3_000_000_000L) return;
@@ -94,7 +94,7 @@ public final class SubLevelScenePerformanceSmoke {
     }
 
     @SubscribeEvent
-    public static void screenshot(RenderFrameEvent.Post event) {
+    public static void screenshot(RenderFrameEvent.Post ignored) {
         if (!ENABLED || screenshotFrames == 0 || --screenshotFrames != 0) return;
         var mc = Minecraft.getInstance();
         Screenshot.grab(mc.gameDirectory, "scene.png", mc.gameRenderer.mainRenderTarget(), 1,

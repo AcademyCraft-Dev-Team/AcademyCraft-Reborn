@@ -1,10 +1,13 @@
 package org.academy.api.common.ability.program;
 
 import net.minecraft.world.entity.Entity;
+import org.academy.api.common.structure.StructureBlockSummary;
+import org.academy.api.common.structure.StructureDynamics;
 
 import java.util.List;
 import java.util.Optional;
 import java.util.OptionalDouble;
+import java.util.function.Predicate;
 
 /**
  * Read-only world queries used by common target-selection nodes.
@@ -34,7 +37,7 @@ public interface ProgramTargetResolver {
     }
 
     default List<ProgramStructureReference> structuresAround(ProgramWorldPosition center, double radius,
-                                                            java.util.function.Predicate<ProgramStructureReference> accepts) {
+                                                            Predicate<ProgramStructureReference> accepts) {
         return structuresAround(center, radius).stream().filter(accepts).toList();
     }
 
@@ -46,7 +49,7 @@ public interface ProgramTargetResolver {
     default boolean isStructureValid(ProgramStructureReference reference) { return false; }
 
     /** Complete bounded contents only; missing data must never satisfy an ALL filter. */
-    default Optional<org.academy.api.common.structure.StructureBlockSummary> structureContents(ProgramStructureReference reference) {
+    default Optional<StructureBlockSummary> structureContents(ProgramStructureReference reference) {
         return Optional.empty();
     }
 
@@ -54,7 +57,7 @@ public interface ProgramTargetResolver {
     default Optional<ProgramStructureSource> structureSource(ProgramStructureReference reference) { return Optional.empty(); }
 
     /** Solver units: blocks/second and radians/second. Never activates an unloaded structure. */
-    default Optional<org.academy.api.common.structure.StructureDynamics.State> structureMotion(
+    default Optional<StructureDynamics.State> structureMotion(
             ProgramStructureReference reference) {
         return Optional.empty();
     }
@@ -105,7 +108,7 @@ public interface ProgramTargetResolver {
 
     List<?> entitiesAround(ProgramWorldPosition center, double radius);
 
-    default List<?> entitiesAround(ProgramWorldPosition center, double radius, java.util.function.Predicate<Entity> accepts) {
+    default List<?> entitiesAround(ProgramWorldPosition center, double radius, Predicate<Entity> accepts) {
         return entitiesAround(center, radius).stream().filter(Entity.class::isInstance)
                 .map(Entity.class::cast).filter(accepts).toList();
     }

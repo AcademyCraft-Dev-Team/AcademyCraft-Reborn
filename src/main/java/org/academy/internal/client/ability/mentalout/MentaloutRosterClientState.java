@@ -1,6 +1,6 @@
 package org.academy.internal.client.ability.mentalout;
 
-import org.jetbrains.annotations.Nullable;
+import org.jspecify.annotations.Nullable;
 
 import java.util.*;
 import java.util.function.LongConsumer;
@@ -42,7 +42,7 @@ public final class MentaloutRosterClientState {
         return !snapshot.entries().isEmpty();
     }
 
-    public static boolean isControlledTarget(UUID targetUuid) {
+    public static boolean isControlledTarget(@Nullable UUID targetUuid) {
         return targetUuid != null && controlledIds().contains(targetUuid);
     }
 
@@ -107,7 +107,7 @@ public final class MentaloutRosterClientState {
         if (totalChunks == 0) finishFullTransfer();
     }
 
-    public static synchronized boolean applyFullChunk(long revision, int chunkIndex, List<Entry> entries) {
+    public static synchronized boolean applyFullChunk(long revision, int chunkIndex, @Nullable List<Entry> entries) {
         var transfer = pendingFull;
         if (transfer == null || transfer.revision != revision) {
             if (revision > snapshot.revision()) {

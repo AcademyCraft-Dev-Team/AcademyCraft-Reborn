@@ -3,6 +3,7 @@ package org.academy.api.server.ability.darkmatter;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.item.BlockItem;
@@ -15,7 +16,6 @@ import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.common.util.BlockSnapshot;
 import net.neoforged.neoforge.event.EventHooks;
 import org.academy.api.common.ability.darkmatter.DarkmatterBlockProfile;
-import org.academy.api.server.vanilla.MinecraftServerContext;
 import org.academy.internal.common.world.level.block.entity.RealShapingOrigins;
 import org.academy.api.server.ability.AbilityEffectPolicy;
 
@@ -40,7 +40,7 @@ public final class RealShaping {
         var block = BuiltInRegistries.BLOCK.getOptional(id).orElse(null);
         if (block == null || !(block.asItem() instanceof BlockItem item) || item.getBlock() != block
                 || !block.isEnabled(player.level().enabledFeatures())) return false;
-        var config = ((MinecraftServerContext) player.level().getServer()).getAcademyCraftServer().getAbilityConfig().darkmatter.realShaping;
+        var config = player.level().getServer().getAcademyCraftServer().getAbilityConfig().darkmatter.realShaping;
         return id.getNamespace().equals("minecraft")
                 ? config.allowVanillaSurvivalBlocks && !UNOBTAINABLE.contains(id.getPath()) && !id.getPath().startsWith("infested_")
                 : config.modBlockAllowlist.contains(id.toString());
@@ -50,7 +50,7 @@ public final class RealShaping {
         return placeAt(player.level(), player, pos, face, profile, settle);
     }
 
-    public static boolean placeAt(net.minecraft.server.level.ServerLevel level, ServerPlayer player, BlockPos pos,
+    public static boolean placeAt(ServerLevel level, ServerPlayer player, BlockPos pos,
                                   Direction face, DarkmatterBlockProfile profile, BooleanSupplier settle) {
         if (!level.hasChunkAt(pos) || !level.getBlockState(pos).isAir()) return false;
         return place(level, player, InteractionHand.MAIN_HAND, new BlockHitResult(Vec3.atCenterOf(pos)
@@ -62,7 +62,7 @@ public final class RealShaping {
         return place(player.level(), player, hand, hit, profile, settle);
     }
 
-    private static boolean place(net.minecraft.server.level.ServerLevel level, ServerPlayer player, InteractionHand hand,
+    private static boolean place(ServerLevel level, ServerPlayer player, InteractionHand hand,
                                  BlockHitResult hit, DarkmatterBlockProfile profile, BooleanSupplier settle) {
         if (!allowed(player, profile) || !player.mayBuild() || player.isSpectator() || !player.isAlive()
                 || AbilityEffectPolicy.blockDestruction(level) == AbilityEffectPolicy.Decision.DENY) return false;
@@ -70,7 +70,7 @@ public final class RealShaping {
         var prototype = new ItemStack(block);
         var context = new UseOnContext(level, player, hand, prototype, hit);
         var pos = new BlockPlaceContext(context).getClickedPos();
-        if (!permitted(level, player, pos)) return false;
+        if (isPlacementBlocked(level, player, pos)) return false;
         boolean outer = level.captureBlockSnapshots;
         int first = level.capturedBlockSnapshots.size();
         level.captureBlockSnapshots = true;
@@ -80,7 +80,7 @@ public final class RealShaping {
             var snapshots = List.copyOf(level.capturedBlockSnapshots.subList(first, level.capturedBlockSnapshots.size()));
             var parts = new LinkedHashSet<BlockPos>();
             for (var snapshot : snapshots) {
-                if (!permitted(level, player, snapshot.getPos())) return false;
+                if (isPlacementBlocked(level, player, snapshot.getPos())) return false;
                 var before = snapshot.getState();
                 var after = snapshot.getCurrentState();
                 if (before.getBlock() != after.getBlock() && !after.isAir() && before.canBeReplaced())
@@ -122,8 +122,8 @@ public final class RealShaping {
         }
     }
 
-    private static boolean permitted(net.minecraft.server.level.ServerLevel level, ServerPlayer player, BlockPos pos) {
-        return level.hasChunkAt(pos) && !level.isOutsideBuildHeight(pos) && level.getWorldBorder().isWithinBounds(pos)
-                && player.mayInteract(level, pos) && level.mayInteract(player, pos);
+    private static boolean isPlacementBlocked(ServerLevel level, ServerPlayer player, BlockPos pos) {
+        return !level.hasChunkAt(pos) || level.isOutsideBuildHeight(pos) || !level.getWorldBorder().isWithinBounds(pos)
+                || !player.mayInteract(level, pos) || !level.mayInteract(player, pos);
     }
 }

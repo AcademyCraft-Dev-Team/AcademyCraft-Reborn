@@ -3,6 +3,7 @@ package org.academy.internal.common.structure.upgrade.launch;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
+import org.academy.api.common.structure.StructureHandle;
 import org.academy.api.common.structure.StructureLifecycle;
 import org.academy.api.common.structure.StructurePose;
 import org.academy.api.common.structure.StructureRef;
@@ -20,7 +21,7 @@ import static org.junit.jupiter.api.Assertions.*;
 class KineticStructureFlightTest {
     @Test void sweepSourceWitnessUsesOnlyHandleIdentityPoseAndRevision() {
         var reference = new StructureRef(UUID.randomUUID(),Identifier.parse("minecraft:overworld"),Identifier.parse("academy:sublevel"),1);
-        class Handle implements org.academy.api.common.structure.StructureHandle {
+        class Handle implements StructureHandle {
             long revision = 7; UUID runtime = UUID.randomUUID(); StructurePose currentPose = StructurePose.identity(Vec3.ZERO);
             public @NonNull StructureRef reference() { return reference; }
             public @NonNull StructureLifecycle lifecycle() { return StructureLifecycle.ACTIVE; }

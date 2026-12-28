@@ -13,6 +13,7 @@ import org.academy.api.client.render.vfx.VfxManager;
 import org.academy.internal.client.ability.aeromanip.HighSpeedJetHighlightClient;
 import org.academy.internal.client.ability.mentalout.MentaloutRosterClientState;
 import org.academy.internal.client.ability.mentalout.WideAreaInterferenceClientState;
+import org.academy.internal.client.render.vfx.InterferenceFieldClient;
 import org.academy.internal.client.render.vfx.WorldLineOverlayPass;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
@@ -22,22 +23,22 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 @Mixin(LevelRenderer.class)
 public abstract class MixinLevelRenderer {
     @Inject(method = "render", at = @At("HEAD"))
-    private void academy$beginDirectionalFields(CallbackInfo ci) {
-        org.academy.internal.client.render.vfx.InterferenceFieldClient.beginFrame();
+    private void academy$beginDirectionalFields(CallbackInfo ignoredCi) {
+        InterferenceFieldClient.beginFrame();
     }
 
     @Inject(method = "submitEntities", at = @At("HEAD"))
-    private void academy$beginWorldEntities(CallbackInfo ci) {
+    private void academy$beginWorldEntities(CallbackInfo ignoredCi) {
         WorldLineOverlayPass.beginEntities();
     }
 
     @Inject(method = "submitBlockEntities", at = @At("HEAD"))
-    private void academy$beginBlockEntities(PoseStack poses, LevelRenderState state, SubmitNodeCollector output, CallbackInfo ci) {
+    private void academy$beginBlockEntities(PoseStack ignoredPoses, LevelRenderState ignoredState, SubmitNodeCollector output, CallbackInfo ignoredCi) {
         WorldLineOverlayPass.beginBlockEntities(output);
     }
 
     @Inject(method = "submitBlockEntities", at = @At("RETURN"))
-    private void academy$endBlockEntities(CallbackInfo ci) {
+    private void academy$endBlockEntities(CallbackInfo ignoredCi) {
         WorldLineOverlayPass.endBlockEntities();
     }
 
@@ -46,7 +47,7 @@ public abstract class MixinLevelRenderer {
             PoseStack poseStack,
             LevelRenderState levelRenderState,
             SubmitNodeCollector output,
-            CallbackInfo ci
+            CallbackInfo ignoredCi
     ) {
         if (!WorldLineOverlayPass.endEntities()) return;
         if (WideAreaInterferenceClientState.isRtsView()

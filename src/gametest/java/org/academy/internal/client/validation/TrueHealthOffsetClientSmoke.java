@@ -1,6 +1,8 @@
 package org.academy.internal.client.validation;
 
 import net.minecraft.client.Minecraft;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.animal.cow.Cow;
@@ -30,7 +32,7 @@ public final class TrueHealthOffsetClientSmoke {
     private TrueHealthOffsetClientSmoke() {}
 
     @SubscribeEvent
-    public static void tick(ClientTickEvent.Post event) {
+    public static void tick(ClientTickEvent.Post ignored) {
         if (!Boolean.getBoolean("academy.trueHealthSmoke")) return;
         var minecraft = Minecraft.getInstance();
         if (minecraft.level == null || minecraft.player == null) return;
@@ -53,10 +55,10 @@ public final class TrueHealthOffsetClientSmoke {
                     cow.setPersistenceRequired();
                     cow.setPos(player.position().add(2, 0, 0));
                     level.addFreshEntity(cow);
-                    var holder = level.registryAccess().lookupOrThrow(net.minecraft.core.registries.Registries.DAMAGE_TYPE)
+                    var holder = level.registryAccess().lookupOrThrow(Registries.DAMAGE_TYPE)
                             .getOrThrow(DamageTypes.CTA);
                     if (!SkillDamageUtil.applyVerifiedTrueHealth(cow,
-                            new net.minecraft.world.damagesource.DamageSource(holder), 30)) {
+                            new DamageSource(holder), 30)) {
                         throw new IllegalStateException("Server rejected projected CTA");
                     }
                     startedAt = level.getGameTime();

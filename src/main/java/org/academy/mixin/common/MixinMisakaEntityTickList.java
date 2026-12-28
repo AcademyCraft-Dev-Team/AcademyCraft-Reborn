@@ -19,7 +19,7 @@ public abstract class MixinMisakaEntityTickList {
     @Shadow private Int2ObjectMap<Entity> iterated;
 
     @Inject(method = "<init>", at = @At("RETURN"))
-    private void academy$guardMisakaTickStorage(CallbackInfo ci) {
+    private void academy$guardMisakaTickStorage(CallbackInfo ignoredCi) {
         active = MisakaGuardedCollections.ints(active, MisakaGuardedCollections.membership(MisakaLifecycleGuard.IndexOperation.TICK));
         passive = MisakaGuardedCollections.ints(passive, MisakaGuardedCollections.membership(MisakaLifecycleGuard.IndexOperation.TICK));
     }

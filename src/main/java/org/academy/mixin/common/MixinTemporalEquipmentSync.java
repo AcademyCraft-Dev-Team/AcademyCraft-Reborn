@@ -30,12 +30,12 @@ public abstract class MixinTemporalEquipmentSync implements TemporalEquipmentSyn
 
     // A replay sent absolute slots while simulation was frozen. The ordinary swap event would swap them back.
     @Inject(method = "handleHandSwap", at = @At("HEAD"), cancellable = true)
-    private void academy$preferAbsoluteEquipment(Map<EquipmentSlot, ItemStack> changes, CallbackInfo ci) {
+    private void academy$preferAbsoluteEquipment(Map<EquipmentSlot, ItemStack> ignoredChanges, CallbackInfo ci) {
         if (academy$equipmentReplayed) ci.cancel();
     }
 
     @Inject(method = "detectEquipmentUpdates", at = @At("RETURN"))
-    private void academy$finishReconciliation(CallbackInfo ci) {
+    private void academy$finishReconciliation(CallbackInfo ignoredCi) {
         academy$equipmentReplayed = false;
     }
 }

@@ -3,9 +3,13 @@ package org.academy.internal.common.entitycontrol;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.ai.attributes.Attributes;
+import org.academy.api.server.damage.HealthLossGuards;
+import org.academy.api.server.entity.CombatHealthAdapters;
 import org.academy.api.server.entity.EntityExecutionService;
 import org.academy.api.server.entity.VitalSuppressionService;
 import org.academy.internal.common.ability.accelerator.skills.lv3.VectorDeviation;
+import org.academy.internal.common.world.entity.misaka.protection.MisakaVitalState;
+import org.academy.mixin.common.LivingHealthDataAccessor;
 import org.jspecify.annotations.Nullable;
 
 import java.lang.reflect.Field;
@@ -56,11 +60,11 @@ public final class EntityControlApi {
     private EntityControlApi() {
     }
 
-    public static boolean supports(LivingEntity entity) {
+    public static boolean supports(@Nullable LivingEntity entity) {
         return entity != null;
     }
 
-    public static float getTrueHealth(LivingEntity entity) {
+    public static float getTrueHealth(@Nullable LivingEntity entity) {
         if (entity == null) return 0.0f;
         if (!VitalSuppressionService.isRawRead(entity)) {
             float protectedHealth = VitalSuppressionService.protectedHealth(entity);
@@ -73,15 +77,15 @@ public final class EntityControlApi {
         return Float.isFinite(projected) ? projected : value;
     }
 
-    public static float getAuthoritativeHealth(LivingEntity entity) {
+    public static float getAuthoritativeHealth(@Nullable LivingEntity entity) {
         if (entity == null) return 0.0f;
-        if (org.academy.internal.common.world.entity.misaka.protection.MisakaVitalState.protects(entity)) {
-            return org.academy.internal.common.world.entity.misaka.protection.MisakaVitalState.health(entity, 1.0f);
+        if (MisakaVitalState.protects(entity)) {
+            return MisakaVitalState.health(entity, 1.0f);
         }
         return VitalSuppressionService.rawRead(entity, () -> {
-            var adapter = org.academy.api.server.entity.CombatHealthAdapters.resolve(entity);
+            var adapter = CombatHealthAdapters.resolve(entity);
             if (adapter != null) {
-                float accepted = org.academy.api.server.entity.CombatHealthAdapters.current(adapter, entity);
+                float accepted = CombatHealthAdapters.current(adapter, entity);
                 if (Float.isFinite(accepted) && accepted >= 0) return accepted;
             }
             var reader = HEALTH_ACCESSORS.get(entity.getClass());
@@ -92,8 +96,8 @@ public final class EntityControlApi {
         });
     }
 
-    public static String describeTrueHealthLocator(LivingEntity entity) {
-        var adapter = entity == null ? null : org.academy.api.server.entity.CombatHealthAdapters.resolve(entity);
+    public static String describeTrueHealthLocator(@Nullable LivingEntity entity) {
+        var adapter = entity == null ? null : CombatHealthAdapters.resolve(entity);
         if (adapter != null) return "adapter:" + adapter.id();
         if (entity == null) return "none";
         var reader = HEALTH_ACCESSORS.get(entity.getClass());
@@ -124,15 +128,15 @@ public final class EntityControlApi {
                 target = VectorDeviation.Server.limitHealthWrite(
                         player, getAuthoritativeHealth(entity), target);
             }
-            return org.academy.api.server.damage.HealthLossGuards.commit(
+            return HealthLossGuards.commit(
                     entity, getAuthoritativeHealth(entity), target, protectedHealth ->
                     VitalSuppressionService.commitHealthWrite(entity, (float) protectedHealth, boundedHealth -> {
                 var writeTarget = (float) boundedHealth;
-                var adapter = org.academy.api.server.entity.CombatHealthAdapters.resolve(entity);
+                var adapter = CombatHealthAdapters.resolve(entity);
                 if (adapter != null) {
-                    Boolean accepted = org.academy.api.server.entity.CombatHealthAdapters.write(adapter, entity, writeTarget);
+                    Boolean accepted = CombatHealthAdapters.write(adapter, entity, writeTarget);
                     if (accepted != null) {
-                        float actual = org.academy.api.server.entity.CombatHealthAdapters.current(adapter, entity);
+                        float actual = CombatHealthAdapters.current(adapter, entity);
                         return accepted && Float.isFinite(actual) && Math.abs(actual - writeTarget) <= EPSILON;
                     }
                 }
@@ -148,7 +152,7 @@ public final class EntityControlApi {
                     });
                 }
                 var accessor = reader.numeric();
-                var wrote = VectorDeviation.Server.runWithHealthWriteLimitBypassed(
+                boolean wrote = VectorDeviation.Server.runWithHealthWriteLimitBypassed(
                         () -> accessor.write(entity, writeTarget));
                 if (!wrote || Math.abs(getAuthoritativeHealth(entity) - writeTarget) > EPSILON) {
                     try {
@@ -167,7 +171,7 @@ public final class EntityControlApi {
                 // A replaced constant getter cannot acknowledge its setter. Verify the actual
                 // vanilla data item before issuing any receipt; custom pools retain their locator.
                 var stored = entity.getEntityData().get(
-                        org.academy.mixin.common.LivingHealthDataAccessor.academy$healthAccessor());
+                        LivingHealthDataAccessor.academy$healthAccessor());
                 return Float.isFinite(stored) && Math.abs(stored - writeTarget) <= EPSILON;
             }));
         } finally {
@@ -175,10 +179,10 @@ public final class EntityControlApi {
         }
     }
 
-    public static float getTrueMaxHealth(LivingEntity entity) {
+    public static float getTrueMaxHealth(@Nullable LivingEntity entity) {
         if (entity == null) return 0.0f;
-        if (org.academy.internal.common.world.entity.misaka.protection.MisakaVitalState.protects(entity)) {
-            return org.academy.internal.common.world.entity.misaka.protection.MisakaVitalState.maximum(entity, 20.0f);
+        if (MisakaVitalState.protects(entity)) {
+            return MisakaVitalState.maximum(entity, 20.0f);
         }
         var value = MAX_HEALTH_ACCESSORS.get(entity.getClass()).read(entity, Float.NaN);
         if (!Float.isFinite(value) || value <= 0.0f) {
@@ -193,11 +197,11 @@ public final class EntityControlApi {
         return Math.max(0.0f, value);
     }
 
-    public static String describeTrueMaxHealthLocator(LivingEntity entity) {
+    public static String describeTrueMaxHealthLocator(@Nullable LivingEntity entity) {
         return entity == null ? "none" : MAX_HEALTH_ACCESSORS.get(entity.getClass()).description;
     }
 
-    public static boolean setTrueMaxHealth(LivingEntity entity, double value) {
+    public static boolean setTrueMaxHealth(@Nullable LivingEntity entity, double value) {
         if (entity == null || !Double.isFinite(value)) return false;
         var target = Math.max(1.0f, (float) value);
         var accessor = MAX_HEALTH_ACCESSORS.get(entity.getClass());
@@ -216,7 +220,7 @@ public final class EntityControlApi {
         return wrote && Math.abs(getTrueMaxHealth(entity) - target) <= EPSILON;
     }
 
-    public static void lockTrueHealth(LivingEntity entity, double value) {
+    public static void lockTrueHealth(@Nullable LivingEntity entity, double value) {
         if (entity == null || !Double.isFinite(value)) return;
         var state = state(entity);
         state.trueHealthLocked = true;
@@ -224,12 +228,12 @@ public final class EntityControlApi {
         forceSetTrueHealth(entity, state.trueHealthLock);
     }
 
-    public static void unlockTrueHealth(LivingEntity entity) {
+    public static void unlockTrueHealth(@Nullable LivingEntity entity) {
         if (entity == null) return;
         state(entity).trueHealthLocked = false;
     }
 
-    public static void lockTrueMaxHealth(LivingEntity entity, double value) {
+    public static void lockTrueMaxHealth(@Nullable LivingEntity entity, double value) {
         if (entity == null || !Double.isFinite(value)) return;
         var state = state(entity);
         state.trueMaxHealthLocked = true;
@@ -237,12 +241,12 @@ public final class EntityControlApi {
         setTrueMaxHealth(entity, state.trueMaxHealthLock);
     }
 
-    public static void unlockTrueMaxHealth(LivingEntity entity) {
+    public static void unlockTrueMaxHealth(@Nullable LivingEntity entity) {
         if (entity == null) return;
         state(entity).trueMaxHealthLocked = false;
     }
 
-    public static void banHeal(LivingEntity entity, double ceiling) {
+    public static void banHeal(@Nullable LivingEntity entity, double ceiling) {
         if (entity == null || !Double.isFinite(ceiling)) return;
         var state = state(entity);
         state.healBanned = true;
@@ -250,7 +254,7 @@ public final class EntityControlApi {
         state.healBanUntil = Long.MAX_VALUE;
     }
 
-    public static void banHealTemporarily(LivingEntity entity, double ceiling, long durationTicks) {
+    public static void banHealTemporarily(@Nullable LivingEntity entity, double ceiling, long durationTicks) {
         if (entity == null || !Double.isFinite(ceiling)) return;
         var state = state(entity);
         state.healBanned = true;
@@ -258,14 +262,14 @@ public final class EntityControlApi {
         state.healBanUntil = gameTime(entity) + Math.max(1L, durationTicks);
     }
 
-    public static void allowHeal(LivingEntity entity) {
+    public static void allowHeal(@Nullable LivingEntity entity) {
         if (entity == null) return;
         var state = state(entity);
         state.healBanned = false;
         state.healBanUntil = 0L;
     }
 
-    public static void capTrueHealthTemporarily(LivingEntity entity, double value, long durationTicks) {
+    public static void capTrueHealthTemporarily(@Nullable LivingEntity entity, double value, long durationTicks) {
         if (entity == null || !Double.isFinite(value)) return;
         var state = state(entity);
         state.healthCapActive = true;
@@ -274,27 +278,27 @@ public final class EntityControlApi {
         if (getAuthoritativeHealth(entity) > state.healthCap) forceSetTrueHealth(entity, state.healthCap);
     }
 
-    public static void clearTemporaryTrueHealthCap(LivingEntity entity) {
+    public static void clearTemporaryTrueHealthCap(@Nullable LivingEntity entity) {
         if (entity == null) return;
         var state = state(entity);
         state.healthCapActive = false;
         state.healthCapUntil = 0L;
     }
 
-    public static void protectFromExternalRemoval(LivingEntity entity) {
+    public static void protectFromExternalRemoval(@Nullable LivingEntity entity) {
         if (entity != null) state(entity).protectedFromRemoval = true;
     }
 
-    public static void allowExternalRemoval(LivingEntity entity) {
+    public static void allowExternalRemoval(@Nullable LivingEntity entity) {
         if (entity != null) state(entity).protectedFromRemoval = false;
     }
 
-    public static boolean shouldPreventRemoval(LivingEntity entity) {
+    public static boolean shouldPreventRemoval(@Nullable LivingEntity entity) {
         var state = entity == null ? null : STATES.get(entity.getUUID());
         return state != null && state.protectedFromRemoval;
     }
 
-    public static void lockLocation(LivingEntity entity, String dimensionId, double x, double y, double z) {
+    public static void lockLocation(@Nullable LivingEntity entity, String dimensionId, double x, double y, double z) {
         if (entity == null) return;
         var state = state(entity);
         state.locationLocked = true;
@@ -304,11 +308,11 @@ public final class EntityControlApi {
         state.z = z;
     }
 
-    public static void unlockLocation(LivingEntity entity) {
+    public static void unlockLocation(@Nullable LivingEntity entity) {
         if (entity != null) state(entity).locationLocked = false;
     }
 
-    public static float clampHealthWrite(LivingEntity entity, float requested) {
+    public static float clampHealthWrite(@Nullable LivingEntity entity, float requested) {
         if (entity == null) return requested;
         requested = VitalSuppressionService.clampHealthWrite(entity, requested);
         if (BYPASS_GUARDS.get() || EntityExecutionService.isTerminal(entity)) return requested;
@@ -324,7 +328,7 @@ public final class EntityControlApi {
         return result;
     }
 
-    public static float applyHealthReadGuards(LivingEntity entity, float original) {
+    public static float applyHealthReadGuards(@Nullable LivingEntity entity, float original) {
         if (entity == null || STATES.isEmpty()) return original;
         var state = STATES.get(entity.getUUID());
         if (state == null || BYPASS_GUARDS.get() || VitalSuppressionService.isRawRead(entity)) return original;
@@ -333,7 +337,7 @@ public final class EntityControlApi {
         return state.healthCapActive ? Math.min(original, (float) state.healthCap) : original;
     }
 
-    public static float applyMaxHealthReadGuard(LivingEntity entity, float original) {
+    public static float applyMaxHealthReadGuard(@Nullable LivingEntity entity, float original) {
         var state = entity == null ? null : STATES.get(entity.getUUID());
         return state != null && state.trueMaxHealthLocked ? (float) state.trueMaxHealthLock : original;
     }
@@ -361,7 +365,7 @@ public final class EntityControlApi {
         }
     }
 
-    public static boolean handleHeal(LivingEntity entity, float amount) {
+    public static boolean handleHeal(@Nullable LivingEntity entity, float amount) {
         if (entity == null || amount <= 0.0f || BYPASS_GUARDS.get()) return false;
         var state = STATES.get(entity.getUUID());
         if (state == null) return false;
@@ -376,7 +380,7 @@ public final class EntityControlApi {
         return true;
     }
 
-    public static void tick(LivingEntity entity) {
+    public static void tick(@Nullable LivingEntity entity) {
         if (entity == null || entity.level().isClientSide()) return;
         EntityMotionGuard.tick(entity);
         var state = STATES.get(entity.getUUID());

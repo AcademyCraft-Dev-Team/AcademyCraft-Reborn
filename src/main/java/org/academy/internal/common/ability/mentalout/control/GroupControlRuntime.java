@@ -2,12 +2,13 @@ package org.academy.internal.common.ability.mentalout.control;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.util.Mth;
-import net.minecraft.world.Container;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Entity;
@@ -19,12 +20,14 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.tags.BlockTags;
+import net.minecraft.world.item.context.BlockPlaceContext;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.animal.Animal;
 import net.minecraft.world.entity.animal.cow.Cow;
 import net.minecraft.world.level.block.state.BlockState;
+import net.neoforged.neoforge.common.CommonHooks;
 import net.neoforged.neoforge.common.IShearable;
 import org.academy.api.server.ability.AbilityBlockDrops;
 import org.academy.api.server.ability.SectionEntityIndex;
@@ -33,6 +36,7 @@ import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.CropBlock;
 import net.minecraft.world.level.block.GameMasterBlock;
 import net.minecraft.world.level.block.entity.HopperBlockEntity;
+import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
@@ -151,7 +155,7 @@ public final class GroupControlRuntime {
         }
     }
 
-    public static synchronized Optional<GroupControlInspection> inspect(LivingEntity subject) {
+    public static synchronized Optional<GroupControlInspection> inspect(@Nullable LivingEntity subject) {
         if (subject == null) return Optional.empty();
         return TASKS.values().stream()
                 .filter(task -> task.subject.getUUID().equals(subject.getUUID()))
@@ -171,7 +175,7 @@ public final class GroupControlRuntime {
     public static synchronized void cancelSubjects(
             UUID controllerId,
             Identifier source,
-            Set<UUID> subjectIds
+            @Nullable Set<UUID> subjectIds
     ) {
         if (subjectIds == null || subjectIds.isEmpty()) return;
         for (var task : List.copyOf(TASKS.values())) {
@@ -277,8 +281,8 @@ public final class GroupControlRuntime {
                 returnCargo(server, returning);
                 continue;
             }
-            var level = server.getLevel(net.minecraft.resources.ResourceKey.create(
-                    net.minecraft.core.registries.Registries.DIMENSION, entry.dimension()));
+            var level = server.getLevel(ResourceKey.create(
+                    Registries.DIMENSION, entry.dimension()));
             if (level == null || !(level.getEntity(key.subjectId) instanceof Mob mob) || !mob.isAlive() || mob.isRemoved()
                     || !MentalControlMemory.wasControlledBy(mob, controllerId)) continue;
             if (!budget.spend(WorkBudget.Operation.RESTORE)) break;
@@ -724,11 +728,11 @@ public final class GroupControlRuntime {
                     return;
                 }
             } else {
-                var hit = new net.minecraft.world.phys.BlockHitResult(Vec3.atCenterOf(target), Direction.UP, target, false);
-                var context = new net.minecraft.world.item.context.BlockPlaceContext(
+                var hit = new BlockHitResult(Vec3.atCenterOf(target), Direction.UP, target, false);
+                var context = new BlockPlaceContext(
                         level, controller, InteractionHand.MAIN_HAND, material.copy(), hit);
                 if (!context.getClickedPos().equals(target)
-                        || !net.neoforged.neoforge.common.CommonHooks.onPlaceItemIntoWorld(context).consumesAction()) {
+                        || !CommonHooks.onPlaceItemIntoWorld(context).consumesAction()) {
                     finish(GroupControlTaskEvent.Status.PATH_FAILED);
                     return;
                 }
@@ -857,11 +861,10 @@ public final class GroupControlRuntime {
             if (miningProgressTicks < miningTicks(state, tool, level, currentBlock)) return;
             if (!WorkScheduling.budget(level).spend(WorkBudget.Operation.ACTION)) return;
             if (canBreak(controller, level, currentBlock)) {
-                if (AbilityBlockDrops.harvestBlock(level, currentBlock, controller, subject, tool, drops -> {
-                    drops.stream().filter(stack -> !stack.isEmpty())
-                            .filter(stack -> !SpatialStorageService.collect(controller, stack))
-                            .forEach(this::bufferMiningDrop);
-                })) {
+                if (AbilityBlockDrops.harvestBlock(level, currentBlock, controller, subject, tool, drops ->
+                        drops.stream().filter(stack -> !stack.isEmpty())
+                                .filter(stack -> !SpatialStorageService.collect(controller, stack))
+                                .forEach(this::bufferMiningDrop))) {
                     if (settings != null) ControlledEquipment.damageRealTool(subject, tool, 1);
                 }
             } else if (settings != null) {
@@ -1004,7 +1007,7 @@ public final class GroupControlRuntime {
                     if (!depositWorkCargo(controller, region)) return;
                     workStatus = "waiting";
                     if (!settings.repeat()) { finish(GroupControlTaskEvent.Status.COMPLETED); return; }
-                } else depositFarmDrops(controller, region, false);
+                } else depositFarmDrops(controller, false);
                 closeMovement();
                 return;
             }
@@ -1034,7 +1037,7 @@ public final class GroupControlRuntime {
                 if (!WorkScheduling.budget(level).spend(WorkBudget.Operation.ACTION)) return;
                 if (settings != null && level.getBlockState(currentBlock).isAir()) plantCrop(controller, level, currentBlock);
                 else harvestCrop(controller, level, currentBlock);
-                if (settings == null) depositFarmDrops(controller, region, false);
+                if (settings == null) depositFarmDrops(controller, false);
                 saveOrder();
             }
             advanceBlock();
@@ -1091,8 +1094,8 @@ public final class GroupControlRuntime {
 
         private @Nullable Vec3 workApproach(BlockPos block) {
             var now = subject.level().getGameTime();
-            if (block.equals(workApproachBlock) && (workApproachPoint != null || now < workApproachRetry)) return workApproachPoint;
-            if (!block.equals(workApproachBlock)) {
+            if (Objects.equals(block, workApproachBlock) && (workApproachPoint != null || now < workApproachRetry)) return workApproachPoint;
+            if (!Objects.equals(block, workApproachBlock)) {
                 closeMovement();
                 clearWorkApproach();
                 workApproachBlock = block.immutable();
@@ -1256,7 +1259,6 @@ public final class GroupControlRuntime {
 
         private void depositFarmDrops(
                 ServerPlayer controller,
-                BlockWorkRegion region,
                 boolean fallbackToController
         ) {
             if (bufferedDrops.isEmpty() || !(subject.level() instanceof ServerLevel level)) return;
@@ -1281,24 +1283,24 @@ public final class GroupControlRuntime {
 
         private static void addToController(ServerPlayer controller, ItemStack stack) {
             if (stack.isEmpty()) return;
-            var remainder = stack;
             var inventory = controller.getInventory();
-            for (int pass = 0; pass < 2 && !remainder.isEmpty(); pass++) {
-                for (int slot = 0; slot < inventory.getNonEquipmentItems().size() && !remainder.isEmpty(); slot++) {
+            for (int pass = 0; pass < 2 && !stack.isEmpty(); pass++) {
+                for (int slot = 0; slot < inventory.getNonEquipmentItems().size() && !stack.isEmpty(); slot++) {
                     var existing = inventory.getItem(slot);
-                    if (pass == 0 && (existing.isEmpty() || !ItemStack.isSameItemSameComponents(existing, remainder))) continue;
+                    if (pass == 0 && (existing.isEmpty() || !ItemStack.isSameItemSameComponents(existing, stack))) continue;
                     if (pass == 1 && !existing.isEmpty()) continue;
-                    var room = Math.min(inventory.getMaxStackSize(), remainder.getMaxStackSize()) - existing.getCount();
-                    var moved = Math.clamp(room, 0, remainder.getCount());
+                    var room = Math.min(inventory.getMaxStackSize(), stack.getMaxStackSize()) - existing.getCount();
+                    var moved = Math.clamp(room, 0, stack.getCount());
                     if (moved == 0) continue;
-                    if (existing.isEmpty()) inventory.setItem(slot, remainder.split(moved));
-                    else { existing.grow(moved); remainder.shrink(moved); }
+                    if (existing.isEmpty()) inventory.setItem(slot, stack.split(moved));
+                    else { existing.grow(moved); stack.shrink(moved); }
                 }
             }
             inventory.setChanged();
-            if (!remainder.isEmpty() && controller.level() instanceof ServerLevel level) {
-                Block.popResource(level, controller.blockPosition(), remainder.copy());
-                remainder.setCount(0);
+            if (!stack.isEmpty()) {
+                var level = controller.level();
+                Block.popResource(level, controller.blockPosition(), stack.copy());
+                stack.setCount(0);
             }
         }
 
@@ -1318,7 +1320,7 @@ public final class GroupControlRuntime {
         }
 
         private BlockWorkRegion workRegion() {
-            return command instanceof GroupControlCommand.Farm farm ? farm.region()
+            return command instanceof GroupControlCommand.Farm(var farmRegion) ? farmRegion
                     : ((GroupControlCommand.GatherResources) command).region();
         }
 
@@ -1683,8 +1685,8 @@ public final class GroupControlRuntime {
             if (controller != null) {
                 if (command instanceof GroupControlCommand.GatherResources) {
                     deliverToController(controller);
-                } else if (command instanceof GroupControlCommand.Farm(var region)) {
-                    depositFarmDrops(controller, region, true);
+                } else if (command instanceof GroupControlCommand.Farm) {
+                    depositFarmDrops(controller, true);
                 }
             }
             if (!terminalNotified) {
@@ -1704,11 +1706,11 @@ public final class GroupControlRuntime {
             if (closed) return;
             if (settings != null) { finishPersistent(GroupControlTaskEvent.Status.CANCELLED); return; }
             removeOrder();
-            if (command instanceof GroupControlCommand.Farm(var region)) {
+            if (command instanceof GroupControlCommand.Farm) {
                 var server = subject.level() instanceof ServerLevel level ? level.getServer() : null;
                 ServerPlayer controller = server == null
                         ? null : server.getPlayerList().getPlayer(controllerId);
-                if (controller != null) depositFarmDrops(controller, region, true);
+                if (controller != null) depositFarmDrops(controller, true);
             }
             if (!terminalNotified) {
                 terminalNotified = true;
@@ -2046,7 +2048,7 @@ public final class GroupControlRuntime {
                 if (containerScan == null) {
                     containerScan = positions.isEmpty()
                             ? BlockPos.betweenClosed(region.minimum(), region.maximum()).iterator()
-                            : positions.stream().flatMap(pos -> java.util.Arrays.stream(Direction.values()).map(pos::relative))
+                            : positions.stream().flatMap(pos -> Arrays.stream(Direction.values()).map(pos::relative))
                                     .distinct().iterator();
                 }
                 var budget = WorkScheduling.budget(level);

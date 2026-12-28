@@ -312,7 +312,6 @@ public final class VfxGraphManager {
         var graph = assets.get(key);
         if (container == null && graph == null) {
             // 懒加载兜底：重载监听可能尚未装载（或未命中），直接从资源管理器/classpath 读取。
-            // 容器 schema（kind:"vfx"）会写入 containerAssets 并返回 null Graph —— 必须再查一次容器缓存。
             loadFromResourceManager(assetId);
             container = containerAssets.get(key);
             graph = assets.get(key);
@@ -346,7 +345,7 @@ public final class VfxGraphManager {
      * 缓存键仍用去掉 .json 的 id。dev 模式下资源管理器可能未挂载 {@code src/main/resources}，
      * 故 classpath 兜底。</p>
      */
-    private @Nullable Graph loadFromResourceManager(Identifier assetId) {
+    private void loadFromResourceManager(Identifier assetId) {
         var key = normalizedKey(assetId);
         var path = assetId.getPath().endsWith(".json") ? assetId.getPath() : assetId.getPath() + ".json";
         var fullId = Identifier.fromNamespaceAndPath(assetId.getNamespace(), path);
@@ -355,7 +354,8 @@ public final class VfxGraphManager {
             var resource = resourceManager.getResource(fullId).orElse(null);
             if (resource != null) {
                 try (var reader = resource.openAsReader()) {
-                    return decodeAsset(key, new Gson().fromJson(reader, JsonObject.class));
+                    decodeAsset(key, new Gson().fromJson(reader, JsonObject.class));
+                    return;
                 }
             }
         } catch (Exception ignored) {
@@ -363,33 +363,29 @@ public final class VfxGraphManager {
         }
         var classpathPath = "/assets/" + fullId.getNamespace() + "/" + fullId.getPath();
         try (var stream = VfxGraphManager.class.getResourceAsStream(classpathPath)) {
-            if (stream == null) {
-                return null;
-            }
+            if (stream == null) return;
             try (var reader = new InputStreamReader(stream, StandardCharsets.UTF_8)) {
-                return decodeAsset(key, new Gson().fromJson(reader, JsonObject.class));
+                decodeAsset(key, new Gson().fromJson(reader, JsonObject.class));
             }
         } catch (Exception exception) {
             LOGGER.debug("Unable to lazily load vfx graph asset {}", assetId, exception);
-            return null;
         }
     }
 
     /**
-     * 按 schema 解码并缓存：容器进 containerAssets，扁平进 GraphAssets。返回扁平 Graph（容器返回 null）。
+     * 按 schema 解码并缓存：容器进 containerAssets，扁平进 GraphAssets。
      */
-    private @Nullable Graph decodeAsset(String key, JsonObject json) {
+    private void decodeAsset(String key, JsonObject json) {
         if (isContainerJson(json)) {
             try {
                 var system = new JsonVfxGraphCodec(metadata).decode(json);
                 containerAssets.put(key, system);
-                return null;
             } catch (Exception exception) {
                 LOGGER.error("Unable to decode container vfx graph asset: " + key, exception);
-                return null;
             }
+            return;
         }
-        return assets.load(key, json);
+        assets.load(key, json);
     }
 
     private static boolean isContainerJson(JsonObject json) {

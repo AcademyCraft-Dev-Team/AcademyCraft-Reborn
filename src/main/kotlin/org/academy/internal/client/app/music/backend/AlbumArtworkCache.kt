@@ -11,6 +11,7 @@ import org.academy.internal.client.app.music.data.MusicInfo
 import org.academy.internal.client.app.music.data.MusicSource
 import org.academy.internal.client.app.music.netease.NeteaseMusicService
 import org.academy.internal.client.app.music.qq.QqMusicService
+import org.academy.internal.common.music.SharedTrackEntry
 import org.academy.internal.common.music.provider.MusicIoExecutor
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
@@ -45,7 +46,7 @@ object AlbumArtworkCache {
     /**
      * 共享播放（音乐室/点播）曲目封面的懒加载查找喵。
      */
-    fun textureFor(entry: org.academy.internal.common.music.SharedTrackEntry): Identifier {
+    fun textureFor(entry: SharedTrackEntry): Identifier {
         if (entry.provider() == "local" || entry.trackId().isBlank()) {
             return R.textures.gui.app.music.icon
         }

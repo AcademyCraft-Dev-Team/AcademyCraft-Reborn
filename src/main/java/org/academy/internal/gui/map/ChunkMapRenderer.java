@@ -1,19 +1,21 @@
 package org.academy.internal.gui.map;
 
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.renderer.RenderPipelines;
+import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.Level;
 import org.academy.internal.client.ability.teleport.ChunkMapTexture;
 import org.academy.internal.common.ability.teleport.chunk.ChunkLeapPackets;
-import org.academy.internal.common.ability.teleport.chunk.ChunkLeapRegion;
 import org.academy.internal.common.ability.teleport.map.ChunkMapClientState;
 import org.academy.internal.common.ability.teleport.map.MapTileBuilder;
+import org.jspecify.annotations.Nullable;
 
 import java.util.List;
 import java.util.Set;
+import java.util.UUID;
 
 /**
  * Draws the 区块跃迁 map: the chunk raster, the chunk grid, selection rectangles and entity markers.
@@ -225,13 +227,13 @@ public final class ChunkMapRenderer {
      */
     public void renderMarkers(GuiGraphicsExtractor graphics, Geometry g, ResourceKey<Level> dimension,
                               int selectedEntityId, int hoveredEntityId,
-                              java.util.UUID localPlayerId) {
+                              UUID localPlayerId) {
         if (dimension == null) return;
         var markers = ChunkMapClientState.map(dimension.identifier().toString()).markers();
         graphics.enableScissor(g.left(), g.top(), g.right(), g.bottom());
         var size = g.chunkSize();
         // Portraits read best a little larger than a bare dot, but must not swallow the terrain at low zoom.
-        var radius = Math.max(3, Math.min(6, (int) Math.round(size / 7.0)));
+        var radius = Math.clamp((int) Math.round(size / 7.0), 3, 6);
         var diameter = radius * 2;
         entityThumbnails.beginFrame();
         for (var marker : markers) {
@@ -247,8 +249,8 @@ public final class ChunkMapRenderer {
             if (portrait != null) {
                 // A square instrument frame matches the map grid and keeps pale faces visible on bright terrain.
                 fillSquare(graphics, x, z, diameter + 2, 0xD0000000);
-                blitFace(graphics, portrait, x, z, diameter, 0xFFFFFFFF, false);
-                blitFace(graphics, portrait, x, z, diameter, 0xFFFFFFFF, true);
+                blitFace(graphics, portrait, x, z, diameter, false);
+                blitFace(graphics, portrait, x, z, diameter, true);
             } else {
                 var color = markerColor(marker.category());
                 fillSquare(graphics, x, z, diameter + 2, 0xD0000000);
@@ -285,9 +287,9 @@ public final class ChunkMapRenderer {
      * <p>Players resolve through the tab list, which already holds every visible player skin. Non-player
      * thumbnails are rendered from their registered entity type instead of pretending every model has a head UV.
      */
-    private static net.minecraft.resources.Identifier portraitFor(ChunkLeapPackets.Marker marker) {
+    private static @Nullable Identifier portraitFor(ChunkLeapPackets.Marker marker) {
         if (marker.playerId() == null) return null;
-        var connection = net.minecraft.client.Minecraft.getInstance().getConnection();
+        var connection = Minecraft.getInstance().getConnection();
         if (connection == null) return null;
         var info = connection.getPlayerInfo(marker.playerId());
         if (info == null) return null;
@@ -302,16 +304,16 @@ public final class ChunkMapRenderer {
      * overlaid hair and accessories, is the same rectangle one sheet-width to the right. Drawing the face
      * first and the hat over it composites them the way the game does.
      */
-    private static void blitFace(GuiGraphicsExtractor graphics, net.minecraft.resources.Identifier skin,
-                                 int centreX, int centreZ, int diameter, int tint, boolean hatLayer) {
+    private static void blitFace(GuiGraphicsExtractor graphics, Identifier skin,
+                                 int centreX, int centreZ, int diameter, boolean hatLayer) {
         var half = diameter / 2;
         var u = hatLayer ? 40 : 8;
         var v = 8;
         var size = 8;
         var textureSize = 64f;
-        graphics.blit(net.minecraft.client.renderer.RenderPipelines.GUI_TEXTURED, skin,
+        graphics.blit(RenderPipelines.GUI_TEXTURED, skin,
                 centreX - half, centreZ - half,
-                u, v, diameter, diameter, size, size, (int) textureSize, (int) textureSize, tint);
+                u, v, diameter, diameter, size, size, (int) textureSize, (int) textureSize, 0xFFFFFFFF);
     }
 
     /** Draws one crisp square centred on a screen point. */

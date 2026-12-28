@@ -9,7 +9,7 @@ fun Widget.lp(init: WidgetContainer.LayoutParams.() -> Unit): Widget {
     if (layoutParams === WidgetContainer.LayoutParams.NONE) {
         layoutParams = WidgetContainer.LayoutParams()
     }
-    layoutParams.init()
+    init(layoutParams)
     return this
 }
 

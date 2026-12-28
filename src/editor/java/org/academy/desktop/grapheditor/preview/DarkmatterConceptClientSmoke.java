@@ -3,11 +3,19 @@ package org.academy.desktop.grapheditor.preview;
 import net.minecraft.client.CameraType;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.Screenshot;
+import net.minecraft.client.gui.components.Button;
+import net.minecraft.client.gui.screens.TitleScreen;
+import net.minecraft.client.input.MouseButtonEvent;
+import net.minecraft.client.input.MouseButtonInfo;
+import net.minecraft.client.tutorial.TutorialSteps;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
+import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.animal.cow.Cow;
+import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.phys.Vec3;
@@ -15,6 +23,8 @@ import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
+import net.neoforged.neoforge.client.gui.LoadingErrorScreen;
+import net.neoforged.neoforge.common.NeoForgeMod;
 import net.neoforged.neoforge.event.tick.ServerTickEvent;
 import org.academy.api.client.render.vfxgraph.runtime.ActiveEffect;
 import org.academy.api.client.render.vfxgraph.runtime.VfxGraphManager;
@@ -73,21 +83,21 @@ public final class DarkmatterConceptClientSmoke {
     private static boolean sawWingImpulse, sawTrail, sawCreatureContact;
 
     @SubscribeEvent
-    public static void tick(ClientTickEvent.Post event) {
+    public static void tick(ClientTickEvent.Post ignored) {
         if (!Boolean.getBoolean("academy.darkmatterConceptSmoke")) return;
         var mc = Minecraft.getInstance();
         if (serverFailure != null) throw new IllegalStateException("Real skill scenario failed", serverFailure);
         if (++total > 3600) throw new IllegalStateException("Darkmatter concept capture timed out");
         if (mc.level == null) {
-            if (mc.gui.screen() instanceof net.neoforged.neoforge.client.gui.LoadingErrorScreen warning) {
-                for (var widget : warning.children()) if (widget instanceof net.minecraft.client.gui.components.Button button
+            if (mc.gui.screen() instanceof LoadingErrorScreen warning) {
+                for (var widget : warning.children()) if (widget instanceof Button button
                         && button.getMessage().getString().equals("Proceed to main menu")) {
-                    button.onPress(new net.minecraft.client.input.MouseButtonEvent(0, 0,
-                            new net.minecraft.client.input.MouseButtonInfo(0, 0)));
+                    button.onPress(new MouseButtonEvent(0, 0,
+                            new MouseButtonInfo(0, 0)));
                     break;
                 }
             }
-            if (!opened && mc.gui.screen() instanceof net.minecraft.client.gui.screens.TitleScreen) {
+            if (!opened && mc.gui.screen() instanceof TitleScreen) {
                 opened = true;
                 mc.createWorldOpenFlows().openWorld("railgun", mc::stop);
             }
@@ -100,7 +110,7 @@ public final class DarkmatterConceptClientSmoke {
         if (!configured) {
             configured = true;
             mc.player.setNoGravity(false);
-            mc.getTutorial().setStep(net.minecraft.client.tutorial.TutorialSteps.NONE);
+            mc.getTutorial().setStep(TutorialSteps.NONE);
             originalFov = mc.options.fov().get();
             mc.options.fov().set(70);
             mc.options.setCameraType(CameraType.THIRD_PERSON_FRONT);
@@ -147,7 +157,7 @@ public final class DarkmatterConceptClientSmoke {
         if (ticks == 100) captureGraph("darkmatter_shaping", "02_shaping");
         if (ticks == 110) mc.options.setCameraType(CameraType.FIRST_PERSON);
         if (ticks == 115) server(p -> {
-            refill(p, 100); resetTarget(p, new Vec3(0, 81, 178));
+            refill(p, 100); resetTarget(new Vec3(0, 81, 178));
             require(DarkmatterDisassemble.Server.tryProgramAttack(p, target, 16, .01f, 0), "Real nonterminal disassemble succeeds");
         });
         if (ticks == 119) captureGraph("darkmatter_disassemble", "04_disassemble_surface");
@@ -183,7 +193,7 @@ public final class DarkmatterConceptClientSmoke {
         });
         if (ticks == 215) mc.options.setCameraType(CameraType.FIRST_PERSON);
         if (ticks == 220) server(p -> {
-            refill(p, 100); resetTarget(p, p.position().add(0, 0, 3));
+            refill(p, 100); resetTarget(p.position().add(0, 0, 3));
             require(DarkmatterCut.Server.tryCast(p, new Vec3(0, 0, 1)), "Real single cut succeeds");
         });
         if (ticks == 223) captureGraph("darkmatter_cut", "05_cut");
@@ -191,7 +201,7 @@ public final class DarkmatterConceptClientSmoke {
             mc.options.setCameraType(CameraType.THIRD_PERSON_FRONT);
             server(p -> {
                 refill(p, 100);
-                resetTarget(p, new Vec3(8, 81, 179));
+                resetTarget(new Vec3(8, 81, 179));
                 Skills.DARKMATTER_SIX_WINGS.get().toggle(p);
             });
         }
@@ -205,7 +215,7 @@ public final class DarkmatterConceptClientSmoke {
         if (ticks == 258) mc.options.setCameraType(CameraType.THIRD_PERSON_BACK);
         if (ticks == 260) server(p -> {
             refill(p, 100); require(DarkmatterSixWings.Server.isActive(p), "Authoritative gamma state is active");
-            resetTarget(p, p.position().add(0, 0, 1.7));
+            resetTarget(p.position().add(0, 0, 1.7));
             p.attack(target); p.swing(InteractionHand.MAIN_HAND);
         });
         if (ticks >= 262 && ticks <= 270 && ticks % 2 == 0) capture("motion/wing_strike_" + ticks);
@@ -214,7 +224,7 @@ public final class DarkmatterConceptClientSmoke {
         if (ticks == 280) {
             mc.options.setCameraType(CameraType.FIRST_PERSON);
             server(p -> {
-                refill(p, 100); resetTarget(p, p.position().add(0, 0, 3));
+                refill(p, 100); resetTarget(p.position().add(0, 0, 3));
                 require(DarkmatterCut.Server.tryCast(p, new Vec3(0, 0, 1)), "Real gamma cut succeeds");
             });
         }
@@ -231,7 +241,7 @@ public final class DarkmatterConceptClientSmoke {
             server(p -> p.teleportTo(p.level(), -5, 81, 180, Set.of(), yaw, pitch, false));
         }
         if (ticks == 340) server(p -> {
-            resetTarget(p, new Vec3(0, 81, 189));
+            resetTarget(new Vec3(0, 81, 189));
             var walker = summon(p, 0, 0, 0, 1, new Vec3(0, 81, 184));
             walkingId = walker.getUUID();
             walkingStart = walker.position();
@@ -272,7 +282,7 @@ public final class DarkmatterConceptClientSmoke {
             });
         }
         if (ticks == 430) server(p -> {
-            resetTarget(p, new Vec3(0, 82, 189));
+            resetTarget(new Vec3(0, 82, 189));
             // Run the actual program summon, then arrange the successful entity in the water fixture.
             var swimmer = summon(p, 2, 2, 2, 3, new Vec3(6, 81, 185));
             swimmingId = swimmer.getUUID();
@@ -348,9 +358,9 @@ public final class DarkmatterConceptClientSmoke {
         Skills.DARKMATTER_REPAIR.get().toggle(p);
         Skills.DARKMATTER_SIX_WINGS.get().toggle(p);
         refill(p, 100);
-        for (var old : p.level().getEntitiesOfClass(net.minecraft.world.entity.Mob.class, p.getBoundingBox().inflate(80))) old.discard();
-        for (var old : p.level().getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class, p.getBoundingBox().inflate(80))) old.discard();
-        var cow = new Cow(net.minecraft.world.entity.EntityTypes.COW, p.level());
+        for (var old : p.level().getEntitiesOfClass(Mob.class, p.getBoundingBox().inflate(80))) old.discard();
+        for (var old : p.level().getEntitiesOfClass(ItemEntity.class, p.getBoundingBox().inflate(80))) old.discard();
+        var cow = new Cow(EntityTypes.COW, p.level());
         cow.setPos(0, 81, 178); cow.setNoAi(true); cow.setNoGravity(true);
         SmokeClient.setMaxHealth(cow, 1000);
         cow.setHealth(1000);
@@ -360,7 +370,7 @@ public final class DarkmatterConceptClientSmoke {
     }
 
     @SubscribeEvent
-    public static void serverTick(ServerTickEvent.Post event) {
+    public static void serverTick(ServerTickEvent.Post ignored) {
         if (!Boolean.getBoolean("academy.darkmatterConceptSmoke") || swimmingFixture == null
                 || swimmingFixture.isRemoved() || swimmingFixture.tickCount > 100) return;
         var creature = swimmingFixture;
@@ -371,7 +381,7 @@ public final class DarkmatterConceptClientSmoke {
                 + " collision=" + creature.horizontalCollision + "/" + creature.verticalCollision
                 + " ground=" + creature.onGround() + " block=" + creature.level().getBlockState(creature.blockPosition())
                 + " above=" + creature.level().getBlockState(creature.blockPosition().above())
-                + " swimSpeed=" + creature.getAttributeValue(net.neoforged.neoforge.common.NeoForgeMod.SWIM_SPEED)
+                + " swimSpeed=" + creature.getAttributeValue(NeoForgeMod.SWIM_SPEED)
                 + " wantedY=" + creature.getMoveControl().getWantedY());
     }
 
@@ -423,7 +433,7 @@ public final class DarkmatterConceptClientSmoke {
         p.teleportTo(p.level(), feet.x, feet.y, feet.z, Set.of(), yaw, pitch, false);
     }
 
-    private static void resetTarget(ServerPlayer p, Vec3 position) {
+    private static void resetTarget(Vec3 position) {
         target.setPos(position); target.setDeltaMovement(Vec3.ZERO); target.setHealth(target.getMaxHealth()); target.invulnerableTime = 0;
     }
 

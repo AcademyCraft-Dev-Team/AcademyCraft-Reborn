@@ -63,6 +63,6 @@ public final class HibernationPodRenderer
     }
 
     private static GeoRenderState asGeo(BlockEntityRenderState state) {
-        return (GeoRenderState) (Object) state;
+        return state;
     }
 }

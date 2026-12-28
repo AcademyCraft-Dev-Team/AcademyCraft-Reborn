@@ -1,5 +1,6 @@
 package org.academy.internal.client.validation;
 
+import com.google.gson.JsonObject;
 import com.mojang.blaze3d.platform.InputConstants;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.Screenshot;
@@ -56,7 +57,7 @@ public final class PrecisionOptionsClientSmoke {
     private PrecisionOptionsClientSmoke() {}
 
     @SubscribeEvent
-    public static void tick(ClientTickEvent.Post event) {
+    public static void tick(ClientTickEvent.Post ignored) {
         if (!ENABLED || done) return;
         var client = Minecraft.getInstance();
         try {
@@ -154,7 +155,7 @@ public final class PrecisionOptionsClientSmoke {
                     check(popup() == null && type(1).endsWith("/boolean"), "Short type list stopped wrapping");
                     inspect(2);
                 }
-                case 7 -> {
+                case 7, 9 -> {
                     open();
                     typeQuery("program_type/vector");
                 }
@@ -164,10 +165,6 @@ public final class PrecisionOptionsClientSmoke {
                     check(popup() == null && type(2).endsWith("/boolean") && session.program.graph().edges().size() == 1,
                             "Incompatible type broke the connected boolean input");
                     inspect(0);
-                }
-                case 9 -> {
-                    open();
-                    typeQuery("program_type/vector");
                 }
                 case 10 -> {
                     var list = list();
@@ -180,7 +177,7 @@ public final class PrecisionOptionsClientSmoke {
             }
         } catch (Throwable failure) {
             done = true;
-            AcademyCraft.LOGGER.error("Precision option smoke failed at step " + step, failure);
+            AcademyCraft.LOGGER.error("Precision option smoke failed at step {}", step, failure);
             client.stop();
         }
     }
@@ -301,7 +298,7 @@ public final class PrecisionOptionsClientSmoke {
         }
 
         private static AbilityProgram legacySelection() {
-            var config = new com.google.gson.JsonObject();
+            var config = new JsonObject();
             config.addProperty("kind", "entity");
             var node = new ProgramGraph.Node(0, NEARBY, 1, config);
             return new AbilityProgram(AbilityProgram.CURRENT_SCHEMA_VERSION, UUID.randomUUID(), "Selection",
@@ -314,7 +311,7 @@ public final class PrecisionOptionsClientSmoke {
             var id = CommonProgramNodeIds.RELATIVE_TELEPORT;
             var entry = Objects.requireNonNull(definition.editorCatalog().entry(id));
             var node = new ProgramGraph.Node(0, id, entry.type().schemaVersion(),
-                    new com.google.gson.JsonObject());
+                    new JsonObject());
             return new AbilityProgram(AbilityProgram.CURRENT_SCHEMA_VERSION, UUID.randomUUID(), "Teleport",
                     definition.category(), new ProgramGraph(List.of(node), List.of()),
                     new ProgramEditorLayout(Map.of(0, new ProgramEditorLayout.NodePosition(0, 0))));

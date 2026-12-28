@@ -1,5 +1,6 @@
 package org.academy.internal.server.entity.gametest;
 
+import com.mojang.authlib.GameProfile;
 import com.mojang.serialization.MapCodec;
 import net.minecraft.core.Holder;
 import net.minecraft.core.registries.Registries;
@@ -9,9 +10,11 @@ import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.network.CommonListenerCookie;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityTypes;
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.animal.cow.Cow;
 import net.minecraft.world.entity.item.ItemEntity;
@@ -220,8 +223,8 @@ public final class ShieldSuppressionGameTests {
         @Override public boolean hurtServer(@NonNull ServerLevel level, @NonNull DamageSource source, float amount) {
             notifications++;
             float before = getAbsorptionAmount();
-            try (var direct = ShieldSuppressionService.beginDamage(this, source, ShieldSuppressionService.ABSORPTION, amount);
-                 var canonical = ShieldSuppressionService.beginDamage(alias, source, CUSTOM_POOL, amount)) {
+            try (var _ = ShieldSuppressionService.beginDamage(this, source, ShieldSuppressionService.ABSORPTION, amount);
+                 var _ = ShieldSuppressionService.beginDamage(alias, source, CUSTOM_POOL, amount)) {
                 setAbsorptionAmount(before - amount);
                 ShieldSuppressionService.declareDamage(this, ShieldSuppressionService.ABSORPTION, source, amount);
                 ShieldSuppressionService.declareDamage(this, ShieldSuppressionService.ABSORPTION, source, before, amount);
@@ -232,7 +235,7 @@ public final class ShieldSuppressionGameTests {
         }
     }
 
-    private static void verifyBrokenProviders(GameTestHelper helper, net.minecraft.world.entity.LivingEntity subject) {
+    private static void verifyBrokenProviders(GameTestHelper helper, LivingEntity subject) {
         for (var adapter : BROKEN) {
             adapter.subject = subject;
             ShieldSuppressionService.register(adapter);
@@ -286,8 +289,8 @@ public final class ShieldSuppressionGameTests {
     }
 
     private static void verifyDarkmatter(GameTestHelper helper) {
-        var profile = new com.mojang.authlib.GameProfile(UUID.randomUUID(), "shield-storage");
-        var cookie = net.minecraft.server.network.CommonListenerCookie.createInitial(profile, false);
+        var profile = new GameProfile(UUID.randomUUID(), "shield-storage");
+        var cookie = CommonListenerCookie.createInitial(profile, false);
         var player = new ServerPlayer(helper.getLevel().getServer(), helper.getLevel(), profile, cookie.clientInformation());
         DarkmatterAbsorption.grantAtLeast(player, 10);
         float health = player.getHealth();

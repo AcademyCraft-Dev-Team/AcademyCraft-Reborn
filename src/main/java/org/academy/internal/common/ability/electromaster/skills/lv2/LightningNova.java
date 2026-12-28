@@ -3,6 +3,8 @@ package org.academy.internal.common.ability.electromaster.skills.lv2;
 import org.academy.api.common.ability.SkillCastPoseId;
 import org.academy.api.server.ability.AbilityCastPresentation;
 
+import org.academy.internal.common.ability.program.ProgramActionSound;
+import org.academy.internal.common.sounds.SkillSounds;
 import org.academy.internal.common.world.damagesource.FriendlyFireSetting;
 import org.academy.api.server.team.TeamRelations;
 import org.academy.api.server.ability.electromaster.ElectromasterActions;
@@ -53,6 +55,7 @@ public class LightningNova extends Skill {
                 .of(AbilityCategories.ELECTROMASTER.get())
                 .damage()
                 .level(AbilityLevel.LEVEL2)
+                .programCast(Server::tryActivate)
                 .energyCost(10_000)
                 .cpCost(15)
                 .iterationTicks(10)
@@ -77,7 +80,6 @@ public class LightningNova extends Skill {
 
     @Override
     public void initServer(MinecraftServerContext context) {
-        org.academy.api.server.ability.program.ProgramSkillCasting.register(this, Server::tryActivate);
         MisakaNetworkServer.NETWORK_MANAGER.register(Server.class);
     }
 
@@ -100,7 +102,7 @@ public class LightningNova extends Skill {
                 }
 
                 @Override
-                public LightningNova.Client.Config getDefault() {
+                public Config getDefault() {
                     return new Config();
                 }
 
@@ -128,6 +130,7 @@ public class LightningNova extends Skill {
                     (ctx, actualCost) -> {
                         AbilitySystemServer.registerContext(new Context(player, ctx.milestone()));
                         AbilityCastPresentation.triggerPose(player, SkillCastPoseId.ELECTRO_NOVA_BURST, 11);
+                        SkillSounds.LIGHTNING_NOVA_OUT.play(player);
                     });
         }
     }
@@ -136,7 +139,7 @@ public class LightningNova extends Skill {
         private final ServerLevel castLevel;
         private final AbilityExecutionHandle effect;
         private final boolean soundsMuted =
-                org.academy.internal.common.ability.program.ProgramActionSound.muted();
+                ProgramActionSound.muted();
 
         private Context(ServerPlayer player, int milestone) {
             super(player);
@@ -151,7 +154,7 @@ public class LightningNova extends Skill {
 
         @SubscribeEvent
         public void onTick(ServerTickEvent.Pre event) {
-            try (var sound = org.academy.internal.common.ability.program.ProgramActionSound.enter(soundsMuted)) {
+            try (var sound = ProgramActionSound.enter(soundsMuted)) {
                 if (player.hasDisconnected() || !player.isAlive() || level() != castLevel || !effect.tick()) {
                     unregister();
                     return;

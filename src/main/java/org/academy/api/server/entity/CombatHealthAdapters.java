@@ -1,14 +1,17 @@
 package org.academy.api.server.entity;
 
 import net.minecraft.world.entity.LivingEntity;
+import org.academy.AcademyCraft;
 import org.jspecify.annotations.Nullable;
 import java.util.Objects;
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArrayList;
 
 /** Optional, explicitly registered adapters; the base game has no dependency on an Agent. */
 public final class CombatHealthAdapters {
     private static final CopyOnWriteArrayList<CombatHealthAdapter> ADAPTERS = new CopyOnWriteArrayList<>();
-    private static final java.util.Set<CombatHealthAdapter> FAILED = java.util.concurrent.ConcurrentHashMap.newKeySet();
+    private static final Set<CombatHealthAdapter> FAILED = ConcurrentHashMap.newKeySet();
     private CombatHealthAdapters() {}
 
     public static synchronized void register(CombatHealthAdapter adapter) {
@@ -49,7 +52,7 @@ public final class CombatHealthAdapters {
     }
 
     private static void failed(CombatHealthAdapter adapter, Throwable failure) {
-        if (FAILED.add(adapter)) org.academy.AcademyCraft.LOGGER.warn(
+        if (FAILED.add(adapter)) AcademyCraft.LOGGER.warn(
                 "Combat health adapter {} disabled after failure", adapter.getClass().getName(), failure);
     }
 }

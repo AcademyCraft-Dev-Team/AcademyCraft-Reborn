@@ -12,12 +12,13 @@ import org.academy.internal.common.ability.program.registry.PrecisionProgramNode
 import org.academy.internal.common.ability.program.registry.ProgramNodeExecutor;
 import org.junit.jupiter.api.Test;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
-import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
 
+import static org.academy.internal.common.ability.program.ProgramAssertions.assertCompiled;
 import static org.junit.jupiter.api.Assertions.*;
 
 class ProgramPackageVmTest {
@@ -70,7 +71,7 @@ class ProgramPackageVmTest {
 
     @Test
     void unifiedWaitFloorsDoubleTicksBeforeExecutingTheOriginalWaitBehavior() {
-        var wait = org.academy.internal.common.ability.program.ProgramFactorCatalog.variant(CommonProgramNodeIds.WAIT);
+        var wait = ProgramFactorCatalog.variant(CommonProgramNodeIds.WAIT);
         assertNotNull(wait);
         var initial = program(List.of(node(1, PrecisionProgramNodeIds.ON_CAST),
                         node(2, CommonProgramNodeIds.FLOAT_CONSTANT, "value", 2.9), node(3, wait),
@@ -303,13 +304,13 @@ class ProgramPackageVmTest {
     }
 
     private static AbilityProgram traversal(List<ProgramGraph.Node> body, List<ProgramGraph.Edge> bodyEdges) {
-        var nodes = new java.util.ArrayList<>(List.of(node(1, PrecisionProgramNodeIds.ON_CAST),
+        var nodes = new ArrayList<>(List.of(node(1, PrecisionProgramNodeIds.ON_CAST),
                 node(2, CommonProgramNodeIds.FLOAT_CONSTANT, "value", 1),
                 node(3, CommonProgramNodeIds.FLOAT_CONSTANT, "value", 2),
                 node(4, core("collection/factor_single")), node(5, core("collection/factor_add")),
                 node(6, core("collection/factor_foreach"), "kind", "any"), node(10, WRITE, "name", "done")));
         nodes.addAll(body);
-        var edges = new java.util.ArrayList<>(List.of(edge(1, "flow", 6, "flow"), edge(2, "value", 4, "value"),
+        var edges = new ArrayList<>(List.of(edge(1, "flow", 6, "flow"), edge(2, "value", 4, "value"),
                 edge(4, "result", 5, "collection"), edge(3, "value", 5, "value"), edge(5, "result", 6, "collection"),
                 edge(6, "done", 10, "flow"), edge(3, "value", 10, "value")));
         edges.addAll(bodyEdges);
@@ -351,9 +352,8 @@ class ProgramPackageVmTest {
     }
 
     private static ProgramVm.Session session(AbilityProgram program) {
-        var compiled = AbilityProgramDefinitions.require(CATEGORY).compile(program, Set.of());
-        assertTrue(compiled.valid(), () -> compiled.diagnostics().toString());
-        return new ProgramVm.Session(Objects.requireNonNull(compiled.program()));
+        var compiled = assertCompiled(AbilityProgramDefinitions.require(CATEGORY).compile(program, Set.of()));
+        return new ProgramVm.Session(compiled);
     }
 
     private static ProgramExecutionFrame frame(AbilityProgram program, Map<String, ProgramPackage> packages) {

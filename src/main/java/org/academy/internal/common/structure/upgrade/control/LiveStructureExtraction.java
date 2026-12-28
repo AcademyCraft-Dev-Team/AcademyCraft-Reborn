@@ -7,6 +7,7 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
+import net.neoforged.bus.api.EventPriority;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.server.ServerStoppedEvent;
@@ -22,6 +23,7 @@ import org.academy.api.common.structure.upgrade.StructureExtraction;
 import org.academy.api.common.structure.upgrade.StructureOperation;
 import org.academy.internal.common.structure.StructureBackendRouter;
 import org.academy.internal.common.structure.transaction.StructureCaptureCoordinator;
+import org.academy.internal.common.structure.transaction.StructureCellPayload;
 import org.jspecify.annotations.Nullable;
 
 import java.util.ArrayList;
@@ -66,7 +68,7 @@ public final class LiveStructureExtraction implements StructureExtraction {
         requireThread(context.host());
         var host = context.host();
         var actor = context.actor();
-        if (!actorAvailable(host, actor)) return failure(StructureOperation.Status.DENIED, "capture_actor_unavailable");
+        if (actorUnavailable(host, actor)) return failure(StructureOperation.Status.DENIED, "capture_actor_unavailable");
         if (host.getServer().getLevel(host.dimension()) != host) {
             return failure(StructureOperation.Status.DENIED, "capture_host_dimension_mismatch");
         }
@@ -118,7 +120,7 @@ public final class LiveStructureExtraction implements StructureExtraction {
         requireThread(context.host());
         var host = context.host();
         var actor = context.actor();
-        if (!actorAvailable(host, actor)) return failure(StructureOperation.Status.DENIED, "capture_actor_unavailable");
+        if (actorUnavailable(host, actor)) return failure(StructureOperation.Status.DENIED, "capture_actor_unavailable");
         if (!context.reference().dimension().equals(host.dimension().identifier())) {
             return failure(StructureOperation.Status.DENIED, "capture_reference_dimension_mismatch");
         }
@@ -260,7 +262,8 @@ public final class LiveStructureExtraction implements StructureExtraction {
 
     @Override
     public StructureOperation.Result<Plan> plan(StructureOperation.Context context, PlanRequest request) {
-        requireThread(context.host());
+        var host = context.host();
+        requireThread(host);
         if (request.sourceKind() != SourceKind.EXISTING_STRUCTURE) {
             return failure(StructureOperation.Status.DENIED, "extraction_capture_binding_required");
         }
@@ -272,23 +275,24 @@ public final class LiveStructureExtraction implements StructureExtraction {
                 || !request.localCenterOfMass().equals(body.motion().localCenterOfMass())) {
             return failure(StructureOperation.Status.STALE, "extraction_source_observation_stale");
         }
-        var outcome = replan(context.host(), request, body);
+        var outcome = replan(host, request, body);
         if (outcome.status() != StructureOperation.Status.READY) return failure(outcome.status(), outcome.detail());
         var plan = new Plan(UUID.randomUUID(), context.reference(), body.runtimeId(), body.contentRevision(),
-                body.poseRevision(), outcome.terrainRevision(), context.host().getGameTime() + PLAN_TTL_TICKS,
+                body.poseRevision(), outcome.terrainRevision(), host.getGameTime() + PLAN_TTL_TICKS,
                 request, outcome.worldPath(), outcome.blockedCells());
         return LiveExtractionMotion.save(context, plan);
     }
 
     @Override
     public StructureOperation.Result<Snapshot> begin(StructureOperation.Context context, BeginRequest request) {
-        requireThread(context.host());
+        var host = context.host();
+        requireThread(host);
         var repeated = LiveExtractionMotion.repeated(context, request);
         if (repeated != null) return repeated;
         var plan = LiveExtractionMotion.plan(context, request.controlId(), request.planId()).orElse(null);
         if (plan == null) {
-            var lookup = registry(context.host().getServer()).resolve(request.planId(), context.actor().getUUID(),
-                    context.host().getGameTime());
+            var lookup = registry(host.getServer()).resolve(request.planId(), context.actor().getUUID(),
+                    host.getGameTime());
             if (lookup.entry() != null) plan = lookup.entry().boundPlan().orElse(null);
         }
         if (plan == null || !plan.request().controlId().equals(request.controlId())) {
@@ -299,12 +303,12 @@ public final class LiveStructureExtraction implements StructureExtraction {
         var body = linear.body();
         if (!plan.reference().equals(context.reference()) || !plan.runtimeId().equals(body.runtimeId())
                 || plan.contentRevision() != body.contentRevision() || plan.poseRevision() != body.poseRevision()
-                || context.host().getGameTime() > plan.expiresAtGameTime()) {
+                || host.getGameTime() > plan.expiresAtGameTime()) {
             return failure(StructureOperation.Status.STALE, "extraction_plan_stale");
         }
         // Terrain has no global version: repeat the bounded path query against current loaded
         // cells and bodies before admitting the saved plan, then recheck every solver step.
-        var outcome = replan(context.host(), plan.request(), body);
+        var outcome = replan(host, plan.request(), body);
         if (outcome.status() != StructureOperation.Status.READY) return failure(outcome.status(), outcome.detail());
         if (!outcome.worldPath().equals(plan.worldPath())) return failure(StructureOperation.Status.STALE, "extraction_path_changed");
         return LiveExtractionMotion.begin(context, plan);
@@ -332,7 +336,7 @@ public final class LiveStructureExtraction implements StructureExtraction {
     public static void afterTick(ServerTickEvent.Post event) { LiveExtractionMotion.afterTick(event.getServer()); }
 
     /** Both the local Post solver and Sable's level solver see these writes before terrain preparation. */
-    @SubscribeEvent(priority = net.neoforged.bus.api.EventPriority.HIGH)
+    @SubscribeEvent(priority = EventPriority.HIGH)
     public static void beforeTick(ServerTickEvent.Pre event) { LiveExtractionMotion.beforeTerrain(event.getServer()); }
 
     public static boolean hasActive(ServerLevel host, boolean sable) { return LiveExtractionMotion.hasActive(host, sable); }
@@ -379,7 +383,7 @@ public final class LiveStructureExtraction implements StructureExtraction {
         try {
             for (var cell : expected.cells()) {
                 var data = access.read(cell.position());
-                actual.add(new CaptureSourceSnapshot.Cell(cell.position(), data.state().toString(), org.academy.internal.common.structure.transaction.StructureCellPayload.digest(data)));
+                actual.add(new CaptureSourceSnapshot.Cell(cell.position(), data.state().toString(), StructureCellPayload.digest(data)));
             }
         } catch (IllegalStateException | IllegalArgumentException unavailable) {
             return StructureOperation.Status.TERRAIN_PENDING;
@@ -437,9 +441,9 @@ public final class LiveStructureExtraction implements StructureExtraction {
         return REGISTRIES.computeIfAbsent(server, ignored -> new CapturePlanRegistry());
     }
 
-    private static boolean actorAvailable(ServerLevel host, Entity actor) {
-        return actor != null && actor.isAlive() && !actor.isRemoved() && actor.level() == host
-                && !(actor instanceof net.minecraft.server.level.ServerPlayer player && player.hasDisconnected());
+    private static boolean actorUnavailable(ServerLevel host, Entity actor) {
+        return actor == null || !actor.isAlive() || actor.isRemoved() || actor.level() != host
+                || (actor instanceof ServerPlayer player && player.hasDisconnected());
     }
 
     private static void requireThread(ServerLevel host) {

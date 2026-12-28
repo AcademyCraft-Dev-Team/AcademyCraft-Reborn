@@ -4,6 +4,7 @@ import com.google.gson.GsonBuilder;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.Screenshot;
 import net.minecraft.core.BlockPos;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.GameType;
@@ -18,13 +19,20 @@ import org.academy.AcademyCraft;
 import org.academy.api.client.app.App;
 import org.academy.api.client.gui.widget.*;
 import org.academy.api.client.hud.terminal.TerminalHud;
+import org.academy.api.server.wireless.WirelessManager;
 import org.academy.internal.client.app.misaka.MisakaDeviceQuotaApp;
 import org.academy.internal.client.app.tutorial.TutorialApp;
 import org.academy.internal.client.misaka.MisakaEquipmentEnergyClient;
+import org.academy.internal.common.world.item.AbilityControlTabletItem;
 import org.academy.internal.common.world.item.Items;
+import org.academy.internal.common.world.level.block.Blocks;
 import org.academy.internal.common.world.level.block.entity.WirelessNodeBlockEntity;
 import org.academy.internal.server.misaka.gametest.SatelliteEnergyGameTests;
 import org.academy.internal.server.world.level.storage.MisakaEquipmentChargingData;
+import org.academy.internal.server.world.level.storage.MisakaNetworkGovernance;
+import org.academy.internal.server.world.level.storage.MisakaNetworkRegistry;
+import org.academy.internal.server.world.level.storage.MisakaRelayRegistry;
+import org.academy.internal.server.world.level.storage.WirelessNetworkData;
 import org.misaka.MisakaNetworkClient;
 import org.academy.internal.common.network.misaka.MisakaEquipmentChargingPacket;
 import top.theillusivec4.curios.api.CuriosApi;
@@ -55,7 +63,7 @@ public final class SatelliteEnergyClientSmoke {
     private static volatile Throwable captureFailure;
 
     @SubscribeEvent
-    public static void tick(ClientTickEvent.Post event) {
+    public static void tick(ClientTickEvent.Post ignored) {
         if (!ENABLED || finished) return;
         var client = Minecraft.getInstance();
         if (client.player == null || client.level == null || client.getSingleplayerServer() == null) return;
@@ -72,24 +80,24 @@ public final class SatelliteEnergyClientSmoke {
                     client.resizeGui();
                     pending = server(player -> {
                         var source = player.level().getServer().overworld();
-                        org.academy.internal.server.world.level.storage.MisakaRelayRegistry.get(source.getServer()).testingClear();
-                        org.academy.internal.server.world.level.storage.MisakaNetworkRegistry.get(source.getServer()).testingClear();
-                        org.academy.internal.server.world.level.storage.MisakaNetworkGovernance.get(source.getServer()).testingClear();
+                        MisakaRelayRegistry.get(source.getServer()).testingClear();
+                        MisakaNetworkRegistry.get(source.getServer()).testingClear();
+                        MisakaNetworkGovernance.get(source.getServer()).testingClear();
                         source.setChunkForced(0, 0, true);
                         player.setGameMode(GameType.CREATIVE);
                         player.teleportTo(source, 3.5, 200, 6.5, Set.of(), 180, 5, true);
                         fixture = SatelliteEnergyGameTests.prepare(source, new BlockPos(0, 200, 0), player);
                         var nodePos = new BlockPos(4, 200, 0);
                         source.setBlockAndUpdate(nodePos,
-                                org.academy.internal.common.world.level.block.Blocks.WIRELESS_NODE.get().defaultBlockState());
+                                Blocks.WIRELESS_NODE.get().defaultBlockState());
                         sourceNode = (WirelessNodeBlockEntity) Objects.requireNonNull(source.getBlockEntity(nodePos));
                         sourceNode.setOwnerUuid(player.getUUID());
                         sourceNode.setEnergyStored(sourceNode.getMaxEnergyStorage());
-                        var nodes = org.academy.internal.server.world.level.storage.WirelessNetworkData.get(source);
+                        var nodes = WirelessNetworkData.get(source);
                         var config = Objects.requireNonNull(nodes.ensureNodeRegistered(nodePos));
-                        org.academy.internal.server.world.level.storage.MisakaNetworkRegistry.get(source.getServer())
+                        MisakaNetworkRegistry.get(source.getServer())
                                 .testingBind(nodePos, fixture.network());
-                        org.academy.api.server.wireless.WirelessManager.handleConnect(player, source,
+                        WirelessManager.handleConnect(player, source,
                                 fixture.tower().getBlockPos(), config.name, config.password);
                         player.getInventory().clearContent();
                         player.setItemSlot(EquipmentSlot.MAINHAND, new ItemStack(Items.ABILITY_CONTROL_TABLET.get()));
@@ -182,7 +190,7 @@ public final class SatelliteEnergyClientSmoke {
                     if (!ready() || waitTicks < 40 || !client.level.dimension().equals(Level.NETHER)) return;
                     pending = server(player -> {
                         var item = player.getMainHandItem();
-                        org.academy.internal.common.world.item.AbilityControlTabletItem.setStoredEnergy(item, 0);
+                        AbilityControlTabletItem.setStoredEnergy(item, 0);
                     });
                     next();
                 }
@@ -272,7 +280,7 @@ public final class SatelliteEnergyClientSmoke {
         return null;
     }
 
-    private static CompletableFuture<Void> server(Consumer<net.minecraft.server.level.ServerPlayer> action) {
+    private static CompletableFuture<Void> server(Consumer<ServerPlayer> action) {
         var client = Minecraft.getInstance();
         var server = Objects.requireNonNull(client.getSingleplayerServer(), "Missing integrated server");
         var id = Objects.requireNonNull(client.player, "Client player missing").getUUID();
@@ -298,7 +306,7 @@ public final class SatelliteEnergyClientSmoke {
     }
 
     @SubscribeEvent
-    public static void render(RenderFrameEvent.Post event) {
+    public static void render(RenderFrameEvent.Post ignored) {
         if (!ENABLED || capture == null || waitTicks < 15) return;
         var client = Minecraft.getInstance();
         if (client.gui.overlay() != null) return;

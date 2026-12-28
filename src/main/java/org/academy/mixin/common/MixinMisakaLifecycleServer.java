@@ -12,12 +12,12 @@ import java.util.function.BooleanSupplier;
 @Mixin(MinecraftServer.class)
 public abstract class MixinMisakaLifecycleServer {
     @Inject(method = "tickServer", at = @At("RETURN"))
-    private void academy$maintainMisakaLifecycles(BooleanSupplier haveTime, CallbackInfo ci) {
-        MisakaLifecycleGuard.tickServer((MinecraftServer) (Object) this);
+    private void academy$maintainMisakaLifecycles(BooleanSupplier ignoredHaveTime, CallbackInfo ignoredCi) {
+        MisakaLifecycleGuard.tickServer(MinecraftServer.class.cast(this));
     }
 
     @Inject(method = "stopServer", at = @At("RETURN"))
-    private void academy$clearMisakaLifecycles(CallbackInfo ci) {
-        MisakaLifecycleGuard.serverStopped((MinecraftServer) (Object) this);
+    private void academy$clearMisakaLifecycles(CallbackInfo ignoredCi) {
+        MisakaLifecycleGuard.serverStopped(MinecraftServer.class.cast(this));
     }
 }

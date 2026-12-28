@@ -22,11 +22,13 @@ import org.jspecify.annotations.NonNull;
 import org.jspecify.annotations.Nullable;
 
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
+import java.util.TreeSet;
 import java.util.function.IntConsumer;
 
 /** Server-thread, bounded collision observations; never drains the presentation dirty-cell queue. */
@@ -118,9 +120,9 @@ public final class NativeStructurePhysicsGeometry {
      * their audited geometry. The result is sorted by center to keep snapshots and digests stable.
      */
     static List<PhysicsBox> mergeFullBlocks(List<PhysicsBox> boxes) {
-        var remaining = new java.util.TreeSet<BlockPos>(java.util.Comparator
+        var remaining = new TreeSet<>(Comparator
                 .comparingInt((BlockPos pos) -> pos.getY())
-                .thenComparingInt(pos -> pos.getX()).thenComparingInt(pos -> pos.getZ()));
+                .thenComparingInt(BlockPos::getX).thenComparingInt(BlockPos::getZ));
         var others = new ArrayList<PhysicsBox>();
         for (var box : boxes) {
             if (isFullBlock(box)) {
@@ -147,17 +149,17 @@ public final class NativeStructurePhysicsGeometry {
                     new PhysicsVector((maxX - start.getX() + 1) / 2.0, (maxY - start.getY() + 1) / 2.0,
                             (maxZ - start.getZ() + 1) / 2.0)));
         }
-        others.sort(java.util.Comparator.comparingDouble((PhysicsBox box) -> box.center().x())
+        others.sort(Comparator.comparingDouble((PhysicsBox box) -> box.center().x())
                 .thenComparingDouble(box -> box.center().y()).thenComparingDouble(box -> box.center().z()));
         return List.copyOf(others);
     }
 
-    private static boolean columnOfFullBlocks(java.util.Set<BlockPos> remaining, int minX, int maxX, int y, int z) {
+    private static boolean columnOfFullBlocks(Set<BlockPos> remaining, int minX, int maxX, int y, int z) {
         for (int x = minX; x <= maxX; x++) if (!remaining.contains(new BlockPos(x, y, z))) return false;
         return true;
     }
 
-    private static boolean slabOfFullBlocks(java.util.Set<BlockPos> remaining, int minX, int maxX,
+    private static boolean slabOfFullBlocks(Set<BlockPos> remaining, int minX, int maxX,
                                             int minZ, int maxZ, int y) {
         for (int x = minX; x <= maxX; x++) for (int z = minZ; z <= maxZ; z++) {
             if (!remaining.contains(new BlockPos(x, y, z))) return false;
@@ -169,14 +171,14 @@ public final class NativeStructurePhysicsGeometry {
         var half = box.halfExtents();
         var center = box.center();
         if (!box.rotation().equals(PhysicsQuaternion.IDENTITY)
-                || !near(half.x(), 0.5) || !near(half.y(), 0.5) || !near(half.z(), 0.5)) return false;
-        return near(center.x() - Math.floor(center.x()), 0.5)
-                && near(center.y() - Math.floor(center.y()), 0.5)
-                && near(center.z() - Math.floor(center.z()), 0.5);
+                || !near(half.x()) || !near(half.y()) || !near(half.z())) return false;
+        return near(center.x() - Math.floor(center.x()))
+                && near(center.y() - Math.floor(center.y()))
+                && near(center.z() - Math.floor(center.z()));
     }
 
-    private static boolean near(double value, double expected) {
-        return Math.abs(value - expected) <= 1.0E-9;
+    private static boolean near(double value) {
+        return Math.abs(value - 0.5) <= 1.0E-9;
     }
 
     /**
@@ -261,7 +263,7 @@ public final class NativeStructurePhysicsGeometry {
     }
 
     static void requireTerrainBudget(int boxes, int reads, int maxBoxes) {
-        if (maxBoxes < 0 || maxBoxes > NativePhysicsWorld.MAX_BOXES || boxes < 0 || boxes > maxBoxes
+        if (maxBoxes > NativePhysicsWorld.MAX_BOXES || boxes < 0 || boxes > maxBoxes
                 || reads < 0 || reads > MAX_READS) {
             throw denied(Failure.LIMIT_EXCEEDED, "Combined terrain exceeds the collision or read budget");
         }

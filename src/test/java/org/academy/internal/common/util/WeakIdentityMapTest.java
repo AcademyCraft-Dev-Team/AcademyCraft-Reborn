@@ -4,7 +4,9 @@ import it.unimi.dsi.fastutil.ints.Int2ObjectOpenHashMap;
 import org.junit.jupiter.api.Test;
 
 import java.lang.ref.Reference;
+import java.util.ArrayList;
 import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -59,10 +61,10 @@ class WeakIdentityMapTest {
 
     @Test
     void concurrentRegistrationPublishesOneValue() throws Exception {
-        var map = new WeakIdentityMap<Object, Object>();
+        var map = new WeakIdentityMap<>();
         var key = new Object();
         try (var executor = Executors.newFixedThreadPool(4)) {
-            var tasks = new java.util.ArrayList<java.util.concurrent.Future<Object>>();
+            var tasks = new ArrayList<Future<Object>>();
             for (int i = 0; i < 16; i++) tasks.add(executor.submit(() -> map.computeIfAbsent(key, ignored -> new Object())));
             var value = tasks.getFirst().get(5, TimeUnit.SECONDS);
             for (var task : tasks) assertSame(value, task.get(5, TimeUnit.SECONDS));

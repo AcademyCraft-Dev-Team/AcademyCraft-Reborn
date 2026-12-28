@@ -62,6 +62,7 @@ import kotlin.concurrent.Volatile
 import kotlin.math.abs
 import kotlin.math.sign
 import kotlin.math.tan
+import net.minecraft.client.input.KeyEvent as VanillaKeyEvent
 
 class TerminalHud private constructor() {
     private var context: Context = Context()
@@ -86,6 +87,7 @@ class TerminalHud private constructor() {
     private var yPos = 0.0
     private var startXPos = 0.0
     private var startYPos = 0.0
+    private var restoreCursorVisibility = false
 
     @Volatile
     private var posChanged = false
@@ -189,11 +191,20 @@ class TerminalHud private constructor() {
             val height = w.guiScaledHeight
             xPos = width / 2.0
             yPos = height / 2.0
+            restoreCursorVisibility = GLFW.glfwGetInputMode(w.handle(), GLFW.GLFW_CURSOR) == GLFW.GLFW_CURSOR_NORMAL
+            if (restoreCursorVisibility) {
+                GLFW.glfwSetInputMode(w.handle(), GLFW.GLFW_CURSOR, GLFW.GLFW_CURSOR_HIDDEN)
+            }
             GLFW.glfwSetCursorPos(w.handle(), w.width / 2.0, w.height / 2.0)
             startXPos = m.xpos
             startYPos = m.ypos
             context.get().requestLayout()
-        } else GLFW.glfwSetCursorPos(w.handle(), startXPos, startYPos)
+        } else {
+            GLFW.glfwSetCursorPos(w.handle(), startXPos, startYPos)
+            if (restoreCursorVisibility && GLFW.glfwGetInputMode(w.handle(), GLFW.GLFW_CURSOR) == GLFW.GLFW_CURSOR_HIDDEN) {
+                GLFW.glfwSetInputMode(w.handle(), GLFW.GLFW_CURSOR, GLFW.GLFW_CURSOR_NORMAL)
+            }
+        }
     }
 
     @MainThread
@@ -413,7 +424,7 @@ class TerminalHud private constructor() {
             return
         }
         if (event.action == InputConstants.PRESS) {
-            val vanillaEvent = net.minecraft.client.input.KeyEvent(
+            val vanillaEvent = VanillaKeyEvent(
                 event.key,
                 event.scanCode,
                 event.modifiers
@@ -462,7 +473,7 @@ class TerminalHud private constructor() {
     }
 
     @SubscribeEvent
-    fun onScreenChange(@Suppress("unused") event: ScreenEvent.Opening) {
+    fun onScreenChange(event: ScreenEvent.Opening) {
         InputSystem.cancelPendingTaps()
         if (isActive) toggleActive()
     }

@@ -4,6 +4,8 @@ import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import org.academy.api.common.structure.StructurePose;
 
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
 
@@ -65,10 +67,10 @@ public final class TranslationSweep {
         double maximumProjection(Vec3 axis) { return center.dot(axis) + radius(axis); }
 
         /** SAT axes, copied for continuous contact admission; geometry itself stays immutable. */
-        java.util.List<Vec3> separatingAxes(Box other) {
-            var result = new java.util.ArrayList<Vec3>(15);
-            result.addAll(java.util.List.of(axes));
-            result.addAll(java.util.List.of(other.axes));
+        List<Vec3> separatingAxes(Box other) {
+            var result = new ArrayList<Vec3>(15);
+            result.addAll(List.of(axes));
+            result.addAll(List.of(other.axes));
             for (var first : axes) for (var second : other.axes) {
                 var cross = first.cross(second);
                 double length = cross.length();
@@ -159,7 +161,7 @@ public final class TranslationSweep {
 
     static Vec3 vector(Vec3 value) {
         Objects.requireNonNull(value, "vector");
-        if (!coordinate(value.x) || !coordinate(value.y) || !coordinate(value.z)) {
+        if (invalidCoordinate(value.x) || invalidCoordinate(value.y) || invalidCoordinate(value.z)) {
             throw new IllegalArgumentException("Planning vectors must be finite and within world bounds");
         }
         return value;
@@ -174,8 +176,8 @@ public final class TranslationSweep {
         }
     }
 
-    private static boolean coordinate(double value) {
-        return Double.isFinite(value) && Math.abs(value) <= MAX_COORDINATE;
+    private static boolean invalidCoordinate(double value) {
+        return !Double.isFinite(value) || Math.abs(value) > MAX_COORDINATE;
     }
 
     private static final class Range {

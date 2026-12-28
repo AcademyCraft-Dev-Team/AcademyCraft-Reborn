@@ -1,6 +1,7 @@
 package org.academy.internal.server.misaka;
 
 import net.minecraft.network.chat.Component;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.LivingEntity;
@@ -19,6 +20,7 @@ import org.jspecify.annotations.Nullable;
 import org.misaka.MisakaNetworkServer;
 
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.EnumMap;
 import java.util.HashMap;
 import java.util.Map;
@@ -40,10 +42,10 @@ public final class MisakaEquipmentRuntime {
     private MisakaEquipmentRuntime() {
     }
 
-    private static boolean allowed(ServerPlayer player) {
-        return player.isAlive() && !player.isSpectator()
-                && !PlayerControlSessionManager.blocksUntrustedWorldAction(player)
-                && !MentalControlRuntime.isFrozen(player);
+    private static boolean blocked(ServerPlayer player) {
+        return !player.isAlive() || player.isSpectator()
+                || PlayerControlSessionManager.blocksUntrustedWorldAction(player)
+                || MentalControlRuntime.isFrozen(player);
     }
 
     public static void requestTick(ServerPlayer player) {
@@ -52,7 +54,7 @@ public final class MisakaEquipmentRuntime {
         if (state.requestedTick == tick) return;
         state.requestedTick = tick;
         state.pending.clear();
-        if (!allowed(player)) return;
+        if (blocked(player)) return;
         var access = ServerMisakaComputeAccess.INSTANCE;
         for (var kind : MisakaEquipmentItem.Kind.values()) {
             var stack = MisakaEquipmentSlots.equipped(player, kind);
@@ -75,11 +77,11 @@ public final class MisakaEquipmentRuntime {
         state.settledTick = tick;
         var ability = player.level().getServer().getAcademyCraftServer().getAbilitySystemServer();
         float ratio = MisakaComputeContribution.cpPerMsk(player.level().getServer());
-        var cpBonuses = new HashMap<net.minecraft.resources.Identifier, Float>();
+        var cpBonuses = new HashMap<Identifier, Float>();
         for (var kind : MisakaEquipmentItem.Kind.values()) {
             var stack = state.pending.getOrDefault(kind, ItemStack.EMPTY);
             float rate = ServerMisakaComputeAccess.INSTANCE.grantedThisTick(player, kind.id) * 20;
-            if (stack.isEmpty() || !(rate > 0) || !allowed(player)
+            if (stack.isEmpty() || !(rate > 0) || blocked(player)
                     || MisakaEquipmentSlots.equipped(player, kind) != stack) rate = 0;
             if (rate > 0) {
                 var item = (MisakaEquipmentItem) stack.getItem();
@@ -110,7 +112,7 @@ public final class MisakaEquipmentRuntime {
 
     /** Action 0..2 sets a worn device switch, 3 cycles locks, 4 clears the mark. */
     public static void action(ServerPlayer player, int action, boolean enabled, float yaw, float pitch) {
-        if (!allowed(player)) return;
+        if (blocked(player)) return;
         var state = STATES.computeIfAbsent(player.getUUID(), ignored -> new State());
         long tick = player.level().getServer().getTickCount();
         if (action >= 3 && state.lastActionTick == tick) return;
@@ -131,7 +133,7 @@ public final class MisakaEquipmentRuntime {
             else if (state.target == null) state.target = candidates.getFirst();
             else {
                 var cycle = new ArrayList<>(candidates);
-                cycle.sort(java.util.Comparator.comparingInt(LivingEntity::getId));
+                cycle.sort(Comparator.comparingInt(LivingEntity::getId));
                 state.target = cycle.get((cycle.indexOf(state.target) + 1) % cycle.size());
             }
             player.sendOverlayMessage(state.target == null

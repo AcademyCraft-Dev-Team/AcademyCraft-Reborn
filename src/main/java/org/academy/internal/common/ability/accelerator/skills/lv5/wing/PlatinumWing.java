@@ -10,8 +10,7 @@ import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.network.ServerGamePacketListenerImpl;
-import net.minecraft.sounds.SoundSource;
-import org.academy.internal.common.sounds.SoundEvents;
+import org.academy.internal.common.sounds.SkillSounds;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
@@ -37,7 +36,6 @@ import org.academy.api.common.ability.Skill;
 import org.academy.api.common.damage.DamageComposition;
 import org.academy.api.common.damage.SkillDamageSource;
 import org.academy.api.common.gson.TypeHandler;
-import org.academy.api.server.ability.AbilitySystemServer;
 import org.academy.api.server.entity.EntityExecutionService;
 import org.academy.api.server.vanilla.MinecraftServerContext;
 import org.academy.internal.client.render.vfx.PlatinumExecutionVfxClient;
@@ -130,7 +128,7 @@ public final class PlatinumWing extends Skill {
         }
 
         @SubscribeEvent
-        public static void tick(ClientTickEvent.Post event) {
+        public static void tick(ClientTickEvent.Post ignored) {
             var mc = Minecraft.getInstance();
             var player = mc.player;
             if (player == null || !player.getData(AttachmentTypes.ACTIVATED_PLATINUM_WING.get()) || mc.isPaused()) {
@@ -196,7 +194,7 @@ public final class PlatinumWing extends Skill {
                 StormWing.Server.forceDeactivate(player);
                 BlackWing.Server.forceDeactivate(player);
                 WhiteWing.Server.forceDeactivate(player);
-                WingFlightSupport.playDeploySound(player);
+                SkillSounds.PLATINUM_WING_OPEN.play(player);
                 AbilityCastPresentation.triggerPose(player, SkillCastPoseId.VECTOR_WING_SURGE, 13);
             } else skill.toggle(player);
             WingFlightSupport.sync(player, AttachmentTypes.ACTIVATED_PLATINUM_WING.get(),
@@ -214,7 +212,7 @@ public final class PlatinumWing extends Skill {
                     && player.getData(AttachmentTypes.ACTIVATED_PLATINUM_WING.get());
         }
 
-        public static void forceDeactivate(ServerPlayer player) {
+        public static void forceDeactivate(@Nullable ServerPlayer player) {
             if (player == null) return;
             WingFlightSupport.forceDeactivateSkill(player, Skills.PLATINUM_WING.get());
             WingFlightRuntime.clear(player, Skills.PLATINUM_WING.get());
@@ -262,7 +260,7 @@ public final class PlatinumWing extends Skill {
                         living, bossSource, damage,
                         () -> SkillDamageUtil.applyVerifiedTrueHealth(living, bossSource, damage));
                 if (applied) {
-                    level.playSound(null, target, SoundEvents.WING_SLASH.get(), SoundSource.PLAYERS, 1.15f, 0.65f);
+                    SkillSounds.PLATINUM_WING_EXECUTE.play(target);
                     AbilityCastPresentation.triggerPose(player, SkillCastPoseId.DARKMATTER_SLASH_SWEEP, 8);
                 }
                 return;
@@ -272,7 +270,7 @@ public final class PlatinumWing extends Skill {
                     () -> isActive(player) && player.distanceToSqr(living)
                             <= Math.pow(skill.scaledRange(player, EXECUTION_REACH), 2));
             if (execution != null) {
-                level.playSound(null, target, SoundEvents.WING_SLASH.get(), SoundSource.PLAYERS, 1.15f, 0.65f);
+                SkillSounds.PLATINUM_WING_EXECUTE.play(target);
                 AbilityCastPresentation.triggerPose(player, SkillCastPoseId.DARKMATTER_SLASH_SWEEP, 8);
             }
         }

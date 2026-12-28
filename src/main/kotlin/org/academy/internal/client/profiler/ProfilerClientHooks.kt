@@ -32,7 +32,7 @@ object ProfilerClientHooks {
     }
 
     @SubscribeEvent
-    fun onRenderLoop(@Suppress("unused") event: RenderLoopEvent) {
+    fun onRenderLoop(event: RenderLoopEvent) {
         val now = System.nanoTime()
         if (lastFrameNanos != 0L) {
             val runtime = Runtime.getRuntime()

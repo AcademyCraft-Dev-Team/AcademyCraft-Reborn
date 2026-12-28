@@ -8,6 +8,7 @@ import net.minecraft.world.level.levelgen.structure.BoundingBox;
 import org.jspecify.annotations.Nullable;
 
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -53,7 +54,7 @@ final class ImaginaryDistrictComplexBlueprint {
         appendCourt(columns, origin, seed);
 
         var chunks = new HashMap<ChunkPos, List<Column>>();
-        columns.values().stream().sorted((first, second) -> first.floor().compareTo(second.floor()))
+        columns.values().stream().sorted(Comparator.comparing(Column::floor))
                 .forEach(column -> {
                     var pos = column.floor();
                     var chunk = new ChunkPos(pos.getX() >> 4, pos.getZ() >> 4);

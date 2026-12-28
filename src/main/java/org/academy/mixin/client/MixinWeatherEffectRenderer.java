@@ -18,8 +18,8 @@ public abstract class MixinWeatherEffectRenderer {
     @Unique private double academy$weatherTime;
 
     @Inject(method = "extractRenderState", at = @At("HEAD"))
-    private void academy$sampleWeatherTime(ClientLevel level, float partialTick, Vec3 camera,
-                                           WeatherRenderState state, CallbackInfo ci) {
+    private void academy$sampleWeatherTime(ClientLevel level, float partialTick, Vec3 ignoredCamera,
+                                           WeatherRenderState ignoredState, CallbackInfo ignoredCi) {
         academy$weatherTime = TemporalWeatherPresentation.sample(level, partialTick);
     }
 

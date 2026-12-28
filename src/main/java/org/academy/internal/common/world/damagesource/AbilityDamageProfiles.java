@@ -10,6 +10,7 @@ import org.academy.AcademyCraft;
 import org.academy.api.common.damage.AbilityDamageProfile;
 import org.academy.api.common.damage.DamageSettlement;
 import org.academy.api.common.registries.Registries;
+import org.jspecify.annotations.Nullable;
 import java.util.*;
 
 @EventBusSubscriber(modid = AcademyCraft.MOD_ID)
@@ -48,7 +49,7 @@ public final class AbilityDamageProfiles {
         return Optional.ofNullable(profiles.get(type));
     }
 
-    public static Optional<AbilityDamageProfile> find(DamageSource source) {
+    public static Optional<AbilityDamageProfile> find(@Nullable DamageSource source) {
         return source == null ? Optional.empty() : source.typeHolder().unwrapKey().flatMap(AbilityDamageProfiles::find);
     }
 

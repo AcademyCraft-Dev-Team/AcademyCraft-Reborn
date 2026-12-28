@@ -29,7 +29,7 @@ public final class LethalDeathClientSmoke {
     private LethalDeathClientSmoke() {}
 
     @SubscribeEvent
-    public static void tick(ClientTickEvent.Post event) {
+    public static void tick(ClientTickEvent.Post ignored) {
         if (!Boolean.getBoolean("academy.lethalDeathSmoke")) return;
         var minecraft = Minecraft.getInstance();
         if (minecraft.player == null || minecraft.level == null) return;

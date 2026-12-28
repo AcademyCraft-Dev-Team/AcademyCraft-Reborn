@@ -1,6 +1,7 @@
 package org.academy.internal.common.ability.aeromanip;
 
 import it.unimi.dsi.fastutil.ints.Int2ObjectOpenHashMap;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
@@ -13,6 +14,7 @@ import org.academy.api.server.ability.AreaQueryService;
 import org.academy.internal.common.ability.Skills;
 import org.academy.internal.common.ability.aeromanip.network.FlowSensePacket;
 import java.util.*;
+import org.academy.internal.common.sounds.SkillSounds;
 
 /** Owns each observer's query and delta history, with no client-side independent entity discovery. */
 @EventBusSubscriber(modid = AcademyCraft.MOD_ID)
@@ -41,11 +43,11 @@ public final class FlowSenseRuntime {
     @SubscribeEvent public static void changedDimension(PlayerEvent.PlayerChangedDimensionEvent event) {
         if (event.getEntity() instanceof ServerPlayer player) stop(player);
     }
-    @SubscribeEvent public static void stopped(ServerStoppedEvent event) { ACTIVE.clear(); }
+    @SubscribeEvent public static void stopped(ServerStoppedEvent ignored) { ACTIVE.clear(); }
     private record Sent(FlowSensePacket.Sample sample, long tick) { }
     private static final class Observation implements AreaQueryService.Effect {
         final ServerPlayer owner;
-        final net.minecraft.server.level.ServerLevel dimension;
+        final ServerLevel dimension;
         final long session = ++nextSession;
         final AreaQueryService.Session query;
         final Int2ObjectOpenHashMap<Sent> sent = new Int2ObjectOpenHashMap<>();
@@ -66,6 +68,7 @@ public final class FlowSenseRuntime {
             var sample = FlowSensePacket.Sample.of(target);
             var previous = sent.get(target.getId());
             if (previous == null || !previous.sample.equals(sample) || tick - previous.tick >= 20) {
+                if (previous == null) SkillSounds.FLOW_SENSE_SENSE.pulse(owner, owner.position(), 20);
                 updates.add(sample); sent.put(target.getId(), new Sent(sample, tick)); removals.remove(target.getId());
             }
             if (tick - lastActivity >= interval) { Skills.FLOW_SENSE.get().reportActivity(owner, true); lastActivity = tick; }
@@ -78,7 +81,7 @@ public final class FlowSenseRuntime {
             var removed = new ArrayList<Integer>();
             var cursor = removals.iterator();
             while (cursor.hasNext() && removed.size() < FlowSensePacket.MAX_BATCH) { removed.add(cursor.next()); cursor.remove(); }
-            int lease = (int) Math.clamp(Math.max(60, query.maximumDelayTicks() * 2 + 40
+            int lease = Math.clamp(Math.max(60, query.maximumDelayTicks() * 2 + 40
                     + (long) query.trackedCount() * interval * 2 / maximum), 60, 600);
             new FlowSensePacket(dimension.dimension().identifier(), session, tick, lease, (float) range,
                     false, updates, removed).sendTo(owner);

@@ -3,6 +3,10 @@ package org.academy.desktop.grapheditor.preview;
 import com.mojang.blaze3d.platform.InputConstants;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.Screenshot;
+import net.minecraft.client.gui.components.Button;
+import net.minecraft.client.gui.screens.TitleScreen;
+import net.minecraft.client.input.MouseButtonEvent;
+import net.minecraft.client.input.MouseButtonInfo;
 import net.minecraft.locale.Language;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.level.GameType;
@@ -10,6 +14,7 @@ import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
+import net.neoforged.neoforge.client.gui.LoadingErrorScreen;
 import org.academy.AcademyCraftClient;
 import org.academy.AcademyCraftConfig;
 import org.academy.api.client.gui.event.EventType;
@@ -43,21 +48,21 @@ public final class MineDetectSettingsSmoke {
     private static SeekBarWidget slider;
 
     @SubscribeEvent
-    public static void tick(ClientTickEvent.Post event) throws Exception {
+    public static void tick(ClientTickEvent.Post ignored) throws Exception {
         if (!Boolean.getBoolean("academy.mineDetectSettingsSmoke")) return;
         var mc = Minecraft.getInstance();
         if (serverFailure != null) throw new IllegalStateException("Settings fixture failed", serverFailure);
         if (++total > 2400) throw new IllegalStateException("Settings smoke timed out");
         if (mc.level == null) {
-            if (mc.gui.screen() instanceof net.neoforged.neoforge.client.gui.LoadingErrorScreen warning) {
-                for (var widget : warning.children()) if (widget instanceof net.minecraft.client.gui.components.Button button
+            if (mc.gui.screen() instanceof LoadingErrorScreen warning) {
+                for (var widget : warning.children()) if (widget instanceof Button button
                         && button.getMessage().getString().equals("Proceed to main menu")) {
-                    button.onPress(new net.minecraft.client.input.MouseButtonEvent(0, 0,
-                            new net.minecraft.client.input.MouseButtonInfo(0, 0)));
+                    button.onPress(new MouseButtonEvent(0, 0,
+                            new MouseButtonInfo(0, 0)));
                     break;
                 }
             }
-            if (!opened && mc.gui.screen() instanceof net.minecraft.client.gui.screens.TitleScreen) {
+            if (!opened && mc.gui.screen() instanceof TitleScreen) {
                 opened = true;
                 mc.createWorldOpenFlows().openWorld("railgun", mc::stop);
             }

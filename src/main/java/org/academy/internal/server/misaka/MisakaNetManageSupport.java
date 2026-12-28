@@ -1,6 +1,5 @@
 package org.academy.internal.server.misaka;
 
-import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import org.academy.api.common.misaka.MisakaNAT;
 import org.academy.internal.common.misaka.MisakaNetworkPermission;
@@ -17,7 +16,6 @@ import org.academy.internal.server.world.level.storage.WirelessNetworkData;
 import org.misaka.MisakaNetworkServer;
 
 import java.util.ArrayList;
-import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
@@ -73,7 +71,7 @@ public final class MisakaNetManageSupport {
         }
         // Retry first integration for worlds that became reconstruction while unbound / without privilege.
         PerceptionService.tryIntegrateIfEligible(server, record);
-        var level = (ServerLevel) player.level();
+        var level = player.level();
         MisakaComputeIndex.get(server).rebuildIfDirty(server);
         var overworld = server.overworld();
         var networkId = MisakaNAT.get().resolveNetworkId(overworld, record.networkNodePos);

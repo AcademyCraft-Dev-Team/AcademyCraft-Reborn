@@ -63,7 +63,7 @@ public abstract class MixinTemporalParticle implements TemporalSpatialPresentati
         xo = interpolate ? x : sample.x();
         yo = interpolate ? y : sample.y();
         zo = interpolate ? z : sample.z();
-        var particle = (Particle) (Object) this;
+        var particle = Particle.class.cast(this);
         particle.setPos(sample.x(), sample.y(), sample.z());
         particle.setParticleSpeed(sample.dx(), sample.dy(), sample.dz());
         age = sample.age();

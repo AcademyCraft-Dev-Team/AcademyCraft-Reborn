@@ -19,6 +19,7 @@ import net.minecraft.client.renderer.rendertype.RenderType;
 import net.minecraft.client.renderer.rendertype.TextureTransform;
 import net.minecraft.client.renderer.state.level.CameraRenderState;
 import net.minecraft.client.renderer.texture.OverlayTexture;
+import net.minecraft.core.BlockPos;
 import net.minecraft.world.phys.Vec3;
 import net.minecraft.util.RandomSource;
 import org.academy.internal.common.world.level.block.DarkmatterConfigurableBlock;
@@ -65,7 +66,7 @@ final class DarkmatterBlockRenderer implements BlockEntityRenderer<DarkmatterBlo
         if (behavior.glint()) {
             var parts = new ArrayList<BlockStateModelPart>();
             Minecraft.getInstance().getModelManager().getBlockStateModelSet().get(appearance)
-                    .collectParts(BlockAndTintGetter.EMPTY, net.minecraft.core.BlockPos.ZERO, appearance,
+                    .collectParts(BlockAndTintGetter.EMPTY, BlockPos.ZERO, appearance,
                             RandomSource.create(42L), parts);
             state.shimmer = List.copyOf(parts);
         }

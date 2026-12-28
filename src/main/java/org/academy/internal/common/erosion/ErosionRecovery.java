@@ -3,7 +3,9 @@ package org.academy.internal.common.erosion;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.LivingEntity;
-import net.minecraft.world.level.chunk.LevelChunk;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.phys.shapes.BooleanOp;
+import net.minecraft.world.phys.shapes.Shapes;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.level.ChunkEvent;
@@ -58,7 +60,8 @@ public final class ErosionRecovery {
     }
 
     @SubscribeEvent public static void loaded(ChunkEvent.Load event) {
-        if (!(event.getLevel() instanceof ServerLevel level) || !(event.getChunk() instanceof LevelChunk chunk)) return;
+        if (!(event.getLevel() instanceof ServerLevel level)) return;
+        var chunk = event.getChunk();
         var data = chunk.getExistingDataOrNull(AttachmentTypes.ERODED_CELLS.get());
         if (data == null) return;
         HashMap<Long, ErodedBlocks.Cell> migrated = null;
@@ -77,7 +80,8 @@ public final class ErosionRecovery {
     }
 
     @SubscribeEvent public static void unloaded(ChunkEvent.Unload event) {
-        if (!(event.getLevel() instanceof ServerLevel level) || !(event.getChunk() instanceof LevelChunk chunk)) return;
+        if (!(event.getLevel() instanceof ServerLevel level)) return;
+        var chunk = event.getChunk();
         var data = chunk.getExistingDataOrNull(AttachmentTypes.ERODED_CELLS.get());
         if (data != null) data.cells().forEach((pos, cell) -> track(level, pos, cell, null));
     }
@@ -93,11 +97,11 @@ public final class ErosionRecovery {
             var cell = ErodedBlocks.at(level, pos);
             if (cell == null || cell.repairAt() > now) continue;
             var restored = BeamErosion.original(cell.state()).shape().move(pos);
-            boolean occupied = level.getEntitiesOfClass(net.minecraft.world.entity.player.Player.class,
+            boolean occupied = level.getEntitiesOfClass(Player.class,
                     restored.bounds(), player -> !player.isSpectator() && player.isAlive()).stream().anyMatch(player ->
-                    net.minecraft.world.phys.shapes.Shapes.joinIsNotEmpty(restored,
-                            net.minecraft.world.phys.shapes.Shapes.create(player.getBoundingBox().deflate(1e-7)),
-                            net.minecraft.world.phys.shapes.BooleanOp.AND));
+                    Shapes.joinIsNotEmpty(restored,
+                            Shapes.create(player.getBoundingBox().deflate(1e-7)),
+                            BooleanOp.AND));
             if (occupied) queue.add(new Repair(now + 20, repair.pos));
             else ErodedBlocks.put(level, pos, null);
         }

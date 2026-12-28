@@ -154,7 +154,7 @@ public final class MagneticHook extends AbstractArrow implements ItemSupplier, M
     }
 
     private @Nullable Entity resolveAttachedEntity() {
-        var entityId = entityData.get(ATTACHED_ENTITY_ID);
+        int entityId = entityData.get(ATTACHED_ENTITY_ID);
         var attached = entityId < 0 ? null : level().getEntity(entityId);
         if (attached != null && !attached.isRemoved()) return attached;
         if (!(level() instanceof ServerLevel serverLevel) || attachedEntityUuid == null) return null;

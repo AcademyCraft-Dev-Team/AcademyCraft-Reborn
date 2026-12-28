@@ -20,7 +20,11 @@ import org.academy.internal.client.app.music.netease.NeteaseLoginService
 import org.academy.internal.client.app.music.qq.QqAudioCache
 import org.academy.internal.client.app.music.qq.QqCredentialManager
 import org.academy.internal.client.app.music.qq.QqLoginService
+import org.academy.internal.client.app.music.session.JukeboxSessionController
 import org.academy.internal.client.app.music.session.MusicPlaybackSession
+import org.academy.internal.client.app.music.session.RoomSessionController
+import org.academy.internal.client.app.music.session.SharedAccountClient
+import org.academy.internal.common.music.SharedTrackEntry
 import org.academy.internal.common.music.provider.AudioFormat
 import org.academy.internal.common.music.provider.HttpUtil
 import org.academy.internal.common.music.provider.MusicProviders
@@ -128,9 +132,9 @@ object OnlineMusicManager {
         NeteaseCredentialManager.init()
         // register(Class) 只会注册静态方法，object 的 @SubscribePacket 是实例方法，必须传实例喵
         MisakaNetworkClient.NETWORK_MANAGER.register(OnlineMusicManager)
-        org.academy.internal.client.app.music.session.RoomSessionController.init()
-        org.academy.internal.client.app.music.session.JukeboxSessionController.init()
-        org.academy.internal.client.app.music.session.SharedAccountClient.init()
+        RoomSessionController.init()
+        JukeboxSessionController.init()
+        SharedAccountClient.init()
         loadPlaylist()
     }
 
@@ -184,7 +188,7 @@ object OnlineMusicManager {
     /**
      * 收藏服务器歌单/共享播放中的曲目到个人播放列表喵。
      */
-    fun addSharedEntry(entry: org.academy.internal.common.music.SharedTrackEntry) {
+    fun addSharedEntry(entry: SharedTrackEntry) {
         val provider = providerByName(entry.provider()) ?: return
         add(
             SearchEntry(
@@ -358,7 +362,7 @@ object OnlineMusicManager {
     }
 
     @SubscribeEvent
-    fun onMainLoop(@Suppress("unused") event: MainLoopEvent) {
+    fun onMainLoop(event: MainLoopEvent) {
         pollLogin()
     }
 
@@ -498,7 +502,7 @@ object OnlineMusicManager {
     }
 
     private fun resolveViaServer(provider: Provider, id: String): CompletableFuture<ByteBuffer> {
-        return org.academy.internal.client.app.music.session.SharedAccountClient
+        return SharedAccountClient
             .resolveTrack(provider.storageName, id)
             .thenApplyAsync({ urls ->
                 if (urls.isEmpty()) throw IOException("resolve:no_url")
@@ -526,7 +530,7 @@ object OnlineMusicManager {
      * 将共享曲目描述转换为可播放的 MusicInfo（懒加载缓存源，带共享账号回退），供共享播放会话使用喵。
      * 资源包曲目（provider=local）直接按资源定位符解析，无需下载。
      */
-    fun toMusicInfo(entry: org.academy.internal.common.music.SharedTrackEntry): MusicInfo? {
+    fun toMusicInfo(entry: SharedTrackEntry): MusicInfo? {
         if (entry.provider() == "local") {
             val location = runCatching { Identifier.parse(entry.trackId()) }.getOrNull() ?: return null
             return MusicInfo(

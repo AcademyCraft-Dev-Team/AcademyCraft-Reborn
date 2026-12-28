@@ -59,7 +59,7 @@ public final class AeromanipResourceManager implements AbilitySubsystem {
         // Compressed air is mirrored through SyncAbilityDataPacket/CP_DATA.
     }
 
-    public boolean supportsCompressedAir(ServerPlayer player) {
+    public boolean supportsCompressedAir(@Nullable ServerPlayer player) {
         return player != null
                 && playerDataManager.getPlayerAbilityCategory(player.getUUID())
                 == AbilityCategories.AEROMANIP.get();
@@ -198,7 +198,7 @@ public final class AeromanipResourceManager implements AbilitySubsystem {
     }
 
     private void endUse(UUID uuid) {
-        var count = activeUsageCounts.getOrDefault(uuid, 0);
+        int count = activeUsageCounts.getOrDefault(uuid, 0);
         if (count <= 1) activeUsageCounts.remove(uuid);
         else activeUsageCounts.put(uuid, count - 1);
     }

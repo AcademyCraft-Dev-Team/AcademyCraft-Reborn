@@ -148,7 +148,6 @@ public record RenderSpec(
         var blend = switch (node.properties().getOrDefault("blend", "").trim()) {
             case "additive" -> Blend.ADDITIVE;
             case "glow" -> Blend.GLOW;
-            case "translucent" -> Blend.TRANSLUCENT;
             default -> Blend.TRANSLUCENT;
         };
         // 中性兜底按几何结构（非外观枚举）：ARC 顶点格式与 particle 不兼容，缺省走 arc 辉光光带 shader
@@ -156,7 +155,7 @@ public record RenderSpec(
                 : geometry == Geometry.ARC ? R.shaders.core.vfxgraph_arc : R.shaders.core.vfxgraph_particle;
         var vertex = id(node, "vertex", fallbackShader);
         var fragment = id(node, "shader", fallbackShader);
-        var texture = optionalId(node, "texture");
+        var texture = optionalTexture(node);
         var layer = node.properties().getOrDefault("layer", "").trim();
         var arc = arcRender(node);
         return new RenderSpec(geometry, blend, vertex, fragment, texture, layer, arc,
@@ -237,8 +236,8 @@ public record RenderSpec(
         return v.isEmpty() ? fallback : Identifier.parse(v);
     }
 
-    private static @Nullable Identifier optionalId(GraphNode node, String key) {
-        var value = node.properties().getOrDefault(key, "").trim();
+    private static @Nullable Identifier optionalTexture(GraphNode node) {
+        var value = node.properties().getOrDefault("texture", "").trim();
         return value.isEmpty() ? null : Identifier.parse(value);
     }
 

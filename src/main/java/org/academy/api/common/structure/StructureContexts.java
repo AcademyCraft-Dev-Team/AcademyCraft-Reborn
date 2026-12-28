@@ -26,7 +26,7 @@ public final class StructureContexts {
      * including across structures; completion or failure always restores the caller's scope.
      * Ordinary world queries are not redirected and no actor coordinates are temporarily changed.
      */
-    public static <T> T call(StructureHandle handle, Function<SpaceContext, T> operation) {
+    public static <T extends @Nullable Object> T call(StructureHandle handle, Function<SpaceContext, T> operation) {
         Objects.requireNonNull(handle, "handle");
         Objects.requireNonNull(operation, "operation");
         // Real backend handles enforce their owning server thread at these accessors.

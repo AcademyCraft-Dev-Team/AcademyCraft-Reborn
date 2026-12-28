@@ -1,5 +1,6 @@
 package org.academy.internal.common.ability.mentalout.targeting;
 
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
@@ -10,6 +11,7 @@ import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 import org.academy.api.common.entitycontrol.ControlDestination;
 import org.academy.api.server.ability.WorldBlockTargets;
+import org.academy.api.server.ability.program.ProgramSpacePolicy;
 import org.academy.internal.common.ability.program.ProgramReach;
 import org.academy.internal.common.entitycontrol.MultipartEntityTargeting;
 import org.academy.internal.common.world.damagesource.PvpSetting;
@@ -32,7 +34,7 @@ public final class MentaloutTargeting {
     }
 
     public static @Nullable LivingEntity findPrecisionLookedAtLiving(ServerPlayer player) {
-        if (org.academy.api.server.ability.program.ProgramSpacePolicy.canProject(player)) {
+        if (ProgramSpacePolicy.canProject(player)) {
             return findProjectedLookedAtLiving(player, 4095.0);
         }
         var range = ProgramReach.query(player).playerRadius();
@@ -137,7 +139,7 @@ public final class MentaloutTargeting {
             @Nullable ServerPlayer pvpActor
     ) {
         if (observer == null || !observer.isAlive() || observer.isRemoved()) return null;
-        var projected = pvpActor != null && org.academy.api.server.ability.program.ProgramSpacePolicy.canProject(pvpActor);
+        var projected = pvpActor != null && ProgramSpacePolicy.canProject(pvpActor);
         var maximum = pvpActor == null ? PROFICIENCY_MAX_SIGHT_RANGE
                 : projected ? 4095.0 : ProgramReach.query(pvpActor).resolve().maximumRadius();
         range = Math.clamp(Double.isFinite(range) ? range : maximum, 1.0, maximum);
@@ -160,7 +162,7 @@ public final class MentaloutTargeting {
             entityRayEnd = hit.position();
             destination = hit.terrainBlock() != null && hit.normal() != null
                     && (!projected || (level.hasChunkAt(hit.terrainBlock())
-                            && level instanceof net.minecraft.server.level.ServerLevel serverLevel
+                            && level instanceof ServerLevel serverLevel
                             && serverLevel.mayInteract(pvpActor, hit.terrainBlock())))
                     ? Vec3.atBottomCenterOf(hit.terrainBlock()).add(hit.normal()) : null;
         }
@@ -178,7 +180,7 @@ public final class MentaloutTargeting {
                         new AABB(a, b).inflate(1.0),
                         entity -> isTargetableHitEntity(observer, entity, pvpActor)
                                 && level.hasChunkAt(entity.blockPosition())
-                                && level instanceof net.minecraft.server.level.ServerLevel serverLevel
+                                && level instanceof ServerLevel serverLevel
                                 && serverLevel.mayInteract(pvpActor, entity.blockPosition()),
                         0.3f
                 );

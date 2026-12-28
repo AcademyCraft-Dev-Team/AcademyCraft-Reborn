@@ -1,9 +1,7 @@
 package org.academy.mixin.common;
 
-import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
-import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.entity.projectile.Projectile;
 import net.minecraft.world.entity.LivingEntity;
 import org.academy.api.server.ability.VectorGuardActions;
@@ -26,8 +24,8 @@ import java.util.Comparator;
 @Mixin(Projectile.class)
 public abstract class MixinProjectile {
     @Inject(method = "tick", at = @At("HEAD"))
-    private void academy$reflectNearProtectedPlayer(CallbackInfo ci) {
-        var projectile = (Projectile) (Object) this;
+    private void academy$reflectNearProtectedPlayer(CallbackInfo ignoredCi) {
+        var projectile = Projectile.class.cast(this);
         if (projectile.level().isClientSide()) return;
         VectorAttackAttributionResolver.captureProjectileOwner(projectile);
         if (VectorGuardActions.intercept(projectile)) return;
@@ -52,7 +50,7 @@ public abstract class MixinProjectile {
 
     @Inject(method = "onHit", at = @At("HEAD"), cancellable = true)
     private void academy$reflectProtectedPlayerHit(HitResult result, CallbackInfo ci) {
-        var projectile = (Projectile) (Object) this;
+        var projectile = Projectile.class.cast(this);
         if (projectile.level().isClientSide() || !(result instanceof EntityHitResult entityHit)) return;
         if (entityHit.getEntity() instanceof LivingEntity target && VectorGuardActions.intercept(projectile, target)) {
             ci.cancel();
@@ -75,7 +73,7 @@ public abstract class MixinProjectile {
             Entity candidate,
             CallbackInfoReturnable<Boolean> cir
     ) {
-        var projectile = (Projectile) (Object) this;
+        var projectile = Projectile.class.cast(this);
         if (VectorProjectileTargeting.blocksVectorDefenderHit(projectile, candidate)
                 || VectorProjectileCollisionPolicy.blocksUnsafeHit(projectile, candidate)) {
             cir.setReturnValue(false);
@@ -96,7 +94,7 @@ public abstract class MixinProjectile {
             float uncertainty,
             CallbackInfo ci
     ) {
-        var projectile = (Projectile) (Object) this;
+        var projectile = Projectile.class.cast(this);
         if (projectile.level().isClientSide()) return;
         pow = KineticEnergyApplied.Server.onProjectileShoot(projectile, source, pow);
 

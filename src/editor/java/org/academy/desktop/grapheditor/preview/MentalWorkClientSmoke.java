@@ -1,9 +1,14 @@
 package org.academy.desktop.grapheditor.preview;
 
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.components.Button;
+import net.minecraft.client.gui.screens.TitleScreen;
+import net.minecraft.client.input.MouseButtonEvent;
+import net.minecraft.client.input.MouseButtonInfo;
 import net.minecraft.core.BlockPos;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.Container;
 import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.entity.EntityTypes;
@@ -12,15 +17,20 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Blocks;
 import net.neoforged.api.distmarker.Dist;
+import net.neoforged.bus.api.EventPriority;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
+import net.neoforged.neoforge.client.gui.LoadingErrorScreen;
+import net.neoforged.neoforge.event.entity.EntityJoinLevelEvent;
 import net.neoforged.neoforge.event.tick.ServerTickEvent;
 import org.academy.api.common.entitycontrol.*;
+import org.academy.api.server.ability.AbilitySystemServer;
 import org.academy.internal.common.ability.mentalout.control.*;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.*;
+import java.util.stream.Collectors;
 
 /** Opt-in real client/server work benchmark in an isolated copy of the validation world. */
 @EventBusSubscriber(modid = "academy", value = Dist.CLIENT)
@@ -41,13 +51,13 @@ public final class MentalWorkClientSmoke {
     private static int age;
     private static long harvested, fixtureNanos, tickStart;
 
-    @SubscribeEvent public static void discardOldFixtures(net.neoforged.neoforge.event.entity.EntityJoinLevelEvent event) {
+    @SubscribeEvent public static void discardOldFixtures(EntityJoinLevelEvent event) {
         if (Boolean.getBoolean("academy.mentalWorkSmoke") && event.loadedFromDisk()
                 && (event.getEntity().entityTags().contains("academy_work_smoke")
                 || event.getEntity().entityTags().contains("academy_area_smoke"))) event.setCanceled(true);
     }
 
-    @SubscribeEvent public static void client(ClientTickEvent.Post event) throws Exception {
+    @SubscribeEvent public static void client(ClientTickEvent.Post ignored) throws Exception {
         if (!Boolean.getBoolean("academy.mentalWorkSmoke")) return;
         var mc = Minecraft.getInstance();
         if (failure != null) {
@@ -58,14 +68,14 @@ public final class MentalWorkClientSmoke {
         }
         if (done) { mc.stop(); return; }
         if (mc.level == null) {
-            if (mc.gui.screen() instanceof net.neoforged.neoforge.client.gui.LoadingErrorScreen warning) {
-                for (var widget : warning.children()) if (widget instanceof net.minecraft.client.gui.components.Button button
+            if (mc.gui.screen() instanceof LoadingErrorScreen warning) {
+                for (var widget : warning.children()) if (widget instanceof Button button
                         && button.getMessage().getString().equals("Proceed to main menu")) {
-                    button.onPress(new net.minecraft.client.input.MouseButtonEvent(0, 0,
-                            new net.minecraft.client.input.MouseButtonInfo(0, 0))); break;
+                    button.onPress(new MouseButtonEvent(0, 0,
+                            new MouseButtonInfo(0, 0))); break;
                 }
             }
-            if (!opened && mc.gui.screen() instanceof net.minecraft.client.gui.screens.TitleScreen) {
+            if (!opened && mc.gui.screen() instanceof TitleScreen) {
                 opened = true; mc.createWorldOpenFlows().openWorld("railgun", mc::stop);
             }
             return;
@@ -74,7 +84,7 @@ public final class MentalWorkClientSmoke {
         if (mc.player == null || server == null || configured) return;
         configured = true;
         mc.options.pauseOnLostFocus = false;
-        mc.options.getSoundSourceOptionInstance(net.minecraft.sounds.SoundSource.BLOCKS).set(0.0);
+        mc.options.getSoundSourceOptionInstance(SoundSource.BLOCKS).set(0.0);
         var id = mc.player.getUUID();
         server.execute(() -> {
             try { setup(SmokeClient.requirePlayer(server, id)); }
@@ -96,7 +106,7 @@ public final class MentalWorkClientSmoke {
         for (var entry : data.entries()) data.remove(entry.key());
         player.setGameMode(GameType.CREATIVE);
         player.teleportTo(level, 28.5, 207, -2.5, Set.of(), 0, 15, false);
-        org.academy.api.server.ability.AbilitySystemServer.getSystem(player).interruptActiveSkills(player);
+        AbilitySystemServer.getSystem(player).interruptActiveSkills(player);
         player.getAbilities().flying = true; player.onUpdateAbilities();
         for (int x = -2; x < 66; x++) for (int z = -2; z < 20; z++) {
             level.setBlock(new BlockPos(x, 203, z), Blocks.STONE.defaultBlockState(), 2);
@@ -113,7 +123,7 @@ public final class MentalWorkClientSmoke {
             for (int i = 0; i < 16; i++) {
                 var worker = EntityTypes.VILLAGER.create(level, EntitySpawnReason.COMMAND);
                 if (worker == null) throw new IllegalStateException("Cannot create worker " + i + " in group " + group);
-                worker.setPos(group * 16 + 1.5 + i % 4, 204, 1.5 + i / 4);
+                worker.setPos(group * 16 + 1.5 + i % 4, 204, 1.5 + Math.floorDiv(i, 4));
                 worker.setSilent(true); worker.setInvulnerable(true); worker.addTag("academy_work_smoke"); level.addFreshEntity(worker);
                 MentalControlMemory.remember(player, worker);
                 workers.add(worker); WORKERS.add(worker);
@@ -127,7 +137,7 @@ public final class MentalWorkClientSmoke {
         for (int i = 0; i < 4160; i++) {
             var mob = EntityTypes.COW.create(level, EntitySpawnReason.COMMAND);
             if (mob == null) throw new IllegalStateException("Cannot create background cow " + i);
-            mob.setPos(-10 + i % 64 * 1.3, 205, 24 + i / 64 * 1.3);
+            mob.setPos(-10 + i % 64 * 1.3, 205, 24 + Math.floorDiv(i, 64) * 1.3);
             mob.setNoAi(true); mob.setNoGravity(true); mob.setSilent(true); mob.setInvulnerable(true);
             mob.addTag("academy_work_smoke"); level.addFreshEntity(mob);
             BACKGROUND.add(mob);
@@ -136,12 +146,12 @@ public final class MentalWorkClientSmoke {
         System.out.println("[mental-work-smoke] setup: 64 workers, 4 orders, 4160 stationary background cows");
     }
 
-    @SubscribeEvent(priority = net.neoforged.bus.api.EventPriority.HIGHEST)
-    public static void beginServerTick(ServerTickEvent.Pre event) {
+    @SubscribeEvent(priority = EventPriority.HIGHEST)
+    public static void beginServerTick(ServerTickEvent.Pre ignored) {
         if (Boolean.getBoolean("academy.mentalWorkSmoke")) tickStart = System.nanoTime();
     }
 
-    @SubscribeEvent(priority = net.neoforged.bus.api.EventPriority.LOWEST)
+    @SubscribeEvent(priority = EventPriority.LOWEST)
     public static void server(ServerTickEvent.Post event) {
         if (!Boolean.getBoolean("academy.mentalWorkSmoke") || !ready || done || failure != null) return;
         try {
@@ -211,7 +221,7 @@ public final class MentalWorkClientSmoke {
                         percentile(ticks, 95), percentile(ticks, 99), ticks.getLast() / 1e6);
                 report += "groupOutput=" + Arrays.toString(GROUP_OUTPUT) + "\noperations=" + Arrays.toString(OPERATIONS) + "\n";
                 Files.createDirectories(output()); Files.writeString(output().resolve("report.txt"), report);
-                GroupControlApi.cancelWork(event.getServer(), owner.getUUID(), WORKERS.stream().map(LivingEntity::getUUID).collect(java.util.stream.Collectors.toSet()));
+                GroupControlApi.cancelWork(event.getServer(), owner.getUUID(), WORKERS.stream().map(LivingEntity::getUUID).collect(Collectors.toSet()));
                 done = true;
             }
         } catch (Throwable problem) { failure = problem; problem.printStackTrace(); }

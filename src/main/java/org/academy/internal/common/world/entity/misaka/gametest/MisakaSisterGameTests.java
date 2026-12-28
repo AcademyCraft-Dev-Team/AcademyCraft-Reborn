@@ -9,9 +9,10 @@ import net.minecraft.gametest.framework.GameTestInfo;
 import net.minecraft.gametest.framework.GameTestListener;
 import net.minecraft.gametest.framework.GameTestRunner;
 import net.minecraft.world.Container;
+import net.minecraft.world.Difficulty;
 import net.minecraft.world.entity.*;
 import net.minecraft.world.entity.ai.attributes.Attributes;
-import net.minecraft.world.entity.monster.Enemy;
+import net.minecraft.world.entity.ai.targeting.TargetingConditions;
 import net.minecraft.gametest.framework.GameTestInstance;
 import net.minecraft.gametest.framework.TestData;
 import net.minecraft.gametest.framework.TestEnvironmentDefinition;
@@ -19,25 +20,35 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.resources.Identifier;
 import net.minecraft.core.registries.Registries;
+import net.minecraft.world.entity.monster.zombie.Zombie;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.CropBlock;
 import net.minecraft.world.level.block.Rotation;
 import net.minecraft.world.level.ChunkPos;
+import net.minecraft.world.phys.Vec3;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.RegisterGameTestsEvent;
 import net.neoforged.neoforge.registries.RegisterEvent;
 import org.academy.AcademyCraft;
 import org.academy.api.common.misaka.MisakaNAT;
+import org.academy.api.server.ability.electromaster.ArcDischarge;
+import org.academy.internal.common.ability.Skills;
 import org.academy.internal.common.world.entity.EntityTypes;
+import org.academy.internal.common.world.entity.misaka.MisakaDayTime;
+import org.academy.internal.common.world.entity.misaka.MisakaSisterEntity;
 import org.academy.internal.common.world.entity.misaka.WanderStyle;
 import org.academy.internal.common.world.entity.misaka.ai.MisakaCropGrazeGoal;
 import org.academy.internal.common.world.entity.misaka.ai.MisakaForageFoodGoal;
 import org.academy.internal.common.world.entity.misaka.perception.PerceptionService;
+import org.academy.internal.common.world.entity.misaka.protection.MisakaSectionCallbackState;
 import org.academy.internal.server.misaka.MisakaComputeContribution;
+import org.academy.internal.server.misaka.MisakaLoadedSisterIndex;
 import org.academy.internal.server.world.level.storage.MisakaSisterRoster;
+import org.academy.internal.server.world.level.storage.WirelessNetworkData;
+import org.academy.mixin.common.MisakaEntityLifecycleAccess;
 import org.jspecify.annotations.NonNull;
 
 import java.util.ArrayList;
@@ -90,7 +101,7 @@ public final class MisakaSisterGameTests {
         var environment = event.registerEnvironment(
                 AcademyCraft.academy("misaka/sister/" + name),
                 name.equals("monster_aggro")
-                        ? new TestEnvironmentDefinition.SetDifficulty(net.minecraft.world.Difficulty.NORMAL)
+                        ? new TestEnvironmentDefinition.SetDifficulty(Difficulty.NORMAL)
                         : new TestEnvironmentDefinition.AllOf(List.of())
         );
         var data = new TestData<>(
@@ -128,15 +139,15 @@ public final class MisakaSisterGameTests {
         helper.setBlock(2, 1, 1, Blocks.STONE);
         helper.setBlock(2, 2, 1, Blocks.STONE);
         float health = target.getHealth();
-        var skill = org.academy.internal.common.ability.Skills.ARC_GENERATE.get();
-        helper.assertFalse(org.academy.api.server.ability.electromaster.ArcDischarge.fire(caster, target, skill, 2),
+        var skill = Skills.ARC_GENERATE.get();
+        helper.assertFalse(ArcDischarge.fire(caster, target, skill, 2),
                 "Discharge must not penetrate a wall");
         helper.assertTrue(target.getHealth() == health, "Occluded target keeps health");
         helper.setBlock(2, 1, 1, Blocks.AIR);
         helper.setBlock(2, 2, 1, Blocks.AIR);
-        helper.assertFalse(org.academy.api.server.ability.electromaster.ArcDischarge.fire(caster, caster, skill, 2),
+        helper.assertFalse(ArcDischarge.fire(caster, caster, skill, 2),
                 "Discharge must reject self damage");
-        helper.assertTrue(org.academy.api.server.ability.electromaster.ArcDischarge.fire(caster, target, skill, 2),
+        helper.assertTrue(ArcDischarge.fire(caster, target, skill, 2),
                 "Visible target receives discharge from a non-player actor");
         helper.assertTrue(target.getHealth() < health, "Discharge applies server damage");
         helper.succeed();
@@ -201,7 +212,7 @@ public final class MisakaSisterGameTests {
             var followerRecord = follower.rosterRecord().orElseThrow();
             BlockPos node = helper.absolutePos(new BlockPos(2, 1, 2));
             helper.assertTrue(
-                    org.academy.internal.server.world.level.storage.WirelessNetworkData
+                    WirelessNetworkData
                             .get(helper.getLevel()).registerNode(node, "reconstruction_node", "pw", 16, 8),
                     "Reconstruction test needs a registered network node"
             );
@@ -272,7 +283,7 @@ public final class MisakaSisterGameTests {
         for (int x = 0; x < 5; x++) {
             for (int z = 0; z < 5; z++) helper.setBlock(x, 0, z, Blocks.STONE);
         }
-        var spawned = new net.minecraft.world.entity.monster.zombie.Zombie[1];
+        var spawned = new Zombie[1];
         var sister = helper.spawn(EntityTypes.MISAKA_SISTER.get(), 1, 1, 1);
         helper.runAtTickTime(1L, () -> {
             var record = sister.rosterRecord().orElseThrow();
@@ -314,13 +325,13 @@ public final class MisakaSisterGameTests {
                             + " noAi=" + zombie.isNoAi()
                             + " ticking=" + helper.getLevel().isPositionEntityTicking(zombie.blockPosition())
                             + " candidates=" + helper.getLevel().getEntitiesOfClass(
-                                    org.academy.internal.common.world.entity.misaka.MisakaSisterEntity.class,
+                                    MisakaSisterEntity.class,
                                     zombie.getBoundingBox().inflate(4)).contains(sister)
-                            + " combat=" + net.minecraft.world.entity.ai.targeting.TargetingConditions.forCombat()
+                            + " combat=" + TargetingConditions.forCombat()
                                     .range(4).test(helper.getLevel(), zombie, sister)
-                            + " section=" + (((org.academy.mixin.common.MisakaEntityLifecycleAccess) sister)
+                            + " section=" + (((MisakaEntityLifecycleAccess) sister)
                                     .academy$getLifecycleCallback() instanceof
-                                    org.academy.internal.common.world.entity.misaka.protection.MisakaSectionCallbackState state
+                                    MisakaSectionCallbackState state
                                     ? state.academy$currentSection().getStatus() : "absent")
                             + " goals=" + zombie.targetSelector.getAvailableGoals().stream()
                                     .map(goal -> goal.getGoal().getClass().getSimpleName() + ":" + goal.isRunning()).toList());
@@ -478,11 +489,11 @@ public final class MisakaSisterGameTests {
         var roster = MisakaSisterRoster.get(helper.getLevel().getServer());
         // Construct the offline roster fixture directly; discard is deliberately not an unload API.
         var record = roster.tryRegisterRescued(helper.getLevel().getRandom(),
-                org.academy.internal.common.world.entity.misaka.MisakaDayTime.dayIndex(helper.getLevel())).orElseThrow();
+                MisakaDayTime.dayIndex(helper.getLevel())).orElseThrow();
         record.awakened = true;
         roster.modify(record.misakaUuid, rec -> rec.favorByPlayerName.put("offline", 7));
         var stored = roster.get(record.misakaUuid).orElseThrow();
-        helper.assertTrue(org.academy.internal.server.misaka.MisakaLoadedSisterIndex.getByMisakaUuid(record.misakaUuid) == null,
+        helper.assertTrue(MisakaLoadedSisterIndex.getByMisakaUuid(record.misakaUuid) == null,
                 "Offline fixture has no loaded instance");
         helper.assertValueEqual(7, stored.favorByPlayerName.get("offline"), "Roster favor must update without loaded entity");
         helper.succeed();
@@ -498,7 +509,7 @@ public final class MisakaSisterGameTests {
             var followerRecord = follower.rosterRecord().orElseThrow();
             BlockPos node = helper.absolutePos(new BlockPos(2, 1, 2));
             helper.assertTrue(
-                    org.academy.internal.server.world.level.storage.WirelessNetworkData
+                    WirelessNetworkData
                             .get(helper.getLevel())
                             .registerNode(node, "misaka_test_node", "pw", 16, 8),
                     "Test wireless node must register"
@@ -542,7 +553,7 @@ public final class MisakaSisterGameTests {
             helper.assertFalse(sister.isEffectiveAi(), "No navigation or combat while asleep");
             var atRest = sister.position();
             sister.setDeltaMovement(1, 0, 0);
-            sister.travel(new net.minecraft.world.phys.Vec3(1, 0, 0));
+            sister.travel(new Vec3(1, 0, 0));
             helper.assertTrue(sister.position().equals(atRest) && sister.getDeltaMovement().lengthSqr() == 0,
                     "Travel cannot move a sleeping sister");
             sister.setWanderStyle(WanderStyle.WAITING);
@@ -550,7 +561,7 @@ public final class MisakaSisterGameTests {
         helper.runAtTickTime(3L, () -> {
             helper.assertFalse(sister.isSleeping(), "WAITING style should wake sleeping sister");
             helper.assertTrue(
-                    sister.getPose() != net.minecraft.world.entity.Pose.SLEEPING,
+                    sister.getPose() != Pose.SLEEPING,
                     "Waking must clear SLEEPING pose or she stays sideways"
             );
             helper.succeed();

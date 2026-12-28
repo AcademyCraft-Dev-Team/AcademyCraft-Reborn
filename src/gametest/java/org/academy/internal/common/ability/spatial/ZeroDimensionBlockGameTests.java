@@ -8,7 +8,10 @@ import net.minecraft.gametest.framework.*;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.resources.Identifier;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.EntityTypes;
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.Level;
@@ -24,8 +27,12 @@ import net.neoforged.neoforge.event.RegisterGameTestsEvent;
 import net.neoforged.neoforge.registries.RegisterEvent;
 import org.academy.AcademyCraft;
 import org.academy.api.server.ability.spatial.BlockSpatialTransfers;
+import org.academy.internal.common.structure.transaction.PayloadIsolation;
+import org.academy.internal.common.structure.transaction.StructureCellPayload;
+import org.academy.internal.common.structure.transaction.StructureTransactionJournal;
 import org.jspecify.annotations.NonNull;
 
+import java.io.IOException;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -144,14 +151,14 @@ public final class ZeroDimensionBlockGameTests {
         ((ChestBlockEntity) Objects.requireNonNull(source.getBlockEntity(from))).setItem(0, new ItemStack(Items.EMERALD, 11));
         injectRecovery(actor, from, destination, to, false);
         helper.startSequence().thenWaitUntil(() -> helper.assertTrue(
-                        !org.academy.internal.common.structure.transaction.PayloadIsolation.locked(source, from), "Rollback recovery still holds source lock"))
+                        !PayloadIsolation.locked(source, from), "Rollback recovery still holds source lock"))
                 .thenExecute(() -> {
                     helper.assertTrue(destination.getBlockState(to).isAir()
                             && source.getBlockEntity(from) instanceof ChestBlockEntity restoredChest && restoredChest.getItem(0).getCount() == 11,
                             "Undecided recovery did not restore sole source ownership");
                     injectRecovery(actor, from, destination, to, true);
                 }).thenWaitUntil(() -> helper.assertTrue(
-                        !org.academy.internal.common.structure.transaction.PayloadIsolation.locked(source, from), "Commit recovery still holds source lock"))
+                        !PayloadIsolation.locked(source, from), "Commit recovery still holds source lock"))
                 .thenExecute(() -> {
                     helper.assertTrue(source.getBlockState(from).isAir()
                             && destination.getBlockEntity(to) instanceof ChestBlockEntity recoveredChest && recoveredChest.getItem(0).getCount() == 11,
@@ -166,10 +173,10 @@ public final class ZeroDimensionBlockGameTests {
     }
 
     /** Writes a crash image through the real journal without adding a production fault-injection switch. */
-    private static void injectRecovery(net.minecraft.world.entity.LivingEntity actor, BlockPos from,
-                                       net.minecraft.server.level.ServerLevel destination, BlockPos to, boolean decided) {
+    private static void injectRecovery(LivingEntity actor, BlockPos from,
+                                       ServerLevel destination, BlockPos to, boolean decided) {
         try {
-            var source = (net.minecraft.server.level.ServerLevel) actor.level();
+            var source = (ServerLevel) actor.level();
             var ready = BlockSpatialTransfers.prepare(actor, new BlockSpatialTransfers.Request(source.dimension(), List.of(from),
                     destination.dimension(), to, Rotation.NONE), (level, position) -> true);
             if (ready.status() != BlockSpatialTransfers.Status.READY) throw new IllegalStateException("Cannot create recovery plan " + ready);
@@ -179,23 +186,23 @@ public final class ZeroDimensionBlockGameTests {
             var plan = (BlockTransferRuntime.Plan) ((Map<?, ?>) plansField.get(null)).get(planId);
             var encode = BlockTransferTransactions.class.getDeclaredMethod("encode", BlockTransferRuntime.Plan.class);
             encode.setAccessible(true);
-            var record = (org.academy.internal.common.structure.transaction.StructureTransactionJournal.Record) encode.invoke(null, plan);
+            var record = (StructureTransactionJournal.Record) encode.invoke(null, plan);
             record = record.withTarget(record.transactionId()).withStage(
-                    org.academy.internal.common.structure.transaction.StructureTransactionJournal.Stage.COPIED);
-            if (decided) record = record.withStage(org.academy.internal.common.structure.transaction.StructureTransactionJournal.Stage.COMMIT_DECIDED);
-            var contextMethod = BlockTransferTransactions.class.getDeclaredMethod("context", net.minecraft.server.MinecraftServer.class);
+                    StructureTransactionJournal.Stage.COPIED);
+            if (decided) record = record.withStage(StructureTransactionJournal.Stage.COMMIT_DECIDED);
+            var contextMethod = BlockTransferTransactions.class.getDeclaredMethod("context", MinecraftServer.class);
             contextMethod.setAccessible(true);
             var context = contextMethod.invoke(null, source.getServer());
             var journalField = context.getClass().getDeclaredField("journal");
             journalField.setAccessible(true);
-            var journal = (org.academy.internal.common.structure.transaction.StructureTransactionJournal) journalField.get(context);
+            var journal = (StructureTransactionJournal) journalField.get(context);
             journal.persist(record);
             var payload = plan.cells().getFirst().after();
-            org.academy.internal.common.structure.transaction.StructureCellPayload.write(destination, to, payload, 2);
-            org.academy.internal.common.structure.transaction.PayloadIsolation.lock(source, List.of(from), record.transactionId());
-            org.academy.internal.common.structure.transaction.PayloadIsolation.lock(destination, List.of(to), record.transactionId());
+            StructureCellPayload.write(destination, to, payload, 2);
+            PayloadIsolation.lock(source, List.of(from), record.transactionId());
+            PayloadIsolation.lock(destination, List.of(to), record.transactionId());
             BlockSpatialTransfers.cancel(actor, planId);
-        } catch (ReflectiveOperationException | java.io.IOException failure) { throw new IllegalStateException(failure); }
+        } catch (ReflectiveOperationException | IOException failure) { throw new IllegalStateException(failure); }
     }
 
     private static final class Instance extends GameTestInstance {

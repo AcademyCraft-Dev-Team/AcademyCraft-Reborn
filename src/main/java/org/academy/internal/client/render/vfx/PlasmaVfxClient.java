@@ -63,7 +63,7 @@ public final class PlasmaVfxClient {
     }
 
     @SubscribeEvent
-    public static void onClientTick(ClientTickEvent.Post event) {
+    public static void onClientTick(ClientTickEvent.Post ignored) {
         tickImpacts();
         var manager = VfxGraphManager.INSTANCE;
         var iterator = EFFECTS.entrySet().iterator();

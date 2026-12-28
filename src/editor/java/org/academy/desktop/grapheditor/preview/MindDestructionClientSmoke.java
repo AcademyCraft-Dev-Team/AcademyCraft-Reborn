@@ -1,11 +1,17 @@
 package org.academy.desktop.grapheditor.preview;
 
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.components.Button;
+import net.minecraft.client.gui.screens.TitleScreen;
+import net.minecraft.client.input.MouseButtonEvent;
+import net.minecraft.client.input.MouseButtonInfo;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.animal.cow.Cow;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Blocks;
@@ -13,6 +19,7 @@ import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
+import net.neoforged.neoforge.client.gui.LoadingErrorScreen;
 import org.academy.AcademyCraft;
 import org.academy.api.common.ability.SyncTypes;
 import org.academy.api.common.entitycontrol.MentalControlApi;
@@ -26,13 +33,14 @@ import org.academy.internal.common.ability.mentalout.control.MentaloutRequestGua
 import org.academy.internal.common.ability.mentalout.skills.lv5.MindDestruction;
 import org.misaka.MisakaNetworkClient;
 
+import java.util.List;
 import java.util.Set;
 import java.util.function.Consumer;
 
 /** Opt-in packet, server-tick and client health-sync smoke test in the isolated ability test world. */
 @EventBusSubscriber(modid = "academy", value = Dist.CLIENT)
 public final class MindDestructionClientSmoke {
-    private static final net.minecraft.resources.Identifier SOURCE = AcademyCraft.academy("mind_destruction_smoke");
+    private static final Identifier SOURCE = AcademyCraft.academy("mind_destruction_smoke");
     private static boolean opened, configured, finished;
     private static volatile boolean ready, passed;
     private static volatile Throwable failure;
@@ -40,23 +48,23 @@ public final class MindDestructionClientSmoke {
     private static int ticks, total;
 
     @SubscribeEvent
-    public static void tick(ClientTickEvent.Post event) {
+    public static void tick(ClientTickEvent.Post ignored) {
         if (!Boolean.getBoolean("academy.mindDestructionSmoke") || finished) return;
         var mc = Minecraft.getInstance();
         if (failure != null) throw new IllegalStateException("Mind Destruction server smoke failed", failure);
         if (++total > 2400) throw new IllegalStateException("Mind Destruction smoke timed out");
         if (mc.level == null) {
-            if (mc.gui.screen() instanceof net.neoforged.neoforge.client.gui.LoadingErrorScreen warning) {
+            if (mc.gui.screen() instanceof LoadingErrorScreen warning) {
                 for (var widget : warning.children()) {
-                    if (widget instanceof net.minecraft.client.gui.components.Button button
+                    if (widget instanceof Button button
                             && button.getMessage().getString().equals("Proceed to main menu")) {
-                        button.onPress(new net.minecraft.client.input.MouseButtonEvent(0, 0,
-                                new net.minecraft.client.input.MouseButtonInfo(0, 0)));
+                        button.onPress(new MouseButtonEvent(0, 0,
+                                new MouseButtonInfo(0, 0)));
                         break;
                     }
                 }
             }
-            if (!opened && mc.gui.screen() instanceof net.minecraft.client.gui.screens.TitleScreen) {
+            if (!opened && mc.gui.screen() instanceof TitleScreen) {
                 opened = true;
                 mc.createWorldOpenFlows().openWorld("railgun", mc::stop);
             }
@@ -77,7 +85,7 @@ public final class MindDestructionClientSmoke {
                         player.level().setBlock(new BlockPos(x, y, z), Blocks.AIR.defaultBlockState(), 3);
                     }
                 }
-                for (var old : player.level().getEntitiesOfClass(net.minecraft.world.entity.Mob.class,
+                for (var old : player.level().getEntitiesOfClass(Mob.class,
                         player.getBoundingBox().inflate(12))) old.discard();
                 var cow = new Cow(EntityTypes.COW, player.level());
                 cow.setPos(0, 81, 183);
@@ -96,7 +104,7 @@ public final class MindDestructionClientSmoke {
                 if (!skill.isEnabled(player)) skill.toggle(player);
                 system.setPlayerBaseMaxCP(player.getUUID(), 1000);
                 system.setPlayerAvailableCP(player.getUUID(), 1000);
-                for (var kind : java.util.List.of(SyncTypes.SKILL_DATA, SyncTypes.ABILITY_CATEGORY, SyncTypes.CP_DATA)) {
+                for (var kind : List.of(SyncTypes.SKILL_DATA, SyncTypes.ABILITY_CATEGORY, SyncTypes.CP_DATA)) {
                     system.schedulePlayerSync(player.getUUID(), kind);
                 }
                 ready = true;

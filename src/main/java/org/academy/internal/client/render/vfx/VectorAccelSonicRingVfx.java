@@ -112,7 +112,7 @@ public final class VectorAccelSonicRingVfx implements Vfx {
     }
 
     @SubscribeEvent
-    public static void onClientTick(ClientTickEvent.Post event) {
+    public static void onClientTick(ClientTickEvent.Post ignored) {
         var level = Minecraft.getInstance().level;
         if (level == null) {
             clear();
@@ -134,7 +134,7 @@ public final class VectorAccelSonicRingVfx implements Vfx {
     }
 
     @SubscribeEvent
-    public static void onLogout(ClientPlayerNetworkEvent.LoggingOut event) {
+    public static void onLogout(ClientPlayerNetworkEvent.LoggingOut ignored) {
         clear();
     }
 

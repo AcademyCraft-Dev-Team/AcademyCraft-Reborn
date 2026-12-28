@@ -17,6 +17,7 @@ import org.academy.api.common.ability.program.*;
 import org.academy.api.common.profiler.AcademyProfiler;
 import org.jspecify.annotations.Nullable;
 
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -95,7 +96,7 @@ public final class AbilityProgramDefinition {
                 throw new IllegalArgumentException("Editor catalog is missing common node " + id);
             }
         });
-        var factorTypes = new java.util.HashMap<>(this.categoryNodeTypes);
+        var factorTypes = new HashMap<>(this.categoryNodeTypes);
         for (var entry : editorCatalog.entries()) {
             if (entry.type() instanceof ProgramFactorCatalog.Adapter<?> || entry.type() instanceof ProgramGroupAction<?>) {
                 factorTypes.put(entry.id(), entry.type());
@@ -118,7 +119,7 @@ public final class AbilityProgramDefinition {
                     return registration == null ? null : registration.executor();
                 }
         );
-        var factorExecutors = new java.util.HashMap<Identifier, ProgramNodeExecutor<?>>();
+        var factorExecutors = new HashMap<Identifier, ProgramNodeExecutor<?>>();
         for (var entry : categoryAndFactorTypes.entrySet()) {
             var type = entry.getValue();
             if (!(type instanceof ProgramFactorCatalog.Adapter<?>) && !(type instanceof ProgramGroupAction<?>)) continue;

@@ -2,7 +2,6 @@ package org.academy.internal.common.world.entity.ability;
 
 import net.minecraft.core.Holder;
 import net.minecraft.core.NonNullList;
-import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.syncher.EntityDataAccessor;
 import net.minecraft.network.syncher.EntityDataSerializers;
@@ -58,6 +57,7 @@ import org.academy.internal.common.ability.darkmatter.skills.lv4.DarkmatterCreat
 import org.academy.internal.common.ability.level0.skills.OutputControl;
 import org.academy.internal.common.world.entity.EntityTypes;
 import org.academy.internal.common.world.entity.projectile.DarkmatterCreatureProjectile;
+import org.academy.internal.server.ability.DarkmatterEntanglementData;
 import org.jspecify.annotations.Nullable;
 
 import java.util.*;
@@ -320,7 +320,7 @@ public final class DarkmatterBeetle extends Monster {
         return ownerUUID != null && ownerUUID.equals(player.getUUID());
     }
 
-    public boolean isOwnerAlly(Entity entity) {
+    public boolean isOwnerAlly(@Nullable Entity entity) {
         var owner = getOwnerPlayer();
         if (owner == null || entity == null) return false;
         if (entity == owner || TeamRelations.areAllied(owner, entity)) return true;
@@ -357,10 +357,9 @@ public final class DarkmatterBeetle extends Monster {
         }
 
         if (owner.level() != level()) {
-            if (owner.level() instanceof ServerLevel destination) {
-                teleportTo(destination, owner.getX(), owner.getY(), owner.getZ(),
-                        Set.of(), getYRot(), getXRot(), false);
-            }
+            var destination = owner.level();
+            teleportTo(destination, owner.getX(), owner.getY(), owner.getZ(),
+                    Set.of(), getYRot(), getXRot(), false);
             return;
         }
 
@@ -383,7 +382,7 @@ public final class DarkmatterBeetle extends Monster {
         var previous = getTarget();
         if (previous != null && (!isCommandedTarget(owner, previous)
                 || (ranged && !previous.closerThan(this, targetingRange())))) setTarget(null);
-        if (scan && (getTarget() == null || (ranged && !hasClearShot(getTarget())))) {
+        if (scan && (getTarget() == null || (ranged && isShotBlocked(getTarget())))) {
             findTarget(serverLevel, owner, flying);
         }
         var combatTarget = getTarget();
@@ -493,8 +492,8 @@ public final class DarkmatterBeetle extends Monster {
         return flying ? flightSpeed() : 1.05 * DarkmatterCreation.followSpeed(proficiencyMilestone);
     }
 
-    private boolean hasClearShot(LivingEntity target) {
-        return DarkmatterCreatureProjectile.hasClearShot(this, position(), target.getBoundingBox().getCenter(),
+    private boolean isShotBlocked(LivingEntity target) {
+        return !DarkmatterCreatureProjectile.hasClearShot(this, position(), target.getBoundingBox().getCenter(),
                 head.equals(HEAD_HOMING_KEY));
     }
 
@@ -658,7 +657,7 @@ public final class DarkmatterBeetle extends Monster {
     }
 
     private boolean rangedAttack(ServerLevel level, ServerPlayer owner, LivingEntity target, boolean gammaRepeat) {
-        if (target.level() != level || !target.isAlive() || !hasClearShot(target)) return false;
+        if (target.level() != level || !target.isAlive() || isShotBlocked(target)) return false;
         var alpha = alphaPower(headAlpha);
         var beta = betaPower(headAlpha);
         var base = getAttributeValue(Attributes.ATTACK_DAMAGE) * (0.75 + 0.20 * alpha);
@@ -845,7 +844,7 @@ public final class DarkmatterBeetle extends Monster {
         // Only destructive removal releases this construct's fixed CP occupation.
         if (!level().isClientSide() && reason.shouldDestroy()) {
             if (ownerUUID != null && level() instanceof ServerLevel server) {
-                org.academy.internal.server.ability.DarkmatterEntanglementData.get(server.getServer())
+                DarkmatterEntanglementData.get(server.getServer())
                         .remove(ownerUUID, getUUID());
             }
             var owner = getOwnerPlayer();

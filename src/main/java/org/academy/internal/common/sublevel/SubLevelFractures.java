@@ -2,6 +2,8 @@ package org.academy.internal.common.sublevel;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.IntArrayTag;
+import net.minecraft.nbt.ListTag;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
@@ -12,6 +14,9 @@ import net.minecraft.world.phys.Vec3;
 import org.academy.AcademyCraft;
 import org.academy.api.common.structure.StructureBlockData;
 import org.academy.api.common.structure.StructureRef;
+import org.academy.internal.common.structure.space.NativeStructureView;
+import org.academy.internal.common.structure.upgrade.damage.LiveStructureDamage;
+import org.academy.internal.common.world.entity.skill.HighSpeedJetNozzle;
 import org.academy.nativebridge.physics.PhysicsVector;
 import org.academy.internal.common.structure.transaction.StructureCellPayload;
 import org.academy.internal.common.structure.transaction.StructureTransactionJournal;
@@ -19,9 +24,12 @@ import org.academy.internal.common.structure.upgrade.lifecycle.LiveStructureProv
 
 import java.io.IOException;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import java.util.WeakHashMap;
 
@@ -30,16 +38,16 @@ public final class SubLevelFractures {
     private static final Identifier BACKEND = Identifier.parse("academy:sublevel_fracture");
     private static final Map<MinecraftServer, StructureTransactionJournal> JOURNALS = new WeakHashMap<>();
     private static final Map<MinecraftServer, Observation> OBSERVATIONS = new WeakHashMap<>();
-    private static final Map<SubLevelRuntime, java.util.LinkedHashSet<SubLevelId>> QUEUES = new WeakHashMap<>();
+    private static final Map<SubLevelRuntime, LinkedHashSet<SubLevelId>> QUEUES = new WeakHashMap<>();
     private record Observation(long tick, StructureTransactionJournal.Snapshot snapshot,
-                               Map<Identifier, java.util.Set<SubLevelId>> pending, boolean uncertain) {}
+                               Map<Identifier, Set<SubLevelId>> pending, boolean uncertain) {}
     private static StructureBlockData air() { return new StructureBlockData(Blocks.AIR.defaultBlockState(), null); }
     private static boolean injected;
 
     private SubLevelFractures() {}
 
     public static void afterEdit(SubLevelRuntime runtime, SubLevelId id) {
-        QUEUES.computeIfAbsent(runtime, ignored -> new java.util.LinkedHashSet<>()).add(id);
+        QUEUES.computeIfAbsent(runtime, ignored -> new LinkedHashSet<>()).add(id);
     }
 
     /** Damage settlement must not finish before queued native descendants can be published. */
@@ -72,17 +80,18 @@ public final class SubLevelFractures {
 
     public static boolean pending(ServerLevel host, SubLevelId id) {
         var observation = observation(host.getServer());
-        return observation.uncertain() || observation.pending().getOrDefault(host.dimension().identifier(), java.util.Set.of()).contains(id);
+        return observation.uncertain() || observation.pending().getOrDefault(host.dimension().identifier(), Set.of()).contains(id);
     }
 
     /** Called only after an edit, never scans every body on every physics tick. */
     public static boolean splitDisconnected(SubLevelRuntime runtime, SubLevelId id) {
         var source = runtime.get(id).orElse(null);
+        var host = runtime.host();
         if (source == null || source.state() != SubLevelState.ACTIVE && source.state() != SubLevelState.SLEEPING
-                || pending(runtime.host(), id)) return false;
-        if (!LiveStructureProvenance.healthy(runtime.host().getServer())) return false;
+                || pending(host, id)) return false;
+        if (!LiveStructureProvenance.healthy(host.getServer())) return false;
         var view = runtime.view(id);
-        var components = SubLevelConnectedComponents.find(view.cells().stream().map(cell -> cell.position()).toList());
+        var components = SubLevelConnectedComponents.find(view.cells().stream().map(NativeStructureView.Cell::position).toList());
         if (components.size() < 2) return false;
         var storage = runtime.storage();
         var entities = storage.loadedEntities(source.plot());
@@ -90,21 +99,22 @@ public final class SubLevelFractures {
         var motion = runtime.universe().motion(id).orElse(null);
         if (motion == null) return false;
         var images = new ArrayList<StructureTransactionJournal.Cell>();
+        var storageLevel = storage.level();
         for (var component : components) {
             boolean collidable = component.stream().anyMatch(position -> {
                 var world = storage.worldPosition(source.plot(), position);
-                return !storage.level().getBlockState(world).getCollisionShape(storage.level(), world).isEmpty();
+                return !storageLevel.getBlockState(world).getCollisionShape(storageLevel, world).isEmpty();
             });
             // Decorations without a rigid collision shape retain their existing owner.
             if (!collidable) return false;
             var child = SubLevelId.random();
-            if (!StructureCellPayload.completePairs(storage.level(), component.stream()
+            if (!StructureCellPayload.completePairs(storageLevel, component.stream()
                     .map(pos -> storage.worldPosition(source.plot(), pos)).toList())) return false;
             for (var position : component) {
                 var world = storage.worldPosition(source.plot(), position);
-                var state = storage.level().getBlockState(world);
-                if (StructureCellPayload.rejection(storage.level(), world, state, storage.level().getBlockEntity(world)) != null) return false;
-                var payload = StructureCellPayload.encode(storage.level(), StructureCellPayload.read(storage.level(), world));
+                var state = storageLevel.getBlockState(world);
+                if (StructureCellPayload.rejection(storageLevel, world, state, storageLevel.getBlockEntity(world)) != null) return false;
+                var payload = StructureCellPayload.encode(storageLevel, StructureCellPayload.read(storageLevel, world));
                 payload.putString("child", child.value().toString());
                 images.add(new StructureTransactionJournal.Cell(position, payload));
             }
@@ -119,9 +129,9 @@ public final class SubLevelFractures {
         images.set(0, new StructureTransactionJournal.Cell(images.getFirst().position(), metadata));
         if (!runtime.flushPlotChunks(id)) return false;
         var record = new StructureTransactionJournal.Record(UUID.randomUUID(), BACKEND,
-                runtime.host().dimension().identifier(), BlockPos.ZERO, StructureTransactionJournal.Stage.TARGET_ALLOCATED,
+                host.dimension().identifier(), BlockPos.ZERO, StructureTransactionJournal.Stage.TARGET_ALLOCATED,
                 id.value(), envelope(images), null);
-        var journal = journal(runtime.host().getServer());
+        var journal = journal(host.getServer());
         try {
             persist(runtime, journal, record);
             runtime.isolateRestoration(id);
@@ -129,7 +139,7 @@ public final class SubLevelFractures {
                 var bounds = bounds(group.getValue());
                 var child = runtime.createStaged(group.getKey(), bounds, source.pose()).orElseThrow();
                 if (!storage.ensureBounds(child.plot(), bounds)) throw new IllegalStateException("Fragment plot unavailable");
-                for (var cell : group.getValue()) StructureCellPayload.write(storage.level(),
+                for (var cell : group.getValue()) StructureCellPayload.write(storageLevel,
                         storage.worldPosition(child.plot(), cell.position()), image(runtime, cell), SubLevelCaptureService.TRANSACTION_FLAGS);
                 if (!runtime.flushPlotChunks(child.id())) throw new IllegalStateException("Fragment save failed");
             }
@@ -147,18 +157,19 @@ public final class SubLevelFractures {
             runtime.isolateRestoration(id);
             for (var child : groups(record).keySet()) runtime.isolateRestoration(child);
             recover(runtime);
-            return pending(runtime.host(), id) || runtime.get(id).isEmpty();
+            return pending(host, id) || runtime.get(id).isEmpty();
         }
     }
 
     /** Startup reconciliation runs before any player can observe a second content owner. */
     public static void recover(SubLevelRuntime runtime) {
-        var journal = journal(runtime.host().getServer());
-        var observed = observation(runtime.host().getServer());
+        var host = runtime.host();
+        var journal = journal(host.getServer());
+        var observed = observation(host.getServer());
         var snapshot = observed.snapshot();
         if (observed.uncertain()) return;
         for (var record : snapshot.records()) {
-            if (!record.hostDimension().equals(runtime.host().dimension().identifier())) continue;
+            if (!record.hostDimension().equals(host.dimension().identifier())) continue;
             try {
                 if (!BACKEND.equals(record.backend())) throw new IllegalStateException("Unexpected fracture journal backend");
                 if (record.stage() == StructureTransactionJournal.Stage.PUBLISHED) {
@@ -207,15 +218,16 @@ public final class SubLevelFractures {
         var parentId = new SubLevelId(record.targetStructure());
         var parent = runtime.get(parentId).orElse(null);
         var parentRef = reference(runtime, parentId);
+        var host = runtime.host();
         if (parent != null) {
             runtime.isolateRestoration(parentId);
-            if (!LiveStructureProvenance.healthy(runtime.host().getServer())) throw new IllegalStateException("Fragment provenance ledger unavailable");
-            var expectedPositions = new java.util.HashSet<>(cells(record).stream().map(StructureTransactionJournal.Cell::position).toList());
+            if (!LiveStructureProvenance.healthy(host.getServer())) throw new IllegalStateException("Fragment provenance ledger unavailable");
+            var expectedPositions = new HashSet<>(cells(record).stream().map(StructureTransactionJournal.Cell::position).toList());
             if (PlotView.capture(runtime.storage(), parent.plot(), parent.localBounds()).cells().stream()
                     .anyMatch(cell -> !expectedPositions.contains(cell.position()))) throw new IllegalStateException("Unexpected source cells");
-            boolean marked = LiveStructureProvenance.metadata(runtime.host().getServer(), parentRef).isPresent();
+            boolean marked = LiveStructureProvenance.metadata(host.getServer(), parentRef).isPresent();
             for (var child : groups(record).keySet()) if (marked && !LiveStructureProvenance.commitFragment(
-                    runtime.host().getServer(), reference(runtime, child), parentRef, runtime.host().getGameTime())) {
+                    host.getServer(), reference(runtime, child), parentRef, host.getGameTime())) {
                 throw new IllegalStateException("Fragment provenance unavailable");
             }
             for (var cell : cells(record)) {
@@ -238,17 +250,17 @@ public final class SubLevelFractures {
             var childCenter = child.pose().localToWorldPoint(vector(motion.localCenterOfMass()));
             var velocity = linear.add(angular.cross(childCenter.subtract(center)));
             if (!runtime.universe().setVelocity(childId, physics(velocity), physics(angular))) throw new IllegalStateException("Fragment velocity rejected");
-            org.academy.internal.common.structure.upgrade.damage.LiveStructureDamage.fragmentCreated(
-                    runtime.host(), parentRef, reference(runtime, childId));
+            LiveStructureDamage.fragmentCreated(
+                    host, parentRef, reference(runtime, childId));
         }
         var mounts = new LinkedHashMap<BlockPos, StructureRef>();
         for (var group : groups(record).entrySet()) {
-            var child = LiveStructureProvenance.liveReference(runtime.host().getServer(), reference(runtime, group.getKey())).orElseThrow();
+            var child = LiveStructureProvenance.liveReference(host.getServer(), reference(runtime, group.getKey())).orElseThrow();
             for (var cell : group.getValue()) mounts.put(cell.position(), child);
         }
         var sourceBounds = new AABB(getVector(metadata, "sourceMin"), getVector(metadata, "sourceMax"));
-        for (var nozzle : runtime.host().getEntitiesOfClass(
-                org.academy.internal.common.world.entity.skill.HighSpeedJetNozzle.class, sourceBounds.inflate(2))) {
+        for (var nozzle : host.getEntitiesOfClass(
+                HighSpeedJetNozzle.class, sourceBounds.inflate(2))) {
             var mount = nozzle.structureMount().orElse(null);
             if (mount == null || !mount.reference().id().equals(parentRef.id())
                     || !mount.reference().backend().equals(parentRef.backend()) || !mount.reference().dimension().equals(parentRef.dimension())) continue;
@@ -285,7 +297,7 @@ public final class SubLevelFractures {
 
     /** One opaque payload preserves the capture journal's independent 256-cell admission limit. */
     static List<StructureTransactionJournal.Cell> envelope(List<StructureTransactionJournal.Cell> cells) {
-        var palette = new net.minecraft.nbt.ListTag();
+        var palette = new ListTag();
         var known = new LinkedHashMap<CompoundTag, Integer>();
         int[] x = new int[cells.size()], y = new int[cells.size()], z = new int[cells.size()], indices = new int[cells.size()];
         for (int i = 0; i < cells.size(); i++) {
@@ -296,8 +308,8 @@ public final class SubLevelFractures {
             x[i] = cell.position().getX(); y[i] = cell.position().getY(); z[i] = cell.position().getZ(); indices[i] = index;
         }
         var payload = new CompoundTag(); payload.putInt("format", 2); payload.put("palette", palette);
-        payload.put("x", new net.minecraft.nbt.IntArrayTag(x)); payload.put("y", new net.minecraft.nbt.IntArrayTag(y));
-        payload.put("z", new net.minecraft.nbt.IntArrayTag(z)); payload.put("indices", new net.minecraft.nbt.IntArrayTag(indices));
+        payload.put("x", new IntArrayTag(x)); payload.put("y", new IntArrayTag(y));
+        payload.put("z", new IntArrayTag(z)); payload.put("indices", new IntArrayTag(indices));
         return List.of(new StructureTransactionJournal.Cell(BlockPos.ZERO, payload));
     }
 
@@ -310,7 +322,7 @@ public final class SubLevelFractures {
         var images = payload.getList("images").orElseThrow();
         if (images.isEmpty() || images.size() > SubLevelConnectedComponents.MAX_CELLS) throw new IllegalStateException("Invalid fracture image count");
         var result = new ArrayList<StructureTransactionJournal.Cell>(images.size());
-        var positions = new java.util.HashSet<BlockPos>();
+        var positions = new HashSet<BlockPos>();
         for (var image : images) {
             if (!(image instanceof CompoundTag tag)) throw new IllegalStateException("Invalid fracture image");
             var position = new BlockPos(tag.getInt("cellX").orElseThrow(), tag.getInt("cellY").orElseThrow(), tag.getInt("cellZ").orElseThrow());
@@ -321,17 +333,17 @@ public final class SubLevelFractures {
     }
 
     private static List<StructureTransactionJournal.Cell> paletteCells(CompoundTag payload) {
-        if (!(payload.get("x") instanceof net.minecraft.nbt.IntArrayTag xs)
-                || !(payload.get("y") instanceof net.minecraft.nbt.IntArrayTag ys)
-                || !(payload.get("z") instanceof net.minecraft.nbt.IntArrayTag zs)
-                || !(payload.get("indices") instanceof net.minecraft.nbt.IntArrayTag ids)) throw new IllegalStateException("Missing fracture coordinates");
+        if (!(payload.get("x") instanceof IntArrayTag xs)
+                || !(payload.get("y") instanceof IntArrayTag ys)
+                || !(payload.get("z") instanceof IntArrayTag zs)
+                || !(payload.get("indices") instanceof IntArrayTag ids)) throw new IllegalStateException("Missing fracture coordinates");
         var x = xs.getAsIntArray(); var y = ys.getAsIntArray(); var z = zs.getAsIntArray(); var indices = ids.getAsIntArray();
         if (x.length < 1 || x.length > SubLevelConnectedComponents.MAX_CELLS || x.length != y.length
                 || x.length != z.length || x.length != indices.length) throw new IllegalStateException("Invalid fracture coordinate count");
         var palette = payload.getList("palette").orElseThrow();
         if (palette.isEmpty() || palette.size() > x.length) throw new IllegalStateException("Invalid fracture palette");
         var result = new ArrayList<StructureTransactionJournal.Cell>(x.length);
-        var positions = new java.util.HashSet<BlockPos>();
+        var positions = new HashSet<BlockPos>();
         for (int i = 0; i < x.length; i++) {
             int index = indices[i];
             if (index < 0 || index >= palette.size() || !(palette.get(index) instanceof CompoundTag tag)) throw new IllegalStateException("Invalid fracture palette entry");
@@ -375,13 +387,13 @@ public final class SubLevelFractures {
         var cached = OBSERVATIONS.get(server);
         if (cached == null || tick < cached.tick() || tick - cached.tick() >= 20) {
             var snapshot = journal(server).readSnapshot();
-            var pending = new LinkedHashMap<Identifier, java.util.Set<SubLevelId>>();
+            var pending = new LinkedHashMap<Identifier, Set<SubLevelId>>();
             boolean uncertain = !snapshot.readable() || !snapshot.corruptFiles().isEmpty();
             try {
                 for (var record : snapshot.records()) {
                     if (!BACKEND.equals(record.backend())) { uncertain = true; continue; }
                     if (record.stage() == StructureTransactionJournal.Stage.PUBLISHED) continue;
-                    var ids = pending.computeIfAbsent(record.hostDimension(), ignored -> new java.util.HashSet<>());
+                    var ids = pending.computeIfAbsent(record.hostDimension(), ignored -> new HashSet<>());
                     ids.add(new SubLevelId(record.targetStructure()));
                     ids.addAll(groups(record).keySet());
                 }

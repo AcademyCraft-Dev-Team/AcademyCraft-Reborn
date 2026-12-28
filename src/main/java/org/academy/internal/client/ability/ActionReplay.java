@@ -35,7 +35,7 @@ public final class ActionReplay {
     public static void begin(Minecraft mc) {
         armed = false;
         try {
-            if (mc.player == null || !ControlSovereignty.actionReplay(mc.player) || !allowed(mc)) {
+            if (mc.player == null || !ControlSovereignty.actionReplay(mc.player) || blocked(mc)) {
                 held = false;
                 return;
             }
@@ -54,14 +54,14 @@ public final class ActionReplay {
         }
     }
 
-    private static boolean allowed(Minecraft mc) {
-        return mc.player != null && mc.level != null && mc.gameMode != null && mc.gui.screen() == null
-                && mc.gui.overlay() == null && !TerminalHud.Companion.isActive()
-                && mc.isWindowActive() && mc.mouseHandler.isMouseGrabbed()
-                && !mc.isPaused() && !mc.player.isHandsBusy() && !mc.player.isSpectator()
-                && !TemporalClientRuntime.worldInputFrozen(mc) && !MentalIntrusionClientState.blocksWorldInteraction()
-                && !PlayerControlClientState.blocksWorldInteraction(true)
-                && !NativeStructureMiningClient.isActive() && !SubLevelClientInteraction.isMining();
+    private static boolean blocked(Minecraft mc) {
+        return mc.player == null || mc.level == null || mc.gameMode == null || mc.gui.screen() != null
+                || mc.gui.overlay() != null || TerminalHud.Companion.isActive()
+                || !mc.isWindowActive() || !mc.mouseHandler.isMouseGrabbed()
+                || mc.isPaused() || mc.player.isHandsBusy() || mc.player.isSpectator()
+                || TemporalClientRuntime.worldInputFrozen(mc) || MentalIntrusionClientState.blocksWorldInteraction()
+                || PlayerControlClientState.blocksWorldInteraction(true)
+                || NativeStructureMiningClient.isActive() || SubLevelClientInteraction.isMining();
     }
 
     public static void markAttack() { if (armed) attacked = true; }
@@ -75,7 +75,7 @@ public final class ActionReplay {
         if (!armed) return;
         armed = false;
         try {
-            if (!allowed(mc)) return;
+            if (blocked(mc)) return;
             var player = mc.player;
             var hit = mc.hitResult;
             if (hit == null || player == null || player.isUsingItem() || using) return;

@@ -13,6 +13,8 @@ import org.academy.internal.common.sublevel.SubLevelEnhancementBootstrap;
 import org.academy.internal.common.sublevel.SubLevelStructureRefs;
 import org.academy.mixin.common.MixinServerPlayerGameModeNativeStructureAccess;
 
+import java.util.UUID;
+
 /** Shared final admission for candidate polling and the actual restore transaction. */
 public final class StructureRestorationActivity {
     private StructureRestorationActivity() {}
@@ -30,7 +32,7 @@ public final class StructureRestorationActivity {
     }
 
     /** Motion sampling must not build full collision geometry for every sleeping candidate. */
-    public static boolean controlBusy(ServerLevel host, StructureRef reference, java.util.UUID runtimeId) {
+    public static boolean controlBusy(ServerLevel host, StructureRef reference, UUID runtimeId) {
         if (StructureCaptureCoordinator.isPending(host.getServer(), reference)
                 || StructureDirectControl.occupied(reference, runtimeId)
                 || LiveStructureExtraction.controls(host, reference)

@@ -9,6 +9,7 @@ import com.mojang.serialization.codecs.RecordCodecBuilder;
 import io.netty.channel.embedded.EmbeddedChannel;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.gametest.framework.GameTestInstance;
@@ -22,7 +23,9 @@ import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.network.CommonListenerCookie;
 import net.minecraft.util.Mth;
+import net.minecraft.util.datafix.DataFixers;
 import net.minecraft.world.Container;
+import net.minecraft.world.SimpleContainer;
 import net.minecraft.world.entity.*;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.ai.memory.MemoryModuleType;
@@ -32,12 +35,18 @@ import net.minecraft.world.entity.player.Input;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.CropBlock;
 import net.minecraft.world.level.block.Rotation;
+import net.minecraft.world.level.storage.LevelResource;
+import net.minecraft.world.level.storage.SavedDataStorage;
+import net.minecraft.world.level.storage.ServerLevelData;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.RegisterGameTestsEvent;
+import net.neoforged.neoforge.network.registration.NetworkRegistry;
 import net.neoforged.neoforge.registries.RegisterEvent;
 import org.academy.AcademyCraft;
 import org.academy.api.common.entitycontrol.*;
@@ -50,7 +59,11 @@ import org.academy.internal.common.ability.mentalout.control.MentalPerceptionRun
 import org.academy.internal.common.ability.mentalout.control.WorkOrderData;
 import org.academy.internal.common.ability.mentalout.targeting.MentaloutTargeting;
 
+import java.io.IOException;
+import java.nio.file.Files;
 import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Objects;
@@ -143,13 +156,13 @@ public final class MentaloutGameTests {
         ));
     }
 
-    private static ControlHandle freeze(ServerPlayer controller, LivingEntity subject, long duration) {
+    private static ControlHandle freeze(ServerPlayer controller, LivingEntity subject) {
         return MentalControlApi.apply(new ControlRequest(
                 controller,
                 subject,
                 SOURCE,
                 100,
-                subject.level().getGameTime() + duration,
+                subject.level().getGameTime() + 8L,
                 List.of(new ControlDirective.FreezeAi())
         ));
     }
@@ -184,15 +197,14 @@ public final class MentaloutGameTests {
     private static ControlHandle impressionGuardTarget(
             ServerPlayer controller,
             LivingEntity subject,
-            LivingEntity target,
-            long duration
+            LivingEntity target
     ) {
         return MentalControlApi.apply(new ControlRequest(
                 controller,
                 subject,
                 IMPRESSION_GUARD_SOURCE,
                 Integer.MIN_VALUE,
-                subject.level().getGameTime() + duration,
+                subject.level().getGameTime() + 40L,
                 List.of(new ControlDirective.ForceTarget(target.getUUID()))
         ));
     }
@@ -221,7 +233,7 @@ public final class MentaloutGameTests {
         new EmbeddedChannel(connection);
         if (Boolean.getBoolean("academy.acrMentaloutTests")) {
             // Mod login hooks send real payloads; the synthetic player must negotiate those channels.
-            net.neoforged.neoforge.network.registration.NetworkRegistry.configureMockConnection(connection);
+            NetworkRegistry.configureMockConnection(connection);
         }
         helper.getLevel().getServer().getPlayerList().placeNewPlayer(connection, player, cookie);
         player.connection.markClientLoaded();
@@ -247,10 +259,10 @@ public final class MentaloutGameTests {
         }
     }
 
-    private static Mob spawnAcrMob(GameTestHelper helper, String id, int x, int y, int z) {
-        var type = net.minecraft.core.registries.BuiltInRegistries.ENTITY_TYPE.getOptional(Identifier.parse(id))
+    private static Mob spawnAcrMob(GameTestHelper helper, String id, int x) {
+        var type = BuiltInRegistries.ENTITY_TYPE.getOptional(Identifier.parse(id))
                 .orElseThrow(() -> new IllegalStateException("Installed ACR entity is not registered: " + id));
-        var entity = helper.spawn(type, x, y, z);
+        var entity = helper.spawn(type, x, 2, 1);
         if (!(entity instanceof Mob mob)) throw new IllegalStateException("Not a Mob: " + id);
         mob.setPersistenceRequired();
         helper.assertFalse(mob.isNoAi(), id + " spawned without autonomous AI");
@@ -260,7 +272,7 @@ public final class MentaloutGameTests {
     private static void acrMove(GameTestHelper helper, String id, boolean flying) {
         prepareArena(helper);
         var controller = createController(helper);
-        var subject = spawnAcrMob(helper, id, 2, 2, 1);
+        var subject = spawnAcrMob(helper, id, 2);
         var destination = helper.absoluteVec(Vec3.atBottomCenterOf(new BlockPos(9, flying ? 5 : 2, 1)));
         var handle = MentalControlApi.apply(ControlRequest.permanent(controller, subject, SOURCE, 100,
                 new ControlDirective.MoveTo(new ControlDestination.Position(
@@ -278,7 +290,7 @@ public final class MentaloutGameTests {
     private static void acrCombat(GameTestHelper helper, String id) {
         prepareArena(helper);
         var controller = createController(helper);
-        var subject = spawnAcrMob(helper, id, 3, 2, 1);
+        var subject = spawnAcrMob(helper, id, 3);
         var target = helper.spawn(EntityTypes.COW, 5, 2, 1);
         target.setNoAi(true); // Stationary dummy only; the controlled mod entity keeps its own AI enabled.
         var initialHealth = target.getHealth();
@@ -295,7 +307,7 @@ public final class MentaloutGameTests {
     private static void acrWork(GameTestHelper helper, String id, boolean farm) {
         prepareArena(helper);
         var controller = createController(helper);
-        var worker = spawnAcrMob(helper, id, 2, 2, 1);
+        var worker = spawnAcrMob(helper, id, 2);
         var target = helper.absolutePos(new BlockPos(5, 2, 1));
         var supply = helper.absolutePos(new BlockPos(1, 2, 3));
         if (farm) {
@@ -331,10 +343,11 @@ public final class MentaloutGameTests {
         });
     }
 
-    private static void acrRidingInput(GameTestHelper helper, String id) {
+    private static void deerRidingInput(GameTestHelper helper) {
         prepareArena(helper);
         var controller = createController(helper);
-        var subject = spawnAcrMob(helper, id, 3, 2, 1);
+        var id = "twilightforest:deer";
+        var subject = spawnAcrMob(helper, id, 3);
         var relation = impression(controller, subject);
         helper.assertValueEqual(ImpressionRidingManager.requestMount(controller, subject),
                 ImpressionRidingManager.MountResult.PENDING, "Direct ride input request was refused");
@@ -387,7 +400,7 @@ public final class MentaloutGameTests {
             @Override void run(GameTestHelper helper) { acrWork(helper, "touhou_little_maid:maid", true); }
         },
         ACR_DIRECT_TWILIGHT("acr_direct_twilight", 60) {
-            @Override void run(GameTestHelper helper) { acrRidingInput(helper, "twilightforest:deer"); }
+            @Override void run(GameTestHelper helper) { deerRidingInput(helper); }
         },
         DIRECT_IDLE_VIEW("direct_idle_view", 20) {
             @Override void run(GameTestHelper helper) {
@@ -411,13 +424,13 @@ public final class MentaloutGameTests {
                 var budget = WorkScheduling.budget(level);
                 var before = budget.metrics();
                 long gameTime = level.getGameTime();
-                var levelData = (net.minecraft.world.level.storage.ServerLevelData) level.getLevelData();
+                var levelData = (ServerLevelData) level.getLevelData();
                 try {
                     levelData.setGameTime(gameTime + 1);
                     var after = WorkScheduling.budget(level).metrics();
-                    helper.assertTrue(before.tick() == after.tick() && java.util.Arrays.equals(before.used(), after.used()),
+                    helper.assertTrue(before.tick() == after.tick() && Arrays.equals(before.used(), after.used()),
                             "Advancing world time inside a server tick reset the shared budget");
-                    var nether = level.getServer().getLevel(net.minecraft.world.level.Level.NETHER);
+                    var nether = level.getServer().getLevel(Level.NETHER);
                     helper.assertTrue(nether != null && WorkScheduling.budget(nether) == budget,
                             "Different dimensions obtained independent server budgets");
                 } finally { levelData.setGameTime(gameTime); }
@@ -483,7 +496,7 @@ public final class MentaloutGameTests {
                 var second = helper.spawn(EntityTypes.VILLAGER, 2, 2, 1);
                 var pos = helper.absolutePos(new BlockPos(10, 2, 1));
                 helper.getLevel().setBlock(pos.below(), Blocks.FARMLAND.defaultBlockState(), 3);
-                helper.getLevel().setBlock(pos, ((net.minecraft.world.level.block.CropBlock) Blocks.WHEAT).getStateForAge(7), 3);
+                helper.getLevel().setBlock(pos, ((CropBlock) Blocks.WHEAT).getStateForAge(7), 3);
                 var settings = new WorkSettings(WorkSettings.Mode.FARMING, true, true, false, false, List.of(), Optional.empty(), Optional.empty());
                 var region = new BlockWorkRegion(helper.getLevel().dimension().identifier(), pos, pos);
                 GroupControlApi.dispatch(new GroupControlRequest(controller, SOURCE, List.of(first, second),
@@ -506,22 +519,22 @@ public final class MentaloutGameTests {
         WORK_DISK_SAVE("work_disk_save", 100) {
             @Override void run(GameTestHelper helper) {
                 try {
-                    var folder = helper.getLevel().getServer().getWorldPath(net.minecraft.world.level.storage.LevelResource.ROOT)
+                    var folder = helper.getLevel().getServer().getWorldPath(LevelResource.ROOT)
                             .resolve("mental-work-storage-test");
-                    java.nio.file.Files.createDirectories(folder);
+                    Files.createDirectories(folder);
                     var owner = UUID.randomUUID(); var worker = UUID.randomUUID();
                     var data = new WorkOrderData();
                     var entry = new WorkOrderData.Entry(owner.toString(), worker.toString(), SOURCE,
                             helper.getLevel().dimension().identifier(), BlockPos.ZERO, BlockPos.ZERO,
                             WorkSettings.defaults(), 100, true, List.of(new ItemStack(Items.DIAMOND, 9))).asReturning();
                     data.put(entry);
-                    try (var storage = new net.minecraft.world.level.storage.SavedDataStorage(folder,
-                            net.minecraft.util.datafix.DataFixers.getDataFixer(), helper.getLevel().registryAccess())) {
+                    try (var storage = new SavedDataStorage(folder,
+                            DataFixers.getDataFixer(), helper.getLevel().registryAccess())) {
                         storage.set(WorkOrderData.TYPE, data);
                         storage.saveAndJoin();
                     }
-                    try (var storage = new net.minecraft.world.level.storage.SavedDataStorage(folder,
-                            net.minecraft.util.datafix.DataFixers.getDataFixer(), helper.getLevel().registryAccess())) {
+                    try (var storage = new SavedDataStorage(folder,
+                            DataFixers.getDataFixer(), helper.getLevel().registryAccess())) {
                         var restored = storage.computeIfAbsent(WorkOrderData.TYPE).selected(owner, List.of(worker));
                         helper.assertValueEqual(restored.size(), 1, "Disk reload lost the pending return");
                         helper.assertValueEqual(restored.getFirst().cargo().getFirst().getCount(), 9, "Disk reload changed cargo");
@@ -529,7 +542,7 @@ public final class MentaloutGameTests {
                         helper.assertTrue(restored.getFirst().orderId().equals(entry.orderId()), "Order identity changed across disk reload");
                     }
                     helper.succeed();
-                } catch (java.io.IOException failure) { throw new IllegalStateException(failure); }
+                } catch (IOException failure) { throw new IllegalStateException(failure); }
             }
         },
         WORK_NAVIGATION_BUDGET("work_navigation_budget", 400) {
@@ -548,7 +561,7 @@ public final class MentaloutGameTests {
                     workers.add(worker);
                     searches.add(GroupControlNavigation.workSearch(worker, helper.absolutePos(new BlockPos(16, 1, 2 + i))));
                 }
-                var completed = new java.util.HashSet<Integer>();
+                var completed = new HashSet<Integer>();
                 var deferred = new AtomicInteger();
                 var warmup = new AtomicInteger();
                 helper.onEachTick(() -> {
@@ -607,7 +620,7 @@ public final class MentaloutGameTests {
         },
         WORK_LOGISTICS_BUDGET("work_logistics_budget", 100) {
             @Override void run(GameTestHelper helper) {
-                var container = new net.minecraft.world.SimpleContainer(100);
+                var container = new SimpleContainer(100);
                 for (int i = 0; i < 99; i++) container.setItem(i, new ItemStack(Items.STONE, 64));
                 var cargo = new ItemStack(Items.DIAMOND, 31);
                 var budget = new WorkBudget(() -> 0, 100);
@@ -729,8 +742,9 @@ public final class MentaloutGameTests {
                 for (int x = 0; x <= 28; x++) for (int z = 0; z <= 18; z++) helper.setBlock(x, 1, z, Blocks.STONE);
                 var workers = new ArrayList<LivingEntity>();
                 for (int i = 0; i < 64; i++) {
-                    LivingEntity worker = i < 4 ? helper.spawn(EntityTypes.RAVAGER, i % 8 + 1, 2, i / 8 + 1)
-                            : helper.spawn(EntityTypes.CREEPER, i % 8 + 1, 2, i / 8 + 1);
+                    int row = i / 8 + 1;
+                    LivingEntity worker = i < 4 ? helper.spawn(EntityTypes.RAVAGER, i % 8 + 1, 2, row)
+                            : helper.spawn(EntityTypes.CREEPER, i % 8 + 1, 2, row);
                     workers.add(worker);
                 }
                 var min = helper.absolutePos(new BlockPos(11, 2, 1));
@@ -956,7 +970,7 @@ public final class MentaloutGameTests {
                         new BlockPos(4, 2, 1)
                 ));
                 subject.snapTo(subjectPosition.x, subjectPosition.y, subjectPosition.z, 0.0f, 0.0f);
-                var freeze = freeze(controller, subject, 8L);
+                var freeze = freeze(controller, subject);
                 var relation = impression(controller, subject);
 
                 helper.runAtTickTime(3L, () -> {
@@ -995,10 +1009,9 @@ public final class MentaloutGameTests {
                         "Impression riding request"
                 );
 
-                helper.runAtTickTime(3L, () -> {
-                    helper.assertTrue(controller.getVehicle() == allay,
-                            "Controller did not mount the impression target after releasing Shift");
-                });
+                helper.runAtTickTime(3L, () ->
+                        helper.assertTrue(controller.getVehicle() == allay,
+                                "Controller did not mount the impression target after releasing Shift"));
                 for (long tick = 4; tick < 25; tick++) {
                     helper.runAtTickTime(tick, () -> {
                         controller.setYRot(0.0f);
@@ -1469,7 +1482,7 @@ public final class MentaloutGameTests {
                 var villager = helper.spawn(EntityTypes.VILLAGER, 8, 2, 1);
                 zombie.setPersistenceRequired();
                 villager.setPersistenceRequired();
-                var handle = freeze(controller, zombie, 8L);
+                var handle = freeze(controller, zombie);
                 var recoveryStart = new double[2];
 
                 helper.runAtTickTime(3L, () -> {
@@ -1711,12 +1724,12 @@ public final class MentaloutGameTests {
                             controller.getHealth() < previousHealth,
                             "Controller damage event did not inflict health damage"
                     );
-                }).thenWaitUntil(() -> {
-                    helper.assertTrue(
-                            MentalControlRuntime.getForcedTarget(guardian) == controllerAggressor,
-                            "Controller damage did not trigger guardian hostility"
-                    );
-                }).thenExecute(() -> {
+                }).thenWaitUntil(() ->
+                        helper.assertTrue(
+                                MentalControlRuntime.getForcedTarget(guardian) == controllerAggressor,
+                                "Controller damage did not trigger guardian hostility"
+                        ))
+                .thenExecute(() -> {
                     controllerTarget[0] = forceTarget(
                             controller,
                             targetingAggressor,
@@ -1727,20 +1740,15 @@ public final class MentaloutGameTests {
                             targetingAggressor.getTarget() == controller,
                             "Aggressor could not establish the controller as its final target"
                     );
-                }).thenWaitUntil(() -> {
-                    helper.assertTrue(
-                            MentalControlRuntime.getForcedTarget(guardian) == targetingAggressor,
-                            "Controller target event did not replace the guardian target"
-                    );
-                }).thenExecute(() -> {
+                }).thenWaitUntil(() ->
+                        helper.assertTrue(
+                                MentalControlRuntime.getForcedTarget(guardian) == targetingAggressor,
+                                "Controller target event did not replace the guardian target"
+                        ))
+                .thenExecute(() -> {
                     controllerTarget[0].close();
                     explicitTarget[0] = forceTarget(controller, guardian, villager, 40L);
-                    newerGuardTarget[0] = impressionGuardTarget(
-                            controller,
-                            guardian,
-                            controllerAggressor,
-                            40L
-                    );
+                    newerGuardTarget[0] = impressionGuardTarget(controller, guardian, controllerAggressor);
                 }).thenWaitUntil(() -> {
                     helper.assertTrue(
                             MentalControlRuntime.getForcedTarget(guardian) == villager,
@@ -1755,9 +1763,8 @@ public final class MentaloutGameTests {
                             guardian.getTarget() == villager,
                             "Guardian did not adopt the explicit ForceTarget"
                     );
-                }).thenExecute(() -> {
-                    explicitTarget[0].close();
-                }).thenWaitUntil(() -> {
+                }).thenExecute(() -> explicitTarget[0].close())
+                .thenWaitUntil(() -> {
                     helper.assertTrue(
                             MentalControlRuntime.getForcedTarget(guardian) == controllerAggressor,
                             "Newer low-priority impression guard did not resume after explicit target release"
@@ -1784,12 +1791,12 @@ public final class MentaloutGameTests {
                             AttackDecision.PASS,
                             "Released impression retained a hostility restriction"
                     );
-                }).thenWaitUntil(() -> {
-                    helper.assertTrue(
-                            guardian.getTarget() == villager,
-                            "Zombie target selector did not autonomously recover after impression release"
-                    );
-                }).thenExecute(() -> {
+                }).thenWaitUntil(() ->
+                        helper.assertTrue(
+                                guardian.getTarget() == villager,
+                                "Zombie target selector did not autonomously recover after impression release"
+                        ))
+                .thenExecute(() -> {
                     villager.setInvulnerable(true);
                     newerGuardTarget[0].close();
                     helper.getLevel().getServer().getPlayerList().remove(controller);

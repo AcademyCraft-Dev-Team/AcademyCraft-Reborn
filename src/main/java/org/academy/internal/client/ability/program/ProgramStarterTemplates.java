@@ -9,6 +9,7 @@ import org.academy.internal.common.ability.program.registry.AbilityProgramDefini
 import org.academy.internal.common.ability.program.registry.CommonProgramNodeIds;
 
 import java.util.Set;
+import java.util.stream.Collectors;
 
 /** Small editable examples for a player's empty program slot. */
 public final class ProgramStarterTemplates {
@@ -71,7 +72,7 @@ public final class ProgramStarterTemplates {
             JsonObject configuration
     ) {
         var before = document.program().graph().nodes().stream()
-                .map(ProgramGraph.Node::id).collect(java.util.stream.Collectors.toSet());
+                .map(ProgramGraph.Node::id).collect(Collectors.toSet());
         var updated = document.addNode(type, x, y, configuration).document();
         if (updated == null) throw new IllegalStateException("Starter template node is unavailable");
         var id = updated.program().graph().nodes().stream()

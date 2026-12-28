@@ -1,5 +1,6 @@
 package org.academy.internal.common.ability.program.registry;
 
+import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import com.mojang.serialization.Codec;
@@ -20,9 +21,11 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.TreeSet;
 import java.util.UUID;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 
@@ -154,7 +157,7 @@ class ProgramCompilationCacheTest {
         var type = new MutableType();
         var configuration = new JsonObject(); configuration.addProperty("value", "original");
         var graph = graph(CUSTOM, configuration);
-        var types = Map.<Identifier, ProgramNodeType<?>>of(
+        Map<Identifier, ProgramNodeType<?>> types = Map.of(
                 BaseAbilityProgramDefinition.entryId(CATEGORY), DEFINITION.categoryNodeTypes().get(BaseAbilityProgramDefinition.entryId(CATEGORY)),
                 CUSTOM, type);
         var context = new ProgramCompileContext(CATEGORY, Set.of(), ProgramLimits.DEFAULT);
@@ -172,7 +175,7 @@ class ProgramCompilationCacheTest {
         assertEquals(0, cache.stats().entries());
 
         var extension = new ExtensionType();
-        var extensionTypes = Map.<Identifier, ProgramNodeType<?>>of(
+        Map<Identifier, ProgramNodeType<?>> extensionTypes = Map.of(
                 BaseAbilityProgramDefinition.entryId(CATEGORY), types.get(BaseAbilityProgramDefinition.entryId(CATEGORY)), CUSTOM, extension);
         var extensionLookup = ProgramNodeLookup.firstOf(extensionTypes::get, CommonProgramNodeCatalog.INSTANCE);
         var extensionConfiguration = new JsonObject(); extensionConfiguration.addProperty("value", 1);
@@ -192,7 +195,7 @@ class ProgramCompilationCacheTest {
     @Test
     void everyCurrentNativeDefaultHasAnExplicitlyAuditedConfigurationShape() {
         int checked = 0;
-        var unsupported = new java.util.TreeSet<String>();
+        var unsupported = new TreeSet<String>();
         for (var definition : AbilityProgramDefinitions.all()) {
             for (var entry : definition.editorCatalog().entries()) {
                 if (entry.type() instanceof ProgramNodeExtension<?>) continue;
@@ -256,7 +259,7 @@ class ProgramCompilationCacheTest {
         var calls = new AtomicInteger();
         var start = new CountDownLatch(1);
         try (var executor = Executors.newFixedThreadPool(8)) {
-            var futures = new ArrayList<java.util.concurrent.Future<ProgramCompileResult>>();
+            var futures = new ArrayList<Future<ProgramCompileResult>>();
             for (int i = 0; i < 32; i++) futures.add(executor.submit(() -> {
                 assertTrue(start.await(5, TimeUnit.SECONDS));
                 return compile(cache, graph, Set.of(), calls);
@@ -332,7 +335,7 @@ class ProgramCompilationCacheTest {
                 new ProgramGraph.Endpoint(0, "flow"), new ProgramGraph.Endpoint(1, "flow"))) : List.of());
     }
 
-    private static <C> C decodedDefault(ProgramNodeType<C> type, com.google.gson.JsonElement encoded) {
+    private static <C> C decodedDefault(ProgramNodeType<C> type, JsonElement encoded) {
         return type.configurationCodec().parse(JsonOps.INSTANCE, encoded).getOrThrow();
     }
 

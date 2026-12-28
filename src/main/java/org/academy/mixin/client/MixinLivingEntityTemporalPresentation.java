@@ -11,6 +11,6 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 public abstract class MixinLivingEntityTemporalPresentation {
     @Inject(method = "handleEntityEvent", at = @At("HEAD"), cancellable = true)
     private void academy$finishDeathAnimation(byte event, CallbackInfo ci) {
-        if (event == 60 && TemporalEntityPresentation.deferDeathEffect((LivingEntity) (Object) this)) ci.cancel();
+        if (event == 60 && TemporalEntityPresentation.deferDeathEffect(LivingEntity.class.cast(this))) ci.cancel();
     }
 }

@@ -15,6 +15,7 @@ import org.academy.internal.client.structure.StructureMiningFeedback;
 import org.academy.internal.common.network.SubLevelInteractPacket;
 import org.academy.internal.common.network.SubLevelMiningPacket;
 import org.academy.internal.common.network.SubLevelMiningProgressPacket;
+import org.academy.internal.common.sublevel.SubLevelId;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -68,7 +69,7 @@ public final class SubLevelClientInteraction {
         lastInputTick = gameTime(minecraft);
         if (!feedback(minecraft, hit) || !input.current()) { abort(minecraft); return true; }
         if (session != null && session.matches(hit)) {
-            heartbeat(minecraft, hit, SubLevelMiningPacket.Action.CONTINUE);
+            heartbeat(minecraft, hit);
             return true;
         }
         abort(minecraft);
@@ -106,7 +107,7 @@ public final class SubLevelClientInteraction {
             if (!feedback(minecraft, hit) || !input.current()) { abort(minecraft); return true; }
         }
         if (gameTime(minecraft) - lastSentTick < HEARTBEAT_TICKS) return true;
-        heartbeat(minecraft, hit, SubLevelMiningPacket.Action.CONTINUE);
+        heartbeat(minecraft, hit);
         return true;
     }
 
@@ -152,8 +153,8 @@ public final class SubLevelClientInteraction {
         cooldownUntil = 0;
     }
 
-    private static void heartbeat(Minecraft minecraft, SubLevelClientState.Hit hit,
-                                  SubLevelMiningPacket.Action action) {
+    private static void heartbeat(Minecraft minecraft, SubLevelClientState.Hit hit) {
+        var action = SubLevelMiningPacket.Action.CONTINUE;
         if (session == null) return;
         session.face = hit.face();
         session.point = hit.worldPoint();
@@ -196,7 +197,7 @@ public final class SubLevelClientInteraction {
 
     private static final class Session {
         private final long requestId;
-        private final org.academy.internal.common.sublevel.SubLevelId id;
+        private final SubLevelId id;
         private BlockPos local;
         private Direction face;
         private Vec3 point;

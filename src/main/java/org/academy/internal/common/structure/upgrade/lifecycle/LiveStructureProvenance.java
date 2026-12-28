@@ -6,6 +6,7 @@ import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.server.ServerStoppedEvent;
 import org.academy.AcademyCraft;
+import org.academy.api.common.structure.StructureHandle;
 import org.academy.api.common.structure.StructureRef;
 import org.academy.api.common.structure.upgrade.StructureOperation;
 import org.academy.api.common.structure.upgrade.StructureProvenance;
@@ -13,11 +14,13 @@ import org.academy.internal.common.structure.StructureBackendRouter;
 import org.academy.internal.common.sublevel.SubLevelActivationRegistry;
 import org.academy.internal.common.sublevel.SubLevelId;
 import org.academy.internal.common.sublevel.SubLevelStructureRefs;
+import org.academy.internal.server.ability.MagneticStructureData;
 import org.jspecify.annotations.Nullable;
 
 import java.io.IOException;
 import java.util.Collection;
 import java.util.IdentityHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
@@ -35,7 +38,7 @@ public final class LiveStructureProvenance implements StructureProvenance {
     }
 
     public static Collection<StructureProvenanceLedger.Entry> entries(MinecraftServer server) {
-        return ledger(server).map(StructureProvenanceLedger::entries).orElseGet(java.util.List::of);
+        return ledger(server).map(StructureProvenanceLedger::entries).orElseGet(List::of);
     }
 
     /** Stable creation identity survives unload/reload; this lookup does not grant runtime authority. */
@@ -52,7 +55,7 @@ public final class LiveStructureProvenance implements StructureProvenance {
             if (activation == null) return Optional.empty();
             reference = new StructureRef(reference.id(), reference.dimension(), reference.backend(), activation.generation());
         }
-        return StructureBackendRouter.resolve(server, reference).map(value -> value.reference());
+        return StructureBackendRouter.resolve(server, reference).map(StructureHandle::reference);
     }
 
     /** Called after target save, before the capture journal may publish/recycle. Failure retains that journal. */
@@ -98,7 +101,7 @@ public final class LiveStructureProvenance implements StructureProvenance {
         if (ledger == null || !ledger.healthy()) return false;
         try {
             if (!ledger.remove(reference, creationOperationId)) return false;
-            org.academy.internal.server.ability.MagneticStructureData.get(server).remove(reference);
+            MagneticStructureData.get(server).remove(reference);
             return true;
         } catch (IOException | RuntimeException failure) {
             AcademyCraft.LOGGER.error("Structure creation metadata could not be retired: {}", reference, failure);
@@ -110,10 +113,11 @@ public final class LiveStructureProvenance implements StructureProvenance {
     public StructureOperation.Result<Metadata> query(StructureOperation.Context context) {
         var validity = validity(context);
         if (validity != null) return result(StructureOperation.Status.STALE, validity, Optional.empty());
-        if (!healthy(context.host().getServer())) {
+        var host = context.host();
+        if (!healthy(host.getServer())) {
             return result(StructureOperation.Status.BLOCKED, "provenance_ledger_unavailable", Optional.empty());
         }
-        var metadata = metadata(context.host().getServer(), context.reference());
+        var metadata = metadata(host.getServer(), context.reference());
         return result(StructureOperation.Status.READY, metadata.isPresent() ? "marked_creation" : "unmarked_creation", metadata);
     }
 
@@ -121,10 +125,11 @@ public final class LiveStructureProvenance implements StructureProvenance {
     public StructureOperation.Result<Preparation> prepare(StructureOperation.Context context, Metadata metadata) {
         var validity = validity(context);
         if (validity != null) return result(StructureOperation.Status.STALE, validity, Optional.empty());
-        if (!healthy(context.host().getServer())) {
+        var host = context.host();
+        if (!healthy(host.getServer())) {
             return result(StructureOperation.Status.BLOCKED, "provenance_ledger_unavailable", Optional.empty());
         }
-        var existing = metadata(context.host().getServer(), context.reference());
+        var existing = metadata(host.getServer(), context.reference());
         if (existing.isPresent() && !existing.get().equals(metadata)) {
             return result(StructureOperation.Status.CONFLICT, "creation_metadata_immutable", Optional.empty());
         }

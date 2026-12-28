@@ -38,30 +38,30 @@ final class VectorMotionRecording extends VectorTimeRuntime.Session implements V
         this.target = target;
         this.redirect = redirect;
         limit = redirect ? 40 : 60;
-        if (!admitted() || !canStart(target, 0)) throw new IllegalArgumentException("Target cannot be recorded");
+        if (disallowed() || !canStart(target, 0)) throw new IllegalArgumentException("Target cannot be recorded");
         frames.add(TemporalMotion.capture(target));
         expected = target.position();
         sampled = started;
         timeline = time.record(TemporalScope.entities(Set.of(target.getUUID())), limit);
     }
 
-    private boolean admitted() {
+    private boolean disallowed() {
         if (teleportAttempted || !eligible(target, true) || target.noPhysics
                 || (binding == null ? actor.distanceToSqr(target) > CONTROL_RANGE * CONTROL_RANGE
-                : !binding.valid())) return false;
-        if (actor == target) return !redirect;
+                : !binding.valid())) return true;
+        if (actor == target) return redirect;
         if (target instanceof Player || TeamRelations.areAllied(actor, target) || TeamRelations.areAllied(target, actor)
-                || actor instanceof Player player && FriendlyFireSetting.shouldPrevent(player, target)) return false;
-        return !redirect || hostile(target);
+                || actor instanceof Player player && FriendlyFireSetting.shouldPrevent(player, target)) return true;
+        return redirect && !hostile(target);
     }
 
-    private boolean recording() {
-        return current() && admitted() && timeline.mode() == TemporalTimeline.Mode.RECORDING
-                && now() - started < limit && canStart(target, 0);
+    private boolean cannotRecord() {
+        return !current() || disallowed() || timeline.mode() != TemporalTimeline.Mode.RECORDING
+                || now() - started >= limit || !canStart(target, 0);
     }
 
     private boolean sample() {
-        if (!recording() || expected.distanceToSqr(target.position()) > MAX_STEP * MAX_STEP) return false;
+        if (cannotRecord() || expected.distanceToSqr(target.position()) > MAX_STEP * MAX_STEP) return false;
         if (sampled != now()) {
             frames.add(TemporalMotion.capture(target));
             sampled = now();
@@ -72,7 +72,7 @@ final class VectorMotionRecording extends VectorTimeRuntime.Session implements V
 
     @Override public List<Vec3> preview(double yawDegrees) {
         checkThread();
-        if (!Double.isFinite(yawDegrees) || !recording()) return List.of();
+        if (!Double.isFinite(yawDegrees) || cannotRecord()) return List.of();
         var cursor = frames.getFirst().position();
         var projection = VectorMotionPath.of(cursor, redirect ? yawDegrees : 0);
         var points = new ArrayList<Vec3>(frames.size());
@@ -110,7 +110,7 @@ final class VectorMotionRecording extends VectorTimeRuntime.Session implements V
 
     @Override boolean advance() {
         if (control == null) return sample();
-        if (!admitted() || timeline.mode() != TemporalTimeline.Mode.PAUSED
+        if (disallowed() || timeline.mode() != TemporalTimeline.Mode.PAUSED
                 || target.position().distanceToSqr(expected) > 1.0e-8) return false;
         if (sampled == now()) return true;
         sampled = now();
@@ -124,7 +124,7 @@ final class VectorMotionRecording extends VectorTimeRuntime.Session implements V
     }
 
     private boolean move(TemporalMotion frame) {
-        if (!admitted()) return false;
+        if (disallowed()) return false;
         double fraction = travel(target.position(), frame.position());
         if (fraction <= 0) return false;
         var next = fraction == 1 ? frame : new TemporalMotion(frame.entityId(),

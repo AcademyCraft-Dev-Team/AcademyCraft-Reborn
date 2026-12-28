@@ -6,11 +6,9 @@ import org.academy.api.server.ability.AbilityCastPresentation;
 import org.academy.internal.common.ability.proficiency.ProficiencyPolicy;
 import org.academy.internal.common.ability.effect.TimedSkillEffectRuntime;
 
-import com.mojang.blaze3d.platform.InputConstants;
 import io.netty.buffer.ByteBuf;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.resources.Identifier;
-import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.network.ServerGamePacketListenerImpl;
 import net.minecraft.util.Mth;
@@ -23,12 +21,8 @@ import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.entity.living.LivingIncomingDamageEvent;
 import net.neoforged.neoforge.event.tick.PlayerTickEvent;
 import org.academy.AcademyCraft;
-import org.academy.AcademyCraftClient;
-import org.academy.AcademyCraftConfig;
 import org.academy.api.client.ability.AbilitySystemClient;
 import org.academy.api.client.config.KeyBindingConfig;
-import org.academy.api.client.hud.ability.ToggleStatusHud;
-import org.academy.api.client.input.InputSystem;
 import org.academy.api.client.resources.R;
 import org.academy.api.common.ability.AbilityLevel;
 import org.academy.api.common.ability.DevCondition;
@@ -40,14 +34,13 @@ import org.academy.api.server.ability.ElectromasterGraphEffects;
 import org.academy.api.server.team.TeamRelations;
 import org.academy.api.server.vanilla.MinecraftServerContext;
 import org.academy.internal.common.ability.*;
-import org.academy.internal.common.ability.electromaster.arc.ElectromasterArcEffects;
 import org.academy.internal.common.ability.electromaster.skills.lv3.MagnetManipulation;
 import org.academy.internal.common.attribute.PlayerAttributeRuntime;
 import org.academy.internal.common.network.PacketTypes;
 import org.academy.internal.common.skilldata.ElectromagneticShieldData;
+import org.academy.internal.common.sounds.SkillSounds;
 import org.academy.internal.common.world.damagesource.PvpSetting;
 import org.jspecify.annotations.Nullable;
-import org.misaka.MisakaNetworkClient;
 import org.misaka.MisakaNetworkServer;
 import org.misaka.api.common.network.ThreadType;
 import org.misaka.api.common.network.annotation.PacketTarget;
@@ -56,7 +49,6 @@ import org.misaka.api.common.network.packet.Packet;
 import org.misaka.api.common.network.packet.PacketType;
 
 import java.util.List;
-import java.util.Locale;
 
 public final class ElectromagneticShield extends Skill {
     static final float BASE_CAPACITY = 100.0f;
@@ -132,20 +124,6 @@ public final class ElectromagneticShield extends Skill {
         private Client() {
         }
 
-        private static void toggle() {
-            if (!AbilitySystemClient.beginToggleRequest(Skills.ELECTROMAGNETIC_SHIELD.get())) return;
-            MisakaNetworkClient.send(TogglePacket.INSTANCE);
-        }
-
-        private static String statusText() {
-            var data = AbilitySystemClient.getSkillData(
-                    Skills.ELECTROMAGNETIC_SHIELD.get(), ElectromagneticShieldData.class);
-            if (data.isEmpty()) return "0 / 0";
-            var shield = data.get();
-            var remaining = Math.max(0.0f, shield.getCapacity() - shield.getAbsorbedDamage());
-            return String.format(Locale.ROOT, "%.0f / %.0f", remaining, shield.getCapacity());
-        }
-
         public static final class Config extends KeyBindingConfig {
             public static final class Action implements TypeHandler<Config> {
                 public static final TypeHandler<Config> INSTANCE = new Action();
@@ -181,6 +159,7 @@ public final class ElectromagneticShield extends Skill {
             var wasEnabled = skill.isEnabled(player);
             skill.toggle(player);
             if (wasEnabled != skill.isEnabled(player)) {
+                (wasEnabled ? SkillSounds.ELECTROMAGNETIC_SHIELD_OFF : SkillSounds.ELECTROMAGNETIC_SHIELD_START).play(player);
                 setShieldState(player, 0, currentCapacity(player));
                 if (!wasEnabled) {
                     AbilityCastPresentation.triggerPose(player, SkillCastPoseId.ELECTRO_NOVA_BURST, 10);
@@ -244,6 +223,7 @@ public final class ElectromagneticShield extends Skill {
                 );
             }
 
+            if (result.remainingDamage() < event.getAmount()) SkillSounds.ELECTROMAGNETIC_SHIELD_ABSORB.pulse(player, player.position(), 3);
             event.setAmount(result.remainingDamage());
             if (result.remainingDamage() <= 0) {
                 event.setCanceled(true);
@@ -251,6 +231,7 @@ public final class ElectromagneticShield extends Skill {
             if (skill.hasProficiencyMilestone(player, 3)
                     && data.getAbsorbedDamage() < capacity && result.storedDamage() >= capacity) {
                 triggerOverloadPulse(player, event.getSource().getEntity());
+                SkillSounds.ELECTROMAGNETIC_SHIELD_BREAK.play(player);
             }
         }
 
@@ -268,7 +249,8 @@ public final class ElectromagneticShield extends Skill {
             );
             if (!active) return;
 
-            if (player.tickCount % 5 == 0 && player.level() instanceof ServerLevel level) {
+            if (player.tickCount % 5 == 0) {
+                var level = player.level();
                 ElectromasterGraphEffects.spawnShield(level, player.position(), player.getId(), player.tickCount);
             }
 

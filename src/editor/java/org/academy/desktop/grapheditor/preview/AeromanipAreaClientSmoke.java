@@ -1,25 +1,35 @@
 package org.academy.desktop.grapheditor.preview;
 
+import net.minecraft.client.CameraType;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.Screenshot;
+import net.minecraft.client.gui.components.Button;
+import net.minecraft.client.gui.screens.TitleScreen;
+import net.minecraft.client.input.MouseButtonEvent;
+import net.minecraft.client.input.MouseButtonInfo;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.animal.cow.Cow;
+import net.minecraft.world.entity.animal.wolf.Wolf;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.storage.ServerLevelData;
-import net.minecraft.world.phys.Vec3;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.EventPriority;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
+import net.neoforged.neoforge.client.gui.LoadingErrorScreen;
+import net.neoforged.neoforge.event.entity.EntityJoinLevelEvent;
 import net.neoforged.neoforge.event.tick.LevelTickEvent;
+import org.academy.api.client.render.vfxgraph.runtime.ActiveEffect;
+import org.academy.api.client.render.vfxgraph.runtime.VfxGraphManager;
 import org.academy.api.server.ability.AbilitySystemServer;
 import org.academy.api.server.ability.AreaQueryService;
+import org.academy.internal.client.ability.aeromanip.FlowObservationCache;
 import org.academy.internal.client.ability.aeromanip.FlowSenseClient;
 import org.academy.internal.client.ability.aeromanip.VacuumVisualClient;
 import org.academy.internal.common.ability.AbilityCategories;
@@ -57,27 +67,27 @@ public final class AeromanipAreaClientSmoke {
     private static final List<Long> damageTicks = new ArrayList<>();
     private static float previousHealth = 1000;
     private static int minimumAir = Integer.MAX_VALUE;
-    private static org.academy.api.client.render.vfxgraph.runtime.ActiveEffect vacuumEffect;
+    private static ActiveEffect vacuumEffect;
 
-    @SubscribeEvent public static void discardPreviousFixtures(net.neoforged.neoforge.event.entity.EntityJoinLevelEvent event) {
+    @SubscribeEvent public static void discardPreviousFixtures(EntityJoinLevelEvent event) {
         if (Boolean.getBoolean("academy.aeromanipAreaSmoke") && event.loadedFromDisk()
                 && event.getEntity().entityTags().contains("academy_area_smoke")) event.setCanceled(true);
     }
 
-    @SubscribeEvent public static void client(ClientTickEvent.Post event) throws Exception {
+    @SubscribeEvent public static void client(ClientTickEvent.Post ignored) throws Exception {
         if (!Boolean.getBoolean("academy.aeromanipAreaSmoke")) return;
         if (failure != null) throw new IllegalStateException("Area smoke failed", failure);
         if (++total > 5000) throw new IllegalStateException("Area smoke timed out: " + ticks);
         var mc = Minecraft.getInstance();
         if (mc.level == null) {
-            if (mc.gui.screen() instanceof net.neoforged.neoforge.client.gui.LoadingErrorScreen warning) {
-                for (var widget : warning.children()) if (widget instanceof net.minecraft.client.gui.components.Button button
+            if (mc.gui.screen() instanceof LoadingErrorScreen warning) {
+                for (var widget : warning.children()) if (widget instanceof Button button
                         && button.getMessage().getString().equals("Proceed to main menu")) {
-                    button.onPress(new net.minecraft.client.input.MouseButtonEvent(0, 0,
-                            new net.minecraft.client.input.MouseButtonInfo(0, 0))); break;
+                    button.onPress(new MouseButtonEvent(0, 0,
+                            new MouseButtonInfo(0, 0))); break;
                 }
             }
-            if (!opened && mc.gui.screen() instanceof net.minecraft.client.gui.screens.TitleScreen) {
+            if (!opened && mc.gui.screen() instanceof TitleScreen) {
                 opened = true; mc.createWorldOpenFlows().openWorld("railgun", mc::stop);
             }
             return;
@@ -141,7 +151,7 @@ public final class AeromanipAreaClientSmoke {
         }
         if (ticks == 220) {
             var field = FlowSenseClient.class.getDeclaredField("CACHE"); field.setAccessible(true);
-            var cache = (org.academy.internal.client.ability.aeromanip.FlowObservationCache) field.get(null);
+            var cache = (FlowObservationCache) field.get(null);
             var observedIds = new HashSet<Integer>(); cache.markers().forEach(marker -> observedIds.add(marker.sample.id()));
             capture("flow-reloaded"); server(p -> {
                 var missing = new StringBuilder();
@@ -157,7 +167,7 @@ public final class AeromanipAreaClientSmoke {
             server(p -> { TARGETS.getFirst().setInvulnerable(false); TARGETS.getFirst().setAirSupply(20); Skills.VACUUM_DOMAIN.get().toggle(p); });
         }
         if (ticks == 260) {
-            mc.options.setCameraType(net.minecraft.client.CameraType.THIRD_PERSON_FRONT);
+            mc.options.setCameraType(CameraType.THIRD_PERSON_FRONT);
             vacuumEffect = vacuumEffect();
         }
         if (ticks == 280) {
@@ -175,14 +185,14 @@ public final class AeromanipAreaClientSmoke {
             });
         }
         if (ticks == 310) {
-            mc.options.setCameraType(net.minecraft.client.CameraType.FIRST_PERSON);
+            mc.options.setCameraType(CameraType.FIRST_PERSON);
             require(VacuumVisualClient.count() == 0, "Vacuum visual must stop on disable");
             server(p -> require(!AbilitySystemServer.getSystem(p).getAeromanipResourceManager().isInUse(p), "Vacuum usage lease must close"));
             MisakaNetworkClient.send(BreathingBubble.CastPacket.INSTANCE);
         }
         if (ticks == 330) server(p -> {
             require(BreathingBubble.Server.protects(p), "Active breathing bubble protects its owner");
-            var wolf = new net.minecraft.world.entity.animal.wolf.Wolf(EntityTypes.WOLF, p.level());
+            var wolf = new Wolf(EntityTypes.WOLF, p.level());
             wolf.setPos(p.getX() + 1, p.getY(), p.getZ()); wolf.tame(p); wolf.setNoAi(true); wolf.setNoGravity(true);
             wolf.addTag("academy_area_smoke"); p.level().addFreshEntity(wolf);
             require(BreathingBubble.Server.protects(wolf), "Nearby own pet is protected at milestone three");
@@ -240,7 +250,7 @@ public final class AeromanipAreaClientSmoke {
             var mob = new Cow(EntityTypes.COW, p.level()) {
                 @Override public boolean isPushable() { return false; }
             };
-            mob.setPos((i % 24 - 12) * .7, 205 + (i / 24 % 16) * .5 - 4, 170 + i / 384);
+            mob.setPos((i % 24 - 12) * .7, 205 + (Math.floorDiv(i, 24) % 16) * .5 - 4, 170 + Math.floorDiv(i, 384));
             mob.setNoAi(true); mob.setNoGravity(true); mob.setInvulnerable(true); mob.setInvisible(i % 2 == 0);
             mob.setSilent(true); mob.addTag("academy_area_smoke");
             SmokeClient.setMaxHealth(mob, 1000);
@@ -319,8 +329,8 @@ public final class AeromanipAreaClientSmoke {
         return String.format(Locale.ROOT, "%s n=%d p50=%.3f p95=%.3f max=%.3f ms%n", label, copy.size(),
                 copy.get(copy.size()/2)/1e6, copy.get(copy.size()*95/100)/1e6, copy.getLast()/1e6);
     }
-    private static org.academy.api.client.render.vfxgraph.runtime.ActiveEffect vacuumEffect() {
-        return org.academy.api.client.render.vfxgraph.runtime.VfxGraphManager.INSTANCE.activeEffects().stream()
+    private static ActiveEffect vacuumEffect() {
+        return VfxGraphManager.INSTANCE.activeEffects().stream()
                 .filter(effect -> effect.assetKey().contains("aeromanip_vacuum_sustained") && !effect.isStopped())
                 .findFirst().orElseThrow();
     }

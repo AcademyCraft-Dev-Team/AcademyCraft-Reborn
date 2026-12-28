@@ -1,6 +1,8 @@
 package org.academy.internal.server.misaka;
 
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
@@ -95,7 +97,7 @@ public final class MisakaNetworkCoverage {
      * Energy spheres apply only when the sample is in the energy-home dimension (overworld).
      * Otherwise access is granted only via relay satellites for the sample dimension.
      */
-    public static boolean canUseMisakaService(ServerLevel sampleLevel, UUID networkId, BlockPos pos) {
+    public static boolean canUseMisakaService(@Nullable ServerLevel sampleLevel, UUID networkId, BlockPos pos) {
         if (sampleLevel == null) {
             return resolveServiceAccess(false, false, MisakaRelayAccess.get().grantsAccess(null, pos, networkId));
         }
@@ -159,7 +161,7 @@ public final class MisakaNetworkCoverage {
      */
     public static ServerLevel sampleLevel(
             MinecraftServer server,
-            MisakaSisterRecord record,
+            @Nullable MisakaSisterRecord record,
             @Nullable MisakaSisterEntity entity
     ) {
         if (entity != null && !entity.isRemoved()) {
@@ -168,8 +170,8 @@ public final class MisakaNetworkCoverage {
         ResourceKey<Level> key = record != null && record.lastKnownDimension != null
                 ? record.lastKnownDimension
                 : ResourceKey.create(
-                        net.minecraft.core.registries.Registries.DIMENSION,
-                        net.minecraft.resources.Identifier.withDefaultNamespace("overworld")
+                        Registries.DIMENSION,
+                        Identifier.withDefaultNamespace("overworld")
                 );
         var level = server.getLevel(key);
         return level != null ? level : server.overworld();

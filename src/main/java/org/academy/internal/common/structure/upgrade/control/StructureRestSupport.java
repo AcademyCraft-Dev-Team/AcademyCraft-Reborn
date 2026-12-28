@@ -2,7 +2,10 @@ package org.academy.internal.common.structure.upgrade.control;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
+
+import java.util.Comparator;
 
 /** Loaded host support only. A hovering, terrain-paused or merely side-wedged body is not grounded. */
 public final class StructureRestSupport {
@@ -18,7 +21,7 @@ public final class StructureRestSupport {
         int cells = 0, tests = 0;
         try {
             var boxes = body.localBoxes().stream().map(local -> TranslationSweep.Box.of(local, body.motion().pose()))
-                    .sorted(java.util.Comparator.comparingDouble(box -> box.bounds().minY)).toList();
+                    .sorted(Comparator.comparingDouble(box -> box.bounds().minY)).toList();
             for (var box : boxes) {
                 var bounds = box.bounds();
                 // A tilted box can rest on a step under its higher end. The global AABB
@@ -45,7 +48,7 @@ public final class StructureRestSupport {
         return false;
     }
 
-    static boolean supports(TranslationSweep.Box body, net.minecraft.world.phys.AABB obstacle) {
+    static boolean supports(TranslationSweep.Box body, AABB obstacle) {
         // Raise the query above contact slop, then require a new upward-facing contact.
         // Side walls and deep pre-existing overlaps still cannot establish floor support.
         var hit = TranslationSweep.firstHit(body.translated(new Vec3(0, .03, 0)), DOWN,
@@ -53,7 +56,7 @@ public final class StructureRestSupport {
         return hit.isPresent() && !hit.get().initialOverlap() && hit.get().normal().y > .5;
     }
 
-    public static boolean legacyClear(ServerLevel host, net.minecraft.world.phys.AABB targetBounds) {
+    public static boolean legacyClear(ServerLevel host, AABB targetBounds) {
         return OrientationWorldSnapshot.legacyClear(host, targetBounds);
     }
 }

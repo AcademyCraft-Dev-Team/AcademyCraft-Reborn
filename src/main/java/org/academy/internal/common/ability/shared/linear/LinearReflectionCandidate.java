@@ -1,12 +1,13 @@
 package org.academy.internal.common.ability.shared.linear;
 
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.phys.Vec3;
 
 import java.util.Objects;
 
 public record LinearReflectionCandidate(
-        net.minecraft.world.entity.LivingEntity reflector,
+        LivingEntity reflector,
         Vec3 mirrorPoint,
         double progress,
         double expandedEntryProgress,

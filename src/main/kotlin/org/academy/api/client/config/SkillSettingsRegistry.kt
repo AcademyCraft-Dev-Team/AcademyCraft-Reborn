@@ -4,6 +4,7 @@ import net.minecraft.resources.Identifier
 import org.academy.api.common.ability.Skill
 import java.util.function.BooleanSupplier
 import java.util.function.Consumer
+import java.util.function.Function
 import java.util.function.IntConsumer
 import java.util.function.IntSupplier
 import java.util.function.Supplier
@@ -118,7 +119,7 @@ object SkillSettingsRegistry {
         val getter: FloatSupplier,
         val setter: Consumer<Float>,
         val commit: Runnable,
-        val formatter: java.util.function.Function<Float, String>? = null
+        val formatter: Function<Float, String>? = null
     ) : Entry {
         init {
             require(min.isFinite() && max.isFinite() && min <= max) {

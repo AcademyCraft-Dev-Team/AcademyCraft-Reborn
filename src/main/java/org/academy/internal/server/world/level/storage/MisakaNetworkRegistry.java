@@ -32,12 +32,13 @@ public final class MisakaNetworkRegistry extends SavedData {
     public static final AtomicReference<@Nullable MisakaNetworkRegistry> TESTING_OVERRIDE = new AtomicReference<>();
 
     public record NetworkMeta(UUID networkId, String name) {
-        public NetworkMeta(UUID networkId) {
+        public NetworkMeta(@Nullable UUID networkId) {
             this(networkId, "");
         }
 
-        public NetworkMeta {
-            networkId = networkId == null ? new UUID(0L, 0L) : networkId;
+        public NetworkMeta(@Nullable UUID networkId, String name) {
+            this.networkId = networkId == null ? new UUID(0L, 0L) : networkId;
+            this.name = name;
         }
 
         public static final Codec<NetworkMeta> CODEC = RecordCodecBuilder.create(instance -> instance.group(
@@ -99,7 +100,7 @@ public final class MisakaNetworkRegistry extends SavedData {
         return server.overworld().getDataStorage().computeIfAbsent(SAVED_DATA_TYPE);
     }
 
-    public Optional<UUID> get(BlockPos node) {
+    public Optional<UUID> get(@Nullable BlockPos node) {
         if (node == null) {
             return Optional.empty();
         }
@@ -142,7 +143,7 @@ public final class MisakaNetworkRegistry extends SavedData {
      * Resolve a stable network UUID for the wireless component containing {@code anyNodeInComponent}.
      * Creates a new UUID when the component has no prior binding.
      */
-    public UUID resolveOrCreate(ServerLevel level, BlockPos anyNodeInComponent) {
+    public UUID resolveOrCreate(ServerLevel level, @Nullable BlockPos anyNodeInComponent) {
         if (anyNodeInComponent == null) {
             return new UUID(0L, 0L);
         }
@@ -157,7 +158,7 @@ public final class MisakaNetworkRegistry extends SavedData {
      * Recompute bindings for every live wireless node component.
      * Orphaned network UUIDs keep {@link #networks} entries (governance may still reference them).
      */
-    public void reconcileTopology(ServerLevel level) {
+    public void reconcileTopology(@Nullable ServerLevel level) {
         if (level == null) {
             return;
         }
@@ -189,7 +190,7 @@ public final class MisakaNetworkRegistry extends SavedData {
      * only when it contains the lex-smallest node among all nodes still bound to that UUID;
      * every other fragment receives a fresh UUID.
      */
-    public UUID assignComponent(Set<BlockPos> component) {
+    public UUID assignComponent(@Nullable Set<BlockPos> component) {
         if (component == null || component.isEmpty()) {
             return new UUID(0L, 0L);
         }
@@ -284,7 +285,7 @@ public final class MisakaNetworkRegistry extends SavedData {
     }
 
     /** BFS over node↔node links in {@link WirelessNetworkData}. */
-    public static Set<BlockPos> collectComponent(ServerLevel level, BlockPos nodePos) {
+    public static Set<BlockPos> collectComponent(@Nullable ServerLevel level, @Nullable BlockPos nodePos) {
         if (level == null || nodePos == null) {
             return new HashSet<>();
         }

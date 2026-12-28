@@ -5,6 +5,7 @@ import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.damagesource.DamageSource;
 import org.academy.internal.server.entity.ShieldSuppressionRuntime;
+import org.jspecify.annotations.Nullable;
 
 import java.util.function.DoubleConsumer;
 import java.util.function.Supplier;
@@ -71,7 +72,7 @@ public final class ShieldSuppressionService {
         ShieldSuppressionRuntime.recordCommitted(subject, pool, accepted);
     }
     /** Call inside HealthDamageObservations' source scope to include adapters and direct field writers. */
-    public static <T> T observeDamage(Entity subject, DamageSource source, Supplier<T> action) {
+    public static <T extends @Nullable Object> T observeDamage(Entity subject, DamageSource source, Supplier<T> action) {
         return ShieldSuppressionRuntime.observeDamage(subject, source, action);
     }
     public static Scope beginDamage(Entity subject, DamageSource source) {

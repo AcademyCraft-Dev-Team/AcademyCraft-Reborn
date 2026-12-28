@@ -7,6 +7,7 @@ import org.jspecify.annotations.Nullable;
 
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicReference;
+import java.util.function.BiConsumer;
 
 /**
  * Runtime façade for Misaka compute budgets and ACTUAL-mode spending.
@@ -40,7 +41,7 @@ public interface MisakaComputeAccess {
      *
      * @param mskPerSecond desired rate; converted to per-tick internally
      * @return provisional MSk granted this tick (0 on reject). Other requests can still
-     * redistribute this grant. Use {@link MisakaComputeDevice.Builder#onFinalGrant} for billing.
+     * redistribute this grant. Use {@link MisakaComputeDevice.Builder#onFinalGrant(BiConsumer)} for billing.
      */
     float consumeRate(ServerPlayer player, Identifier deviceId, float mskPerSecond);
 

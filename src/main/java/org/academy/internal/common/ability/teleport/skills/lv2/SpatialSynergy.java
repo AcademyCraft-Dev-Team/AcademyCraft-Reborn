@@ -36,6 +36,8 @@ import org.academy.internal.common.ability.teleport.targeting.TeleportSafety;
 import org.academy.internal.common.ability.teleport.targeting.TeleportSync;
 import org.academy.internal.common.ability.teleport.targeting.TeleportStructures;
 import org.academy.api.common.structure.StructureTeleports;
+import org.academy.internal.common.sounds.SkillSounds;
+import org.academy.internal.common.structure.upgrade.control.OrientationBackendAccess;
 import org.academy.internal.common.structure.upgrade.lifecycle.LiveStructureProvenance;
 import org.academy.internal.common.network.PacketTypes;
 import org.misaka.MisakaNetworkClient;
@@ -45,6 +47,8 @@ import org.misaka.api.common.network.annotation.PacketTarget;
 import org.misaka.api.common.network.annotation.SubscribePacket;
 import org.misaka.api.common.network.packet.Packet;
 import org.misaka.api.common.network.packet.PacketType;
+
+import java.util.List;
 
 public class SpatialSynergy extends Skill {
     private static final float RADIUS = 4.0f;
@@ -100,7 +104,7 @@ public class SpatialSynergy extends Skill {
                 }
 
                 @Override
-                public SpatialSynergy.Client.Config getDefault() {
+                public Config getDefault() {
                     return new Config();
                 }
 
@@ -119,6 +123,7 @@ public class SpatialSynergy extends Skill {
             var skill = Skills.SPATIAL_SYNERGY.get();
             var wasEnabled = skill.isEnabled(player);
             skill.toggle(player);
+            if (wasEnabled != skill.isEnabled(player)) (wasEnabled ? SkillSounds.SPATIAL_SYNERGY_OFF : SkillSounds.SPATIAL_SYNERGY_ON).play(player);
             if (!wasEnabled && skill.isEnabled(player)) {
                 AbilityCastPresentation.triggerPose(player, SkillCastPoseId.TELEPORT_COOP_LINK, 11);
             }
@@ -142,14 +147,14 @@ public class SpatialSynergy extends Skill {
                 var desired = ownerDestination.add(teammate.position().subtract(origin));
                 var safe = TeleportSafety.findSafe(teammate, destinationLevel, desired);
                 if (safe == null) continue;
-                TeleportSync.teleportInstantly(teammate, destinationLevel, safe);
+                if (TeleportSync.teleportInstantly(teammate, destinationLevel, safe)) SkillSounds.SPATIAL_SYNERGY_CARRY.play(teammate);
                 teammate.resetFallDistance();
             }
             if (milestone < 3) return;
             var extras = owner.level().getEntitiesOfClass(
                     LivingEntity.class,
                     owner.getBoundingBox().inflate(radius),
-                    entity -> entity != owner && !(entity instanceof ServerPlayer)
+                    entity -> !(entity instanceof ServerPlayer)
                             && entity.isAlive() && entity.distanceToSqr(owner) <= radius * radius
                             && (TeamRelations.areAllied(owner, entity)
                             || entity instanceof TamableAnimal tame && tame.isOwnedBy(owner))
@@ -169,7 +174,7 @@ public class SpatialSynergy extends Skill {
                 processed++;
             }
             if (destinationLevel != owner.level() || !LiveStructureProvenance.healthy(owner.level().getServer())) return;
-            final java.util.List<org.academy.internal.common.structure.upgrade.control.OrientationBackendAccess.Body> structures;
+            final List<OrientationBackendAccess.Body> structures;
             try { structures = TeleportStructures.intersecting(owner.level(), owner.getBoundingBox().inflate(radius)); }
             catch (IllegalArgumentException unavailable) { return; }
             for (var body : structures) {
@@ -186,7 +191,7 @@ public class SpatialSynergy extends Skill {
         }
 
         private static void teleportEntity(Entity entity, ServerLevel destinationLevel, Vec3 safe) {
-            TeleportSync.teleportInstantly(entity, destinationLevel, safe);
+            if (TeleportSync.teleportInstantly(entity, destinationLevel, safe)) SkillSounds.SPATIAL_SYNERGY_CARRY.play(destinationLevel, safe);
         }
     }
 

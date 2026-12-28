@@ -4,6 +4,7 @@ import com.mojang.authlib.GameProfile;
 import com.mojang.serialization.MapCodec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import io.netty.channel.embedded.EmbeddedChannel;
+import io.netty.util.ReferenceCountUtil;
 import net.minecraft.core.Holder;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.gametest.framework.GameTestHelper;
@@ -32,6 +33,7 @@ import net.minecraft.world.phys.Vec3;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.RegisterGameTestsEvent;
+import net.neoforged.neoforge.network.registration.NetworkRegistry;
 import net.neoforged.neoforge.registries.RegisterEvent;
 import org.academy.AcademyCraft;
 import org.academy.api.common.damage.AbilityHitEffects;
@@ -42,6 +44,7 @@ import org.academy.api.server.time.TemporalField;
 import org.academy.api.server.time.TemporalFieldLease;
 import org.academy.api.server.time.TemporalPauseSource;
 import org.academy.api.server.time.TemporalScope;
+import org.academy.internal.common.ability.mentalout.control.MentalControlRuntime;
 import org.academy.internal.common.ability.mentalout.skills.lv5.MindDestruction;
 import org.academy.internal.common.world.damagesource.CategoryDamageRuntime;
 import org.academy.internal.common.world.damagesource.PvpSetting;
@@ -124,7 +127,7 @@ public final class TemporalPlayerTickGameTests {
             @Override public boolean isMemoryConnection() { return true; }
         };
         var channel = new EmbeddedChannel(connection);
-        net.neoforged.neoforge.network.registration.NetworkRegistry.configureMockConnection(connection);
+        NetworkRegistry.configureMockConnection(connection);
         var server = helper.getLevel().getServer();
         server.getConnection().getConnections().add(connection);
         try {
@@ -141,7 +144,7 @@ public final class TemporalPlayerTickGameTests {
         Object outbound;
         while ((outbound = channel.readOutbound()) != null) {
             if (outbound instanceof ClientboundPlayerPositionPacket packet) teleport = packet;
-            io.netty.util.ReferenceCountUtil.release(outbound);
+            ReferenceCountUtil.release(outbound);
         }
         if (teleport == null) {
             throw helper.assertionException(Component.literal("Test player did not receive a teleport packet"));
@@ -249,8 +252,8 @@ public final class TemporalPlayerTickGameTests {
             AbilityHitEffects.addElectricalCharge(controlled, 5);
             helper.assertTrue(controlled.getCooldowns().isOnCooldown(dirt),
                     "Paralysis must cool down carried items");
-            var randomDuration = org.academy.api.common.damage.AbilityHitEffects.electricalInterruptionTicks(controlled);
-            helper.assertTrue(org.academy.internal.common.ability.mentalout.control.MentalControlRuntime.isFrozen(controlled),
+            var randomDuration = AbilityHitEffects.electricalInterruptionTicks(controlled);
+            helper.assertTrue(MentalControlRuntime.isFrozen(controlled),
                     "Electrical interruption must freeze player actions like mental stupor");
             helper.assertTrue(randomDuration >= 10 && randomDuration <= 20,
                     "Player cooldown must use an inclusive random 10-20 tick interval");
@@ -266,7 +269,7 @@ public final class TemporalPlayerTickGameTests {
                         "Ending paralysis must preserve a longer pre-existing cooldown");
             }));
             schedule(randomDuration + 1L, () -> guarded(() -> {
-                helper.assertTrue(!org.academy.internal.common.ability.mentalout.control.MentalControlRuntime.isFrozen(controlled),
+                helper.assertTrue(!MentalControlRuntime.isFrozen(controlled),
                         "Player action freeze must expire on physical time");
                 helper.assertTrue(!controlled.getCooldowns().isOnCooldown(dirt),
                         "Extra cooldown must expire on physical time despite player slowdown");
@@ -288,15 +291,14 @@ public final class TemporalPlayerTickGameTests {
             AbilityHitEffects.addElectricalCharge(monster, 5);
             helper.assertTrue(AbilityHitEffects.electricalInterruptionTicks(monster) == 20,
                     "Random interruption must include the full one-second endpoint");
-            schedule(11L, () -> guarded(() -> {
-                helper.assertTrue(!AbilityHitEffects.isParalyzed(monster)
-                                && CategoryDamageRuntime.blocksMobAttack(monster),
-                        "Mob attack lock must continue after the original half-second paralysis");
-            }));
+            schedule(11L, () -> guarded(() ->
+                    helper.assertTrue(!AbilityHitEffects.isParalyzed(monster)
+                                    && CategoryDamageRuntime.blocksMobAttack(monster),
+                            "Mob attack lock must continue after the original half-second paralysis")));
             schedule(21L, () -> guarded(() -> {
-                helper.assertTrue(!org.academy.internal.common.ability.mentalout.control.MentalControlRuntime.isFrozen(monster),
+                helper.assertTrue(!MentalControlRuntime.isFrozen(monster),
                         "Mob action freeze must expire after its interruption interval");
-                helper.assertTrue(!org.academy.internal.common.world.damagesource.CategoryDamageRuntime.blocksMobAttack(monster),
+                helper.assertTrue(!CategoryDamageRuntime.blocksMobAttack(monster),
                         "Mob attack lock must clear by twenty physical ticks");
                 monster.discard();
             }));
@@ -350,11 +352,10 @@ public final class TemporalPlayerTickGameTests {
         private void validateRollback() {
             assertDeltas(2, "Full-speed rollback retained stale temporal state");
             beginMindDestruction();
-            schedule(21L, () -> guarded(() -> {
-                helper.assertTrue(Math.abs(TemporalApi.get(controlled).effectiveScale(
-                        controlled, TemporalChannel.ENTITY) - 2.0D / 3.0D) < 1.0E-9,
-                        "Mind Destruction must slow its target after the first damaging pulse");
-            }));
+            schedule(21L, () -> guarded(() ->
+                    helper.assertTrue(Math.abs(TemporalApi.get(controlled).effectiveScale(
+                            controlled, TemporalChannel.ENTITY) - 2.0D / 3.0D) < 1.0E-9,
+                            "Mind Destruction must slow its target after the first damaging pulse")));
             schedule(201L, () -> guarded(() -> {
                 helper.assertTrue(TemporalApi.get(controlled).effectiveScale(
                         controlled, TemporalChannel.ENTITY) == 1.0D,

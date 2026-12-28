@@ -51,7 +51,7 @@ public final class EnergyChargeHelper {
     /**
      * Transfers stored machine energy into an item capability in one server-side operation.
      */
-    public static int transferToItem(WirelessUser source, ItemStack stack, int maxTransfer) {
+    public static int transferToItem(@Nullable WirelessUser source, ItemStack stack, int maxTransfer) {
         if (source == null || stack.isEmpty() || maxTransfer <= 0) return 0;
         if (stack.getItem() instanceof AcademyEnergyItem energyItem) {
             return transferToAcademyItem(source, stack, energyItem, maxTransfer);
@@ -68,8 +68,8 @@ public final class EnergyChargeHelper {
      * energy handlers when their data components change.
      */
     public static int transferToItem(
-            WirelessUser source,
-            Container container,
+            @Nullable WirelessUser source,
+            @Nullable Container container,
             int slot,
             int maxTransfer
     ) {

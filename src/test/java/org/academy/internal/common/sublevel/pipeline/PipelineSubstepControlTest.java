@@ -4,7 +4,6 @@ import net.minecraft.world.phys.Vec3;
 import org.academy.api.common.structure.StructureMotionState;
 import org.academy.api.common.structure.StructurePhysicsControl;
 import org.academy.api.common.structure.StructurePose;
-import org.academy.api.common.structure.StructurePipeline;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.*;

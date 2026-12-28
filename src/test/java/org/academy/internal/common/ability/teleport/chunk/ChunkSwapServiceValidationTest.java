@@ -11,8 +11,11 @@ import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.Level;
 import org.junit.jupiter.api.Test;
 
+import java.util.ArrayList;
+import java.util.List;
+
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -30,19 +33,19 @@ class ChunkSwapServiceValidationTest {
         return ResourceKey.create(Registries.DIMENSION, Identifier.parse(id));
     }
 
-    private static ChunkLeapSelection rectangle(ResourceKey<Level> dimension, int x, int z, int w, int h) {
-        return ChunkLeapSelection.rectangle(dimension, new ChunkPos(x, z), new ChunkPos(x + w - 1, z + h - 1));
+    private static ChunkLeapSelection overworldRectangle(int x, int z, int w, int h) {
+        return ChunkLeapSelection.rectangle(OVERWORLD, new ChunkPos(x, z), new ChunkPos(x + w - 1, z + h - 1));
     }
 
     @Test
     void rejectsNullSelections() {
         assertEquals("chunk_leap.reason.invalid_region", ChunkSwapService.validateSelections(null, null));
-        assertNotNull(ChunkSwapService.validateSelections(rectangle(OVERWORLD, 0, 0, 2, 2), null));
+        assertNotNull(ChunkSwapService.validateSelections(overworldRectangle(0, 0, 2, 2), null));
     }
 
     @Test
     void rejectsAnEmptySelection() {
-        var empty = new ChunkLeapSelection(OVERWORLD, 0, 0, java.util.List.of());
+        var empty = new ChunkLeapSelection(OVERWORLD, 0, 0, List.of());
         assertEquals("chunk_leap.reason.invalid_region",
                 ChunkSwapService.validateSelections(empty, empty.anchoredAt(OVERWORLD, new ChunkPos(50, 50))));
     }
@@ -51,7 +54,7 @@ class ChunkSwapServiceValidationTest {
     void rejectsAnOversizedSelection() {
         // Sized between the gameplay cap and the container cap, so it is representable but not allowed.
         var overCap = ChunkSwapService.MAX_SWAP_CHUNKS + 1;
-        var offsets = new java.util.ArrayList<ChunkLeapSelection.Offset>(overCap);
+        var offsets = new ArrayList<ChunkLeapSelection.Offset>(overCap);
         for (var i = 0; i < overCap; i++) {
             offsets.add(new ChunkLeapSelection.Offset(i % 60, i / 60));
         }
@@ -70,35 +73,35 @@ class ChunkSwapServiceValidationTest {
 
     @Test
     void rejectsATargetOnTopOfItsSource() {
-        var source = rectangle(OVERWORLD, 10, 10, 3, 3);
+        var source = overworldRectangle(10, 10, 3, 3);
         var samePlace = source.anchoredAt(OVERWORLD, new ChunkPos(10, 10));
         assertEquals("chunk_leap.reason.overlap", ChunkSwapService.validateSelections(source, samePlace));
     }
 
     @Test
     void checksIndividualPairsInsteadOfIntersectingBoundingRectangles() {
-        var source = ChunkLeapSelection.of(OVERWORLD, java.util.List.of(new ChunkPos(0, 0), new ChunkPos(5, 5)));
+        var source = ChunkLeapSelection.of(OVERWORLD, List.of(new ChunkPos(0, 0), new ChunkPos(5, 5)));
         assertNotNull(source);
         assertNull(ChunkSwapService.validateSelections(source, source.anchoredAt(OVERWORLD, new ChunkPos(1, 1))));
         assertEquals("chunk_leap.reason.overlap",
                 ChunkSwapService.validateSelections(source, source.anchoredAt(OVERWORLD, new ChunkPos(5, 5))));
         assertNull(ChunkSwapService.validateSelections(source, source.anchoredAt(NETHER, new ChunkPos(0, 0))));
         var offset = new ChunkLeapSelection.Offset(0, 0);
-        var duplicate = new ChunkLeapSelection(OVERWORLD, 0, 0, java.util.List.of(offset, offset));
+        var duplicate = new ChunkLeapSelection(OVERWORLD, 0, 0, List.of(offset, offset));
         assertEquals("chunk_leap.reason.invalid_region",
                 ChunkSwapService.validateSelections(duplicate, duplicate.anchoredAt(NETHER, new ChunkPos(1, 1))));
     }
 
     @Test
     void acceptsADisjointSameDimensionTarget() {
-        var source = rectangle(OVERWORLD, 0, 0, 3, 3);
+        var source = overworldRectangle(0, 0, 3, 3);
         assertNull(ChunkSwapService.validateSelections(source,
                 source.anchoredAt(OVERWORLD, new ChunkPos(100, 100))));
     }
 
     @Test
     void acceptsCrossDimensionBecauseTheSharedBandIsExchanged() {
-        var source = rectangle(OVERWORLD, 0, 0, 2, 2);
+        var source = overworldRectangle(0, 0, 2, 2);
         assertNull(ChunkSwapService.validateSelections(source,
                 source.anchoredAt(NETHER, new ChunkPos(40, 40))));
     }
@@ -106,7 +109,7 @@ class ChunkSwapServiceValidationTest {
     @Test
     void targetShapeAndSizeAlwaysMatchTheSource() {
         // The derived target is the source shape re-anchored, so a mismatch is unrepresentable.
-        var source = ChunkLeapSelection.of(OVERWORLD, java.util.List.of(
+        var source = ChunkLeapSelection.of(OVERWORLD, List.of(
                 new ChunkPos(5, 5), new ChunkPos(6, 5), new ChunkPos(9, 9)));
         assertNotNull(source);
         var target = source.anchoredAt(NETHER, new ChunkPos(-40, 200));
@@ -119,7 +122,7 @@ class ChunkSwapServiceValidationTest {
     @Test
     void ctrlClickStyleSelectionKeepsDisconnectedChunks() {
         // A non-rectangular selection is legal and must survive normalisation.
-        var selection = ChunkLeapSelection.of(OVERWORLD, java.util.List.of(
+        var selection = ChunkLeapSelection.of(OVERWORLD, List.of(
                 new ChunkPos(0, 0), new ChunkPos(5, 0), new ChunkPos(0, 7)));
         assertNotNull(selection);
         assertEquals(3, selection.count());
@@ -134,12 +137,12 @@ class ChunkSwapServiceValidationTest {
     void aSelectionIsShapedNotBounded() {
         // The bounding box of an L-shaped selection is larger than the selection itself, which is exactly
         // why the wire format carries offsets rather than a rectangle.
-        var lShape = ChunkLeapSelection.of(OVERWORLD, java.util.List.of(
+        var lShape = ChunkLeapSelection.of(OVERWORLD, List.of(
                 new ChunkPos(0, 0), new ChunkPos(0, 1), new ChunkPos(0, 2), new ChunkPos(1, 2),
                 new ChunkPos(2, 2)));
         assertNotNull(lShape);
         assertEquals(5, lShape.count());
         assertEquals(9, lShape.bounds().chunkCount());
-        assertFalse(lShape.bounds().chunkCount() == lShape.count());
+        assertNotEquals(lShape.bounds().chunkCount(), lShape.count());
     }
 }

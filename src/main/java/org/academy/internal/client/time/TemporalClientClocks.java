@@ -28,7 +28,7 @@ public final class TemporalClientClocks {
         dimensionRate = packet.dimensionRate();
         serverRate = packet.serverRate();
         clientRate = packet.clientRate();
-        ((ClientLevel.ClientLevelData) current.getLevelData()).setGameTime(packet.dimensionTime());
+        current.getLevelData().setGameTime(packet.dimensionTime());
         serverTime = packet.serverTime();
         current.clockManager().tick(serverTime);
     }

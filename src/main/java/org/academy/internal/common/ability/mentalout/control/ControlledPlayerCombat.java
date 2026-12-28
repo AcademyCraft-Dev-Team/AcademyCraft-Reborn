@@ -10,6 +10,7 @@ import org.academy.internal.common.ability.aeromanip.skills.lv3.RejectingWind;
 import org.academy.internal.common.ability.darkmatter.skills.lv1.DarkmatterDisassemble;
 import org.academy.internal.common.ability.electromaster.skills.lv1.ArcGenerate;
 import org.academy.internal.common.ability.meltdowner.skills.lv1.SingleHighSpeedElectronBeam;
+import org.jspecify.annotations.Nullable;
 
 /**
  * Server-owned ability selection for a player acting on an explicit forced target.
@@ -34,7 +35,7 @@ final class ControlledPlayerCombat {
         return 0.0;
     }
 
-    static boolean tryAbilityAttack(ServerPlayer player, LivingEntity target) {
+    static boolean tryAbilityAttack(@Nullable ServerPlayer player, @Nullable LivingEntity target) {
         if (player == null || target == null || !MentalControlRuntime.canForceAttack(player, target)
                 || target.level() != player.level() || !player.hasLineOfSight(target)) return false;
         var range = abilityRange(player);

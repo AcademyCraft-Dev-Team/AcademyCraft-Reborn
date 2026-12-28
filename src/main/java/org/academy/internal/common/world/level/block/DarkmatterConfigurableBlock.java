@@ -25,7 +25,6 @@ import net.minecraft.world.level.block.RenderShape;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.entity.BlockEntityTicker;
 import net.minecraft.world.level.block.entity.BlockEntityType;
-import net.minecraft.world.level.block.state.BlockBehaviour;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.StateDefinition;
 import net.minecraft.world.level.block.state.properties.BooleanProperty;
@@ -36,6 +35,7 @@ import net.minecraft.world.phys.shapes.EntityCollisionContext;
 import net.minecraft.world.phys.shapes.Shapes;
 import net.minecraft.world.phys.shapes.VoxelShape;
 import net.neoforged.neoforge.event.EventHooks;
+import org.academy.api.common.ability.darkmatter.DarkmatterBlockBehavior;
 import org.academy.api.common.ability.darkmatter.DarkmatterBlockProfile;
 import org.academy.api.common.ability.darkmatter.DarkmatterBlockBehavior.Trigger;
 import org.academy.api.server.ability.darkmatter.DarkmatterBlocks;
@@ -43,9 +43,11 @@ import org.academy.api.server.ability.darkmatter.DarkmatterEntanglement;
 import org.academy.internal.common.world.item.DarkmatterBlockItem;
 import org.academy.internal.common.world.item.Items;
 import org.academy.internal.common.world.level.block.entity.DarkmatterBlockEntity;
+import org.academy.internal.server.ability.DarkmatterEntanglementData;
 import org.jspecify.annotations.Nullable;
 
 import java.util.function.BiConsumer;
+import java.util.Comparator;
 import java.util.Optional;
 
 /**
@@ -58,7 +60,7 @@ public final class DarkmatterConfigurableBlock extends FallingBlock implements E
     public static final MapCodec<DarkmatterConfigurableBlock> CODEC =
             simpleCodec(DarkmatterConfigurableBlock::new);
 
-    public DarkmatterConfigurableBlock(BlockBehaviour.Properties properties) {
+    public DarkmatterConfigurableBlock(Properties properties) {
         super(properties);
         // Older chunks have neither this property nor a heightmap entry for this block.
         registerDefaultState(stateDefinition.any().setValue(GRAVITY, false).setValue(CUSTOM_APPEARANCE, false)
@@ -87,7 +89,7 @@ public final class DarkmatterConfigurableBlock extends FallingBlock implements E
 
     public BlockState stateForProfile(DarkmatterBlockProfile profile, BlockGetter level, BlockPos pos) {
         var behavior = profile.behavior();
-        var cover = !behavior.passage().equals(org.academy.api.common.ability.darkmatter.DarkmatterBlockBehavior.AccessRule.ALL)
+        var cover = !behavior.passage().equals(DarkmatterBlockBehavior.AccessRule.ALL)
                 && behavior.template().flatMap(DarkmatterConfigurableBlock::resolveTemplate)
                 .map(template -> !template.getCollisionShape(level, pos).isEmpty()).orElse(true);
         return defaultBlockState().setValue(GRAVITY, profile.gravity())
@@ -192,7 +194,7 @@ public final class DarkmatterConfigurableBlock extends FallingBlock implements E
             var behavior = data.read("profile", DarkmatterBlockProfile.CODEC).orElse(DarkmatterBlockProfile.DEFAULT).behavior();
             var hit = level.getEntitiesOfClass(LivingEntity.class,
                             falling.getBoundingBox().inflate(.1), Entity::isAlive).stream()
-                    .min(java.util.Comparator.comparingInt(Entity::getId)).orElse(null);
+                    .min(Comparator.comparingInt(Entity::getId)).orElse(null);
             if (hit != null) DarkmatterBlocks.fire(server, pos, owner, endpoint, behavior, Trigger.IMPACT, null, hit);
         }
     }
@@ -202,7 +204,7 @@ public final class DarkmatterConfigurableBlock extends FallingBlock implements E
         if (level instanceof ServerLevel server && falling.blockData != null) {
             var data = falling.blockData;
             data.read("owner", UUIDUtil.CODEC).ifPresent(owner -> data.read("endpoint", UUIDUtil.CODEC)
-                    .ifPresent(endpoint -> org.academy.internal.server.ability.DarkmatterEntanglementData
+                    .ifPresent(endpoint -> DarkmatterEntanglementData
                             .get(server.getServer()).remove(owner, endpoint)));
         }
     }

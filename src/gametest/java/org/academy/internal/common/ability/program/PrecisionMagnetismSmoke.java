@@ -47,7 +47,7 @@ public final class PrecisionMagnetismSmoke {
         system.setPlayerStatus(uuid, AbilityData.Status.NORMAL);
         system.setPlayerBaseMaxCP(uuid, 10_000);
         system.setPlayerAvailableCP(uuid, 10_000);
-        for (var skill : java.util.List.of(Skills.MAGNET_MANIPULATION.get(), Skills.IRON_SAND_ARSENAL.get())) {
+        for (var skill : List.of(Skills.MAGNET_MANIPULATION.get(), Skills.IRON_SAND_ARSENAL.get())) {
             system.addPlayerSkill(player, skill.getKeyString());
             if (!skill.isEnabled(player)) system.toggleSkill(uuid, skill.getKeyString());
         }

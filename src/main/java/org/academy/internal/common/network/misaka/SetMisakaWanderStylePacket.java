@@ -79,9 +79,8 @@ public final class SetMisakaWanderStylePacket
                 return;
             }
             var wanderStyle = WanderStyle.fromOrdinal(packet.style());
-            MisakaSisterRoster.get(session.level().getServer()).modify(session.record().misakaUuid, sisterRecord -> {
-                sisterRecord.wanderStyle = wanderStyle;
-            });
+            MisakaSisterRoster.get(session.level().getServer()).modify(session.record().misakaUuid, sisterRecord ->
+                    sisterRecord.wanderStyle = wanderStyle);
             session.sister().setWanderStyle(wanderStyle);
         }
     }

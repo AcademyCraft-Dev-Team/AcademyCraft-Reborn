@@ -38,7 +38,7 @@ public final class MisakaOrbitalChargeHud {
     }
 
     @SubscribeEvent
-    public static void onClientTick(ClientTickEvent.Post event) {
+    public static void onClientTick(ClientTickEvent.Post ignored) {
         if (!MisakaOrbitalChargeDisplay.isActive()) {
             return;
         }

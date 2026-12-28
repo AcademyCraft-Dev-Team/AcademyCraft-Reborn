@@ -3,7 +3,6 @@ package org.academy.internal.common.ability.external;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
 import org.academy.api.server.ability.AbilityActorContext;
-import org.academy.api.server.ability.AbilityExecutionHandle;
 import org.academy.api.server.ability.external.*;
 import org.academy.api.server.ability.spell.SpellCastGeometry;
 

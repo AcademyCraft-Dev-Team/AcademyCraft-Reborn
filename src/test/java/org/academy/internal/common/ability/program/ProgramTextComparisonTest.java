@@ -32,7 +32,7 @@ class ProgramTextComparisonTest {
                 "left", List.of(new ProgramValue<>(ProgramValueTypes.TEXT, left)),
                 "right", List.of(new ProgramValue<>(ProgramValueTypes.TEXT, right))
         ));
-        var step = executor.execute(null,
+        var step = executor.execute(new ProgramVmContext(0, Map.of(), Map.of(), null),
                 new CommonProgramNodeCatalog.TextComparisonConfiguration(mode, ignoreCase), inputs);
         return (Boolean) step.outputs().get("result").value();
     }

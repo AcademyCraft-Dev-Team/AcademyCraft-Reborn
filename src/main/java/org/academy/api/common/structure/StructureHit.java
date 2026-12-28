@@ -27,7 +27,7 @@ public record StructureHit(
         Objects.requireNonNull(pose, "pose");
         Objects.requireNonNull(localFace, "localFace");
         if (geometryRevision < 0) throw new IllegalArgumentException("geometryRevision cannot be negative");
-        localPoint = StructurePose.requireFinite(localPoint, "localPoint");
-        worldPoint = StructurePose.requireFinite(worldPoint, "worldPoint");
+        StructurePose.requireFinite(localPoint, "localPoint");
+        StructurePose.requireFinite(worldPoint, "worldPoint");
     }
 }

@@ -1,6 +1,7 @@
 package org.academy.desktop.grapheditor.preview;
 
 import net.minecraft.resources.Identifier;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.util.ProblemReporter;
 import net.minecraft.world.level.storage.TagValueInput;
@@ -50,7 +51,7 @@ final class BeetleRuntimeContractChecks {
             var calls = new AtomicInteger();
             DarkmatterCreatureRegistries.registerModule(new DarkmatterCreatureModuleType(lateModule, 1,
                     (_, _, _) -> calls.incrementAndGet()));
-            var modules = DarkmatterBeetle.class.getDeclaredMethod("runModules", net.minecraft.server.level.ServerLevel.class, ServerPlayer.class);
+            var modules = DarkmatterBeetle.class.getDeclaredMethod("runModules", ServerLevel.class, ServerPlayer.class);
             modules.setAccessible(true); modules.invoke(probe, level, first);
             require(calls.get() == 1, "Late module registration still executes its public handler");
             return List.of("blueprint_cache_replacement", "owner_resolution", "entity_save_load_cache_rebuild", "late_head_registry", "late_module_handler");

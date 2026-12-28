@@ -1,7 +1,7 @@
 package org.academy.internal.common.sublevel;
 
+import org.academy.nativebridge.physics.BodyType;
 import org.academy.nativebridge.physics.NativePhysicsLibrary;
-import org.academy.nativebridge.physics.NativePhysicsWorld;
 import org.academy.nativebridge.physics.PhysicsBox;
 import org.academy.nativebridge.physics.PhysicsPose;
 import org.academy.nativebridge.physics.PhysicsQuaternion;
@@ -44,7 +44,7 @@ final class SubLevelPhysicsUniverseTest {
                 var id = SubLevelId.random();
                 ids.add(id);
                 universe.add(id, new PhysicsPose(
-                                new PhysicsVector((index % 8) * 3.0, 20 + (index / 8) * 3.0, 0),
+                                new PhysicsVector((index % 8) * 3.0, 20 + Math.floorDiv(index, 8) * 3.0, 0),
                                 PhysicsQuaternion.IDENTITY), List.of(box));
             }
             assertEquals(64, universe.activeCount());
@@ -54,7 +54,7 @@ final class SubLevelPhysicsUniverseTest {
             long elapsedNanos = System.nanoTime() - started;
             for (var id : ids) {
                 var motion = universe.motion(id).orElseThrow();
-                assertTrue(motion.pose().position().y() < 20 + (ids.indexOf(id) / 8) * 3.0 + 1.0);
+                assertTrue(motion.pose().position().y() < 20 + Math.floorDiv(ids.indexOf(id), 8) * 3.0 + 1.0);
                 assertTrue(Double.isFinite(motion.linearVelocity().x()));
                 assertTrue(motion.mass() > 0);
             }
@@ -71,11 +71,11 @@ final class SubLevelPhysicsUniverseTest {
         try (var world = library.createWorld(PhysicsVector.ZERO, new PhysicsVector(0, -9.81, 0))) {
             var terrainBoxes = new ArrayList<PhysicsBox>(256);
             for (int index = 0; index < 256; index++) {
-                terrainBoxes.add(new PhysicsBox(new PhysicsVector((index % 16) + 0.5, 40.5, (index / 16) + 0.5),
+                terrainBoxes.add(new PhysicsBox(new PhysicsVector((index % 16) + 0.5, 40.5, Math.floorDiv(index, 16) + 0.5),
                         PhysicsQuaternion.IDENTITY, new PhysicsVector(0.5, 0.5, 0.5)));
             }
             for (int section = 0; section < 16; section++) {
-                world.createBody(org.academy.nativebridge.physics.BodyType.FIXED,
+                world.createBody(BodyType.FIXED,
                         new PhysicsPose(new PhysicsVector(section * 32.0, 0, 0), PhysicsQuaternion.IDENTITY),
                         terrainBoxes, 0.0, 0.6, 0.0, false);
             }
@@ -86,7 +86,7 @@ final class SubLevelPhysicsUniverseTest {
                 var id = SubLevelId.random();
                 ids.add(id);
                 universe.add(id, new PhysicsPose(
-                        new PhysicsVector((index % 8) * 3.0, 20 + (index / 8) * 3.0, 0), PhysicsQuaternion.IDENTITY),
+                        new PhysicsVector((index % 8) * 3.0, 20 + Math.floorDiv(index, 8) * 3.0, 0), PhysicsQuaternion.IDENTITY),
                         List.of(box));
             }
             long started = System.nanoTime();
@@ -105,7 +105,7 @@ final class SubLevelPhysicsUniverseTest {
             var universe = new SubLevelPhysicsUniverse(world);
             var boxes = new ArrayList<PhysicsBox>(300);
             for (int index = 0; index < 300; index++) {
-                boxes.add(new PhysicsBox(new PhysicsVector((index % 10) + 0.5, (index / 10) + 0.5, 0.5),
+                boxes.add(new PhysicsBox(new PhysicsVector((index % 10) + 0.5, Math.floorDiv(index, 10) + 0.5, 0.5),
                         PhysicsQuaternion.IDENTITY, new PhysicsVector(0.5, 0.5, 0.5)));
             }
             var id = SubLevelId.random();
@@ -123,7 +123,7 @@ final class SubLevelPhysicsUniverseTest {
             var universe = new SubLevelPhysicsUniverse(world);
             var boxes = new ArrayList<PhysicsBox>(300);
             for (int index = 0; index < 300; index++) {
-                boxes.add(new PhysicsBox(new PhysicsVector((index % 10) + 0.5, (index / 10) + 0.5, 0.5),
+                boxes.add(new PhysicsBox(new PhysicsVector((index % 10) + 0.5, Math.floorDiv(index, 10) + 0.5, 0.5),
                         PhysicsQuaternion.IDENTITY, new PhysicsVector(0.5, 0.5, 0.5)));
             }
             var id = SubLevelId.random();
@@ -151,7 +151,7 @@ final class SubLevelPhysicsUniverseTest {
             var universe = new SubLevelPhysicsUniverse(world);
             var boxes = new ArrayList<PhysicsBox>(300);
             for (int index = 0; index < 300; index++) {
-                boxes.add(new PhysicsBox(new PhysicsVector((index % 10) + 0.5, (index / 10) + 0.5, 0.5),
+                boxes.add(new PhysicsBox(new PhysicsVector((index % 10) + 0.5, Math.floorDiv(index, 10) + 0.5, 0.5),
                         PhysicsQuaternion.IDENTITY, new PhysicsVector(0.5, 0.5, 0.5)));
             }
             var id = SubLevelId.random();

@@ -1,5 +1,6 @@
 package org.academy.internal.common.ability.program;
 
+import net.minecraft.world.entity.LivingEntity;
 import org.academy.internal.common.ability.program.compile.CompiledProgram;
 import org.academy.internal.common.ability.program.compile.ProgramBookCodec;
 import org.academy.internal.common.ability.program.compile.ProgramCompileResult;
@@ -71,6 +72,7 @@ import org.misaka.api.common.network.annotation.SubscribePacket;
 import org.misaka.api.common.network.packet.Packet;
 import org.misaka.api.common.network.packet.PacketType;
 
+import java.nio.charset.StandardCharsets;
 import java.util.*;
 
 /**
@@ -159,7 +161,7 @@ public final class AbilityProgramManager {
             });
             var book = decoded.bookIfValid();
             if (book != null && book.schemaVersion() == ProgramBook.CURRENT_SCHEMA_VERSION
-                    && book.slots().size() > 0
+                    && !book.slots().isEmpty()
                     && book.slots().size() <= SLOT_COUNT
                     && book.hasCompatiblePrograms(category)) {
                 var definition = AbilityProgramDefinitions.find(category);
@@ -197,7 +199,7 @@ public final class AbilityProgramManager {
     ) {
         if (trigger == ProgramTriggers.Type.OWNED_PROJECTILE
                 && AbilityProgramTriggerRuntime.currentLaunch(player).isEmpty()) return;
-        try (var observation = ProgramAutomaticMetrics.dispatch(player.getUUID(), trigger)) {
+        try (var _ = ProgramAutomaticMetrics.dispatch(player.getUUID(), trigger)) {
             if (!unlocked(player)) { ProgramAutomaticMetrics.count(ProgramAutomaticMetrics.Counter.LOCKED); return; }
             var currentCategory = AbilitySystemServer.getSystem(player)
                     .getPlayerAbilityCategory(player.getUUID());
@@ -261,7 +263,6 @@ public final class AbilityProgramManager {
                     AcademyProfiler.incrementCounter("program.trigger.compile_candidates");
                     compiled = definition.compile(program, capabilities);
                 }
-                var executionSlot = slot;
                 var executable = compiled.programIfValid();
                 if (executable == null) { ProgramAutomaticMetrics.count(ProgramAutomaticMetrics.Counter.COMPILE_INVALID); continue; }
                 var loopKey = new LoopExecutionKey(player.getUUID(), category, slot, program.id());
@@ -286,7 +287,7 @@ public final class AbilityProgramManager {
                 try (var ignored = ProgramAutomaticMetrics.stage(ProgramAutomaticMetrics.Stage.EXECUTE)) {
                     outcome = OutputControl.callWithoutOutputAdjustment(() -> adapter.execute(
                             executable, player, ProgramTriggers.costMultiplier(program),
-                            executionSlot, invocation));
+                            slot, invocation));
                 }
                 ProgramAutomaticMetrics.count(!outcome.successful()
                         ? ProgramAutomaticMetrics.Counter.EXECUTION_REJECTED
@@ -295,11 +296,10 @@ public final class AbilityProgramManager {
                 if (!outcome.successful()) ProgramRunObservations.rejected(invocation, outcome.nodeId(),
                         outcome.vmDiagnostic(), outcome.port(), outcome.detail());
                 if (outcome.deferred()) {
-                    var finalSlot = slot;
                     invocation.onRunComplete(result -> {
-                        sendRunTrace(player, category, finalSlot, current.revision(), invocation, result);
+                        sendRunTrace(player, category, slot, current.revision(), invocation, result);
                         if (result.status() == ProgramVmResult.Status.COMPLETED && invocation.loopStopRequested()) {
-                            deactivateCompletedLoop(player, category, finalSlot, program);
+                            deactivateCompletedLoop(player, category, slot, program);
                         }
                     });
                 }
@@ -571,7 +571,7 @@ public final class AbilityProgramManager {
         if (behavior == null) return;
         var level = owner.level();
         var keyText = event.dimension() + "/" + event.position().asLong();
-        var key = UUID.nameUUIDFromBytes(keyText.getBytes(java.nio.charset.StandardCharsets.UTF_8));
+        var key = UUID.nameUUIDFromBytes(keyText.getBytes(StandardCharsets.UTF_8));
         if (ServerProgramScheduler.contains(level.getServer(),
                 new ServerProgramScheduler.SessionKey(owner.getUUID(), category, key, 0))
                 || !ACTIVE_BLOCK_EVENTS.add(owner.getUUID())) return;
@@ -598,7 +598,7 @@ public final class AbilityProgramManager {
                     var uuid = entityIndex++ == 0 ? event.actor() : event.hit();
                     var entity = uuid == null ? null : level.getEntity(uuid);
                     if (entity != null && event.contains(entity)
-                            && (type.equals(ProgramValueTypes.ENTITY_REFERENCE) || entity instanceof net.minecraft.world.entity.LivingEntity)) {
+                            && (type.equals(ProgramValueTypes.ENTITY_REFERENCE) || entity instanceof LivingEntity)) {
                         value = new ProgramValue<>(type, entity);
                     }
                 } else if (type.equals(ProgramValueTypes.FACTOR)) {
@@ -1586,7 +1586,7 @@ public final class AbilityProgramManager {
             this(Objects.requireNonNull(category, "category").toString());
         }
 
-        private RequestPacket(String category) {
+        private RequestPacket(@Nullable String category) {
             this.category = category == null ? "" : category;
         }
 
@@ -1623,7 +1623,7 @@ public final class AbilityProgramManager {
             this(Objects.requireNonNull(category, "category").toString(), expectedRevision, book);
         }
 
-        private ImportPacket(String category, long expectedRevision, byte[] book) {
+        private ImportPacket(@Nullable String category, long expectedRevision, byte[] book) {
             this.category = category == null ? "" : category;
             this.expectedRevision = expectedRevision;
             this.book = book == null ? new byte[0] : book.clone();
@@ -1675,7 +1675,7 @@ public final class AbilityProgramManager {
             var bytes = readBytes(buf, ProgramBookCodec.MAX_BOOK_ENCODED_BYTES);
             if (bytes.length > ProgramBookCodec.MAX_PROGRAM_ENCODED_BYTES
                     && !ProgramBookCodec.isPackageEdit(bytes)) {
-                throw new io.netty.handler.codec.DecoderException("Program exceeds packet limit");
+                throw new DecoderException("Program exceeds packet limit");
             }
             return bytes;
         }
@@ -1690,7 +1690,7 @@ public final class AbilityProgramManager {
                     slot, expectedRevision, program);
         }
 
-        private SavePacket(String category, int slot, long expectedRevision, byte[] program) {
+        private SavePacket(@Nullable String category, int slot, long expectedRevision, byte[] program) {
             this.category = category == null ? "" : category;
             this.slot = slot;
             this.expectedRevision = expectedRevision;
@@ -1742,7 +1742,7 @@ public final class AbilityProgramManager {
             this(Objects.requireNonNull(category, "category").toString(), slot, sequence);
         }
 
-        private ExecutePacket(String category, int slot, long sequence) {
+        private ExecutePacket(@Nullable String category, int slot, long sequence) {
             this.category = category == null ? "" : category;
             this.slot = slot;
             this.sequence = sequence;
@@ -1796,7 +1796,7 @@ public final class AbilityProgramManager {
             this(category, fingerprintFor(category), book, starterDismissed);
         }
 
-        private SyncPacket(String category, String extensionFingerprint, byte[] book, boolean starterDismissed) {
+        private SyncPacket(@Nullable String category, @Nullable String extensionFingerprint, byte[] book, boolean starterDismissed) {
             this.category = category == null ? "" : category;
             this.extensionFingerprint = extensionFingerprint == null
                     ? "" : extensionFingerprint;
@@ -1925,9 +1925,9 @@ public final class AbilityProgramManager {
         }
 
         public ResultPacket(
-                String category, int slot, FeedbackType type, long revision, ResultCode code,
+                @Nullable String category, int slot, @Nullable FeedbackType type, long revision, @Nullable ResultCode code,
                 @Nullable ProgramDiagnosticCode diagnostic, int nodeId,
-                ProgramVmDiagnostic vmDiagnostic, @Nullable String port, @Nullable String detail,
+                @Nullable ProgramVmDiagnostic vmDiagnostic, @Nullable String port, @Nullable String detail,
                 List<ProgramRunTrace.Step> trace, boolean traceTruncated
         ) {
             this.port = port == null ? "" : port;

@@ -14,10 +14,12 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec3;
 import org.academy.api.common.ability.Skill;
 import org.academy.api.common.vfx.SkillVfxState;
+import org.academy.internal.common.ability.Skills;
 import org.academy.internal.common.ability.shared.linear.LinearSegment;
 import org.academy.internal.common.ability.shared.linear.ResolvedLinearAttack;
 import org.academy.internal.common.ability.meltdowner.beam.MeltdownerBeamActions;
 import org.academy.internal.common.ability.level0.skills.OutputControl;
+import org.academy.internal.common.sounds.SkillSounds;
 import org.academy.internal.common.world.entity.RenderOnlyEntity;
 import org.jspecify.annotations.Nullable;
 
@@ -315,6 +317,10 @@ public class HighSpeedElectronBeam extends RenderOnlyEntity {
                         destroysProjectiles, proficiencyMilestone, ignoredTargetId));
         if (result.isEmpty()) return false;
         var attack = result.orElseThrow();
+        if (skill == Skills.SINGLE_HIGH_SPEED_ELECTRON_BEAM.get()) {
+                SkillSounds.SINGLE_HIGH_SPEED_ELECTRON_BEAM_FORM.stop(this);
+                SkillSounds.SINGLE_HIGH_SPEED_ELECTRON_BEAM_FIRE.play(this);
+            }
         setBeamLength((float) attack.original().length());
         if (attack.isRedirected()) {
             setReflection(
@@ -369,7 +375,7 @@ public class HighSpeedElectronBeam extends RenderOnlyEntity {
         return currentChargerTicks < getAttackDelayTicks();
     }
 
-    public void setIgnoredTarget(Entity target) {
+    public void setIgnoredTarget(@Nullable Entity target) {
         ignoredTargetId = target == null ? null : target.getUUID();
     }
 

@@ -9,7 +9,7 @@ public record StructurePhysicsRecovery(Status status, @Nullable StructurePhysics
     public StructurePhysicsRecovery {
         Objects.requireNonNull(status, "status");
         Objects.requireNonNull(diagnostic, "diagnostic");
-        if ((status == Status.RECOVERED) != (region != null)) {
+        if ((status == Status.RECOVERED) == (region == null)) {
             throw new IllegalArgumentException("Only a recovered result may contain a region");
         }
     }

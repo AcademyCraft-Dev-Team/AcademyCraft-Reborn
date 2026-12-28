@@ -1,5 +1,6 @@
 package org.academy.internal.common.ability.program.registry;
 
+import org.academy.internal.common.ability.program.ProgramFactorCatalog;
 import org.academy.internal.common.ability.program.editor.ProgramEditorNodeCatalog;
 import org.academy.internal.common.ability.program.migration.PrecisionProgramAliases;
 
@@ -39,7 +40,7 @@ class AbilityProgramDefinitionTest {
                 CommonProgramNodeCatalog.INSTANCE.types().size()
                         + PrecisionProgramNodeCatalog.INSTANCE.types().size(),
                 definition.editorCatalog().entries().stream().filter(entry -> !(entry.type() instanceof
-                        org.academy.internal.common.ability.program.ProgramFactorCatalog.Adapter<?> adapter)
+                        ProgramFactorCatalog.Adapter<?> adapter)
                         || adapter.source().equals(entry.id())).count()
         );
     }

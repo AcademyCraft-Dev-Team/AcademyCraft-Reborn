@@ -54,13 +54,13 @@ public final class SovereigntyRecheck {
         }
     }
 
-    private static boolean valid(ServerPlayer player, InteractionHand hand, ItemStack stack) {
-        return player.getItemInHand(hand) == stack && !stack.isEmpty() && !player.isUsingItem()
-                && stack.isItemEnabled(player.level().enabledFeatures()) && !player.getCooldowns().isOnCooldown(stack);
+    private static boolean invalid(ServerPlayer player, InteractionHand hand, ItemStack stack) {
+        return player.getItemInHand(hand) != stack || stack.isEmpty() || player.isUsingItem()
+                || !stack.isItemEnabled(player.level().enabledFeatures()) || player.getCooldowns().isOnCooldown(stack);
     }
 
     public static InteractionResult use(ServerPlayer player, InteractionHand hand, ItemStack stack) {
-        if (!valid(player, hand, stack)) return InteractionResult.FAIL;
+        if (invalid(player, hand, stack)) return InteractionResult.FAIL;
         var cancelled = CommonHooks.onItemRightClick(player, hand);
         if (cancelled != null) return cancelled;
         int count = stack.getCount();
@@ -79,16 +79,16 @@ public final class SovereigntyRecheck {
         return result;
     }
 
-    private static boolean allowed(ServerPlayer player, BlockPos pos) {
+    private static boolean blocked(ServerPlayer player, BlockPos pos) {
         var level = player.level();
-        return player.isWithinBlockInteractionRange(pos, 1.0) && !level.isOutsideBuildHeight(pos)
-                && level.getWorldBorder().isWithinBounds(pos) && level.mayInteract(player, pos)
-                && !level.getServer().isUnderSpawnProtection(level, pos, player);
+        return !player.isWithinBlockInteractionRange(pos, 1.0) || level.isOutsideBuildHeight(pos)
+                || !level.getWorldBorder().isWithinBounds(pos) || !level.mayInteract(player, pos)
+                || level.getServer().isUnderSpawnProtection(level, pos, player);
     }
 
     public static InteractionResult useOn(ServerPlayer player, InteractionHand hand, ItemStack stack, BlockHitResult hit) {
         var pos = hit.getBlockPos();
-        if (!valid(player, hand, stack) || !allowed(player, pos)) return InteractionResult.FAIL;
+        if (invalid(player, hand, stack) || blocked(player, pos)) return InteractionResult.FAIL;
         var level = player.level();
         var state = level.getBlockState(pos);
         if (!state.getBlock().isEnabled(level.enabledFeatures())) return InteractionResult.FAIL;
@@ -116,7 +116,7 @@ public final class SovereigntyRecheck {
                 }
             }
         }
-        if (event.getUseItem().isFalse() || !event.getUseItem().isTrue() && !valid(player, hand, stack))
+        if (event.getUseItem().isFalse() || !event.getUseItem().isTrue() && invalid(player, hand, stack))
             return InteractionResult.PASS;
         int count = stack.getCount();
         var result = stack.useOn(context);
@@ -131,7 +131,7 @@ public final class SovereigntyRecheck {
                                          int height, int sequence) {
         var player = mode.player;
         var level = player.level();
-        if (!allowed(player, pos) || pos.getY() > height || player.blockActionRestricted(level, pos, mode.getGameModeForPlayer()))
+        if (blocked(player, pos) || pos.getY() > height || player.blockActionRestricted(level, pos, mode.getGameModeForPlayer()))
             return InteractionResult.FAIL;
         var event = CommonHooks.onLeftClickBlock(player, pos, face, action);
         if (event.isCanceled()) return InteractionResult.FAIL;

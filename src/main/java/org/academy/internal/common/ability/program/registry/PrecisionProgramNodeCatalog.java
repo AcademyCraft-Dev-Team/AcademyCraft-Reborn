@@ -8,9 +8,11 @@ import org.academy.api.common.ability.program.*;
 import org.academy.internal.common.ability.mentalout.precision.PrecisionGraph;
 import org.academy.internal.common.ability.program.ProgramImmunityFilter;
 
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 /**
  * Compatibility catalog for graphs imported from Precision Operation.
@@ -153,7 +155,7 @@ public final class PrecisionProgramNodeCatalog implements ProgramNodeLookup {
         }
 
         private static List<ProgramPortDefinition> inputs(PrecisionGraph.NodeKind kind) {
-            var ports = new java.util.ArrayList<>(kind.inputDefinitions().stream().map(definition -> new ProgramPortDefinition(
+            var ports = new ArrayList<>(kind.inputDefinitions().stream().map(definition -> new ProgramPortDefinition(
                     definition.key(), valueType(definition.type()), definition.required(), definition.maxConnections())).toList());
             if (kind == PrecisionGraph.NodeKind.GUARD_MODE) {
                 ports.add(ProgramPortDefinition.optionalInput("guard_detection", ProgramValueTypes.FLOAT));
@@ -201,8 +203,8 @@ public final class PrecisionProgramNodeCatalog implements ProgramNodeLookup {
         @Override
         public ProgramNodeScope scope() {
             if (kind == PrecisionGraph.NodeKind.TARGET_MISIDENTIFICATION) {
-                return new ProgramNodeScope(java.util.Set.of(MENTALOUT),
-                        java.util.Set.of(AcademyCraft.academy("target_misidentification")));
+                return new ProgramNodeScope(Set.of(MENTALOUT),
+                        Set.of(AcademyCraft.academy("target_misidentification")));
             }
             return ProgramNodeScope.category(MENTALOUT);
         }

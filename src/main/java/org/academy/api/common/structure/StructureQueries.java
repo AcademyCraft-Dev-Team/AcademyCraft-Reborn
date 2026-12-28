@@ -4,7 +4,9 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.phys.Vec3;
 import org.academy.internal.common.structure.StructureBackendRouter;
+import org.academy.internal.common.structure.space.LoadedStructureProximity;
 
+import java.util.List;
 import java.util.Optional;
 
 /** Server-thread targeting of the selected backend's loaded structures. */
@@ -20,13 +22,13 @@ public final class StructureQueries {
      * require line of sight, acquire leases, or load chunks. Incomplete/unsupported coverage
      * throws instead of presenting a partial list as the nearest result. At most 1,024 candidates.
      */
-    public static java.util.List<StructureProximity> nearby(ServerLevel host, Vec3 center, double radius) {
-        return org.academy.internal.common.structure.space.LoadedStructureProximity.nearby(host, center, radius);
+    public static List<StructureProximity> nearby(ServerLevel host, Vec3 center, double radius) {
+        return LoadedStructureProximity.nearby(host, center, radius);
     }
 
     /** Fresh loaded collision-geometry distance; callers must also check their saved runtime ID. */
     public static Optional<StructureProximity> proximity(ServerLevel host, StructureRef reference, Vec3 point) {
-        return org.academy.internal.common.structure.space.LoadedStructureProximity.proximity(host, reference, point);
+        return LoadedStructureProximity.proximity(host, reference, point);
     }
 
     /**

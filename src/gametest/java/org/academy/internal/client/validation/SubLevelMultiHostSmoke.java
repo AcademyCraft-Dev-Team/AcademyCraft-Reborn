@@ -24,6 +24,7 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Objects;
 import java.util.UUID;
 
 /** Default public capture path in all three vanilla hosts, with persistent restart fixtures. */
@@ -203,8 +204,8 @@ final class SubLevelMultiHostSmoke {
     }
 
     private static List<ServerLevel> hosts(MinecraftServer server) {
-        return List.of(server.overworld(), java.util.Objects.requireNonNull(server.getLevel(Level.NETHER)),
-                java.util.Objects.requireNonNull(server.getLevel(Level.END)));
+        return List.of(server.overworld(), Objects.requireNonNull(server.getLevel(Level.NETHER)),
+                Objects.requireNonNull(server.getLevel(Level.END)));
     }
 
     private static int legacyClaims(MinecraftServer server) {

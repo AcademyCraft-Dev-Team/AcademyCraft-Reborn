@@ -17,6 +17,7 @@ import org.academy.internal.common.structure.StructureBackendRouter;
 import java.util.IdentityHashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
@@ -67,25 +68,26 @@ final class LiveExtractionMotion {
 
     static StructureOperation.Result<StructureExtraction.Snapshot> begin(StructureOperation.Context context,
                                                                           StructureExtraction.Plan plan) {
-        var registry = registry(context.host().getServer());
+        var host = context.host();
+        var registry = registry(host.getServer());
         prune(registry);
-        if (registry.active.containsKey(context.reference()) || LiveStructureOrientation.controls(context.host(), context.reference())) {
+        if (registry.active.containsKey(context.reference()) || LiveStructureOrientation.controls(host, context.reference())) {
             return failure(StructureOperation.Status.CONFLICT, "extraction_control_busy");
         }
         if (registry.receipts.size() >= MAX_RECEIPTS || registry.active.size() >= MAX_PLANS) {
             return failure(StructureOperation.Status.CONFLICT, "extraction_receipt_capacity");
         }
-        var access = StructureBackendRouter.orientationAccess(context.host(), context.reference()).orElse(null);
+        var access = StructureBackendRouter.orientationAccess(host, context.reference()).orElse(null);
         var body = authorized(context, plan.request().controlId()).orElse(null);
         if (access == null || body == null) return failure(StructureOperation.Status.STALE, "extraction_authority_lost");
         if (!body.body().terrainReady()) return failure(StructureOperation.Status.TERRAIN_PENDING, "extraction_terrain_pending");
         if (!plan.reference().equals(context.reference()) || !plan.runtimeId().equals(context.runtimeId())
                 || plan.contentRevision() != context.expectedContentRevision()
-                || plan.poseRevision() != body.body().poseRevision() || context.host().getGameTime() > plan.expiresAtGameTime()) {
+                || plan.poseRevision() != body.body().poseRevision() || host.getGameTime() > plan.expiresAtGameTime()) {
             return failure(StructureOperation.Status.STALE, "extraction_plan_stale");
         }
         var entry = new Entry(context, plan, access, body.body());
-        access.cancelQueuedTranslation(context.host(), context.reference(), plan.request().controlId());
+        access.cancelQueuedTranslation(host, context.reference(), plan.request().controlId());
         registry.active.put(context.reference(), entry);
         registry.receipts.put(entry.id, entry);
         return entry.result;
@@ -194,14 +196,15 @@ final class LiveExtractionMotion {
                 var rotation = OrientationTargets.integrateRotation(body.motion().pose(), body.motion().localCenterOfMass(),
                         angular.nextAngularVelocity(), .05);
                 var nextPose = new StructurePose(rotation.worldOrigin().add(displacement), rotation.rotation());
-                boolean loaded = loadedClearanceEnvelope(entry.context.host(), body, displacement);
+                var host = entry.context.host();
+                boolean loaded = loadedClearanceEnvelope(host, body, displacement);
                 if (CaptureSoftClearance.traceEnabled()) AcademyCraft.LOGGER.info(
                         "EXTRACTION_PRE_TERRAIN tick={} gameTick={} operation={} body={} pose={} next={} velocity={} angular={} displacement={} loaded={} waypoint={} target={}",
-                        tick, entry.context.host().getGameTime(), entry.id, body.reference(), body.motion().pose(), nextPose,
+                        tick, host.getGameTime(), entry.id, body.reference(), body.motion().pose(), nextPose,
                         body.linearVelocity(), body.motion().angularVelocity(), displacement, loaded, entry.waypoint,
                         entry.centerPath.get(entry.waypoint));
                 if (nextPose.equals(body.motion().pose()) || !loaded) continue;
-                int destroyed = CaptureSoftClearance.clearMotion(entry.context.host(), entry.context.actor(), body, nextPose);
+                int destroyed = CaptureSoftClearance.clearMotion(host, entry.context.actor(), body, nextPose);
                 if (CaptureSoftClearance.traceEnabled()) AcademyCraft.LOGGER.info(
                         "EXTRACTION_PRE_TERRAIN_END tick={} operation={} destroyed={}", tick, entry.id, destroyed);
                 if (destroyed > 0) {
@@ -238,9 +241,10 @@ final class LiveExtractionMotion {
             return;
         }
         var body = observed.body();
+        var host = entry.context.host();
         if (CaptureSoftClearance.traceEnabled()) AcademyCraft.LOGGER.info(
                 "EXTRACTION_SUBSTEP_OBSERVED tick={} gameTick={} sequence={} operation={} body={} pose={} velocity={} angular={} content={} poseRevision={} ready={} mass={} seconds={}",
-                entry.context.host().getServer().getTickCount(), entry.context.host().getGameTime(), sequence, entry.id,
+                host.getServer().getTickCount(), host.getGameTime(), sequence, entry.id,
                 body.reference(), body.motion().pose(), body.linearVelocity(), body.motion().angularVelocity(), body.contentRevision(),
                 body.poseRevision(), body.terrainReady(), observed.mass(), seconds);
         if (CaptureSoftClearance.traceEnabled() && !entry.geometryTraced) {
@@ -249,7 +253,7 @@ final class LiveExtractionMotion {
                     entry.id, body.reference(), body.motion().localCenterOfMass(), body.localBoxes());
         }
         if (!body.terrainReady()) {
-            entry.hoverClock.observe(entry.context.host().getServer().getTickCount(), false);
+            entry.hoverClock.observe(host.getServer().getTickCount(), false);
             entry.result = result(entry, StructureOperation.Status.TERRAIN_PENDING, StructureExtraction.Phase.PREPARING,
                     "extraction_terrain_pending");
             return;
@@ -265,56 +269,56 @@ final class LiveExtractionMotion {
         var angular = OrientationController.rotate(body.motion(), entry.targetRotation, entry.angularLimits, seconds);
         boolean arrived = entry.waypoint == path.size() - 1 && step.stable() && angular.angleError() <= .01
                 && body.motion().angularVelocity().length() <= .05;
-        long now = entry.context.host().getGameTime();
+        long now = host.getGameTime();
         // The next velocity, not the old standing velocity, defines queried terrain coverage.
         var projected = new OrientationBackendAccess.Body(body.reference(), body.runtimeId(), body.contentRevision(),
                 body.poseRevision(), new OrientationController.State(body.motion().pose(), body.motion().localCenterOfMass(),
                 angular.nextAngularVelocity(), body.motion().maximumInertia()), step.velocity(), body.freeAcceleration(), body.localBoxes(),
                 body.baselines(), body.terrainReady());
-        var world = new OrientationWorldSnapshot(entry.context.host(), projected, sequence, seconds, cells);
+        var world = new OrientationWorldSnapshot(host, projected, sequence, seconds, cells);
         var clearance = sweep(projected, step.displacement(), seconds, sequence,
                 entry.plan.request().limits().maxShapeTests(), world, entry.access.positionRounding(body));
         if (clearance != OrientationSweep.Status.CLEAR) {
             if (clearance == OrientationSweep.Status.BLOCKED
-                    && entry.lastSoftClearTick != entry.context.host().getServer().getTickCount()) {
+                    && entry.lastSoftClearTick != host.getServer().getTickCount()) {
                 // A command begun after the Pre event gets at most one fallback; ongoing
                 // operations already consumed this tick's clearance budget before terrain built.
-                entry.lastSoftClearTick = entry.context.host().getServer().getTickCount();
+                entry.lastSoftClearTick = host.getServer().getTickCount();
                 var rotation = OrientationTargets.integrateRotation(body.motion().pose(), body.motion().localCenterOfMass(),
                         angular.nextAngularVelocity(), seconds);
                 var nextPose = new StructurePose(rotation.worldOrigin().add(step.displacement()), rotation.rotation());
-                if (CaptureSoftClearance.clearMotion(entry.context.host(), entry.context.actor(), body, nextPose) > 0) {
+                if (CaptureSoftClearance.clearMotion(host, entry.context.actor(), body, nextPose) > 0) {
                     // Break callbacks may change both world and authority. Do not apply this
                     // command or reuse the old collision snapshot after any successful write.
-                    entry.hoverClock.observe(entry.context.host().getServer().getTickCount(), false);
+                    entry.hoverClock.observe(host.getServer().getTickCount(), false);
                     entry.result = result(entry, StructureOperation.Status.TERRAIN_PENDING,
                             StructureExtraction.Phase.PREPARING, "extraction_soft_obstacles_changed");
                     return;
                 }
             }
             if (clearance == OrientationSweep.Status.TERRAIN_PENDING) {
-                entry.hoverClock.observe(entry.context.host().getServer().getTickCount(), false);
+                entry.hoverClock.observe(host.getServer().getTickCount(), false);
                 entry.result = result(entry, StructureOperation.Status.TERRAIN_PENDING, StructureExtraction.Phase.PREPARING,
                         "extraction_terrain_pending");
                 return;
             }
             finish(registry, entry, clearance == OrientationSweep.Status.STALE ? StructureOperation.Status.STALE
-                    : StructureOperation.Status.BLOCKED, StructureExtraction.Phase.BLOCKED, "extraction_" + clearance.name().toLowerCase(java.util.Locale.ROOT));
+                    : StructureOperation.Status.BLOCKED, StructureExtraction.Phase.BLOCKED, "extraction_" + clearance.name().toLowerCase(Locale.ROOT));
             return;
         }
         if (!world.current() || authorized(entry.context, entry.control()).filter(current ->
                 observed.mass() == current.mass() && body.sameObservation(current.body())).isEmpty()
-                || !entry.access.applyMotion(entry.context.host(), observed, step.velocity(), angular.nextAngularVelocity())) {
+                || !entry.access.applyMotion(host, observed, step.velocity(), angular.nextAngularVelocity())) {
             finish(registry, entry, StructureOperation.Status.STALE, StructureExtraction.Phase.EXPIRED, "extraction_observation_changed");
             return;
         }
         if (CaptureSoftClearance.traceEnabled()) AcademyCraft.LOGGER.info(
                 "EXTRACTION_SUBSTEP_APPLIED tick={} sequence={} operation={} velocity={} angular={} displacement={} force={} torque={}",
-                entry.context.host().getServer().getTickCount(), sequence, entry.id, step.velocity(), angular.nextAngularVelocity(),
+                host.getServer().getTickCount(), sequence, entry.id, step.velocity(), angular.nextAngularVelocity(),
                 step.displacement(), step.force(), angular.maximumAppliedTorque());
         // Only admitted motion counts. Receipt polls and solver substeps cannot accelerate
         // the clock, and terrain waits or a disturbed pose preserve the remaining hold time.
-        int hoverTicks = entry.hoverClock.observe(entry.context.host().getServer().getTickCount(), arrived);
+        int hoverTicks = entry.hoverClock.observe(host.getServer().getTickCount(), arrived);
         if (arrived && entry.arrivedAt < 0) entry.arrivedAt = now;
         if (arrived && hoverTicks >= entry.plan.request().hoverTicks()) {
             finish(registry, entry, StructureOperation.Status.COMPLETED, StructureExtraction.Phase.RELEASED, "extraction_hover_completed");

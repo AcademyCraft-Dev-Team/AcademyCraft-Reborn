@@ -6,6 +6,7 @@ import net.minecraft.world.entity.player.Player;
 import org.academy.internal.client.renderer.entity.layers.quantum.QuantumData;
 import org.academy.internal.common.attachment.AttachmentTypes;
 import org.academy.internal.common.world.damagesource.DamageTypes;
+import org.jetbrains.annotations.Contract;
 import org.jspecify.annotations.Nullable;
 
 public class QuantumUtil {
@@ -13,6 +14,7 @@ public class QuantumUtil {
         return !alive || spectator || creative;
     }
 
+    @Contract("null -> true")
     public static boolean isImmuneTarget(@Nullable LivingEntity target) {
         if (target == null) return true;
         boolean spectator = target.isSpectator();
@@ -20,7 +22,7 @@ public class QuantumUtil {
         return shouldSkipQuantum(target.isAlive(), spectator, creative);
     }
 
-    public static void enableQuantum(LivingEntity target, float intensity, int color) {
+    public static void enableQuantum(@Nullable LivingEntity target, float intensity, int color) {
         if (isImmuneTarget(target)) return;
         var data = new QuantumData(true, intensity, color, 600);
         target.setData(AttachmentTypes.QUANTUM_DATA.get(), data);

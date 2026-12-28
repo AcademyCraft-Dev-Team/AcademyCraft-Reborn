@@ -7,6 +7,7 @@ import net.minecraft.world.level.ChunkPos;
 import org.junit.jupiter.api.Test;
 
 import java.util.HashSet;
+import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -44,6 +45,6 @@ class ChunkSwapServiceSyncTest {
     void zeroRadiusStillRepairsTheCollisionChunk() {
         var center = new ChunkPos(41, -17);
 
-        assertEquals(java.util.List.of(center), ChunkSwapService.carrierResyncOrder(center, 0));
+        assertEquals(List.of(center), ChunkSwapService.carrierResyncOrder(center, 0));
     }
 }

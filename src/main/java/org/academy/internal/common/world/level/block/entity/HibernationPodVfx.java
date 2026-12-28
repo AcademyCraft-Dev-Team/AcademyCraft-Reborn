@@ -85,7 +85,7 @@ public final class HibernationPodVfx {
         spawn(level, mainPos, MIST_BURST, torso, outward, PUSH_BURST_SCALE, LIFE_PUSH);
         spawn(level, mainPos, MIST_STREAM, torso, outward, PUSH_STREAM_SCALE, LIFE_PUSH);
         // 门口接住外溢，避免推力停在舱内。
-        Vec3 door = doorPos(mainPos, doorFacing, TORSO_Y);
+        Vec3 door = doorPos(mainPos, doorFacing);
         spawn(level, mainPos, MIST_STREAM, door, outward, STREAM_SCALE, LIFE_PUFF);
         spawn(level, mainPos, MIST_BURST, door, outward, BURST_SCALE, LIFE_PUFF);
     }
@@ -94,10 +94,10 @@ public final class HibernationPodVfx {
         return new Vec3(mainPos.getX() + 0.5, mainPos.getY() + y, mainPos.getZ() + 0.5);
     }
 
-    private static Vec3 doorPos(BlockPos mainPos, Direction door, double y) {
+    private static Vec3 doorPos(BlockPos mainPos, Direction door) {
         return new Vec3(
                 mainPos.getX() + 0.5 + door.getStepX() * DOOR_MOUTH,
-                mainPos.getY() + y,
+                mainPos.getY() + TORSO_Y,
                 mainPos.getZ() + 0.5 + door.getStepZ() * DOOR_MOUTH
         );
     }

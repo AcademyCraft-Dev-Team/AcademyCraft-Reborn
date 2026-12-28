@@ -2,6 +2,7 @@ package org.academy.internal.common.ability.teleport.skills.lv2;
 
 import org.academy.api.common.ability.SkillCastPoseId;
 import org.academy.api.server.ability.AbilityCastPresentation;
+import org.academy.api.server.ability.CoordinatedEmpowermentQuery;
 
 import com.mojang.blaze3d.platform.InputConstants;
 import io.netty.buffer.ByteBuf;
@@ -229,7 +230,7 @@ public final class PiercingTeleportation extends Skill {
             var player = packet.getPacketListener().getPlayer();
             var distance = packet.getDistance();
             var skill = Skills.PIERCING_TELEPORTATION.get();
-            double maxDistance = org.academy.api.server.ability.CoordinatedEmpowermentQuery.isCoordinated(player)
+            double maxDistance = CoordinatedEmpowermentQuery.isCoordinated(player)
                     ? 128.0 : MAX_DISTANCE;
             if (!Double.isFinite(distance) || distance < 0.0 || distance > maxDistance) return;
 

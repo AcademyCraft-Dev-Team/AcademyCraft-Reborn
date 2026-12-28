@@ -3,6 +3,7 @@ package org.academy.internal.common.ability.program;
 import com.google.gson.GsonBuilder;
 import com.mojang.authlib.GameProfile;
 import com.mojang.serialization.MapCodec;
+import com.sun.management.ThreadMXBean;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
 import net.minecraft.core.registries.Registries;
@@ -23,6 +24,7 @@ import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.entity.Marker;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.Rotation;
+import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.storage.LevelResource;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.TicketStorage;
@@ -44,7 +46,9 @@ import org.academy.internal.common.sublevel.SubLevelStructureHandle;
 import org.academy.internal.common.sublevel.SubLevelStructureRefs;
 import org.academy.mixin.common.ServerLevelEntityManagerAccessor;
 import org.jspecify.annotations.NonNull;
+import org.jspecify.annotations.Nullable;
 
+import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.lang.management.ManagementFactory;
@@ -54,6 +58,8 @@ import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
+import java.util.OptionalDouble;
 import java.util.UUID;
 import java.util.function.Function;
 import java.util.function.Supplier;
@@ -101,7 +107,7 @@ public final class ProgramQueryBenchmarkGameTests {
         private List<Workload> structureWorkloads;
         private String expected;
         private boolean finished;
-        private com.sun.management.ThreadMXBean allocationBean;
+        private ThreadMXBean allocationBean;
         private boolean restoreAllocationDisabled;
 
         private Scenario(GameTestHelper helper) {
@@ -122,7 +128,7 @@ public final class ProgramQueryBenchmarkGameTests {
         private void start() {
             guarded(() -> {
                 check(!AcademyProfiler.isCapturingZones() && !AcademyProfiler.isSampling(), "profiler must start disabled");
-                if (ManagementFactory.getThreadMXBean() instanceof com.sun.management.ThreadMXBean bean
+                if (ManagementFactory.getThreadMXBean() instanceof ThreadMXBean bean
                         && bean.isThreadAllocatedMemorySupported()) {
                     try {
                         restoreAllocationDisabled = !bean.isThreadAllocatedMemoryEnabled();
@@ -180,7 +186,7 @@ public final class ProgramQueryBenchmarkGameTests {
             for (int index = 0; index < count; index++) {
                 var entity = new Marker(EntityTypes.MARKER, host);
                 entity.setUUID(uuid("entity-" + index));
-                entity.setPos(center.x + index % 32 - 15.5, center.y, center.z + index / 32 - 15.5);
+                entity.setPos(center.x + index % 32 - 15.5, center.y, center.z + Math.floorDiv(index, 32) - 15.5);
                 entity.setNoGravity(true);
                 check(host.addFreshEntity(entity), "benchmark marker could not be added");
                 entities.add(entity);
@@ -305,23 +311,23 @@ public final class ProgramQueryBenchmarkGameTests {
                         return "small,sparse4096";
                     }),
                     new Workload("structure_distance_sparse", () -> resolver.structureDistanceTo(sparse, origin), value -> {
-                        check(((java.util.OptionalDouble) value).isPresent(), "live structure distance unavailable"); return "present";
+                        check(((OptionalDouble) value).isPresent(), "live structure distance unavailable"); return "present";
                     }),
                     contents("structure_contents_small", structures.get(0), 1, 1),
                     contents("structure_contents_sparse4096", sparse, 4096, 46),
                     new Workload("structure_contents_stale", () -> resolver.structureContents(stale), value -> {
-                        check(((java.util.Optional<?>) value).isEmpty(), "stale runtime admitted"); return "unavailable";
+                        check(((Optional<?>) value).isEmpty(), "stale runtime admitted"); return "unavailable";
                     }),
                     new Workload("summary_budget_reject", () -> StructureSpaces.resolve(host.getServer(), sparse.reference())
                             .orElseThrow().world().summarize(4095), value -> {
-                        check(((java.util.Optional<?>) value).isEmpty(), "partial over-budget summary escaped"); return "unavailable";
+                        check(((Optional<?>) value).isEmpty(), "partial over-budget summary escaped"); return "unavailable";
                     }));
             workload = structureWorkloads.getFirst(); workloadIndex = 0; startWorkload();
         }
 
         private Workload contents(String name, ProgramStructureReference reference, int cells, int blocks) {
             return new Workload(name, () -> resolver.structureContents(reference), value -> {
-                var summary = (StructureBlockSummary) ((java.util.Optional<?>) value).orElseThrow();
+                var summary = (StructureBlockSummary) ((Optional<?>) value).orElseThrow();
                 check(summary.scannedCells() == cells && summary.counts().equals(Map.of(Blocks.IRON_BLOCK.defaultBlockState(), blocks)),
                         "summary cells or block states changed: " + name);
                 return cells + ":iron=" + blocks;
@@ -338,7 +344,7 @@ public final class ProgramQueryBenchmarkGameTests {
         }
 
         private void verifyLiveStructureChange() {
-            var target = structures.get(0);
+            var target = structures.getFirst();
             var handle = StructureSpaces.resolve(host.getServer(), target.reference()).orElseThrow();
             check(handle instanceof SubLevelStructureHandle, "physical capture must use plot-backed structures");
             var bounds = ((SubLevelStructureHandle) handle).subLevel().localBounds();
@@ -362,7 +368,7 @@ public final class ProgramQueryBenchmarkGameTests {
             assertions.put("inactive_and_stale_runtime_rejected", true); assertions.put("capture_on_off_equivalence", true);
         }
 
-        private void place(BlockPos position, net.minecraft.world.level.block.state.BlockState state) {
+        private void place(BlockPos position, BlockState state) {
             var key = position.immutable();
             if (placed.contains(key)) return;
             check(host.getBlockState(key).isAir() && host.getBlockEntity(key) == null, "fixture would replace existing block");
@@ -385,7 +391,7 @@ public final class ProgramQueryBenchmarkGameTests {
             AcademyCraft.LOGGER.info("PRECISION_QUERY_BENCHMARK_PASSED cases={}", cases.size()); helper.succeed();
         }
 
-        private void write(boolean passed, Throwable failure) throws java.io.IOException {
+        private void write(boolean passed, @Nullable Throwable failure) throws IOException {
             var result = new LinkedHashMap<String, Object>();
             result.put("passed", passed); result.put("baseline", "0ad66ef7");
             result.put("stage", System.getProperty("academy.precisionQueryBenchmark.stage", "baseline"));

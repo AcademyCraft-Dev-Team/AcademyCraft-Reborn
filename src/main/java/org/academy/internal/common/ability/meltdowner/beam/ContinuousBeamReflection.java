@@ -86,7 +86,7 @@ public final class ContinuousBeamReflection {
 
     static boolean isCandidateEligible(
             @Nullable UUID leasedReflectorId,
-            UUID candidateId,
+            @Nullable UUID candidateId,
             boolean active,
             boolean leaseMaintainable
     ) {

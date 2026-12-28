@@ -41,7 +41,7 @@ final class MentalResistanceTracker {
     }
 
     int remainingTicks(UUID subjectId, long now) {
-        return (int) Math.clamp(blockedUntil.getOrDefault(subjectId, now) - now, 0, BLOCK_TICKS);
+        return Math.clamp(blockedUntil.getOrDefault(subjectId, now) - now, 0, BLOCK_TICKS);
     }
 
     void remove(UUID subjectId) {

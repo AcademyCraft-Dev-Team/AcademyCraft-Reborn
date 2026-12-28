@@ -63,7 +63,7 @@ class LayoutV2Test {
         layout.addChild(
             "child",
             fill(20f, 10f).apply {
-                layoutParams = AnchorLayoutWidget.LayoutParams().stretch(true, false).height(10f)
+                layoutParams = AnchorLayoutWidget.LayoutParams().stretch(x = true, y = false).height(10f)
             }
         )
         layout.measureAndLayout(100f, 50f)
@@ -79,7 +79,7 @@ class LayoutV2Test {
             "child",
             fill(20f, 10f).apply {
                 layoutParams = AnchorLayoutWidget.LayoutParams()
-                    .stretch(true, false).anchors(0.25f, 0f).anchors2(0.75f, -1f).height(10f)
+                    .stretch(x = true, y = false).anchors(0.25f, 0f).anchors2(0.75f, -1f).height(10f)
             }
         )
         layout.measureAndLayout(100f, 50f)

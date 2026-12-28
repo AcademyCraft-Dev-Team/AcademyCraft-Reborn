@@ -5,6 +5,7 @@ import net.minecraft.client.player.ClientInput;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.world.entity.player.Input;
+import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.levelgen.Heightmap;
@@ -24,6 +25,7 @@ import org.academy.internal.common.sublevel.SubLevelId;
 import org.academy.internal.common.sublevel.SubLevelRuntime;
 import org.academy.internal.common.sublevel.SubLevelServer;
 import org.academy.mixin.common.MixinServerGamePacketListenerNativeStructureAccess;
+import org.jspecify.annotations.Nullable;
 
 import java.nio.file.Files;
 import java.util.ArrayList;
@@ -57,7 +59,7 @@ public final class SubLevelGroundWalkingSmoke {
     }
 
     @SubscribeEvent
-    public static void client(ClientTickEvent.Post event) {
+    public static void client(ClientTickEvent.Post ignored) {
         if (!ENABLED || finished) return;
         var mc = Minecraft.getInstance();
         if (mc.level == null || mc.player == null) return;
@@ -91,7 +93,7 @@ public final class SubLevelGroundWalkingSmoke {
                         server.execute(() -> AcademyCraft.LOGGER.error(
                                 "GROUND_SOURCE_COMPARE pos={} client={} server={} full={} tracked={}",
                                 source, observed, host.getBlockState(source), host.getChunkAt(source).getFullStatus(),
-                                host.getChunkSource().chunkMap.getPlayers(new net.minecraft.world.level.ChunkPos(
+                                host.getChunkSource().chunkMap.getPlayers(new ChunkPos(
                                         source.getX() >> 4, source.getZ() >> 4), false).size()));
                     }
                     require(observed.isAir(), "Captured source cell remains as a client ghost: "
@@ -204,7 +206,7 @@ public final class SubLevelGroundWalkingSmoke {
         var p = source.getFirst();
         AcademyCraft.LOGGER.info("GROUND_SOURCE_CAPTURE pos={} state={} full={} tracked={}",
                 p, host.getBlockState(p), host.getChunkAt(p).getFullStatus(),
-                host.getChunkSource().chunkMap.getPlayers(new net.minecraft.world.level.ChunkPos(
+                host.getChunkSource().chunkMap.getPlayers(new ChunkPos(
                         p.getX() >> 4, p.getZ() >> 4), false).size());
     }
 
@@ -231,7 +233,7 @@ public final class SubLevelGroundWalkingSmoke {
         }
     }
 
-    private static void finish(Minecraft mc, Throwable problem) {
+    private static void finish(Minecraft mc, @Nullable Throwable problem) {
         if (finished) return;
         finished = true;
         INPUT.forward = false;

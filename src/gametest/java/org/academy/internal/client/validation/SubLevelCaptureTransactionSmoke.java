@@ -1,6 +1,8 @@
 package org.academy.internal.client.validation;
 
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.world.level.block.Blocks;
 import org.academy.AcademyCraft;
@@ -58,8 +60,8 @@ final class SubLevelCaptureTransactionSmoke {
                 && "position_claimed".equals(conflict.get().detail()), "reentrant capture ignored ownership claim");
         require(StructureTransactions.discard(server, claimed.structure().orElseThrow()), "claim fixture cleanup failed");
 
-        var copper = net.minecraft.core.registries.BuiltInRegistries.BLOCK.getValue(
-                net.minecraft.resources.Identifier.withDefaultNamespace("copper_block"));
+        var copper = BuiltInRegistries.BLOCK.getValue(
+                Identifier.withDefaultNamespace("copper_block"));
         for (var state : List.of(copper.defaultBlockState(), Blocks.IRON_BARS.defaultBlockState(),
                 org.academy.internal.common.world.level.block.Blocks.LABORATORY_LIGHT_GRATE.get().defaultBlockState())) {
             host.setBlock(source, state, 3);

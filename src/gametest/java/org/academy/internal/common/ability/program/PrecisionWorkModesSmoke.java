@@ -1,6 +1,7 @@
 package org.academy.internal.common.ability.program;
 
 import net.minecraft.core.BlockPos;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.entity.EntityTypes;
@@ -27,6 +28,7 @@ import org.academy.internal.common.ability.darkmatter.program.ServerDarkmatterPr
 import org.academy.internal.common.ability.darkmatter.skills.lv3.DarkmatterRadiation;
 import org.academy.internal.common.ability.program.registry.ProgramNodeExecutor;
 import org.academy.internal.common.world.damagesource.DestroyBlocksSetting;
+import org.academy.internal.common.world.item.DarkmatterBlockItem;
 
 import java.util.HashMap;
 import java.util.List;
@@ -53,7 +55,7 @@ public final class PrecisionWorkModesSmoke {
     public static void checkShapedItem(ServerPlayer player) {
         check(player.getInventory().getNonEquipmentItems().stream()
                 .filter(stack -> stack.is(org.academy.internal.common.world.item.Items.DARKMATTER_BLOCK.get()))
-                .map(org.academy.internal.common.world.item.DarkmatterBlockItem::profile)
+                .map(DarkmatterBlockItem::profile)
                 .anyMatch(profile -> profile.hardness() == 4.25f && profile.explosionResistance() == 36.75f
                         && profile.gravity() && profile.behavior().range() == 3
                         && profile.behavior().template().map(Object::toString).orElse("").equals("minecraft:oak_fence")),
@@ -169,7 +171,7 @@ public final class PrecisionWorkModesSmoke {
         transaction.release();
     }
 
-    private static ProgramVmContext context(net.minecraft.resources.Identifier id, ProgramActionTransaction transaction, Object runtime) {
+    private static ProgramVmContext context(Identifier id, ProgramActionTransaction transaction, Object runtime) {
         var context = new ProgramVmContext(0, new HashMap<>(), new HashMap<>(), new ProgramExecutionFrame(transaction, runtime));
         context.enterNode(1, id);
         return context;

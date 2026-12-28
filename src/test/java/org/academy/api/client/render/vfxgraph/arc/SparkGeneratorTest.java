@@ -3,6 +3,7 @@ package org.academy.api.client.render.vfxgraph.arc;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class SparkGeneratorTest {
@@ -17,7 +18,7 @@ class SparkGeneratorTest {
         var sparks = SparkGenerator.generate(arc, 1.0f, 0.005f, 0.05f, 0.5f, 42L);
 
         // 12-point arc → 2 branches (main + 1 end) → 2 endpoints → all survive (rate=1.0)
-        assertTrue(sparks.size() >= 1, "Should have at least 1 spark");
+        assertFalse(sparks.isEmpty(), "Should have at least 1 spark");
 
         for (var s : sparks) {
             assertTrue(s.lifetime() > 0, "Spark lifetime should be positive");

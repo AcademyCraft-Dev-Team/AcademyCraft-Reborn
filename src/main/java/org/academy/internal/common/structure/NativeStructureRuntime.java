@@ -162,7 +162,7 @@ public final class NativeStructureRuntime implements StructureBackend {
             if (manifest.slotClaimed(slot) || manifest.hasRecovery(slot)
                     || manifest.entries().stream().anyMatch(entry -> entry.slot() == candidate)) continue;
             var level = server.getLevel(NativeStructureDimensions.slotKey(slot));
-            if (level == null || NativeStructureStorageErrors.failed(level) || !emptyContainer(level)
+            if (level == null || NativeStructureStorageErrors.failed(level) || hasContents(level)
                     || NativeStructureStorageErrors.failed(level)) continue;
             var reference = new StructureRef(UUID.randomUUID(), hostLevel.dimension().identifier(), ID, 0);
             var entry = new Entry(reference, slot, pose, true, false);
@@ -302,13 +302,13 @@ public final class NativeStructureRuntime implements StructureBackend {
         var level = server.getLevel(NativeStructureDimensions.slotKey(entry.slot()));
         if (level == null || NativeStructureStorageErrors.failed(level)) return false;
         try {
-            if (!emptyContainer(level)) return false;
+            if (hasContents(level)) return false;
             var area = new BoundingBox(-32, level.getMinY(), -32,
                     31, level.getMaxY(), 31);
             level.getBlockTicks().clearArea(area);
             level.getFluidTicks().clearArea(area);
             level.save(null, true, false);
-            if (NativeStructureStorageErrors.failed(level) || !emptyContainer(level)) return false;
+            if (NativeStructureStorageErrors.failed(level) || hasContents(level)) return false;
             manifest.removeEntry(reference.id());
             manifest.releaseSlot(entry.slot(), reference.id());
             AcademyCraft.LOGGER.info("Released empty native structure slot {} for {}", entry.slot(), reference);
@@ -742,14 +742,14 @@ public final class NativeStructureRuntime implements StructureBackend {
         return List.copyOf(result);
     }
 
-    private static boolean emptyContainer(ServerLevel level) {
-        if (level.getAllEntities().iterator().hasNext()) return false;
+    private static boolean hasContents(ServerLevel level) {
+        if (level.getAllEntities().iterator().hasNext()) return true;
         for (var position : CHUNKS) {
             var chunk = level.getChunk(position.x(), position.z());
-            if (!chunk.getBlockEntities().isEmpty()) return false;
-            for (var section : chunk.getSections()) if (!section.hasOnlyAir()) return false;
+            if (!chunk.getBlockEntities().isEmpty()) return true;
+            for (var section : chunk.getSections()) if (!section.hasOnlyAir()) return true;
         }
-        return true;
+        return false;
     }
 
     private void flushRecovery() throws IOException {
@@ -874,7 +874,7 @@ public final class NativeStructureRuntime implements StructureBackend {
             for (var chunk : CHUNKS) {
                 if (!level.isPositionTickingWithEntitiesLoaded(chunk.pack())) return;
             }
-            if (freshAllocation && !emptyContainer(level)) {
+            if (freshAllocation && hasContents(level)) {
                 quarantine(new BlockStructureTransferState(false),
                         new IllegalStateException("Previously occupied storage discovered after entity loading"));
                 return;
@@ -910,14 +910,14 @@ public final class NativeStructureRuntime implements StructureBackend {
             dirty = true;
         }
 
-        private boolean contains(BlockPos position) {
-            return NativeStructureDimensions.contains(position) && !level.isOutsideBuildHeight(position);
+        private boolean outOfBounds(BlockPos position) {
+            return !NativeStructureDimensions.contains(position) || level.isOutsideBuildHeight(position);
         }
 
         @Override public @NonNull StructureBlockData read(@NonNull BlockPos position) {
             requireActive();
             Objects.requireNonNull(position, "position");
-            if (!contains(position)) throw new IllegalArgumentException("Cell is outside the native container");
+            if (outOfBounds(position)) throw new IllegalArgumentException("Cell is outside the native container");
             return readCell(position);
         }
 
@@ -939,7 +939,7 @@ public final class NativeStructureRuntime implements StructureBackend {
             if (stopping || physicsStepping || writing || saving || closing || state != StructureLifecycle.ACTIVE || loaded.get(reference.id()) != this) {
                 return StructureWriteResult.NOT_READY;
             }
-            if (!contains(position)) return StructureWriteResult.OUT_OF_BOUNDS;
+            if (outOfBounds(position)) return StructureWriteResult.OUT_OF_BOUNDS;
             var before = readCell(position);
             if (!expected.equals(before)) return StructureWriteResult.CONFLICT;
             var data = replacement.blockEntityData();
@@ -1062,9 +1062,10 @@ public final class NativeStructureRuntime implements StructureBackend {
             // Far-away saved bodies may not have host chunks until a player visits much later.
             // Back off instead of abandoning that startup checkpoint or forcing chunk tickets.
             if (pending.attempts() >= 30 && server.getTickCount() % 200 != 0) continue;
-            var result = physics.recover(pending.host(), id);
+            var pendingHost = pending.host();
+            var result = physics.recover(pendingHost, id);
             if (result.status() == NativeStructurePhysics.RecoveryStatus.WAITING) {
-                pendingPhysicsRecovery.put(id, new PhysicsStartupRecovery(pending.host(), Math.min(30, pending.attempts() + 1)));
+                pendingPhysicsRecovery.put(id, new PhysicsStartupRecovery(pendingHost, Math.min(30, pending.attempts() + 1)));
                 if (pending.attempts() == 29) AcademyCraft.LOGGER.info(
                         "Physics region {} is still waiting for recovery readiness; retrying every 200 ticks: {}",
                         id, result.diagnostic());
@@ -1073,7 +1074,7 @@ public final class NativeStructureRuntime implements StructureBackend {
             pendingPhysicsRecovery.remove(id);
             if (result.status() == NativeStructurePhysics.RecoveryStatus.RECOVERED) {
                 AcademyCraft.LOGGER.info("Recovered failed physics region {} in {} with zero velocity",
-                        id, pending.host().dimension().identifier());
+                        id, pendingHost.dimension().identifier());
             } else {
                 AcademyCraft.LOGGER.warn("Failed physics region {} retained after startup recovery: {} ({})",
                         id, result.status(), result.diagnostic());

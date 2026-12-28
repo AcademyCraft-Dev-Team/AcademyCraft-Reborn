@@ -1,7 +1,5 @@
 package org.academy.api.client.render.vfxgraph.nodes;
 
-import java.util.List;
-import java.util.Optional;
 import java.util.concurrent.atomic.AtomicLong;
 import net.minecraft.util.Mth;
 import org.academy.api.client.render.graph.model.PortDirection;
@@ -223,27 +221,24 @@ public final class VfxBlocks {
                 PlanarSheetEmitter.properties()));
         blocks.register("vfx.block.planar_sheet", (block, ports) -> PlanarSheetEmitter.create(block));
 
-        metadata.register(typeWithPorts("vfx.block.spawn_rate", "spawn", "Spawn Rate",
+        metadata.register(typeWithPorts("vfx.block.spawn_rate", "Spawn Rate",
                 List.of(in("rate", "Rate", ValueType.FLOAT)),
-                List.of(prop("rate", ValueType.FLOAT, Value.of(10f)), prop("param", ValueType.STRING, Value.string(""))),
-                SPAWN_TAIL));
+                List.of(prop("rate", ValueType.FLOAT, Value.of(10f)), prop("param", ValueType.STRING, Value.string("")))));
         blocks.register("vfx.block.spawn_rate", VfxBlocks::spawnRate);
 
-        metadata.register(typeWithPorts("vfx.block.spawn_burst", "spawn", "Spawn Burst",
+        metadata.register(typeWithPorts("vfx.block.spawn_burst", "Spawn Burst",
                 List.of(),
-                List.of(prop("count", ValueType.INT, Value.of(10))), SPAWN_TAIL));
+                List.of(prop("count", ValueType.INT, Value.of(10)))));
         blocks.register("vfx.block.spawn_burst", VfxBlocks::spawnBurst);
 
-        metadata.register(typeWithPorts("vfx.block.spawn_periodic", "spawn", "Spawn Periodic Burst",
+        metadata.register(typeWithPorts("vfx.block.spawn_periodic", "Spawn Periodic Burst",
                 List.of(),
-                List.of(prop("count", ValueType.INT, Value.of(5)), prop("interval", ValueType.FLOAT, Value.of(1f))),
-                SPAWN_TAIL));
+                List.of(prop("count", ValueType.INT, Value.of(5)), prop("interval", ValueType.FLOAT, Value.of(1f)))));
         blocks.register("vfx.block.spawn_periodic", VfxBlocks::spawnPeriodic);
 
-        metadata.register(typeWithPorts("vfx.block.spawn_distance", "spawn", "Spawn By Distance",
+        metadata.register(typeWithPorts("vfx.block.spawn_distance", "Spawn By Distance",
                 List.of(),
-                List.of(prop("rate", ValueType.FLOAT, Value.of(5f)), prop("speed", ValueType.FLOAT, Value.of(1f))),
-                SPAWN_TAIL));
+                List.of(prop("rate", ValueType.FLOAT, Value.of(5f)), prop("speed", ValueType.FLOAT, Value.of(1f)))));
         blocks.register("vfx.block.spawn_distance", VfxBlocks::spawnDistance);
 
 
@@ -371,8 +366,7 @@ public final class VfxBlocks {
         metadata.register(type("vfx.block.collision_ground", "collision", "Ground Collision", BOUNCE_KILL));
         blocks.register("vfx.block.collision_ground", VfxBlocks::collisionGround);
 
-        metadata.register(type("vfx.block.collision_plane", "collision", "Plane Collision",
-                List.of(prop("height", ValueType.FLOAT, Value.of(0f))), BOUNCE_KILL));
+        metadata.register(type(List.of(prop("height", ValueType.FLOAT, Value.of(0f)))));
         blocks.register("vfx.block.collision_plane", VfxBlocks::collisionPlane);
 
         metadata.register(type("vfx.block.collision_sphere", "collision", "Sphere Collision",
@@ -766,7 +760,7 @@ public final class VfxBlocks {
         };
     }
 
-    private static SimNode spawnBurst(VfxBlock block, PortValueSource ports) {
+    private static SimNode spawnBurst(VfxBlock block, PortValueSource ignoredPorts) {
         int count = propInt(block, "count", 10);
         float lifetime = propFloat(block, "lifetime", 1f);
         float size = propFloat(block, "size", 0.1f);
@@ -799,7 +793,7 @@ public final class VfxBlocks {
         };
     }
 
-    private static SimNode spawnPeriodic(VfxBlock block, PortValueSource ports) {
+    private static SimNode spawnPeriodic(VfxBlock block, PortValueSource ignoredPorts) {
         int count = propInt(block, "count", 5);
         float interval = propFloat(block, "interval", 1f);
         float lifetime = propFloat(block, "lifetime", 1f);
@@ -834,7 +828,7 @@ public final class VfxBlocks {
         };
     }
 
-    private static SimNode spawnDistance(VfxBlock block, PortValueSource ports) {
+    private static SimNode spawnDistance(VfxBlock block, PortValueSource ignoredPorts) {
         float rate = propFloat(block, "rate", 5f);
         float speed = propFloat(block, "speed", 1f);
         float lifetime = propFloat(block, "lifetime", 1f);
@@ -871,7 +865,7 @@ public final class VfxBlocks {
     }
 
 
-    private static SimNode initPosition(VfxBlock block, PortValueSource ports) {
+    private static SimNode initPosition(VfxBlock block, PortValueSource ignoredPorts) {
         EmitterShape shape = buildShape(block);
         String positionParam = propString(block, "position_param", "");
         return (buf, ctx) -> {
@@ -948,22 +942,22 @@ public final class VfxBlocks {
         });
     }
 
-    private static SimNode initRotation(VfxBlock block, PortValueSource ports) {
+    private static SimNode initRotation(VfxBlock block, PortValueSource ignoredPorts) {
         var rotation = propFloat(block, "rotation", 0f);
         return (buf, ctx) -> ctx.forEachIncoming(i -> buf.setRotation(i, rotation));
     }
 
-    private static SimNode initLifetime(VfxBlock block, PortValueSource ports) {
+    private static SimNode initLifetime(VfxBlock block, PortValueSource ignoredPorts) {
         var lifetime = propFloat(block, "lifetime", 1f);
         return (buf, ctx) -> ctx.forEachIncoming(i -> buf.setLifetime(i, lifetime));
     }
 
-    private static SimNode initMass(VfxBlock block, PortValueSource ports) {
+    private static SimNode initMass(VfxBlock block, PortValueSource ignoredPorts) {
         var mass = propFloat(block, "mass", 1f);
         return (buf, ctx) -> ctx.forEachIncoming(i -> buf.setMass(i, mass));
     }
 
-    private static SimNode initRandomize(VfxBlock block, PortValueSource ports) {
+    private static SimNode initRandomize(VfxBlock block, PortValueSource ignoredPorts) {
         var posAmp = propFloat(block, "pos", 0.1f);
         var velAmp = propFloat(block, "vel", 0.1f);
         var sizeAmp = propFloat(block, "size", 0.1f);
@@ -983,7 +977,7 @@ public final class VfxBlocks {
     }
 
 
-    private static SimNode updateVelocity(VfxBlock block, PortValueSource ports) {
+    private static SimNode updateVelocity(VfxBlock ignoredBlock, PortValueSource ignoredPorts) {
         return (buf, ctx) -> {
             var dt = ctx.dt();
             for (var i = 0; i < buf.count(); i++) {
@@ -995,7 +989,7 @@ public final class VfxBlocks {
         };
     }
 
-    private static SimNode updateGravity(VfxBlock block, PortValueSource ports) {
+    private static SimNode updateGravity(VfxBlock block, PortValueSource ignoredPorts) {
         var g = propFloat(block, "gravity", -9.8f);
         var param = propString(block, "param", "");
         return (buf, ctx) -> {
@@ -1007,7 +1001,7 @@ public final class VfxBlocks {
         };
     }
 
-    private static SimNode updateForce(VfxBlock block, PortValueSource ports) {
+    private static SimNode updateForce(VfxBlock block, PortValueSource ignoredPorts) {
         var fx = propFloat(block, "fx", 0f);
         var fy = propFloat(block, "fy", 0f);
         var fz = propFloat(block, "fz", 0f);
@@ -1024,7 +1018,7 @@ public final class VfxBlocks {
         };
     }
 
-    private static SimNode updateNoise(VfxBlock block, PortValueSource ports) {
+    private static SimNode updateNoise(VfxBlock block, PortValueSource ignoredPorts) {
         var amp = propFloat(block, "amplitude", 1f);
         var freq = propFloat(block, "frequency", 1f);
         return (buf, ctx) -> {
@@ -1042,7 +1036,7 @@ public final class VfxBlocks {
         };
     }
 
-    private static SimNode updateTurbulence(VfxBlock block, PortValueSource ports) {
+    private static SimNode updateTurbulence(VfxBlock block, PortValueSource ignoredPorts) {
         var amp = propFloat(block, "amplitude", 1f);
         var freq = propFloat(block, "frequency", 1f);
         return (buf, ctx) -> {
@@ -1076,7 +1070,7 @@ public final class VfxBlocks {
         };
     }
 
-    private static SimNode updateVortex(VfxBlock block, PortValueSource ports) {
+    private static SimNode updateVortex(VfxBlock block, PortValueSource ignoredPorts) {
         float cx = propFloat(block, "cx", 0f);
         float cy = propFloat(block, "cy", 0f);
         float cz = propFloat(block, "cz", 0f);
@@ -1112,7 +1106,7 @@ public final class VfxBlocks {
         };
     }
 
-    private static SimNode updateFollow(VfxBlock block, PortValueSource ports) {
+    private static SimNode updateFollow(VfxBlock block, PortValueSource ignoredPorts) {
         String positionParam = propString(block, "position_param", "projectile_position");
         String directionParam = propString(block, "direction_param", "projectile_direction");
         byte filter = layerFilter(block);
@@ -1174,7 +1168,7 @@ public final class VfxBlocks {
         };
     }
 
-    private static SimNode updateLive(VfxBlock block, PortValueSource ports) {
+    private static SimNode updateLive(VfxBlock block, PortValueSource ignoredPorts) {
         byte filter = layerFilter(block);
         String sizeParam = propString(block, "size_param", "");
         float sizeScale = propFloat(block, "size_scale", 1f);
@@ -1201,7 +1195,7 @@ public final class VfxBlocks {
         };
     }
 
-    private static SimNode updateDrag(VfxBlock block, PortValueSource ports) {
+    private static SimNode updateDrag(VfxBlock block, PortValueSource ignoredPorts) {
         var drag = propFloat(block, "drag", 0.1f);
         return (buf, ctx) -> {
             var factor = (float) Math.exp(-drag * ctx.dt());
@@ -1211,7 +1205,7 @@ public final class VfxBlocks {
         };
     }
 
-    private static SimNode updateDamping(VfxBlock block, PortValueSource ports) {
+    private static SimNode updateDamping(VfxBlock block, PortValueSource ignoredPorts) {
         var damping = propFloat(block, "damping", 0.5f);
         return (buf, ctx) -> {
             var factor = Math.max(0f, 1f - damping * ctx.dt());
@@ -1221,7 +1215,7 @@ public final class VfxBlocks {
         };
     }
 
-    private static SimNode updateAge(VfxBlock block, PortValueSource ports) {
+    private static SimNode updateAge(VfxBlock ignoredBlock, PortValueSource ignoredPorts) {
         return (buf, ctx) -> {
             var dt = ctx.dt();
             var i = 0;
@@ -1237,7 +1231,7 @@ public final class VfxBlocks {
         };
     }
 
-    private static SimNode updateFade(VfxBlock block, PortValueSource ports) {
+    private static SimNode updateFade(VfxBlock ignoredBlock, PortValueSource ignoredPorts) {
         return (buf, ctx) -> {
             for (var i = 0; i < buf.count(); i++) {
                 var t = Math.min(1f, buf.age(i) / buf.lifetime(i));
@@ -1248,9 +1242,9 @@ public final class VfxBlocks {
     }
 
 
-    private static SimNode collisionGround(VfxBlock block, PortValueSource ports) {
+    private static SimNode collisionGround(VfxBlock block, PortValueSource ignoredPorts) {
         var bounce = propFloat(block, "bounce", 0.5f);
-        var kill = propBool(block, "kill", false);
+        var kill = killEnabled(block);
         return (buf, ctx) -> {
             var i = 0;
             while (i < buf.count()) {
@@ -1267,10 +1261,10 @@ public final class VfxBlocks {
         };
     }
 
-    private static SimNode collisionPlane(VfxBlock block, PortValueSource ports) {
+    private static SimNode collisionPlane(VfxBlock block, PortValueSource ignoredPorts) {
         var height = propFloat(block, "height", 0f);
         var bounce = propFloat(block, "bounce", 0.5f);
-        var kill = propBool(block, "kill", false);
+        var kill = killEnabled(block);
         return (buf, ctx) -> {
             var i = 0;
             while (i < buf.count()) {
@@ -1287,7 +1281,7 @@ public final class VfxBlocks {
         };
     }
 
-    private static SimNode collisionSphere(VfxBlock block, PortValueSource ports) {
+    private static SimNode collisionSphere(VfxBlock block, PortValueSource ignoredPorts) {
         var cx = propFloat(block, "cx", 0f);
         var cy = propFloat(block, "cy", 0f);
         var cz = propFloat(block, "cz", 0f);
@@ -1315,7 +1309,7 @@ public final class VfxBlocks {
         };
     }
 
-    private static SimNode bounds(VfxBlock block, PortValueSource ports) {
+    private static SimNode bounds(VfxBlock block, PortValueSource ignoredPorts) {
         var minX = propFloat(block, "min_x", -10f);
         var minY = propFloat(block, "min_y", -10f);
         var minZ = propFloat(block, "min_z", -10f);
@@ -1337,7 +1331,7 @@ public final class VfxBlocks {
         };
     }
 
-    private static SimNode kill(VfxBlock block, PortValueSource ports) {
+    private static SimNode kill(VfxBlock block, PortValueSource ignoredPorts) {
         var time = propFloat(block, "time", 5f);
         return (buf, ctx) -> {
             var i = 0;
@@ -1352,7 +1346,7 @@ public final class VfxBlocks {
     }
 
 
-    private static SimNode lifeColor(VfxBlock block, PortValueSource ports) {
+    private static SimNode lifeColor(VfxBlock block, PortValueSource ignoredPorts) {
         var gradientId = propString(block, "gradient", "");
         var layerFilter = layerFilter(block);
         return (buf, ctx) -> {
@@ -1366,7 +1360,7 @@ public final class VfxBlocks {
         };
     }
 
-    private static SimNode lifeAlpha(VfxBlock block, PortValueSource ports) {
+    private static SimNode lifeAlpha(VfxBlock block, PortValueSource ignoredPorts) {
         var curveId = propString(block, "curve", "");
         var layerFilter = layerFilter(block);
         return (buf, ctx) -> {
@@ -1379,7 +1373,7 @@ public final class VfxBlocks {
         };
     }
 
-    private static SimNode lifeSize(VfxBlock block, PortValueSource ports) {
+    private static SimNode lifeSize(VfxBlock block, PortValueSource ignoredPorts) {
         var curveId = propString(block, "curve", "");
         var layerFilter = layerFilter(block);
         return (buf, ctx) -> {
@@ -1392,7 +1386,7 @@ public final class VfxBlocks {
         };
     }
 
-    private static SimNode lifeVelocity(VfxBlock block, PortValueSource ports) {
+    private static SimNode lifeVelocity(VfxBlock block, PortValueSource ignoredPorts) {
         var curveId = propString(block, "curve", "");
         var layerFilter = layerFilter(block);
         return (buf, ctx) -> {
@@ -1410,7 +1404,7 @@ public final class VfxBlocks {
     }
 
 
-    private static SimNode orientVelocity(VfxBlock block, PortValueSource ports) {
+    private static SimNode orientVelocity(VfxBlock block, PortValueSource ignoredPorts) {
         var offset = propFloat(block, "offset", 0f);
         return (buf, ctx) -> {
             for (var i = 0; i < buf.count(); i++) {
@@ -1420,7 +1414,7 @@ public final class VfxBlocks {
         };
     }
 
-    private static SimNode orientFixed(VfxBlock block, PortValueSource ports) {
+    private static SimNode orientFixed(VfxBlock block, PortValueSource ignoredPorts) {
         var rotation = propFloat(block, "rotation", 0f);
         return (buf, ctx) -> {
             for (var i = 0; i < buf.count(); i++) {
@@ -1429,7 +1423,7 @@ public final class VfxBlocks {
         };
     }
 
-    private static SimNode orientSpin(VfxBlock block, PortValueSource ports) {
+    private static SimNode orientSpin(VfxBlock block, PortValueSource ignoredPorts) {
         var speed = propFloat(block, "speed", 1f);
         return (buf, ctx) -> {
             for (var i = 0; i < buf.count(); i++) {
@@ -1439,7 +1433,7 @@ public final class VfxBlocks {
     }
 
 
-    private static SimNode arcBolt(VfxBlock block, PortValueSource ports) {
+    private static SimNode arcBolt(VfxBlock block, PortValueSource ignoredPorts) {
         var ox = propFloat(block, "origin_x", 0f);
         var oy = propFloat(block, "origin_y", 0f);
         var oz = propFloat(block, "origin_z", 0f);
@@ -1544,7 +1538,7 @@ public final class VfxBlocks {
         };
     }
 
-    private static SimNode arcOrbit(VfxBlock block, PortValueSource ports) {
+    private static SimNode arcOrbit(VfxBlock block, PortValueSource ignoredPorts) {
         var ox = propFloat(block, "origin_x", 0f);
         var oy = propFloat(block, "origin_y", 0f);
         var oz = propFloat(block, "origin_z", 0f);
@@ -1580,7 +1574,7 @@ public final class VfxBlocks {
         };
     }
 
-    private static SimNode arcTornado(VfxBlock block, PortValueSource ports) {
+    private static SimNode arcTornado(VfxBlock block, PortValueSource ignoredPorts) {
         String expandParam = propString(block, "expand_param", "expand_rate");
         String chargeParam = propString(block, "charge_param", "charge_progress");
         String emissionParam = propString(block, "emission_param", "emission");
@@ -1640,7 +1634,7 @@ public final class VfxBlocks {
             float liveWidth = width * lerp(0.72f, 1.18f, expansion) * (1f + collapse * 0.18f);
 
             for (int ring = 0; ring < ringCount; ring++) {
-                float u = ringCount == 1 ? 0f : (float) ring / (ringCount - 1);
+                float u = (float) ring / (ringCount - 1);
                 float layerJitter = stableWave(ring, 1.71f) * height / Math.max(2f, ringCount) * 0.42f;
                 float ringRadius = lerp(bottomRadius, radius, (float) Math.pow(u, 0.62));
                 float ringY = Math.max(0f, Math.min(height, u * height + layerJitter));
@@ -1756,7 +1750,7 @@ public final class VfxBlocks {
         };
     }
 
-    private static SimNode vortexJet(VfxBlock block, PortValueSource ports) {
+    private static SimNode vortexJet(VfxBlock block, PortValueSource ignoredPorts) {
         float side = propFloat(block, "side", 1f) < 0f ? -1f : 1f;
         float root = propFloat(block, "root_x", 0.18f);
         float length = Math.max(0.1f, propFloat(block, "length", 5.2f));
@@ -1916,7 +1910,7 @@ public final class VfxBlocks {
         };
     }
 
-    private static SimNode tornadoVolume(VfxBlock block, PortValueSource ports) {
+    private static SimNode tornadoVolume(VfxBlock block, PortValueSource ignoredPorts) {
         String expandParam = propString(block, "expand_param", "expand_rate");
         String chargeParam = propString(block, "charge_param", "charge_progress");
         String emissionParam = propString(block, "emission_param", "emission");
@@ -2160,7 +2154,7 @@ public final class VfxBlocks {
         };
     }
 
-    private static SimNode plasmaConvergence(VfxBlock block, PortValueSource ports) {
+    private static SimNode plasmaConvergence(VfxBlock block, PortValueSource ignoredPorts) {
         String progressParam = propString(block, "progress_param", "focus_progress");
         String formationParam = propString(block, "formation_param", "");
         int count = Math.max(8, propInt(block, "count", 72));
@@ -2282,7 +2276,7 @@ public final class VfxBlocks {
         };
     }
 
-    private static SimNode arcPlasmaShell(VfxBlock block, PortValueSource ports) {
+    private static SimNode arcPlasmaShell(VfxBlock block, PortValueSource ignoredPorts) {
         String positionParam = propString(block, "position_param", "");
         String emissionParam = propString(block, "emission_param", "");
         String progressParam = propString(block, "progress_param", "");
@@ -2329,15 +2323,14 @@ public final class VfxBlocks {
                         + hash(index + 2.3f, 23.7f, 1.9f) * (float) (Math.PI * 2.0);
                 float normalHorizontal = (float) Math.sqrt(1f - normalY * normalY);
                 float nx = (float) Math.cos(normalAngle) * normalHorizontal;
-                float ny = normalY;
                 float nz = (float) Math.sin(normalAngle) * normalHorizontal;
                 float horizontalLength = Math.max(1.0e-4f, (float) Math.sqrt(nx * nx + nz * nz));
                 float ux = nz / horizontalLength;
                 float uy = 0f;
                 float uz = -nx / horizontalLength;
-                float vx = ny * uz;
+                float vx = normalY * uz;
                 float vy = nz * ux - nx * uz;
-                float vz = -ny * ux;
+                float vz = -normalY * ux;
                 float spanFraction = lerp(arcSpanMin, arcSpanMax,
                         hash(index + 7.1f, flickerFrame + 2.7f, 11.9f));
                 float arcSpan = (float) (Math.PI * 2.0) * spanFraction;
@@ -2362,7 +2355,7 @@ public final class VfxBlocks {
                     float crossJolt = (hash(index * 43.1f + point, flickerFrame * 23.9f, 37.7f) * 2f - 1f)
                             * jitter * 0.82f;
                     float sx = qx + tx * tangentJolt + nx * crossJolt;
-                    float sy = qy + ty * tangentJolt + ny * crossJolt;
+                    float sy = qy + ty * tangentJolt + normalY * crossJolt;
                     float sz = qz + tz * tangentJolt + nz * crossJolt;
                     float invLength = 1f / Math.max(1.0e-4f, (float) Math.sqrt(sx * sx + sy * sy + sz * sz));
                     float radialCrackle = shellRadius * jitter * 0.055f
@@ -2381,7 +2374,7 @@ public final class VfxBlocks {
         };
     }
 
-    private static SimNode arcShockwave(VfxBlock block, PortValueSource ports) {
+    private static SimNode arcShockwave(VfxBlock block, PortValueSource ignoredPorts) {
         float duration = propFloat(block, "duration", 1.25f);
         float baseRadius = propFloat(block, "base_radius", 1.5f);
         float maxRadius = propFloat(block, "max_radius", 28f);
@@ -2419,7 +2412,7 @@ public final class VfxBlocks {
         };
     }
 
-    private static SimNode arcRadialRipple(VfxBlock block, PortValueSource ports) {
+    private static SimNode arcRadialRipple(VfxBlock block, PortValueSource ignoredPorts) {
         float duration = Math.max(0.001f, propFloat(block, "duration", 1f));
         String durationParam = propString(block, "duration_param", "");
         float intensity = Math.max(0f, propFloat(block, "intensity", 1f));
@@ -2480,7 +2473,7 @@ public final class VfxBlocks {
         };
     }
 
-    private static SimNode arcCollapsingBox(VfxBlock block, PortValueSource ports) {
+    private static SimNode arcCollapsingBox(VfxBlock block, PortValueSource ignoredPorts) {
         String progressParam = propString(block, "progress_param", "progress");
         String widthParam = propString(block, "width_param", "width");
         String heightParam = propString(block, "height_param", "height");
@@ -2558,7 +2551,7 @@ public final class VfxBlocks {
         arc.setDriftSpeed(0f);
     }
 
-    private static SimNode arcSurface(VfxBlock block, PortValueSource ports) {
+    private static SimNode arcSurface(VfxBlock block, PortValueSource ignoredPorts) {
         var ox = propFloat(block, "origin_x", 0f);
         var oy = propFloat(block, "origin_y", 0f);
         var oz = propFloat(block, "origin_z", 0f);
@@ -2609,7 +2602,7 @@ public final class VfxBlocks {
         };
     }
 
-    private static SimNode arcContact(VfxBlock block, PortValueSource ports) {
+    private static SimNode arcContact(VfxBlock block, PortValueSource ignoredPorts) {
         var ox = propFloat(block, "origin_x", 0f);
         var oy = propFloat(block, "origin_y", 0f);
         var oz = propFloat(block, "origin_z", 0f);
@@ -2670,7 +2663,7 @@ public final class VfxBlocks {
         };
     }
 
-    private static SimNode arcSpark(VfxBlock block, PortValueSource ports) {
+    private static SimNode arcSpark(VfxBlock block, PortValueSource ignoredPorts) {
         var probability = propFloat(block, "probability", 0.5f);
         var maxSparks = propInt(block, "max_sparks", 3);
         var splashSpeed = propFloat(block, "splash_speed", 1.3f);
@@ -2848,9 +2841,8 @@ public final class VfxBlocks {
         return v == null ? def : Integer.parseInt(v);
     }
 
-    private static boolean propBool(VfxBlock block, String id, boolean def) {
-        var v = block.properties().get(id);
-        return v == null ? def : Boolean.parseBoolean(v);
+    private static boolean killEnabled(VfxBlock block) {
+        return Boolean.parseBoolean(block.properties().get("kill"));
     }
 
     private static String propString(VfxBlock block, String id, String def) {
@@ -2873,11 +2865,11 @@ public final class VfxBlocks {
         return new NodeType(id, category, name, List.of(), props);
     }
 
-    private static NodeType type(String id, String category, String name, List<PropertySpec> head, List<PropertySpec> tail) {
-        var props = new ArrayList<PropertySpec>(head.size() + tail.size());
+    private static NodeType type(List<PropertySpec> head) {
+        var props = new ArrayList<PropertySpec>(head.size() + BOUNCE_KILL.size());
         props.addAll(head);
-        props.addAll(tail);
-        return new NodeType(id, category, name, List.of(), List.copyOf(props));
+        props.addAll(BOUNCE_KILL);
+        return new NodeType("vfx.block.collision_plane", "collision", "Plane Collision", List.of(), List.copyOf(props));
     }
 
     private static NodeType typeWithPorts(String id, String category, String name, List<PortSpec> ports,
@@ -2885,12 +2877,12 @@ public final class VfxBlocks {
         return new NodeType(id, category, name, List.copyOf(ports), List.copyOf(props));
     }
 
-    private static NodeType typeWithPorts(String id, String category, String name, List<PortSpec> ports,
-                                          List<PropertySpec> head, List<PropertySpec> tail) {
-        var props = new ArrayList<PropertySpec>(head.size() + tail.size());
+    private static NodeType typeWithPorts(String id, String name, List<PortSpec> ports,
+                                          List<PropertySpec> head) {
+        var props = new ArrayList<PropertySpec>(head.size() + SPAWN_TAIL.size());
         props.addAll(head);
-        props.addAll(tail);
-        return new NodeType(id, category, name, List.copyOf(ports), List.copyOf(props));
+        props.addAll(SPAWN_TAIL);
+        return new NodeType(id, "spawn", name, List.copyOf(ports), List.copyOf(props));
     }
 
     private static PortSpec in(
@@ -2898,7 +2890,6 @@ public final class VfxBlocks {
         return new PortSpec(
                 id, name, PortDirection.INPUT, type,
                 switch (type) {
-                    case FLOAT, TIME, INT -> Value.of(0f);
                     case COLOR -> Value.color(1f, 1f, 1f, 1f);
                     default -> Value.of(0f);
                 });

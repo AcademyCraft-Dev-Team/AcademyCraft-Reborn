@@ -1,5 +1,7 @@
 package org.academy.nativebridge.physics;
 
+import org.jspecify.annotations.NullMarked;
+
 import java.lang.foreign.Arena;
 import java.lang.foreign.FunctionDescriptor;
 import java.lang.foreign.Linker;
@@ -12,6 +14,7 @@ import java.util.HashMap;
 import java.util.Map;
 
 /** ABI v2. Native memory and pointers never escape a synchronous downcall. */
+@NullMarked
 public final class FfmPhysicsAccess implements PhysicsNativeAccess {
     private final Thread owner = Thread.currentThread();
     private final Arena libraryArena;

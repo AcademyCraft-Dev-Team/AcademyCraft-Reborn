@@ -2,6 +2,8 @@ package org.academy.api.client.render.vfxgraph.shape;
 
 import org.junit.jupiter.api.Test;
 
+import java.util.Arrays;
+
 import static org.junit.jupiter.api.Assertions.*;
 
 class OcclusionQueryBudgetTest {
@@ -54,7 +56,7 @@ class OcclusionQueryBudgetTest {
         var groups = new Object[108];
         var next = new long[108];
         var serviced = new int[108];
-        java.util.Arrays.setAll(groups, i -> new Object());
+        Arrays.setAll(groups, i -> new Object());
         for (long tick = 0; tick < 200L * tickStep; tick += tickStep) {
             // Several rendered frames per world tick must neither multiply work nor lose queue order.
             for (int frame = 0; frame < frames; frame++) for (int group = 0; group < groups.length; group++) {

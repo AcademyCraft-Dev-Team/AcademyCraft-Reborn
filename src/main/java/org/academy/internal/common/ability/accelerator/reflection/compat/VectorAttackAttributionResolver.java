@@ -29,7 +29,7 @@ public final class VectorAttackAttributionResolver {
         data.remove(ORIGINAL_OWNER_TAG);
     }
 
-    public static ResolvedAttribution resolve(LivingEntity defender, DamageSource source) {
+    public static ResolvedAttribution resolve(LivingEntity defender, @Nullable DamageSource source) {
         if (defender == null || source == null) return ResolvedAttribution.EMPTY;
         var attacker = resolveImmediate(defender, source);
         var damageTypeId = VectorCompatProfile.damageTypeId(source);

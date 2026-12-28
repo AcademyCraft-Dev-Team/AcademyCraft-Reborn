@@ -90,7 +90,7 @@ public abstract class MixinGameRenderer {
     }
 
     @Inject(method = "<init>", at = @At("RETURN"))
-    private void academy$initializeGlobalSettings(CallbackInfo ci) {
+    private void academy$initializeGlobalSettings(CallbackInfo ignoredCi) {
         // Atlas uploads run during the initial reload, before GameRenderer renders its first frame.
         var window = minecraft.getWindow();
         globalSettingsUniform.update(window.getWidth(), window.getHeight(),
@@ -160,14 +160,14 @@ public abstract class MixinGameRenderer {
     }
 
     @Inject(method = "render", at = @At("HEAD"))
-    private void onFrameUpdate(CallbackInfo ci) {
+    private void onFrameUpdate(CallbackInfo ignoredCi) {
         AnimationManager.INSTANCE.onFrameUpdate();
         UiFrame.INSTANCE.onFrame();
         NeoForge.EVENT_BUS.post(new RenderLoopEvent());
     }
 
     @Inject(method = "renderLevel", at = @At("HEAD"))
-    private void academy$beginPlatinumCosmosFrame(DeltaTracker deltaTracker, CallbackInfo ci) {
+    private void academy$beginPlatinumCosmosFrame(DeltaTracker ignoredDeltaTracker, CallbackInfo ignoredCi) {
         assert minecraft.level != null;
         WorldLineOverlayPass.beginFrame(minecraft.level);
         WingAvatarRegistry.beginFrame();
@@ -177,7 +177,7 @@ public abstract class MixinGameRenderer {
             method = "render",
             at = @At(value = "INVOKE", target = "Lnet/minecraft/client/gui/render/GuiRenderer;render()V")
     )
-    private void beforeGuiRender(DeltaTracker deltaTracker, boolean advanceGameTime, CallbackInfo ci) {
+    private void beforeGuiRender(DeltaTracker ignoredDeltaTracker, boolean advanceGameTime, CallbackInfo ignoredCi) {
         ChunkLeapTransition.render();
         var resourcesLoaded = minecraft.isGameLoadFinished();
         var shouldRenderLevel = resourcesLoaded && advanceGameTime && minecraft.level != null;
@@ -188,17 +188,17 @@ public abstract class MixinGameRenderer {
             method = "render",
             at = @At(value = "INVOKE", target = "Lnet/minecraft/client/gui/render/GuiRenderer;render()V", shift = At.Shift.AFTER)
     )
-    private void afterGuiRender(DeltaTracker deltaTracker, boolean advanceGameTime, CallbackInfo ci) {
+    private void afterGuiRender(DeltaTracker ignoredDeltaTracker, boolean ignoredAdvanceGameTime, CallbackInfo ignoredCi) {
         NeoForge.EVENT_BUS.post(new WorldCompositeEvent());
     }
 
     @Inject(method = "render", at = @At(value = "INVOKE", target = "Lcom/mojang/blaze3d/resource/CrossFrameResourcePool;endFrame()V"))
-    private void onRender(CallbackInfo ci) {
+    private void onRender(CallbackInfo ignoredCi) {
         Render.Buffers.getResourcePool().endFrame();
     }
 
     @Inject(method = "close", at = @At("HEAD"))
-    private void onClose(CallbackInfo ci) {
+    private void onClose(CallbackInfo ignoredCi) {
         ChunkLeapTransition.clear();
         Render.Buffers.getResourcePool().close();
     }
@@ -259,12 +259,12 @@ public abstract class MixinGameRenderer {
             locals = LocalCapture.CAPTURE_FAILSOFT
     )
     private void onRenderItemInHand(
-            CameraRenderState cameraState,
+            CameraRenderState ignoredCameraState,
             float deltaPartialTick,
-            Matrix4fc modelViewMatrix,
-            CallbackInfo ci,
+            Matrix4fc ignoredModelViewMatrix,
+            CallbackInfo ignoredCi,
             PoseStack poseStack,
-            Matrix4fStack modelViewStack
+            Matrix4fStack ignoredModelViewStack
     ) {
         var player = minecraft.player;
         if (player == null) return;
@@ -287,7 +287,7 @@ public abstract class MixinGameRenderer {
                     shift = At.Shift.AFTER
             )
     )
-    private void renderFirstPersonEffectsWithHiddenHud(DeltaTracker deltaTracker, CallbackInfo ci) {
+    private void renderFirstPersonEffectsWithHiddenHud(DeltaTracker deltaTracker, CallbackInfo ignoredCi) {
         var player = minecraft.player;
         var gameMode = minecraft.gameMode;
         if (player == null || gameMode == null || gameMode.getPlayerMode() == GameType.SPECTATOR) return;

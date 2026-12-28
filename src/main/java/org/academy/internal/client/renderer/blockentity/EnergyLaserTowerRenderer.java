@@ -117,7 +117,7 @@ public final class EnergyLaserTowerRenderer
         var delta = relativeEnd.subtract(BEAM_START);
         double length = delta.length();
         double max = MisakaRelayOrbits.MAX_BEAM_TRACK_RANGE;
-        if (!(length > max) || !Double.isFinite(length) || length <= 1.0e-6) {
+        if (!(length > max) || !Double.isFinite(length)) {
             return relativeEnd;
         }
         return BEAM_START.add(delta.scale(max / length));

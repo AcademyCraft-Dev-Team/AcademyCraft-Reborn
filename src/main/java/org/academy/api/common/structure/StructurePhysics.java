@@ -4,6 +4,7 @@ import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.core.BlockPos;
+import org.academy.AcademyCraft;
 import org.academy.internal.common.structure.NativeStructureRuntime;
 import org.academy.internal.common.structure.StructureCapturePhysics;
 import org.academy.internal.common.structure.StructureBackendRouter;
@@ -12,6 +13,7 @@ import org.academy.internal.common.world.entity.structure.NativeStructureProject
 import org.jspecify.annotations.Nullable;
 
 import java.io.IOException;
+import java.util.LinkedHashMap;
 import java.util.Locale;
 import java.util.Objects;
 import java.util.Optional;
@@ -92,7 +94,7 @@ public final class StructurePhysics {
                 () -> new IllegalStateException("The retained structure is not active"));
         var occupied = publishedBounds(host, handle);
         if (occupied == null) throw new IllegalStateException("The retained structure has no published collision geometry");
-        var candidates = new java.util.LinkedHashMap<UUID, StructurePhysicsRegion>();
+        var candidates = new LinkedHashMap<UUID, StructurePhysicsRegion>();
         for (var candidate : runtime.loadedReferences()) {
             // A resumed cohort can still be PAUSED while rebuilding its bodies. It already
             // owns the reservation and must not be mistaken for an absent region.
@@ -104,7 +106,7 @@ public final class StructurePhysics {
                 throw new IllegalStateException("The containing physics region has active control");
             }
             requireAdoptableCohort(host, runtime, shared);
-            org.academy.AcademyCraft.LOGGER.info("LEGACY_STRUCTURE_ADOPTION_CONTAINED structure={} region={}"
+            AcademyCraft.LOGGER.info("LEGACY_STRUCTURE_ADOPTION_CONTAINED structure={} region={}"
                             + " status={} diagnostic={} occupied={} bounds={}",
                     reference, shared.id(), shared.status(), shared.diagnostic(), occupied, shared.bounds());
             shared.attach(handle);
@@ -123,7 +125,7 @@ public final class StructurePhysics {
             var required = cohort == null ? occupied : occupied.minmax(cohort);
             var previous = shared.bounds();
             var rebased = adoptionBounds(previous, required);
-            org.academy.AcademyCraft.LOGGER.info("LEGACY_STRUCTURE_ADOPTION_CANDIDATE structure={} region={}"
+            AcademyCraft.LOGGER.info("LEGACY_STRUCTURE_ADOPTION_CANDIDATE structure={} region={}"
                             + " status={} diagnostic={} occupied={} bounds={} proposed={}",
                     reference, shared.id(), shared.status(), shared.diagnostic(), occupied, previous, rebased);
             if (rebased == null || !shared.rebind(rebased)) continue;
@@ -310,13 +312,13 @@ public final class StructurePhysics {
         Objects.requireNonNull(bounds, "bounds");
         if (!Double.isFinite(bounds.minX) || !Double.isFinite(bounds.minY) || !Double.isFinite(bounds.minZ)
                 || !Double.isFinite(bounds.maxX) || !Double.isFinite(bounds.maxY) || !Double.isFinite(bounds.maxZ)
-                || !validLength(bounds.maxX - bounds.minX) || !validLength(bounds.maxY - bounds.minY)
-                || !validLength(bounds.maxZ - bounds.minZ)) {
+                || invalidLength(bounds.maxX - bounds.minX) || invalidLength(bounds.maxY - bounds.minY)
+                || invalidLength(bounds.maxZ - bounds.minZ)) {
             throw new IllegalArgumentException("Physics region axes must be finite, positive and at most 24 blocks");
         }
     }
 
-    private static boolean validLength(double length) {
-        return Double.isFinite(length) && length > 0 && length <= MAX_REGION_AXIS;
+    private static boolean invalidLength(double length) {
+        return !Double.isFinite(length) || length <= 0 || length > MAX_REGION_AXIS;
     }
 }

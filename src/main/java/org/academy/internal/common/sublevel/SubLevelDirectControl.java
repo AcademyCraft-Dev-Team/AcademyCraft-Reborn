@@ -54,7 +54,7 @@ public final class SubLevelDirectControl {
         if (StructureDirectControl.validate(host, reference, actor, controlId) != StructureDirectControl.Status.ACTIVE) {
             return false;
         }
-        if (!validPoint(host, reference, control)) return false;
+        if (invalidPoint(host, reference, control)) return false;
         SubLevelStructureRefs.id(reference).ifPresent(id -> SubLevelTerrainBreaker.remember(host, id, actor));
         var now = host.getServer().getTickCount();
         if (holdOrientation) {
@@ -91,7 +91,7 @@ public final class SubLevelDirectControl {
         if (StructureDirectControl.validate(host, reference, actor, controlId) != StructureDirectControl.Status.ACTIVE) {
             return false;
         }
-        if (!validPoint(host, reference, control)) return false;
+        if (invalidPoint(host, reference, control)) return false;
         SubLevelStructureRefs.id(reference).ifPresent(id -> SubLevelTerrainBreaker.remember(host, id, actor));
         var now = host.getServer().getTickCount();
         var hold = HOLDS.get(reference);
@@ -143,7 +143,7 @@ public final class SubLevelDirectControl {
                     || Integer.compareUnsigned(server.getTickCount() - command.tick, 1) > 0
                     || StructureDirectControl.validate(command.host, entry.getKey(), command.actor, command.controlId)
                     != StructureDirectControl.Status.ACTIVE) continue;
-            if (!validPoint(command.host, entry.getKey(), command.control)) continue;
+            if (invalidPoint(command.host, entry.getKey(), command.control)) continue;
             var motion = SubLevelQueries.motion(command.host, entry.getKey()).orElse(null);
             var runtime = SubLevelServer.runtime(command.host).orElse(null);
             if (motion == null || runtime == null) continue;
@@ -199,32 +199,25 @@ public final class SubLevelDirectControl {
             error.z = -error.z;
             error.w = -error.w;
         }
-        double w = Math.max(-1.0, Math.min(1.0, error.w));
+        double w = Math.clamp(error.w, -1.0, 1.0);
         double sin = Math.sqrt(Math.max(0.0, 1.0 - w * w));
         double angle = 2.0 * Math.acos(w);
-        var omega = angularVelocity;
         if (angle < ORIENTATION_DEADBAND_ANGLE
-                && Math.hypot(Math.hypot(omega.x, omega.y), omega.z) < ORIENTATION_DEADBAND_SPEED) {
+                && Math.hypot(Math.hypot(angularVelocity.x, angularVelocity.y), angularVelocity.z) < ORIENTATION_DEADBAND_SPEED) {
             return new PhysicsVector(0, 0, 0);
         }
         var errorVector = sin < 1.0E-9
                 ? Vec3.ZERO
                 : new Vec3(error.x / sin, error.y / sin, error.z / sin).scale(angle);
-        var acceleration = errorVector.scale(ORIENTATION_KP).subtract(omega.scale(ORIENTATION_KD));
+        var acceleration = errorVector.scale(ORIENTATION_KP).subtract(angularVelocity.scale(ORIENTATION_KD));
         double accel = acceleration.length();
         if (accel > MAX_ORIENTATION_ACCEL) {
             acceleration = acceleration.scale(MAX_ORIENTATION_ACCEL / accel);
         }
-        var next = omega.add(acceleration.scale(0.05));
+        var next = angularVelocity.add(acceleration.scale(0.05));
         double speed = next.length();
         if (speed > MAX_ORIENTATION_SPEED) next = next.scale(MAX_ORIENTATION_SPEED / speed);
         return new PhysicsVector(next.x, next.y, next.z);
-    }
-
-    private static PhysicsPose physicsPose(StructurePose pose) {
-        return new PhysicsPose(
-                new PhysicsVector(pose.worldOrigin().x, pose.worldOrigin().y, pose.worldOrigin().z),
-                new PhysicsQuaternion(pose.rotationX(), pose.rotationY(), pose.rotationZ(), pose.rotationW()));
     }
 
     /** Translation continues while a shared-lease angular operation temporarily owns rotation. */
@@ -264,12 +257,12 @@ public final class SubLevelDirectControl {
         StructurePose target() { return target; }
     }
 
-    private static boolean validPoint(ServerLevel host, StructureRef reference, StructurePhysicsControl control) {
+    private static boolean invalidPoint(ServerLevel host, StructureRef reference, StructurePhysicsControl control) {
         var runtime = SubLevelServer.runtime(host).orElse(null);
         var body = runtime == null ? null : runtime.get(new SubLevelId(reference.id())).orElse(null);
-        if (body == null || !body.localBounds().inflate(1.0E-6).contains(control.localPoint())) return false;
+        if (body == null || !body.localBounds().inflate(1.0E-6).contains(control.localPoint())) return true;
         var point = body.pose().localToWorldPoint(control.localPoint());
-        return Math.abs(point.x) <= 1_000_000 && Math.abs(point.y) <= 1_000_000 && Math.abs(point.z) <= 1_000_000;
+        return !(Math.abs(point.x) <= 1_000_000 && Math.abs(point.y) <= 1_000_000 && Math.abs(point.z) <= 1_000_000);
     }
 
     private record Command(ServerLevel host, Entity actor, UUID controlId, StructurePhysicsControl control, int tick) {}

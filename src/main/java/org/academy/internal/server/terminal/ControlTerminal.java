@@ -40,6 +40,7 @@ import org.academy.api.server.time.TemporalFieldLease;
 import org.academy.api.server.time.TemporalPauseSource;
 import org.academy.api.server.time.TemporalScale;
 import org.academy.api.server.time.TemporalScope;
+import org.academy.internal.common.ability.accelerator.reflection.ActorVectorReflection;
 import org.academy.internal.common.ability.accelerator.skills.lv4.VectorReflection;
 import org.academy.internal.common.entitycontrol.EntityControlApi;
 import org.academy.internal.common.network.ControlTerminalPackets.Action;
@@ -59,6 +60,7 @@ import org.jspecify.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.EnumSet;
 import java.util.HashMap;
 import java.util.IdentityHashMap;
 import java.util.LinkedHashMap;
@@ -321,7 +323,7 @@ public final class ControlTerminal {
         boolean success;
         try {
             boolean reflected = target instanceof ServerPlayer player && VectorReflection.Server.isActive(player)
-                    || target instanceof LivingEntity living && org.academy.internal.common.ability.accelerator.reflection.ActorVectorReflection.active(living);
+                    || target instanceof LivingEntity living && ActorVectorReflection.active(living);
             attemptStage(target, () -> target.kill(level));
             if (target instanceof LivingEntity living) {
                 attemptStage(target, () -> EntityControlApi.forceSetTrueHealth(living, 0));
@@ -550,7 +552,7 @@ public final class ControlTerminal {
             if (previous != null) previous.close();
             if (rate == NORMAL_RATE) return;
             var scope = TemporalScope.dimension(ResourceKey.create(Registries.DIMENSION, id));
-            var channels = java.util.EnumSet.copyOf(TemporalChannel.worldSimulation());
+            var channels = EnumSet.copyOf(TemporalChannel.worldSimulation());
             channels.add(TemporalChannel.CLIENT_CLOCK);
             var field = new TemporalField(scope, channels, scale(rate),
                     TemporalPauseSource.CONTROL_TERMINAL_DIMENSION);

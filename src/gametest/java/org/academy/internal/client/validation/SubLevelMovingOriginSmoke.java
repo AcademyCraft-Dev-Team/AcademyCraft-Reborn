@@ -32,6 +32,7 @@ import org.academy.internal.common.sublevel.SubLevelCollisionRuntime;
 import org.academy.internal.common.sublevel.SubLevelId;
 import org.academy.internal.common.sublevel.SubLevelRuntime;
 import org.academy.internal.common.sublevel.SubLevelServer;
+import org.jspecify.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.UUID;
@@ -58,7 +59,7 @@ public final class SubLevelMovingOriginSmoke {
     }
 
     @SubscribeEvent
-    public static void client(ClientTickEvent.Post event) {
+    public static void client(ClientTickEvent.Post ignored) {
         if (!ENABLED || finished) return;
         var mc = Minecraft.getInstance();
         if (mc.level == null || mc.player == null) return;
@@ -217,7 +218,7 @@ public final class SubLevelMovingOriginSmoke {
         }
     }
 
-    private static void finish(Minecraft mc, Throwable problem) {
+    private static void finish(Minecraft mc, @Nullable Throwable problem) {
         if (finished) return;
         finished = true;
         INPUT.forward = false;

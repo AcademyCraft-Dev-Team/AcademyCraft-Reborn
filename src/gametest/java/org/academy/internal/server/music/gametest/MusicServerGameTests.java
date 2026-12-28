@@ -34,6 +34,7 @@ import org.jspecify.annotations.NonNull;
 
 import java.util.List;
 import java.util.UUID;
+import java.util.function.Consumer;
 
 /**
  * 音乐系统服务端回归测试：验证音乐室/全服点播的播放启动与持久化行为喵。
@@ -74,7 +75,7 @@ public final class MusicServerGameTests {
         return new SharedTrackEntry("netease", id, "Title " + id, "Artist", durationSeconds, false, "");
     }
 
-    private static void withPlayer(GameTestHelper helper, String name, java.util.function.Consumer<ServerPlayer> body) {
+    private static void withPlayer(GameTestHelper helper, String name, Consumer<ServerPlayer> body) {
         var player = createPlayer(helper, name);
         try {
             body.accept(player);
@@ -128,7 +129,7 @@ public final class MusicServerGameTests {
                 var loaded = MusicRoomStore.load();
                 helper.assertTrue(!loaded.isEmpty(),
                         "Saving must produce a readable room snapshot");
-                var snapshot = loaded.get(0);
+                var snapshot = loaded.getFirst();
                 helper.assertTrue("PersistRoom".equals(snapshot.name()),
                         "The room name must survive a save/load round trip");
                 helper.assertTrue(snapshot.currentEntry() != null

@@ -3,6 +3,7 @@ package org.academy.api.server.ability;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import org.academy.api.common.ability.SkillProficiencyProfile;
 import org.academy.api.server.ability.program.PrecisionTarget;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.projectile.Projectile;
@@ -19,10 +20,12 @@ import org.academy.internal.common.ability.accelerator.reflection.compat.VectorP
 import org.academy.internal.common.ability.accelerator.skills.lv4.ReflectionFilter;
 import org.academy.internal.common.ability.accelerator.skills.lv4.VectorReflection;
 import org.academy.internal.common.ability.level0.skills.OutputControl;
+import org.academy.internal.common.ability.program.CheckedProgramTarget;
 import org.jspecify.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.Collections;
 import java.util.Comparator;
 import java.util.IdentityHashMap;
 import java.util.List;
@@ -183,7 +186,7 @@ public final class VectorGuardActions {
         private final VectorOperationAuthority authority;
         private final Consumer<GuardImpact> impacts;
         private final Identifier source;
-        private final Set<LivingEntity> subjects = java.util.Collections.newSetFromMap(new IdentityHashMap<>());
+        private final Set<LivingEntity> subjects = Collections.newSetFromMap(new IdentityHashMap<>());
         private Coverage coverage;
         private long deflectionTick = Long.MIN_VALUE;
         private int deflections;
@@ -298,7 +301,7 @@ public final class VectorGuardActions {
             var system = AbilitySystemServer.getSystem(player);
             var budgeted = VectorDefenseCpBudget.limitBaseCost(player, channel, baseCost);
             var proficiency = skill.adjustProficiencyCost(player,
-                    org.academy.api.common.ability.SkillProficiencyProfile.CostKind.CONTINUOUS, budgeted);
+                    SkillProficiencyProfile.CostKind.CONTINUOUS, budgeted);
             var tuned = proficiency * SkillTuning.costMultiplier(player, skill);
             return Math.max(0, OutputControl.adjustCpCost(system, player.getUUID(), skill, tuned)
                     * system.getPlayerCalculationIntensity(player.getUUID()));
@@ -320,7 +323,7 @@ public final class VectorGuardActions {
             var request = VectorOperationRequest.redirect(velocity.normalize().scale(-Math.min(128, speed)), 32);
             var observation = VectorOperationService.observe(projectile);
             var guard = coverage.bindings().get(target);
-            var binding = guard == null ? null : org.academy.internal.common.ability.program.CheckedProgramTarget.guardShot(guard, projectile);
+            var binding = guard == null ? null : CheckedProgramTarget.guardShot(guard, projectile);
             var preparation = binding == null ? VectorOperationService.prepare(actor, authority, observation.handle(), request)
                     : binding.within(() -> VectorOperationService.prepare(actor, authority, observation.handle(), request));
             if (!preparation.prepared() || preparation.plan().isEmpty()) return false;

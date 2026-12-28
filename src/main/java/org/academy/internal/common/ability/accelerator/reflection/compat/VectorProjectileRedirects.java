@@ -7,6 +7,7 @@ import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.projectile.Projectile;
 import org.academy.internal.common.attachment.AttachmentTypes;
 
+import java.util.Map;
 import java.util.UUID;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -81,7 +82,7 @@ public final class VectorProjectileRedirects {
         var cutoff = level.getGameTime() - HISTORY_TICKS;
         history.values().removeIf(reflection -> reflection.tick() < cutoff);
         return history.entrySet().stream().filter(entry -> entry.getValue().actor().equals(player.getUUID()))
-                .map(java.util.Map.Entry::getKey).toList();
+                .map(Map.Entry::getKey).toList();
     }
 
     private record Reflection(UUID actor, long tick) {

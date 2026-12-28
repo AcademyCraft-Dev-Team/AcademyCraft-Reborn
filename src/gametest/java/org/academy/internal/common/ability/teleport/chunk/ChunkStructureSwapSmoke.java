@@ -6,6 +6,7 @@ import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
+import net.neoforged.neoforge.common.NeoForge;
 import org.academy.api.common.ability.program.ProgramStructureReference;
 import org.academy.api.common.structure.*;
 import org.academy.api.server.ability.AbilitySystemServer;
@@ -16,16 +17,16 @@ import org.academy.internal.common.structure.StructureBackendRouter;
 import org.academy.internal.common.structure.upgrade.control.TranslationSweep;
 
 import java.util.*;
+import java.util.function.Consumer;
 
 /** Actual map request service and queued entity-teleport commit, then the real atomic chunk swap. */
 public final class ChunkStructureSwapSmoke {
     private static final Map<String, Object> RESULTS = new LinkedHashMap<>();
     private static int phase, age;
-    private static ChunkPos landingChunk;
     private static BlockPos platform;
     private static StructurePose expectedRotation;
     private static StructureBlockSummary summary;
-    private static java.util.function.Consumer<StructureTeleportedEvent> listener;
+    private static Consumer<StructureTeleportedEvent> listener;
     private static StructureTeleportedEvent.Relocation mapRelocation;
     private ChunkStructureSwapSmoke() {}
 
@@ -38,10 +39,10 @@ public final class ChunkStructureSwapSmoke {
             if (!skill.isEnabled(player)) system.toggleSkill(player.getUUID(), skill.getKeyString());
             listener = event -> event.relocations().stream().filter(move -> move.reference().equals(target.reference())
                     && move.runtimeId().equals(target.runtimeId())).findFirst().ifPresent(move -> mapRelocation = move);
-            net.neoforged.neoforge.common.NeoForge.EVENT_BUS.addListener(listener);
+            NeoForge.EVENT_BUS.addListener(listener);
             var body = motion(player, target); var center = center(body);
             summary = handle(player, target).world().summarize(4096).orElseThrow();
-            landingChunk = new ChunkPos((int) Math.floor(center.x) >> 4, (int) Math.floor(center.z) >> 4);
+            var landingChunk = new ChunkPos((int) Math.floor(center.x) >> 4, (int) Math.floor(center.z) >> 4);
             platform = new BlockPos(landingChunk.getMinBlockX() + 8, host.getMaxY() - 25, landingChunk.getMinBlockZ() + 8);
             for (var position : BlockPos.betweenClosed(platform.offset(-3, 0, -3), platform.offset(3, 0, 3))) {
                 host.getChunkAt(position); check(host.getBlockState(position).isAir(), "map platform occupied");
@@ -117,7 +118,7 @@ public final class ChunkStructureSwapSmoke {
 
     public static Map<String,Object> results() { return Map.copyOf(RESULTS); }
     public static void cleanup(ServerPlayer player) {
-        if (listener != null) { net.neoforged.neoforge.common.NeoForge.EVENT_BUS.unregister(listener); listener = null; }
+        if (listener != null) { NeoForge.EVENT_BUS.unregister(listener); listener = null; }
         ChunkMapViewService.releasePlayer(player);
         if (platform == null) return;
         // The successful pair carried the platform +48 X; clean only the known fixture image.
@@ -130,10 +131,6 @@ public final class ChunkStructureSwapSmoke {
     }
     private static StructureDynamics.State motion(ServerPlayer player, ProgramStructureReference target) { return StructureDynamics.motion(player.level(), target.reference()).orElseThrow(); }
     private static Vec3 center(StructureDynamics.State state) { return state.pose().localToWorldPoint(state.localCenterOfMass()); }
-    private static AABB bounds(ServerPlayer player, ProgramStructureReference target) {
-        var body = StructureBackendRouter.orientationAccess(player.level(), target.reference()).orElseThrow().observe(player.level(), target.reference()).orElseThrow();
-        return body.localBoxes().stream().map(box -> TranslationSweep.Box.of(box, body.motion().pose()).bounds()).reduce(AABB::minmax).orElseThrow();
-    }
     private static double angle(StructurePose a, StructurePose b) { return 2 * Math.acos(Math.min(1, Math.abs(a.rotation().dot(b.rotation())))); }
     private static void check(boolean value, String detail) { if (!value) throw new IllegalStateException(detail); }
 }

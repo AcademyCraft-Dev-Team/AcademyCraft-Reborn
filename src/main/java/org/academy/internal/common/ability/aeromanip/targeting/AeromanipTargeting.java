@@ -31,7 +31,7 @@ public final class AeromanipTargeting {
     private AeromanipTargeting() {
     }
 
-    public static boolean canAffectNegatively(ServerPlayer owner, Entity target) {
+    public static boolean canAffectNegatively(ServerPlayer owner, @Nullable Entity target) {
         if (target == null || target == owner || target.isRemoved() || target.isSpectator()) return false;
         if (target instanceof LivingEntity living && (!living.isAlive()
                 || FriendlyFireSetting.shouldPrevent(owner, living))) return false;
@@ -107,12 +107,12 @@ public final class AeromanipTargeting {
 
     /** Selects the nearest living target intersected by a widened view-ray AABB. */
     public static @Nullable LivingEntity findLivingTargetAlongView(
-            ServerPlayer owner,
+            @Nullable ServerPlayer owner,
             double range,
             double searchHalfWidth,
             double searchHalfHeight,
             double targetBoxInflate,
-            Predicate<LivingEntity> predicate
+            @Nullable Predicate<LivingEntity> predicate
     ) {
         if (owner == null || !Double.isFinite(range) || range <= 0.0) return null;
         var resolvedInflate = Math.max(0.0, targetBoxInflate);
@@ -135,7 +135,7 @@ public final class AeromanipTargeting {
     }
 
     /** Finds a point just outside an AABB along the supplied outward direction. */
-    public static Vec3 pointOutside(AABB box, Vec3 direction, double offset) {
+    public static Vec3 pointOutside(AABB box, @Nullable Vec3 direction, double offset) {
         var center = box.getCenter();
         var normalized = direction == null || direction.lengthSqr() <= 1.0e-8
                 ? new Vec3(0.0, 1.0, 0.0)

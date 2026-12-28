@@ -1,28 +1,48 @@
 package org.academy.internal.common.sublevel;
 
+import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import org.academy.AcademyCraft;
+import org.academy.api.common.structure.StructureBlockData;
+import org.academy.api.common.structure.StructureCaptureRequest;
 import org.academy.api.common.structure.StructureDirectControl;
+import org.academy.api.common.structure.StructureInteractionController;
 import org.academy.api.common.structure.StructurePose;
 import org.academy.api.common.structure.StructureProjectileFlight;
 import org.academy.api.common.structure.StructureRef;
 import org.academy.api.common.structure.StructureSimulationBudget;
 import org.academy.api.common.structure.upgrade.StructureCaptureExtractions;
+import org.academy.internal.common.structure.space.NativeStructureStorageErrors;
+import org.academy.internal.common.structure.space.NativeStructureView;
+import org.academy.internal.common.structure.transaction.CaptureTimings;
+import org.academy.internal.common.structure.transaction.PayloadIsolation;
+import org.academy.internal.common.structure.transaction.StructureCaptureCoordinator;
+import org.academy.internal.common.structure.transaction.StructureCellPayload;
+import org.academy.internal.common.structure.upgrade.lifecycle.LiveStructureProvenance;
+import org.academy.internal.common.structure.upgrade.lifecycle.MarkedGridRestoration;
 import org.academy.nativebridge.physics.PhysicsBox;
 import org.academy.nativebridge.physics.PhysicsPose;
+import org.academy.nativebridge.physics.PhysicsQuaternion;
+import org.academy.nativebridge.physics.PhysicsVector;
 import org.academy.internal.common.structure.upgrade.control.LiveStructureOrientation;
 import org.academy.internal.common.structure.upgrade.control.LiveStructureExtraction;
+import org.joml.Quaterniond;
 
 import java.io.IOException;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.UUID;
+import java.util.function.Consumer;
 
 /** Phase 1 prototype runtime tying a shared plot lease to one body in the shared universe. */
 public final class SubLevelRuntime {
@@ -63,10 +83,11 @@ public final class SubLevelRuntime {
         this.universe = Objects.requireNonNull(universe, "universe");
         this.manifest = manifest;
         this.terrain = terrain;
-        if (host.getServer() != storage.level().getServer()) {
+        var storageLevel = storage.level();
+        if (host.getServer() != storageLevel.getServer()) {
             throw new IllegalArgumentException("Host and plot storage belong to different servers");
         }
-        if (host == storage.level()) {
+        if (host == storageLevel) {
             throw new IllegalArgumentException("A SubLevel host cannot be the plot dimension");
         }
         SubLevelCollisionRuntime.register(host, collision);
@@ -96,21 +117,21 @@ public final class SubLevelRuntime {
         if (subLevels.containsKey(id) || SubLevelServer.runtime(host.getServer(), id).isPresent()) {
             throw new IllegalArgumentException("Sub-level already exists: " + id);
         }
-        long allocateStarted = org.academy.internal.common.structure.transaction.CaptureTimings.begin();
+        long allocateStarted = CaptureTimings.begin();
         var lease = storage.allocate().orElse(null);
-        org.academy.internal.common.structure.transaction.CaptureTimings.record(id.value().toString(),
+        CaptureTimings.record(id.value().toString(),
                 "plot_allocate", allocateStarted);
         if (lease == null) return Optional.empty();
         var subLevel = new SubLevel(id, lease.plot(), localBounds, pose);
         var managed = new Managed(subLevel, lease, List.of(),
-                org.academy.internal.common.structure.space.NativeStructureView.EMPTY);
+                NativeStructureView.EMPTY);
         subLevels.put(id, managed);
         SubLevelActivationRegistry.activation(id);
         remember(subLevel);
         try {
-            long persistStarted = org.academy.internal.common.structure.transaction.CaptureTimings.begin();
+            long persistStarted = CaptureTimings.begin();
             persist();
-            org.academy.internal.common.structure.transaction.CaptureTimings.record(id.value().toString(),
+            CaptureTimings.record(id.value().toString(),
                     "staging_manifest_persist", persistStarted);
             return Optional.of(subLevel);
         } catch (RuntimeException | Error failure) {
@@ -138,19 +159,19 @@ public final class SubLevelRuntime {
             return true;
         }
         if (managed.subLevel.state() != SubLevelState.ALLOCATED && managed.subLevel.state() != SubLevelState.LOADING) return false;
-        long geometryStarted = org.academy.internal.common.structure.transaction.CaptureTimings.begin();
+        long geometryStarted = CaptureTimings.begin();
         var geometry = PlotGeometry.capture(storage, managed.subLevel.plot(), managed.subLevel.localBounds());
-        org.academy.internal.common.structure.transaction.CaptureTimings.record(id.value().toString(),
+        CaptureTimings.record(id.value().toString(),
                 "finalize_geometry_capture", geometryStarted);
-        long bodyStarted = org.academy.internal.common.structure.transaction.CaptureTimings.begin();
+        long bodyStarted = CaptureTimings.begin();
         boolean bodyReady = !geometry.boxes().isEmpty() && addBody(id, physicsPose(managed.subLevel.pose()), geometry.boxes());
-        org.academy.internal.common.structure.transaction.CaptureTimings.record(id.value().toString(),
+        CaptureTimings.record(id.value().toString(),
                 "finalize_add_body", bodyStarted);
         if (!bodyReady) return false;
         var boxes = localBoxes(geometry.boxes());
-        long viewStarted = org.academy.internal.common.structure.transaction.CaptureTimings.begin();
+        long viewStarted = CaptureTimings.begin();
         var view = PlotView.capture(storage, managed.subLevel.plot(), managed.subLevel.localBounds());
-        org.academy.internal.common.structure.transaction.CaptureTimings.record(id.value().toString(),
+        CaptureTimings.record(id.value().toString(),
                 "finalize_view_capture", viewStarted);
         managed.subLevel.setState(SubLevelState.ACTIVE);
         managed.subLevel.geometryChanged();
@@ -160,22 +181,23 @@ public final class SubLevelRuntime {
         budget.invalidate(host, budgetReference(managed.subLevel), StructureSimulationBudget.DirtyPart.CONTENT);
         terrainNeedsUpdate = true;
         remember(managed.subLevel);
-        long flushStarted = org.academy.internal.common.structure.transaction.CaptureTimings.begin();
+        long flushStarted = CaptureTimings.begin();
         if (!flushPlotChunks(id)) {
             throw new IllegalStateException("SubLevel plot chunk save failed: " + id);
         }
-        org.academy.internal.common.structure.transaction.CaptureTimings.record(id.value().toString(),
+        CaptureTimings.record(id.value().toString(),
                 "finalize_flush_storage", flushStarted);
-        long persistStarted = org.academy.internal.common.structure.transaction.CaptureTimings.begin();
+        long persistStarted = CaptureTimings.begin();
         persist();
-        org.academy.internal.common.structure.transaction.CaptureTimings.record(id.value().toString(),
+        CaptureTimings.record(id.value().toString(),
                 "finalize_manifest_persist", persistStarted);
         return true;
     }
 
     public void flushStorage() {
-        storage.level().save(null, true, false);
-        if (org.academy.internal.common.structure.space.NativeStructureStorageErrors.failed(storage.level())) {
+        var storageLevel = storage.level();
+        storageLevel.save(null, true, false);
+        if (NativeStructureStorageErrors.failed(storageLevel)) {
             throw new IllegalStateException("SubLevel plot save failed");
         }
     }
@@ -198,10 +220,10 @@ public final class SubLevelRuntime {
             SubLevelMotionController.cancel(id);
             managed.subLevel.setState(SubLevelState.ALLOCATED);
             subLevels.put(id, new Managed(managed.subLevel, managed.lease, List.of(),
-                    org.academy.internal.common.structure.space.NativeStructureView.EMPTY));
+                    NativeStructureView.EMPTY));
             remember(managed.subLevel);
             // No body is observable now, so any former public controller loses its lease.
-            org.academy.api.common.structure.StructureDirectControl.tick(host.getServer());
+            StructureDirectControl.tick(host.getServer());
             try {
                 persist();
             } catch (RuntimeException failure) {
@@ -307,21 +329,22 @@ public final class SubLevelRuntime {
     }
 
     /** Reserve and persist the editable envelope before vanilla can write or consume an item. */
-    public boolean prepareEdit(SubLevelId id, net.minecraft.core.BlockPos target, int padding, int additions) {
+    public boolean prepareEdit(SubLevelId id, BlockPos target, int padding, int additions) {
         if (!host.getServer().isSameThread()) throw new IllegalStateException("SubLevel edits require the server thread");
         if (padding < 0 || padding > 1 || additions < 0 || additions > 2) return false;
         var managed = subLevels.get(id);
+        var storageLevel = storage.level();
         if (managed == null || !SubLevelServer.published(managed.subLevel) || restorationIsolation.containsKey(id)
-                || org.academy.internal.common.structure.transaction.StructureCaptureCoordinator.isPending(host.getServer(), budgetReference(managed.subLevel))
-                || target.getY() < storage.level().getMinY() || target.getY() >= storage.level().getMaxY()) return false;
-        var bounds = SubLevelGrowth.include(managed.subLevel.localBounds(), target, padding, storage.level().getMinY(), storage.level().getMaxY());
-        if (!SubLevelGrowth.valid(bounds, storage.level().getMinY(), storage.level().getMaxY())) return false;
+                || StructureCaptureCoordinator.isPending(host.getServer(), budgetReference(managed.subLevel))
+                || target.getY() < storageLevel.getMinY() || target.getY() >= storageLevel.getMaxY()) return false;
+        var bounds = SubLevelGrowth.include(managed.subLevel.localBounds(), target, padding, storageLevel.getMinY(), storageLevel.getMaxY());
+        if (!SubLevelGrowth.valid(bounds, storageLevel.getMinY(), storageLevel.getMaxY())) return false;
         int count = 0;
-        int limit = org.academy.internal.common.structure.upgrade.lifecycle.LiveStructureProvenance.metadata(host.getServer(), budgetReference(managed.subLevel)).isPresent()
-                ? org.academy.api.common.structure.StructureCaptureRequest.MAXIMUM_BLOCKS
-                : org.academy.internal.common.structure.space.NativeStructureView.MAX_CELLS;
+        int limit = LiveStructureProvenance.metadata(host.getServer(), budgetReference(managed.subLevel)).isPresent()
+                ? StructureCaptureRequest.MAXIMUM_BLOCKS
+                : NativeStructureView.MAX_CELLS;
         var current = managed.subLevel.localBounds();
-        for (var pos : net.minecraft.core.BlockPos.betweenClosed((int) current.minX, (int) current.minY, (int) current.minZ,
+        for (var pos : BlockPos.betweenClosed((int) current.minX, (int) current.minY, (int) current.minZ,
                 (int) current.maxX - 1, (int) current.maxY - 1, (int) current.maxZ - 1)) {
             if (!storage.blockState(managed.subLevel.plot(), pos).isAir()) count++;
         }
@@ -343,8 +366,8 @@ public final class SubLevelRuntime {
 
     public enum MigrationPhase { COPY_SAVED, OWNER_SAVED }
     public record MigrationCheckpoint(SubLevelId id, PlotPos source, PlotPos destination, MigrationPhase phase) {}
-    private java.util.function.Consumer<MigrationCheckpoint> migrationObserver;
-    public void observeMigration(java.util.function.Consumer<MigrationCheckpoint> observer) { migrationObserver = observer; }
+    private Consumer<MigrationCheckpoint> migrationObserver;
+    public void observeMigration(Consumer<MigrationCheckpoint> observer) { migrationObserver = observer; }
 
     /** The atomic manifest is the sole owner: no block or local coordinate changes during migration. */
     private boolean relocateLegacy(Managed managed, AABB requested) {
@@ -354,28 +377,28 @@ public final class SubLevelRuntime {
                 && player.containerMenu.slots.stream().anyMatch(slot -> slot.container instanceof SubLevelContainer container
                 && container.subLevelId().equals(managed.subLevel.id())))) return false;
         var source = managed.subLevel.plot();
-        if (storage.loadedEntities(source).filter(java.util.List::isEmpty).isEmpty()) return false;
+        if (storage.loadedEntities(source).filter(List::isEmpty).isEmpty()) return false;
         var destination = storage.allocateMigration(source).orElse(null);
         if (destination == null) return false;
-        var sourceLock = java.util.UUID.randomUUID();
-        var targetLock = java.util.UUID.randomUUID();
-        var images = new java.util.LinkedHashMap<net.minecraft.core.BlockPos, org.academy.api.common.structure.StructureBlockData>();
+        var sourceLock = UUID.randomUUID();
+        var targetLock = UUID.randomUUID();
+        var images = new LinkedHashMap<BlockPos, StructureBlockData>();
         boolean committed = false;
         boolean deciding = false;
         try {
             if (!storage.ensureBounds(destination.plot(), requested)) return false;
             var bounds = managed.subLevel.localBounds();
-            for (var pos : net.minecraft.core.BlockPos.betweenClosed((int) bounds.minX, (int) bounds.minY, (int) bounds.minZ,
+            for (var pos : BlockPos.betweenClosed((int) bounds.minX, (int) bounds.minY, (int) bounds.minZ,
                     (int) bounds.maxX - 1, (int) bounds.maxY - 1, (int) bounds.maxZ - 1)) {
                 if (storage.blockState(source, pos).isAir()) continue;
-                images.put(pos.immutable(), org.academy.internal.common.structure.transaction.StructureCellPayload.read(storage.level(), storage.worldPosition(source, pos)));
+                images.put(pos.immutable(), StructureCellPayload.read(storage.level(), storage.worldPosition(source, pos)));
             }
-            org.academy.internal.common.structure.transaction.PayloadIsolation.lock(storage.level(), images.keySet().stream()
+            PayloadIsolation.lock(storage.level(), images.keySet().stream()
                     .map(pos -> storage.worldPosition(source, pos)).toList(), sourceLock);
-            org.academy.internal.common.structure.transaction.PayloadIsolation.lock(storage.level(), images.keySet().stream()
+            PayloadIsolation.lock(storage.level(), images.keySet().stream()
                     .map(pos -> storage.worldPosition(destination.plot(), pos)).toList(), targetLock);
             if (!TargetedChunkDurability.save(storage.level(), managed.lease.chunks())) return false;
-            for (var entry : images.entrySet()) org.academy.internal.common.structure.transaction.StructureCellPayload.write(storage.level(),
+            for (var entry : images.entrySet()) StructureCellPayload.write(storage.level(),
                     storage.worldPosition(destination.plot(), entry.getKey()), entry.getValue(), SubLevelCaptureService.TRANSACTION_FLAGS);
             if (!TargetedChunkDurability.save(storage.level(), destination.chunks())) return false;
             if (migrationObserver != null) migrationObserver.accept(new MigrationCheckpoint(managed.subLevel.id(), source, destination.plot(), MigrationPhase.COPY_SAVED));
@@ -388,11 +411,11 @@ public final class SubLevelRuntime {
             managed.subLevel.setLocalBounds(requested);
             subLevels.put(managed.subLevel.id(), new Managed(managed.subLevel, destination, managed.localBoxes, managed.view));
             if (migrationObserver != null) migrationObserver.accept(new MigrationCheckpoint(managed.subLevel.id(), source, destination.plot(), MigrationPhase.OWNER_SAVED));
-            for (var pos : images.keySet()) org.academy.internal.common.structure.transaction.StructureCellPayload.write(storage.level(), storage.worldPosition(source, pos),
-                    new org.academy.api.common.structure.StructureBlockData(net.minecraft.world.level.block.Blocks.AIR.defaultBlockState()), SubLevelCaptureService.TRANSACTION_FLAGS);
+            for (var pos : images.keySet()) StructureCellPayload.write(storage.level(), storage.worldPosition(source, pos),
+                    new StructureBlockData(Blocks.AIR.defaultBlockState()), SubLevelCaptureService.TRANSACTION_FLAGS);
             if (!TargetedChunkDurability.save(storage.level(), managed.lease.chunks())) throw new IllegalStateException("Old plot cleanup did not become durable");
             storage.release(managed.lease);
-            org.academy.internal.common.structure.transaction.PayloadIsolation.release(host.getServer(), sourceLock);
+            PayloadIsolation.release(host.getServer(), sourceLock);
             return true;
         } catch (RuntimeException failure) {
             AcademyCraft.LOGGER.error("SubLevel storage migration retained for {} (ownership committed={})", managed.subLevel.id(), committed, failure);
@@ -403,11 +426,11 @@ public final class SubLevelRuntime {
             }
             return committed;
         } finally {
-            if (committed) org.academy.internal.common.structure.transaction.PayloadIsolation.release(host.getServer(), targetLock);
+            if (committed) PayloadIsolation.release(host.getServer(), targetLock);
             else if (!deciding) {
                 storage.release(destination);
-                org.academy.internal.common.structure.transaction.PayloadIsolation.release(host.getServer(), targetLock);
-                org.academy.internal.common.structure.transaction.PayloadIsolation.release(host.getServer(), sourceLock);
+                PayloadIsolation.release(host.getServer(), targetLock);
+                PayloadIsolation.release(host.getServer(), sourceLock);
             }
         }
     }
@@ -451,7 +474,7 @@ public final class SubLevelRuntime {
                 SubLevelEnhancementBootstrap.INTERACTIONS.cancelStructure(host.getServer(),
                         SubLevelStructureRefs.of(managed.subLevel, host.dimension().identifier(),
                                 activation.generation()), activation.runtimeId(),
-                        org.academy.api.common.structure.StructureInteractionController.CancelReason
+                        StructureInteractionController.CancelReason
                                 .STRUCTURE_UNAVAILABLE, SubLevelServer.MINING_FEEDBACK));
         managed.subLevel.setState(SubLevelState.INACTIVE);
         SubLevelActivationRegistry.invalidate(id);
@@ -477,9 +500,9 @@ public final class SubLevelRuntime {
     private boolean retireEmptyMarked(Managed managed) {
         var reference = budgetReference(managed.subLevel);
         var server = host.getServer();
-        if (org.academy.internal.common.structure.transaction.StructureCaptureCoordinator.isPending(server, reference)
-                || org.academy.internal.common.structure.upgrade.lifecycle.MarkedGridRestoration.pending(server, reference)
-                || org.academy.internal.common.structure.upgrade.lifecycle.LiveStructureProvenance.metadata(server, reference).isEmpty()) return false;
+        if (StructureCaptureCoordinator.isPending(server, reference)
+                || MarkedGridRestoration.pending(server, reference)
+                || LiveStructureProvenance.metadata(server, reference).isEmpty()) return false;
         var entities = storage.loadedEntities(managed.subLevel.plot());
         if (entities.isEmpty() || !entities.get().isEmpty()) return false;
         // remove persists manifest retirement before releasing the lease. No entity/chunk load is requested.
@@ -490,10 +513,10 @@ public final class SubLevelRuntime {
         var reference = new StructureRef(subLevel.id().value(), host.dimension().identifier(), SubLevelStructureRefs.BACKEND, 0);
         var server = host.getServer();
         // A recovery transaction owns mark retirement until its durable transfer has completed.
-        if (org.academy.internal.common.structure.transaction.StructureCaptureCoordinator.isPending(server, reference)
-                || org.academy.internal.common.structure.upgrade.lifecycle.MarkedGridRestoration.pending(server, reference)) return;
-        org.academy.internal.common.structure.upgrade.lifecycle.LiveStructureProvenance.metadata(server, reference)
-                .ifPresent(metadata -> org.academy.internal.common.structure.upgrade.lifecycle.LiveStructureProvenance.remove(
+        if (StructureCaptureCoordinator.isPending(server, reference)
+                || MarkedGridRestoration.pending(server, reference)) return;
+        LiveStructureProvenance.metadata(server, reference)
+                .ifPresent(metadata -> LiveStructureProvenance.remove(
                         server, reference, metadata.creationOperationId()));
     }
 
@@ -504,7 +527,7 @@ public final class SubLevelRuntime {
         iterator.remove();
         var managed = subLevels.get(id);
         if (managed == null || !managed.view.cells().isEmpty()) return;
-        if (org.academy.internal.common.structure.upgrade.lifecycle.LiveStructureProvenance
+        if (LiveStructureProvenance
                 .metadata(host.getServer(), budgetReference(managed.subLevel)).isEmpty()) return;
         if (!retireEmptyMarked(managed)) emptyMarkedCleanup.add(id);
     }
@@ -513,7 +536,7 @@ public final class SubLevelRuntime {
     public boolean rotate(SubLevelId id, double yawDegrees) {
         var managed = subLevels.get(Objects.requireNonNull(id, "id"));
         if (managed == null || !Double.isFinite(yawDegrees)) return false;
-        var rotation = new org.joml.Quaterniond().rotateY(Math.toRadians(Math.IEEEremainder(yawDegrees, 360.0)))
+        var rotation = new Quaterniond().rotateY(Math.toRadians(Math.IEEEremainder(yawDegrees, 360.0)))
                 .mul(managed.subLevel.pose().rotation());
         return rotateTo(id, new StructurePose(Vec3.ZERO, rotation));
     }
@@ -557,9 +580,9 @@ public final class SubLevelRuntime {
         var motion = universe.motion(id).orElse(null);
         if (motion == null) return false;
         speed = Math.min(speed, 400.0);
-        boolean launched = universe.setVelocity(id, new org.academy.nativebridge.physics.PhysicsVector(
+        boolean launched = universe.setVelocity(id, new PhysicsVector(
                 unit.x * speed, unit.y * speed, unit.z * speed),
-                org.academy.nativebridge.physics.PhysicsVector.ZERO);
+                PhysicsVector.ZERO);
         if (launched) SubLevelMotionController.cancel(id);
         return launched;
     }
@@ -589,8 +612,8 @@ public final class SubLevelRuntime {
         if (managed == null || restorationIsolation.containsKey(id) || universe.motion(id).isEmpty()) return false;
         if (!universe.setPose(id, physicsPose(destination))) return false;
         if (!universe.setVelocity(id,
-                new org.academy.nativebridge.physics.PhysicsVector(linearVelocity.x, linearVelocity.y, linearVelocity.z),
-                new org.academy.nativebridge.physics.PhysicsVector(angularVelocity.x, angularVelocity.y, angularVelocity.z))) {
+                new PhysicsVector(linearVelocity.x, linearVelocity.y, linearVelocity.z),
+                new PhysicsVector(angularVelocity.x, angularVelocity.y, angularVelocity.z))) {
             throw new IllegalStateException("Relocated body rejected velocity publication");
         }
         SubLevelMotionController.cancel(id);
@@ -684,7 +707,7 @@ public final class SubLevelRuntime {
                 terrainNeedsUpdate = false;
             }
         }
-        recordPhases(serverTick, work, StructureSimulationBudget.Phase.TERRAIN_SCAN,
+        recordPhases(work, StructureSimulationBudget.Phase.TERRAIN_SCAN,
                 System.nanoTime() - terrainStart, terrainUpdated ? 1 : 0);
         long physicsStart = System.nanoTime();
         var blocked = new LinkedHashSet<SubLevelId>();
@@ -760,7 +783,7 @@ public final class SubLevelRuntime {
         }
     }
 
-    private void recordPhases(long serverTick, List<StructureSimulationBudget.WorkItem> work,
+    private void recordPhases(List<StructureSimulationBudget.WorkItem> work,
                               StructureSimulationBudget.Phase phase, long elapsedNanos, long workUnits) {
         if (work.isEmpty()) return;
         long perStructure = Math.max(0L, elapsedNanos / work.size());
@@ -771,7 +794,7 @@ public final class SubLevelRuntime {
 
     private Map<SubLevelId, AABB> terrainRequests(double duration) {
         var demands = new ArrayList<TerrainDemand>();
-        var players = host.players().stream().map(net.minecraft.world.entity.Entity::position).toList();
+        var players = host.players().stream().map(Entity::position).toList();
         boolean angularControl = LiveStructureOrientation.hasActive(host, false);
         for (var managed : subLevels.values()) {
             var state = managed.subLevel.state();
@@ -831,8 +854,8 @@ public final class SubLevelRuntime {
         return !Double.isFinite(distance) ? Integer.MAX_VALUE : (int) Math.min(Integer.MAX_VALUE, distance / 32);
     }
 
-    static final java.util.Comparator<TerrainDemand> TERRAIN_DEMAND_ORDER =
-            java.util.Comparator.comparingInt(TerrainDemand::distanceBand)
+    static final Comparator<TerrainDemand> TERRAIN_DEMAND_ORDER =
+            Comparator.comparingInt(TerrainDemand::distanceBand)
                     .thenComparingInt(TerrainDemand::activityPriority)
                     .thenComparing(demand -> !demand.covered());
 
@@ -910,7 +933,7 @@ public final class SubLevelRuntime {
             }
             try {
                 var reference = new StructureRef(entry.id().value(), host.dimension().identifier(), SubLevelStructureRefs.BACKEND, 0);
-                if (org.academy.internal.common.structure.upgrade.lifecycle.MarkedGridRestoration.pending(host.getServer(), reference)
+                if (MarkedGridRestoration.pending(host.getServer(), reference)
                         || SubLevelFractures.pending(host, entry.id())) {
                     // Keep the durable source readable by recovery, but never publish two owners.
                     var isolated = new SubLevel(entry.id(), entry.plot(), entry.localBounds(), entry.pose());
@@ -918,7 +941,7 @@ public final class SubLevelRuntime {
                     isolated.setState(SubLevelState.LOADING);
                     restorationIsolation.put(entry.id(), entry.state());
                     subLevels.put(entry.id(), new Managed(isolated, lease, List.of(),
-                            org.academy.internal.common.structure.space.NativeStructureView.EMPTY));
+                            NativeStructureView.EMPTY));
                     restored++;
                     continue;
                 }
@@ -928,7 +951,7 @@ public final class SubLevelRuntime {
                     SubLevelActivationRegistry.activation(entry.id());
                     staged.setState(entry.state());
                     subLevels.put(entry.id(), new Managed(staged, lease, List.of(),
-                            org.academy.internal.common.structure.space.NativeStructureView.EMPTY));
+                            NativeStructureView.EMPTY));
                     restored++;
                     continue;
                 }
@@ -970,7 +993,7 @@ public final class SubLevelRuntime {
         if (restorationIsolation.isEmpty()) return;
         for (var id : List.copyOf(restorationIsolation.keySet())) {
             var reference = new StructureRef(id.value(), host.dimension().identifier(), SubLevelStructureRefs.BACKEND, 0);
-            if (org.academy.internal.common.structure.upgrade.lifecycle.MarkedGridRestoration.pending(host.getServer(), reference)) continue;
+            if (MarkedGridRestoration.pending(host.getServer(), reference)) continue;
             if (SubLevelFractures.pending(host, id)) continue;
             var managed = subLevels.get(id);
             if (managed == null) { restorationIsolation.remove(id); continue; }
@@ -1000,7 +1023,7 @@ public final class SubLevelRuntime {
                     SubLevelEnhancementBootstrap.INTERACTIONS.cancelStructure(host.getServer(),
                             SubLevelStructureRefs.of(managed.subLevel, host.dimension().identifier(),
                                     activation.generation()), activation.runtimeId(),
-                            org.academy.api.common.structure.StructureInteractionController.CancelReason
+                            StructureInteractionController.CancelReason
                                     .SERVER_STOPPED, SubLevelServer.MINING_FEEDBACK));
             remember(managed.subLevel);
             managed.subLevel.setState(SubLevelState.INACTIVE);
@@ -1040,7 +1063,7 @@ public final class SubLevelRuntime {
         return terrain.update(List.of(Objects.requireNonNull(bounds, "bounds")));
     }
 
-    public void onHostBlockChanged(net.minecraft.core.BlockPos position) {
+    public void onHostBlockChanged(BlockPos position) {
         if (terrain != null) terrain.onBlockChanged(position);
         terrainNeedsUpdate = true;
         for (var managed : subLevels.values()) {
@@ -1067,9 +1090,9 @@ public final class SubLevelRuntime {
         return managed == null ? List.of() : managed.localBoxes;
     }
 
-    public org.academy.internal.common.structure.space.NativeStructureView view(SubLevelId id) {
+    public NativeStructureView view(SubLevelId id) {
         var managed = subLevels.get(Objects.requireNonNull(id, "id"));
-        return managed == null ? org.academy.internal.common.structure.space.NativeStructureView.EMPTY : managed.view;
+        return managed == null ? NativeStructureView.EMPTY : managed.view;
     }
 
     private boolean addBody(SubLevelId id, PhysicsPose pose, List<PhysicsBox> boxes) {
@@ -1100,9 +1123,9 @@ public final class SubLevelRuntime {
     }
 
     private static PhysicsPose physicsPose(StructurePose pose) {
-        return new PhysicsPose(new org.academy.nativebridge.physics.PhysicsVector(
+        return new PhysicsPose(new PhysicsVector(
                 pose.worldOrigin().x, pose.worldOrigin().y, pose.worldOrigin().z),
-                new org.academy.nativebridge.physics.PhysicsQuaternion(
+                new PhysicsQuaternion(
                         pose.rotationX(), pose.rotationY(), pose.rotationZ(), pose.rotationW()));
     }
 
@@ -1124,7 +1147,7 @@ public final class SubLevelRuntime {
     }
 
     private record Managed(SubLevel subLevel, PlotStorage.Lease lease, List<AABB> localBoxes,
-                           org.academy.internal.common.structure.space.NativeStructureView view) {
+                           NativeStructureView view) {
         private Managed {
             localBoxes = List.copyOf(localBoxes);
         }

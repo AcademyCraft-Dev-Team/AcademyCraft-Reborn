@@ -2,6 +2,7 @@ package org.academy.internal.common.ability.darkmatter.resource;
 
 import com.google.gson.annotations.SerializedName;
 import org.academy.api.common.ability.darkmatter.DarkmatterPhaseSnapshot;
+import org.jspecify.annotations.Nullable;
 
 /**
  * Persistent, server-authoritative state shared by all dark-matter skills.
@@ -12,7 +13,7 @@ public final class DarkmatterStateData {
     @SerializedName("schemaVersion")
     private int schemaVersion;
     @SerializedName("alphaPoints")
-    private Integer alphaPoints;
+    private @Nullable Integer alphaPoints;
     @SerializedName("pointCapacity")
     private int pointCapacity;
     @SerializedName("phaseRemainder")
@@ -21,7 +22,7 @@ public final class DarkmatterStateData {
      * Kept only for migration from the normalized phase implementation.
      */
     @SerializedName("phase")
-    private Float legacyPhase;
+    private @Nullable Float legacyPhase;
 
     @SerializedName("resourceInitialized")
     private boolean resourceInitialized;

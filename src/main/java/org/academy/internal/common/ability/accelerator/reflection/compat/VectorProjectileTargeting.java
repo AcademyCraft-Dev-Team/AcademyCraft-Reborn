@@ -104,15 +104,15 @@ public final class VectorProjectileTargeting {
              type = type.getSuperclass()) {
             for (var method : type.getDeclaredMethods()) {
                 if (Modifier.isStatic(method.getModifiers()) || method.getParameterCount() != 1
-                        || !isTargetName(method.getName(), true)
-                        || !supported(method.getParameterTypes()[0])
+                        || isNonTargetName(method.getName(), true)
+                        || unsupported(method.getParameterTypes()[0])
                         || !method.trySetAccessible()) continue;
                 result.add(new MethodSlot(method, method.getParameterTypes()[0]));
             }
             for (var field : type.getDeclaredFields()) {
                 if (Modifier.isStatic(field.getModifiers())
-                        || !isTargetName(field.getName(), false)
-                        || !supported(field.getType())
+                        || isNonTargetName(field.getName(), false)
+                        || unsupported(field.getType())
                         || !field.trySetAccessible()) continue;
                 result.add(new FieldSlot(field, field.getType()));
             }
@@ -120,18 +120,18 @@ public final class VectorProjectileTargeting {
         return List.copyOf(result);
     }
 
-    private static boolean isTargetName(String name, boolean setter) {
+    private static boolean isNonTargetName(String name, boolean setter) {
         var normalized = name.replace("_", "").toLowerCase(Locale.ROOT);
         if (setter && normalized.startsWith("set")) normalized = normalized.substring(3);
-        return TARGET_NAMES.contains(normalized);
+        return !TARGET_NAMES.contains(normalized);
     }
 
-    private static boolean supported(Class<?> type) {
-        return Entity.class.isAssignableFrom(type)
-                || EntityReference.class.isAssignableFrom(type)
-                || type == UUID.class
-                || type == int.class || type == Integer.class
-                || type == long.class || type == Long.class;
+    private static boolean unsupported(Class<?> type) {
+        return !Entity.class.isAssignableFrom(type)
+                && !EntityReference.class.isAssignableFrom(type)
+                && type != UUID.class
+                && type != int.class && type != Integer.class
+                && type != long.class && type != Long.class;
     }
 
     private static @Nullable Object converted(Class<?> type, @Nullable Entity replacement) {

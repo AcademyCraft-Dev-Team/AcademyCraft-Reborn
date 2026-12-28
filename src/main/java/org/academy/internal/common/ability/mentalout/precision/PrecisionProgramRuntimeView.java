@@ -8,12 +8,20 @@ import net.minecraft.world.entity.animal.Animal;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.monster.Monster;
 import net.minecraft.world.entity.projectile.Projectile;
+import net.minecraft.world.phys.AABB;
+import org.academy.api.common.ability.program.ProgramFactor;
+import org.academy.api.server.ability.program.ProgramSpacePolicy;
 import org.academy.api.server.team.TeamRelations;
 import org.academy.internal.common.ability.mentalout.control.MentalControlRuntime;
+import org.academy.internal.common.ability.program.ProgramProjection;
+import org.academy.internal.common.ability.program.ProgramProjectionIndex;
+import org.academy.internal.common.ability.program.ProgramReach;
+import org.academy.internal.common.ability.program.registry.PrecisionProgramNodeCatalog;
 import org.academy.internal.common.world.damagesource.FriendlyFireSetting;
 import org.academy.internal.common.world.damagesource.PvpSetting;
 import org.jspecify.annotations.Nullable;
 
+import java.util.ArrayList;
 import java.util.LinkedHashSet;
 import java.util.List;
 
@@ -83,7 +91,7 @@ interface PrecisionProgramRuntimeView {
 
         private <T extends Entity> List<Entity> queryEntities(Class<T> type, double range) {
             var area = queryArea();
-            if (!org.academy.api.server.ability.program.ProgramSpacePolicy.canProject(player)) {
+            if (!ProgramSpacePolicy.canProject(player)) {
                 return entitySet(area.entities(player, type, range,
                         entity -> entity.isAlive() && !entity.isRemoved() && !PvpSetting.shouldPrevent(player, entity)));
             }
@@ -91,26 +99,26 @@ interface PrecisionProgramRuntimeView {
             var origin = player.position();
             var localRadius = Math.min(range, Math.max(128.0, area.maximumRadius()));
             var localSq = localRadius * localRadius;
-            var results = new java.util.ArrayList<Entity>(level.getEntitiesOfClass(type,
-                    new net.minecraft.world.phys.AABB(origin, origin).inflate(localRadius),
+            var results = new ArrayList<Entity>(level.getEntitiesOfClass(type,
+                    new AABB(origin, origin).inflate(localRadius),
                     entity -> entity != player && entity.isAlive() && !entity.isRemoved()
                             && !entity.isSpectator()
                             && !PvpSetting.shouldPrevent(player, entity)
                             && origin.distanceToSqr(entity.position()) <= localSq
                             && (area.contains(entity.position())
-                                    || org.academy.internal.common.ability.program.ProgramProjection.loaded(level, entity.blockPosition()) != null
+                                    || ProgramProjection.loaded(level, entity.blockPosition()) != null
                                             && level.mayInteract(player, entity.blockPosition()))));
             if (range > localRadius) {
-                org.academy.internal.common.ability.program.ProgramProjectionIndex.distant(
+                ProgramProjectionIndex.distant(
                         player, level, origin, localRadius, range, entity -> {
                             if (type.isInstance(entity) && entity != player && entity.isAlive() && !entity.isRemoved()
                                     && !entity.isSpectator()
                                     && !PvpSetting.shouldPrevent(player, entity)
-                                    && org.academy.internal.common.ability.program.ProgramProjection.loaded(level, entity.blockPosition()) != null
+                                    && ProgramProjection.loaded(level, entity.blockPosition()) != null
                                     && level.mayInteract(player, entity.blockPosition())) {
                                 results.add(entity);
                             }
-                            return results.size() < org.academy.api.common.ability.program.ProgramFactor.Collection.MAX_MEMBERS * 4;
+                            return results.size() < ProgramFactor.Collection.MAX_MEMBERS * 4;
                         });
             }
             return entitySet(results);
@@ -141,10 +149,10 @@ interface PrecisionProgramRuntimeView {
         public boolean withinDistance(Object value, double range) {
             var limit = requireRange(range);
             if (!(value instanceof Entity entity) || entity.level() != player.level()) return false;
-            if (org.academy.api.server.ability.program.ProgramSpacePolicy.canProject(player)) {
+            if (ProgramSpacePolicy.canProject(player)) {
                 var pos = entity.blockPosition();
                 return entity.position().distanceToSqr(player.position()) <= limit * limit
-                        && org.academy.internal.common.ability.program.ProgramProjection.loaded(player.level(), pos) != null
+                        && ProgramProjection.loaded(player.level(), pos) != null
                         && player.level().mayInteract(player, pos);
             }
             return queryArea().contains(entity.position(), limit);
@@ -215,9 +223,9 @@ interface PrecisionProgramRuntimeView {
             return player.getRandom().nextInt(bound);
         }
 
-        private org.academy.internal.common.ability.program.ProgramReach.Area queryArea() {
-            return org.academy.internal.common.ability.program.ProgramReach.query(player,
-                    org.academy.internal.common.ability.program.registry.PrecisionProgramNodeCatalog.MENTALOUT).resolve();
+        private ProgramReach.Area queryArea() {
+            return ProgramReach.query(player,
+                    PrecisionProgramNodeCatalog.MENTALOUT).resolve();
         }
 
         private static double requireRange(double range) {

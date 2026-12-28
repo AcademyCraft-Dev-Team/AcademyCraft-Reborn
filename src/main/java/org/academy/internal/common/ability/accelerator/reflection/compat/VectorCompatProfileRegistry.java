@@ -10,6 +10,7 @@ import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.AddServerReloadListenersEvent;
 import org.academy.AcademyCraft;
+import org.jspecify.annotations.Nullable;
 
 import java.util.Comparator;
 import java.util.List;
@@ -48,7 +49,7 @@ public final class VectorCompatProfileRegistry extends SimpleJsonResourceReloadL
         return mode;
     }
 
-    public static void setMode(VectorCompatibilityMode newMode) {
+    public static void setMode(@Nullable VectorCompatibilityMode newMode) {
         mode = newMode == null ? VectorCompatibilityMode.SAFE : newMode;
     }
 

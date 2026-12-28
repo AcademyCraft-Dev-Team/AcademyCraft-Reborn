@@ -16,7 +16,7 @@ abstract class MixinImaginaryDistrictBlockUpdates {
     @WrapMethod(method = "send(Lnet/minecraft/network/protocol/Packet;Lio/netty/channel/ChannelFutureListener;)V")
     private void academy$send(Packet<?> packet, @Nullable ChannelFutureListener listener, Operation<Void> original) {
         var visible = packet;
-        if ((Object) this instanceof ServerGamePacketListenerImpl game) {
+        if (ServerCommonPacketListenerImpl.class.cast(this) instanceof ServerGamePacketListenerImpl game) {
             visible = ImaginaryDistrictVisibility.filter(game.player, packet);
             if (visible != null) visible = DarkmatterBlockViews.forObserver(game.player, visible);
         }

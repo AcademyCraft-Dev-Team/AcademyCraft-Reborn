@@ -107,7 +107,7 @@ public final class CastPoseChoreography {
                 float follow = MotionCurves.smoothStep(Mth.clamp((u - 0.12f) / 0.35f, 0.0f, 1.0f))
                         * (1.0f - MotionCurves.easeInCubic(Mth.clamp((u - 0.52f) / 0.48f, 0.0f, 1.0f)));
                 float posKick = Math.max(0.0f, kick);
-                out.pelvisZ = 1.0f * kick;
+                out.pelvisZ = kick;
                 out.pelvisY = 0.9f * posKick;
                 out.torsoPitch = (-10.0f * kick + 4.0f * (1.0f - follow)) * D2R;
                 out.torsoYaw = (20.0f - 12.0f * kick) * D2R;
@@ -284,11 +284,11 @@ public final class CastPoseChoreography {
             // ==================== 2. TELEPORT (Shirai Kuroko) ====================
             case TELEPORT_FINGER_LOCK -> {
                 // Disciplined Judgment officer coordinate lock: composed curved spine, poised elbow 18 deg.
-                out.torsoPitch = (2.5f + breath * 1.0f) * D2R;
+                out.torsoPitch = (2.5f + breath) * D2R;
                 out.torsoYaw = (10.0f) * D2R;
                 out.headLookStabilize = 0.92f;
 
-                out.rightArmX = (-84.0f + breath * 1.6f + tremor * 1.0f) * D2R;
+                out.rightArmX = (-84.0f + breath * 1.6f + tremor) * D2R;
                 out.rightArmY = (-8.0f) * D2R;
                 out.rightArmZ = (6.0f) * D2R;
                 out.rightElbowBend = (18.0f) * D2R;
@@ -612,7 +612,7 @@ public final class CastPoseChoreography {
                 float phase = Mth.clamp((k + 0.35f) / 1.51f, 0.0f, 1.0f);
                 float posK = Math.max(0.0f, k);
                 out.pelvisZ = -1.0f * k;
-                out.pelvisY = 1.0f * posK;
+                out.pelvisY = posK;
                 out.torsoPitch = (10.0f * k) * D2R;
 
                 out.rightArmX = Mth.lerp(phase, -40.0f, -92.0f) * D2R;
@@ -704,7 +704,7 @@ public final class CastPoseChoreography {
                 // fingertips delicately beside the right temple with ZERO head clipping!
                 out.torsoPitch = (-3.0f + breath * 1.2f) * D2R;
                 out.torsoYaw = (8.0f) * D2R;
-                out.headRollAdd = (5.0f + breath * 1.0f) * D2R;
+                out.headRollAdd = (5.0f + breath) * D2R;
                 out.headLookStabilize = 0.85f;
 
                 out.rightArmX = (-14.0f + breath * 1.5f) * D2R;

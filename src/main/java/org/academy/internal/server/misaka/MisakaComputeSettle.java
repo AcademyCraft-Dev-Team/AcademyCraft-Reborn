@@ -276,7 +276,7 @@ public final class MisakaComputeSettle {
     }
 
     private static List<GroupBucket> sortedGroups(@Nullable List<GroupBucket> groups) {
-        var ordered = new ArrayList<>(groups == null ? List.<GroupBucket>of() : groups);
+        ArrayList<GroupBucket> ordered = new ArrayList<>(groups == null ? List.of() : groups);
         ordered.sort(Comparator.comparing(
                 bucket -> String.join("\u0001", bucket.groupNames()),
                 Comparator.nullsFirst(String::compareTo)
@@ -364,7 +364,6 @@ public final class MisakaComputeSettle {
                     allocated.merge(nj, fair, Float::sum);
                     remainingDemand.put(nj, remainingDemand.getOrDefault(nj, 0.0f) - fair);
                 }
-                remaining = 0.0f;
                 break;
             }
         }
@@ -410,7 +409,6 @@ public final class MisakaComputeSettle {
                         remainingDemand.put(name, remainingDemand.getOrDefault(name, 0.0f) - take);
                     }
                 }
-                remaining = 0.0f;
                 break;
             }
             saturated.sort(String::compareTo);

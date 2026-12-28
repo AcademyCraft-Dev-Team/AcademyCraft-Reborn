@@ -110,11 +110,11 @@ public final class MeltdownerProgramExecutionBridge {
                 (ProgramVmContext context, MeltdownerProgramNodeCatalog.AddressSource source, ProgramInputView inputs) ->
                         readAddress(runtime(context), source, inputs));
         put(result, MeltdownerProgramNodeIds.CASTER, (context, _, _) -> data(
-                "entity", ProgramValueTypes.ENTITY_REFERENCE, runtime(context).caster()));
+                ProgramValueTypes.ENTITY_REFERENCE, runtime(context).caster()));
         put(result, MeltdownerProgramNodeIds.LOOK_TARGET, (context, _, _) ->
                 runtime(context).lookTarget()
                         .map(value -> data(
-                                "entity", ProgramValueTypes.ENTITY_REFERENCE, value))
+                                ProgramValueTypes.ENTITY_REFERENCE, value))
                         .orElseGet(() -> ProgramNodeStep.data(Map.of())));
         put(result, MeltdownerProgramNodeIds.ELECTRON_BEAM,
                 (ProgramVmContext context,
@@ -138,7 +138,7 @@ public final class MeltdownerProgramExecutionBridge {
                     var runtime = runtime(context);
                     var origin = optionalWorldPosition(inputs, "origin");
                     for (var direction : fanDirections(
-                            direction(inputs, "direction"),
+                            direction(inputs),
                             configuration.beamCount(),
                             configuration.spreadDegrees())) {
                         stage(context, runtime.fireElectronBeam(
@@ -161,13 +161,13 @@ public final class MeltdownerProgramExecutionBridge {
                                     ? optionalDirection(inputs, "direction") : null,
                             configuration.aimMode() == MeltdownerProgramNodeCatalog.AimMode.TARGET
                                     ? optionalWorldPosition(inputs, "target_position") : null,
-                            optionalBlockPosition(inputs, "block"),
+                            optionalBlockPosition(inputs),
                             configuration.power()));
                     return ProgramNodeStep.next("flow");
                 });
         put(result, MeltdownerProgramNodeIds.DIMENSION_CUT, (ProgramVmContext context,
                 ProgramPowerScale.Configuration configuration, ProgramInputView inputs) -> {
-            stage(context, runtime(context).dimensionCut(direction(inputs, "direction"),
+            stage(context, runtime(context).dimensionCut(direction(inputs),
                     optionalDirection(inputs, "plane_normal"), configuration.power()));
             return ProgramNodeStep.next("flow");
         });
@@ -176,8 +176,8 @@ public final class MeltdownerProgramExecutionBridge {
                  MeltdownerProgramNodeCatalog.AtomicJetConfiguration configuration,
                  ProgramInputView inputs) -> {
                     stage(context, runtime(context).atomicJet(
-                            entity(inputs, "entity"),
-                            direction(inputs, "direction"),
+                            entity(inputs),
+                            direction(inputs),
                             configuration.power(),
                             configuration.destroyBlocks()));
                     return ProgramNodeStep.next("flow");
@@ -220,9 +220,9 @@ public final class MeltdownerProgramExecutionBridge {
                 action, "Meltdowner runtime returned a null action"));
     }
 
-    private static ProgramDirection direction(ProgramInputView inputs, String port) {
+    private static ProgramDirection direction(ProgramInputView inputs) {
         return (ProgramDirection) inputs.requireCompatible(
-                port, ProgramValueTypes.DIRECTION).value();
+                "direction", ProgramValueTypes.DIRECTION).value();
     }
 
     private static ProgramDirection optionalDirection(ProgramInputView inputs, String port) {
@@ -241,16 +241,15 @@ public final class MeltdownerProgramExecutionBridge {
     }
 
     private static ProgramBlockPosition optionalBlockPosition(
-            ProgramInputView inputs,
-            String port
+            ProgramInputView inputs
     ) {
-        return inputs.first(port)
+        return inputs.first("block")
                 .map(value -> (ProgramBlockPosition) value.value())
                 .orElse(null);
     }
 
-    private static Object entity(ProgramInputView inputs, String port) {
-        return inputs.requireCompatible(port, ProgramValueTypes.ENTITY_REFERENCE).value();
+    private static Object entity(ProgramInputView inputs) {
+        return inputs.requireCompatible("entity", ProgramValueTypes.ENTITY_REFERENCE).value();
     }
 
     static List<ProgramDirection> fanDirections(
@@ -282,18 +281,12 @@ public final class MeltdownerProgramExecutionBridge {
         return List.copyOf(result);
     }
 
-    private static ProgramBlockPosition blockPosition(ProgramInputView inputs, String port) {
-        return (ProgramBlockPosition) inputs.requireCompatible(
-                port, ProgramValueTypes.BLOCK_POSITION).value();
-    }
-
     private static <T> ProgramNodeStep data(
-            String port,
             ProgramValueType type,
             T value
     ) {
         return ProgramNodeStep.data(Map.of(
-                port,
+                "entity",
                 new ProgramValue<>(type, Objects.requireNonNull(value, "Program output"))
         ));
     }

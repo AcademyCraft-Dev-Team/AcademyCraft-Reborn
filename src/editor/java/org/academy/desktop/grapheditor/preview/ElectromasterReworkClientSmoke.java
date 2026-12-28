@@ -3,27 +3,50 @@ package org.academy.desktop.grapheditor.preview;
 import net.minecraft.client.CameraType;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.Screenshot;
+import net.minecraft.client.gui.components.Button;
+import net.minecraft.client.gui.screens.TitleScreen;
+import net.minecraft.client.input.MouseButtonEvent;
+import net.minecraft.client.input.MouseButtonInfo;
+import net.minecraft.client.tutorial.TutorialSteps;
+import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.Mob;
+import net.minecraft.world.entity.animal.pig.Pig;
+import net.minecraft.world.entity.item.ItemEntity;
+import net.minecraft.world.entity.projectile.arrow.Arrow;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.phys.Vec3;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
+import net.neoforged.neoforge.client.gui.LoadingErrorScreen;
+import net.neoforged.neoforge.common.NeoForge;
 import org.academy.api.client.ability.AbilitySystemClient;
+import org.academy.api.client.input.MouseScrollEvent;
+import org.academy.api.client.render.vfxgraph.runtime.VfxGraphManager;
+import org.academy.api.common.ability.SyncTypes;
 import org.academy.api.common.entitycontrol.MentalImmunity;
 import org.academy.api.server.ability.AbilitySystemServer;
+import org.academy.api.server.ability.HostileTargets;
 import org.academy.internal.common.ability.AbilityCategories;
 import org.academy.internal.common.ability.Skills;
 import org.academy.internal.common.ability.electromaster.field.MagneticFieldRuntime;
 import org.academy.internal.common.ability.electromaster.skills.lv3.MagnetManipulation;
+import org.academy.internal.common.ability.electromaster.skills.lv3.magneticweapon.MagneticWeapon;
 import org.academy.internal.common.ability.electromaster.skills.lv4.IronSandArsenal;
 import org.academy.internal.common.attachment.AttachmentTypes;
 import org.misaka.MisakaNetworkClient;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.List;
 import java.util.Set;
 import java.util.function.Consumer;
 
@@ -39,22 +62,22 @@ public final class ElectromasterReworkClientSmoke {
     private static double holdDistanceBefore;
     private static double pushedDistance;
 
-    @SubscribeEvent public static void tick(ClientTickEvent.Post event) {
+    @SubscribeEvent public static void tick(ClientTickEvent.Post ignored) {
         if (!Boolean.getBoolean("academy.electromasterReworkSmoke")) return;
         var mc = Minecraft.getInstance();
         if (++total > 1800) throw new IllegalStateException("Rework smoke timed out");
         if (mc.level == null) {
-            if (mc.gui.screen() instanceof net.neoforged.neoforge.client.gui.LoadingErrorScreen warning) {
+            if (mc.gui.screen() instanceof LoadingErrorScreen warning) {
                 for (var widget : warning.children()) {
-                    if (widget instanceof net.minecraft.client.gui.components.Button button
+                    if (widget instanceof Button button
                             && button.getMessage().getString().equals("Proceed to main menu")) {
-                        button.onPress(new net.minecraft.client.input.MouseButtonEvent(0, 0,
-                                new net.minecraft.client.input.MouseButtonInfo(0, 0)));
+                        button.onPress(new MouseButtonEvent(0, 0,
+                                new MouseButtonInfo(0, 0)));
                         break;
                     }
                 }
             }
-            if (!opened && mc.gui.screen() instanceof net.minecraft.client.gui.screens.TitleScreen) {
+            if (!opened && mc.gui.screen() instanceof TitleScreen) {
                 opened = true;
                 mc.createWorldOpenFlows().openWorld("railgun", mc::stop);
             }
@@ -66,21 +89,21 @@ public final class ElectromasterReworkClientSmoke {
         mc.player.setXRot(0); mc.player.xRotO = 0;
         if (!configured) {
             configured = true;
-            mc.getTutorial().setStep(net.minecraft.client.tutorial.TutorialSteps.NONE);
+            mc.getTutorial().setStep(TutorialSteps.NONE);
             mc.options.setCameraType(CameraType.THIRD_PERSON_BACK);
             if (mc.gui.hud.isHidden()) mc.gui.hud.toggle();
             server(player -> {
                 var level = player.level();
                 player.setGameMode(GameType.SURVIVAL);
                 for (int x = -24; x <= 24; x++) for (int z = 160; z <= 220; z++) {
-                    level.setBlock(new net.minecraft.core.BlockPos(x, 80, z), net.minecraft.world.level.block.Blocks.SMOOTH_STONE.defaultBlockState(), 3);
+                    level.setBlock(new BlockPos(x, 80, z), Blocks.SMOOTH_STONE.defaultBlockState(), 3);
                 }
                 player.teleportTo(level, 0, 83, 174.5, Set.of(), 0, 0, false);
                 var system = AbilitySystemServer.getSystem(player);
                 var id = player.getUUID();
                 system.setPlayerAbilityCategory(id, AbilityCategories.ELECTROMASTER.get());
                 system.setPlayerLevel(id, 5);
-                for (var skill : java.util.List.of(Skills.MAGNET_MANIPULATION.get(), Skills.IRON_SAND_ARSENAL.get())) {
+                for (var skill : List.of(Skills.MAGNET_MANIPULATION.get(), Skills.IRON_SAND_ARSENAL.get())) {
                     system.addPlayerSkill(player, skill.getKeyString());
                     if (!skill.isEnabled(player)) skill.toggle(player);
                     system.setPlayerSkillProficiency(id, skill, 3000);
@@ -91,15 +114,15 @@ public final class ElectromasterReworkClientSmoke {
                 data.getCpData().setAvailableCP(10000);
                 system.getIronSandResourceService().reconcileCapacity(player);
                 system.getIronSandResourceService().account(player).recover(10000);
-                org.academy.internal.common.ability.electromaster.skills.lv3.magneticweapon.MagneticWeapon.Server.forceDisable(player);
-                for (var old : level.getEntitiesOfClass(net.minecraft.world.entity.Mob.class, player.getBoundingBox().inflate(64))) old.discard();
-                var pig = new net.minecraft.world.entity.animal.pig.Pig(net.minecraft.world.entity.EntityTypes.PIG, level);
+                MagneticWeapon.Server.forceDisable(player);
+                for (var old : level.getEntitiesOfClass(Mob.class, player.getBoundingBox().inflate(64))) old.discard();
+                var pig = new Pig(EntityTypes.PIG, level);
                 pig.setPos(0, 83, 181); pig.setNoAi(true); pig.setNoGravity(true);
                 SmokeClient.setMaxHealth(pig, 1024);
                 pig.setHealth(1024); level.addFreshEntity(pig); target = pig;
-                org.academy.api.server.ability.HostileTargets.mark(player, pig);
-                for (var kind : java.util.List.of(org.academy.api.common.ability.SyncTypes.CP_DATA,
-                        org.academy.api.common.ability.SyncTypes.SKILL_DATA, org.academy.api.common.ability.SyncTypes.ABILITY_CATEGORY)) system.schedulePlayerSync(id, kind);
+                HostileTargets.mark(player, pig);
+                for (var kind : List.of(SyncTypes.CP_DATA,
+                        SyncTypes.SKILL_DATA, SyncTypes.ABILITY_CATEGORY)) system.schedulePlayerSync(id, kind);
                 var server = player.level().getServer();
                 var commands = server.getCommands();
                 commands.performPrefixedCommand(server.createCommandSourceStack(), "time set 1000");
@@ -153,12 +176,12 @@ public final class ElectromasterReworkClientSmoke {
         // R-key target control: sustained hold past the old heartbeat timeout, then wheel distance.
         if (ticks == 167) server(p -> {
             // An iron ingot entity is magnetic and has no AI input, so the pull stays deterministic.
-            var magnetic = new net.minecraft.world.entity.item.ItemEntity(p.level(),
+            var magnetic = new ItemEntity(p.level(),
                     p.getX(), p.getEyeY() - 0.125, p.getZ() + 6,
-                    new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.IRON_INGOT));
+                    new ItemStack(Items.IRON_INGOT));
             magnetic.setNoGravity(true);
             magnetic.setNeverPickUp();
-            magnetic.setDeltaMovement(net.minecraft.world.phys.Vec3.ZERO);
+            magnetic.setDeltaMovement(Vec3.ZERO);
             p.level().addFreshEntity(magnetic);
             magnetTarget = magnetic;
             p.setYRot(0); p.yRotO = 0; p.setXRot(0); p.xRotO = 0;
@@ -173,16 +196,16 @@ public final class ElectromasterReworkClientSmoke {
         }
         // Wheel-up (positive yOffset) must push the target away; wheel-down must draw it back.
         if (ticks == 220 || ticks == 230) {
-            net.neoforged.neoforge.common.NeoForge.EVENT_BUS.post(
-                    new org.academy.api.client.input.MouseScrollEvent(0, 1));
+            NeoForge.EVENT_BUS.post(
+                    new MouseScrollEvent(0, 1));
         }
         if (ticks == 245) {
             pushedDistance = mc.player.distanceTo(clientTarget());
             require(pushedDistance > holdDistanceBefore + 0.5, "Wheel-up pushes the controlled target farther");
         }
         if (ticks == 250 || ticks == 256) {
-            net.neoforged.neoforge.common.NeoForge.EVENT_BUS.post(
-                    new org.academy.api.client.input.MouseScrollEvent(0, -1));
+            NeoForge.EVENT_BUS.post(
+                    new MouseScrollEvent(0, -1));
         }
         if (ticks == 264) {
             require(mc.player.distanceTo(clientTarget()) < pushedDistance - 0.2, "Wheel-down pulls the controlled target closer");
@@ -226,7 +249,7 @@ public final class ElectromasterReworkClientSmoke {
             capture(ticks == 46 ? "guard_left" : "guard_right");
         }
         if (ticks == 70) server(p -> {
-            var arrow = new net.minecraft.world.entity.projectile.arrow.Arrow(net.minecraft.world.entity.EntityTypes.ARROW, p.level());
+            var arrow = new Arrow(EntityTypes.ARROW, p.level());
             arrow.setPos(p.position().add(-3, 1, 0));
             arrow.setDeltaMovement(2, 0, 0);
             p.level().addFreshEntity(arrow);
@@ -236,7 +259,7 @@ public final class ElectromasterReworkClientSmoke {
         if (ticks == 72) { requireGraph("intercept"); capture("projectile_cut"); }
         if (ticks == 73) {
             requireGraph("intercept");
-            var bolt = org.academy.api.client.render.vfxgraph.runtime.VfxGraphManager.INSTANCE.activeEffects().stream()
+            var bolt = VfxGraphManager.INSTANCE.activeEffects().stream()
                     .filter(e -> e.assetKey().endsWith("iron_sand_intercept")).findFirst().orElseThrow();
             var arcs = bolt.effect().arcBuffer();
             require(arcs != null && arcs.count() > 0, "Intercept renders electric arc geometry");
@@ -245,12 +268,12 @@ public final class ElectromasterReworkClientSmoke {
                     + " tip=" + arc.y(arc.size() - 1));
             capture("projectile_cut_extended");
         }
-        if (ticks == 165) require(org.academy.api.client.render.vfxgraph.runtime.VfxGraphManager.INSTANCE.activeEffects().stream()
+        if (ticks == 165) require(VfxGraphManager.INSTANCE.activeEffects().stream()
                 .noneMatch(e -> !e.isExpired() && e.assetKey().contains("iron_sand_")), "All iron sand graphs clean up");
     }
 
     private static void requireGraph(String name) {
-        require(org.academy.api.client.render.vfxgraph.runtime.VfxGraphManager.INSTANCE.activeEffects().stream()
+        require(VfxGraphManager.INSTANCE.activeEffects().stream()
                 .anyMatch(e -> !e.isExpired() && e.assetKey().endsWith("iron_sand_" + name)), "Client received " + name + " graph");
     }
     private static void server(Runnable task) {

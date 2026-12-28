@@ -3,6 +3,7 @@ package org.academy.internal.client.validation;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonNull;
 import com.google.gson.JsonObject;
+import com.sun.management.ThreadMXBean;
 import net.minecraft.resources.Identifier;
 import org.academy.api.common.ability.program.*;
 import org.academy.api.common.profiler.AcademyProfiler;
@@ -200,17 +201,17 @@ final class PrecisionCompileBenchmark {
     private interface Operation { ProgramCompileResult compile(); }
 
     private static final class AllocationMeter implements AutoCloseable {
-        private final com.sun.management.ThreadMXBean bean;
+        private final ThreadMXBean bean;
         private final boolean restoreDisabled;
 
-        private AllocationMeter(com.sun.management.ThreadMXBean bean, boolean restoreDisabled) {
+        private AllocationMeter(ThreadMXBean bean, boolean restoreDisabled) {
             this.bean = bean;
             this.restoreDisabled = restoreDisabled;
         }
 
         static AllocationMeter open() {
             var raw = ManagementFactory.getThreadMXBean();
-            if (raw instanceof com.sun.management.ThreadMXBean bean && bean.isThreadAllocatedMemorySupported()) {
+            if (raw instanceof ThreadMXBean bean && bean.isThreadAllocatedMemorySupported()) {
                 boolean wasEnabled = bean.isThreadAllocatedMemoryEnabled();
                 try {
                     if (!wasEnabled) bean.setThreadAllocatedMemoryEnabled(true);

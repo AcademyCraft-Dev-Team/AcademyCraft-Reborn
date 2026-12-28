@@ -10,15 +10,20 @@ import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.phys.Vec3;
 import org.academy.api.common.ability.program.ProgramGraph;
+import org.academy.api.common.data.AbilityData;
 import org.academy.api.common.structure.*;
+import org.academy.api.server.ability.AbilitySystemServer;
 import org.academy.internal.common.ability.accelerator.movement.VectorStructureService;
 import org.academy.internal.common.ability.accelerator.program.ServerAcceleratorProgramRuntime;
+import org.academy.internal.common.ability.accelerator.skills.lv3.KineticThrow;
 import org.academy.internal.common.ability.aeromanip.movement.HighSpeedJetStructureService;
 import org.academy.internal.common.ability.aeromanip.program.ServerAeromanipProgramRuntime;
+import org.academy.internal.common.ability.aeromanip.skills.lv4.HighSpeedJet;
 import org.academy.internal.common.ability.electromaster.magnet.MagneticStructureService;
 import org.academy.internal.common.ability.electromaster.program.ServerElectromasterProgramRuntime;
 import org.academy.internal.common.ability.program.*;
 import org.academy.internal.common.ability.program.registry.*;
+import org.academy.internal.common.structure.NativeStructureRuntime;
 import org.academy.internal.common.world.entity.EntityTypes;
 import org.academy.internal.common.world.entity.skill.HighSpeedJetNozzle;
 
@@ -48,7 +53,7 @@ public final class StructureProgramWorldSmoke implements AutoCloseable {
         if (!Boolean.getBoolean("academy.nativeStructurePhysicsSmoke")
                 && !Boolean.getBoolean("academy.sable.smoke")) throw new IllegalStateException("Smoke only");
         this.player = player;
-        this.host = (ServerLevel) player.level();
+        this.host = player.level();
         this.category = category;
         this.seed = seed.immutable();
         host.getChunkAt(seed);
@@ -104,7 +109,7 @@ public final class StructureProgramWorldSmoke implements AutoCloseable {
             case "electromaster" -> new ServerElectromasterProgramRuntime(player);
             default -> new ServerAeromanipProgramRuntime(player);
         };
-        var ability = org.academy.api.server.ability.AbilitySystemServer.getSystem(player);
+        var ability = AbilitySystemServer.getSystem(player);
         var available = ability.getPlayerAvailableCP(player.getUUID());
         ability.setPlayerAvailableCP(player.getUUID(), 0);
         var deniedFrame = new ProgramExecutionFrame(ProgramActionTransaction.sequential(), runtime);
@@ -120,7 +125,7 @@ public final class StructureProgramWorldSmoke implements AutoCloseable {
         require(!captured, "Unpaid extraction started a capture session");
         deniedFrame.transaction().abort();
         ability.setPlayerAvailableCP(player.getUUID(), available);
-        ability.setPlayerStatus(player.getUUID(), org.academy.api.common.data.AbilityData.Status.NORMAL);
+        ability.setPlayerStatus(player.getUUID(), AbilityData.Status.NORMAL);
         frame = new ProgramExecutionFrame(ProgramActionTransaction.sequential(), runtime);
     }
 
@@ -128,7 +133,7 @@ public final class StructureProgramWorldSmoke implements AutoCloseable {
         require(++ticks < 420, "Graph timed out at " + vm.currentNodeId());
         if (reactivationTicks > 0) {
             if (++reactivationTicks < (reference.backend().equals(
-                    org.academy.internal.common.structure.NativeStructureRuntime.ID) ? 16 : 8)) return false;
+                    NativeStructureRuntime.ID) ? 16 : 8)) return false;
             var motion = StructureDynamics.motion(host, reference).orElseThrow();
             require(motion.linearVelocity().y > reactivationVelocity + 1,
                     "Reactivated nozzle only emitted visuals: " + motion.linearVelocity());
@@ -139,9 +144,9 @@ public final class StructureProgramWorldSmoke implements AutoCloseable {
             return true;
         }
         var observed = switch (category) {
-            case "accelerator" -> VectorStructureService.diagnostic(player).map(s -> s.reference());
-            case "electromaster" -> MagneticStructureService.programSession(player).map(s -> s.reference());
-            default -> HighSpeedJetStructureService.diagnostic(player).map(s -> s.reference());
+            case "accelerator" -> VectorStructureService.diagnostic(player).map(VectorStructureService.Diagnostic::reference);
+            case "electromaster" -> MagneticStructureService.programSession(player).map(MagneticStructureService.Session::reference);
+            default -> HighSpeedJetStructureService.diagnostic(player).map(HighSpeedJetStructureService.Diagnostic::reference);
         };
         if (observed.isPresent()) {
             require(reference == null || reference.equals(observed.get()), "Capture was repeated while pending");
@@ -177,7 +182,7 @@ public final class StructureProgramWorldSmoke implements AutoCloseable {
                 .append(category).append("_real_graph_travel=").append(travel).append('\n');
         if (nozzle != null) {
             reactivationVelocity = StructureDynamics.motion(host, reference).orElseThrow().linearVelocity().y;
-            require(org.academy.internal.common.ability.aeromanip.skills.lv4.HighSpeedJet.Server
+            require(HighSpeedJet.Server
                     .activateOwnedNozzles(player, 30, 1).contains(nozzle), "Cannot reactivate retained nozzle");
             reactivationTicks = 1;
             return false;
@@ -186,7 +191,7 @@ public final class StructureProgramWorldSmoke implements AutoCloseable {
     }
 
     private void verifyRemovedNativeSupport(StringBuilder evidence) {
-        if (reference.backend().equals(org.academy.internal.common.structure.NativeStructureRuntime.ID)) {
+        if (reference.backend().equals(NativeStructureRuntime.ID)) {
             var handle = StructureSpaces.resolve(host.getServer(), reference).orElseThrow();
             var cell = handle.world().read(BlockPos.ZERO);
             verifyMissingSupport(() -> require(handle.world().compareAndSet(BlockPos.ZERO, cell,
@@ -242,12 +247,12 @@ public final class StructureProgramWorldSmoke implements AutoCloseable {
 
     @Override public void close() {
         switch (category) {
-            case "accelerator" -> org.academy.internal.common.ability.accelerator.skills.lv3.KineticThrow.Server.stopHeld(player);
+            case "accelerator" -> KineticThrow.Server.stopHeld(player);
             case "electromaster" -> MagneticStructureService.releasePrograms(player);
             default -> HighSpeedJetStructureService.clear(player);
         }
         if (nozzle != null) nozzle.discard();
-        if (reference != null && reference.backend().equals(org.academy.internal.common.structure.NativeStructureRuntime.ID)) {
+        if (reference != null && reference.backend().equals(NativeStructureRuntime.ID)) {
             StructurePhysics.activeRegion(host, reference).ifPresent(StructurePhysicsRegion::close);
             NativeStructurePhysicsSmokeCleanup.releaseCapturedSlot(host, reference, List.of(seed));
         }

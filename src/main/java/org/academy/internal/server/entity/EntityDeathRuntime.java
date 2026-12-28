@@ -24,10 +24,12 @@ import org.academy.api.common.damage.SkillDamageSource;
 import org.academy.api.server.damage.HealthDamageObservations;
 import org.academy.api.server.damage.HealthLossGuards;
 import org.academy.internal.common.ability.electromaster.skills.lv3.magneticweapon.MagneticWeaponAttackContext;
+import org.academy.internal.common.authority.CallerAuthority;
 import org.academy.internal.common.entitycontrol.EntityControlApi;
 import org.academy.internal.common.entitycontrol.TrueHealthOffsetRuntime;
 import org.academy.internal.common.world.damagesource.PvpSetting;
 import org.academy.internal.common.world.damagesource.ReflectedSkillDamageSource;
+import org.academy.internal.server.effect.EntityCutEffectRuntime;
 import org.academy.mixin.common.LivingEntityDamageInvoker;
 import org.academy.mixin.common.PlayerDeathInvoker;
 import org.academy.mixin.common.ServerPlayerDeathInvoker;
@@ -126,7 +128,7 @@ public final class EntityDeathRuntime {
 
     /** Called only at the final vanilla return, before a custom override can revive the target. */
     public static void onVanillaDeathCompleted(LivingEntity target) {
-        if (!org.academy.internal.common.authority.CallerAuthority
+        if (!CallerAuthority
                 .after(EntityDeathRuntime.class, "onVanillaDeathCompleted").isAcademy()) return;
         var attempt = attempt(target);
         if (attempt != null && !attempt.accepted && !attempt.simulating) return;
@@ -139,7 +141,7 @@ public final class EntityDeathRuntime {
             if (source != null) notifySkillKill(target, source);
         }
         if (target instanceof ServerPlayer player) {
-            org.academy.internal.server.effect.EntityCutEffectRuntime.playerDeathAccepted(player);
+            EntityCutEffectRuntime.playerDeathAccepted(player);
         }
     }
 

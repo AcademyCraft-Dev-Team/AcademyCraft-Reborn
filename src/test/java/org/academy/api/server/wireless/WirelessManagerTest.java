@@ -25,7 +25,7 @@ class WirelessManagerTest {
 
     @Test
     void routesNewlyReceivedEnergyToConsumersInTheSameTick() {
-        var node = new TestNode(0, 1_000, 100);
+        var node = new TestNode(0);
         var source = new TestUser(500, 500, true, false);
         var target = new TestUser(0, 500, false, true);
 
@@ -38,7 +38,7 @@ class WirelessManagerTest {
 
     @Test
     void consumerEnergyIsNeverPulledBackIntoTheNode() {
-        var node = new TestNode(0, 1_000, 100);
+        var node = new TestNode(0);
         var storage = new TestUser(1_000, 1_000, true, true);
 
         for (var tick = 0; tick < 20; tick++) {
@@ -51,7 +51,7 @@ class WirelessManagerTest {
 
     @Test
     void redistributesBandwidthLeftOverBySmallTargets() {
-        var node = new TestNode(100, 1_000, 100);
+        var node = new TestNode(100);
         var smallTarget = new TestUser(0, 10, false, true);
         var largeTarget = new TestUser(0, 1_000, false, true);
 
@@ -91,10 +91,10 @@ class WirelessManagerTest {
         private final int transferRate;
         private int energy;
 
-        private TestNode(int energy, int maxEnergy, int transferRate) {
+        private TestNode(int energy) {
             this.energy = energy;
-            this.maxEnergy = maxEnergy;
-            this.transferRate = transferRate;
+            this.maxEnergy = 1_000;
+            this.transferRate = 100;
         }
 
         @Override

@@ -5,6 +5,7 @@ import net.minecraft.world.InteractionResult;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemInstance;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 import net.minecraft.world.item.context.UseOnContext;
 import net.minecraft.world.level.block.Block;
 import net.neoforged.neoforge.common.ItemAbilities;
@@ -31,9 +32,9 @@ public final class DarkmatterToolItem extends DarkmatterEquipmentItem {
     public InteractionResult useOn(UseOnContext context) {
         if (!DarkmatterItemUtil.isOperational(context.getItemInHand())) return InteractionResult.PASS;
         for (var delegate : new Item[]{
-                net.minecraft.world.item.Items.NETHERITE_AXE,
-                net.minecraft.world.item.Items.NETHERITE_SHOVEL,
-                net.minecraft.world.item.Items.NETHERITE_HOE}) {
+                Items.NETHERITE_AXE,
+                Items.NETHERITE_SHOVEL,
+                Items.NETHERITE_HOE}) {
             var result = delegate.useOn(context);
             if (result.consumesAction()) return result;
         }

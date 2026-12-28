@@ -19,6 +19,7 @@ import org.academy.internal.common.ability.AbilityCategories;
 import org.academy.internal.common.ability.SkillNames;
 import org.academy.internal.common.ability.Skills;
 import org.academy.internal.common.network.PacketTypes;
+import org.academy.internal.common.sounds.SkillSounds;
 import org.jspecify.annotations.NonNull;
 import org.misaka.MisakaNetworkClient;
 import org.misaka.MisakaNetworkServer;
@@ -113,7 +114,11 @@ public final class TurbulentCavitation extends Skill {
 
         @SubscribePacket
         public static void handle(TogglePacket packet) {
-            Skills.TURBULENT_CAVITATION.get().toggle(packet.getPacketListener().getPlayer());
+            var player = packet.getPacketListener().getPlayer();
+                var skill = Skills.TURBULENT_CAVITATION.get();
+                var wasEnabled = skill.isEnabled(player);
+                skill.toggle(player);
+                if (!wasEnabled && skill.isEnabled(player)) SkillSounds.TURBULENT_CAVITATION_ON.play(player);
         }
     }
 

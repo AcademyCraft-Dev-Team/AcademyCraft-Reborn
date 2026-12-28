@@ -1,6 +1,7 @@
 package org.academy.internal.client.render.entitycut;
 
 import com.mojang.blaze3d.PrimitiveTopology;
+import com.mojang.blaze3d.vertex.DefaultVertexFormat;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import net.minecraft.client.Minecraft;
@@ -9,9 +10,11 @@ import net.minecraft.client.renderer.rendertype.RenderType;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.phys.AABB;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.client.event.AddClientReloadListenersEvent;
 import net.neoforged.neoforge.client.event.ClientPlayerNetworkEvent;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
 import net.neoforged.neoforge.event.entity.EntityJoinLevelEvent;
@@ -210,7 +213,7 @@ public final class EntityCutClient {
     }
 
     @SubscribeEvent
-    public static void tick(ClientTickEvent.Post event) {
+    public static void tick(ClientTickEvent.Post ignored) {
         updateScene();
         if (scene == null || Minecraft.getInstance().isPaused()) return;
         long now = scene.getGameTime();
@@ -230,7 +233,7 @@ public final class EntityCutClient {
             if (!Double.isFinite(cells) || cells > MAX_COLLISION_QUERY_BLOCKS) {
                 throw new IllegalArgumentException("Entity cut terrain query budget exceeded");
             }
-            var boxes = new ArrayList<net.minecraft.world.phys.AABB>();
+            var boxes = new ArrayList<AABB>();
             for (var shape : scene.getBlockCollisions(null, bounds)) {
                 for (var box : shape.toAabbs()) {
                     if (boxes.size() >= FragmentBody.MAX_COLLISION_BOXES) {
@@ -275,7 +278,7 @@ public final class EntityCutClient {
             if (effect.presentation.failed()) continue;
             if (!effect.split() || !effect.presentation.ready()) effect.frozen.render(event, false, 0);
             if (!effect.split()) continue;
-            float age = (float) (scene.getGameTime() - effect.splitStarted + event.getPartialTick()) / 20;
+            float age = (scene.getGameTime() - effect.splitStarted + event.getPartialTick()) / 20;
             submitHalf(event, effect, effect.positive, age, 0);
             submitHalf(event, effect, effect.negative, age, effect.positive.groups.size());
         }
@@ -328,7 +331,7 @@ public final class EntityCutClient {
         if (level != scene) { clear(); scene = level; }
     }
 
-    @SubscribeEvent public static void logout(ClientPlayerNetworkEvent.LoggingOut event) { clear(); scene = null; }
+    @SubscribeEvent public static void logout(ClientPlayerNetworkEvent.LoggingOut ignored) { clear(); scene = null; }
 
     @SubscribeEvent
     public static void playerJoined(EntityJoinLevelEvent event) {
@@ -360,7 +363,7 @@ public final class EntityCutClient {
     }
 
     @SubscribeEvent
-    public static void reload(net.neoforged.neoforge.client.event.AddClientReloadListenersEvent event) {
+    public static void reload(AddClientReloadListenersEvent event) {
         event.addListener(AcademyCraft.academy("entity_cut_snapshots"),
                 (shared, preparation, barrier, apply) -> barrier.wait(null).thenRunAsync(EntityCutClient::clear, apply));
     }
@@ -401,7 +404,7 @@ public final class EntityCutClient {
                 var material = cap ? Render.RenderTypes.POS_COLOR_QUADS : snapshot.materials().get(entry.getKey());
                 if (material == null) throw new IllegalArgumentException("Missing entity cut material " + entry.getKey());
                 for (var element : material.format().getElements()) {
-                    var supported = com.mojang.blaze3d.vertex.DefaultVertexFormat.ENTITY.getElement(element.name());
+                    var supported = DefaultVertexFormat.ENTITY.getElement(element.name());
                     if (supported == null || !supported.format().equals(element.format())) {
                         throw new IllegalArgumentException("Unsupported entity cut vertex attribute " + element.name());
                     }

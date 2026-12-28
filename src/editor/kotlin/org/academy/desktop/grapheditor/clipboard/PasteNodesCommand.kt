@@ -27,7 +27,7 @@ class PasteNodesCommand(
         created.clear()
         for (n in graph.nodes()) {
             val id = idMap[n.id()]!!
-            val node = model.createNodeWithId(id, n.type(), n.properties(), n.x() + offsetX, n.y() + offsetY)
+            model.createNodeWithId(id, n.type(), n.properties(), n.x() + offsetX, n.y() + offsetY)
             created.add(id)
         }
         for (e in graph.edges()) {

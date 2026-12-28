@@ -18,9 +18,9 @@ class WorkBudgetTest {
         var clock = new AtomicLong();
         var budget = new WorkBudget(clock::get, 100);
         budget.beginTick(1);
-        try (var outer = budget.measure()) {
+        try (var _ = budget.measure()) {
             clock.set(30);
-            try (var inner = budget.measure()) { clock.set(80); }
+            try (var _ = budget.measure()) { clock.set(80); }
             assertTrue(budget.hasTime());
             clock.set(110);
             assertFalse(budget.spend(WorkBudget.Operation.ACTION));

@@ -115,7 +115,7 @@ public final class DarkmatterResourceManager implements AbilitySubsystem, Darkma
     }
 
     public boolean setAlphaPoints(ServerPlayer player, int points) {
-        if (!supportsMatter(player)) return false;
+        if (lacksMatterAccess(player)) return false;
         var data = playerDataManager.getData(player.getUUID());
         if (data == null || !data.getDarkmatterState().setAlphaPoints(
                 playerCPManager.getLevel(player.getUUID()), points)) return false;
@@ -125,7 +125,7 @@ public final class DarkmatterResourceManager implements AbilitySubsystem, Darkma
     }
 
     public boolean tuneAlphaPoints(ServerPlayer player, float deltaPoints) {
-        if (!Float.isFinite(deltaPoints) || deltaPoints == 0.0f || !supportsMatter(player)) return false;
+        if (!Float.isFinite(deltaPoints) || deltaPoints == 0.0f || lacksMatterAccess(player)) return false;
         var data = playerDataManager.getData(player.getUUID());
         if (data == null || !data.getDarkmatterState().tuneAlphaPoints(
                 playerCPManager.getLevel(player.getUUID()), deltaPoints)) return false;
@@ -145,7 +145,7 @@ public final class DarkmatterResourceManager implements AbilitySubsystem, Darkma
 
     public boolean create(ServerPlayer player, float requestedUnits, float cpPerUnit) {
         var units = normalizeUnits(requestedUnits);
-        if (units <= 0.0f || !supportsMatter(player)) return false;
+        if (units <= 0.0f || lacksMatterAccess(player)) return false;
         var unitCost = creationUnitCost(cpPerUnit, playerCPManager.getAbilityPowerMultiplier(player.getUUID()));
         reconcile(player);
         var data = playerDataManager.getData(player.getUUID());
@@ -168,7 +168,7 @@ public final class DarkmatterResourceManager implements AbilitySubsystem, Darkma
 
     public boolean consume(ServerPlayer player, float requestedUnits, Skill consumer, int iterationTicks) {
         var units = normalizeUnits(requestedUnits);
-        if (units <= 0.0f || consumer == null || !supportsMatter(player)) return false;
+        if (units <= 0.0f || consumer == null || lacksMatterAccess(player)) return false;
         reconcile(player);
         var data = playerDataManager.getData(player.getUUID());
         if (data == null) return false;
@@ -199,7 +199,7 @@ public final class DarkmatterResourceManager implements AbilitySubsystem, Darkma
     @Override
     public boolean creditEarnedMatter(ServerPlayer player, float units) {
         var amount = normalizeUnits(units);
-        if (amount <= 0.0f || !supportsMatter(player)) return false;
+        if (amount <= 0.0f || lacksMatterAccess(player)) return false;
         reconcile(player);
         var data = playerDataManager.getData(player.getUUID());
         if (data == null) return false;
@@ -213,7 +213,7 @@ public final class DarkmatterResourceManager implements AbilitySubsystem, Darkma
 
     public boolean reserve(ServerPlayer player, float units, Skill consumer, int iterationTicks) {
         var amount = normalizeUnits(units);
-        if (amount <= 0.0f || !supportsMatter(player)) return false;
+        if (amount <= 0.0f || lacksMatterAccess(player)) return false;
         reconcile(player);
         var data = playerDataManager.getData(player.getUUID());
         if (data == null) return false;
@@ -242,7 +242,7 @@ public final class DarkmatterResourceManager implements AbilitySubsystem, Darkma
 
     public boolean debugSetPools(ServerPlayer player, float natural, float created,
                                  float cpDebt, float reserved) {
-        if (!supportsMatter(player) || !Float.isFinite(natural) || !Float.isFinite(created)
+        if (lacksMatterAccess(player) || !Float.isFinite(natural) || !Float.isFinite(created)
                 || !Float.isFinite(cpDebt) || !Float.isFinite(reserved)
                 || natural < 0.0f || created < 0.0f || cpDebt < 0.0f || reserved < 0.0f
                 || (created > 0.0f) != (cpDebt > 0.0f)
@@ -266,7 +266,7 @@ public final class DarkmatterResourceManager implements AbilitySubsystem, Darkma
         var changed = state.reconcilePhase(level);
         changed |= state.repair();
 
-        if (!supportsMatter(player)) {
+        if (lacksMatterAccess(player)) {
             var ownsSharedMp = category == AbilityCategories.DARKMATTER.get()
                     || category.getResourceSpec().isEmpty();
             var hadMatter = state.totalMatter() > EPSILON || state.getReservedMatter() > EPSILON
@@ -310,7 +310,7 @@ public final class DarkmatterResourceManager implements AbilitySubsystem, Darkma
     }
 
     private void recoverNaturalMatter(ServerPlayer player) {
-        if (!supportsMatter(player)) return;
+        if (lacksMatterAccess(player)) return;
         var data = playerDataManager.getData(player.getUUID());
         if (data == null) return;
         var state = data.getDarkmatterState();
@@ -326,7 +326,7 @@ public final class DarkmatterResourceManager implements AbilitySubsystem, Darkma
         if (state.isResourceInitialized()) return false;
         var current = data.getCpData().getCurrMP();
         var debt = matterOccupation(data);
-        var created = Math.min(current, unitsForOccupation(debt, RESOURCE));
+        var created = Math.min(current, unitsForOccupation(debt));
         state.initializeResource(Math.max(0.0f, current - created), created, debt);
         if (current > EPSILON || debt > EPSILON) {
             AcademyCraft.LOGGER.info(
@@ -363,11 +363,11 @@ public final class DarkmatterResourceManager implements AbilitySubsystem, Darkma
         syncManager.schedulePlayerSync(player.getUUID(), SyncTypes.DARKMATTER_STATE);
     }
 
-    private boolean supportsMatter(ServerPlayer player) {
+    private boolean lacksMatterAccess(ServerPlayer player) {
         var data = playerDataManager.getData(player.getUUID());
-        return data != null
-                && playerDataManager.getPlayerAbilityCategory(player.getUUID()) == AbilityCategories.DARKMATTER.get()
-                && data.isSkillLearned(GENERATION_SKILL_ID);
+        return data == null
+                || playerDataManager.getPlayerAbilityCategory(player.getUUID()) != AbilityCategories.DARKMATTER.get()
+                || !data.isSkillLearned(GENERATION_SKILL_ID);
     }
 
     private boolean replaceMatterOccupation(ServerPlayer player, float permanent,
@@ -405,7 +405,7 @@ public final class DarkmatterResourceManager implements AbilitySubsystem, Darkma
         return base / Math.max(1.0f, normalizePositive(powerMultiplier, 1.0f));
     }
 
-    static float creatableUnits(float availableCp, float requestedUnits, AbilityResourceSpec resource) {
+    static float creatableUnits(float availableCp, float requestedUnits, @Nullable AbilityResourceSpec resource) {
         if (!Float.isFinite(availableCp) || !Float.isFinite(requestedUnits)
                 || requestedUnits <= 0.0f || resource == null) return 0.0f;
         var usableCp = Math.max(0.0f, availableCp - EPSILON);
@@ -450,7 +450,7 @@ public final class DarkmatterResourceManager implements AbilitySubsystem, Darkma
     }
 
     static float affordableUnits(float availableCp, float releasedCp, float currentUnits,
-                                 AbilityResourceSpec resource) {
+                                 @Nullable AbilityResourceSpec resource) {
         if (!Float.isFinite(availableCp) || !Float.isFinite(releasedCp)
                 || !Float.isFinite(currentUnits) || resource == null) return 0.0f;
         var budget = Math.max(0.0f, availableCp) + Math.max(0.0f, releasedCp);
@@ -458,9 +458,9 @@ public final class DarkmatterResourceManager implements AbilitySubsystem, Darkma
                 Math.max(0.0f, budget / resource.occupiedCpPerUnit()));
     }
 
-    private static float unitsForOccupation(float occupiedCp, AbilityResourceSpec resource) {
-        if (!Float.isFinite(occupiedCp) || occupiedCp <= 0.0f || resource == null) return 0.0f;
-        return occupiedCp / resource.occupiedCpPerUnit();
+    private static float unitsForOccupation(float occupiedCp) {
+        if (!Float.isFinite(occupiedCp) || occupiedCp <= 0.0f) return 0.0f;
+        return occupiedCp / RESOURCE.occupiedCpPerUnit();
     }
 
     private static float normalizeUnits(float value) {

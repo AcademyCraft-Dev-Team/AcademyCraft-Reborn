@@ -28,8 +28,8 @@ public abstract class MixinThrownTridentRenderer {
     private void academy$extractDarkmatterTexture(
             ThrownTrident entity,
             ThrownTridentRenderState state,
-            float partialTick,
-            CallbackInfo ci
+            float ignoredPartialTick,
+            CallbackInfo ignoredCi
     ) {
         state.setRenderData(
                 DARKMATTER_TRIDENT,

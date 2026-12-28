@@ -9,7 +9,7 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Blocks;
-import net.minecraft.world.level.block.state.properties.BlockStateProperties;
+import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
@@ -22,6 +22,7 @@ import org.academy.AcademyCraft;
 import org.academy.api.common.structure.*;
 import org.academy.api.common.structure.upgrade.StructureCaptureExtractions;
 import org.academy.internal.common.world.damagesource.DestroyBlocksSetting;
+import org.lwjgl.glfw.GLFW;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -71,14 +72,14 @@ public final class StructureSoftCaptureSmoke {
             } else {
                 check(breaks > 0 && drops > 0, "soft cell bypassed break/drop events");
                 check(player.level().getEntitiesOfClass(ItemEntity.class,
-                        new net.minecraft.world.phys.AABB(seed).inflate(6)).stream()
+                        new AABB(seed).inflate(6)).stream()
                         .anyMatch(item -> item.getItem().is(Items.DIAMOND)), "drop listener addition did not spawn");
             }
             var motion = StructureDynamics.motion(player.level(), reference).orElseThrow();
             double rise = motion.pose().worldOrigin().y - seed.getY();
             check(Math.abs(rise - 3) <= .1, "incorrect hover height " + rise);
             check(handle.lifecycle() == StructureLifecycle.ACTIVE, "body not active");
-            finish(true, "rise=" + rise);
+            finish("rise=" + rise);
         } catch (Throwable error) {
             failed = true;
             AcademyCraft.LOGGER.error("STRUCTURE_SOFT_CAPTURE_FAILED case={}",
@@ -129,7 +130,7 @@ public final class StructureSoftCaptureSmoke {
             check(player.level().getBlockState(seed).is(Blocks.GRASS_BLOCK)
                     && player.level().getBlockState(soft).equals(state), "rejected capture changed source");
             check(drops == 0, "rejected capture generated drops");
-            finish(true, result.detail());
+            finish(result.detail());
             return;
         }
         check(result.pending() || result.succeeded(), "capture rejected: " + result);
@@ -152,8 +153,8 @@ public final class StructureSoftCaptureSmoke {
                 soft.getZ() + .5, new ItemStack(Items.DIAMOND)));
     }
 
-    private static void finish(boolean passed, String detail) {
-        RESULTS.add(Map.of("case", CASES.get(scenario), "passed", passed, "detail", detail,
+    private static void finish(String detail) {
+        RESULTS.add(Map.of("case", CASES.get(scenario), "passed", true, "detail", detail,
                 "break_events", breaks, "drop_events", drops));
         if (reference != null) {
             StructureCaptureExtractions.release(player, reference);
@@ -179,7 +180,7 @@ public final class StructureSoftCaptureSmoke {
         catch (Exception error) { AcademyCraft.LOGGER.error("Cannot write soft capture result", error); }
     }
 
-    @SubscribeEvent public static void clientTick(ClientTickEvent.Post event) {
+    @SubscribeEvent public static void clientTick(ClientTickEvent.Post ignored) {
         if (!ENABLED || closing) return;
         var minecraft = Minecraft.getInstance();
         if (complete || failed) { closing = true; minecraft.stop(); return; }
@@ -188,7 +189,7 @@ public final class StructureSoftCaptureSmoke {
         if (!directory.getFileName().toString().startsWith("native-sublevel-direct-smoke")) {
             throw new IllegalStateException("Soft capture smoke requires an isolated fixture directory");
         }
-        if (!ready) org.lwjgl.glfw.GLFW.glfwIconifyWindow(minecraft.getWindow().handle());
+        if (!ready) GLFW.glfwIconifyWindow(minecraft.getWindow().handle());
         ready = true;
     }
 

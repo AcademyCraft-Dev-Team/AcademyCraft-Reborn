@@ -48,7 +48,7 @@ public final class ProgramEditorClientSmoke {
     }
 
     @SubscribeEvent
-    public static void tick(ClientTickEvent.Post event) {
+    public static void tick(ClientTickEvent.Post ignored) {
         if (!Boolean.getBoolean("academy.programEditorSmoke")) return;
         var minecraft = Minecraft.getInstance();
         if (session == null) {

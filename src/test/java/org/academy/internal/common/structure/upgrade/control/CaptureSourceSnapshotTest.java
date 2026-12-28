@@ -3,6 +3,7 @@ package org.academy.internal.common.structure.upgrade.control;
 import net.minecraft.core.BlockPos;
 import org.junit.jupiter.api.Test;
 
+import java.util.ArrayList;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -62,7 +63,7 @@ class CaptureSourceSnapshotTest {
         assertThrows(IllegalArgumentException.class, () -> new CaptureSourceSnapshot.Cell(BlockPos.ZERO, " "));
         assertThrows(IllegalArgumentException.class, () -> new CaptureSourceSnapshot.Cell(BlockPos.ZERO,
                 "x".repeat(CaptureSourceSnapshot.MAX_STATE_LENGTH + 1)));
-        var many = new java.util.ArrayList<CaptureSourceSnapshot.Cell>();
+        var many = new ArrayList<CaptureSourceSnapshot.Cell>();
         for (int index = 0; index <= CaptureSourceSnapshot.MAX_CELLS; index++) {
             many.add(new CaptureSourceSnapshot.Cell(new BlockPos(index, 0, 0), "minecraft:stone"));
         }

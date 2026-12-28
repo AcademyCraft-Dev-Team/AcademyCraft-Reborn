@@ -11,6 +11,7 @@ import net.minecraft.world.level.storage.ValueInput;
 import net.minecraft.world.level.storage.ValueOutput;
 import net.minecraft.world.phys.Vec3;
 import org.academy.internal.common.world.entity.RenderOnlyEntity;
+import org.academy.internal.server.misaka.MisakaOrbitalStrikeSupport;
 import org.jspecify.annotations.NonNull;
 import org.jspecify.annotations.Nullable;
 
@@ -18,7 +19,7 @@ import java.util.UUID;
 
 /**
  * Cosmetic + damage proxy for an orbital laser strike.
- * Position is driven by {@link org.academy.internal.server.misaka.MisakaOrbitalStrikeSupport}.
+ * Position is driven by {@link MisakaOrbitalStrikeSupport}.
  */
 public final class OrbitalStrikeProxyEntity extends RenderOnlyEntity {
     private static final EntityDataAccessor<Boolean> FIRING =
@@ -86,7 +87,7 @@ public final class OrbitalStrikeProxyEntity extends RenderOnlyEntity {
             // Orphan cleanup if registry lost the strike link.
             if (satelliteId != null
                     && tickCount > 5
-                    && org.academy.internal.server.misaka.MisakaOrbitalStrikeSupport
+                    && MisakaOrbitalStrikeSupport
                     .shouldDiscardOrphan(serverLevel.getServer(), this)) {
                 discard();
             }

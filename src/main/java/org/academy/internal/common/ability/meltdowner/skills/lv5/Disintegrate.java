@@ -38,6 +38,7 @@ import org.academy.internal.common.ability.meltdowner.targeting.MeltdownerTarget
 import org.academy.internal.common.ability.effect.TimedSkillEffectRuntime;
 import org.academy.internal.common.ability.meltdowner.beam.ContinuousBeam;
 import org.academy.internal.common.network.PacketTypes;
+import org.academy.internal.common.sounds.SkillSounds;
 import org.academy.internal.common.world.damagesource.DestroyBlocksSetting;
 import org.academy.internal.common.world.entity.EntityTypes;
 import org.academy.internal.common.world.entity.skill.HighSpeedElectronBeam;
@@ -157,6 +158,7 @@ public class Disintegrate extends Skill {
                                 DestroyBlocksSetting.canDestroyBlocks(player, Skills.DISINTEGRATE.get()),
                                 context.milestone());
                         AbilityCastPresentation.triggerPose(player, SkillCastPoseId.MELT_PALM_BEAM, 10);
+                        SkillSounds.DISINTEGRATE_FIRE.play(player);
                     }
             );
         }
@@ -181,6 +183,7 @@ public class Disintegrate extends Skill {
                     .sorted(Comparator.comparingDouble(target -> target.distanceToSqr(center)))
                     .limit(count)
                     .toList();
+            if (!targets.isEmpty()) (pending.stage() == 0 ? SkillSounds.DISINTEGRATE_SPLIT : SkillSounds.DISINTEGRATE_CHAIN).play(level, center);
             for (var target : targets) {
                 var stage = pending.stage() + 1;
                 spawnBeam(player, center, target.getBoundingBox().getCenter(), stage, false,

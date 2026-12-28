@@ -129,7 +129,7 @@ public final class MineDetectRenderer implements AutoCloseable {
         frustum.prepare(camera.x, camera.y, camera.z);
         var visible = buffers.entrySet().stream().filter(entry -> {
             var p = entry.getKey().pos;
-            return p.distanceSquared(scan.x(), scan.y(), scan.z()) <= scan.radius() * scan.radius()
+            return p.distanceSquared(scan.x(), scan.y(), scan.z()) <= scan.radiusSquared()
                     && frustum.isVisible(new AABB(p.x(), p.y(), p.z(), p.x() + 8, p.y() + 8, p.z() + 8));
         }).toList();
         var transforms = new DynamicUniforms.Transform[visible.size()];

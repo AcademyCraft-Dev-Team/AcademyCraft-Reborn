@@ -1,5 +1,6 @@
 package org.academy.internal.common.ability.program.registry;
 
+import net.minecraft.core.Holder;
 import net.minecraft.resources.Identifier;
 import org.academy.api.common.ability.program.ProgramNodeType;
 import org.academy.api.common.registries.Registries;
@@ -17,7 +18,7 @@ public final class RegistryProgramNodeLookup implements ProgramNodeLookup {
     @Override
     public @Nullable ProgramNodeType<?> find(Identifier id) {
         return Registries.PROGRAM_NODE_TYPES.get(id)
-                .map(reference -> reference.value())
+                .map(Holder.Reference::value)
                 .orElse(null);
     }
 }

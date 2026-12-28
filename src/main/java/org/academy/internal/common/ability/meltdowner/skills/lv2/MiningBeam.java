@@ -57,6 +57,7 @@ import org.academy.internal.common.ability.meltdowner.beam.MeltdownerBeamDamage;
 import org.academy.internal.common.ability.meltdowner.beam.ContinuousBeam;
 import org.academy.internal.common.ability.meltdowner.skills.lv1.SingleHighSpeedElectronBeam;
 import org.academy.internal.common.network.PacketTypes;
+import org.academy.internal.common.sounds.SkillSounds;
 import org.academy.internal.common.world.damagesource.DestroyBlocksSetting;
 import org.academy.internal.common.world.entity.skill.HighSpeedElectronBeam;
 import org.academy.internal.common.world.item.DarkmatterItemUtil;
@@ -186,6 +187,7 @@ public final class MiningBeam extends Skill {
             CONTEXT_MAP.put(player, context);
             AbilitySystemServer.registerContext(context);
             skill.reportTrigger(player);
+            SkillSounds.MINING_BEAM_ON.play(player);
             AbilityCastPresentation.setLoopPose(player, SkillCastPoseId.MELT_CANNON_CHARGE, MiningBeam.class, true);
         }
 
@@ -220,7 +222,7 @@ public final class MiningBeam extends Skill {
         }
 
         @SubscribeEvent
-        public void onTick(ServerTickEvent.Pre event) {
+        public void onTick(ServerTickEvent.Pre ignored) {
             var skill = Skills.MINING_BEAM.get();
             if (player.level() != initialLevel
                     || !skill.isEnabled(player)
@@ -232,6 +234,7 @@ public final class MiningBeam extends Skill {
 
             ticks++;
             skill.reportActivity(player, false);
+            SkillSounds.MINING_BEAM_LOOP.loop(player);
             if (!ContinuousBeam.follow(player, visual, currentLength)) {
                 end();
                 return;
@@ -336,6 +339,8 @@ public final class MiningBeam extends Skill {
             ended = true;
             Server.CONTEXT_MAP.remove(player, this);
             AbilityCastPresentation.setLoopPose(player, SkillCastPoseId.MELT_CANNON_CHARGE, MiningBeam.class, false);
+            SkillSounds.MINING_BEAM_LOOP.stop(player);
+            SkillSounds.MINING_BEAM_STOP.play(player);
             ContinuousBeam.kill(visual);
         }
     }
@@ -395,6 +400,7 @@ public final class MiningBeam extends Skill {
             @Nullable BlockEntity blockEntity,
             ServerPlayer player
     ) {
+        SkillSounds.MINING_BEAM_CHIP.pulse(player, Vec3.atCenterOf(pos), 3);
         if (!Skills.MINING_BEAM.get().hasProficiencyMilestone(player, 3)) {
             Block.dropResources(state, level, pos, blockEntity, player, AbilityBlockDrops.miningTool(state));
             return true;

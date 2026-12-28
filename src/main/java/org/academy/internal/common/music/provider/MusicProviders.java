@@ -2,6 +2,7 @@ package org.academy.internal.common.music.provider;
 
 import java.io.IOException;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 
@@ -19,7 +20,7 @@ public final class MusicProviders {
 
     public static Optional<MusicProviderApi> byName(String name) {
         if (name == null) return Optional.empty();
-        return Optional.ofNullable(PROVIDERS.get(name.toLowerCase(java.util.Locale.ROOT)));
+        return Optional.ofNullable(PROVIDERS.get(name.toLowerCase(Locale.ROOT)));
     }
 
     public static MusicProviderApi qq() {

@@ -1,5 +1,6 @@
 package org.academy.internal.common.ability.teleport.skills.lv3;
 
+import org.academy.api.client.resources.sounds.SkillSoundClient;
 import org.academy.api.common.ability.SkillCastPoseId;
 import org.academy.api.server.ability.AbilityCastPresentation;
 
@@ -11,7 +12,6 @@ import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.server.network.ServerGamePacketListenerImpl;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
-import net.minecraft.world.phys.AABB;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.neoforge.common.NeoForge;
 import org.academy.AcademyCraftClient;
@@ -33,6 +33,7 @@ import org.academy.internal.common.ability.Skills;
 import org.academy.internal.common.ability.teleport.targeting.TeleportTargeting;
 import org.academy.internal.common.entitycontrol.EntityMotionGuard;
 import org.academy.internal.common.network.PacketTypes;
+import org.academy.internal.common.sounds.SkillSounds;
 import org.misaka.MisakaNetworkClient;
 import org.misaka.MisakaNetworkServer;
 import org.misaka.api.common.network.ThreadType;
@@ -83,6 +84,7 @@ public class Shackle extends Skill {
             if (player == null || minecraft.gui.screen() != null
                     || !AbilitySystemClient.canUseSkill(Skills.SHACKLE.get())) return;
             var target = TeleportTargeting.findFirstLivingEntity(player, MAX_RANGE);
+            SkillSoundClient.playLocal(target == null ? SkillSounds.SHACKLE_CANCEL : SkillSounds.SHACKLE_AIM);
             if (target != null) {
                 MisakaNetworkClient.send(new UsePacket(target.getId()));
             }
@@ -147,12 +149,12 @@ public class Shackle extends Skill {
             if (!(player.level().getEntity(packet.getTargetEntityId()) instanceof LivingEntity target)
                     || target == player || !target.isAlive()
                     || !target.isPickable()
-                    || !canShackle(player, target)
+                    || isShackleBlocked(player, target)
                     || player.distanceToSqr(target) > range * range) return;
 
             Skills.SHACKLE.get().executeActive(player, (ctx, actualCost) -> {
                 if (!target.isAlive() || target.level() != player.level()
-                        || !canShackle(player, target)
+                        || isShackleBlocked(player, target)
                         || player.distanceToSqr(target) > range * range) return;
                 target.stopRiding();
                 var duration = ctx.milestone() >= 2 && !(target instanceof Player) ? 200 : SHACKLE_DURATION;
@@ -172,6 +174,7 @@ public class Shackle extends Skill {
                     EntityMotionGuard.imprison(target, sourceId, duration);
                 }
                 AbilityCastPresentation.triggerPose(player, SkillCastPoseId.TELEPORT_DART_FLICK, 9);
+                SkillSounds.SHACKLE_BIND.play(target);
                 target.hurtServer(
                         player.level(),
                         SkillDamageSource.of(player, Skills.SHACKLE.get()),
@@ -180,10 +183,10 @@ public class Shackle extends Skill {
             });
         }
 
-        private static boolean canShackle(LivingEntity source, LivingEntity target) {
-            return EntityMotionGuard.canBeImprisoned(target)
-                    && (EntityMotionGuard.isImprisoned(target)
-                    || EntityMotionGuard.canApplyMotionFrom(source, target));
+        private static boolean isShackleBlocked(LivingEntity source, LivingEntity target) {
+            return !EntityMotionGuard.canBeImprisoned(target)
+                    || (!EntityMotionGuard.isImprisoned(target)
+                    && !EntityMotionGuard.canApplyMotionFrom(source, target));
         }
     }
 

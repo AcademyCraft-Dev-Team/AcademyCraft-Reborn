@@ -10,6 +10,7 @@ import org.academy.api.client.gui.widget.WidgetContainer
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
+import kotlin.math.abs
 
 class SubtreeCacheReplayTest {
     private class Fill : AbstractWidget() {
@@ -34,12 +35,13 @@ class SubtreeCacheReplayTest {
         }
     }
 
-    private fun FrameLayoutWidget.measureAndLayout(w: Float, h: Float) {
+    private fun FrameLayoutWidget.measureAndLayoutFixture() {
+        val size = 100f
         measure(
-            MeasureSpec(MeasureSpec.Mode.EXACTLY, w),
-            MeasureSpec(MeasureSpec.Mode.EXACTLY, h)
+            MeasureSpec(MeasureSpec.Mode.EXACTLY, size),
+            MeasureSpec(MeasureSpec.Mode.EXACTLY, size)
         )
-        layout(0f, 0f, w, h)
+        layout(0f, 0f, size, size)
     }
 
     private fun pose(command: SubmittedCommand) = command.pose.pose()
@@ -49,7 +51,7 @@ class SubtreeCacheReplayTest {
         val root = FrameLayoutWidget()
         val box = OwnContentContainer()
         root.addChild("box", box)
-        root.measureAndLayout(100f, 100f)
+        root.measureAndLayoutFixture()
 
         val ctx1 = Canvas()
         root.render(ctx1)
@@ -69,7 +71,7 @@ class SubtreeCacheReplayTest {
         val root = FrameLayoutWidget()
         val box = OwnContentContainer()
         root.addChild("box", box)
-        root.measureAndLayout(100f, 100f)
+        root.measureAndLayoutFixture()
         box.layout(30f, 40f, 80f, 90f)
 
         val ctx1 = Canvas()
@@ -89,7 +91,7 @@ class SubtreeCacheReplayTest {
         val root = FrameLayoutWidget()
         val box = OwnContentContainer()
         root.addChild("box", box)
-        root.measureAndLayout(100f, 100f)
+        root.measureAndLayoutFixture()
 
         val ctx1 = Canvas()
         root.render(ctx1)
@@ -115,7 +117,7 @@ class SubtreeCacheReplayTest {
         inner.addChild("fill", Fill())
         outer.addChild("inner", inner)
         root.addChild("outer", outer)
-        root.measureAndLayout(100f, 100f)
+        root.measureAndLayoutFixture()
 
         val ctx1 = Canvas()
         root.render(ctx1)
@@ -136,7 +138,7 @@ class SubtreeCacheReplayTest {
         val root = FrameLayoutWidget()
         val box = OwnContentContainer()
         root.addChild("box", box)
-        root.measureAndLayout(100f, 100f)
+        root.measureAndLayoutFixture()
 
         val ctx1 = Canvas()
         root.render(ctx1)
@@ -158,7 +160,7 @@ class SubtreeCacheReplayTest {
         inner.addChild("fill", Fill())
         outer.addChild("inner", inner)
         root.addChild("outer", outer)
-        root.measureAndLayout(100f, 100f)
+        root.measureAndLayoutFixture()
 
         val ctx1 = Canvas()
         root.render(ctx1)
@@ -178,7 +180,7 @@ class SubtreeCacheReplayTest {
         val root = FrameLayoutWidget()
         val box = OwnContentContainer()
         root.addChild("box", box)
-        root.measureAndLayout(100f, 100f)
+        root.measureAndLayoutFixture()
 
         val ctx1 = Canvas()
         root.render(ctx1)
@@ -200,7 +202,7 @@ class SubtreeCacheReplayTest {
         val root = FrameLayoutWidget()
         val box = OwnContentContainer()
         root.addChild("box", box)
-        root.measureAndLayout(100f, 100f)
+        root.measureAndLayoutFixture()
 
         val ctx1 = Canvas()
         root.render(ctx1)
@@ -211,7 +213,7 @@ class SubtreeCacheReplayTest {
         val ctx2 = Canvas()
         root.render(ctx2)
         val rotated = pose(ctx2.commands.first())
-        assertTrue(Math.abs(rotated.m01()) > 0.5f, "rotation 应通过位姿重组反映 (m01 = ${rotated.m01()})")
+        assertTrue(abs(rotated.m01()) > 0.5f, "rotation 应通过位姿重组反映 (m01 = ${rotated.m01()})")
         assertEquals(1, box.renderInternalCount, "rotation 不应触发重录 (RenderNode 重组)")
     }
 }

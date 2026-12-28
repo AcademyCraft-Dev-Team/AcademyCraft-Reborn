@@ -9,6 +9,7 @@ import org.academy.api.common.profiler.AcademyProfiler;
 import org.jspecify.annotations.Nullable;
 
 import java.util.*;
+import java.util.stream.Collectors;
 
 /**
  * Resolves a validated graph into stable input slots and control-flow targets.
@@ -125,7 +126,7 @@ public final class ProgramCompiler {
 
         if (entryNodeId < 0) {
             var incoming = flowTargets.values().stream().map(ProgramGraph.Endpoint::nodeId)
-                    .collect(java.util.stream.Collectors.toSet());
+                    .collect(Collectors.toSet());
             var roots = nodes.values().stream()
                     .filter(node -> node.role().requiresFlow())
                     .filter(node -> !incoming.contains(node.id()))

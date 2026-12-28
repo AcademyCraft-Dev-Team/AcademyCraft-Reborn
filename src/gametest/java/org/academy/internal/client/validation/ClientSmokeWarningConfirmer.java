@@ -8,6 +8,7 @@ import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.ScreenEvent;
 import org.academy.AcademyCraft;
+import org.jspecify.annotations.Nullable;
 
 import java.util.Locale;
 
@@ -27,7 +28,7 @@ public final class ClientSmokeWarningConfirmer {
         confirm(event.getScreen());
     }
 
-    public static boolean confirm(Screen screen) {
+    public static boolean confirm(@Nullable Screen screen) {
         if (screen == null) return false;
         for (var child : screen.children()) {
             if (!(child instanceof Button button)) continue;

@@ -22,10 +22,10 @@ public abstract class MixinAbstractCubeMob {
     protected abstract void dealDamage(LivingEntity target);
 
     @Inject(method = "push", at = @At("TAIL"))
-    private void academy$damageAuthorizedMentalControlTarget(Entity entity, CallbackInfo ci) {
+    private void academy$damageAuthorizedMentalControlTarget(Entity entity, CallbackInfo ignoredCi) {
         if (!isDealsDamage() || !(entity instanceof LivingEntity target)
                 || entity instanceof Player || entity instanceof IronGolem) return;
-        var cubeMob = (AbstractCubeMob) (Object) this;
+        var cubeMob = AbstractCubeMob.class.cast(this);
         if (MentalControlRuntime.attackDecision(cubeMob, target) == AttackDecision.ALLOW) {
             dealDamage(target);
         }

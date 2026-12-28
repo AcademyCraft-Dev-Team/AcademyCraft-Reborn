@@ -1,5 +1,10 @@
 package org.academy.internal.common.ability.program;
 
+import net.minecraft.world.entity.item.ItemEntity;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import org.academy.api.common.ability.Skill;
+import org.academy.api.common.ability.darkmatter.DarkmatterLiquid;
 import org.academy.internal.common.ability.teleport.targeting.TeleportEntityLookup;
 
 import com.mojang.serialization.MapCodec;
@@ -13,6 +18,7 @@ import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.damagesource.DamageSource;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.animal.cow.Cow;
@@ -170,7 +176,7 @@ public final class ProgramSpaceGameTest {
             var control = local.getBlockState(cell);
             var slot = player.getInventory().getItem(8);
             try {
-                player.getInventory().setItem(8, net.minecraft.world.item.ItemStack.EMPTY);
+                player.getInventory().setItem(8, ItemStack.EMPTY);
                 remote.setBlock(cell, Blocks.IRON_BLOCK.defaultBlockState(), Block.UPDATE_CLIENTS);
                 var transfer = new Run(player);
                 var address = (ProgramFactor.Projection) transfer.address(remote, cell).get("value").value();
@@ -289,9 +295,9 @@ public final class ProgramSpaceGameTest {
             check(target.position().distanceToSqr(start) < 1.0e-8, "Projected teleport did not roll back");
 
             // Remote non-living ItemEntity recycled back to the player (entity destination) beyond 64 blocks.
-            var dropped = new net.minecraft.world.entity.item.ItemEntity(
+            var dropped = new ItemEntity(
                     remote, start.x, start.y, start.z,
-                    new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.DIAMOND));
+                    new ItemStack(Items.DIAMOND));
             check(remote.addFreshEntity(dropped), "Could not add remote item entity");
             var droppedId = dropped.getUUID();
             try {
@@ -305,18 +311,18 @@ public final class ProgramSpaceGameTest {
                         Map.of("entity", List.of(itemFactor), "destination", List.of(playerFactor)));
                 pullItem.commit();
                 var movedItem = TeleportEntityLookup.near(player.level(), droppedId, player.position());
-                check(movedItem instanceof net.minecraft.world.entity.item.ItemEntity arrivedItem
+                check(movedItem instanceof ItemEntity arrivedItem
                         && !TeleportEntityLookup.owns(remote, droppedId)
                         && arrivedItem.position().distanceToSqr(player.position()) < 4.0
-                        && arrivedItem.getItem().is(net.minecraft.world.item.Items.DIAMOND),
+                        && arrivedItem.getItem().is(Items.DIAMOND),
                         "Remote item entity was not recycled to player: local=" + movedItem
                                 + ", remote=" + remote.getEntity(droppedId) + ", player=" + player.position());
                 pullItem.transaction.rollback();
                 var restoredItem = TeleportEntityLookup.near(remote, droppedId, start);
-                check(restoredItem instanceof net.minecraft.world.entity.item.ItemEntity returnedItem
+                check(restoredItem instanceof ItemEntity returnedItem
                         && !TeleportEntityLookup.owns(player.level(), droppedId)
                         && returnedItem.position().distanceToSqr(start) < 1.0e-8
-                        && returnedItem.getItem().is(net.minecraft.world.item.Items.DIAMOND),
+                        && returnedItem.getItem().is(Items.DIAMOND),
                         "Remote item entity did not roll back cleanly");
             } finally {
                 var inLocal = TeleportEntityLookup.near(player.level(), droppedId, player.position());
@@ -418,7 +424,7 @@ public final class ProgramSpaceGameTest {
             var shape = new Run(player, DarkmatterProgramNodeCatalog.DARKMATTER, new ServerDarkmatterProgramRuntime(player));
             var address = (ProgramFactor.Projection) shape.address(remote, pos).get("value").value();
             var config = new ProgramFactorAbilityNodes.Construction("solid",
-                    org.academy.api.common.ability.darkmatter.DarkmatterLiquid.WATER, 1, 2);
+                    DarkmatterLiquid.WATER, 1, 2);
             shape.execute(AcademyCraft.academy("program/core/action/darkmatter_construct"),
                     new ProgramGroupAction.Configuration<>(config, false),
                     Map.of("position", List.of(new ProgramValue<>(VECTOR, ProgramVector.addressed(address.address())))));
@@ -443,7 +449,7 @@ public final class ProgramSpaceGameTest {
         }
     }
 
-    private static void enable(ServerPlayer player, org.academy.api.common.ability.Skill skill) {
+    private static void enable(ServerPlayer player, Skill skill) {
         var system = AbilitySystemServer.getSystem(player);
         system.setPlayerLevel(player.getUUID(), 5);
         system.setPlayerBaseMaxCP(player.getUUID(), 10_000);
@@ -541,7 +547,7 @@ public final class ProgramSpaceGameTest {
                     "blocks", List.of(location.get("blocks"))));
         }
 
-        ProgramValue<ProgramFactor> subject(ServerLevel level, BlockPos pos, net.minecraft.world.entity.Entity target) {
+        ProgramValue<ProgramFactor> subject(ServerLevel level, BlockPos pos, Entity target) {
             var location = address(level, pos);
             var projected = execute(AcademyCraft.academy("program/core/query/phase_origin"), false,
                     Map.of("value", List.of(location.get("value"))));

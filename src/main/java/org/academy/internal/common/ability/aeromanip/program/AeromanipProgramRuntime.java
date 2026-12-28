@@ -5,7 +5,10 @@ import org.academy.api.common.ability.program.ProgramDirection;
 import org.academy.internal.common.ability.program.ProgramPowerScale;
 import org.academy.api.common.ability.program.ProgramStructureAnchor;
 import org.academy.api.common.ability.program.ProgramStructureControl;
+import org.academy.api.common.ability.program.ProgramStructureControlRuntime;
+import org.academy.api.common.ability.program.ProgramStructureGroupRuntime;
 import org.academy.api.common.ability.program.ProgramStructureOperationResult;
+import org.academy.api.common.ability.program.ProgramStructureOrientationRuntime;
 import org.academy.api.common.ability.program.ProgramStructurePose;
 import org.academy.api.common.ability.program.ProgramStructureReference;
 import org.academy.api.common.ability.program.ProgramTargetResolver;
@@ -22,9 +25,9 @@ import java.util.Optional;
  * Restricted server-owned environment exposed to Aeromanip programs.
  */
 public interface AeromanipProgramRuntime extends ProgramTargetResolver,
-        org.academy.api.common.ability.program.ProgramStructureOrientationRuntime,
-        org.academy.api.common.ability.program.ProgramStructureGroupRuntime,
-        org.academy.api.common.ability.program.ProgramStructureControlRuntime {
+        ProgramStructureOrientationRuntime,
+        ProgramStructureGroupRuntime,
+        ProgramStructureControlRuntime {
     @NonNull Object caster();
 
     @NonNull Optional<Object> lookTarget();

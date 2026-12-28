@@ -9,6 +9,7 @@ import org.academy.internal.common.ability.program.ProgramVmResult;
 import org.academy.internal.common.ability.program.compile.CompiledProgram;
 import org.academy.internal.common.ability.program.editor.DeclaredProgramCatalogFixture;
 
+import java.util.Collection;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 
@@ -30,7 +31,7 @@ public final class DeclaredProgramDefinitionFixture {
         return require(PrecisionProgramNodeCatalog.MENTALOUT);
     }
 
-    public static java.util.Collection<AbilityProgramDefinition> all() {
+    public static Collection<AbilityProgramDefinition> all() {
         return AbilityProgramDefinitions.all().stream().map(definition -> require(definition.category())).toList();
     }
 

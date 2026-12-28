@@ -1,5 +1,6 @@
 package org.academy.internal.server.music;
 
+import org.academy.internal.common.music.SharedTrackEntry;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -23,10 +24,10 @@ class MusicRoomStoreTest {
                         new MusicRoomStore.Member("22222222-2222-2222-2222-222222222222", "Alex")
                 ),
                 List.of(new MusicRoomStore.QueueEntry(
-                        new org.academy.internal.common.music.SharedTrackEntry(
+                        new SharedTrackEntry(
                                 "netease", "999", "Song", "Artist", 180, false, "https://x/y.jpg"),
                         "Alex")),
-                new org.academy.internal.common.music.SharedTrackEntry(
+                new SharedTrackEntry(
                         "netease", "100", "Now", "Singer", 200, true, ""),
                 "Steve",
                 12.5f
@@ -40,14 +41,14 @@ class MusicRoomStoreTest {
 
         var loaded = MusicRoomStore.load(file);
         assertEquals(1, loaded.size());
-        var restored = loaded.get(0);
+        var restored = loaded.getFirst();
         assertEquals("AB12", restored.code());
         assertEquals("Room", restored.name());
         assertEquals("Steve", restored.hostName());
         assertEquals(2, restored.members().size());
         assertEquals("Alex", restored.members().get(1).name());
         assertEquals(1, restored.queue().size());
-        assertEquals("999", restored.queue().get(0).entry().trackId());
+        assertEquals("999", restored.queue().getFirst().entry().trackId());
         assertEquals("100", restored.currentEntry().trackId());
         assertTrue(restored.currentEntry().vip());
         assertEquals("Steve", restored.currentRequester());
@@ -73,7 +74,7 @@ class MusicRoomStoreTest {
 
         var loaded = MusicRoomStore.load(file);
         assertEquals(1, loaded.size());
-        assertEquals("OK01", loaded.get(0).code());
+        assertEquals("OK01", loaded.getFirst().code());
     }
 
     @Test

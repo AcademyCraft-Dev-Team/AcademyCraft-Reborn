@@ -114,8 +114,7 @@ public final class ProgramTriggers {
                 }
             }
             case MELEE, HURT, CHAT, OWNED_PROJECTILE -> true;
-            case SKILL -> false;
-            case HEALTH -> false;
+            case SKILL, HEALTH -> false;
         };
     }
 

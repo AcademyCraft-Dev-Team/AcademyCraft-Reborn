@@ -89,16 +89,16 @@ public final class AdvancedWingSweepPacket extends Packet<ClientPacketListener, 
         }
 
         @SubscribeEvent
-        public static void onClientTick(ClientTickEvent.Post event) {
+        public static void onClientTick(ClientTickEvent.Post ignored) {
             WingVfx.clientTick();
         }
 
         @SubscribeEvent
-        public static void onLogout(ClientPlayerNetworkEvent.LoggingOut event) {
+        public static void onLogout(ClientPlayerNetworkEvent.LoggingOut ignored) {
             WingVfx.clearSweeps();
         }
 
-        private static org.academy.internal.client.render.vfx.WingKind toVfxKind(AdvancedWingSweepPacket.WingKind kind) {
+        private static org.academy.internal.client.render.vfx.WingKind toVfxKind(WingKind kind) {
             return switch (kind) {
                 case BLACK -> org.academy.internal.client.render.vfx.WingKind.BLACK;
                 case WHITE -> org.academy.internal.client.render.vfx.WingKind.WHITE;

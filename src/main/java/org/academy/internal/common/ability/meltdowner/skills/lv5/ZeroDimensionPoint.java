@@ -1,6 +1,10 @@
 package org.academy.internal.common.ability.meltdowner.skills.lv5;
 
+import net.minecraft.client.Minecraft;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.common.EventBusSubscriber;
 import org.academy.api.common.ability.SkillCastPoseId;
+import org.academy.api.common.vfx.SkillVfxState;
 import org.academy.api.server.ability.AbilityCastPresentation;
 
 import com.mojang.blaze3d.platform.InputConstants;
@@ -22,17 +26,24 @@ import org.academy.api.common.ability.Skill;
 import org.academy.api.common.effect.CutPlane;
 import org.academy.api.common.gson.TypeHandler;
 import org.academy.api.common.util.ViewTargetScanner;
+import org.academy.api.server.ability.CoordinatedEmpowermentQuery;
 import org.academy.api.server.ability.WorldBlockTargets;
+import org.academy.api.server.damage.LivingDamageIntentEvent;
 import org.academy.api.server.effect.EntityCutEffects;
+import org.academy.api.server.entity.VitalSuppressionService;
 import org.academy.api.server.vanilla.MinecraftServerContext;
 import org.academy.internal.common.ability.AbilityCategories;
 import org.academy.internal.common.ability.SkillNames;
 import org.academy.internal.common.ability.Skills;
 import org.academy.internal.client.ability.meltdowner.ZeroDimensionTransferClient;
+import org.academy.internal.common.ability.meltdowner.spatial.ZeroDimensionTransferServer;
 import org.academy.internal.common.ability.meltdowner.targeting.MeltdownerTargeting;
 import org.academy.internal.common.network.PacketTypes;
+import org.academy.internal.common.sounds.SkillSounds;
+import org.academy.internal.common.world.damagesource.CTAEntityActuallyHurt;
 import org.academy.internal.common.world.damagesource.DamageTypes;
 import org.academy.internal.common.world.damagesource.SkillDamageUtil;
+import org.academy.internal.server.vfx.SkillVfxRuntime;
 import org.jspecify.annotations.Nullable;
 import org.misaka.MisakaNetworkServer;
 import org.misaka.api.common.network.ThreadType;
@@ -73,7 +84,7 @@ public final class ZeroDimensionPoint extends Skill {
                 InputSystem.combo(InputSystem.InputType.KEYBOARD, InputConstants.KEY_V,
                         InputConstants.PRESS, InputConstants.MOD_ALT | InputConstants.MOD_SHIFT)),
                 ignored -> ZeroDimensionTransferClient.press(), ignored -> ZeroDimensionTransferClient.release(),
-                () -> net.minecraft.client.Minecraft.getInstance().gui.screen() == null
+                () -> Minecraft.getInstance().gui.screen() == null
                         && (ZeroDimensionTransferClient.picking() || AbilitySystemClient.canUseSkill(this)));
         InputSystem.addKeyBinding(Client.SETTINGS, Client.CONFIG.getKeyBinding(Client.SETTINGS,
                 InputSystem.combo(InputSystem.InputType.KEYBOARD, InputConstants.KEY_M,
@@ -83,7 +94,7 @@ public final class ZeroDimensionPoint extends Skill {
 
     @Override public void initServer(MinecraftServerContext context) {
         MisakaNetworkServer.NETWORK_MANAGER.register(Server.class);
-        org.academy.internal.common.ability.meltdowner.spatial.ZeroDimensionTransferServer.init();
+        ZeroDimensionTransferServer.init();
     }
 
     public static final class Client {
@@ -105,7 +116,7 @@ public final class ZeroDimensionPoint extends Skill {
 
         @SubscribePacket public static void handle(UsePacket packet) {
             var player = packet.getPacketListener().getPlayer();
-            org.academy.internal.common.ability.meltdowner.spatial.ZeroDimensionTransferServer.press(player);
+            ZeroDimensionTransferServer.press(player);
         }
 
         /** Direction is admitted server-side, with the caster's eye position as origin. */
@@ -130,7 +141,7 @@ public final class ZeroDimensionPoint extends Skill {
             return skill.executeActive(player, context -> skill.getCpCost(context.level()) * costMultiplier, (context, cost) -> {
                 var level = player.level();
                 var origin = player.getEyePosition();
-                boolean coordinated = org.academy.api.server.ability.CoordinatedEmpowermentQuery.isCoordinated(player);
+                boolean coordinated = CoordinatedEmpowermentQuery.isCoordinated(player);
                 var range = coordinated ? 128.0 : skill.scaledRange(player, RANGE);
                 var plane = new CutPlane(origin, forward.cross(across));
                 var end = WorldBlockTargets.clip(level, player, origin,
@@ -139,19 +150,21 @@ public final class ZeroDimensionPoint extends Skill {
                         Math.min(range, origin.distanceTo(end)), ViewTargetScanner.inflatedAabbSegment(0),
                         living -> living.isAlive() && MeltdownerTargeting.canAffectNegatively(player, living));
                 if (target != null) {
-                    var health = org.academy.internal.common.world.damagesource.CTAEntityActuallyHurt.readTrueHealth(target);
+                    var health = CTAEntityActuallyHurt.readTrueHealth(target);
                     var damage = calculateDamage(health,
                             context.system().getPlayerDamageMultiplier(player.getUUID()) * damageMultiplier);
                     EntityCutEffects.apply(target, plane, () -> SkillDamageUtil.apply(
                             player, target, skill, DamageTypes.ZERO_DIMENSION_POINT, damage, health * .5f));
                     end = origin.add(forward.scale(origin.distanceTo(target.getBoundingBox().getCenter())));
+                    SkillSounds.ZERO_DIMENSION_POINT_SEVER.play(target);
                 }
-                org.academy.internal.server.vfx.SkillVfxRuntime.emit(level,
-                        new org.academy.api.common.vfx.SkillVfxState.DimensionCut(end, origin, across, 18));
+                SkillVfxRuntime.emit(level,
+                        new SkillVfxState.DimensionCut(end, origin, across, 18));
                 var neutralAcross = bladeAcross(forward, null, player.getYRot());
                 var roll = neutralAcross == null ? 0f : (float) Math.atan2(
                         forward.dot(neutralAcross.cross(across)), neutralAcross.dot(across));
                 AbilityCastPresentation.triggerPose(player, SkillCastPoseId.MELT_ZERO_POINT_CUT, 12, roll, false);
+                SkillSounds.ZERO_DIMENSION_POINT_SLICE.play(player);
             });
         }
 
@@ -165,19 +178,19 @@ public final class ZeroDimensionPoint extends Skill {
         }
     }
 
-    @net.neoforged.fml.common.EventBusSubscriber(modid = org.academy.AcademyCraft.MOD_ID)
+    @EventBusSubscriber(modid = AcademyCraft.MOD_ID)
     public static final class Events {
         private Events() {}
 
-        @net.neoforged.bus.api.SubscribeEvent
-        public static void onDamageIntent(org.academy.api.server.damage.LivingDamageIntentEvent event) {
+        @SubscribeEvent
+        public static void onDamageIntent(LivingDamageIntentEvent event) {
             if (!event.source().is(DamageTypes.ZERO_DIMENSION_POINT)
                     || !(event.source().getEntity() instanceof ServerPlayer actor)) return;
             var target = event.getEntity();
             if (target.level() != actor.level() || target.isRemoved()
                     || !MeltdownerTargeting.canAffectNegatively(actor, target)) return;
-            org.academy.api.server.entity.VitalSuppressionService.suppressDamageIntent(event,
-                    org.academy.AcademyCraft.academy("zero_dimension_point/" + actor.getUUID()),
+            VitalSuppressionService.suppressDamageIntent(event,
+                    AcademyCraft.academy("zero_dimension_point/" + actor.getUUID()),
                     SUPPRESSION_TICKS, actor, () -> actor.isAlive() && target.level() == actor.level()
                             && MeltdownerTargeting.canAffectNegatively(actor, target));
         }

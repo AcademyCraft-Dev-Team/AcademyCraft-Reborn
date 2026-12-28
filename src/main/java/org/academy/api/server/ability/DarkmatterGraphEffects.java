@@ -1,6 +1,7 @@
 package org.academy.api.server.ability;
 
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.server.level.ServerPlayer;
@@ -10,6 +11,7 @@ import org.academy.api.common.vfx.DirectionalArea;
 import org.academy.internal.common.network.DarkmatterVisualPacket;
 import org.academy.internal.common.network.DarkmatterVisualPacket.Kind;
 import org.academy.internal.common.ability.darkmatter.resource.DarkmatterPhase;
+import org.jspecify.annotations.Nullable;
 
 import java.util.Map;
 import java.util.WeakHashMap;
@@ -147,9 +149,9 @@ public final class DarkmatterGraphEffects {
 
     /** Successful block removal with explicit caster phase; the absent block is represented by a white remnant. */
     public static void disassembleBlock(ServerLevel level, BlockPos position,
-                                       @org.jspecify.annotations.Nullable LivingEntity actor) {
+                                       @Nullable LivingEntity actor) {
         int faces = 0;
-        for (var face : net.minecraft.core.Direction.values()) {
+        for (var face : Direction.values()) {
             if (!level.getBlockState(position.relative(face)).isSolidRender()) faces |= 1 << face.ordinal();
         }
         if (faces == 0) return;

@@ -16,6 +16,7 @@ import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.entity.ChestBlockEntity;
+import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.portal.TeleportTransition;
 import net.minecraft.world.level.storage.LevelResource;
 import net.minecraft.world.phys.AABB;
@@ -333,7 +334,7 @@ public final class NativeStructureMultiplayerSmoke {
         require(queryHit.block().localPosition().equals(CHEST), "Query fixture ray must hit the real chest");
     }
 
-    private void put(BlockPos position, net.minecraft.world.level.block.state.BlockState state) {
+    private void put(BlockPos position, BlockState state) {
         require(handle.world().compareAndSet(position, handle.world().read(position), new StructureBlockData(state))
                 == StructureWriteResult.APPLIED, "Fixture storage setup failed");
     }

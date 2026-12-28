@@ -112,7 +112,7 @@ public final class GlslGenerator {
         if (!outputIds.isEmpty()) {
             var outNode = byId.get(graph.outputs().getFirst());
             if (outNode != null) {
-                color = inputExpr(outNode, requirePort(outNode, OUTPUT_PORT), inputEdges, outputExprs);
+                color = inputExpr(outNode, requirePort(outNode), inputEdges, outputExprs);
                 color = GlslType.convert(color, ValueType.VEC4);
             }
         }
@@ -159,11 +159,11 @@ public final class GlslGenerator {
         return expr;
     }
 
-    private static Port requirePort(GraphNode node, String portId) {
+    private static Port requirePort(GraphNode node) {
         for (var port : node.ports()) {
-            if (port.id().equals(portId)) return port;
+            if (port.id().equals(OUTPUT_PORT)) return port;
         }
-        throw new IllegalStateException("missing port " + portId + " on node " + node.id());
+        throw new IllegalStateException("missing port " + OUTPUT_PORT + " on node " + node.id());
     }
 
     private static String assembleFragment(Map<String, Uniform> paramUniforms, Set<String> helpers,

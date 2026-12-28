@@ -70,6 +70,6 @@ public final class VectorRedirectedDamageSource extends DamageSource
     }
 
     public LivingEntity redirector() {
-        return (LivingEntity) getEntity();
+        return (LivingEntity) Objects.requireNonNull(getEntity());
     }
 }

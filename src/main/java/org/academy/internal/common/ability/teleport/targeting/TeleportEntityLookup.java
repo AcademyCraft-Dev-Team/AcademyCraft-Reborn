@@ -30,7 +30,7 @@ public final class TeleportEntityLookup {
         if (visible != null) return eligible(visible, level, expected) ? visible : null;
         var manager = ((ServerLevelEntityManagerAccessor) level).academy$getEntityManager();
         if (!manager.isLoaded(id)) return null;
-        var sections = ((PersistentEntitySectionManagerAccessor<Entity>) (Object) manager).academy$getSectionStorage();
+        var sections = ((PersistentEntitySectionManagerAccessor<Entity>) manager).academy$getSectionStorage();
         for (int dx = 0; dx < window.x().count(); dx++) {
             for (int dy = 0; dy < window.y().count(); dy++) {
                 for (int dz = 0; dz < window.z().count(); dz++) {

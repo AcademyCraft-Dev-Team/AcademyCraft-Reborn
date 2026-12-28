@@ -10,7 +10,6 @@ import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.network.ServerGamePacketListenerImpl;
-import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.LivingEntity;
@@ -50,7 +49,7 @@ import org.academy.internal.common.ability.accelerator.skills.lv4.VectorReflecti
 import org.academy.internal.common.ability.aeromanip.targeting.AeromanipTargeting;
 import org.academy.internal.common.core.particles.ParticleTypes;
 import org.academy.internal.common.network.PacketTypes;
-import org.academy.internal.common.sounds.SoundEvents;
+import org.academy.internal.common.sounds.SkillSounds;
 import org.academy.internal.common.world.damagesource.DamageTypes;
 import org.academy.internal.common.world.damagesource.PvpSetting;
 import org.academy.internal.common.world.damagesource.SkillDamageUtil;
@@ -329,6 +328,7 @@ public class BloodflowReverse extends Skill {
                     () -> SkillDamageUtil.applyVerifiedTrueHealth(target, source, damage));
             if (!damaged) return;
             AbilityCastPresentation.triggerPose(actor, SkillCastPoseId.VECTOR_PALM_SNAP, 9);
+            SkillSounds.BLOODFLOW_REVERSE_TOUCH.play(actor);
 
             target.addEffect(new MobEffectInstance(MobEffects.SLOWNESS, duration, amplifier));
             target.addEffect(new MobEffectInstance(MobEffects.WEAKNESS, duration, amplifier));
@@ -336,8 +336,7 @@ public class BloodflowReverse extends Skill {
             level.sendParticles(ParticleTypes.BLOOD_SPLASH.get(), target.getX(), target.getY(0.6), target.getZ(),
                     12, 0.4, 0.55, 0.4, 0.12);
             spawnSurfaceBloodSprays(level, actor, target);
-            level.playSound(null, actor.getX(), actor.getY(), actor.getZ(),
-                    SoundEvents.BLOODFLOW_REVERSE.get(), SoundSource.AMBIENT, 1.0f, 1.0f);
+            SkillSounds.BLOODFLOW_REVERSE_HIT.play(target);
             setBloodflowStacks(target, newStacks);
             if (milestone >= 3) {
                 var reduction = target instanceof Player || AeromanipTargeting.isBoss(target) ? .25f : .5f;
@@ -411,7 +410,7 @@ public class BloodflowReverse extends Skill {
             data.putInt(EFFECT_KEY, stacks);
         }
 
-        public static float adjustHealing(LivingEntity entity, float amount) {
+        public static float adjustHealing(@Nullable LivingEntity entity, float amount) {
             if (entity == null || !(amount > 0.0f) || entity.level().isClientSide()) return amount;
             var reduction = TimedSkillEffectRuntime.maxValueForTarget(
                     entity.getUUID(),

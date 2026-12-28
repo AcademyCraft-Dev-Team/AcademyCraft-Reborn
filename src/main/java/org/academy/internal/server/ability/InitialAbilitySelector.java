@@ -47,7 +47,7 @@ public final class InitialAbilitySelector {
         return List.copyOf(best);
     }
 
-    public static @Nullable AbilityCategory chooseWeighted(List<AbilityCategory> candidates) {
+    public static @Nullable AbilityCategory chooseWeighted(@Nullable List<AbilityCategory> candidates) {
         if (candidates == null || candidates.isEmpty()) return null;
         var weightedRandom = new MathUtil.WeightedRandom<AbilityCategory>();
         for (var category : candidates) {

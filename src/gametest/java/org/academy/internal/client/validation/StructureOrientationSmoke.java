@@ -8,6 +8,7 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.decoration.ArmorStand;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.EventPriority;
@@ -20,7 +21,9 @@ import org.academy.api.common.structure.*;
 import org.academy.api.common.structure.upgrade.StructureOperation;
 import org.academy.api.common.structure.upgrade.StructureOrientation;
 import org.academy.api.common.structure.upgrade.StructureOrientations;
+import org.academy.internal.common.structure.StructureBackendRouter;
 import org.academy.internal.common.structure.upgrade.control.OrientationTargets;
+import org.academy.internal.common.sublevel.SubLevelStructureRefs;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -130,7 +133,7 @@ public final class StructureOrientationSmoke {
                 check(StructureDirectControl.submit(player.level(), reference, player, CONTROL,
                         new StructurePhysicsControl.Force(motion.localCenterOfMass(), Vec3.ZERO)),
                         "could not replace fixture hover force before launch");
-                check(org.academy.internal.common.structure.StructureBackendRouter.launch(player.level(), reference,
+                check(StructureBackendRouter.launch(player.level(), reference,
                         new Vec3(0, 1, 0), 1), "fixture launch was rejected");
                 launchAngular = motion().angularVelocity();
                 launchPending = true;
@@ -188,7 +191,7 @@ public final class StructureOrientationSmoke {
 
     private static void adopt(StructureRef captured) {
         reference = captured;
-        if (!org.academy.internal.common.sublevel.SubLevelStructureRefs.isSubLevel(reference)) {
+        if (!SubLevelStructureRefs.isSubLevel(reference)) {
             gravity = SableGravity.current();
         }
         check(StructureDirectControl.acquire(player.level(), reference, player, CONTROL)
@@ -441,7 +444,7 @@ public final class StructureOrientationSmoke {
         return StructureDynamics.motion(player.level(), reference).orElseThrow();
     }
 
-    private static void place(BlockPos position, net.minecraft.world.level.block.state.BlockState state) {
+    private static void place(BlockPos position, BlockState state) {
         check(player.level().getBlockState(position).isAir(), "fixture placement overwrites content: " + position);
         check(player.level().setBlock(position, state, 3), "fixture placement failed: " + position);
         PLACED.add(position.immutable());
@@ -490,7 +493,7 @@ public final class StructureOrientationSmoke {
     }
 
     @SubscribeEvent
-    public static void clientTick(ClientTickEvent.Post event) {
+    public static void clientTick(ClientTickEvent.Post ignored) {
         if (!ENABLED || closing) return;
         var minecraft = Minecraft.getInstance();
         if (failed || complete) {

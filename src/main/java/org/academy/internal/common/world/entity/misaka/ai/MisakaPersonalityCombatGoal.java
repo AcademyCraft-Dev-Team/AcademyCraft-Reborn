@@ -16,6 +16,7 @@ import org.academy.internal.common.world.entity.misaka.MobRelation;
 import org.academy.internal.common.world.entity.misaka.WanderStyle;
 import org.academy.internal.common.world.entity.misaka.favor.FavorService;
 
+import java.util.Comparator;
 import java.util.EnumSet;
 import java.util.List;
 
@@ -110,7 +111,7 @@ public final class MisakaPersonalityCombatGoal extends Goal {
                 entity -> entity != sister && entity.isAlive() && isHostile(entity)
         );
         if (!nearby.isEmpty()) {
-            return nearby.stream().min(java.util.Comparator
+            return nearby.stream().min(Comparator
                     .comparingInt((LivingEntity entity) -> entity instanceof Mob mob && mob.getTarget() == sister ? 0 : 1)
                     .thenComparingDouble(sister::distanceToSqr)).orElse(null);
         }
@@ -141,7 +142,7 @@ public final class MisakaPersonalityCombatGoal extends Goal {
 
     private void fleeFrom(LivingEntity source, double speedScale) {
         var away = sister.position().subtract(source.position()).normalize().scale(8.0).add(sister.position());
-        sister.getNavigation().moveTo(away.x, away.y, away.z, 1.0 * speedScale);
+        sister.getNavigation().moveTo(away.x, away.y, away.z, speedScale);
         sister.getLookControl().setLookAt(source, 30.0f, 30.0f);
     }
 }

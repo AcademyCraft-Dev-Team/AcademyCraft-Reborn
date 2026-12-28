@@ -24,7 +24,7 @@ public abstract class MixinMisakaTrackedEntity implements MisakaTrackedEntitySta
     @Shadow private int getEffectiveRange() { throw new AssertionError(); }
 
     @Inject(method = "<init>", at = @At("RETURN"))
-    private void academy$guardMisakaPairingSet(CallbackInfo ci) {
+    private void academy$guardMisakaPairingSet(CallbackInfo ignoredCi) {
         seenBy = MisakaGuardedCollections.set(seenBy,
                 MisakaLifecycleGuard.pairingChanges(entity, serverEntity, false),
                 MisakaLifecycleGuard.pairingChanges(entity, serverEntity, true));

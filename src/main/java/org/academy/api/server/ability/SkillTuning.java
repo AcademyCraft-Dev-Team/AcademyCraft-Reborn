@@ -7,12 +7,14 @@ import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.level.Level;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.entity.player.PlayerEvent;
 import org.academy.AcademyCraft;
 import org.academy.api.common.ability.Skill;
+import org.academy.api.common.damage.SkillDamageSource;
 import org.academy.internal.common.network.PacketTypes;
 import org.academy.internal.server.config.AbilityConfig;
 import org.jetbrains.annotations.Nullable;
@@ -28,6 +30,7 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.atomic.AtomicInteger;
 
@@ -199,7 +202,7 @@ public final class SkillTuning {
     }
 
     public static int iterationTicks(@Nullable AbilityConfig config, @Nullable String skillId, int fallback) {
-        var configured = settings(config, skillId)
+        int configured = settings(config, skillId)
                 .map(s -> s.iterationTicks)
                 .orElse(AbilityConfig.SkillSettings.USE_DEFAULT);
         return configured == AbilityConfig.SkillSettings.USE_DEFAULT
@@ -212,10 +215,10 @@ public final class SkillTuning {
     }
 
     public static int maxStacks(@Nullable AbilityConfig config, @Nullable String skillId, int fallback) {
-        var configured = settings(config, skillId)
+        int configured = settings(config, skillId)
                 .map(s -> s.maxStacks)
                 .orElse(AbilityConfig.SkillSettings.USE_DEFAULT);
-        if (configured == AbilityConfig.SkillSettings.USE_DEFAULT || configured < 0) return fallback;
+        if (configured < 0) return fallback;
         return Math.min(configured, MAX_STACKS);
     }
 
@@ -400,7 +403,7 @@ public final class SkillTuning {
      * Non-skill damage and unknown skills pass through unchanged, which keeps reflected and
      * non-player attacks on the same authoritative numbers.
      */
-    public static float scaleSkillDamage(@Nullable net.minecraft.world.damagesource.DamageSource source,
+    public static float scaleSkillDamage(@Nullable DamageSource source,
                                          float damage) {
         return scaleSkillDamage(source, damage, 0.0f);
     }
@@ -412,10 +415,10 @@ public final class SkillTuning {
      *
      * @param maxHealthPart how much of {@code damage} is the skill's percentage max-health term
      */
-    public static float scaleSkillDamage(@Nullable net.minecraft.world.damagesource.DamageSource source,
+    public static float scaleSkillDamage(@Nullable DamageSource source,
                                          float damage,
                                          float maxHealthPart) {
-        if (!(source instanceof org.academy.api.common.damage.SkillDamageSource skillSource)
+        if (!(source instanceof SkillDamageSource skillSource)
                 || skillSource.getSkill() == null || !Float.isFinite(damage)) {
             return damage;
         }
@@ -455,12 +458,12 @@ public final class SkillTuning {
 
     private static float clampedMaxHealthPart(float damage, float maxHealthPart) {
         return Float.isFinite(maxHealthPart) && maxHealthPart > 0.0f
-                ? Math.min(maxHealthPart, Math.max(0.0f, damage))
+                ? Math.clamp(damage, 0.0f, maxHealthPart)
                 : 0.0f;
     }
 
     private static @Nullable AbilityConfig config(@Nullable Level level) {
-        return config(level instanceof ServerLevel serverLevel ? serverLevel.getServer() : (MinecraftServer) null);
+        return config(level instanceof ServerLevel serverLevel ? serverLevel.getServer() : null);
     }
 
     private static @Nullable AbilityConfig config(@Nullable MinecraftServer server) {
@@ -469,15 +472,15 @@ public final class SkillTuning {
         return academyServer == null ? null : academyServer.getAbilityConfig();
     }
 
-    private static java.util.Optional<AbilityConfig.SkillSettings> settings(
+    private static Optional<AbilityConfig.SkillSettings> settings(
             @Nullable AbilityConfig config, @Nullable Skill skill) {
         return settings(config, path(skill));
     }
 
-    private static java.util.Optional<AbilityConfig.SkillSettings> settings(
+    private static Optional<AbilityConfig.SkillSettings> settings(
             @Nullable AbilityConfig config, @Nullable String skillId) {
-        if (config == null || skillId == null) return java.util.Optional.empty();
-        return java.util.Optional.ofNullable(config.skillSettings(skillId));
+        if (config == null || skillId == null) return Optional.empty();
+        return Optional.ofNullable(config.skillSettings(skillId));
     }
 
     private static @Nullable String path(@Nullable Skill skill) {
@@ -787,7 +790,7 @@ public final class SkillTuning {
         }
 
         private static SyncPacket read(ByteBuf buf) {
-            var rawSize = ByteBufCodecs.VAR_INT.decode(buf);
+            int rawSize = ByteBufCodecs.VAR_INT.decode(buf);
             if (rawSize < 0 || rawSize > MAX_SYNC_ENTRIES) {
                 throw new IllegalArgumentException("Invalid SkillTuning sync entry count: " + rawSize);
             }
@@ -803,7 +806,7 @@ public final class SkillTuning {
                 var blockDestruction = ByteBufCodecs.BOOL.decode(buf);
                 var maxHealthDamageMultiplier = clampMultiplier(ByteBufCodecs.FLOAT.decode(buf));
                 var allowsMaxHealthDamage = ByteBufCodecs.BOOL.decode(buf);
-                var floatSize = ByteBufCodecs.VAR_INT.decode(buf);
+                int floatSize = ByteBufCodecs.VAR_INT.decode(buf);
                 if (floatSize < 0 || floatSize > MAX_SYNC_FLOAT_PARAMS) {
                     throw new IllegalArgumentException("Invalid SkillTuning floatParam count: " + floatSize);
                 }

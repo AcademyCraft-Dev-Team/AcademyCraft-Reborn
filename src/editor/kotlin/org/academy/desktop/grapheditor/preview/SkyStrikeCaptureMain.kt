@@ -61,9 +61,9 @@ private class SkyStrikeCaptureApp(private val root: Path) : EditorApp {
     override fun createRoot(): WidgetContainer = FrameLayoutWidget()
     override fun quitRequested() = index >= shots.size && !waiting
 
-    override fun renderBackground(windowTarget: RenderTarget) {
+    override fun renderBackground(target: RenderTarget) {
         if (capture == null) capture = TextureTarget("Sky strike capture", 768, 1024, true, GpuFormat.RGBA8_UNORM)
-        val target = capture!!
+        val outputTarget = capture!!
         if (++warmup < 5 || waiting || quitRequested()) return
         if (renderer == null) {
             renderer = VfxGraphRenderer()
@@ -93,20 +93,20 @@ private class SkyStrikeCaptureApp(private val root: Path) : EditorApp {
         }
         val up = if (top) Vector3f(0f, 0f, -1f) else Vector3f(0f, 1f, 0f)
         val halfY = if (shot.view == "attachment_top") 22f else if (top) 32f else 45f
-        val halfX = halfY * target.width / target.height
+        val halfX = halfY * outputTarget.width / outputTarget.height
         val camera = GraphCamera(eye, Matrix4f().lookAlong(direction, up),
             Matrix4f().setOrtho(-halfX, halfX, -halfY, halfY, 300f, 0.1f, true))
         renderer!!.setArcBuffer(sim.arcBuffer())
-        val color = target.getColorTextureView() ?: return
-        renderer!!.render(color, target.getDepthTextureView(), sim.buffer(), camera, true,
+        val color = outputTarget.getColorTextureView() ?: return
+        renderer!!.render(color, outputTarget.getDepthTextureView(), sim.buffer(), camera, true,
             specs, WorldTransform.identity(), false)
-        glow!!.render(color, target.getDepthTextureView(), sim.buffer(), sim.arcBuffer(), camera,
-            specs, target.width, target.height)
+        glow!!.render(color, outputTarget.getDepthTextureView(), sim.buffer(), sim.arcBuffer(), camera,
+            specs, outputTarget.width, outputTarget.height)
         val folder = if (shot.view.startsWith("motion_")) "build/sky-strike-frames/" else "docs/vfx/sky_strike/"
         val output = root.resolve(folder + shot.asset + "_" + shot.view + ".png")
         Files.createDirectories(output.parent)
         waiting = true
-        Screenshot.takeScreenshot(target) { image ->
+        Screenshot.takeScreenshot(outputTarget) { image ->
             image.use { it.writeToFile(output) }
             println("[sky-strike-capture] " + output + " arcs=" + sim.arcBuffer().count() +
                 " particles=" + sim.buffer().count())

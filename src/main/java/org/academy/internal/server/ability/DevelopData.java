@@ -174,7 +174,7 @@ public class DevelopData {
         if (isDeveloping()) fail("Cancelled");
     }
 
-    public void fail(String reason) {
+    public void fail(@Nullable String reason) {
         if (!isDeveloping()) return;
         action = null;
         state = DevState.FAILED;

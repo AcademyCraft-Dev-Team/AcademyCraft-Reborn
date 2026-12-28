@@ -37,12 +37,15 @@ class JniPhysicsAccessLiveTest {
             assertArrayEquals(Base64.getMimeDecoder().decode(input.readAllBytes()), Files.readAllBytes(artifact.library()));
         }
         assertEquals(artifact.sha256(), NativePhysicsArtifact.digest(artifact.library()));
-        var access = JniPhysicsAccess.open(artifact);
-        assertEquals(2, access.abiVersion());
-        assertEquals(3601, access.engineVersion());
+        try (var access = JniPhysicsAccess.open(artifact)) {
+            assertEquals(2, access.abiVersion());
+            assertEquals(3601, access.engineVersion());
+        }
         var alias = artifact.library().getParent().resolve(".").resolve(artifact.library().getFileName());
         var same = new NativePhysicsArtifact(alias, artifact.manifest(), artifact.sha256(), artifact.platform());
-        assertEquals(2, JniPhysicsAccess.open(same).abiVersion());
+        try (var access = JniPhysicsAccess.open(same)) {
+            assertEquals(2, access.abiVersion());
+        }
         var invalid = new NativePhysicsArtifact(alias, artifact.manifest(), "0".repeat(64), artifact.platform());
         assertThrows(IOException.class, () -> JniPhysicsAccess.open(invalid));
         var copy = Files.copy(artifact.library(), directory.resolve(artifact.library().getFileName()));
@@ -53,21 +56,22 @@ class JniPhysicsAccessLiveTest {
 
     @Test
     void rejectsInvalidBuffersAndStaleHandlesWithoutLosingTheWorld() throws IOException {
-        var access = JniPhysicsAccess.open(Objects.requireNonNull(NativePhysicsArtifact.bundled()));
-        assertEquals(4, assertThrows(NativePhysicsException.class, () -> access.createWorld(new double[2])).status());
-        var world = access.createWorld(new double[3]);
-        try {
-            assertEquals(4, assertThrows(NativePhysicsException.class,
-                    () -> access.createBody(world, 1, new double[21], new double[11])).status());
-            assertEquals(3, assertThrows(NativePhysicsException.class,
-                    () -> access.createBody(world, 1, new double[21], new double[2570])).status());
-            assertEquals(1, assertThrows(NativePhysicsException.class, () -> access.step(world, Double.NaN, 1)).status());
-            assertEquals(2, assertThrows(NativePhysicsException.class, () -> access.state(world, 0)).status());
-            access.step(world, 0.01, 1);
-        } finally {
-            access.destroyWorld(world);
+        try (var access = JniPhysicsAccess.open(Objects.requireNonNull(NativePhysicsArtifact.bundled()))) {
+            assertEquals(4, assertThrows(NativePhysicsException.class, () -> access.createWorld(new double[2])).status());
+            var world = access.createWorld(new double[3]);
+            try {
+                assertEquals(4, assertThrows(NativePhysicsException.class,
+                        () -> access.createBody(world, 1, new double[21], new double[11])).status());
+                assertEquals(3, assertThrows(NativePhysicsException.class,
+                        () -> access.createBody(world, 1, new double[21], new double[2570])).status());
+                assertEquals(1, assertThrows(NativePhysicsException.class, () -> access.step(world, Double.NaN, 1)).status());
+                assertEquals(2, assertThrows(NativePhysicsException.class, () -> access.state(world, 0)).status());
+                access.step(world, 0.01, 1);
+            } finally {
+                access.destroyWorld(world);
+            }
+            assertEquals(2, assertThrows(NativePhysicsException.class, () -> access.destroyWorld(world)).status());
         }
-        assertEquals(2, assertThrows(NativePhysicsException.class, () -> access.destroyWorld(world)).status());
     }
 
     @Test

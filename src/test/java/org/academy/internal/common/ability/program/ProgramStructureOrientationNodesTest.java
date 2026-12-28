@@ -16,6 +16,7 @@ import org.junit.jupiter.api.Test;
 
 import java.util.*;
 
+import static org.academy.internal.common.ability.program.ProgramAssertions.assertCompiled;
 import static org.academy.internal.common.ability.program.ProgramAssertions.assertEntry;
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -151,11 +152,10 @@ class ProgramStructureOrientationNodesTest {
     void vmSuspendsAtTheActionWithoutBusyPollingOrPublishingDownstreamFlow() {
         for (var category : CATEGORIES) {
             var definition = definition(category);
-            var compiled = definition.compile(graph(category, true), Set.of(capability(category)));
-            assertTrue(compiled.valid(), () -> compiled.diagnostics().toString());
+            var compiled = assertCompiled(definition.compile(graph(category, true), Set.of(capability(category))));
             var runtime = new ScriptedRuntime();
             var frame = new ProgramExecutionFrame(new ProgramActionTransaction(), runtime);
-            var session = new ProgramVm.Session(Objects.requireNonNull(compiled.program()));
+            var session = new ProgramVm.Session(compiled);
             ProgramExecutorLookup lookup = nodeId -> {
                 if (nodeId.equals(id(category, "extract"))) return (_, _, _) -> ProgramNodeStep.next("flow", Map.of(
                         "structure", new ProgramValue<>(ProgramValueTypes.STRUCTURE_REFERENCE,

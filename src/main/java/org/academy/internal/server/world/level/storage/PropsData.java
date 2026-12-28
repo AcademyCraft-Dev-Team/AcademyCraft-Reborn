@@ -3,6 +3,7 @@ package org.academy.internal.server.world.level.storage;
 import com.google.gson.annotations.SerializedName;
 import org.academy.api.common.attribute.AbilityFactor;
 import org.academy.internal.common.attribute.PropsMath;
+import org.jspecify.annotations.Nullable;
 
 import java.util.Arrays;
 import java.util.HashSet;
@@ -18,11 +19,11 @@ public final class PropsData {
     @SerializedName("version")
     private int version;
     @SerializedName("values")
-    private double[] values = new double[AbilityFactor.values().length];
+    private double @Nullable [] values = new double[AbilityFactor.values().length];
     @SerializedName("lockedMask")
     private int lockedMask;
     @SerializedName("visitedStructures")
-    private Set<String> visitedStructures = new HashSet<>();
+    private @Nullable Set<String> visitedStructures = new HashSet<>();
     @SerializedName("milestoneMask")
     private int milestoneMask;
     @SerializedName("started")
@@ -39,8 +40,7 @@ public final class PropsData {
     }
 
     public double get(AbilityFactor factor) {
-        ensureContainers();
-        return values[factor.ordinal()];
+        return ensureContainers()[factor.ordinal()];
     }
 
     public boolean isStarted() {
@@ -54,19 +54,19 @@ public final class PropsData {
     }
 
     public void set(AbilityFactor factor, double value) {
-        ensureContainers();
-        values[factor.ordinal()] = PropsMath.finiteNonNegative(value);
-        enforceTotalLimit();
+        var current = ensureContainers();
+        current[factor.ordinal()] = PropsMath.finiteNonNegative(value);
+        enforceTotalLimit(current);
     }
 
-    public void initialize(double[] initialValues) {
+    public void initialize(double @Nullable [] initialValues) {
         values = new double[AbilityFactor.values().length];
         if (initialValues != null) {
             for (var i = 0; i < Math.min(initialValues.length, values.length); i++) {
                 values[i] = PropsMath.finiteNonNegative(initialValues[i]);
             }
         }
-        enforceTotalLimit();
+        enforceTotalLimit(values);
         perceptionExperienceRemainder = 0;
         version = CURRENT_VERSION;
     }
@@ -82,8 +82,7 @@ public final class PropsData {
     }
 
     public double total() {
-        ensureContainers();
-        return Arrays.stream(values).sum();
+        return Arrays.stream(ensureContainers()).sum();
     }
 
     public boolean isLocked(AbilityFactor factor) {
@@ -110,13 +109,13 @@ public final class PropsData {
     }
 
     public boolean hasVisitedStructure(String key) {
-        ensureContainers();
-        return visitedStructures.contains(key);
+        ensureValues();
+        return ensureVisitedStructures().contains(key);
     }
 
     public boolean visitStructure(String key) {
-        ensureContainers();
-        return visitedStructures.add(key);
+        ensureValues();
+        return ensureVisitedStructures().add(key);
     }
 
     public boolean markMilestone(int bit) {
@@ -133,11 +132,11 @@ public final class PropsData {
         var beforeValues = values == null ? null : values.clone();
         var missingStructures = visitedStructures == null;
 
-        ensureContainers();
-        for (var i = 0; i < values.length; i++) {
-            values[i] = PropsMath.finiteNonNegative(values[i]);
+        var current = ensureContainers();
+        for (var i = 0; i < current.length; i++) {
+            current[i] = PropsMath.finiteNonNegative(current[i]);
         }
-        enforceTotalLimit();
+        enforceTotalLimit(current);
         lockedMask &= VALID_LOCK_MASK;
         milestoneMask = Math.max(0, milestoneMask);
         setPerceptionExperienceRemainder(perceptionExperienceRemainder);
@@ -153,23 +152,33 @@ public final class PropsData {
     }
 
     public double[] copyValues() {
-        ensureContainers();
-        return values.clone();
+        return ensureContainers().clone();
     }
 
-    private void ensureContainers() {
+    private double[] ensureContainers() {
+        var current = ensureValues();
+        ensureVisitedStructures();
+        return current;
+    }
+
+    private double[] ensureValues() {
         if (values == null || values.length != AbilityFactor.values().length) {
             var repaired = new double[AbilityFactor.values().length];
             if (values != null) System.arraycopy(values, 0, repaired, 0, Math.min(values.length, repaired.length));
             values = repaired;
         }
-        if (visitedStructures == null) visitedStructures = new HashSet<>();
+        return values;
     }
 
-    private void enforceTotalLimit() {
-        var total = Arrays.stream(values).sum();
-        if (total <= PropsMath.MAX_TOTAL || total <= 0.0) return;
+    private Set<String> ensureVisitedStructures() {
+        if (visitedStructures == null) visitedStructures = new HashSet<>();
+        return visitedStructures;
+    }
+
+    private static void enforceTotalLimit(double[] current) {
+        var total = Arrays.stream(current).sum();
+        if (total <= PropsMath.MAX_TOTAL) return;
         var scale = PropsMath.MAX_TOTAL / total;
-        for (var i = 0; i < values.length; i++) values[i] *= scale;
+        for (var i = 0; i < current.length; i++) current[i] *= scale;
     }
 }

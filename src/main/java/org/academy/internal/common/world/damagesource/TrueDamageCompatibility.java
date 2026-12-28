@@ -4,6 +4,8 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.LivingEntity;
 import org.academy.AcademyCraft;
+import org.academy.api.server.damage.HealthLossGuards;
+import org.academy.api.server.entity.EntityDeathService;
 import org.academy.internal.common.entitycontrol.EntityControlApi;
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
@@ -36,7 +38,7 @@ public final class TrueDamageCompatibility {
      * authoritative CTA/VEC subtraction that follows.
      */
     public static void notifyCustomHurt(
-            LivingEntity target,
+            @Nullable LivingEntity target,
             ServerLevel level,
             DamageSource source,
             float amount
@@ -53,7 +55,7 @@ public final class TrueDamageCompatibility {
         var probe = new HurtProbe(target, source);
         HURT_PROBE.set(probe);
         try {
-            org.academy.api.server.damage.HealthLossGuards.maintenance(target, () -> target.hurtServer(level, source, amount));
+            HealthLossGuards.maintenance(target, () -> target.hurtServer(level, source, amount));
         } catch (Throwable error) {
             LOGGER.warn(
                     "Custom true-damage hurt notification failed for {}",
@@ -64,7 +66,7 @@ public final class TrueDamageCompatibility {
             HURT_PROBE.remove();
             if (Float.isFinite(healthBefore)
                     && Math.abs(EntityControlApi.getAuthoritativeHealth(target) - healthBefore) > 0.0001f) {
-                org.academy.api.server.damage.HealthLossGuards.maintenance(target, () -> EntityControlApi.forceSetTrueHealth(target, healthBefore));
+                HealthLossGuards.maintenance(target, () -> EntityControlApi.forceSetTrueHealth(target, healthBefore));
             }
             if (Float.isFinite(absorptionBefore)
                     && Math.abs(target.getAbsorptionAmount() - absorptionBefore) > 0.0001f) {
@@ -90,7 +92,7 @@ public final class TrueDamageCompatibility {
 
     /** Completes the full death lifecycle for a health submission already committed as lethal. */
     public static boolean completeLethalDamage(ServerLevel level, LivingEntity target, DamageSource source) {
-        return org.academy.api.server.entity.EntityDeathService.completeLethalDamage(level, target, source);
+        return EntityDeathService.completeLethalDamage(level, target, source);
     }
 
     private record HurtProbe(LivingEntity target, DamageSource source) {}

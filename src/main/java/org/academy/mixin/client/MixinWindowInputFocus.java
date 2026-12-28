@@ -11,7 +11,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 @Mixin(Window.class)
 public abstract class MixinWindowInputFocus {
     @Inject(method = "onFocus", at = @At("TAIL"))
-    private void academy$clearUnfocusedInput(long handle, boolean focused, CallbackInfo callback) {
+    private void academy$clearUnfocusedInput(long handle, boolean focused, CallbackInfo ignoredCallback) {
         var client = Minecraft.getInstance();
         if (!focused && client != null && client.getWindow() != null && handle == client.getWindow().handle()) {
             client.execute(InputSystem::resetInputState);

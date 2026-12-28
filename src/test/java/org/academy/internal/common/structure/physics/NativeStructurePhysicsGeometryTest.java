@@ -117,7 +117,7 @@ class NativeStructurePhysicsGeometryTest {
         input.clear();
         assertEquals(257, batches.stream().mapToInt(List::size).sum());
         assertThrows(UnsupportedOperationException.class, () -> batches.getFirst().clear());
-        assertThrows(UnsupportedOperationException.class, () -> batches.clear());
+        assertThrows(UnsupportedOperationException.class, batches::clear);
         assertEquals(NativePhysicsWorld.MAX_BOXES / 256,
                 NativeStructurePhysicsGeometry.batches(Collections.nCopies(NativePhysicsWorld.MAX_BOXES, box)).size());
         assertEquals(NativeStructurePhysicsGeometry.Failure.LIMIT_EXCEEDED,

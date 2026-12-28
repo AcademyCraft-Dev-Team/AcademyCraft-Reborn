@@ -6,6 +6,7 @@ import com.google.gson.JsonParser;
 import net.minecraft.core.BlockPos;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.storage.LevelResource;
@@ -18,12 +19,14 @@ import net.neoforged.neoforge.event.tick.ServerTickEvent;
 import org.academy.AcademyCraft;
 import org.academy.api.common.structure.*;
 import org.academy.api.common.structure.upgrade.*;
+import org.academy.internal.common.structure.transaction.StructureCellPayload;
 import org.academy.internal.common.structure.upgrade.lifecycle.LiveStructureProvenance;
 import org.academy.internal.common.structure.upgrade.lifecycle.MarkedGridRestoration;
 import org.academy.internal.common.sublevel.SubLevelCollisionRuntime;
 import org.academy.internal.common.sublevel.SubLevelServer;
 import org.academy.internal.common.sublevel.SubLevelStructureRefs;
 
+import java.io.IOException;
 import java.nio.ByteBuffer;
 import java.nio.channels.FileChannel;
 import java.nio.charset.StandardCharsets;
@@ -73,7 +76,7 @@ public final class StructureRestorationCrashSmoke {
             saved.put("dimension", reference.dimension().toString()); saved.put("operation", checkpoint.operationId().toString());
             saved.put("marked", metadata != null);
             if (StructurePayloadFixtureSupport.ENABLED) {
-                saved.put("payload_digest", org.academy.internal.common.structure.transaction.StructureCellPayload.digest(originalPayload));
+                saved.put("payload_digest", StructureCellPayload.digest(originalPayload));
                 saved.put("payload_state", originalPayload.state().toString());
             }
             if (metadata != null) saved.put("creation", metadata.creationOperationId().toString());
@@ -86,7 +89,7 @@ public final class StructureRestorationCrashSmoke {
                 var buffer = ByteBuffer.wrap(encoded);
                 while (buffer.hasRemaining()) channel.write(buffer);
                 channel.force(true);
-            } catch (java.io.IOException error) { throw new IllegalStateException("Cannot force crash evidence", error); }
+            } catch (IOException error) { throw new IllegalStateException("Cannot force crash evidence", error); }
             AcademyCraft.LOGGER.warn("STRUCTURE_RESTORATION_INTENTIONAL_HALT phase={} operation={} exit_code={} copied_save={}",
                     checkpoint.phase(), checkpoint.operationId(), exitCode, directory);
             Runtime.getRuntime().halt(exitCode);
@@ -167,7 +170,7 @@ public final class StructureRestorationCrashSmoke {
     private static boolean owned(StructureBlockData data) {
         if (!evidence.has("payload_digest")) return data.state().is(Blocks.IRON_BLOCK);
         return data.state().toString().equals(evidence.get("payload_state").getAsString())
-                && org.academy.internal.common.structure.transaction.StructureCellPayload.digest(data).equals(evidence.get("payload_digest").getAsString());
+                && StructureCellPayload.digest(data).equals(evidence.get("payload_digest").getAsString());
     }
 
     static Optional<Map<String, Object>> verify(ServerPlayer player) {
@@ -176,7 +179,7 @@ public final class StructureRestorationCrashSmoke {
         check(LiveStructureProvenance.healthy(server), "recovery provenance ledger unavailable");
         var live = LiveStructureProvenance.liveReference(server, stable);
         var metadata = LiveStructureProvenance.metadata(server, stable);
-        boolean targetOwned = owned(org.academy.internal.common.structure.transaction.StructureCellPayload.read(player.level(), target));
+        boolean targetOwned = owned(StructureCellPayload.read(player.level(), target));
         boolean sourceOwned = live.flatMap(ref -> StructureSpaces.resolve(server, ref))
                 .map(handle -> owned(handle.world().read(BlockPos.ZERO))).orElse(false);
         var status = MarkedGridRestoration.INSTANCE.status(player.level(), new StructureGridRestoration.RestorationActor(
@@ -226,10 +229,10 @@ public final class StructureRestorationCrashSmoke {
     }
     private static void check(boolean condition, String message) { if (!condition) throw new IllegalStateException(message); }
     private static final class Sable {
-        static boolean rawPresent(net.minecraft.server.level.ServerLevel host, StructureRef reference) {
+        static boolean rawPresent(ServerLevel host, StructureRef reference) {
             throw new UnsupportedOperationException("Sable fixture validation lives in academy-sable-compat");
         }
-        static void checkDetached(net.minecraft.server.level.ServerLevel host, StructureRef reference) {
+        static void checkDetached(ServerLevel host, StructureRef reference) {
             throw new UnsupportedOperationException("Sable fixture validation lives in academy-sable-compat");
         }
     }

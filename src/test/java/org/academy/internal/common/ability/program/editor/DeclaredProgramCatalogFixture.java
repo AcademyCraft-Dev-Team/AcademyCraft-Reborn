@@ -1,5 +1,7 @@
 package org.academy.internal.common.ability.program.editor;
 
+import com.mojang.serialization.JsonOps;
+import net.minecraft.resources.Identifier;
 import org.academy.internal.common.ability.program.ProgramFactorCatalog;
 import org.academy.internal.common.ability.program.ProgramGroupAction;
 import org.academy.api.common.ability.program.ProgramNodeType;
@@ -11,7 +13,7 @@ public final class DeclaredProgramCatalogFixture {
     private DeclaredProgramCatalogFixture() {}
 
     public static ProgramEditorNodeCatalog from(ProgramEditorNodeCatalog live) {
-        var entries = new LinkedHashMap<net.minecraft.resources.Identifier, ProgramEditorNodeCatalog.Entry>();
+        var entries = new LinkedHashMap<Identifier, ProgramEditorNodeCatalog.Entry>();
         for (var entry : live.entries()) {
             var group = entry.type() instanceof ProgramGroupAction<?> grouped ? grouped : null;
             var type = group == null ? entry.type() : group.original();
@@ -28,7 +30,7 @@ public final class DeclaredProgramCatalogFixture {
             ProgramEditorNodeCatalog.Entry entry, ProgramNodeType<C> type) {
         var configuration = entry.defaultConfiguration();
         configuration.getAsJsonObject().remove(ProgramGroupAction.MODE);
-        var decoded = type.configurationCodec().parse(com.mojang.serialization.JsonOps.INSTANCE, configuration).getOrThrow();
+        var decoded = type.configurationCodec().parse(JsonOps.INSTANCE, configuration).getOrThrow();
         return new ProgramEditorNodeCatalog.Entry(entry.id(), type, configuration, type.resolvedSchema(decoded),
                 entry.group(), entry.displayName(), entry.translationKey(), entry.portTranslationPrefix(),
                 entry.visible(), entry.metadata());

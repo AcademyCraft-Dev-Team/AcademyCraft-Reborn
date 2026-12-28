@@ -6,10 +6,11 @@ import org.academy.api.common.ability.program.AbilityProgram;
 import org.academy.api.common.ability.program.ProgramEditorLayout;
 import org.academy.api.common.ability.program.ProgramGraph;
 import org.academy.api.common.ability.program.ProgramNodeRole;
-import org.academy.api.common.ability.program.ProgramValueTypes;
 import org.academy.api.common.entitycontrol.ControlCapability;
 import org.academy.internal.common.ability.SkillNames;
+import org.academy.internal.common.ability.darkmatter.program.DarkmatterProgramNodeIds;
 import org.academy.internal.common.ability.mentalout.precision.PrecisionGraph;
+import org.academy.internal.common.ability.program.ProgramFactorCatalog;
 import org.academy.internal.common.ability.program.compile.ProgramBookCodec;
 import org.academy.internal.common.ability.program.editor.ProgramEditorDocument;
 import org.academy.internal.common.ability.program.editor.ProgramEditorNodeCatalog;
@@ -139,10 +140,10 @@ class ProgramTaskTemplatesTest {
         assertFalse(guard.graph().nodes().stream().anyMatch(node -> node.type().equals(CommonProgramNodeIds.ENTITIES_AROUND)));
 
         var disassemble = advanced(ProgramTaskTemplates.Kind.DARKMATTER_FILTERED_BLOCK);
-        var filter = node(disassemble, org.academy.internal.common.ability.program.ProgramFactorCatalog
+        var filter = node(disassemble, ProgramFactorCatalog
                 .variant(CommonProgramNodeIds.FILTER_BLOCK_EXACT));
         assertEquals("minecraft:stone", filter.configuration().getAsJsonObject().get("selectors").getAsString());
-        var action = node(disassemble, org.academy.internal.common.ability.darkmatter.program.DarkmatterProgramNodeIds.DISASSEMBLE);
+        var action = node(disassemble, DarkmatterProgramNodeIds.DISASSEMBLE);
         var sample = node(disassemble, AcademyCraft.academy("program/core/state/factor_sample"));
         var branch = node(disassemble, CommonProgramNodeIds.BRANCH);
         assertTrue(disassemble.graph().edges().contains(new ProgramGraph.Edge(

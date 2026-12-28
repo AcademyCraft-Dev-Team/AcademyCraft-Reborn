@@ -10,6 +10,7 @@ import net.minecraft.commands.arguments.EntityArgument;
 import net.minecraft.network.chat.Component;
 import com.mojang.brigadier.arguments.FloatArgumentType;
 import com.mojang.brigadier.arguments.StringArgumentType;
+import net.minecraft.server.MinecraftServer;
 import org.academy.AcademyCraft;
 import org.academy.internal.common.music.provider.MusicProviders;
 import org.academy.internal.common.network.MusicAccountPackets;
@@ -19,7 +20,10 @@ import org.academy.internal.server.music.ServerJukeboxManager;
 import org.academy.internal.server.music.SharedAccountService;
 import org.misaka.MisakaNetworkServer;
 
+import java.io.IOException;
 import java.util.List;
+import java.util.Locale;
+import java.util.concurrent.CompletableFuture;
 
 /**
  * /academy music 命令组：音乐室子命令（创建/申请/邀请/同意/拒绝/退出/控制），
@@ -74,7 +78,7 @@ public final class MusicCommand {
     }
 
     private static int accountStatus(CommandContext<CommandSourceStack> context) {
-        var provider = StringArgumentType.getString(context, "provider").toLowerCase(java.util.Locale.ROOT);
+        var provider = StringArgumentType.getString(context, "provider").toLowerCase(Locale.ROOT);
         var status = SharedAccountService.status(provider);
         var source = context.getSource();
         if (!SharedAccountService.isEnabled()) {
@@ -93,7 +97,7 @@ public final class MusicCommand {
     }
 
     private static int accountClear(CommandContext<CommandSourceStack> context) {
-        var provider = StringArgumentType.getString(context, "provider").toLowerCase(java.util.Locale.ROOT);
+        var provider = StringArgumentType.getString(context, "provider").toLowerCase(Locale.ROOT);
         SharedAccountService.clear(provider);
         context.getSource().sendSuccess(() -> Component.translatable(
                 "message.academy.music_account.cleared", provider), true);
@@ -101,22 +105,22 @@ public final class MusicCommand {
     }
 
     private static int playlistImport(CommandContext<CommandSourceStack> context) {
-        var provider = StringArgumentType.getString(context, "provider").toLowerCase(java.util.Locale.ROOT);
+        var provider = StringArgumentType.getString(context, "provider").toLowerCase(Locale.ROOT);
         var playlistId = StringArgumentType.getString(context, "playlist_id");
         var source = context.getSource();
         var server = source.getServer();
         source.sendSuccess(() -> Component.translatable(
                 "message.academy.playlist.importing", playlistId), false);
-        java.util.concurrent.CompletableFuture
+        CompletableFuture
                 .supplyAsync(() -> {
                     try {
                         var credential = SharedAccountService.credentialFor(provider);
                         if (credential == null) {
-                            throw new java.io.IOException("no shared account for " + provider);
+                            throw new IOException("no shared account for " + provider);
                         }
                         var api = MusicProviders.byName(provider).orElseThrow();
                         return api.importPlaylist(playlistId, credential);
-                    } catch (java.io.IOException exception) {
+                    } catch (IOException exception) {
                         throw new RuntimeException(exception);
                     }
                 }, AcademyCraft.executorService)
@@ -177,7 +181,7 @@ public final class MusicCommand {
     }
 
     private static int playlistSetMode(CommandContext<CommandSourceStack> context) {
-        var raw = StringArgumentType.getString(context, "value").toUpperCase(java.util.Locale.ROOT);
+        var raw = StringArgumentType.getString(context, "value").toUpperCase(Locale.ROOT);
         var store = PresetPlaylistStore.getInstance();
         try {
             var mode = PresetPlaylistStore.Mode.valueOf(raw);
@@ -201,7 +205,7 @@ public final class MusicCommand {
         return 1;
     }
 
-    private static void broadcastPlaylist(net.minecraft.server.MinecraftServer server) {
+    private static void broadcastPlaylist(MinecraftServer server) {
         var store = PresetPlaylistStore.getInstance();
         var packet = new MusicAccountPackets.ServerPlaylistPacket(
                 store.isEnabled(), store.mode().name(), store.tracks());

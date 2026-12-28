@@ -27,7 +27,7 @@ public final class WingFlightPose {
                 && now - lastBoostTick <= BOOST_GRACE_TICKS;
     }
 
-    public static boolean isCoasting(Vec3 movement) {
+    public static boolean isCoasting(@Nullable Vec3 movement) {
         if (movement == null) return false;
         var horizontalSpeedSqr = movement.x * movement.x + movement.z * movement.z;
         var verticalSpeed = Math.abs(movement.y);

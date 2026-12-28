@@ -2,6 +2,7 @@ package org.academy.internal.common.structure.upgrade.control;
 
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.bus.api.SubscribeEvent;
@@ -10,6 +11,7 @@ import net.neoforged.neoforge.event.server.ServerStoppedEvent;
 import net.neoforged.neoforge.event.tick.ServerTickEvent;
 import org.academy.AcademyCraft;
 import org.academy.api.common.structure.StructureDirectControl;
+import org.academy.api.common.structure.StructurePose;
 import org.academy.api.common.structure.StructureRef;
 import org.academy.api.common.structure.upgrade.StructureOperation;
 import org.academy.api.common.structure.upgrade.StructureOrientation;
@@ -36,7 +38,7 @@ public final class LiveStructureOrientation implements StructureOrientation {
 
     public static Optional<StructureOperation.Context> context(ServerLevel host, StructureRef reference, Entity actor) {
         requireThread(host);
-        if (!actorAvailable(host, actor) || !reference.dimension().equals(host.dimension().identifier())) return Optional.empty();
+        if (actorUnavailable(host, actor) || !reference.dimension().equals(host.dimension().identifier())) return Optional.empty();
         var access = StructureBackendRouter.orientationAccess(host, reference);
         return access.flatMap(backend -> backend.observe(host, reference)).map(body ->
                 new StructureOperation.Context(host, reference, body.runtimeId(), actor, body.contentRevision()));
@@ -69,18 +71,19 @@ public final class LiveStructureOrientation implements StructureOrientation {
     }
 
     private StructureOperation.Result<Snapshot> submit(StructureOperation.Context context, UUID control,
-            Kind kind, BaselineSource baseline, Optional<org.academy.api.common.structure.StructurePose> target,
+            Kind kind, BaselineSource baseline, Optional<StructurePose> target,
             Optional<SpinRequest> spin, Limits limits) {
-        requireThread(context.host());
-        if (LiveStructureExtraction.controls(context.host(), context.reference())) {
+        var host = context.host();
+        requireThread(host);
+        if (LiveStructureExtraction.controls(host, context.reference())) {
             return failure(StructureOperation.Status.CONFLICT, "orientation_extraction_active");
         }
-        var access = StructureBackendRouter.orientationAccess(context.host(), context.reference());
+        var access = StructureBackendRouter.orientationAccess(host, context.reference());
         if (access.isEmpty()) return failure(StructureOperation.Status.UNSUPPORTED, "orientation_backend_unavailable");
         var body = authorized(context, control);
         if (body.isEmpty()) return failure(StructureOperation.Status.STALE, "orientation_authority_unavailable");
-        var registry = SERVERS.computeIfAbsent(context.host().getServer(), ignored -> new Registry());
-        prune(registry, context.host().getServer());
+        var registry = SERVERS.computeIfAbsent(host.getServer(), ignored -> new Registry());
+        prune(registry, host.getServer());
         var previous = registry.active.get(context.reference());
         if (previous == null && registry.active.size() >= MAX_ACTIVE) {
             return failure(StructureOperation.Status.CONFLICT, "orientation_capacity");
@@ -104,8 +107,9 @@ public final class LiveStructureOrientation implements StructureOrientation {
 
     @Override
     public StructureOperation.Result<Snapshot> status(StructureOperation.Context context, StatusRequest request) {
-        requireThread(context.host());
-        var registry = SERVERS.get(context.host().getServer());
+        var host = context.host();
+        requireThread(host);
+        var registry = SERVERS.get(host.getServer());
         var entry = owned(registry, context, request.controlId(), request.operationId());
         if (entry == null) return failure(StructureOperation.Status.STALE, "orientation_receipt_unavailable");
         if (entry.finishedAt < 0 && authorized(context, request.controlId()).isEmpty()) {
@@ -116,8 +120,9 @@ public final class LiveStructureOrientation implements StructureOrientation {
 
     @Override
     public StructureOperation.Result<Snapshot> stop(StructureOperation.Context context, StopRequest request) {
-        requireThread(context.host());
-        var registry = SERVERS.get(context.host().getServer());
+        var host = context.host();
+        requireThread(host);
+        var registry = SERVERS.get(host.getServer());
         var entry = owned(registry, context, request.controlId(), request.operationId());
         if (entry == null) return failure(StructureOperation.Status.STALE, "orientation_receipt_unavailable");
         if (entry.finishedAt >= 0) return entry.result;
@@ -134,7 +139,7 @@ public final class LiveStructureOrientation implements StructureOrientation {
             entry.brakeQueued = true;
             entry.result = new StructureOperation.Result<>(StructureOperation.Status.RUNNING, "orientation_braking_queued",
                     Optional.of(entry.id), Optional.of(new Snapshot(entry.id, entry.binding.controlId(), Phase.BRAKING,
-                    entry.plan, 0, 0, context.host().getGameTime() - entry.createdTick)));
+                    entry.plan, 0, 0, host.getGameTime() - entry.createdTick)));
         } else {
             entry.result = entry.session.stop(entry.binding, entry.id, request.mode(), request.limits());
             entry.plan = entry.result.value().orElseThrow().plan();
@@ -234,12 +239,13 @@ public final class LiveStructureOrientation implements StructureOrientation {
         if (registry == null) return;
         for (var entry : List.copyOf(registry.active.values())) {
             var context = entry.context;
-            if (!actorAvailable(context.host(), context.actor())
-                    || event.getServer().getLevel(context.host().dimension()) != context.host()
+            var host = context.host();
+            if (actorUnavailable(host, context.actor())
+                    || event.getServer().getLevel(host.dimension()) != host
                     || !StructureDirectControl.matches(context.reference(), context.actor().getUUID(),
                     entry.binding.controlId(), context.runtimeId())) {
                 finish(registry, entry, StructureOperation.Status.STALE, Phase.EXPIRED, "orientation_authority_lost");
-            } else if (context.host().getGameTime() - entry.createdTick > entry.plan.limits().timeoutTicks()) {
+            } else if (host.getGameTime() - entry.createdTick > entry.plan.limits().timeoutTicks()) {
                 finish(registry, entry, StructureOperation.Status.BLOCKED, Phase.EXPIRED, "orientation_timeout");
             }
         }
@@ -250,17 +256,18 @@ public final class LiveStructureOrientation implements StructureOrientation {
     public static void stopped(ServerStoppedEvent event) { SERVERS.remove(event.getServer()); }
 
     private static Optional<OrientationBackendAccess.Body> authorized(StructureOperation.Context context, UUID control) {
-        if (!actorAvailable(context.host(), context.actor())
-                || context.host().getServer().getLevel(context.host().dimension()) != context.host()
-                || !context.reference().dimension().equals(context.host().dimension().identifier())
+        var host = context.host();
+        if (actorUnavailable(host, context.actor())
+                || host.getServer().getLevel(host.dimension()) != host
+                || !context.reference().dimension().equals(host.dimension().identifier())
                 || !StructureDirectControl.matches(context.reference(), context.actor().getUUID(), control, context.runtimeId())) {
             return Optional.empty();
         }
-        var body = StructureBackendRouter.orientationAccess(context.host(), context.reference())
-                .flatMap(access -> access.observe(context.host(), context.reference()));
+        var body = StructureBackendRouter.orientationAccess(host, context.reference())
+                .flatMap(access -> access.observe(host, context.reference()));
         if (body.isEmpty() || !body.get().runtimeId().equals(context.runtimeId())
                 || body.get().contentRevision() != context.expectedContentRevision()) return Optional.empty();
-        if (body.get().terrainReady() && StructureDirectControl.validate(context.host(), context.reference(), context.actor(), control)
+        if (body.get().terrainReady() && StructureDirectControl.validate(host, context.reference(), context.actor(), control)
                 != StructureDirectControl.Status.ACTIVE) return Optional.empty();
         return body;
     }
@@ -295,9 +302,9 @@ public final class LiveStructureOrientation implements StructureOrientation {
         };
     }
 
-    private static boolean actorAvailable(ServerLevel host, Entity actor) {
-        return actor != null && actor.isAlive() && !actor.isRemoved() && actor.level() == host
-                && !(actor instanceof net.minecraft.server.level.ServerPlayer player && player.hasDisconnected());
+    private static boolean actorUnavailable(ServerLevel host, Entity actor) {
+        return actor == null || !actor.isAlive() || actor.isRemoved() || actor.level() != host
+                || (actor instanceof ServerPlayer player && player.hasDisconnected());
     }
 
     private static void requireThread(ServerLevel host) {

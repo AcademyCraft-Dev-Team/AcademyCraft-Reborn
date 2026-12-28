@@ -152,7 +152,7 @@ public final class WingVfx implements Vfx {
         final long epoch;
         final BoundedAnimationTimeline<BlackAttack> timeline;
         final double receivedAt;
-        boolean active;
+        final boolean active;
         boolean entitySeen;
         BlackPlayback(long epoch, long sequenceFloor, boolean active) {
             this.epoch = epoch;
@@ -202,7 +202,7 @@ public final class WingVfx implements Vfx {
             if (phase >= 1) return next;
             var nearest = phase < 0.5F ? this : next;
             if (this == OFF || next == OFF) return nearest;
-            double time = Mth.lerp((double) phase, tick, next.tick);
+            double time = Mth.lerp(phase, tick, next.tick);
             return new MeshFrame(time, nearest.storm, nearest.platinum, nearest.darkmatter,
                     nearest.stormSweeps, nearest.platinumSweeps);
         }
@@ -299,10 +299,9 @@ public final class WingVfx implements Vfx {
             if (!(minecraft.level.getEntity(entry.getKey()) instanceof LivingEntity player))
                 return playback.entitySeen || now - playback.receivedAt > 0.5;
             playback.entitySeen = true;
-            if (!player.isAlive()) return true;
             // The ordered state packet owns cancellation. A delayed attachment must not
             // permanently tombstone an otherwise valid epoch; pending events expire independently.
-            return false;
+            return !player.isAlive();
         });
         for (var timeline : SWEEP_ANIMATIONS.values()) {
             timeline.prune(
@@ -389,7 +388,6 @@ public final class WingVfx implements Vfx {
                 buildTransitionWings(
                         builder,
                         root.getValue(),
-                        WingKind.WHITE,
                         (float) actorTick,
                         transition.ascension()
                 );
@@ -643,7 +641,6 @@ public final class WingVfx implements Vfx {
     private static void buildTransitionWings(
             Std140Builder builder,
             Matrix4f modelRoot,
-            WingKind kind,
             float time,
             WingTransitionAnimation.Pose pose
     ) {
@@ -653,7 +650,7 @@ public final class WingVfx implements Vfx {
                 builder,
                 tornado,
                 time,
-                ringWidthScale(kind),
+                ringWidthScale(WingKind.WHITE),
                 pose.radialScale(),
                 pose.lengthScale(),
                 pose.spreadDegrees(),
@@ -924,15 +921,14 @@ public final class WingVfx implements Vfx {
             int entityId, double currentTick, float effectTime
     ) {
         submitThirdPersonGeometry(
-                poseStack, collector, PLATINUM_WING_BYPASS, WingKind.PLATINUM,
-                entityId, currentTick, effectTime
+                poseStack, collector, entityId, currentTick, effectTime
         );
     }
 
     private static void submitThirdPersonGeometry(
-            PoseStack poseStack, SubmitNodeCollector collector, RenderType activeRenderType,
-            WingKind kind, int entityId, double currentTick, float effectTime
+            PoseStack poseStack, SubmitNodeCollector collector, int entityId, double currentTick, float effectTime
     ) {
+        var kind = WingKind.PLATINUM;
         var level = Minecraft.getInstance().level;
         var frame = level != null && level.getEntity(entityId) instanceof LivingEntity actor
                 && TemporalAnimationHistory.playing(actor) ? currentMesh(actor) : null;
@@ -940,7 +936,7 @@ public final class WingVfx implements Vfx {
         var animations = frame == null ? SWEEP_ANIMATIONS.get(kind).entries(entityId) : frame.sweeps(kind);
         double tick = frame == null ? currentTick : frame.tick;
         float time = frame == null ? effectTime : (float) frame.tick;
-        collector.submitCustomGeometry(poseStack, activeRenderType, (pose, buffer) -> {
+        collector.submitCustomGeometry(poseStack, PLATINUM_WING_BYPASS, (pose, buffer) -> {
             var wingStack = new PoseStack();
             wingStack.last().set(pose);
             wingStack.mulPose(baseMatrix(kind));

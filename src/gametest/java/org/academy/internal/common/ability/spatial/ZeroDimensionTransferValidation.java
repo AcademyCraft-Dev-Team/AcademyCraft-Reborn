@@ -6,7 +6,6 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerLevel;
-import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.entity.EquipmentSlot;
@@ -26,9 +25,12 @@ import org.academy.api.server.ability.spatial.EntitySpatialTransfers;
 import org.academy.api.server.ability.spatial.EntitySpatialTransfers.Address;
 import org.academy.api.server.ability.spatial.EntitySpatialTransfers.Status;
 import org.academy.api.server.ability.spatial.EntitySpatialTransfers.Target;
+import org.academy.api.server.entity.ShieldSuppressionService;
+import org.academy.api.server.entity.VitalSuppressionService;
 import org.academy.internal.common.ability.teleport.effect.TeleportCompletedEvent;
 import org.academy.internal.common.ability.teleport.targeting.TeleportEntityLookup;
 import org.academy.internal.common.entitycontrol.EntityMotionGuard;
+import org.academy.internal.common.entitycontrol.TrueHealthOffsetRuntime;
 
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -77,15 +79,15 @@ public final class ZeroDimensionTransferValidation {
         target.setItemSlot(EquipmentSlot.MAINHAND, new ItemStack(Items.DIAMOND_SWORD));
         check(source.noCollision(target, target.getBoundingBox()), "source fixture is occupied");
         check(source.addFreshEntity(target), "source admission failed");
-        var permanent = org.academy.api.server.entity.VitalSuppressionService.acquireCommitted(target,
+        var permanent = VitalSuppressionService.acquireCommitted(target,
                 AcademyCraft.academy("transfer_permanent"), -1, 13);
-        var timed = org.academy.api.server.entity.VitalSuppressionService.acquireCommitted(target,
+        var timed = VitalSuppressionService.acquireCommitted(target,
                 AcademyCraft.academy("transfer_timed"), 1200, 13);
         requireAttribute(target, Attributes.MAX_ABSORPTION).setBaseValue(20);
         target.setAbsorptionAmount(10);
-        var shield = org.academy.api.server.entity.ShieldSuppressionService.acquireCommitted(target,
+        var shield = ShieldSuppressionService.acquireCommitted(target,
                 AcademyCraft.academy("transfer_shield"), -1, 4);
-        check(org.academy.internal.common.entitycontrol.TrueHealthOffsetRuntime.install(target, 13),
+        check(TrueHealthOffsetRuntime.install(target, 13),
                 "source true-health offset fixture failed");
         var id = target.getUUID();
         var selection = new Target(id, homeAddress);
@@ -173,8 +175,8 @@ public final class ZeroDimensionTransferValidation {
             check(timed.isActive(), "Closing one migrated source released another source");
             timed.close();
             shield.close();
-            check(!org.academy.api.server.entity.VitalSuppressionService.isSuppressed(restored)
-                            && !org.academy.api.server.entity.ShieldSuppressionService.isSuppressed(restored),
+            check(!VitalSuppressionService.isSuppressed(restored)
+                            && !ShieldSuppressionService.isSuppressed(restored),
                     "Migrated source leases cannot be released");
             results.put("health_shield_leases_survive_transfer_and_release_independently", true);
             check(destinationForcedBefore.equals(Set.copyOf(destination.getForceLoadedChunks()))

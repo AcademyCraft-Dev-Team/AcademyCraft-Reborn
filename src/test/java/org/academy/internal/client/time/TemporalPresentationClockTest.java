@@ -3,7 +3,6 @@ package org.academy.internal.client.time;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class TemporalPresentationClockTest {
     @Test
@@ -66,7 +65,7 @@ class TemporalPresentationClockTest {
         assertEquals(t, TemporalPresentationClock.advanceTicks(t, Double.NaN, 1.0D, false), 1.0e-12D);
         assertEquals(t, TemporalPresentationClock.advanceTicks(t, -0.05D, 1.0D, false), 1.0e-12D);
         assertEquals(t, TemporalPresentationClock.advanceTicks(t, 0.05D, Double.POSITIVE_INFINITY, false), 1.0e-12D);
-        assertTrue(TemporalPresentationClock.sampleRealDeltaSeconds(100L, 50L, false) == 0.0D);
+        assertEquals(0.0D, TemporalPresentationClock.sampleRealDeltaSeconds(100L, 50L, false), 0.0D);
         assertEquals(0.10D, TemporalPresentationClock.sampleRealDeltaSeconds(0L, 1_000_000_000L, false), 1.0e-9D);
     }
 }

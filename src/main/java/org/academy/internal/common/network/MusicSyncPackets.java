@@ -5,6 +5,7 @@ import net.minecraft.client.multiplayer.ClientPacketListener;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.server.network.ServerGamePacketListenerImpl;
+import org.jspecify.annotations.Nullable;
 import org.misaka.MisakaNetworkServer;
 import org.misaka.api.common.network.ThreadType;
 import org.misaka.api.common.network.annotation.PacketTarget;
@@ -70,7 +71,7 @@ public final class MusicSyncPackets {
             positionSeconds = Float.isFinite(positionSeconds) ? Math.max(0.0f, positionSeconds) : 0.0f;
         }
 
-        private static String safe(String value) {
+        private static String safe(@Nullable String value) {
             return value == null ? "" : value;
         }
     }
@@ -120,7 +121,7 @@ public final class MusicSyncPackets {
         private final String senderName;
         private final TrackSnapshot snapshot;
 
-        public SyncPacket(String senderName, TrackSnapshot snapshot) {
+        public SyncPacket(@Nullable String senderName, TrackSnapshot snapshot) {
             this.senderName = senderName == null ? "" : senderName;
             this.snapshot = snapshot;
         }

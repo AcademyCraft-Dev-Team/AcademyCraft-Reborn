@@ -7,7 +7,10 @@ import org.jspecify.annotations.Nullable;
 
 import java.io.IOException;
 import java.lang.classfile.ClassFile;
+import java.lang.classfile.ClassModel;
+import java.lang.classfile.CodeModel;
 import java.lang.classfile.Instruction;
+import java.lang.classfile.MethodModel;
 import java.lang.classfile.Opcode;
 import java.lang.classfile.instruction.ConstantInstruction;
 import java.lang.classfile.instruction.FieldInstruction;
@@ -84,11 +87,11 @@ final class HealthGetterStorage {
         }
     }
 
-    private static List<Instruction> instructions(java.lang.classfile.ClassModel model, String name) {
+    private static List<Instruction> instructions(ClassModel model, String name) {
         return model.methods().stream()
                 .filter(method -> method.methodName().equalsString(name) && method.methodType().equalsString("()F"))
-                .findFirst().flatMap(java.lang.classfile.MethodModel::code).stream()
-                .flatMap(java.lang.classfile.CodeModel::elementStream)
+                .findFirst().flatMap(MethodModel::code).stream()
+                .flatMap(CodeModel::elementStream)
                 .filter(Instruction.class::isInstance).map(Instruction.class::cast).toList();
     }
 

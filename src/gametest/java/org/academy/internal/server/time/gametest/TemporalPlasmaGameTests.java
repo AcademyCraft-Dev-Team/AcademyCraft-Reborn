@@ -40,6 +40,7 @@ import net.neoforged.neoforge.registries.RegisterEvent;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
 import java.util.function.Consumer;
@@ -291,7 +292,7 @@ public final class TemporalPlasmaGameTests {
         }
 
         private Plasma plasma() {
-            return java.util.Objects.requireNonNull(activePlasma);
+            return Objects.requireNonNull(activePlasma);
         }
 
         private int playTime() {

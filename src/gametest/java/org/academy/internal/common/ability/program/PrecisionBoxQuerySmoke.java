@@ -140,13 +140,14 @@ public final class PrecisionBoxQuerySmoke {
     private static void verifyNearbyBlocks(ServerPlayer player, ProgramVmContext context, BlockPos low, Map<BlockPos, BlockState> fixture) {
         // The same 2048 blocks that require two box pages should fit in one nearby selection.
         var id = AcademyCraft.academy("program/core/query/factor_nearby");
-        var nearby = (ProgramNodeExecutor<String>)
+        var nearby = (ProgramNodeExecutor<ProgramFactorSpatialNodes.BoxConfiguration>)
                 Objects.requireNonNull(CommonProgramExecutors.INSTANCE.find(id));
         var center = new ProgramVector(low.getX() + 8, low.getY() + 4, low.getZ() + 8);
         var inputs = new ProgramInputView(Map.of("position", List.of(new ProgramValue<>(VECTOR, center)),
                 "radius", List.of(new ProgramValue<>(FLOAT, 12.0))));
         context.enterNode(2, id);
-        var selection = (ProgramFactor.Collection) nearby.execute(context, "block", inputs).outputs().get("value").value();
+        var config = new ProgramFactorSpatialNodes.BoxConfiguration("block", false);
+        var selection = (ProgramFactor.Collection) nearby.execute(context, config, inputs).outputs().get("value").value();
         var missing = new HashSet<>(fixture.keySet());
         double previous = -1;
         for (var value : selection.values()) {

@@ -488,12 +488,12 @@ final class ChunkRegionSwap {
     }
 
     /** Keeps a relocated position inside the destination level's vertical bounds. */
-    private static net.minecraft.world.phys.Vec3 clampY(net.minecraft.world.phys.Vec3 position,
+    private static Vec3 clampY(Vec3 position,
                                                          ServerLevel level) {
         var minY = level.getMinY();
         var maxY = level.getMaxY() - 1.0;
         if (position.y >= minY && position.y <= maxY) return position;
-        return new net.minecraft.world.phys.Vec3(position.x, Math.clamp(position.y, minY, maxY), position.z);
+        return new Vec3(position.x, Math.clamp(position.y, minY, maxY), position.z);
     }
 
     // ---------------------------------------------------------------- resend

@@ -27,6 +27,7 @@ import net.neoforged.neoforge.event.tick.ServerTickEvent;
 import net.neoforged.neoforge.registries.RegisterEvent;
 import org.academy.AcademyCraft;
 import org.academy.api.common.ability.program.*;
+import org.academy.api.common.data.AbilityData;
 import org.academy.api.common.profiler.AcademyProfiler;
 import org.academy.api.server.ability.AbilitySystemServer;
 import org.academy.internal.common.ability.AbilityCategories;
@@ -37,11 +38,15 @@ import org.academy.internal.common.ability.program.registry.CommonProgramNodeIds
 import org.academy.internal.common.structure.space.NativeStructureTickets;
 import org.academy.mixin.common.ServerLevelEntityManagerAccessor;
 import org.jspecify.annotations.NonNull;
+import org.jspecify.annotations.Nullable;
 
+import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
 import java.util.*;
+import java.util.stream.Collectors;
 
 /** Natural registered-player ticks and production admission, with simulated in-memory connections. */
 @EventBusSubscriber(modid = AcademyCraft.MOD_ID)
@@ -65,11 +70,11 @@ public final class ProgramAutomaticBenchmarkGameTests {
                 Rotation.NONE, false, 1, 1, false, 16)));
     }
 
-    @SubscribeEvent(priority = EventPriority.HIGHEST) private static void beforeTick(ServerTickEvent.Pre event) {
+    @SubscribeEvent(priority = EventPriority.HIGHEST) private static void beforeTick(ServerTickEvent.Pre ignored) {
         if (active != null) active.beforeTick();
     }
 
-    @SubscribeEvent(priority = EventPriority.LOWEST) private static void afterTick(ServerTickEvent.Post event) {
+    @SubscribeEvent(priority = EventPriority.LOWEST) private static void afterTick(ServerTickEvent.Post ignored) {
         if (active != null) active.guarded(active::afterTick);
     }
 
@@ -182,7 +187,7 @@ public final class ProgramAutomaticBenchmarkGameTests {
             row.put("graph_edges", firstGraph.edges().size());
             for (int i = 0; i < workload.players; i++) {
                 var peer = CapturedProgramPlayer.create(level, uuid("case-" + caseIndex + "-player-" + i), "auto-peer-" + i,
-                        center.add(i % 8 * .6 - 2, 0, i / 8 * .6 - 1));
+                        center.add(i % 8 * .6 - 2, 0, Math.floorDiv(i, 8) * .6 - 1));
                 peers.add(peer);
                 var player = peer.player(); player.noPhysics = true; player.setNoGravity(true);
                 var ability = AbilitySystemServer.getSystem(player);
@@ -190,7 +195,7 @@ public final class ProgramAutomaticBenchmarkGameTests {
                 ability.setPlayerLevel(player.getUUID(), 5);
                 ability.setPlayerBaseMaxCP(player.getUUID(), 1_000_000);
                 ability.setPlayerAvailableCP(player.getUUID(), 1_000_000);
-                ability.setPlayerStatus(player.getUUID(), org.academy.api.common.data.AbilityData.Status.NORMAL);
+                ability.setPlayerStatus(player.getUUID(), AbilityData.Status.NORMAL);
                 check(ability.getPlayerLevel(player.getUUID()) == 5, "registered player must really be unlocked");
                 peer.drain();
             }
@@ -215,7 +220,7 @@ public final class ProgramAutomaticBenchmarkGameTests {
                 if (markers.isEmpty()) for (int i = 0; i < 16; i++) {
                     var marker = new Marker(EntityTypes.MARKER, level);
                     marker.setUUID(uuid("marker-" + caseIndex + "-" + i));
-                    marker.setPos(center.x + i % 4 * .3, center.y + 1, center.z + i / 4 * .3);
+                    marker.setPos(center.x + i % 4 * .3, center.y + 1, center.z + Math.floorDiv(i, 4) * .3);
                     check(level.addFreshEntity(marker), "fixture marker registration failed"); markers.add(marker);
                 }
                 for (var peer : peers) {
@@ -225,7 +230,7 @@ public final class ProgramAutomaticBenchmarkGameTests {
                     data.setAbilityProgramBook(CATEGORY.toString(), AbilityProgramManager.encodeStoredBook(installed));
                     ProgramSharedVariables.clear(player, CATEGORY); peer.drain();
                 }
-                ProgramAutomaticMetrics.start(peers.stream().map(p -> p.player().getUUID()).collect(java.util.stream.Collectors.toSet()));
+                ProgramAutomaticMetrics.start(peers.stream().map(p -> p.player().getUUID()).collect(Collectors.toSet()));
                 metricsStarted = true;
                 row.put("thread_cpu_available", ProgramAutomaticMetrics.cpuAvailable());
                 row.put("thread_allocation_available", ProgramAutomaticMetrics.allocationAvailable());
@@ -275,7 +280,7 @@ public final class ProgramAutomaticBenchmarkGameTests {
                 AcademyProfiler.stopZoneCapture();
                 row.put("production_network_metrics_profiled", ProgramNetworkMetrics.snapshot());
                 ProgramNetworkMetrics.resetCapture(false);
-                var zones = new ArrayList<Object>();
+                var zones = new ArrayList<>();
                 AcademyProfiler.snapshot().getZones().values().forEach(snapshot -> zones.addAll(snapshot.topSlices(Integer.MAX_VALUE, true)));
                 row.put("separate_profile_zones", zones);
                 row.put("profile_network", new LinkedHashMap<>(profileNetwork));
@@ -310,7 +315,7 @@ public final class ProgramAutomaticBenchmarkGameTests {
         private void finishCase() {
             check(runningSessions() == 0, "normal workload sessions must all finish after removing triggers");
             long completed = 0;
-            var signature = new ArrayList<Object>();
+            var signature = new ArrayList<>();
             for (var peer : peers) {
                 var player = peer.player();
                 var resolver = new ServerProgramTargetResolver(player, 64, 256);
@@ -351,7 +356,7 @@ public final class ProgramAutomaticBenchmarkGameTests {
             write(true, null); cleanup(); finished = true; active = null; helper.succeed();
         }
 
-        private void write(boolean passed, Throwable failure) {
+        private void write(boolean passed, @Nullable Throwable failure) {
             var report = new LinkedHashMap<String, Object>();
             report.put("passed", passed); report.put("baseline", "c701bd9a");
             report.put("stage", System.getProperty("academy.precisionAutomaticBenchmark.stage", "baseline"));
@@ -376,7 +381,7 @@ public final class ProgramAutomaticBenchmarkGameTests {
             }
             try { Files.writeString(level.getServer().getWorldPath(LevelResource.ROOT).resolve("precision-automatic-benchmark.json"),
                     new GsonBuilder().setPrettyPrinting().create().toJson(report) + "\n"); }
-            catch (java.io.IOException e) { throw new IllegalStateException(e); }
+            catch (IOException e) { throw new IllegalStateException(e); }
         }
 
         private void cleanup() {
@@ -444,7 +449,7 @@ public final class ProgramAutomaticBenchmarkGameTests {
 
     private static String hex(byte[] bytes) {
         try { return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(bytes)); }
-        catch (java.security.NoSuchAlgorithmException e) { throw new AssertionError(e); }
+        catch (NoSuchAlgorithmException e) { throw new AssertionError(e); }
     }
     private static void check(boolean value, String reason) { if (!value) throw new AssertionError(reason); }
 

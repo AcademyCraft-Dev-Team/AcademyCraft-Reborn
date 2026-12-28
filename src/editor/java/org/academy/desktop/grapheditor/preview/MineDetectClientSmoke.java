@@ -1,8 +1,16 @@
 package org.academy.desktop.grapheditor.preview;
 
+import com.mojang.blaze3d.pipeline.RenderTarget;
+import com.mojang.blaze3d.systems.GpuQueryPool;
+import com.mojang.blaze3d.systems.RenderSystem;
 import net.minecraft.client.CameraType;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.Screenshot;
+import net.minecraft.client.gui.components.Button;
+import net.minecraft.client.gui.screens.TitleScreen;
+import net.minecraft.client.input.MouseButtonEvent;
+import net.minecraft.client.input.MouseButtonInfo;
+import net.minecraft.client.tutorial.TutorialSteps;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.level.GameType;
@@ -11,16 +19,20 @@ import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
+import net.neoforged.neoforge.client.event.RenderFrameEvent;
+import net.neoforged.neoforge.client.gui.LoadingErrorScreen;
 import org.academy.api.server.ability.AbilitySystemServer;
 import org.academy.internal.client.ability.electromaster.mine.MineDetectClient;
-import org.academy.internal.client.ability.electromaster.mine.OreScanCache;
 import org.academy.internal.common.ability.AbilityCategories;
 import org.academy.internal.common.ability.Skills;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.List;
+import java.util.Locale;
 import java.util.Set;
+import java.util.concurrent.CompletableFuture;
 import java.util.function.Consumer;
 
 /** Opt-in real skill, scan, GPU and block-update regression in a copied disposable test world. */
@@ -32,40 +44,40 @@ public final class MineDetectClientSmoke {
     private static int ticks, total, activeTicks, nearReadyTick;
     private static float yaw;
     private static final ArrayList<Long> timings = new ArrayList<>();
-    private static java.util.concurrent.CompletableFuture<Void> reload;
-    private static com.mojang.blaze3d.systems.GpuQueryPool queries;
+    private static CompletableFuture<Void> reload;
+    private static GpuQueryPool queries;
     private record FrameSample(int slot, boolean enabled) { }
     private static final ArrayList<FrameSample> frames = new ArrayList<>();
     private static int recording = -1, baselineFrames, enabledFrames;
-    private static final java.util.List<BlockPos> STRESS = stressPositions();
+    private static final List<BlockPos> STRESS = stressPositions();
 
-    private static java.util.List<BlockPos> stressPositions() {
-        if (!Boolean.getBoolean("academy.mineDetectSmoke")) return java.util.List.of();
+    private static List<BlockPos> stressPositions() {
+        if (!Boolean.getBoolean("academy.mineDetectSmoke")) return List.of();
         var result = new ArrayList<BlockPos>();
         for (int y = -24; y <= 24; y += 3) for (int x = -45; x <= 45; x += 3) for (int z = -45; z <= 45; z += 3) {
             int distance = x * x + y * y + z * z;
             if (distance <= 100 || distance > 57 * 57) continue;
             result.add(new BlockPos(x, 161 + y, 160 + z));
-            if (result.size() == 12288) return java.util.List.copyOf(result);
+            if (result.size() == 12288) return List.copyOf(result);
         }
         throw new IllegalStateException("Stress fixture has too few positions");
     }
 
-    @SubscribeEvent public static void tick(ClientTickEvent.Post event) {
+    @SubscribeEvent public static void tick(ClientTickEvent.Post ignored) {
         if (!Boolean.getBoolean("academy.mineDetectSmoke")) return;
         var mc = Minecraft.getInstance();
         if (serverFailure != null) throw new IllegalStateException("Mine detect fixture failed", serverFailure);
         if (++total > 3000) throw new IllegalStateException("Mine detect smoke timed out");
         if (mc.level == null) {
-            if (mc.gui.screen() instanceof net.neoforged.neoforge.client.gui.LoadingErrorScreen warning) {
-                for (var widget : warning.children()) if (widget instanceof net.minecraft.client.gui.components.Button button
+            if (mc.gui.screen() instanceof LoadingErrorScreen warning) {
+                for (var widget : warning.children()) if (widget instanceof Button button
                         && button.getMessage().getString().equals("Proceed to main menu")) {
-                    button.onPress(new net.minecraft.client.input.MouseButtonEvent(0, 0,
-                            new net.minecraft.client.input.MouseButtonInfo(0, 0)));
+                    button.onPress(new MouseButtonEvent(0, 0,
+                            new MouseButtonInfo(0, 0)));
                     break;
                 }
             }
-            if (!opened && mc.gui.screen() instanceof net.minecraft.client.gui.screens.TitleScreen) {
+            if (!opened && mc.gui.screen() instanceof TitleScreen) {
                 opened = true;
                 mc.createWorldOpenFlows().openWorld("railgun", mc::stop);
             }
@@ -78,7 +90,7 @@ public final class MineDetectClientSmoke {
         mc.player.setXRot(12); mc.player.xRotO = 12;
         if (!configured) {
             configured = true;
-            mc.getTutorial().setStep(net.minecraft.client.tutorial.TutorialSteps.NONE);
+            mc.getTutorial().setStep(TutorialSteps.NONE);
             server(p -> {
                 p.setGameMode(GameType.CREATIVE);
                 p.getAbilities().flying = true;
@@ -172,12 +184,12 @@ public final class MineDetectClientSmoke {
         }
     }
 
-    @SubscribeEvent public static void beforeFrame(net.neoforged.neoforge.client.event.RenderFrameEvent.Pre event) {
+    @SubscribeEvent public static void beforeFrame(RenderFrameEvent.Pre ignored) {
         if (!Boolean.getBoolean("academy.mineDetectSmoke")) return;
         boolean baseline = ticks >= 525 && ticks < 549 && baselineFrames < 120;
         boolean enabled = ticks >= 390 && ticks < 430 && enabledFrames < 120;
         if (!baseline && !enabled) return;
-        var device = com.mojang.blaze3d.systems.RenderSystem.getDevice();
+        var device = RenderSystem.getDevice();
         if (queries == null) queries = device.createTimestampQueryPool(512);
         recording = frames.size() * 2;
         frames.add(new FrameSample(recording, enabled));
@@ -185,14 +197,14 @@ public final class MineDetectClientSmoke {
         device.createCommandEncoder().writeTimestamp(queries, recording);
     }
 
-    @SubscribeEvent public static void afterFrame(net.neoforged.neoforge.client.event.RenderFrameEvent.Post event) {
+    @SubscribeEvent public static void afterFrame(RenderFrameEvent.Post ignored) {
         if (recording < 0) return;
-        com.mojang.blaze3d.systems.RenderSystem.getDevice().createCommandEncoder().writeTimestamp(queries, recording + 1);
+        RenderSystem.getDevice().createCommandEncoder().writeTimestamp(queries, recording + 1);
         recording = -1;
     }
 
     private static void reportGpu() {
-        var device = com.mojang.blaze3d.systems.RenderSystem.getDevice();
+        var device = RenderSystem.getDevice();
         var before = new ArrayList<Double>();
         var after = new ArrayList<Double>();
         for (var sample : frames) {
@@ -204,7 +216,7 @@ public final class MineDetectClientSmoke {
         before.sort(Double::compare);
         after.sort(Double::compare);
         require(before.size() >= 20 && after.size() >= 20, "GPU timestamp samples must be available");
-        String report = String.format(java.util.Locale.ROOT,
+        String report = String.format(Locale.ROOT,
                 "1280x720 GPU frame time (ms): disabled n=%d median=%.3f p95=%.3f; enabled n=%d median=%.3f p95=%.3f%n",
                 before.size(), before.get(before.size() / 2), before.get(before.size() * 95 / 100),
                 after.size(), after.get(after.size() / 2), after.get(after.size() * 95 / 100));
@@ -221,7 +233,7 @@ public final class MineDetectClientSmoke {
         SmokeClient.onServer(action, error -> serverFailure = error);
     }
     private static void capture(String name) { save(name, Minecraft.getInstance().gameRenderer.mainRenderTarget()); }
-    private static void save(String name, com.mojang.blaze3d.pipeline.RenderTarget target) {
+    private static void save(String name, RenderTarget target) {
         Screenshot.takeScreenshot(target, image -> {
             try (image) {
                 Files.createDirectories(output());

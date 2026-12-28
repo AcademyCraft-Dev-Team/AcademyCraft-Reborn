@@ -10,6 +10,7 @@ import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.event.entity.EntityLeaveLevelEvent;
+import net.neoforged.neoforge.event.entity.player.PlayerEvent;
 import net.neoforged.neoforge.event.server.ServerStoppedEvent;
 import net.neoforged.neoforge.event.tick.ServerTickEvent;
 import org.academy.AcademyCraft;
@@ -21,6 +22,7 @@ import org.academy.internal.common.world.damagesource.TrueDamageCompatibility;
 import org.academy.mixin.common.LivingAbsorptionAccessor;
 import org.academy.mixin.common.PlayerAbsorptionAccessor;
 import org.jspecify.annotations.NonNull;
+import org.jspecify.annotations.Nullable;
 
 import java.util.*;
 import java.util.function.DoubleConsumer;
@@ -107,8 +109,8 @@ public final class ShieldSuppressionRuntime {
     private static boolean ceiling(ShieldPoolAdapter adapter, Entity subject, float ceiling) {
         return provider(adapter, () -> reconciling(subject, () -> { adapter.setCeiling(subject, ceiling); return true; }), false);
     }
-    private static boolean write(ShieldPoolAdapter adapter, Entity subject, float amount) {
-        return provider(adapter, () -> reconciling(subject, () -> {
+    private static void write(ShieldPoolAdapter adapter, Entity subject, float amount) {
+        provider(adapter, () -> reconciling(subject, () -> {
             adapter.writeCurrent(subject, amount);
             recordCommitted(subject, id(adapter), current(adapter, subject));
             return true;
@@ -297,7 +299,7 @@ public final class ShieldSuppressionRuntime {
         }
     }
 
-    public static <T> T observeDamage(Entity target, DamageSource source, Supplier<T> action) {
+    public static <T extends @Nullable Object> T observeDamage(Entity target, DamageSource source, Supplier<T> action) {
         try (var ignored = beginDamage(target, source)) { return action.get(); }
     }
 
@@ -380,7 +382,7 @@ public final class ShieldSuppressionRuntime {
     private static boolean valid(float amount) { return Float.isFinite(amount) && amount >= 0; }
     private static long now(Entity subject) { return subject.level().getGameTime(); }
     private static void requireDuration(int duration) {
-        if (duration < 1 && duration != org.academy.api.server.entity.VitalSuppressionService.UNTIL_RELEASED) {
+        if (duration < 1 && duration != VitalSuppressionService.UNTIL_RELEASED) {
             throw new IllegalArgumentException("Duration must be positive or source-owned");
         }
     }
@@ -392,7 +394,7 @@ public final class ShieldSuppressionRuntime {
     @SubscribeEvent public static void leave(EntityLeaveLevelEvent event) {
         if (!EntityVitalTransferRuntime.retainLeaving(event.getEntity())) clear(event.getEntity());
     }
-    @SubscribeEvent public static void clonePlayer(net.neoforged.neoforge.event.entity.player.PlayerEvent.Clone event) {
+    @SubscribeEvent public static void clonePlayer(PlayerEvent.Clone event) {
         if (!event.isWasDeath()) return;
         clear(event.getOriginal());
         clear(event.getEntity());

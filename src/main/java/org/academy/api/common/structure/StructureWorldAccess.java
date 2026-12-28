@@ -2,6 +2,8 @@ package org.academy.api.common.structure;
 
 import net.minecraft.core.BlockPos;
 
+import java.util.Optional;
+
 /**
  * Server-thread access to one structure's fixed local grid. No entity, player, raw level,
  * or backend storage address is required. An access object remains bound to its original
@@ -15,9 +17,9 @@ public interface StructureWorldAccess {
      * Empty Optional means unavailable/unsupported or over budget, never an empty structure.
      * No chunk loads, block-entity serialization, content writes or control acquisition.
      */
-    default java.util.Optional<StructureBlockSummary> summarize(int maximumCells) {
+    default Optional<StructureBlockSummary> summarize(int maximumCells) {
         StructureBlockSummary.requireBudget(maximumCells);
-        return java.util.Optional.empty();
+        return Optional.empty();
     }
 
     /**

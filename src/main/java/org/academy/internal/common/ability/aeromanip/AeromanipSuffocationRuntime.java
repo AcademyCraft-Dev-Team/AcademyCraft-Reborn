@@ -64,7 +64,7 @@ public final class AeromanipSuffocationRuntime {
         long now = level.getServer().getTickCount();
         var state = STATES.get(target.getUUID());
         if (state == null || !state.dimension.equals(level.dimension())) {
-            state = new State(level.dimension(), owner == null ? null : owner.getUUID(), 0.0f, now);
+            state = new State(level.dimension(), owner == null ? null : owner.getUUID(), now);
             STATES.put(target.getUUID(), state);
         } else if (owner != null) {
             state.ownerId = owner.getUUID();
@@ -176,7 +176,7 @@ public final class AeromanipSuffocationRuntime {
     }
 
     @SubscribeEvent
-    public static void onServerStopped(ServerStoppedEvent event) {
+    public static void onServerStopped(ServerStoppedEvent ignored) {
         STATES.clear();
     }
 
@@ -186,10 +186,9 @@ public final class AeromanipSuffocationRuntime {
         private float value;
         private long lastAppliedTick;
 
-        private State(ResourceKey<Level> dimension, @Nullable UUID ownerId, float value, long lastAppliedTick) {
+        private State(ResourceKey<Level> dimension, @Nullable UUID ownerId, long lastAppliedTick) {
             this.dimension = dimension;
             this.ownerId = ownerId;
-            this.value = value;
             this.lastAppliedTick = lastAppliedTick;
         }
     }

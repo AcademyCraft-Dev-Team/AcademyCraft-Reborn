@@ -1,6 +1,5 @@
 package org.academy.internal.common.ability.electromaster.skills.lv3;
 
-import org.academy.api.common.ability.SkillCastPoseId;
 import org.academy.api.server.ability.AbilityCastPresentation;
 
 import com.mojang.blaze3d.platform.InputConstants;
@@ -15,6 +14,7 @@ import net.minecraft.server.network.ServerGamePacketListenerImpl;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.entity.projectile.ProjectileUtil;
+import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Blocks;
@@ -43,6 +43,7 @@ import org.academy.internal.common.ability.SkillNames;
 import org.academy.internal.common.ability.Skills;
 import org.academy.internal.common.ability.program.ProgramProjection;
 import org.academy.internal.common.network.PacketTypes;
+import org.academy.internal.common.sounds.SkillSounds;
 import org.academy.internal.common.world.damagesource.PvpSetting;
 import org.academy.internal.common.skilldata.SkillData;
 import org.academy.internal.common.util.EnergyChargeHelper;
@@ -201,15 +202,15 @@ public final class CurrentRecharge extends Skill {
             return context;
         }
 
-        public static ServerContext startRedstoneCharge(ServerPlayer player, java.util.List<BlockPos> blocks, int duration) {
-            var context = new RedstoneChargeContext(player, player.level(), blocks, duration, java.util.List.of());
+        public static ServerContext startRedstoneCharge(ServerPlayer player, List<BlockPos> blocks, int duration) {
+            var context = new RedstoneChargeContext(player, player.level(), blocks, duration, List.of());
             AbilitySystemServer.registerContext(context);
             context.setChanneling(true);
             return context;
         }
 
         public static boolean signalAreaLoaded(ServerLevel level, BlockPos block) {
-            if (!level.isPositionTickingWithEntitiesLoaded(net.minecraft.world.level.ChunkPos.pack(block))) return false;
+            if (!level.isPositionTickingWithEntitiesLoaded(ChunkPos.pack(block))) return false;
             for (var direction : Direction.values()) {
                 var neighbor = block.relative(direction);
                 if (level.isInWorldBounds(neighbor) && level.getChunkSource()
@@ -218,7 +219,7 @@ public final class CurrentRecharge extends Skill {
             return level.getChunkSource().getChunkNow(block.getX() >> 4, block.getZ() >> 4) != null;
         }
 
-        public static ServerContext startProjectedSignal(ServerPlayer player, java.util.List<ProgramProjection> targets,
+        public static ServerContext startProjectedSignal(ServerPlayer player, List<ProgramProjection> targets,
                                                           int duration) {
             var level = targets.getFirst().level();
             var blocks = targets.stream().map(target -> {
@@ -270,7 +271,7 @@ public final class CurrentRecharge extends Skill {
 
         private static synchronized void addArtificialSignal(ServerLevel level, BlockPos pos) {
             var positions = POWERED_BLOCKS.computeIfAbsent(level, ignored -> new HashMap<>());
-            var previous = positions.getOrDefault(pos, 0);
+            int previous = positions.getOrDefault(pos, 0);
             positions.put(pos.immutable(), previous + 1);
             if (previous == 0) refreshRedstoneTarget(level, pos);
         }
@@ -282,7 +283,7 @@ public final class CurrentRecharge extends Skill {
         private static synchronized void removeArtificialSignal(ServerLevel level, BlockPos pos, boolean notify) {
             var positions = POWERED_BLOCKS.get(level);
             if (positions == null) return;
-            var count = positions.getOrDefault(pos, 0);
+            int count = positions.getOrDefault(pos, 0);
             if (count <= 1) {
                 positions.remove(pos);
                 if (positions.isEmpty()) POWERED_BLOCKS.remove(level);
@@ -335,17 +336,21 @@ public final class CurrentRecharge extends Skill {
         }
 
         final void setChanneling(boolean active) {
+            if (active) SkillSounds.CURRENT_RECHARGE_POWER.loop(player);
             if (channeling == active) return;
             channeling = active;
-            var count = CHANNELS.getOrDefault(player, 0);
+            int count = CHANNELS.getOrDefault(player, 0);
             if (active) {
                 CHANNELS.put(player, count + 1);
                 if (count == 0) {
+                    SkillSounds.CURRENT_RECHARGE_LINK.play(player);
                     AbilityCastPresentation.setLoopPose(player, SkillCastPoseId.ELECTRO_MAGNET_CHANNEL,
                             CurrentRecharge.class, true);
                 }
             } else if (count <= 1) {
                 CHANNELS.remove(player);
+                SkillSounds.CURRENT_RECHARGE_POWER.stop(player);
+                SkillSounds.CURRENT_RECHARGE_END.play(player);
                 AbilityCastPresentation.setLoopPose(player, SkillCastPoseId.ELECTRO_MAGNET_CHANNEL,
                         CurrentRecharge.class, false);
             } else {
@@ -368,7 +373,7 @@ public final class CurrentRecharge extends Skill {
         }
 
         @SubscribeEvent
-        public void onTick(ServerTickEvent.Pre event) {
+        public void onTick(ServerTickEvent.Pre ignored) {
             var skill = Skills.CURRENT_RECHARGE.get();
             if (player.hasDisconnected()
                     || !player.isAlive()
@@ -418,7 +423,7 @@ public final class CurrentRecharge extends Skill {
 
         private void setPoweredBlock(BlockPos pos) {
             var immutable = pos.immutable();
-            if (immutable.equals(poweredBlock)) return;
+            if (Objects.equals(immutable, poweredBlock)) return;
             clearPoweredBlock();
             poweredBlock = immutable;
             Server.addArtificialSignal(startedLevel, immutable);
@@ -447,22 +452,23 @@ public final class CurrentRecharge extends Skill {
 
     private static final class RedstoneChargeContext extends ChargeContext {
         private final ServerLevel level;
-        private final java.util.List<BlockPos> blocks;
-        private final java.util.List<ProgramProjection> projections;
+        private final List<BlockPos> blocks;
+        private final List<ProgramProjection> projections;
         private final long expires;
 
-        private RedstoneChargeContext(ServerPlayer player, ServerLevel level, java.util.List<BlockPos> blocks,
-                                      int duration, java.util.List<ProgramProjection> projections) {
+        private RedstoneChargeContext(ServerPlayer player, ServerLevel level, List<BlockPos> blocks,
+                                      int duration, List<ProgramProjection> projections) {
             super(player);
             this.level = level;
-            this.projections = java.util.List.copyOf(projections);
-            this.blocks = java.util.List.copyOf(blocks);
+            this.projections = List.copyOf(projections);
+            this.blocks = List.copyOf(blocks);
             expires = level.getGameTime() + duration;
             this.blocks.forEach(block -> Server.addArtificialSignal(level, block));
         }
 
         @SubscribeEvent
-        public void tick(ServerTickEvent.Pre event) {
+        public void tick(ServerTickEvent.Pre ignored) {
+            SkillSounds.CURRENT_RECHARGE_POWER.loop(player);
             if (level.getGameTime() >= expires || player.hasDisconnected() || !player.isAlive()
                     || (projections.isEmpty() ? player.level() != level
                     : projections.stream().anyMatch(handle -> !handle.blockAvailable(player, true))
@@ -512,7 +518,7 @@ public final class CurrentRecharge extends Skill {
         }
 
         @SubscribeEvent
-        public void onTick(ServerTickEvent.Pre event) {
+        public void onTick(ServerTickEvent.Pre ignored) {
             if (player.hasDisconnected()
                     || !player.isAlive()
                     || !targetAvailable()
@@ -521,6 +527,7 @@ public final class CurrentRecharge extends Skill {
                 unregister();
                 return;
             }
+            SkillSounds.CURRENT_RECHARGE_POWER.loop(player);
             switch (target) {
                 case EntityCharge(var entity) -> {
                     if (!entity.isAlive() || entity.level() != startedLevel) unregister();

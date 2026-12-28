@@ -9,9 +9,7 @@ import org.academy.api.common.ability.program.ProgramCompileContext;
 import org.academy.api.common.ability.program.ProgramDiagnostic;
 import org.academy.api.common.ability.program.ProgramDiagnosticCode;
 import org.academy.api.common.ability.program.ProgramEditorLayout;
-import org.academy.api.common.ability.program.ProgramExecutionContext;
 import org.academy.api.common.ability.program.ProgramGraph;
-import org.academy.api.common.ability.program.ProgramInputView;
 import org.academy.api.common.ability.program.ProgramLimits;
 import org.academy.api.common.ability.program.ProgramNodeEditorMetadata;
 import org.academy.api.common.ability.program.ProgramNodeExecution;
@@ -174,20 +172,12 @@ class ProgramNodeExtensionIndexTest {
 
         @Override
         public ProgramNodeExecution<String> execution() {
-            return FixtureExtension::execute;
+            return (context, configuration, inputs) -> ProgramNodeStep.data(Map.of());
         }
 
         @Override
         public ProgramNodeEditorMetadata editorMetadata() {
             return metadata;
-        }
-
-        private static ProgramNodeStep execute(
-                ProgramExecutionContext context,
-                String configuration,
-                ProgramInputView inputs
-        ) {
-            return ProgramNodeStep.data(Map.of());
         }
     }
 }

@@ -2,8 +2,7 @@ package org.academy.api.common.ability.mentalout;
 
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.entity.LivingEntity;
-import net.minecraft.world.entity.ai.attributes.AttributeModifier;
-import org.academy.api.common.attribute.PlayerAttributes;
+import org.academy.api.common.ability.AbilityDefenseEffects;
 
 /** Reusable mental self-regulation effects for skills, precision programs and non-player actors. */
 public final class MentaloutDefenseEffects {
@@ -11,7 +10,7 @@ public final class MentaloutDefenseEffects {
 
     /** Owns only the supplied transient modifier; entities without the attribute are left unchanged. */
     public static void setTrueResistance(LivingEntity subject, Identifier source, double points, boolean enabled) {
-        org.academy.api.common.ability.AbilityDefenseEffects.setTrueResistance(subject, source, points, enabled);
+        AbilityDefenseEffects.setTrueResistance(subject, source, points, enabled);
     }
 
     /** Uses final damage after defenses; the threshold is exclusive and the cap applies per hit. */

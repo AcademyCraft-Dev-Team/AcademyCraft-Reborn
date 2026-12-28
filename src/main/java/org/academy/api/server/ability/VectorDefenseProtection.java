@@ -9,6 +9,7 @@ import org.academy.internal.common.ability.accelerator.reflection.ActorVectorRef
 import org.academy.internal.common.ability.accelerator.skills.lv3.VectorDeviation;
 import org.academy.internal.common.ability.accelerator.skills.lv4.ReflectionFilter;
 import org.academy.internal.common.ability.accelerator.skills.lv4.VectorReflection;
+import org.jspecify.annotations.Nullable;
 
 /** Shared admission for filter-backed vector defense. */
 public final class VectorDefenseProtection {
@@ -20,7 +21,7 @@ public final class VectorDefenseProtection {
      * protection: reflection is active, or deviation reached full proficiency while the
      * reflection filter is enabled.
      */
-    public static boolean usesFilterBackedProtection(ServerPlayer player) {
+    public static boolean usesFilterBackedProtection(@Nullable ServerPlayer player) {
         if (player == null) return false;
         return VectorReflection.Server.isActive(player)
                 || VectorDeviation.Server.usesFullHealthProtection(player)

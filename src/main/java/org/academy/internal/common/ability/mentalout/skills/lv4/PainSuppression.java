@@ -8,10 +8,12 @@ import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundSource;
 import org.academy.api.server.ability.AbilitySoundFeedback;
+import org.academy.api.server.ability.CoordinatedEmpowermentQuery;
 import org.academy.api.server.ability.MentaloutVisualEffects;
 import org.academy.api.common.attribute.PlayerAttributes;
 import org.academy.api.common.ability.SkillCastPoseId;
 import org.academy.api.server.ability.AbilityCastPresentation;
+import org.academy.internal.common.sounds.SkillSounds;
 import org.academy.internal.common.sounds.SoundEvents;
 import net.minecraft.server.network.ServerGamePacketListenerImpl;
 import net.minecraft.world.entity.LivingEntity;
@@ -149,9 +151,11 @@ public final class PainSuppression extends Skill {
             var skill = Skills.PAIN_SUPPRESSION.get();
             var wasEnabled = skill.isEnabled(player);
             if (wasEnabled != active) skill.toggle(player);
+            if (wasEnabled && !skill.isEnabled(player)) SkillSounds.PAIN_SUPPRESSION_CLEAR.play(player);
             sync(player);
             if (!wasEnabled && skill.isEnabled(player)) {
-                AbilitySoundFeedback.play(player, SoundEvents.MENTAL_REMOTE_CLICK.get(), SoundSource.PLAYERS, 1.0f, 1.0f);
+                SkillSounds.PAIN_SUPPRESSION_KEY.play(player);
+                SkillSounds.PAIN_SUPPRESSION_ON.play(player);
                 AbilityCastPresentation.triggerPose(player, SkillCastPoseId.MENTAL_REMOTE_CLICK, 10);
             }
         }
@@ -186,7 +190,7 @@ public final class PainSuppression extends Skill {
             var finalDamage = before == null ? container.getNewDamage()
                     : Math.max(0.0f, before - player.getHealth());
             var cost = damageCpCost(finalDamage);
-            if (org.academy.api.server.ability.CoordinatedEmpowermentQuery.isCoordinated(player)) {
+            if (CoordinatedEmpowermentQuery.isCoordinated(player)) {
                 cost *= 0.5f;
             }
             if (cost <= 0.0f) return;

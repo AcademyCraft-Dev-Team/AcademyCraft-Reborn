@@ -50,11 +50,11 @@ private class RailgunCaptureApp(private val root: Path) : EditorApp {
     override fun createRoot(): WidgetContainer = FrameLayoutWidget()
     override fun quitRequested() = index >= shots.size && !waiting
 
-    override fun renderBackground(windowTarget: RenderTarget) {
+    override fun renderBackground(target: RenderTarget) {
         if (++warmup < 5 || waiting || quitRequested()) return
-        if (target == null) target = TextureTarget("Railgun capture", 1280, 720, true, GpuFormat.RGBA8_UNORM)
+        if (this.target == null) this.target = TextureTarget("Railgun capture", 1280, 720, true, GpuFormat.RGBA8_UNORM)
         if (renderer == null) { renderer = VfxGraphRenderer(); glow = EditorGlow(renderer!!) }
-        val outputTarget = target!!
+        val outputTarget = this.target!!
         val shot = shots[index]
         val path = root.resolve("src/main/resources/assets/academy/vfxgraph/railgun_shot.json")
         val system = JsonVfxGraphCodec(metadata).decode(JsonParser.parseString(Files.readString(path)).asJsonObject)

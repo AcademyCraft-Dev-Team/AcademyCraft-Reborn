@@ -45,7 +45,7 @@ class SectionEntityIndexTest {
         assertEquals(729, found.size());
     }
     @Test void movementIdReuseAndLocalProtectionNeverReturnTheOldIdentity() {
-        var index = new SectionEntityIndex<Object>();
+        var index = new SectionEntityIndex<>();
         var old = new Object(); var replacement = new Object();
         index.update(1, 0, 0, 0, old);
         index.update(1, 0, 0, 0, replacement);

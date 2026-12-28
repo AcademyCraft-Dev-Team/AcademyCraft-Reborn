@@ -1,9 +1,12 @@
 package org.academy.internal.common.sublevel;
 
 import net.minecraft.core.BlockPos;
+import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.level.Level;
 import net.minecraft.world.level.PathNavigationRegion;
 import net.minecraft.world.level.storage.LevelResource;
 import io.netty.buffer.Unpooled;
@@ -13,13 +16,17 @@ import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.entity.ChestBlockEntity;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
+import net.neoforged.bus.api.EventPriority;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.event.entity.player.PlayerEvent;
 import net.neoforged.neoforge.event.server.ServerStartedEvent;
 import net.neoforged.neoforge.event.server.ServerStoppingEvent;
 import net.neoforged.neoforge.event.tick.ServerTickEvent;
 import org.academy.AcademyCraft;
+import org.academy.api.common.structure.StructureDirectControl;
 import org.academy.api.common.structure.StructureInteractionController;
+import org.academy.api.common.structure.StructurePose;
 import org.academy.internal.common.network.SubLevelMiningProgressPacket;
 import org.academy.internal.common.network.SubLevelPoseBatchPacket;
 import org.academy.internal.common.network.SubLevelStatePacket;
@@ -32,34 +39,41 @@ import org.academy.nativebridge.physics.PhysicsPose;
 import org.academy.nativebridge.physics.PhysicsQuaternion;
 import org.academy.nativebridge.physics.PhysicsVector;
 import org.academy.internal.common.structure.space.NativeStructureDimensions;
+import org.academy.internal.common.structure.space.NativeStructureView;
+import org.jspecify.annotations.Nullable;
 
 import java.io.IOException;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.HashMap;
+import java.util.IdentityHashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
+import java.util.UUID;
 import java.util.WeakHashMap;
 
 /** One plot allocator per server, with an isolated physics universe for each host dimension. */
 @EventBusSubscriber(modid = AcademyCraft.MOD_ID)
 public final class SubLevelServer {
     private static final Map<MinecraftServer, Runtime> RUNTIMES = new WeakHashMap<>();
-    private static final Map<net.minecraft.server.level.ServerPlayer, Map<SubLevelId, Sent>> SENT_VIEWS
+    private static final Map<ServerPlayer, Map<SubLevelId, Sent>> SENT_VIEWS
             = new WeakHashMap<>();
     /** Feedback sink for asynchronous mining receipts; it never trusts client progress. */
     public static final StructureInteractionController.Feedback MINING_FEEDBACK = SubLevelServer::publishMining;
     private static final boolean SEND_COLLISION_BOXES = Boolean.parseBoolean(
             System.getProperty("academy.sublevel.clientCollision", "true"));
-    private static final int MAX_SYNC_BOXES = Math.min(16_384, Math.max(1, Integer.getInteger(
-            "academy.sublevel.maxSyncBoxes", 16_384)));
+    private static final int MAX_SYNC_BOXES = Math.clamp(Integer.getInteger(
+            "academy.sublevel.maxSyncBoxes", 16_384), 1, 16_384);
     /** Empty plots kept resident; zero disables prewarming. Chunk work stays on the server thread. */
-    private static final int PLOT_PREWARM = Math.max(0, Math.min(4, Integer.getInteger(
-            "academy.sublevel.plotPrewarm", 2)));
+    private static final int PLOT_PREWARM = Math.clamp(Integer.getInteger(
+            "academy.sublevel.plotPrewarm", 2), 0, 4);
 
     private SubLevelServer() {
     }
 
-    @SubscribeEvent(priority = net.neoforged.bus.api.EventPriority.HIGH)
+    @SubscribeEvent(priority = EventPriority.HIGH)
     public static void started(ServerStartedEvent event) {
         var server = event.getServer();
         if (!StructureBackendRouter.nativeEnabled(server)) {
@@ -198,7 +212,7 @@ public final class SubLevelServer {
         var runtime = RUNTIMES.get(event.getServer());
         try {
             // Common leases also exist when the optional Sable backend replaces this runtime.
-            org.academy.api.common.structure.StructureDirectControl.tick(event.getServer());
+            StructureDirectControl.tick(event.getServer());
             if (runtime == null) return;
             try {
                 runtime.storage.prewarmTick(PLOT_PREWARM);
@@ -259,8 +273,8 @@ public final class SubLevelServer {
                         for (var id : List.copyOf(entry.getValue().keySet())) {
                             try {
                                 SubLevelStatePacket.send(player, id, new PlotPos(0, 0),
-                                        org.academy.api.common.structure.StructurePose.identity(Vec3.ZERO), List.of(),
-                                        org.academy.internal.common.structure.space.NativeStructureView.EMPTY, true);
+                                        StructurePose.identity(Vec3.ZERO), List.of(),
+                                        NativeStructureView.EMPTY, true);
                             } catch (RuntimeException failure) {
                                 AcademyCraft.LOGGER.warn("Could not remove SubLevel client snapshot {}", id, failure);
                             }
@@ -275,7 +289,7 @@ public final class SubLevelServer {
                 SubLevelTraction.clear(server);
                 // The missing runtime makes every SubLevel probe unavailable; unrelated
                 // backend leases are retained by this server-scoped lifecycle sweep.
-                org.academy.api.common.structure.StructureDirectControl.tick(server);
+                StructureDirectControl.tick(server);
                 SubLevelEnhancementBootstrap.INTERACTIONS.close(server, MINING_FEEDBACK);
                 SubLevelMotionController.clear();
                 SubLevelDirectControl.clear();
@@ -288,27 +302,27 @@ public final class SubLevelServer {
 
     /** A new client level has no full-view baseline, even when the server player is unchanged. */
     @SubscribeEvent
-    public static void dimensionChanged(net.neoforged.neoforge.event.entity.player.PlayerEvent.PlayerChangedDimensionEvent event) {
+    public static void dimensionChanged(PlayerEvent.PlayerChangedDimensionEvent event) {
         SENT_VIEWS.remove(event.getEntity());
-        if (event.getEntity() instanceof net.minecraft.server.level.ServerPlayer player) {
+        if (event.getEntity() instanceof ServerPlayer player) {
             SubLevelEnhancementBootstrap.INTERACTIONS.cancelActor(player,
                     StructureInteractionController.CancelReason.ACTOR_UNAVAILABLE, MINING_FEEDBACK);
         }
     }
 
     @SubscribeEvent
-    public static void playerRespawned(net.neoforged.neoforge.event.entity.player.PlayerEvent.PlayerRespawnEvent event) {
+    public static void playerRespawned(PlayerEvent.PlayerRespawnEvent event) {
         SENT_VIEWS.remove(event.getEntity());
-        if (event.getEntity() instanceof net.minecraft.server.level.ServerPlayer player) {
+        if (event.getEntity() instanceof ServerPlayer player) {
             SubLevelEnhancementBootstrap.INTERACTIONS.cancelActor(player,
                     StructureInteractionController.CancelReason.ACTOR_UNAVAILABLE, MINING_FEEDBACK);
         }
     }
 
     @SubscribeEvent
-    public static void playerLoggedOut(net.neoforged.neoforge.event.entity.player.PlayerEvent.PlayerLoggedOutEvent event) {
+    public static void playerLoggedOut(PlayerEvent.PlayerLoggedOutEvent event) {
         SENT_VIEWS.remove(event.getEntity());
-        if (event.getEntity() instanceof net.minecraft.server.level.ServerPlayer player) {
+        if (event.getEntity() instanceof ServerPlayer player) {
             SubLevelEnhancementBootstrap.INTERACTIONS.cancelActor(player,
                     StructureInteractionController.CancelReason.ACTOR_UNAVAILABLE, MINING_FEEDBACK);
         }
@@ -347,7 +361,7 @@ public final class SubLevelServer {
                 moved.add(subLevel);
             }
             if (moved.isEmpty()) return;
-            var applied = java.util.Collections.newSetFromMap(new java.util.IdentityHashMap<Entity, Boolean>());
+            var applied = Collections.newSetFromMap(new IdentityHashMap<Entity, Boolean>());
             for (var subLevel : moved) {
                 var boxes = runtime.localCollisionBoxes(subLevel.id());
                 if (boxes.isEmpty()) continue;
@@ -356,7 +370,7 @@ public final class SubLevelServer {
                 var previousBounds = NativeStructureCollisionBoxes.transformBox(subLevel.localBounds(), previous);
                 var sweep = previousBounds.minmax(subLevel.worldBounds()).inflate(1.0);
                 // Query each body's neighborhood, never the world-spanning union of distant bodies.
-                var entities = host.getEntities((Entity) null, sweep);
+                var entities = host.getEntities(null, sweep);
                 for (var entity : entities) {
                     SubLevelContactResolver.carry(host, entity, previous, current, boxes, applied, null);
                 }
@@ -382,14 +396,14 @@ public final class SubLevelServer {
         }
         long started = System.nanoTime();
         int published = 0;
-        var poseBatches = new HashMap<net.minecraft.server.level.ServerPlayer,
+        var poseBatches = new HashMap<ServerPlayer,
                 List<SubLevelPoseBatchPacket.Entry>>();
         for (var subLevel : runtime.subLevels()) {
             if (!published(subLevel)) continue;
             published++;
             // Geometry is only materialized when a viewer actually needs a full snapshot.
             // Pose-only updates reuse the client's immutable local cells and boxes.
-            org.academy.internal.common.structure.space.NativeStructureView view = null;
+            NativeStructureView view = null;
             List<AABB> boxes = null;
             var pose = subLevel.pose();
             var bounds = subLevel.worldBounds();
@@ -431,8 +445,8 @@ public final class SubLevelServer {
                 if (subLevel != null && published(subLevel)
                         && SubLevelSnapshotVisibility.interested(player.position(), subLevel.worldBounds(), true)) continue;
                 SubLevelStatePacket.send(player, id, new PlotPos(0, 0),
-                        org.academy.api.common.structure.StructurePose.identity(Vec3.ZERO), List.of(),
-                        org.academy.internal.common.structure.space.NativeStructureView.EMPTY, true);
+                        StructurePose.identity(Vec3.ZERO), List.of(),
+                        NativeStructureView.EMPTY, true);
                 iterator.remove();
             }
         }
@@ -446,13 +460,13 @@ public final class SubLevelServer {
     }
 
     /** Sends one authoritative mining receipt; the actor entity id scopes multi-player cracks. */
-    public static void publishMining(net.minecraft.server.level.ServerPlayer recipient, java.util.UUID actorId,
+    public static void publishMining(@Nullable ServerPlayer recipient, UUID actorId,
                                      StructureInteractionController.MiningReceipt receipt) {
         if (recipient == null || receipt == null || recipient.connection == null
                 || !recipient.connection.isAcceptingMessages()) return;
         try {
             var server = recipient.level().getServer();
-            net.minecraft.server.level.ServerPlayer actor = server == null ? null
+            ServerPlayer actor = server == null ? null
                     : server.getPlayerList().getPlayer(actorId);
             SubLevelMiningProgressPacket.send(recipient, receipt, actor == null ? 0 : actor.getId());
         } catch (RuntimeException failure) {
@@ -460,8 +474,8 @@ public final class SubLevelServer {
         }
     }
 
-    private record Sent(org.academy.internal.common.structure.space.NativeStructureView view,
-                        org.academy.api.common.structure.StructurePose pose, long teleportRevision) {
+    private record Sent(NativeStructureView view,
+                        StructurePose pose, long teleportRevision) {
     }
 
     /** Host mutations invalidate only the already running world's terrain cache. */
@@ -470,25 +484,25 @@ public final class SubLevelServer {
         runtime(host).ifPresent(runtime -> runtime.onHostBlockChanged(position));
     }
 
-    public static java.util.Optional<SubLevelRuntime> runtime(MinecraftServer server) {
+    public static Optional<SubLevelRuntime> runtime(MinecraftServer server) {
         return runtime(server.overworld());
     }
 
     /** Read-only lookup: never initializes a backend or accepts a detached/replaced host level. */
-    public static java.util.Optional<SubLevelRuntime> runtime(ServerLevel host) {
+    public static Optional<SubLevelRuntime> runtime(ServerLevel host) {
         var server = host.getServer();
         if (!server.isSameThread()) throw new IllegalStateException("SubLevel lookup requires the server thread");
         if (server.getLevel(host.dimension()) != host || NativeStructureDimensions.isStorageLevel(host.dimension())) {
-            return java.util.Optional.empty();
+            return Optional.empty();
         }
         var owner = RUNTIMES.get(server);
         var owned = owner == null ? null : owner.hosts.get(host.dimension());
-        return owned == null || owned.runtime.host() != host ? java.util.Optional.empty()
-                : java.util.Optional.of(owned.runtime);
+        return owned == null || owned.runtime.host() != host ? Optional.empty()
+                : Optional.of(owned.runtime);
     }
 
     /** Identity lookup for internal APIs whose caller already owns the SubLevel identifier. */
-    public static java.util.Optional<SubLevelRuntime> runtime(MinecraftServer server, SubLevelId id) {
+    public static Optional<SubLevelRuntime> runtime(MinecraftServer server, SubLevelId id) {
         return runtimes(server).stream().filter(runtime -> runtime.get(id).isPresent()).findFirst();
     }
 
@@ -566,7 +580,7 @@ public final class SubLevelServer {
     }
 
     /** Debug command entry: writes a 2x2x2 stone selection above the player and captures it. */
-    public static String captureProbe(MinecraftServer server, net.minecraft.server.level.ServerLevel level, BlockPos base) {
+    public static String captureProbe(MinecraftServer server, ServerLevel level, BlockPos base) {
         var runtime = runtime(level).orElse(null);
         if (runtime == null) return "unavailable";
         var positions = new ArrayList<BlockPos>(8);
@@ -687,8 +701,8 @@ public final class SubLevelServer {
 
     private static final class Runtime {
         private final PlotStorage storage;
-        private final Map<net.minecraft.resources.ResourceKey<net.minecraft.world.level.Level>, HostRuntime> hosts
-                = new java.util.LinkedHashMap<>();
+        private final Map<ResourceKey<Level>, HostRuntime> hosts
+                = new LinkedHashMap<>();
         // Compatibility for the existing overworld-only debug probes.
         private SubLevelRuntime runtime;
         private SubLevelId probe;

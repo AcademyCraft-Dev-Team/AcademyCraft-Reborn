@@ -23,6 +23,7 @@ import static org.academy.internal.common.world.level.levelgen.structure.Imagina
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 final class ImaginaryDistrictComplexBlueprintTest {
@@ -54,7 +55,7 @@ final class ImaginaryDistrictComplexBlueprintTest {
                         assertEquals(cz, pos.getZ() >> 4);
                         assertTrue(bounds.isInside(pos.below(column.poolDepth())));
                         assertTrue(bounds.isInside(pos.above(column.clearance())));
-                        assertTrue(columns.put(key(pos), column) == null);
+                        assertNull(columns.put(key(pos), column));
                     }
                 }
             }

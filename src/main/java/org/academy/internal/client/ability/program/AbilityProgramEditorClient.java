@@ -10,6 +10,7 @@ import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.ClientPlayerNetworkEvent;
+import net.neoforged.neoforge.client.event.ClientTickEvent;
 import org.academy.AcademyCraft;
 import org.academy.AcademyCraftClient;
 import org.academy.AcademyCraftConfig;
@@ -38,6 +39,7 @@ import org.misaka.MisakaNetworkClient;
 
 import java.nio.charset.StandardCharsets;
 import java.util.*;
+import java.util.function.IntConsumer;
 import java.util.stream.Collectors;
 
 /**
@@ -151,7 +153,7 @@ public final class AbilityProgramEditorClient {
     }
 
     @SubscribeEvent
-    public static void tickProgramKeys(net.neoforged.neoforge.client.event.ClientTickEvent.Post event) {
+    public static void tickProgramKeys(ClientTickEvent.Post ignored) {
         var client = Minecraft.getInstance();
         if (client.player == null || !canUsePrecisionOperation()) {
             keySamplingBook = null;
@@ -266,7 +268,7 @@ public final class AbilityProgramEditorClient {
         try {
             var book = ProgramBookCodec.decode(Base64.getDecoder().decode(encoded)).bookIfValid();
             if (book != null && book.schemaVersion() == ProgramBook.CURRENT_SCHEMA_VERSION
-                    && book.slots().size() > 0
+                    && !book.slots().isEmpty()
                     && book.slots().size() <= SLOT_COUNT
                     && book.hasCompatiblePrograms(category)) {
                 var definition = AbilityProgramDefinitions.find(category);
@@ -725,7 +727,7 @@ public final class AbilityProgramEditorClient {
     }
 
     @SubscribeEvent
-    public static void onLogout(ClientPlayerNetworkEvent.LoggingOut event) {
+    public static void onLogout(ClientPlayerNetworkEvent.LoggingOut ignored) {
         if (activeSession != null) persistDrafts(activeSession.state);
         STATES.clear();
         starterDismissed = null;
@@ -1016,7 +1018,7 @@ public final class AbilityProgramEditorClient {
             this.storageKey = storageKey;
             this.draftKey = draftKey;
             this.saved = saved;
-            java.util.Arrays.fill(graphSinceRevision, saved.revision());
+            Arrays.fill(graphSinceRevision, saved.revision());
             for (var slot = 0; slot < Math.min(SLOT_COUNT, encoded.size()); slot++) {
                 var value = encoded.get(slot);
                 if (value != null) drafts[slot] = decodeDraft(category, value);
@@ -1087,7 +1089,7 @@ public final class AbilityProgramEditorClient {
             updateRunGraphMatch(slot, recorded);
         }
 
-        List<String> encodeDrafts(List<String> previous, java.util.function.IntConsumer onFailure) {
+        List<String> encodeDrafts(List<String> previous, IntConsumer onFailure) {
             var encoded = new ArrayList<String>(SLOT_COUNT);
             for (var slot = 0; slot < SLOT_COUNT; slot++) {
                 var draft = drafts[slot];

@@ -1,11 +1,24 @@
 package org.academy.desktop.grapheditor.preview;
 
 import com.mojang.blaze3d.pipeline.RenderTarget;
+import com.mojang.blaze3d.systems.GpuQueryPool;
+import com.mojang.blaze3d.systems.RenderSystem;
 import net.minecraft.client.CameraType;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.Screenshot;
+import net.minecraft.client.gui.components.Button;
+import net.minecraft.client.gui.screens.TitleScreen;
+import net.minecraft.client.input.MouseButtonEvent;
+import net.minecraft.client.input.MouseButtonInfo;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.EntityTypes;
+import net.minecraft.world.entity.ExperienceOrb;
+import net.minecraft.world.entity.Mob;
+import net.minecraft.world.entity.animal.cow.Cow;
+import net.minecraft.world.entity.item.ItemEntity;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.phys.Vec3;
@@ -13,18 +26,29 @@ import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
+import net.neoforged.neoforge.client.event.RenderFrameEvent;
+import net.neoforged.neoforge.client.gui.LoadingErrorScreen;
 import org.academy.api.client.render.post.DirectionalFieldRenderer;
 import org.academy.api.client.render.post.WorldSurfaceMasks;
+import org.academy.api.common.ability.Skill;
+import org.academy.api.common.ability.SyncTypes;
 import org.academy.api.common.vfx.DirectionalArea;
 import org.academy.api.server.ability.AbilitySystemServer;
 import org.academy.api.server.ability.DarkmatterGraphEffects;
 import org.academy.internal.client.render.vfx.InterferenceFieldClient;
 import org.academy.internal.common.ability.Skills;
 import org.academy.internal.common.ability.darkmatter.skills.lv3.DarkmatterRadiation;
+import org.academy.internal.common.network.DarkmatterVisualPacket;
+import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
+import java.util.Locale;
 import java.util.Objects;
 import java.util.Set;
+import java.util.concurrent.CompletableFuture;
 import java.util.function.Consumer;
 
 /** Reproducible GPU and gameplay checks in the existing isolated VFX test world. */
@@ -36,19 +60,19 @@ public final class InterferenceFieldClientSmoke {
     private static int ticks, total, warmup;
     private static float yaw = -90, pitch = 12;
     private static long framesBefore;
-    private static final java.util.List<Sample> samples = new java.util.ArrayList<>();
+    private static final List<Sample> samples = new ArrayList<>();
     private record Sample(int slot, boolean enabled) { }
-    private static com.mojang.blaze3d.systems.GpuQueryPool queries;
+    private static GpuQueryPool queries;
     private static int recording = -1, baselineFrames, enabledFrames;
-    private static java.util.concurrent.CompletableFuture<Void> reloading;
+    private static CompletableFuture<Void> reloading;
     private static long lastSyntheticTick;
     private static boolean exiting, finished;
-    private static net.minecraft.world.entity.animal.cow.Cow lifecycleActor;
+    private static Cow lifecycleActor;
     private static final DirectionalArea AREA = new DirectionalArea(new Vec3(0, 83, 178), new Vec3(0, 0, 1),
             new DirectionalArea.Cone(16, Math.cos(Math.toRadians(25))),
             new DirectionalArea.Cone(12, Math.cos(Math.toRadians(52))));
 
-    @SubscribeEvent public static void tick(ClientTickEvent.Post event) {
+    @SubscribeEvent public static void tick(ClientTickEvent.Post ignored) {
         if (!Boolean.getBoolean("academy.interferenceFieldSmoke") || finished) return;
         var mc = Minecraft.getInstance();
         if (serverFailure != null) throw new IllegalStateException("Field server check failed", serverFailure);
@@ -61,14 +85,14 @@ public final class InterferenceFieldClientSmoke {
                 finished=true;
                 System.out.println("[interference-field-smoke] PASSED"); mc.stop(); return;
             }
-            if (mc.gui.screen() instanceof net.neoforged.neoforge.client.gui.LoadingErrorScreen warning) {
-                for (var widget : warning.children()) if (widget instanceof net.minecraft.client.gui.components.Button button
+            if (mc.gui.screen() instanceof LoadingErrorScreen warning) {
+                for (var widget : warning.children()) if (widget instanceof Button button
                         && button.getMessage().getString().equals("Proceed to main menu")) {
-                    button.onPress(new net.minecraft.client.input.MouseButtonEvent(0, 0, new net.minecraft.client.input.MouseButtonInfo(0, 0)));
+                    button.onPress(new MouseButtonEvent(0, 0, new MouseButtonInfo(0, 0)));
                     break;
                 }
             }
-            if (!opened && mc.gui.screen() instanceof net.minecraft.client.gui.screens.TitleScreen) {
+            if (!opened && mc.gui.screen() instanceof TitleScreen) {
                 opened = true; mc.createWorldOpenFlows().openWorld("railgun", mc::stop);
             }
             return;
@@ -85,9 +109,9 @@ public final class InterferenceFieldClientSmoke {
                     p.level().setBlock(new BlockPos(x,80,z), ((x+z)&1)==0?Blocks.SMOOTH_STONE.defaultBlockState():Blocks.DEEPSLATE.defaultBlockState(),3);
                     for(int y=81;y<=88;y++) p.level().setBlock(new BlockPos(x,y,z),Blocks.AIR.defaultBlockState(),3);
                 }
-                for (var old : p.level().getEntitiesOfClass(net.minecraft.world.entity.Mob.class, p.getBoundingBox().inflate(100))) old.discard();
-                for (var old : p.level().getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class, p.getBoundingBox().inflate(100))) old.discard();
-                for (var old : p.level().getEntitiesOfClass(net.minecraft.world.entity.ExperienceOrb.class, p.getBoundingBox().inflate(100))) old.discard();
+                for (var old : p.level().getEntitiesOfClass(Mob.class, p.getBoundingBox().inflate(100))) old.discard();
+                for (var old : p.level().getEntitiesOfClass(ItemEntity.class, p.getBoundingBox().inflate(100))) old.discard();
+                for (var old : p.level().getEntitiesOfClass(ExperienceOrb.class, p.getBoundingBox().inflate(100))) old.discard();
                 p.setGameMode(GameType.CREATIVE); p.getInventory().clearContent();
                 p.getAbilities().flying = true; p.onUpdateAbilities();
                 p.teleportTo(p.level(),-13,84,187,Set.of(),yaw,pitch,false);
@@ -96,11 +120,11 @@ public final class InterferenceFieldClientSmoke {
                 for(int x=2;x<=6;x++) for(int z=185;z<=189;z++) p.level().setBlock(new BlockPos(x,81,z),
                         x==2||x==6||z==185||z==189?Blocks.STONE_BRICKS.defaultBlockState():Blocks.WATER.defaultBlockState(),3);
                 for(int y=81;y<=86;y++) p.level().setBlock(new BlockPos(0,y,195),Blocks.STONE_BRICKS.defaultBlockState(),3);
-                for(var position:java.util.List.of(new Vec3(0,81,188),new Vec3(8,81,187),new Vec3(-6,81,190))) {
-                    var cow=new net.minecraft.world.entity.animal.cow.Cow(net.minecraft.world.entity.EntityTypes.COW,p.level());
+                for(var position:List.of(new Vec3(0,81,188),new Vec3(8,81,187),new Vec3(-6,81,190))) {
+                    var cow=new Cow(EntityTypes.COW,p.level());
                     cow.setPos(position);cow.setNoAi(true);cow.setNoGravity(true);p.level().addFreshEntity(cow);
                 }
-                var item=new net.minecraft.world.entity.item.ItemEntity(p.level(),2,82,187,new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.DIAMOND_SWORD));
+                var item=new ItemEntity(p.level(),2,82,187,new ItemStack(Items.DIAMOND_SWORD));
                 item.setNoGravity(true);item.setDeltaMovement(Vec3.ZERO);item.setUnlimitedLifetime();p.level().addFreshEntity(item);
                 learn(p,Skills.DARKMATTER_GENERATION.get(),Skills.DARKMATTER_SHAPING.get(),Skills.DARKMATTER_PHASE_TUNING.get(),Skills.DARKMATTER_RADIATION.get());
                 ready=true;
@@ -173,7 +197,7 @@ public final class InterferenceFieldClientSmoke {
                 new DirectionalArea(AREA.origin(),new Vec3(0,0.6,1),AREA.first(),AREA.second()));
         if(ticks==420) capture("pitched_overhead");
         if(ticks==440) server(p -> {
-            lifecycleActor=p.level().getEntitiesOfClass(net.minecraft.world.entity.animal.cow.Cow.class,p.getBoundingBox().inflate(100)).getFirst();
+            lifecycleActor=p.level().getEntitiesOfClass(Cow.class,p.getBoundingBox().inflate(100)).getFirst();
             DarkmatterGraphEffects.interference(lifecycleActor,AREA);
         });
         if(ticks==445) server(() -> lifecycleActor.discard());
@@ -192,25 +216,25 @@ public final class InterferenceFieldClientSmoke {
         if(ticks>=575 && mc.level.getGameTime()-lastSyntheticTick>14) {
             require(InterferenceFieldClient.activeCount()==0,"No stale field after reload and expiry");
             synthetic(1000000,AREA); exiting=true;
-            mc.disconnect(new net.minecraft.client.gui.screens.TitleScreen(),false);
+            mc.disconnect(new TitleScreen(),false);
         }
     }
 
     private static void synthetic(int id, DirectionalArea area) {
         var level = SmokeClient.getLevel();
         lastSyntheticTick = level.getGameTime();
-        InterferenceFieldClient.accept(new org.academy.internal.common.network.DarkmatterVisualPacket(
+        InterferenceFieldClient.accept(new DarkmatterVisualPacket(
                 level.dimension().identifier(),
-                org.academy.internal.common.network.DarkmatterVisualPacket.Kind.INTERFERENCE,
+                DarkmatterVisualPacket.Kind.INTERFERENCE,
                 id,true,area.origin(),1,2,(float)area.radius(),0,false,1,area));
     }
 
-    @SubscribeEvent public static void beforeFrame(net.neoforged.neoforge.client.event.RenderFrameEvent.Pre event) {
+    @SubscribeEvent public static void beforeFrame(RenderFrameEvent.Pre ignored) {
         if (!Boolean.getBoolean("academy.interferenceFieldSmoke")) return;
         boolean baseline = ticks >= 260 && ticks < 300 && baselineFrames < 240;
         boolean enabled = ticks >= 315 && ticks < 355 && enabledFrames < 240;
         if (!baseline && !enabled) return;
-        var device = com.mojang.blaze3d.systems.RenderSystem.getDevice();
+        var device = RenderSystem.getDevice();
         if (queries == null) queries = device.createTimestampQueryPool(1024);
         recording = samples.size() * 2;
         samples.add(new Sample(recording, enabled));
@@ -218,30 +242,30 @@ public final class InterferenceFieldClientSmoke {
         device.createCommandEncoder().writeTimestamp(queries, recording);
     }
 
-    @SubscribeEvent public static void afterFrame(net.neoforged.neoforge.client.event.RenderFrameEvent.Post event) {
+    @SubscribeEvent public static void afterFrame(RenderFrameEvent.Post ignored) {
         if (recording < 0) return;
-        com.mojang.blaze3d.systems.RenderSystem.getDevice().createCommandEncoder().writeTimestamp(queries, recording + 1);
+        RenderSystem.getDevice().createCommandEncoder().writeTimestamp(queries, recording + 1);
         recording = -1;
     }
 
     private static void reportPerformance() {
-        var device = com.mojang.blaze3d.systems.RenderSystem.getDevice();
-        var before = new java.util.ArrayList<Double>(); var after = new java.util.ArrayList<Double>();
+        var device = RenderSystem.getDevice();
+        var before = new ArrayList<Double>(); var after = new ArrayList<Double>();
         for (var sample : samples) {
             var start = queries.getValue(sample.slot); var end = queries.getValue(sample.slot + 1);
             if (start.isPresent() && end.isPresent()) (sample.enabled ? after : before).add(
                     (end.getAsLong() - start.getAsLong()) * device.getDeviceInfo().timestampPeriod() / 1_000_000.0);
         }
-        java.util.Collections.sort(before); java.util.Collections.sort(after);
+        Collections.sort(before); Collections.sort(after);
         require(before.size() >= 20 && after.size() >= 20, "GPU timestamp samples available");
         var target = Minecraft.getInstance().gameRenderer.mainRenderTarget();
-        String report = String.format(java.util.Locale.ROOT,
+        String report = String.format(Locale.ROOT,
                 "Resolution %dx%d; GPU frame time (ms), baseline n=%d median=%.3f p95=%.3f; field n=%d median=%.3f p95=%.3f%n",
                 target.width, target.height, before.size(), before.get(before.size()/2), before.get((int)(before.size()*0.95)),
                 after.size(), after.get(after.size()/2), after.get((int)(after.size()*0.95)));
         System.out.print("[interference-field-smoke] " + report);
         try { Files.writeString(Path.of(System.getProperty("academy.interferenceFieldOutput")).resolve("performance.txt"), report); }
-        catch (java.io.IOException e) { throw new RuntimeException(e); }
+        catch (IOException e) { throw new RuntimeException(e); }
         queries.close(); queries = null;
     }
     private static void captureMask(String name, RenderTarget target) {
@@ -253,7 +277,7 @@ public final class InterferenceFieldClientSmoke {
         server.getCommands().performPrefixedCommand(server.createCommandSourceStack().withSuppressedOutput(), command);
     }
 
-    private static void learn(ServerPlayer player, org.academy.api.common.ability.Skill... skills) {
+    private static void learn(ServerPlayer player, Skill... skills) {
         var system = AbilitySystemServer.getSystem(player);
         var id = player.getUUID();
         system.setPlayerAbilityCategory(id, skills[0].getCategory());
@@ -265,8 +289,8 @@ public final class InterferenceFieldClientSmoke {
         }
         var data = system.getPlayerData(id);
         data.setAcademyMaxCp(500); data.getCpData().setMaxCP(500); data.getCpData().setAvailableCP(500);
-        for (var kind : java.util.List.of(org.academy.api.common.ability.SyncTypes.CP_DATA,
-                org.academy.api.common.ability.SyncTypes.SKILL_DATA, org.academy.api.common.ability.SyncTypes.ABILITY_CATEGORY)) {
+        for (var kind : List.of(SyncTypes.CP_DATA,
+                SyncTypes.SKILL_DATA, SyncTypes.ABILITY_CATEGORY)) {
             system.schedulePlayerSync(id, kind);
         }
     }

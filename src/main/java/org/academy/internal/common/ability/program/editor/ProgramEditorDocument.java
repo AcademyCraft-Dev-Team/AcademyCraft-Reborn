@@ -1,6 +1,7 @@
 package org.academy.internal.common.ability.program.editor;
 
 import org.academy.internal.common.ability.program.compile.ProgramGraphValidator;
+import org.academy.internal.common.ability.program.migrate.ProgramGraphMigrations;
 import org.academy.internal.common.ability.program.registry.AbilityProgramDefinition;
 
 
@@ -61,7 +62,7 @@ public final class ProgramEditorDocument {
             throw new IllegalArgumentException("Program editor catalog category does not match the program");
         }
         this.program = applyEditorDefaults(
-                org.academy.internal.common.ability.program.migrate.ProgramGraphMigrations
+                ProgramGraphMigrations
                         .migrate(program, catalog).program(),
                 catalog);
         this.catalog = catalog;

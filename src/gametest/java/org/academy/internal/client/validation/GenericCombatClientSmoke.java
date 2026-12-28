@@ -7,6 +7,7 @@ import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
 import org.academy.AcademyCraft;
 import org.academy.internal.server.entity.gametest.GenericCombatGameTests;
+import org.jspecify.annotations.Nullable;
 
 import java.nio.file.Files;
 import java.util.Objects;
@@ -21,7 +22,7 @@ public final class GenericCombatClientSmoke {
 
     private GenericCombatClientSmoke() {}
 
-    @SubscribeEvent public static void tick(ClientTickEvent.Post event) {
+    @SubscribeEvent public static void tick(ClientTickEvent.Post ignored) {
         if (!Boolean.getBoolean("academy.genericCombatSmoke") || finished) return;
         var client = Minecraft.getInstance();
         var server = client.getSingleplayerServer();
@@ -43,7 +44,7 @@ public final class GenericCombatClientSmoke {
         } catch (Throwable failure) { finish(client, failure); }
     }
 
-    private static void finish(Minecraft client, Throwable failure) {
+    private static void finish(Minecraft client, @Nullable Throwable failure) {
         finished = true;
         try {
             var result = failure == null ? "PASSED\n" : "FAILED\n" + failure;

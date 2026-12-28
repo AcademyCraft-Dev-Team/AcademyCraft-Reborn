@@ -166,7 +166,7 @@ public final class ChunkMapClientState {
     }
 
     /** Latest preload progress for {@code opId}, or null when none has arrived yet. */
-    public static @Nullable PreloadProgress preloadProgress(UUID opId) {
+    public static @Nullable PreloadProgress preloadProgress(@Nullable UUID opId) {
         if (opId == null) return null;
         synchronized (PRELOAD_PROGRESS) {
             return PRELOAD_PROGRESS.get(opId);

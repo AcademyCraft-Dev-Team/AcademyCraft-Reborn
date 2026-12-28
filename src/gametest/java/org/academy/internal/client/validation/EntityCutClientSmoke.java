@@ -1,19 +1,42 @@
 package org.academy.internal.client.validation;
 
 import com.google.gson.GsonBuilder;
+import com.mojang.authlib.GameProfile;
+import io.netty.channel.embedded.EmbeddedChannel;
 import net.minecraft.client.CameraType;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.Screenshot;
+import net.minecraft.client.gui.screens.DeathScreen;
 import net.minecraft.client.gui.screens.TitleScreen;
+import net.minecraft.client.player.AbstractClientPlayer;
+import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.client.tutorial.TutorialSteps;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.network.Connection;
+import net.minecraft.network.protocol.PacketFlow;
+import net.minecraft.network.protocol.game.ServerboundClientCommandPacket;
+import net.minecraft.resources.Identifier;
+import net.minecraft.server.level.ClientInformation;
+import net.minecraft.server.level.ParticleStatus;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.server.network.CommonListenerCookie;
+import net.minecraft.world.Difficulty;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.entity.HumanoidArm;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.ai.attributes.Attributes;
+import net.minecraft.world.entity.player.ChatVisiblity;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.storage.LevelResource;
+import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
@@ -21,12 +44,29 @@ import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
 import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.event.entity.living.LivingDeathEvent;
+import net.neoforged.neoforge.network.registration.NetworkRegistry;
 import org.academy.AcademyCraft;
+import org.academy.api.client.render.entitycut.EntityVisualSnapshots;
+import org.academy.api.common.data.AbilityData;
 import org.academy.api.common.effect.CutPlane;
+import org.academy.api.server.ability.AbilitySystemServer;
 import org.academy.api.server.effect.EntityCutEffects;
+import org.academy.api.server.entity.EntityExecutionService;
+import org.academy.api.server.entity.VitalSuppressionLease;
+import org.academy.api.server.entity.VitalSuppressionService;
 import org.academy.internal.client.render.entitycut.EntityCutClient;
+import org.academy.internal.client.render.entitycut.VanillaEntitySnapshot;
+import org.academy.internal.client.render.vfx.ZeroDimensionCutVfx;
+import org.academy.internal.common.ability.AbilityCategories;
+import org.academy.internal.common.ability.Skills;
+import org.academy.internal.common.ability.aeromanip.skills.lv3.LaminarCutter;
+import org.academy.internal.common.ability.darkmatter.skills.lv2.DarkmatterCut;
+import org.academy.internal.common.ability.meltdowner.skills.lv5.ZeroDimensionPoint;
+import org.academy.internal.common.ability.teleport.skills.lv2.SelfTeleport;
+import org.academy.internal.common.ability.teleport.skills.lv5.SpacialExcision;
 import org.academy.mixin.common.LivingEntityDamageInvoker;
 
+import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
@@ -34,7 +74,9 @@ import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 import java.util.UUID;
 import java.util.function.Consumer;
 
@@ -70,20 +112,20 @@ public final class EntityCutClientSmoke {
     private static String rendererClass;
     private static volatile boolean fixtureReady, screenshotSaved;
     private static volatile boolean respawnReady;
-    private static net.minecraft.world.entity.Entity deadClientPlayer;
-    private static net.minecraft.client.player.LocalPlayer deadLocalPlayer;
-    private static org.academy.api.server.entity.VitalSuppressionLease localPermanent, localTimed;
+    private static Entity deadClientPlayer;
+    private static LocalPlayer deadLocalPlayer;
+    private static VitalSuppressionLease localPermanent, localTimed;
     private static volatile UUID targetId;
     private static volatile CaseOutcome outcome;
     // Only the integrated server thread accesses these objects.
-    private static net.minecraft.world.entity.LivingEntity target;
+    private static LivingEntity target;
     private static EntityCutEffects.PreparedCut prepared;
 
     private EntityCutClientSmoke() {
     }
 
     @SubscribeEvent
-    public static void tick(ClientTickEvent.Post event) {
+    public static void tick(ClientTickEvent.Post ignored) {
         if (!ENABLED || finished) return;
         var mc = Minecraft.getInstance();
         try {
@@ -98,19 +140,19 @@ public final class EntityCutClientSmoke {
             }
             require(mc.getSingleplayerServer() != null, "Entity cut smoke requires an integrated server");
             mc.options.pauseOnLostFocus = false;
-            if (phase == Phase.STARTUP && mc.gui.screen() instanceof net.minecraft.client.gui.screens.DeathScreen) {
-                if (totalTicks % 20 == 0) mc.player.connection.send(new net.minecraft.network.protocol.game.ServerboundClientCommandPacket(
-                        net.minecraft.network.protocol.game.ServerboundClientCommandPacket.Action.PERFORM_RESPAWN));
+            if (phase == Phase.STARTUP && mc.gui.screen() instanceof DeathScreen) {
+                if (totalTicks % 20 == 0) mc.player.connection.send(new ServerboundClientCommandPacket(
+                        ServerboundClientCommandPacket.Action.PERFORM_RESPAWN));
                 return;
             }
             if (mc.gui.screen() != null && !(phase == Phase.WAIT_LOCAL_CUT
-                    && mc.gui.screen() instanceof net.minecraft.client.gui.screens.DeathScreen)) return;
+                    && mc.gui.screen() instanceof DeathScreen)) return;
             phaseTicks++;
             observePhysics();
             switch (phase) {
                 case STARTUP -> {
                     mc.options.setCameraType(CameraType.FIRST_PERSON);
-                    mc.getTutorial().setStep(net.minecraft.client.tutorial.TutorialSteps.NONE);
+                    mc.getTutorial().setStep(TutorialSteps.NONE);
                     server(EntityCutClientSmoke::prepareArena);
                     next(Phase.ARENA);
                 }
@@ -124,13 +166,13 @@ public final class EntityCutClientSmoke {
                     var entity = Objects.requireNonNull(mc.level.getEntity(targetId));
                     var dispatcher = mc.getEntityRenderDispatcher();
                     rendererClass = dispatcher.getRenderer(dispatcher.extractEntity(entity, 1)).getClass().getName();
-                    if (entity instanceof net.minecraft.client.player.AbstractClientPlayer player) {
+                    if (entity instanceof AbstractClientPlayer player) {
                         require(player.getSkin().model().getSerializedName().equals(
                                         System.getProperty("academy.entityCutSmoke.playerModel", "wide")),
                                 "Unexpected player model " + player.getSkin().model());
                     }
-                    if (!armorProbe().isEmpty() && entity instanceof net.minecraft.world.entity.LivingEntity living) {
-                        var snapshot = org.academy.api.client.render.entitycut.EntityVisualSnapshots.capture(living, 1)
+                    if (!armorProbe().isEmpty() && entity instanceof LivingEntity living) {
+                        var snapshot = EntityVisualSnapshots.capture(living, 1)
                                 .orElseThrow(() -> new IllegalStateException("HBM armor capture returned no geometry"));
                         String material = armorProbe().equals("dns") ? "hbm:textures/armor/dnt_"
                                 : "hbm:textures/entity/equipment/humanoid/dnt.png";
@@ -266,8 +308,8 @@ public final class EntityCutClientSmoke {
                                     && !EntityCutClient.hasRenderedReplacement(targetId)
                                     && EntityCutClient.diagnostics().activePieces() == 0,
                             "Old player cut state affected the respawned player");
-                    require(new org.academy.internal.client.render.entitycut.VanillaEntitySnapshot()
-                                    .capture((net.minecraft.world.entity.LivingEntity) player, 1).isPresent(),
+                    require(new VanillaEntitySnapshot()
+                                    .capture((LivingEntity) player, 1).isPresent(),
                             "Respawned player model cannot submit visible geometry");
                     PASSED.add("player_respawn_health_restored_and_old_cut_released");
                     capture(mc, "player_respawn");
@@ -287,10 +329,10 @@ public final class EntityCutClientSmoke {
                     server(player -> {
                         prepared.cancel();
                         player.setGameMode(GameType.SURVIVAL);
-                        localPermanent = org.academy.api.server.entity.VitalSuppressionService.acquireCommitted(player,
+                        localPermanent = VitalSuppressionService.acquireCommitted(player,
                                 AcademyCraft.academy("smoke_player_abyss"),
-                                org.academy.api.server.entity.VitalSuppressionService.UNTIL_RELEASED, 10);
-                        localTimed = org.academy.api.server.entity.VitalSuppressionService.acquireCommitted(player,
+                                VitalSuppressionService.UNTIL_RELEASED, 10);
+                        localTimed = VitalSuppressionService.acquireCommitted(player,
                                 AcademyCraft.academy("smoke_player_zero"), 1200, 8);
                         prepared = EntityCutEffects.prepare(player,
                                 new CutPlane(player.getBoundingBox().getCenter(), new Vec3(1, .35, 0)));
@@ -338,7 +380,7 @@ public final class EntityCutClientSmoke {
                                     && !EntityCutClient.hasRenderedReplacement(mc.player.getUUID())
                                     && EntityCutClient.diagnostics().activePieces() == 0,
                             "Local respawn retained cut state or reduced health");
-                    require(new org.academy.internal.client.render.entitycut.VanillaEntitySnapshot().capture(mc.player, 1).isPresent(),
+                    require(new VanillaEntitySnapshot().capture(mc.player, 1).isPresent(),
                             "Local respawned model cannot render");
                     PASSED.add("local_player_respawn_health_and_third_person_model_restored");
                     capture(mc, "local_player_respawn");
@@ -351,7 +393,7 @@ public final class EntityCutClientSmoke {
                 }
                 case WAIT_CLEANUP -> {
                     if (System.getProperty("academy.entityCutSmoke.skill", "generic").equals("zero")) {
-                        require(org.academy.internal.client.render.vfx.ZeroDimensionCutVfx.sampledFrames() > 0,
+                        require(ZeroDimensionCutVfx.sampledFrames() > 0,
                                 "Zero dimension green beam VFX was never submitted");
                     }
                     var diagnostics = EntityCutClient.diagnostics();
@@ -406,12 +448,12 @@ public final class EntityCutClientSmoke {
             require(level.getServer().getWorldPath(LevelResource.ROOT).toRealPath()
                             .startsWith(directory.resolve("saves").toRealPath()),
                     "Smoke world resolves outside its isolated saves directory");
-        } catch (java.io.IOException error) {
+        } catch (IOException error) {
             throw new IllegalStateException("Cannot verify the isolated smoke world", error);
         }
-        for (var leftover : level.getEntitiesOfClass(net.minecraft.world.entity.Entity.class,
-                new net.minecraft.world.phys.AABB(2040, 200, 2040, 2057, 208, 2057),
-                living -> !(living instanceof net.minecraft.world.entity.player.Player))) {
+        for (var leftover : level.getEntitiesOfClass(Entity.class,
+                new AABB(2040, 200, 2040, 2057, 208, 2057),
+                living -> !(living instanceof Player))) {
             leftover.discard();
         }
         for (var cell : BlockPos.betweenClosed(new BlockPos(2040, 200, 2040), new BlockPos(2056, 207, 2056))) {
@@ -420,7 +462,7 @@ public final class EntityCutClientSmoke {
                     : Blocks.AIR.defaultBlockState(), 3);
         }
         level.getServer().setWeatherParameters(6000, 0, false, false);
-        if (!armorProbe().isEmpty()) level.getServer().setDifficulty(net.minecraft.world.Difficulty.NORMAL, true);
+        if (!armorProbe().isEmpty()) level.getServer().setDifficulty(Difficulty.NORMAL, true);
         level.dimensionType().defaultClock().ifPresent(clock -> level.getServer().clockManager().setTotalTicks(clock, 6000));
         player.setGameMode(GameType.CREATIVE);
         player.setNoGravity(true);
@@ -431,30 +473,30 @@ public final class EntityCutClientSmoke {
     }
 
     private static void spawnTarget(ServerPlayer player) {
-        var typeId = net.minecraft.resources.Identifier.parse(System.getProperty("academy.entityCutSmoke.entityType", "minecraft:cow"));
+        var typeId = Identifier.parse(System.getProperty("academy.entityCutSmoke.entityType", "minecraft:cow"));
         if (isPlayerProbe()) {
             boolean slim = System.getProperty("academy.entityCutSmoke.playerModel", "wide").equals("slim");
-            var profile = new com.mojang.authlib.GameProfile(new UUID(0, slim ? 0 : 15), "CutPlayer");
-            var cookie = net.minecraft.server.network.CommonListenerCookie.createInitial(profile, false);
-            var options = new net.minecraft.server.level.ClientInformation("en_us", 2,
-                    net.minecraft.world.entity.player.ChatVisiblity.FULL, true, 127,
-                    net.minecraft.world.entity.HumanoidArm.RIGHT, false, false, net.minecraft.server.level.ParticleStatus.ALL);
+            var profile = new GameProfile(new UUID(0, slim ? 0 : 15), "CutPlayer");
+            var cookie = CommonListenerCookie.createInitial(profile, false);
+            var options = new ClientInformation("en_us", 2,
+                    ChatVisiblity.FULL, true, 127,
+                    HumanoidArm.RIGHT, false, false, ParticleStatus.ALL);
             var subject = new ServerPlayer(player.level().getServer(), player.level(), profile, options);
-            var connection = new net.minecraft.network.Connection(net.minecraft.network.protocol.PacketFlow.SERVERBOUND) {
+            var connection = new Connection(PacketFlow.SERVERBOUND) {
                 @Override public boolean isMemoryConnection() { return true; }
             };
-            new io.netty.channel.embedded.EmbeddedChannel(connection);
-            net.neoforged.neoforge.network.registration.NetworkRegistry.configureMockConnection(connection);
+            new EmbeddedChannel(connection);
+            NetworkRegistry.configureMockConnection(connection);
             player.level().getServer().getPlayerList().placeNewPlayer(connection, subject, cookie);
             subject.connection.markClientLoaded();
             subject.setGameMode(GameType.SURVIVAL);
             target = subject;
         } else {
-            var type = net.minecraft.core.registries.BuiltInRegistries.ENTITY_TYPE.getValue(typeId);
+            var type = BuiltInRegistries.ENTITY_TYPE.getValue(typeId);
             require(type != null, "Missing fixture entity " + typeId);
-            var created = type.create(player.level(), net.minecraft.world.entity.EntitySpawnReason.COMMAND);
-            require(created instanceof net.minecraft.world.entity.Mob, "Fixture must be a mob " + typeId);
-            var mob = (net.minecraft.world.entity.Mob) created;
+            var created = type.create(player.level(), EntitySpawnReason.COMMAND);
+            require(created instanceof Mob, "Fixture must be a mob " + typeId);
+            var mob = (Mob) created;
             mob.setNoAi(true);
             mob.setPersistenceRequired();
             target = mob;
@@ -464,11 +506,11 @@ public final class EntityCutClientSmoke {
         target.snapTo(TARGET_POSITION.x, TARGET_POSITION.y, TARGET_POSITION.z, 180, 0);
         target.setNoGravity(true);
         if (!armorProbe().isEmpty()) {
-            var armor = java.util.Map.of(EquipmentSlot.HEAD, "_helmet", EquipmentSlot.CHEST, "_plate",
+            var armor = Map.of(EquipmentSlot.HEAD, "_helmet", EquipmentSlot.CHEST, "_plate",
                     EquipmentSlot.LEGS, "_legs", EquipmentSlot.FEET, "_boots");
             for (var entry : armor.entrySet()) {
-                var id = net.minecraft.resources.Identifier.fromNamespaceAndPath("hbm", armorProbe() + entry.getValue());
-                var item = net.minecraft.core.registries.BuiltInRegistries.ITEM.getValue(id);
+                var id = Identifier.fromNamespaceAndPath("hbm", armorProbe() + entry.getValue());
+                var item = BuiltInRegistries.ITEM.getValue(id);
                 require(item != null && item != Items.AIR, "Missing armor fixture " + id);
                 target.setItemSlot(entry.getKey(), new ItemStack(item));
             }
@@ -490,7 +532,7 @@ public final class EntityCutClientSmoke {
     private static void respawnTarget(ServerPlayer observer) {
         var restored = respawnPlayer((ServerPlayer) target);
         restored.setNoGravity(true);
-        restored.teleportTo(observer.level(), TARGET_POSITION.x, 201, TARGET_POSITION.z, java.util.Set.of(), 180, 0, true);
+        restored.teleportTo(observer.level(), TARGET_POSITION.x, 201, TARGET_POSITION.z, Set.of(), 180, 0, true);
         target = restored;
         pointCamera(observer, FRONT_CAMERA);
         respawnReady = true;
@@ -498,13 +540,13 @@ public final class EntityCutClientSmoke {
 
     private static ServerPlayer respawnPlayer(ServerPlayer old) {
         require(!old.isAlive(), "Player fixture did not die before respawn");
-        old.connection.handleClientCommand(new net.minecraft.network.protocol.game.ServerboundClientCommandPacket(
-                net.minecraft.network.protocol.game.ServerboundClientCommandPacket.Action.PERFORM_RESPAWN));
+        old.connection.handleClientCommand(new ServerboundClientCommandPacket(
+                ServerboundClientCommandPacket.Action.PERFORM_RESPAWN));
         var restored = old.connection.player;
         restored.connection.markClientLoaded();
         require(restored != old && restored.getUUID().equals(old.getUUID()), "Respawn did not replace player instance");
-        require(!org.academy.api.server.entity.VitalSuppressionService.isSuppressed(restored)
-                        && !org.academy.api.server.entity.EntityExecutionService.isTerminal(restored),
+        require(!VitalSuppressionService.isSuppressed(restored)
+                        && !EntityExecutionService.isTerminal(restored),
                 "Respawn inherited terminal or health suppression state");
         restored.setHealth(1);
         restored.heal(restored.getMaxHealth());
@@ -571,24 +613,24 @@ public final class EntityCutClientSmoke {
     }
 
     private static void castSkillProbe(ServerPlayer player, String probe) {
-        var system = org.academy.api.server.ability.AbilitySystemServer.getSystem(player);
+        var system = AbilitySystemServer.getSystem(player);
         var category = switch (probe) {
-            case "zero" -> org.academy.internal.common.ability.AbilityCategories.MELTDOWNER.get();
-            case "laminar" -> org.academy.internal.common.ability.AbilityCategories.AEROMANIP.get();
-            case "darkmatter" -> org.academy.internal.common.ability.AbilityCategories.DARKMATTER.get();
-            case "spatial" -> org.academy.internal.common.ability.AbilityCategories.TELEPORT.get();
+            case "zero" -> AbilityCategories.MELTDOWNER.get();
+            case "laminar" -> AbilityCategories.AEROMANIP.get();
+            case "darkmatter" -> AbilityCategories.DARKMATTER.get();
+            case "spatial" -> AbilityCategories.TELEPORT.get();
             default -> throw new IllegalArgumentException("Unknown skill probe " + probe);
         };
         system.setPlayerAbilityCategory(player.getUUID(), category);
         system.setPlayerLevel(player.getUUID(), 5);
         system.setPlayerBaseMaxCP(player.getUUID(), 100_000);
         system.setPlayerAvailableCP(player.getUUID(), 100_000);
-        system.setPlayerStatus(player.getUUID(), org.academy.api.common.data.AbilityData.Status.NORMAL);
+        system.setPlayerStatus(player.getUUID(), AbilityData.Status.NORMAL);
         var skill = switch (probe) {
-            case "zero" -> org.academy.internal.common.ability.Skills.ZERO_DIMENSION_POINT.get();
-            case "laminar" -> org.academy.internal.common.ability.Skills.LAMINAR_CUTTER.get();
-            case "darkmatter" -> org.academy.internal.common.ability.Skills.DARKMATTER_CUT.get();
-            default -> org.academy.internal.common.ability.Skills.SPACIAL_EXCISION.get();
+            case "zero" -> Skills.ZERO_DIMENSION_POINT.get();
+            case "laminar" -> Skills.LAMINAR_CUTTER.get();
+            case "darkmatter" -> Skills.DARKMATTER_CUT.get();
+            default -> Skills.SPACIAL_EXCISION.get();
         };
         system.addPlayerSkill(player, skill.getKeyString());
         if (!skill.isEnabled(player)) system.toggleSkill(player.getUUID(), skill.getKeyString());
@@ -597,11 +639,11 @@ public final class EntityCutClientSmoke {
         switch (probe) {
             case "zero" -> {
                 var before = system.getPlayerAvailableCP(player.getUUID());
-                cast = org.academy.internal.common.ability.meltdowner.skills.lv5.ZeroDimensionPoint.Server.tryCast(player, direction);
+                cast = ZeroDimensionPoint.Server.tryCast(player, direction);
                 var after = system.getPlayerAvailableCP(player.getUUID());
                 require(after < before, "Zero dimension did not pay CP");
                 if (!SHORT) {
-                    require(org.academy.internal.common.ability.meltdowner.skills.lv5.ZeroDimensionPoint.Server.tryCast(player, direction),
+                    require(ZeroDimensionPoint.Server.tryCast(player, direction),
                             "Zero dimension retained a cast cooldown");
                     require(system.getPlayerAvailableCP(player.getUUID()) < after, "Second cast did not pay its own CP");
                     require(skill.getIterationTicks(player) == 50, "Zero dimension long iteration was capped");
@@ -613,31 +655,31 @@ public final class EntityCutClientSmoke {
             }
             case "laminar" -> {
                 system.setPlayerCurrMP(player.getUUID(), 1000);
-                cast = org.academy.internal.common.ability.aeromanip.skills.lv3.LaminarCutter.Server.tryProgramCast(
+                cast = LaminarCutter.Server.tryProgramCast(
                         player, direction, 32, 1, -1);
             }
             case "darkmatter" -> {
-                system.addPlayerSkill(player, org.academy.internal.common.ability.Skills.DARKMATTER_GENERATION.get().getKeyString());
+                system.addPlayerSkill(player, Skills.DARKMATTER_GENERATION.get().getKeyString());
                 require(system.getDarkmatterResourceManager().debugSetPools(player, 100, 0, 0, 0), "Matter fixture rejected");
                 var close = target.position().add(0, -.6, -3);
                 player.connection.teleport(close.x, close.y, close.z, 0, 0);
                 // The cone is rooted at torso height, matching its graph origin.
                 direction = target.getBoundingBox().getCenter().subtract(player.position().add(0, player.getBbHeight() * .5, 0));
-                cast = org.academy.internal.common.ability.darkmatter.skills.lv2.DarkmatterCut.Server.tryCast(player, direction);
+                cast = DarkmatterCut.Server.tryCast(player, direction);
                 pointCamera(player, FRONT_CAMERA);
             }
             default -> {
-                cast = org.academy.internal.common.ability.teleport.skills.lv5.SpacialExcision.Server.tryActivate(player);
-                var teleport = org.academy.internal.common.ability.Skills.SELF_TELEPORT.get();
+                cast = SpacialExcision.Server.tryActivate(player);
+                var teleport = Skills.SELF_TELEPORT.get();
                 system.addPlayerSkill(player, teleport.getKeyString());
                 if (!teleport.isEnabled(player)) system.toggleSkill(player.getUUID(), teleport.getKeyString());
                 var delta = target.getBoundingBox().getCenter().subtract(player.getBoundingBox().getCenter());
                 player.setYRot((float) Math.toDegrees(Math.atan2(-delta.x, delta.z)));
                 player.setXRot((float) -Math.toDegrees(Math.atan2(delta.y, Math.hypot(delta.x, delta.z))));
-                var packet = new org.academy.internal.common.ability.teleport.skills.lv2.SelfTeleport.SelfTeleportPacket(delta.length() * 2);
+                var packet = new SelfTeleport.SelfTeleportPacket(delta.length() * 2);
                 packet.setPacketListener(player.connection);
                 var before = player.position();
-                org.academy.internal.common.ability.teleport.skills.lv2.SelfTeleport.Server.handleTeleport(packet);
+                SelfTeleport.Server.handleTeleport(packet);
                 require(player.position().distanceToSqr(before) > 1, "Teleport execution failed");
                 pointCamera(player, FRONT_CAMERA);
             }
@@ -726,7 +768,7 @@ public final class EntityCutClientSmoke {
         if (physics.sleepingBodies() == 2 && physics.collisionContacts() > 0) settledPhysics = physics;
     }
 
-    private static void writeResult(boolean success, String reason) throws java.io.IOException {
+    private static void writeResult(boolean success, String reason) throws IOException {
         if (directory == null || !directory.getFileName().toString().startsWith("entity-cut-smoke")) return;
         var result = new LinkedHashMap<String, Object>();
         result.put("success", success);

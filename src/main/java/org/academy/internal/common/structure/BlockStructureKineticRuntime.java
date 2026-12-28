@@ -194,7 +194,7 @@ public final class BlockStructureKineticRuntime {
     }
 
     @SubscribeEvent
-    public static void onServerStopped(ServerStoppedEvent event) {
+    public static void onServerStopped(ServerStoppedEvent ignored) {
         ACTIVE.clear();
     }
 

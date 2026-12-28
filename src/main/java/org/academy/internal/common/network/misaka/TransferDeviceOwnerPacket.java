@@ -5,7 +5,6 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
-import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.network.ServerGamePacketListenerImpl;
 import org.academy.internal.common.network.PacketTypes;
 import org.academy.internal.server.misaka.MisakaDeviceOwnership;
@@ -69,9 +68,7 @@ public final class TransferDeviceOwnerPacket
         @SubscribePacket
         public static void handle(TransferDeviceOwnerPacket packet) {
             var player = packet.getPacketListener().getPlayer();
-            if (!(player.level() instanceof ServerLevel level)) {
-                return;
-            }
+            var level = player.level();
             var result = MisakaDeviceOwnership.transfer(
                     level,
                     packet.devicePos(),

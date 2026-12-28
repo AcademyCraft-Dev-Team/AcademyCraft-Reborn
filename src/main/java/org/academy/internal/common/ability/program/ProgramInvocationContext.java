@@ -1,5 +1,12 @@
 package org.academy.internal.common.ability.program;
 
+import net.minecraft.server.level.ServerPlayer;
+import org.academy.api.common.ability.program.ProgramDirection;
+import org.academy.api.common.ability.program.ProgramPackage;
+import org.academy.api.common.ability.program.ProgramRunStatus;
+import org.academy.api.common.ability.program.ProgramValue;
+import org.academy.api.common.ability.program.ProgramWorldPosition;
+import org.academy.api.server.ability.mentalout.MentaloutEffects;
 import org.academy.internal.common.ability.program.registry.CommonProgramNodeCatalog;
 import org.academy.api.server.ability.darkmatter.DarkmatterBlocks.Event;
 
@@ -43,7 +50,7 @@ public final class ProgramInvocationContext {
     private @Nullable PackageLibrary packages;
     private @Nullable Event blockEvent;
     private @Nullable UUID launchedProjectile;
-    private Map<String, org.academy.api.common.ability.program.ProgramValue<?>> eventArguments = Map.of();
+    private Map<String, ProgramValue<?>> eventArguments = Map.of();
     private boolean attentionCaptured;
     private boolean loopStopRequested;
     private @Nullable UUID attentionTarget;
@@ -54,18 +61,18 @@ public final class ProgramInvocationContext {
     long observationBookRevision = -1;
     ProgramRunObservations.@Nullable Binding observation;
 
-    record CasterSight(org.academy.api.common.ability.program.ProgramWorldPosition eye,
-                       org.academy.api.common.ability.program.ProgramDirection direction) {
-        static CasterSight capture(net.minecraft.server.level.ServerPlayer player) {
+    record CasterSight(ProgramWorldPosition eye,
+                       ProgramDirection direction) {
+        static CasterSight capture(ServerPlayer player) {
             var eye = player.getEyePosition();
             var look = player.getLookAngle();
-            return new CasterSight(new org.academy.api.common.ability.program.ProgramWorldPosition(
+            return new CasterSight(new ProgramWorldPosition(
                     player.level().dimension().identifier(), eye.x, eye.y, eye.z),
-                    new org.academy.api.common.ability.program.ProgramDirection(look.x, look.y, look.z));
+                    new ProgramDirection(look.x, look.y, look.z));
         }
     }
 
-    void captureCasterSight(net.minecraft.server.level.ServerPlayer player) {
+    void captureCasterSight(ServerPlayer player) {
         if (casterSight == null) casterSight = CasterSight.capture(player);
     }
 
@@ -175,7 +182,7 @@ public final class ProgramInvocationContext {
         return errorsSilenced;
     }
 
-    void bindPackages(Identifier category, Map<String, org.academy.api.common.ability.program.ProgramPackage> library,
+    void bindPackages(Identifier category, Map<String, ProgramPackage> library,
                       Set<Identifier> capabilities) {
         if (!library.isEmpty()) packages = new PackageLibrary(category, library, capabilities);
     }
@@ -183,7 +190,7 @@ public final class ProgramInvocationContext {
     @Nullable PackageLibrary packages() { return packages; }
 
     void bindBlockEvent(Event event,
-                        Map<String, org.academy.api.common.ability.program.ProgramValue<?>> arguments) {
+                        Map<String, ProgramValue<?>> arguments) {
         blockEvent = event;
         eventArguments = Map.copyOf(arguments);
     }
@@ -192,14 +199,14 @@ public final class ProgramInvocationContext {
         return Optional.ofNullable(blockEvent);
     }
 
-    Map<String, org.academy.api.common.ability.program.ProgramValue<?>> eventArguments() {
+    Map<String, ProgramValue<?>> eventArguments() {
         return eventArguments;
     }
 
-    void captureAttention(net.minecraft.server.level.ServerPlayer player) {
+    void captureAttention(ServerPlayer player) {
         if (attentionCaptured || blockEvent != null) return;
         attentionCaptured = true;
-        attentionTarget = org.academy.api.server.ability.mentalout.MentaloutEffects.takeAttention(player);
+        attentionTarget = MentaloutEffects.takeAttention(player);
     }
 
     @Nullable UUID consumeAttention() {
@@ -216,7 +223,7 @@ public final class ProgramInvocationContext {
         return loopStopRequested;
     }
 
-    record PackageLibrary(Identifier category, Map<String, org.academy.api.common.ability.program.ProgramPackage> entries,
+    record PackageLibrary(Identifier category, Map<String, ProgramPackage> entries,
                           Set<Identifier> capabilities) {
         PackageLibrary {
             entries = Map.copyOf(entries);
@@ -230,7 +237,7 @@ public final class ProgramInvocationContext {
         settlementListener = Objects.requireNonNull(listener);
     }
 
-    void reportSettlement(org.academy.api.common.ability.program.ProgramRunStatus.Phase phase,
+    void reportSettlement(ProgramRunStatus.Phase phase,
                           int nodeId, ProgramVmDiagnostic diagnostic, @Nullable String port, @Nullable String detail) {
         if (settlementListener == null) return;
         var listener = settlementListener;

@@ -1,11 +1,15 @@
 package org.academy.api.common.structure;
 
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.world.entity.Entity;
 import org.academy.internal.common.structure.StructureBackendRouter;
 import org.academy.internal.common.structure.upgrade.control.LiveStructureExtraction;
+import org.academy.internal.common.structure.upgrade.control.LiveStructureOrientation;
+import org.academy.internal.common.structure.upgrade.lifecycle.SkillStructureRestoration;
 import org.academy.internal.common.sublevel.SubLevelDirectControl;
+import org.academy.internal.common.sublevel.SubLevelOrientationAccess;
 import org.academy.internal.common.sublevel.SubLevelStructureRefs;
 import org.jspecify.annotations.Nullable;
 
@@ -81,7 +85,7 @@ public final class StructureDirectControl {
             var standing = LEASES.get(reference);
             var status = decideAcquire(probe, standing, actor.getUUID(), controlId);
             if (status == Status.ACTIVE) {
-                org.academy.internal.common.structure.upgrade.lifecycle.SkillStructureRestoration.activity(host.getServer(), reference);
+                SkillStructureRestoration.activity(host.getServer(), reference);
                 if (standing != null && !standing.controlId().equals(controlId)) cancel(reference, standing.controlId());
                 LEASES.put(reference, new Lease(actor.getUUID(), controlId, probe.runtimeId()));
                 ACTORS.put(reference, actor);
@@ -156,14 +160,14 @@ public final class StructureDirectControl {
                 if (!(actor.level() instanceof ServerLevel host) || host.getServer() != server) continue;
                 var lease = LEASES.get(reference);
                 if (lease == null) { ACTORS.remove(reference); continue; }
-                boolean disconnected = actor instanceof net.minecraft.server.level.ServerPlayer player && player.hasDisconnected();
+                boolean disconnected = actor instanceof ServerPlayer player && player.hasDisconnected();
                 if (actorLeaseEnded(actor.isAlive(), actor.isRemoved(), disconnected,
                         reference.dimension().equals(host.dimension().identifier()))) {
                     release(reference, lease.controlId());
                     continue;
                 }
                 boolean local = SubLevelStructureRefs.isSubLevel(reference);
-                if (local || !(org.academy.internal.common.structure.upgrade.control.LiveStructureOrientation.controls(host, reference)
+                if (local || !(LiveStructureOrientation.controls(host, reference)
                         || LiveStructureExtraction.controls(host, reference))) {
                     var probe = local ? leaseProbe(host, reference) : StructureBackendRouter.probeDirectControl(host, reference);
                     if (probeRevokesLease(probe, lease.runtimeId(), local)) release(reference, lease.controlId());
@@ -182,7 +186,7 @@ public final class StructureDirectControl {
     }
 
     private static void cancel(StructureRef reference, UUID controlId) {
-        org.academy.internal.common.structure.upgrade.control.LiveStructureOrientation.cancel(reference, controlId);
+        LiveStructureOrientation.cancel(reference, controlId);
         LiveStructureExtraction.cancel(reference, controlId);
         if (SubLevelStructureRefs.isSubLevel(reference)) SubLevelDirectControl.cancel(reference, controlId);
     }
@@ -190,11 +194,11 @@ public final class StructureDirectControl {
     private static Probe leaseProbe(ServerLevel host, StructureRef reference) {
         var probe = StructureBackendRouter.probeDirectControl(host, reference);
         if (probe.state() == Probe.State.UNAVAILABLE && SubLevelStructureRefs.isSubLevel(reference)
-                && (org.academy.internal.common.structure.upgrade.control.LiveStructureOrientation.controls(host, reference)
+                && (LiveStructureOrientation.controls(host, reference)
                 || LiveStructureExtraction.controls(host, reference))) {
             // Keep the exact existing lease while this body alone waits for terrain. No impulse
             // can pass the paused native body, and the angular registry still enforces timeout.
-            var body = org.academy.internal.common.sublevel.SubLevelOrientationAccess.INSTANCE.observe(host, reference);
+            var body = SubLevelOrientationAccess.INSTANCE.observe(host, reference);
             if (body.isPresent() && !body.get().terrainReady()) return Probe.ready(body.get().runtimeId());
         }
         return probe;

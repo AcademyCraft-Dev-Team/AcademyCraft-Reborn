@@ -28,20 +28,20 @@ public final class VectorEffectDamageGuard {
     public static void enforceApplied(LivingDamageEvent.Pre event) { neutralizeRejected(event); }
 
     private static void cancelRejected(LivingIncomingDamageEvent event) {
-        if (!rejected(event.getSource(), event.getEntity())) return;
+        if (allowsHit(event.getSource(), event.getEntity())) return;
         event.setCanceled(true);
         event.getContainer().setShouldCauseSideEffects(false);
     }
 
     private static void neutralizeRejected(LivingDamageEvent.Pre event) {
-        if (!rejected(event.getSource(), event.getEntity())) return;
+        if (allowsHit(event.getSource(), event.getEntity())) return;
         event.setNewDamage(0);
         event.getContainer().setShouldCauseSideEffects(false);
     }
 
-    private static boolean rejected(DamageSource source, Entity target) {
+    private static boolean allowsHit(DamageSource source, Entity target) {
         // Never guess from a shooter: another projectile or a melee action may share that owner.
-        return source.getDirectEntity() instanceof Projectile projectile
-                && VectorOperationRuntime.blocksHit(projectile, target);
+        return !(source.getDirectEntity() instanceof Projectile projectile)
+                || !VectorOperationRuntime.blocksHit(projectile, target);
     }
 }

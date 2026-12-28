@@ -1,6 +1,7 @@
 package org.academy.internal.server.entity.gametest;
 
 import com.mojang.serialization.MapCodec;
+import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.gametest.framework.GameTestHelper;
@@ -32,7 +33,8 @@ import org.academy.AcademyCraft;
 import org.academy.api.common.damage.DamageComposition;
 import org.academy.api.common.damage.SkillDamageSource;
 import org.academy.api.server.ability.AbilitySystemServer;
-import org.academy.api.server.entity.EntityExecutionService;
+import org.academy.api.server.damage.HealthDamageObservations;
+import org.academy.api.server.entity.EntityDeathService;
 import org.academy.internal.common.ability.AbilityCategories;
 import org.academy.internal.common.ability.Skills;
 import org.academy.internal.common.ability.accelerator.skills.lv5.CrossingTheAbyss;
@@ -40,6 +42,7 @@ import org.academy.internal.common.ability.program.CapturedProgramPlayer;
 import org.academy.internal.common.attachment.AttachmentTypes;
 import org.academy.internal.common.world.damagesource.DamageTypes;
 import org.academy.internal.common.world.damagesource.SkillDamageUtil;
+import org.academy.internal.server.entity.EntityDeathRuntime;
 import org.academy.mixin.common.LivingEntityDamageInvoker;
 import org.jspecify.annotations.NonNull;
 
@@ -170,11 +173,11 @@ public final class DamageCompletionGameTests {
             cow.deathEvents++;
             cow.deathSource = event.getSource();
             cow.declaredDead = ((LivingEntityDamageInvoker) (Object) cow).academy$isDead() && cow.lootCalls == 1;
-            cow.duplicateKillDeclaration = org.academy.api.server.damage.HealthDamageObservations
+            cow.duplicateKillDeclaration = HealthDamageObservations
                     .claimSkillKillNotification(cow);
             event.setCanceled(true);
             cow.setHealth(40);
-            org.academy.api.server.entity.EntityDeathService.completeLethalDamage(
+            EntityDeathService.completeLethalDamage(
                     (ServerLevel) cow.level(), cow, event.getSource());
             throw new IllegalStateException("Expected death notification failure");
         };
@@ -185,7 +188,7 @@ public final class DamageCompletionGameTests {
             NeoForge.EVENT_BUS.addListener(EventPriority.HIGHEST, true, LivingDeathEvent.class, death);
         }
 
-        private CompletionCow spawn(boolean refuseHurt, Vec3 offset) {
+        private void spawn(boolean refuseHurt, Vec3 offset) {
             var cow = new CompletionCow(player.level(), refuseHurt);
             cow.setNoAi(true);
             cow.setNoGravity(true);
@@ -194,12 +197,11 @@ public final class DamageCompletionGameTests {
             cow.setPos(player.position().add(offset));
             require(player.level().addFreshEntity(cow), "Completion fixture admission failed");
             targets.add(cow);
-            return cow;
         }
 
         private void verifyDeath(CompletionCow cow, DamageSource source) {
             require(cow.getHealth() == 0 && !cow.isAlive() && !cow.isRemoved()
-                            && org.academy.internal.server.entity.EntityDeathRuntime.isLethal(cow),
+                            && EntityDeathRuntime.isLethal(cow),
                     "Notification failures must preserve the committed death and its animation window");
             require(cow.deathEvents == 1 && cow.deathCalls == 1 && cow.lootCalls == 1 && cow.declaredDead,
                     "Death receipt must follow death and loot exactly once");
@@ -280,7 +282,7 @@ public final class DamageCompletionGameTests {
         private static final MapCodec<CompletionTest> CODEC = TestData.CODEC.xmap(CompletionTest::new, CompletionTest::info);
         private CompletionTest(TestData<Holder<TestEnvironmentDefinition<?>>> info) { super(info); }
         @Override public void run(GameTestHelper helper) {
-            var origin = helper.absolutePos(new net.minecraft.core.BlockPos(3, 3, 3));
+            var origin = helper.absolutePos(new BlockPos(3, 3, 3));
             var player = CapturedProgramPlayer.create(helper.getLevel(), UUID.randomUUID(), "damage-receipt",
                     new Vec3((origin.getX() & ~15) + 1.5, origin.getY(), (origin.getZ() & ~15) + 5.5));
             var chunk = player.player().chunkPosition();

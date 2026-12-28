@@ -1,6 +1,8 @@
 package org.academy.internal.client.validation;
 
+import io.netty.buffer.Unpooled;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.level.ClipContext;
@@ -18,6 +20,9 @@ import org.academy.internal.common.ability.accelerator.program.ServerAccelerator
 import org.academy.internal.common.ability.aeromanip.program.ServerAeromanipProgramRuntime;
 import org.academy.internal.common.ability.electromaster.program.ServerElectromasterProgramRuntime;
 import org.academy.internal.common.ability.program.ServerProgramTargetResolver;
+import org.academy.internal.common.network.SubLevelStatePacket;
+import org.academy.internal.common.world.entity.EntityTypes;
+import org.academy.internal.common.world.entity.skill.HighSpeedJetNozzle;
 import org.academy.nativebridge.physics.PhysicsVector;
 import org.academy.internal.common.sublevel.*;
 
@@ -31,7 +36,7 @@ final class SubLevelControlSmoke {
     private static int wait;
     private static int lastServerTick = -1;
     private static UUID captureTransaction;
-    private static org.academy.internal.common.world.entity.skill.HighSpeedJetNozzle nozzle;
+    private static HighSpeedJetNozzle nozzle;
     private static SubLevelId id;
     private static ProgramStructureReference reference;
     private static ProgramStructureControl control;
@@ -83,14 +88,14 @@ final class SubLevelControlSmoke {
             id = SubLevelStructureRefs.id(captured.structure().orElseThrow()).orElseThrow();
             captureTransaction = null;
             var body = runtime.get(id).orElseThrow();
-            var full = io.netty.buffer.Unpooled.buffer();
-            var delta = io.netty.buffer.Unpooled.buffer();
+            var full = Unpooled.buffer();
+            var delta = Unpooled.buffer();
             try {
                 var view = runtime.view(id);
-                var codec = org.academy.internal.common.network.SubLevelStatePacket.CODEC;
-                codec.encode(full, new org.academy.internal.common.network.SubLevelStatePacket(id, body.plot(),
+                var codec = SubLevelStatePacket.CODEC;
+                codec.encode(full, new SubLevelStatePacket(id, body.plot(),
                         body.pose(), runtime.localCollisionBoxes(id), view, false, true));
-                codec.encode(delta, new org.academy.internal.common.network.SubLevelStatePacket(id, body.plot(),
+                codec.encode(delta, new SubLevelStatePacket(id, body.plot(),
                         body.pose(), runtime.localCollisionBoxes(id), view, false, false));
                 check(full.readableBytes() - delta.readableBytes() == view.cells().size() * 10 + 1, "delta repeats cells");
                 check(codec.decode(full).view().cells().equals(view.cells()), "full snapshot loses cells");
@@ -100,9 +105,9 @@ final class SubLevelControlSmoke {
             reference = new ProgramStructureReference(SubLevelStructureRefs.of(body,
                     player.level().dimension().identifier(), identity.generation()), identity.runtimeId());
             if (family == 0) {
-                nozzle = new org.academy.internal.common.world.entity.skill.HighSpeedJetNozzle(
-                        org.academy.internal.common.world.entity.EntityTypes.HIGH_SPEED_JET_NOZZLE.get(), player.level());
-                nozzle.attachToStructure(player.getUUID(), reference.reference(), BlockPos.ZERO, net.minecraft.core.Direction.DOWN);
+                nozzle = new HighSpeedJetNozzle(
+                        EntityTypes.HIGH_SPEED_JET_NOZZLE.get(), player.level());
+                nozzle.attachToStructure(player.getUUID(), reference.reference(), BlockPos.ZERO, Direction.DOWN);
                 player.level().addFreshEntity(nozzle);
             }
             check(StructureSpaces.resolve(server, reference.reference()).isPresent(), "public resolve");
@@ -112,8 +117,7 @@ final class SubLevelControlSmoke {
             check(!StructureDirectControl.submit(player.level(), reference.reference(), player, control.controlId(),
                     new StructurePhysicsControl.Force(new Vec3(1_000_000, 0, 0), new Vec3(1, 0, 0))),
                     "out-of-body force point accepted");
-            var center = body.pose().localToWorldPoint(body.localBounds().getCenter());
-            rotationCenter = center;
+            rotationCenter = body.pose().localToWorldPoint(body.localBounds().getCenter());
             beginRotation();
             wait = 0;
             phase = 10;

@@ -20,7 +20,7 @@ import static org.junit.jupiter.api.Assertions.*;
 class ProgramImmunityFilterTest {
     @Test
     void partitionsDistinctEntitiesInInputOrderAndReportsPresence() {
-        var checked = new ArrayList<Object>();
+        var checked = new ArrayList<>();
         var result = ProgramImmunityFilter.execute(inputs(List.of("normal", "immune", "other", "immune")), entity -> {
             checked.add(entity);
             return entity.equals("immune");

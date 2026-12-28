@@ -1,5 +1,6 @@
 package org.academy.api.client.gui.text.glyph.bitmap
 
+import org.academy.AcademyCraft
 import org.academy.api.client.gui.text.font.FontFace
 import org.academy.api.client.gui.text.glyph.RasterPathPolicy
 import org.academy.api.client.gui.text.glyph.RasterSpec
@@ -13,7 +14,7 @@ import kotlin.math.roundToInt
 import kotlin.math.roundToLong
 
 object GlyphRasterizer {
-    private val LOGGER = org.academy.AcademyCraft.getLogger()
+    private val LOGGER = AcademyCraft.getLogger()
 
     data class RawGlyph(
         val pixels: ByteArray,

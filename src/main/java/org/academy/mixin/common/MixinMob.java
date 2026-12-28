@@ -24,9 +24,9 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 @Mixin(Mob.class)
 public abstract class MixinMob implements MentalControlMobAccess {
     @Inject(method = "doHurtTarget", at = @At("HEAD"), cancellable = true)
-    private void academy$blockElectricalAttack(ServerLevel level, Entity target,
+    private void academy$blockElectricalAttack(ServerLevel ignoredLevel, Entity ignoredTarget,
                                                CallbackInfoReturnable<Boolean> cir) {
-        if (CategoryDamageRuntime.blocksMobAttack((Mob) (Object) this)) {
+        if (CategoryDamageRuntime.blocksMobAttack(Mob.class.cast(this))) {
             cir.setReturnValue(false);
         }
     }
@@ -79,7 +79,7 @@ public abstract class MixinMob implements MentalControlMobAccess {
 
     @Inject(method = "serverAiStep", at = @At("HEAD"), cancellable = true)
     private void academy$applyMentalControlBeforeAi(CallbackInfo ci) {
-        var mob = (Mob) (Object) this;
+        var mob = Mob.class.cast(this);
         if (MentalControlRuntime.isFrozen(mob) || NeedleDamage.isPinned(mob)) {
             var verticalVelocity = Math.min(0.0, mob.getDeltaMovement().y);
             mob.stopInPlace();
@@ -101,8 +101,8 @@ public abstract class MixinMob implements MentalControlMobAccess {
     }
 
     @Inject(method = "serverAiStep", at = @At("TAIL"))
-    private void academy$applyMentalControlAfterAi(CallbackInfo ci) {
-        var mob = (Mob) (Object) this;
+    private void academy$applyMentalControlAfterAi(CallbackInfo ignoredCi) {
+        var mob = Mob.class.cast(this);
         MentalControlRuntime.enforceTargetWhitelist(mob);
         academy$clearSuppressedCombatPose(mob);
         academy$maintainForcedTarget(mob);
@@ -113,7 +113,7 @@ public abstract class MixinMob implements MentalControlMobAccess {
             LivingEntity target,
             CallbackInfoReturnable<Boolean> cir
     ) {
-        var decision = MentalControlRuntime.attackDecision((Mob) (Object) this, target);
+        var decision = MentalControlRuntime.attackDecision(Mob.class.cast(this), target);
         if (decision == AttackDecision.ALLOW) cir.setReturnValue(true);
         if (decision == AttackDecision.DENY) cir.setReturnValue(false);
     }
@@ -124,15 +124,15 @@ public abstract class MixinMob implements MentalControlMobAccess {
             CallbackInfoReturnable<@Nullable LivingEntity> cir
     ) {
         if (target == null) return;
-        var decision = MentalControlRuntime.attackDecision((Mob) (Object) this, target);
+        var decision = MentalControlRuntime.attackDecision(Mob.class.cast(this), target);
         if (decision == AttackDecision.ALLOW) cir.setReturnValue(target);
         if (decision == AttackDecision.DENY) cir.setReturnValue(null);
     }
 
     @Inject(method = "getTarget", at = @At("HEAD"), cancellable = true)
     private void academy$getForcedMentalTarget(CallbackInfoReturnable<LivingEntity> cir) {
-        var target = MentalControlRuntime.getForcedTarget((Mob) (Object) this);
-        if (target == null) target = MentalControlRuntime.getGuardTarget((Mob) (Object) this);
+        var target = MentalControlRuntime.getForcedTarget(Mob.class.cast(this));
+        if (target == null) target = MentalControlRuntime.getGuardTarget(Mob.class.cast(this));
         if (target != null) {
             cir.setReturnValue(target);
         }
@@ -140,8 +140,8 @@ public abstract class MixinMob implements MentalControlMobAccess {
 
     @Inject(method = "getTargetUnchecked", at = @At("HEAD"), cancellable = true)
     private void academy$getUncheckedForcedMentalTarget(CallbackInfoReturnable<LivingEntity> cir) {
-        var target = MentalControlRuntime.getForcedTarget((Mob) (Object) this);
-        if (target == null) target = MentalControlRuntime.getGuardTarget((Mob) (Object) this);
+        var target = MentalControlRuntime.getForcedTarget(Mob.class.cast(this));
+        if (target == null) target = MentalControlRuntime.getGuardTarget(Mob.class.cast(this));
         if (target != null) {
             cir.setReturnValue(target);
         }
@@ -156,7 +156,7 @@ public abstract class MixinMob implements MentalControlMobAccess {
             )
     )
     private void academy$suppressVanillaTargetSelection(GoalSelector selector) {
-        if (!MentalControlRuntime.suppressesAutonomousTargeting((Mob) (Object) this)) {
+        if (!MentalControlRuntime.suppressesAutonomousTargeting(Mob.class.cast(this))) {
             selector.tick();
         }
     }
@@ -173,7 +173,7 @@ public abstract class MixinMob implements MentalControlMobAccess {
             GoalSelector selector,
             boolean tickAllRunning
     ) {
-        if (!MentalControlRuntime.suppressesAutonomousTargeting((Mob) (Object) this)) {
+        if (!MentalControlRuntime.suppressesAutonomousTargeting(Mob.class.cast(this))) {
             selector.tickRunningGoals(tickAllRunning);
         }
     }
@@ -187,7 +187,7 @@ public abstract class MixinMob implements MentalControlMobAccess {
             )
     )
     private void academy$suppressVanillaActions(GoalSelector selector) {
-        if (!MentalControlRuntime.suppressesAutonomousActions((Mob) (Object) this)) {
+        if (!MentalControlRuntime.suppressesAutonomousActions(Mob.class.cast(this))) {
             selector.tick();
         }
     }
@@ -204,7 +204,7 @@ public abstract class MixinMob implements MentalControlMobAccess {
             GoalSelector selector,
             boolean tickAllRunning
     ) {
-        if (!MentalControlRuntime.suppressesAutonomousActions((Mob) (Object) this)) {
+        if (!MentalControlRuntime.suppressesAutonomousActions(Mob.class.cast(this))) {
             selector.tickRunningGoals(tickAllRunning);
         }
     }
@@ -230,8 +230,8 @@ public abstract class MixinMob implements MentalControlMobAccess {
                     shift = At.Shift.BEFORE
             )
     )
-    private void academy$reassertMentalNavigation(CallbackInfo ci) {
-        MentalControlRuntime.beforeNavigationTick((Mob) (Object) this);
+    private void academy$reassertMentalNavigation(CallbackInfo ignoredCi) {
+        MentalControlRuntime.beforeNavigationTick(Mob.class.cast(this));
     }
 
     @Inject(
@@ -242,8 +242,8 @@ public abstract class MixinMob implements MentalControlMobAccess {
                     shift = At.Shift.BEFORE
             )
     )
-    private void academy$reassertMentalMovementAfterSpecialBrain(CallbackInfo ci) {
-        MentalControlRuntime.beforeMoveControlTick((Mob) (Object) this);
+    private void academy$reassertMentalMovementAfterSpecialBrain(CallbackInfo ignoredCi) {
+        MentalControlRuntime.beforeMoveControlTick(Mob.class.cast(this));
     }
 
     @Inject(
@@ -254,7 +254,7 @@ public abstract class MixinMob implements MentalControlMobAccess {
                     shift = At.Shift.BEFORE
             )
     )
-    private void academy$reassertMentalViewAfterSpecialBrain(CallbackInfo ci) {
-        MentalControlRuntime.beforeLookControlTick((Mob) (Object) this);
+    private void academy$reassertMentalViewAfterSpecialBrain(CallbackInfo ignoredCi) {
+        MentalControlRuntime.beforeLookControlTick(Mob.class.cast(this));
     }
 }

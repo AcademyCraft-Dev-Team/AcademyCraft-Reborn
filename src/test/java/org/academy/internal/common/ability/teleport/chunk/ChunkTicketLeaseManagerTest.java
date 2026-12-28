@@ -13,8 +13,8 @@ import static org.junit.jupiter.api.Assertions.*;
 class ChunkTicketLeaseManagerTest {
     @Test
     void waitsForEveryChunkBeforeContinuing() {
-        var first = new CompletableFuture<Object>();
-        var second = new CompletableFuture<Object>();
+        var first = new CompletableFuture<>();
+        var second = new CompletableFuture<>();
         var committed = new AtomicBoolean();
         var loading = ChunkTicketLeaseManager.awaitLoads(first, second)
                 .thenRun(() -> committed.set(true));
@@ -56,7 +56,7 @@ class ChunkTicketLeaseManagerTest {
 
     @Test
     void cancelledLoadNeverRunsTheCommit() {
-        var chunk = new CompletableFuture<Object>();
+        var chunk = new CompletableFuture<>();
         var committed = new AtomicBoolean();
         var loading = ChunkTicketLeaseManager.awaitLoads(chunk).thenRun(() -> committed.set(true));
         chunk.cancel(false);

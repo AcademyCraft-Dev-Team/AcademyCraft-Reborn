@@ -23,13 +23,13 @@ public final class NetworkRelaySatelliteItem extends Item implements GeoItem {
         super(properties.stacksTo(16));
     }
 
-    public static boolean isSatellite(ItemStack stack) {
+    public static boolean isSatellite(@Nullable ItemStack stack) {
         return stack != null && !stack.isEmpty()
                 && (stack.is(Items.NETWORK_RELAY_SATELLITE.get())
                 || stack.is(Items.HYPER_NETWORK_RELAY_SATELLITE.get()));
     }
 
-    public static boolean isHyper(ItemStack stack) {
+    public static boolean isHyper(@Nullable ItemStack stack) {
         return stack != null && !stack.isEmpty() && stack.is(Items.HYPER_NETWORK_RELAY_SATELLITE.get());
     }
 

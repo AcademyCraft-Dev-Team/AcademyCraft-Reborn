@@ -17,6 +17,8 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.util.Locale;
+import java.util.concurrent.ThreadLocalRandom;
 
 /**
  * 服务器预设歌单：config/academy/music/server_playlist.json，
@@ -77,7 +79,7 @@ public final class PresetPlaylistStore {
     public synchronized SharedTrackEntry next() {
         if (tracks.isEmpty()) return null;
         return switch (mode) {
-            case SHUFFLE -> tracks.get(java.util.concurrent.ThreadLocalRandom.current().nextInt(tracks.size()));
+            case SHUFFLE -> tracks.get(ThreadLocalRandom.current().nextInt(tracks.size()));
             case SEQUENTIAL, LOOP -> {
                 var entry = tracks.get(cursor % tracks.size());
                 cursor = (cursor + 1) % tracks.size();
@@ -136,7 +138,7 @@ public final class PresetPlaylistStore {
 
     private static Mode parseMode(String raw) {
         try {
-            return Mode.valueOf(raw.trim().toUpperCase(java.util.Locale.ROOT));
+            return Mode.valueOf(raw.trim().toUpperCase(Locale.ROOT));
         } catch (IllegalArgumentException exception) {
             return Mode.SEQUENTIAL;
         }

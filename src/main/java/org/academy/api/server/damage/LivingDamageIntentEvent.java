@@ -5,13 +5,16 @@ import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.resources.Identifier;
 import net.neoforged.neoforge.event.entity.living.LivingEvent;
 
+import java.util.HashSet;
+import java.util.Set;
+
 /** Non-cancellable, once-per-hit intended damage after the ordinary writer has had its opportunity. */
 public final class LivingDamageIntentEvent extends LivingEvent {
     private final DamageSource source;
     private final float beforeHealth, beforeAbsorption, damage;
     private final boolean bypassAbsorption;
     private boolean projectionApplied;
-    private final java.util.Set<Identifier> projectionSources = new java.util.HashSet<>();
+    private final Set<Identifier> projectionSources = new HashSet<>();
 
     public LivingDamageIntentEvent(LivingEntity subject, DamageSource source, float beforeHealth,
                                    float beforeAbsorption, float damage, boolean bypassAbsorption) {

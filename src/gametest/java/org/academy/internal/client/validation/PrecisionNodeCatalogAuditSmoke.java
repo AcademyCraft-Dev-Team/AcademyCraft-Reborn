@@ -14,6 +14,7 @@ import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
 import org.academy.AcademyCraft;
 import org.academy.api.client.ability.program.ProgramNodePalette;
+import org.academy.api.common.ability.program.ProgramNodeSchema;
 import org.academy.api.common.ability.program.ProgramNodeType;
 import org.academy.api.common.ability.program.ProgramPortDefinition;
 import org.academy.internal.client.ability.program.ProgramConfigurationOptions;
@@ -190,7 +191,7 @@ public final class PrecisionNodeCatalogAuditSmoke {
         return result;
     }
 
-    private static <C> org.academy.api.common.ability.program.ProgramNodeSchema resolved(ProgramNodeType<C> type, JsonElement encoded) {
+    private static <C> ProgramNodeSchema resolved(ProgramNodeType<C> type, JsonElement encoded) {
         try {
             var decoded = type.configurationCodec().parse(JsonOps.INSTANCE, encoded).result().orElse(null);
             return decoded == null ? null : type.resolvedSchema(decoded);

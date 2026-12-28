@@ -152,7 +152,7 @@ class AbilityInfoHud private constructor() {
     }
 
     @SubscribeEvent
-    fun onResizeDisplay(@Suppress("unused") event: ResizeDisplayEvent) {
+    fun onResizeDisplay(event: ResizeDisplayEvent) {
         context.rebuildLayout()
     }
 
@@ -399,7 +399,7 @@ class AbilityInfoHud private constructor() {
                             val current = AbilitySystemClient.getCurrMP().roundToInt()
                             val maxValue = maximum.roundToInt()
                             val label = if (category == AbilityCategories.ELECTROMASTER.get())
-                                net.minecraft.network.chat.Component.translatable("hud.academy.iron_sand.mass").string else "MP"
+                                Component.translatable("hud.academy.iron_sand.mass").string else "MP"
                             "$label $current/$maxValue"
                         } else {
                             ""

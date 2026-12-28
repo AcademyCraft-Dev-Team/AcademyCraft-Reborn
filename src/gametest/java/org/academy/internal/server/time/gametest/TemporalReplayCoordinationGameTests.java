@@ -103,7 +103,7 @@ public final class TemporalReplayCoordinationGameTests {
 
         private void start() {
             var dimension = TemporalScope.dimension(sphere.dimension());
-            try (var exclusive = service.record(dimension, 2)) {
+            try (var _ = service.record(dimension, 2)) {
                 reject(single, "single in dimension");
                 reject(sphere, "sphere in dimension");
             }
@@ -171,7 +171,7 @@ public final class TemporalReplayCoordinationGameTests {
             actor.pause();
             var other = TemporalField.pause(TemporalScope.entities(Set.of(resident.getUUID())), CHANNELS,
                     TemporalPauseSource.EXTERNAL_COMPATIBILITY);
-            try (var pause = service.acquireField(other)) {
+            try (var _ = service.acquireField(other)) {
                 area.close();
                 verifyRates(0, 0);
             }

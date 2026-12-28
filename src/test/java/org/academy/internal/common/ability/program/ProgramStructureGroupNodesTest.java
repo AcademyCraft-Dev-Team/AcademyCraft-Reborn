@@ -13,6 +13,7 @@ import org.junit.jupiter.api.Test;
 import java.util.*;
 
 import static org.academy.api.common.ability.program.ProgramStructureOrientationRuntime.*;
+import static org.academy.internal.common.ability.program.ProgramAssertions.assertCompiled;
 import static org.academy.internal.common.ability.program.ProgramAssertions.assertEntry;
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -61,10 +62,9 @@ class ProgramStructureGroupNodesTest {
             var skill = Identifier.parse("academy:" + switch(category) {
                 case "accelerator" -> "kinetic_throw"; case "electromaster" -> "magnet_manipulation"; default -> "high_speed_jet";
             });
-            var compiled = definition.compile(graph,Set.of(skill));
-            assertTrue(compiled.valid(),compiled.diagnostics()::toString);
+            var compiled = assertCompiled(definition.compile(graph,Set.of(skill)));
             var runtime = new Runtime();
-            var session = new ProgramVm.Session(Objects.requireNonNull(compiled.program()));
+            var session = new ProgramVm.Session(compiled);
             var frame = new ProgramExecutionFrame(new ProgramActionTransaction(),runtime);
             assertEquals(ProgramVmResult.Status.SUSPENDED,session.run(0,1000,definition.executors(),frame).status());
             session.run(1,1000,definition.executors(),frame);
@@ -144,10 +144,9 @@ class ProgramStructureGroupNodesTest {
                 case "accelerator" -> "kinetic_throw"; case "electromaster" -> "magnet_manipulation"; default -> "high_speed_jet";
             });
             assertFalse(definition.compile(graph, Set.of()).valid(), "group actions must retain the skill capability gate");
-            var compiled = definition.compile(graph, Set.of(skill));
-            assertTrue(compiled.valid(), () -> compiled.diagnostics().toString());
+            var compiled = assertCompiled(definition.compile(graph, Set.of(skill)));
             var runtime = new Runtime(); runtime.emptyCompletes = true;
-            var session = new ProgramVm.Session(Objects.requireNonNull(compiled.program()));
+            var session = new ProgramVm.Session(compiled);
             var result = session.run(0, 1000, definition.executors(), new ProgramExecutionFrame(new ProgramActionTransaction(), runtime));
             assertEquals(ProgramVmResult.Status.COMPLETED, result.status(), result::toString);
             assertEquals(List.of(), runtime.targets); assertEquals(0, runtime.polls);

@@ -32,11 +32,15 @@ import org.academy.AcademyCraft;
 import org.academy.api.common.ability.event.SkillExecutionPreEvent;
 import org.academy.api.common.damage.DamageComposition;
 import org.academy.api.common.damage.SkillDamageSource;
+import org.academy.api.common.damage.TrueHealthDamageSource;
 import org.academy.api.server.ability.AbilitySystemServer;
+import org.academy.api.server.entity.SurvivalDefense;
 import org.academy.api.server.time.TemporalApi;
 import org.academy.internal.common.ability.AbilityCategories;
 import org.academy.internal.common.ability.mentalout.control.MentalControlMobAccess;
 import org.academy.internal.common.ability.teleport.effect.NeedleDamage;
+import org.academy.internal.common.entitycontrol.EntityControlApi;
+import org.academy.internal.common.sounds.SkillSounds;
 import org.academy.internal.server.time.TemporalRuntime;
 import org.academy.mixin.common.CooldownInstanceAccess;
 import org.academy.mixin.common.ItemCooldownsAccess;
@@ -148,10 +152,11 @@ public final class CategoryDamageRuntime {
             // Resolve damage first: a rejected/fully immune hit must never grant the action lock.
             if (!discharge(target, cause, discharges)) return 0;
             if (!target.isAlive()) return discharges;
+            SkillSounds.ARC_GENERATE_OVERLOAD.play(target);
             state.paralyzedUntil = now + PARALYSIS_TICKS;
             state.interruptedUntil = Math.max(state.interruptedUntil, now + duration);
             interrupt(target);
-            syncParalysis(target, state);
+            syncParalysis(target);
             syncItemCooldowns(target, state);
         }
         return discharges;
@@ -173,19 +178,19 @@ public final class CategoryDamageRuntime {
         }
         var before = CTAEntityActuallyHurt.readTrueHealth(target);
         if (target.isInvulnerableTo(level, source)
-                || org.academy.api.server.entity.SurvivalDefense.applyHealthReadGuard(target, 0.0f) >= before
-                || org.academy.internal.common.entitycontrol.EntityControlApi.clampHealthWrite(target, 0.0f) >= before) {
+                || SurvivalDefense.applyHealthReadGuard(target, 0.0f) >= before
+                || EntityControlApi.clampHealthWrite(target, 0.0f) >= before) {
             return false;
         }
         // Zero charge on the secondary source prevents its completion callback from recharging.
         // Batch simultaneous thresholds without an unbounded loop for public API callers.
-        var settings = ((org.academy.api.server.vanilla.MinecraftServerContext) level.getServer())
+        var settings = level.getServer()
                 .getAcademyCraftServer().getAbilityConfig().electromaster;
         var damage = settings.paralysisDamage(target.getMaxHealth());
         // Disabling the extra damage does not disable interruption on a vulnerable target.
         if (damage <= 0.0f) return true;
         var total = (float) Math.min(Float.MAX_VALUE, (double) damage * count);
-        var dischargeSource = org.academy.api.common.damage.TrueHealthDamageSource.of(source);
+        var dischargeSource = TrueHealthDamageSource.of(source);
         // Keep a winning percentage term out of ordinary skill/global damage multipliers.
         var maximumHealthPart = damage > settings.paralysisDamage(0.0f) ? total : 0.0f;
         var accepted = DamageComposition.withMaximumHealthPart(target, dischargeSource, maximumHealthPart,
@@ -208,7 +213,7 @@ public final class CategoryDamageRuntime {
         }
     }
 
-    private static void syncParalysis(LivingEntity target, ChargeState state) {
+    private static void syncParalysis(LivingEntity target) {
         var speed = target.getAttribute(Attributes.MOVEMENT_SPEED);
         if (speed != null && !speed.hasModifier(PARALYSIS_SPEED)) {
             speed.addTransientModifier(new AttributeModifier(PARALYSIS_SPEED, -0.8,
@@ -282,7 +287,7 @@ public final class CategoryDamageRuntime {
         var stack = target.getItemBySlot(slot);
         if (stack.isEmpty() || !stack.isDamageableItem()) return;
         var cap = amount > 20 ? 80 : 20;
-        var used = state.used.getOrDefault(slot, 0);
+        int used = state.used.getOrDefault(slot, 0);
         var accepted = Math.clamp(cap - used, 0, amount);
         if (accepted <= 0) return;
         state.used.put(slot, used + accepted);
@@ -323,8 +328,8 @@ public final class CategoryDamageRuntime {
     @SubscribeEvent(priority = EventPriority.HIGHEST)
     public static void onSkillUse(SkillExecutionPreEvent event) {
         var player = event.player();
-        var time = (org.academy.internal.server.time.TemporalRuntime)
-                org.academy.api.server.time.TemporalApi.get(player);
+        var time = (TemporalRuntime)
+                TemporalApi.get(player);
         if (electricalInterruptionTicks(player) > 0 || !event.continuous() && !time.isPlayerActionTick(player)
                 || event.skill().isOutputAdjustableDamage() && NeedleDamage.isPinned(player)) event.setCanceled(true);
     }
@@ -372,7 +377,7 @@ public final class CategoryDamageRuntime {
                 continue;
             }
             if (state.paralyzedUntil > 0 && now(target) >= state.paralyzedUntil) clearParalysis(target, state);
-            else if (state.paralyzedUntil > 0) syncParalysis(target, state);
+            else if (state.paralyzedUntil > 0) syncParalysis(target);
             if (state.interruptedUntil > 0 && now(target) >= state.interruptedUntil) clearInterruption(target, state);
             else if (state.interruptedUntil > 0) {
                 interrupt(target);
@@ -399,7 +404,7 @@ public final class CategoryDamageRuntime {
     }
 
     @SubscribeEvent
-    public static void stop(ServerStoppedEvent event) {
+    public static void stop(ServerStoppedEvent ignored) {
         CHARGES.values().forEach(state -> {
             var target = state.target.get();
             if (target != null) {

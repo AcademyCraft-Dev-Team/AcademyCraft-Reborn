@@ -1,12 +1,20 @@
 package org.academy.internal.server.config;
 
+import com.google.gson.Gson;
+import com.google.gson.JsonObject;
+import com.google.gson.JsonParser;
+import com.google.gson.TypeAdapter;
 import com.google.gson.annotations.SerializedName;
+import com.google.gson.stream.JsonReader;
+import com.google.gson.stream.JsonWriter;
+import org.academy.api.common.ability.electromaster.LevitationTuning;
 import org.academy.api.common.gson.TypeHandler;
 import org.academy.api.common.registries.Registries;
 import org.academy.api.server.ability.SkillTuning;
 import org.academy.internal.common.world.damagesource.DestroyBlocksSetting;
 import org.jspecify.annotations.Nullable;
 
+import java.io.IOException;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
@@ -113,7 +121,7 @@ public class AbilityConfig {
     }
 
     /** Resolves a skill's settings, following the legacy-id rename for older server files. */
-    public @Nullable SkillSettings skillSettings(String skillId) {
+    public @Nullable SkillSettings skillSettings(@Nullable String skillId) {
         if (skillId == null) return null;
         var settings = findSkill(skillId);
         return settings != null ? settings : findSkill(LEGACY_SKILL_IDS.get(skillId));
@@ -129,7 +137,7 @@ public class AbilityConfig {
     }
 
     /** Returns the group for a category, creating it on demand. */
-    public Map<String, SkillSettings> group(String category) {
+    public Map<String, SkillSettings> group(@Nullable String category) {
         return skills.computeIfAbsent(category == null ? UNCATEGORIZED : category, _ -> new TreeMap<>());
     }
 
@@ -207,7 +215,7 @@ public class AbilityConfig {
         }
     }
 
-    private static boolean looksLikeSkillSettings(com.google.gson.JsonObject object) {
+    private static boolean looksLikeSkillSettings(JsonObject object) {
         return object.has("floatMap") || object.has("booleanMap")
                 || object.has("advanced") || object.has("damageMultiplier")
                 || object.has("rangeMultiplier") || object.has("costMultiplier")
@@ -215,7 +223,7 @@ public class AbilityConfig {
                 || object.has("maxStacks") || object.has("enabled");
     }
 
-    private static void migrateFloatMap(SkillSettings settings) {
+    private static void migrateFloatMap(@Nullable SkillSettings settings) {
         if (settings == null) return;
         if (settings.damageMultiplier == 1.0f) {
             settings.damageMultiplier = settings.floatMap.getOrDefault(
@@ -320,8 +328,8 @@ public class AbilityConfig {
         }
 
         /** Resolved levitation tuning; out-of-range or non-finite entries fall back per field. */
-        public org.academy.api.common.ability.electromaster.LevitationTuning levitation() {
-            return new org.academy.api.common.ability.electromaster.LevitationTuning(
+        public LevitationTuning levitation() {
+            return new LevitationTuning(
                     levitationRestClearance, levitationInputClearanceOffset, levitationFollowGain,
                     levitationMaxClimbSpeed, levitationMaxDescentSpeed, levitationInputVerticalSpeed,
                     levitationSinkSpeed, levitationGraceSpeedFactor,
@@ -490,12 +498,12 @@ public class AbilityConfig {
         }
 
         @Override
-        public com.google.gson.TypeAdapter<AbilityConfig> getAdapter(com.google.gson.Gson gson) {
+        public TypeAdapter<AbilityConfig> getAdapter(Gson gson) {
             var delegate = gson.getAdapter(AbilityConfig.class);
-            return new com.google.gson.TypeAdapter<>() {
+            return new TypeAdapter<>() {
                 @Override
-                public void write(com.google.gson.stream.JsonWriter out, AbilityConfig value)
-                        throws java.io.IOException {
+                public void write(JsonWriter out, @Nullable AbilityConfig value)
+                        throws IOException {
                     if (value == null) {
                         out.nullValue();
                         return;
@@ -506,9 +514,9 @@ public class AbilityConfig {
                 }
 
                 @Override
-                public AbilityConfig read(com.google.gson.stream.JsonReader in)
-                        throws java.io.IOException {
-                    var element = com.google.gson.JsonParser.parseReader(in);
+                public AbilityConfig read(JsonReader in)
+                        throws IOException {
+                    var element = JsonParser.parseReader(in);
                     // Convert a legacy flat "skills" object into the grouped layout before Gson reads
                     // it, so old files still load and then round-trip in the new shape.
                     if (element.isJsonObject() && element.getAsJsonObject().has("skills")
@@ -529,9 +537,9 @@ public class AbilityConfig {
         // Compact output
         // ------------------------------------------------------------------
 
-        private static com.google.gson.JsonObject toTrimmedTree(
-                com.google.gson.Gson gson, AbilityConfig config) {
-            var root = new com.google.gson.JsonObject();
+        private static JsonObject toTrimmedTree(
+                Gson gson, AbilityConfig config) {
+            var root = new JsonObject();
             // Top-level sections are always written: they are the only place those settings live, so
             // hiding them when default would make them undiscoverable.
             root.addProperty("damageMultiplier", config.damageMultiplier);
@@ -545,13 +553,13 @@ public class AbilityConfig {
             var maxHealthGates = maxHealthDamageGatePaths();
             var disarmGates = disarmGatePaths();
 
-            var skills = new com.google.gson.JsonObject();
+            var skills = new JsonObject();
             // Sort at write time so the file is stable and scannable regardless of how it was loaded
             // (Gson constructs its own map on read, so the field's TreeMap order is not preserved).
             for (var groupName : new TreeSet<>(config.skills.keySet())) {
                 var group = config.skills.get(groupName);
                 if (group == null) continue;
-                var groupJson = new com.google.gson.JsonObject();
+                var groupJson = new JsonObject();
                 for (var skillPath : new TreeSet<>(group.keySet())) {
                     var settings = group.get(skillPath);
                     if (settings == null) continue;
@@ -559,18 +567,18 @@ public class AbilityConfig {
                             blockGates.contains(skillPath),
                             maxHealthGates.contains(skillPath),
                             disarmGates.contains(skillPath));
-                    if (settingsJson.size() > 0) groupJson.add(skillPath, settingsJson);
+                    if (!settingsJson.isEmpty()) groupJson.add(skillPath, settingsJson);
                 }
-                if (groupJson.size() > 0) skills.add(groupName, groupJson);
+                if (!groupJson.isEmpty()) skills.add(groupName, groupJson);
             }
-            if (skills.size() > 0) root.add("skills", skills);
+            if (!skills.isEmpty()) root.add("skills", skills);
             return root;
         }
 
-        private static com.google.gson.JsonObject skillToTrimmedTree(
-                com.google.gson.Gson gson, SkillSettings settings, String skillPath,
+        private static JsonObject skillToTrimmedTree(
+                Gson gson, SkillSettings settings, String skillPath,
                 boolean blockGate, boolean maxHealthGate, boolean disarmGate) {
-            var json = new com.google.gson.JsonObject();
+            var json = new JsonObject();
             if (!settings.enabled) json.addProperty("enabled", false);
             if (settings.damageMultiplier != 1.0f) json.addProperty("damageMultiplier", settings.damageMultiplier);
             if (settings.rangeMultiplier != 1.0f) json.addProperty("rangeMultiplier", settings.rangeMultiplier);
@@ -585,7 +593,7 @@ public class AbilityConfig {
                 json.addProperty("maxStacks", settings.maxStacks);
             }
 
-            var advanced = new com.google.gson.JsonObject();
+            var advanced = new JsonObject();
             // A gate is shown when it deviates from its default, or when it is meaningful for this
             // skill (so administrators can discover the switch even while it sits at the default).
             if (blockGate || !settings.advanced.blockDestruction) {
@@ -603,7 +611,7 @@ public class AbilityConfig {
             if (disarmGate || settings.advanced.disarmPlayers) {
                 advanced.addProperty("disarmPlayers", settings.advanced.disarmPlayers);
             }
-            if (advanced.size() > 0) json.add("advanced", advanced);
+            if (!advanced.isEmpty()) json.add("advanced", advanced);
 
             if (!settings.booleanMap.isEmpty()) json.add("booleanMap", gson.toJsonTree(settings.booleanMap));
             if (!settings.floatMap.isEmpty()) json.add("floatMap", gson.toJsonTree(settings.floatMap));
@@ -614,23 +622,23 @@ public class AbilityConfig {
          * Rewrites a flat {@code skills} object (skill name to settings) into the grouped layout (category
          * to skill to settings), leaving an already-grouped object untouched.
          */
-        private static void regroupFlatSkills(com.google.gson.JsonObject root) {
+        private static void regroupFlatSkills(JsonObject root) {
             var flat = root.getAsJsonObject("skills");
             if (!hasFlatSkillEntries(flat)) return;
-            var grouped = new com.google.gson.JsonObject();
+            var grouped = new JsonObject();
             for (var entry : flat.entrySet()) {
                 if (!entry.getValue().isJsonObject()
                         || !looksLikeSkillSettings(entry.getValue().getAsJsonObject())) continue;
                 var category = categoryOf(entry.getKey());
                 var group = grouped.has(category)
-                        ? grouped.getAsJsonObject(category) : new com.google.gson.JsonObject();
+                        ? grouped.getAsJsonObject(category) : new JsonObject();
                 group.add(entry.getKey(), entry.getValue());
                 grouped.add(category, group);
             }
             root.add("skills", grouped);
         }
 
-        private static boolean hasFlatSkillEntries(com.google.gson.JsonObject skills) {
+        private static boolean hasFlatSkillEntries(JsonObject skills) {
             for (var entry : skills.entrySet()) {
                 if (entry.getValue().isJsonObject() && looksLikeSkillSettings(entry.getValue().getAsJsonObject())) {
                     return true;

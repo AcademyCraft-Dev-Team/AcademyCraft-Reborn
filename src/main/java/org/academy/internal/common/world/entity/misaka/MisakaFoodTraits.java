@@ -8,6 +8,7 @@ import net.minecraft.tags.ItemTags;
 import net.minecraft.tags.TagKey;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.item.component.Consumable;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import org.academy.AcademyCraft;
@@ -73,7 +74,7 @@ public final class MisakaFoodTraits {
     }
 
     /**
-     * Applies {@link net.minecraft.world.item.component.Consumable} on-consume effects
+     * Applies {@link Consumable} on-consume effects
      * (status effects, chorus teleport, etc.) without shrinking the stack — callers own consumption.
      */
     private static void applyConsumeEffects(MisakaSisterEntity sister, ItemStack stack) {

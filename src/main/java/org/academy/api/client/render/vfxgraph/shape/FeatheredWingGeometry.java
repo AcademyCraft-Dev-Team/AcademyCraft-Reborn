@@ -48,7 +48,7 @@ public final class FeatheredWingGeometry {
     /** Primary and secondary vanes overlap, while two shorter rows cover their exposed roots. */
     public static Feather feather(int side, Pose pose, Row row, int ordinal, int count) {
         requireSide(side);
-        if (count < 1 || ordinal < 0 || ordinal >= count) throw new IllegalArgumentException("Invalid feather ordinal");
+        if (ordinal < 0 || ordinal >= count) throw new IllegalArgumentException("Invalid feather ordinal");
         float t = count == 1 ? .5f : ordinal / (float) (count - 1);
         Vector3f root;
         Vector3f tip;

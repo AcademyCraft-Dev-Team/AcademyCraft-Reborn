@@ -8,6 +8,7 @@ import org.academy.internal.common.ability.program.registry.AbilityProgramDefini
 import org.academy.internal.common.ability.program.registry.AbilityProgramDefinitions;
 import org.academy.internal.common.ability.program.registry.BaseAbilityProgramDefinition;
 import org.academy.internal.common.ability.program.registry.CommonProgramNodeIds;
+import org.jspecify.annotations.Nullable;
 
 import java.nio.charset.StandardCharsets;
 import java.util.*;
@@ -63,7 +64,7 @@ public final class PrecisionPerformanceGraphs {
         edges.add(edge(0, "flow", 1, "flow"));
         edges.add(edge(previous, previousPort, 1, "value"));
         for (int id = 0; id < count; id++) positions.put(id,
-                new ProgramEditorLayout.NodePosition((id % 8) * 116, (id / 8) * 105));
+                new ProgramEditorLayout.NodePosition((id % 8) * 116, Math.floorDiv(id, 8) * 105));
         var result = program(definition, "editor-" + count, new ProgramGraph(nodes, edges), positions);
         requireValid(result);
         if (edges.size() != count * 2) throw new IllegalStateException("Dense graph missed its exact edge boundary");
@@ -96,7 +97,7 @@ public final class PrecisionPerformanceGraphs {
         int[] order = {0, 1, 2, 3, 4, 5, 7, 9, 6, 8};
         var positions = new LinkedHashMap<Integer, ProgramEditorLayout.NodePosition>();
         for (int i = 0; i < order.length; i++) positions.put(order[i],
-                new ProgramEditorLayout.NodePosition(i / 3 * 150, i % 3 * 90));
+                new ProgramEditorLayout.NodePosition(Math.floorDiv(i, 3) * 150, i % 3 * 90));
         var result = program(definition, "legacy-ten", new ProgramGraph(nodes, edges), positions);
         requireValid(result);
         return result;
@@ -115,7 +116,7 @@ public final class PrecisionPerformanceGraphs {
                 "Precision C " + name, definition.category(), graph, new ProgramEditorLayout(positions));
     }
 
-    private static ProgramGraph.Node node(AbilityProgramDefinition definition, int id, Identifier type, JsonObject config) {
+    private static ProgramGraph.Node node(AbilityProgramDefinition definition, int id, Identifier type, @Nullable JsonObject config) {
         var entry = Objects.requireNonNull(definition.editorCatalog().entry(type), type.toString());
         var configuration = entry.defaultConfiguration().getAsJsonObject();
         if (config != null) config.entrySet().forEach(field -> configuration.add(field.getKey(), field.getValue().deepCopy()));

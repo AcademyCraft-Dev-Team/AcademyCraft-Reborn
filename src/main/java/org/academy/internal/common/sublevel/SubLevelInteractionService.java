@@ -3,7 +3,6 @@ package org.academy.internal.common.sublevel;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.server.MinecraftServer;
-import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.CompoundContainer;
@@ -11,7 +10,6 @@ import net.minecraft.world.Container;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.SimpleMenuProvider;
-import net.minecraft.world.inventory.AbstractFurnaceMenu;
 import net.minecraft.world.inventory.BlastFurnaceMenu;
 import net.minecraft.world.inventory.ChestMenu;
 import net.minecraft.world.inventory.DispenserMenu;
@@ -20,8 +18,6 @@ import net.minecraft.world.inventory.HopperMenu;
 import net.minecraft.world.inventory.MenuType;
 import net.minecraft.world.inventory.SmokerMenu;
 import net.minecraft.world.item.BlockItem;
-import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.item.context.BlockPlaceContext;
 import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.ChestBlock;
@@ -30,6 +26,7 @@ import net.minecraft.world.level.block.entity.BarrelBlockEntity;
 import net.minecraft.world.level.block.entity.ChestBlockEntity;
 import net.minecraft.world.level.block.entity.DispenserBlockEntity;
 import net.minecraft.world.level.block.entity.HopperBlockEntity;
+import net.minecraft.world.level.block.entity.RandomizableContainerBlockEntity;
 import net.minecraft.world.level.block.state.properties.ChestType;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.BlockHitResult;
@@ -38,6 +35,8 @@ import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.phys.shapes.CollisionContext;
 import org.academy.AcademyCraft;
 import org.academy.api.common.structure.StructurePose;
+import org.academy.internal.common.structure.space.NativeStructureView;
+import org.academy.internal.common.structure.transaction.PayloadIsolation;
 import org.academy.mixin.common.AbstractFurnaceBlockEntityAccessor;
 
 /**
@@ -75,11 +74,11 @@ public final class SubLevelInteractionService {
         if (runtime == null) return false;
         var subLevel = runtime.get(id).orElse(null);
         if (subLevel == null) return false;
-        return validateUseAtPose(subLevel, local, point, player, subLevel.pose())
-                || validateUseAtPose(subLevel, local, point, player, subLevel.previousPose());
+        return validateUseAtPose(local, point, player, subLevel.pose())
+                || validateUseAtPose(local, point, player, subLevel.previousPose());
     }
 
-    private static boolean validateUseAtPose(SubLevel subLevel, BlockPos local, Vec3 point,
+    private static boolean validateUseAtPose(BlockPos local, Vec3 point,
                                              ServerPlayer player, StructurePose pose) {
         var eye = player.getEyePosition();
         var center = pose.localToWorldPoint(Vec3.atCenterOf(local));
@@ -109,12 +108,11 @@ public final class SubLevelInteractionService {
             AcademyCraft.LOGGER.info("SubLevel ray rejected distance local={} eye={} point={} reach={}", local, eye, point, reach);
             return false;
         }
-        return validateRayAtPose(player, subLevel, runtime.view(id), local, point, eye, reach, subLevel.pose())
-                || validateRayAtPose(player, subLevel, runtime.view(id), local, point, eye, reach, subLevel.previousPose());
+        return validateRayAtPose(player, runtime.view(id), local, point, eye, reach, subLevel.pose())
+                || validateRayAtPose(player, runtime.view(id), local, point, eye, reach, subLevel.previousPose());
     }
 
-    private static boolean validateRayAtPose(ServerPlayer player, SubLevel subLevel,
-                                             org.academy.internal.common.structure.space.NativeStructureView view,
+    private static boolean validateRayAtPose(ServerPlayer player, NativeStructureView view,
                                              BlockPos local, Vec3 point, Vec3 eye, double reach,
                                              StructurePose pose) {
         var localPoint = pose.worldToLocalPoint(point);
@@ -162,8 +160,8 @@ public final class SubLevelInteractionService {
         if (!level.hasChunkAt(world) || state.isAir()) return InteractionResult.FAIL;
         if (!level.mayInteract(player, world)) return InteractionResult.FAIL;
         var payloadEntity = storage.blockEntity(subLevel.plot(), local);
-        if (payloadEntity != null && org.academy.internal.common.structure.transaction.PayloadIsolation.denied(payloadEntity)) return InteractionResult.FAIL;
-        if (payloadEntity instanceof net.minecraft.world.level.block.entity.RandomizableContainerBlockEntity container) {
+        if (payloadEntity != null && PayloadIsolation.denied(payloadEntity)) return InteractionResult.FAIL;
+        if (payloadEntity instanceof RandomizableContainerBlockEntity container) {
             if (!container.canOpen(player)) return InteractionResult.FAIL;
             if (!(container instanceof ChestBlockEntity)) container.unpackLootTable(player);
         }
@@ -175,7 +173,7 @@ public final class SubLevelInteractionService {
             if (state.getValue(ChestBlock.TYPE) != ChestType.SINGLE) {
                 var otherPos = ChestBlock.getConnectedBlockPos(local, state);
                 if (runtime.storage().blockEntity(subLevel.plot(), otherPos) instanceof ChestBlockEntity other) {
-                    if (org.academy.internal.common.structure.transaction.PayloadIsolation.denied(other)
+                    if (PayloadIsolation.denied(other)
                             || !other.canOpen(player)) return InteractionResult.FAIL;
                     other.unpackLootTable(player);
                     container = new CompoundContainer(chest, other);
@@ -240,7 +238,7 @@ public final class SubLevelInteractionService {
         return interaction;
     }
 
-    private static BlockHitResult plotHit(org.academy.internal.common.sublevel.PlotStorage storage,
+    private static BlockHitResult plotHit(PlotStorage storage,
                                          SubLevel subLevel, BlockPos local, Direction face, Vec3 worldHit) {
         var localPoint = subLevel.pose().worldToLocalPoint(worldHit);
         var origin = storage.worldPosition(subLevel.plot(), BlockPos.ZERO);

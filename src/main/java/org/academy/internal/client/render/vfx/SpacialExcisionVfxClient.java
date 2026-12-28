@@ -167,7 +167,7 @@ public final class SpacialExcisionVfxClient {
 
     static void retainSourceValidationSides(
             Map<Long, Integer> sides,
-            Set<Long> activeIds
+            @Nullable Set<Long> activeIds
     ) {
         if (sides == null) return;
         if (activeIds == null || activeIds.isEmpty()) {
@@ -304,7 +304,7 @@ public final class SpacialExcisionVfxClient {
     ) {
         var level = Minecraft.getInstance().level;
         if (level == null) return;
-        if (sessionId == null || dimension == null || start == null || end == null
+        if (sessionId == null || dimension == null
                 || !validTimeline(sessionStartTick, createdTick, endTick)
                 || !SpacialExcisionMath.isFinite(start)
                 || !SpacialExcisionMath.isFinite(end)
@@ -345,7 +345,7 @@ public final class SpacialExcisionVfxClient {
         }
     }
 
-    public static void endSession(UUID sessionId) {
+    public static void endSession(@Nullable UUID sessionId) {
         if (sessionId == null) return;
         synchronized (SESSIONS) {
             SESSIONS.remove(sessionId);
@@ -866,13 +866,12 @@ public final class SpacialExcisionVfxClient {
                             falloffWidth,
                             proxy.offset(), proxy.clipOriginalToCameraFront());
                     visibleCuts.add(visible);
-                    var lineRequired = LINE_MAX_VERTICES_PER_SEGMENT;
                     var lineGrowthRequirement = lineGrowthVertexRequirement(lineVertices);
                     if (lineGrowthRequirement < 0) {
                         clearLatestFrame();
                         return;
                     }
-                    if (lineData.remaining() < (long) lineRequired * LINE_VERTEX_STRIDE) {
+                    if (lineData.remaining() < (long) LINE_MAX_VERTICES_PER_SEGMENT * LINE_VERTEX_STRIDE) {
                         var grown = grow(lineData, lineGrowthRequirement, LINE_VERTEX_STRIDE);
                         if (grown == null) {
                             clearLatestFrame();
@@ -971,7 +970,7 @@ public final class SpacialExcisionVfxClient {
             var original = footprintPoints(
                     visible.segment(), visible.basis(), Vec3.ZERO, visible.falloffWidth());
             if (visible.clipOriginalToCameraFront()) {
-                original = clipWorldPolygonToFront(original, camera, 0.0f);
+                original = clipWorldPolygonToFront(original, camera);
             }
             if (original.isEmpty()) return List.of();
             return original.stream()
@@ -1089,10 +1088,9 @@ public final class SpacialExcisionVfxClient {
 
         private static List<Vec3> clipWorldPolygonToFront(
                 List<Vec3> input,
-                VfxCamera camera,
-                float minimumW
+                VfxCamera camera
         ) {
-            if (input.size() < 3 || !Float.isFinite(minimumW) || minimumW < 0.0f) {
+            if (input.size() < 3) {
                 return List.of();
             }
             var vertices = new ArrayList<WorldClipVertex>(input.size());
@@ -1103,15 +1101,15 @@ public final class SpacialExcisionVfxClient {
             }
             var output = new ArrayList<WorldClipVertex>(vertices.size() + 1);
             var previous = vertices.get(vertices.size() - 1);
-            var previousInside = previous.clipW() >= minimumW;
+            var previousInside = previous.clipW() >= 0.0f;
             for (var current : vertices) {
-                var currentInside = current.clipW() >= minimumW;
+                var currentInside = current.clipW() >= 0.0f;
                 if (currentInside != previousInside) {
                     var t = SpacialExcisionMath.frontClipInterpolation(
-                            previous.clipW(), current.clipW(), minimumW);
+                            previous.clipW(), current.clipW(), 0.0f);
                     if (!Float.isFinite(t)) return List.of();
                     output.add(new WorldClipVertex(
-                            previous.point().lerp(current.point(), t), minimumW));
+                            previous.point().lerp(current.point(), t), 0.0f));
                 }
                 if (currentInside) output.add(current);
                 previous = current;
@@ -1221,13 +1219,13 @@ public final class SpacialExcisionVfxClient {
                         target, left0, right0, right1,
                         flow0, flow0, flow1,
                         materialU0, materialU0, materialU1,
-                        0.0f, 1.0f, 1.0f,
+                        1.0f,
                         progress, progress, progress, visible, camera);
                 count += putLineTriangle(
                         target, left0, right1, left1,
                         flow0, flow1, flow1,
                         materialU0, materialU1, materialU1,
-                        0.0f, 1.0f, 0.0f,
+                        0.0f,
                         progress, progress, progress, visible, camera);
             }
             return count;
@@ -1413,7 +1411,7 @@ public final class SpacialExcisionVfxClient {
             var cameraPos = camera.pos();
             var count = 0;
             for (var i = 1; i + 1 < clipped.size(); i++) {
-                putMaskVertex(target, clipped.get(0), cameraPos);
+                putMaskVertex(target, clipped.getFirst(), cameraPos);
                 putMaskVertex(target, clipped.get(i), cameraPos);
                 putMaskVertex(target, clipped.get(i + 1), cameraPos);
                 count += 3;
@@ -1534,8 +1532,6 @@ public final class SpacialExcisionVfxClient {
                 float materialUA,
                 float materialUB,
                 float materialUC,
-                float materialVA,
-                float materialVB,
                 float materialVC,
                 float alphaA,
                 float alphaB,
@@ -1544,17 +1540,17 @@ public final class SpacialExcisionVfxClient {
                 VfxCamera camera
         ) {
             if (!putLineClipVertex(
-                    lineClipScratchA, 0, a, flowA, materialUA, materialVA,
+                    lineClipScratchA, 0, a, flowA, materialUA, 0.0f,
                     alphaA, camera)
                     || !putLineClipVertex(
-                    lineClipScratchA, 1, b, flowB, materialUB, materialVB,
+                    lineClipScratchA, 1, b, flowB, materialUB, 1.0f,
                     alphaB, camera)
                     || !putLineClipVertex(
                     lineClipScratchA, 2, c, flowC, materialUC, materialVC,
                     alphaC, camera)) {
                 return 0;
             }
-            var clippedCount = prepareLineVertices(3, visible, camera);
+            var clippedCount = prepareLineVertices(visible, camera);
             if (clippedCount < 3) return 0;
             var clipped = visible.clipOriginalToCameraFront()
                     ? lineClipScratchA : lineClipScratchB;
@@ -1595,15 +1591,14 @@ public final class SpacialExcisionVfxClient {
         }
 
         private int prepareLineVertices(
-                int inputCount,
                 VisibleCut visible,
                 VfxCamera camera
         ) {
             var moved = lineClipScratchA;
-            var movedCount = inputCount;
+            var movedCount = 3;
             if (visible.clipOriginalToCameraFront()) {
                 movedCount = clipLineVertices(
-                        lineClipScratchA, inputCount, 0.0f, lineClipScratchB);
+                        lineClipScratchA, 3, 0.0f, lineClipScratchB);
                 if (movedCount < 3) return 0;
                 moved = lineClipScratchB;
             }

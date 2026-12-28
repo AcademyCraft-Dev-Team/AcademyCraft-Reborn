@@ -20,6 +20,7 @@ import net.minecraft.world.level.block.*;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.levelgen.structure.BoundingBox;
+import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.ticks.LevelTicks;
 import net.minecraft.world.ticks.ScheduledTick;
@@ -36,10 +37,12 @@ import org.academy.internal.common.ability.teleport.targeting.TeleportSync;
 import org.academy.internal.common.ability.teleport.targeting.TeleportStructures;
 import org.academy.api.common.structure.StructurePose;
 import org.academy.api.common.structure.StructureTeleports;
+import org.academy.internal.common.sounds.SkillSounds;
 import org.academy.internal.common.structure.upgrade.control.TranslationSweep;
 import org.academy.internal.common.network.PacketTypes;
 import org.academy.internal.common.world.level.block.MultiBlock;
 import org.academy.mixin.common.LevelTicksAccessor;
+import org.joml.Quaterniond;
 import org.jspecify.annotations.Nullable;
 import org.misaka.api.common.network.ThreadType;
 import org.misaka.api.common.network.annotation.PacketTarget;
@@ -73,7 +76,7 @@ public final class AreaTeleportStart {
             var destination = AreaTeleportState.destination(player.getUUID());
             var policy = ProficiencyPolicy.server(player);
             var transform = AreaTeleportState.transform(player.getUUID());
-            var swapSelected = AreaTeleportState.swap(player.getUUID());
+            var swap = AreaTeleportState.swap(player.getUUID());
             var skill = Skills.AREA_TELEPORT_SELECT.get();
             var milestone = skill.getEffectiveProficiencyMilestone(player);
             var transformed = transform != AreaTeleportState.Transform.IDENTITY;
@@ -81,14 +84,11 @@ public final class AreaTeleportStart {
                     || transform == AreaTeleportState.Transform.MIRROR_Z;
             if (transformed && (!policy.allowAreaTeleportTransforms()
                     || milestone < 2 || mirrored && milestone < 3)
-                    || swapSelected && (!policy.allowAreaTeleportSwap()
+                    || swap && (!policy.allowAreaTeleportSwap()
                     || milestone < 3)) {
                 return;
             }
-            var swap = swapSelected
-                    && milestone >= 3
-                    && policy.allowAreaTeleportSwap();
-            var designedAxis = milestone >= 3 ? 40 : milestone >= 2 ? 36 : 32;
+            var designedAxis = milestone >= 3 ? 40 : milestone == 2 ? 36 : 32;
             var maxAxis = Math.min(designedAxis, policy.maxAreaTeleportAxis());
             if (source == null || destination == null || !source.withinLimit(maxAxis) || !destination.withinLimit(maxAxis)
                     || source.volume() != destination.volume()
@@ -103,6 +103,7 @@ public final class AreaTeleportStart {
                 AbilityCastPresentation.triggerPose(player, SkillCastPoseId.TELEPORT_COOP_LINK, 11);
                 if (movePrepared(level, player, source, destination, transform, swap,
                         ctx.milestone() >= 2, devices)) {
+                    (swap ? SkillSounds.AREA_TELEPORT_SELECT_SWAP : SkillSounds.AREA_TELEPORT_SELECT_MOVE).play(player);
                     AreaTeleportState.clear(player.getUUID());
                     AreaTeleportSelect.Server.sync(player);
                 }
@@ -307,7 +308,7 @@ public final class AreaTeleportStart {
             for (var body : TeleportStructures.intersecting(level, source.box())) {
                 var bounds = body.localBoxes().stream()
                         .map(box -> TranslationSweep.Box.of(box, body.motion().pose()).bounds())
-                        .reduce(net.minecraft.world.phys.AABB::minmax).orElseThrow();
+                        .reduce(AABB::minmax).orElseThrow();
                 if (!bounds.intersects(source.box())) continue;
                 if (bounds.minX < source.box().minX || bounds.maxX > source.box().maxX
                         || bounds.minY < source.box().minY || bounds.maxY > source.box().maxY
@@ -324,7 +325,7 @@ public final class AreaTeleportStart {
                     case ROTATE_270 -> Math.PI / 2;
                     default -> 0;
                 };
-                var rotation = new StructurePose(Vec3.ZERO, new org.joml.Quaterniond().rotationY(angle)
+                var rotation = new StructurePose(Vec3.ZERO, new Quaterniond().rotationY(angle)
                         .mul(body.motion().pose().rotation()));
                 moves.add(new StructureTeleports.Request(body.reference(), body.runtimeId(),
                         transformPosition(center, source, destination, transform), rotation));

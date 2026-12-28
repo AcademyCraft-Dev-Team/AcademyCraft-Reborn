@@ -1,10 +1,12 @@
 package org.academy.api.common.structure;
 
+import net.minecraft.resources.Identifier;
 import org.academy.api.common.structure.StructureDirectControl.Lease;
 import org.academy.api.common.structure.StructureDirectControl.Probe;
 import org.academy.api.common.structure.StructureDirectControl.Status;
 import org.junit.jupiter.api.Test;
 
+import java.util.HashMap;
 import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -25,10 +27,10 @@ class StructureDirectControlTest {
     @Test
     void staleValidationCannotEraseTheSuccessorRegistryEntry() {
         var reference = new StructureRef(UUID.randomUUID(),
-                net.minecraft.resources.Identifier.parse("minecraft:overworld"),
-                net.minecraft.resources.Identifier.parse("academy:sable"), 0);
+                Identifier.parse("minecraft:overworld"),
+                Identifier.parse("academy:sable"), 0);
         var successor = new Lease(OTHER, UUID.randomUUID(), RUNTIME);
-        var leases = new java.util.HashMap<StructureRef, Lease>();
+        var leases = new HashMap<StructureRef, Lease>();
         leases.put(reference, successor);
         assertEquals(Status.UNAVAILABLE, StructureDirectControl.validateLease(
                 leases, reference, Probe.ready(RUNTIME), ACTOR, CONTROL));

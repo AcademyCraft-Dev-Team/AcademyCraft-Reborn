@@ -8,7 +8,7 @@ import java.util.*;
 public final class SubLevelConnectedComponents {
     public static final int MAX_CELLS = 4096;
     public static final int MAX_COMPONENTS = 64;
-    private static final Comparator<BlockPos> ORDER = Comparator.<BlockPos>comparingInt(position -> position.getX())
+    private static final Comparator<BlockPos> ORDER = Comparator.<BlockPos>comparingInt(BlockPos::getX)
             .thenComparingInt(BlockPos::getY).thenComparingInt(BlockPos::getZ);
     private static final int[][] NEIGHBORS = {{1,0,0},{-1,0,0},{0,1,0},{0,-1,0},{0,0,1},{0,0,-1}};
     private SubLevelConnectedComponents() {}
@@ -41,7 +41,7 @@ public final class SubLevelConnectedComponents {
             components.add(List.copyOf(component));
         }
         components.sort(Comparator.<List<BlockPos>>comparingInt(List::size).reversed()
-                .thenComparing(group -> group.getFirst(), ORDER));
+                .thenComparing(List::getFirst, ORDER));
         return List.copyOf(components);
     }
 }

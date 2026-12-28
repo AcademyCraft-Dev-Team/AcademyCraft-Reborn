@@ -16,6 +16,8 @@ import net.minecraft.network.protocol.PacketFlow;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.network.CommonListenerCookie;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Rotation;
 import net.minecraft.world.entity.LivingEntity;
@@ -30,21 +32,25 @@ import net.neoforged.neoforge.registries.RegisterEvent;
 import org.academy.AcademyCraft;
 import org.academy.api.common.ability.pakcet.SyncAbilityDataPacket;
 import org.academy.api.common.ability.pakcet.SyncSkillDataPacket;
+import org.academy.api.common.ability.program.ProgramFactor;
 import org.academy.api.common.data.AbilityData;
 import org.academy.api.server.ability.AbilitySystemServer;
 import org.academy.api.server.ability.SkillTuning;
 import org.academy.api.server.ability.AbilityActorContext;
 import org.academy.api.server.ability.AbilityResourceAccount;
-import org.academy.api.server.ability.AbilityCastResult;
 import org.academy.api.common.ability.WhiteWingAction;
 import org.academy.api.common.ability.vector.WingBladeGeometry;
 import org.academy.api.server.damage.HealthLossGuards;
-import org.academy.api.server.vanilla.MinecraftServerContext;
 import org.academy.internal.common.ability.AbilityCategories;
 import org.academy.internal.common.ability.Skills;
+import org.academy.internal.common.ability.accelerator.program.ServerAcceleratorProgramRuntime;
+import org.academy.internal.common.ability.accelerator.reflection.VectorDefenseProficiency;
+import org.academy.internal.common.ability.accelerator.reflection.VectorHealthLedger;
 import org.academy.internal.common.ability.program.CapturedProgramPlayer;
+import org.academy.internal.common.ability.program.ProgramActionTransaction;
 import org.academy.internal.common.attachment.AttachmentTypes;
 import org.academy.internal.common.network.PacketTypes;
+import org.academy.internal.common.world.item.Items;
 import org.academy.internal.server.config.AbilityConfig;
 import org.jspecify.annotations.NonNull;
 import org.jspecify.annotations.Nullable;
@@ -78,7 +84,7 @@ public final class WingMaintenanceExchangeGameTests {
     }
 
     private static void verify(GameTestHelper helper) {
-        var config = ((MinecraftServerContext) helper.getLevel().getServer()).getAcademyCraftServer().getAbilityConfig();
+        var config = helper.getLevel().getServer().getAcademyCraftServer().getAbilityConfig();
         var previous = config.skillSettings("white_wing");
         boolean created = previous == null;
         boolean hadGroup = config.skills.containsKey("accelerator");
@@ -158,9 +164,9 @@ public final class WingMaintenanceExchangeGameTests {
             closeTo(helper, ally.getHealth(), health, "Guard did not absorb the actual health submission");
             var reflection = Skills.VECTOR_REFLECTION.get();
             var intensity = system.getPlayerCalculationIntensity(player.getUUID());
-            var milestone = org.academy.internal.common.ability.accelerator.reflection.VectorDefenseProficiency
+            var milestone = VectorDefenseProficiency
                     .effectiveMilestone(player, reflection);
-            var expected = org.academy.internal.common.ability.accelerator.reflection.VectorDefenseProficiency
+            var expected = VectorDefenseProficiency
                     .calculate(1, before, system.getPlayerMaxCP(player.getUUID()), intensity, milestone, 10, false);
             closeTo(helper, system.getPlayerAvailableCP(player.getUUID()), before
                             - expected.baseCpCost() * intensity * SkillTuning.costMultiplier(player, reflection),
@@ -196,12 +202,12 @@ public final class WingMaintenanceExchangeGameTests {
             var standalone = new PlayerFixture(helper, "wing-standalone");
             players.add(standalone);
             WhiteWing.Server.forceDeactivate(standalone.player);
-            var factor = new org.academy.api.common.ability.program.ProgramFactor.Collection(List.of(
-                    new org.academy.api.common.ability.program.ProgramFactor.Entity(ally.getUUID()),
-                    new org.academy.api.common.ability.program.ProgramFactor.Entity(victim.getUUID()),
-                    new org.academy.api.common.ability.program.ProgramFactor.Numeric(1)));
-            var runtime = new org.academy.internal.common.ability.accelerator.program.ServerAcceleratorProgramRuntime(standalone.player);
-            var cast = new org.academy.internal.common.ability.program.ProgramActionTransaction();
+            var factor = new ProgramFactor.Collection(List.of(
+                    new ProgramFactor.Entity(ally.getUUID()),
+                    new ProgramFactor.Entity(victim.getUUID()),
+                    new ProgramFactor.Numeric(1)));
+            var runtime = new ServerAcceleratorProgramRuntime(standalone.player);
+            var cast = new ProgramActionTransaction();
             cast.stage(0, runtime.guardEntities(factor));
             helper.assertTrue(cast.commit().successful(), "Program guard rejected the valid collection while wings were off");
             WhiteWingActionsRuntime.tickGuard(standalone.player);
@@ -209,7 +215,7 @@ public final class WingMaintenanceExchangeGameTests {
                             && !HealthLossGuards.hasProtection(standalone.player)
                             && HealthLossGuards.hasProtection(ally) && HealthLossGuards.hasProtection(victim),
                     "Program guard did not protect exactly the living collection members while wings were off");
-            var repeat = new org.academy.internal.common.ability.program.ProgramActionTransaction();
+            var repeat = new ProgramActionTransaction();
             repeat.stage(0, runtime.guardEntities(factor));
             helper.assertTrue(repeat.commit().successful() && repeat.rollback().successful(),
                     "Immediate program guard recast or rollback failed");
@@ -217,8 +223,8 @@ public final class WingMaintenanceExchangeGameTests {
                     "Recasting without a cooldown and rolling it back removed the prior guard");
             cast.release();
             WhiteWingActionsRuntime.close(standalone.player);
-            verifyMisakaGuard(helper, standalone, net.minecraft.world.InteractionHand.MAIN_HAND);
-            verifyMisakaGuard(helper, standalone, net.minecraft.world.InteractionHand.OFF_HAND);
+            verifyMisakaGuard(helper, standalone, InteractionHand.MAIN_HAND);
+            verifyMisakaGuard(helper, standalone, InteractionHand.OFF_HAND);
             helper.runAfterDelay(3, () -> {
                 try {
                     assertStopped(helper, fixture, ally, "Natural ticks after CP depletion");
@@ -238,39 +244,39 @@ public final class WingMaintenanceExchangeGameTests {
         }
     }
 
-    private static void verifyMisakaGuard(GameTestHelper helper, PlayerFixture fixture, net.minecraft.world.InteractionHand hand) {
+    private static void verifyMisakaGuard(GameTestHelper helper, PlayerFixture fixture, InteractionHand hand) {
         var sister = helper.spawn(org.academy.internal.common.world.entity.EntityTypes.MISAKA_SISTER.get(), 6, 3, 2);
         var attacker = helper.spawn(EntityTypes.HUSK, 8, 3, 2);
         sister.setNoAi(true);
         attacker.setNoAi(true);
         var player = fixture.player;
         var damage = attacker.damageSources().mobAttack(attacker);
-        var factors = new org.academy.api.common.ability.program.ProgramFactor.Collection(List.of(
-                new org.academy.api.common.ability.program.ProgramFactor.Entity(sister.getUUID())));
-        var runtime = new org.academy.internal.common.ability.accelerator.program.ServerAcceleratorProgramRuntime(player);
+        var factors = new ProgramFactor.Collection(List.of(
+                new ProgramFactor.Entity(sister.getUUID())));
+        var runtime = new ServerAcceleratorProgramRuntime(player);
         try {
-            var transaction = new org.academy.internal.common.ability.program.ProgramActionTransaction();
+            var transaction = new ProgramActionTransaction();
             transaction.stage(0, runtime.guardEntities(factors));
             helper.assertTrue(transaction.commit().successful(), "Guard rejected a Misaka target");
             transaction.release();
             WhiteWingActionsRuntime.tickGuard(player);
             var openingCp = fixture.system.getPlayerAvailableCP(player.getUUID());
             for (int i = 0; i < 25; i++) {
-                var renewal = new org.academy.internal.common.ability.program.ProgramActionTransaction();
+                var renewal = new ProgramActionTransaction();
                 renewal.stage(0, runtime.guardEntities(factors));
                 helper.assertTrue(renewal.commit().successful(), "Repeated program guard failed");
                 renewal.release();
             }
             closeTo(helper, fixture.system.getPlayerAvailableCP(player.getUUID()), openingCp,
                     "Repeated program guard charged an additional startup cost");
-            var empty = new org.academy.internal.common.ability.program.ProgramActionTransaction();
-            empty.stage(0, runtime.guardEntities(new org.academy.api.common.ability.program.ProgramFactor.Collection(List.of())));
+            var empty = new ProgramActionTransaction();
+            empty.stage(0, runtime.guardEntities(new ProgramFactor.Collection(List.of())));
             helper.assertTrue(empty.commit().successful() && HealthLossGuards.hasProtection(sister),
                     "Empty loop results caused a failed run or dropped active protection");
             empty.release();
-            var changed = new org.academy.internal.common.ability.program.ProgramActionTransaction();
-            changed.stage(0, runtime.guardEntities(new org.academy.api.common.ability.program.ProgramFactor.Collection(List.of(
-                    new org.academy.api.common.ability.program.ProgramFactor.Entity(attacker.getUUID())))));
+            var changed = new ProgramActionTransaction();
+            changed.stage(0, runtime.guardEntities(new ProgramFactor.Collection(List.of(
+                    new ProgramFactor.Entity(attacker.getUUID())))));
             helper.assertTrue(changed.commit().successful() && HealthLossGuards.hasProtection(attacker)
                             && !HealthLossGuards.hasProtection(sister),
                     "Renewal did not transfer coverage to the new selection");
@@ -288,17 +294,17 @@ public final class WingMaintenanceExchangeGameTests {
             sister.hurtServer(helper.getLevel(), damage, 100);
             helper.assertTrue(sister.isIncapacitated(), "Fixture did not down the unguarded Misaka");
 
-            transaction = new org.academy.internal.common.ability.program.ProgramActionTransaction();
+            transaction = new ProgramActionTransaction();
             transaction.stage(0, runtime.guardEntities(factors));
             helper.assertTrue(transaction.commit().successful(), "Guard rejected a downed Misaka target");
             transaction.release();
             WhiteWingActionsRuntime.tickGuard(player);
             helper.assertTrue(HealthLossGuards.hasProtection(sister)
-                            && !org.academy.internal.common.ability.accelerator.reflection.VectorHealthLedger.hasGuard(sister),
+                            && !VectorHealthLedger.hasGuard(sister),
                     "Misaka guard did not use the existing authoritative health writer");
-            player.setItemInHand(hand, new net.minecraft.world.item.ItemStack(
-                    org.academy.internal.common.world.item.Items.MISAKA_TOWER.get()));
-            sister.interact(player, net.minecraft.world.InteractionHand.MAIN_HAND, Vec3.ZERO);
+            player.setItemInHand(hand, new ItemStack(
+                    Items.MISAKA_TOWER.get()));
+            sister.interact(player, InteractionHand.MAIN_HAND, Vec3.ZERO);
             helper.assertTrue(!sister.isIncapacitated() && sister.getHealth() == 10
                             && player.getItemInHand(hand).isEmpty(),
                     "A guarded downed Misaka did not recover from a right-click with a tower in " + hand);

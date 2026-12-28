@@ -3,11 +3,13 @@ package org.academy.internal.client.validation;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.server.permissions.PermissionSet;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.entity.ChestBlockEntity;
+import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
@@ -18,6 +20,7 @@ import org.academy.api.common.structure.upgrade.*;
 import org.academy.internal.common.structure.StructureBackendRouter;
 import org.academy.internal.common.structure.upgrade.lifecycle.*;
 import org.academy.internal.common.sublevel.*;
+import org.jspecify.annotations.Nullable;
 
 import java.util.*;
 
@@ -52,7 +55,7 @@ public final class StructureLocalRestorationSmoke {
         var marked = create(player.level(), arena.east(5), null, true, false);
         leaf = arena.east(5);
         player.level().setBlock(leaf, Blocks.OAK_LEAVES.defaultBlockState()
-                .setValue(net.minecraft.world.level.block.state.properties.BlockStateProperties.PERSISTENT, true), 3);
+                .setValue(BlockStateProperties.PERSISTENT, true), 3);
         check(LiveStructureProvenance.commitCapture(server, marked.reference(), StructureProvenance.SkillCreation
                 .resting(player.getUUID(), AcademyCraft.academy("kinetic_throw")).capture(UUID.randomUUID(), player.level().getGameTime())), "mark setup failed");
         create(player.level(), arena.east(10), new BlockPos(12008, arena.getY(), 12008), true, false);
@@ -61,7 +64,7 @@ public final class StructureLocalRestorationSmoke {
         create(nether, new BlockPos(8, nether.getMaxY() - 24, 8), new BlockPos(12008, nether.getMaxY() - 24, 12008), true, false);
         create(player.level(), arena.east(15), null, true, true);
         cancelled = create(player.level(), arena.east(20), null, true, false).reference().id();
-        if (StructureBackendRouter.status(server).mode() == org.academy.api.common.structure.StructureBackendStatus.Mode.SABLE) {
+        if (StructureBackendRouter.status(server).mode() == StructureBackendStatus.Mode.SABLE) {
             var pos = arena.east(25);
             player.level().getChunkAt(pos);
             check(player.level().getBlockState(pos).isAir(), "foreign fixture site occupied");
@@ -73,15 +76,15 @@ public final class StructureLocalRestorationSmoke {
         }
         var unmarked = FIXTURES.getFirst();
         var denied = MarkedGridRestoration.INSTANCE.restoreAdministrative(server.createCommandSourceStack()
-                .withPermission(net.minecraft.server.permissions.PermissionSet.NO_PERMISSIONS), unmarked.host(), unmarked.reference());
+                .withPermission(PermissionSet.NO_PERMISSIONS), unmarked.host(), unmarked.reference());
         check(denied.status() == StructureOperation.Status.DENIED, "permission-free administrator restoration accepted");
     }
 
-    private static Fixture create(ServerLevel host, BlockPos pos, BlockPos remote, boolean inactive, boolean chest) {
+    private static Fixture create(ServerLevel host, BlockPos pos, @Nullable BlockPos remote, boolean inactive, boolean chest) {
         host.getChunkAt(pos);
         check(host.getBlockState(pos).isAir(), "local fixture source occupied");
         host.setBlock(pos, chest ? Blocks.CHEST.defaultBlockState().setValue(
-                net.minecraft.world.level.block.state.properties.BlockStateProperties.WATERLOGGED, true)
+                BlockStateProperties.WATERLOGGED, true)
                 : Blocks.IRON_BLOCK.defaultBlockState(), 3);
         if (chest) {
             if (!(host.getBlockEntity(pos) instanceof ChestBlockEntity container)) {
@@ -138,10 +141,11 @@ public final class StructureLocalRestorationSmoke {
         for (var fixture : FIXTURES) {
             var runtime = SubLevelServer.runtime(fixture.host()).orElseThrow();
             boolean retained = !retry && fixture.reference().id().equals(cancelled);
-            var body = runtime.get(new SubLevelId(fixture.reference().id()));
+            var sourceId = new SubLevelId(fixture.reference().id());
+            var body = runtime.get(sourceId);
             check(body.isPresent() == retained, "source owner mismatch: " + fixture);
             if (!retained) {
-                check(!runtime.hasPersisted(new SubLevelId(fixture.reference().id())), "manifest still owns restored source");
+                check(!runtime.hasPersisted(sourceId), "manifest still owns restored source");
                 check(LiveStructureProvenance.metadata(server, fixture.reference()).isEmpty(), "restored source still marked");
                 var placements = TARGETS.get(fixture.reference().id());
                 check(placements != null && placements.size() == 1, "missing placement receipt");
@@ -152,7 +156,7 @@ public final class StructureLocalRestorationSmoke {
                         var entity = (ChestBlockEntity) fixture.host().getBlockEntity(placement.targetPosition());
                         check(entity != null && entity.getItem(0).is(Items.DIAMOND) && entity.getItem(0).getCount() == 3,
                                 "administrator restoration changed inventory");
-                        check(entity.getBlockState().getValue(net.minecraft.world.level.block.state.properties.BlockStateProperties.WATERLOGGED),
+                        check(entity.getBlockState().getValue(BlockStateProperties.WATERLOGGED),
                                 "administrator restoration lost waterlogging");
                     }
                 }

@@ -98,7 +98,7 @@ public final class VectorReflectionClientRuntime {
                 .orElse(false);
     }
 
-    public static boolean shouldReflectEffect(LocalPlayer player, MobEffectInstance effect) {
+    public static boolean shouldReflectEffect(LocalPlayer player, @Nullable MobEffectInstance effect) {
         if (effect == null || !isProtected(player)) return false;
         var data = AbilitySystemClient
                 .getSkillData(Skills.REFLECTION_FILTER.get(), ReflectionFilter.Data.class)

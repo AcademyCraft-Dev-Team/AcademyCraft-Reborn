@@ -1,5 +1,6 @@
 package org.academy.internal.client.time;
 
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.client.renderer.entity.state.LivingEntityRenderState;
@@ -319,8 +320,8 @@ public final class TemporalEntityPresentation {
     }
 
     @SubscribeEvent
-    public static void finishDeaths(ClientTickEvent.Post event) {
-        if (DEATH_TAILS.isEmpty() || net.minecraft.client.Minecraft.getInstance().isPaused()) return;
+    public static void finishDeaths(ClientTickEvent.Post ignored) {
+        if (DEATH_TAILS.isEmpty() || Minecraft.getInstance().isPaused()) return;
         for (var entity : List.copyOf(DEATH_TAILS.keySet())) {
             var tail = DEATH_TAILS.get(entity);
             if (tail == null || entity.isRemoved()) continue;

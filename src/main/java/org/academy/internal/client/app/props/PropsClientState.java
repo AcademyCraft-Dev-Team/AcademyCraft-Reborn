@@ -32,7 +32,7 @@ public final class PropsClientState {
     }
 
     @SubscribeEvent
-    public static void onClientTick(ClientTickEvent.Post event) {
+    public static void onClientTick(ClientTickEvent.Post ignored) {
         var client = Minecraft.getInstance();
         if (client.player == null || client.getConnection() == null) return;
         if (connection != client.getConnection()) {
@@ -44,7 +44,7 @@ public final class PropsClientState {
     }
 
     @SubscribeEvent
-    public static void onLogout(ClientPlayerNetworkEvent.LoggingOut event) {
+    public static void onLogout(ClientPlayerNetworkEvent.LoggingOut ignored) {
         connection = null;
         connectedTicks = 0;
         lastRequestNanos = 0L;

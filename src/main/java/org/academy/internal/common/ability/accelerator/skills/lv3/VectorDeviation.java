@@ -7,7 +7,6 @@ import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.network.ServerGamePacketListenerImpl;
 import net.minecraft.sounds.SoundSource;
-import net.minecraft.util.Mth;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.projectile.Projectile;
@@ -255,7 +254,7 @@ public class VectorDeviation extends Skill {
                     system.getPlayerAvailableCP(player.getUUID())));
         }
 
-        public static boolean canMaintain(ServerPlayer player) {
+        public static boolean canMaintain(@Nullable ServerPlayer player) {
             return player != null
                     && player.connection != null
                     && !player.isSpectator()
@@ -309,7 +308,7 @@ public class VectorDeviation extends Skill {
             return limitedHealth;
         }
 
-        public static void pushHealthReductionContext(ServerPlayer player, DamageSource source) {
+        public static void pushHealthReductionContext(ServerPlayer player, @Nullable DamageSource source) {
             if (!usesPartialHealthProtection(player) || source == null) return;
             var contexts = HEALTH_REDUCTION_CONTEXT.get();
             if (contexts == null) {
@@ -319,7 +318,7 @@ public class VectorDeviation extends Skill {
             contexts.push(new HealthReductionContext(player.getUUID(), source));
         }
 
-        public static void popHealthReductionContext(ServerPlayer player, DamageSource source) {
+        public static void popHealthReductionContext(@Nullable ServerPlayer player, @Nullable DamageSource source) {
             if (player == null || source == null) return;
             var contexts = HEALTH_REDUCTION_CONTEXT.get();
             if (contexts == null) return;
@@ -380,7 +379,7 @@ public class VectorDeviation extends Skill {
             }
         }
 
-        public static void forceDeactivate(ServerPlayer player) {
+        public static void forceDeactivate(@Nullable ServerPlayer player) {
             if (player == null) return;
             var skill = Skills.VECTOR_DEVIATION.get();
             var data = skill.getRuntimeData(player).orElse(null);
@@ -403,7 +402,7 @@ public class VectorDeviation extends Skill {
             VectorDefenseFeedbackTickets.clear(player);
         }
 
-        public static boolean canRefractSource(ServerPlayer player, DamageSource source) {
+        public static boolean canRefractSource(@Nullable ServerPlayer player, @Nullable DamageSource source) {
             if (player == null || source == null
                     || VectorRedirectedDamageSourceInfo.isRedirected(source)) return false;
             var direct = source.getDirectEntity();
@@ -602,7 +601,7 @@ public class VectorDeviation extends Skill {
                     && Double.isFinite(value.z);
         }
 
-        public static boolean shouldRefractProjectileFor(ServerPlayer player, Projectile projectile) {
+        public static boolean shouldRefractProjectileFor(ServerPlayer player, @Nullable Projectile projectile) {
             if (!isActive(player)
                     || VectorReflection.Server.canMaintainLinearReflectionLease(player)
                     || projectile == null

@@ -54,7 +54,7 @@ class DeathCallbackDispatcherTransformerTest {
         }
 
         static boolean queryGate(List<Callback> listeners, Callback gate, LivingEntity target, DamageSource source) {
-            for (var listener : listeners) {
+            for (var _ : listeners) {
                 if (!gate.accept(target, source)) return false;
             }
             return true;

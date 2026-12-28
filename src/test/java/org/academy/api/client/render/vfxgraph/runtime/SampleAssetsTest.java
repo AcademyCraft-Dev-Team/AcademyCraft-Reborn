@@ -12,7 +12,6 @@ import java.nio.charset.StandardCharsets;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
-import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
  * 验证随 mod 打包的示例图资产可用（asset 注册路径，M15-02）。
@@ -47,7 +46,7 @@ class SampleAssetsTest {
 
             var effect = VfxGraphManager.INSTANCE.spawn(assetId, new Vector3f(0f, 0f, 0f));
             assertNotNull(effect);
-            assertTrue(effect.spec() != null);
+            assertNotNull(effect.spec());
             if (name.equals("entity_smoke")) {
                 var texture = effect.spec().texture();
                 assertNotNull(texture);

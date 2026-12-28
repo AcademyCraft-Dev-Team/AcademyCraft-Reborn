@@ -22,11 +22,11 @@ public final class SubLevelKineticLiftProfile implements KineticLiftProfile {
             throw new IllegalArgumentException("A lift target requires a source pose and local center of mass");
         }
         var localCenter = source.sourceLocalCenterOfMass();
-        if (!finite(localCenter)) throw new IllegalArgumentException("Source center of mass must be finite");
+        if (isInvalidVector(localCenter)) throw new IllegalArgumentException("Source center of mass must be finite");
         var sourceWorld = source.sourceGridPose().localToWorldPoint(localCenter);
         double height = HEIGHTS[selectionTier];
         var targetWorld = sourceWorld.add(0.0, height, 0.0);
-        if (!finite(sourceWorld) || !finite(targetWorld)) {
+        if (isInvalidVector(sourceWorld) || isInvalidVector(targetWorld)) {
             throw new IllegalArgumentException("Lift target is not finite");
         }
         return new LiftTarget(selectionTier, height, sourceWorld, targetWorld);
@@ -42,7 +42,7 @@ public final class SubLevelKineticLiftProfile implements KineticLiftProfile {
             throw new IllegalArgumentException("Height tolerance must be finite and nonnegative");
         }
         var actual = observation.pose().localToWorldPoint(observation.localCenterOfMass());
-        if (!finite(actual)) throw new IllegalArgumentException("Measured center of mass is not finite");
+        if (isInvalidVector(actual)) throw new IllegalArgumentException("Measured center of mass is not finite");
         double rise = actual.y - target.sourceWorldCenterOfMass().y;
         double error = target.targetWorldCenterOfMass().y - actual.y;
         boolean reached = rise >= target.requestedHeightBlocks() - heightToleranceBlocks;
@@ -55,7 +55,7 @@ public final class SubLevelKineticLiftProfile implements KineticLiftProfile {
         return Math.addExact(firstReachedServerTick, HOVER_TICKS);
     }
 
-    private static boolean finite(Vec3 value) {
-        return value != null && Double.isFinite(value.x) && Double.isFinite(value.y) && Double.isFinite(value.z);
+    private static boolean isInvalidVector(Vec3 value) {
+        return value == null || !Double.isFinite(value.x) || !Double.isFinite(value.y) || !Double.isFinite(value.z);
     }
 }

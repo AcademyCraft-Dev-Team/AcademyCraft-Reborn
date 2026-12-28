@@ -15,7 +15,6 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.util.HashMap;
 import java.util.Map;
-import java.util.Objects;
 import java.util.UUID;
 
 public final class WorldData {
@@ -63,7 +62,7 @@ public final class WorldData {
         try (var reader = Files.newBufferedReader(file.toPath(), StandardCharsets.UTF_8)) {
             var worldData = gson.fromJson(reader, WorldData.class);
             if (worldData == null || worldData.players == null
-                    || worldData.players.values().stream().anyMatch(Objects::isNull)) {
+                    || worldData.players.containsValue(null)) {
                 throw new IllegalStateException("Invalid Academy world data file: " + file.getAbsolutePath());
             }
             worldData.migrateLegacyData();

@@ -73,7 +73,7 @@ class InputSystemTapBindingTest {
     }
 
     private static void dispatch(InputSystem.InputType type, int key, int action, int modifiers) {
-        try (var scope = InputSystem.beginTimeIndependentInput(type, key, action, modifiers, false)) {
+        try (var _ = InputSystem.beginTimeIndependentInput(type, key, action, modifiers, false)) {
             InputSystem.dispatch(type, key, action, InputSystem.modifiersForDispatch(type, key, action, modifiers));
         }
     }

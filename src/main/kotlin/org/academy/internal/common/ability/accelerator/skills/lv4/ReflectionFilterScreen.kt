@@ -73,7 +73,7 @@ class ReflectionFilterScreen @JvmOverloads constructor(data: ReflectionFilter.Da
             setMaxLength(if (shownLibrary == Library.TAGS) ReflectionTags.MAX_TAG_BYTES else 64)
             isBordered = false
             setTextColor(TEXT)
-            setTextShadow(false)
+            textShadow = false
             value = searchValue
             setResponder(::updateSearch)
         })
@@ -477,7 +477,7 @@ class ReflectionFilterScreen @JvmOverloads constructor(data: ReflectionFilter.Da
         }
         if (focused === searchBox) {
             clearFocus()
-            setDragging(false)
+            isDragging = false
         }
 
         for (mode in ReflectionFilter.Mode.entries) {

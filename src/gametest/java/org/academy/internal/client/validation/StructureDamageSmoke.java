@@ -2,7 +2,9 @@ package org.academy.internal.client.validation;
 
 import com.google.gson.GsonBuilder;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.screens.PauseScreen;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.Container;
 import net.minecraft.world.entity.ExperienceOrb;
@@ -21,6 +23,7 @@ import net.neoforged.neoforge.event.level.BlockDropsEvent;
 import net.neoforged.neoforge.event.level.block.BreakBlockEvent;
 import net.neoforged.neoforge.event.tick.ServerTickEvent;
 import org.academy.AcademyCraft;
+import org.academy.api.common.data.AbilityData;
 import org.academy.api.common.structure.*;
 import org.academy.api.common.structure.upgrade.*;
 import org.academy.api.server.ability.AbilitySystemServer;
@@ -29,8 +32,14 @@ import org.academy.internal.common.ability.Skills;
 import org.academy.internal.common.ability.accelerator.skills.lv2.KineticEnergyApplied;
 import org.academy.internal.common.attachment.AttachmentTypes;
 import org.academy.internal.common.structure.StructureBackendRouter;
+import org.academy.internal.common.structure.transaction.PayloadIsolation;
 import org.academy.internal.common.structure.upgrade.damage.DamageDomain;
+import org.academy.internal.common.sublevel.SubLevelId;
+import org.academy.internal.common.sublevel.SubLevelServer;
+import org.academy.internal.common.sublevel.SubLevelStructureRefs;
 import org.academy.internal.common.world.damagesource.DestroyBlocksSetting;
+import org.joml.Quaterniond;
+import org.lwjgl.glfw.GLFW;
 
 import java.nio.file.*;
 import java.util.*;
@@ -72,7 +81,7 @@ public final class StructureDamageSmoke {
                 system.setPlayerAbilityCategory(player.getUUID(), AbilityCategories.ACCELERATOR.get());
                 system.setPlayerLevel(player.getUUID(), 5);
                 system.setPlayerBaseMaxCP(player.getUUID(), 100000); system.setPlayerAvailableCP(player.getUUID(), 100000);
-                system.setPlayerStatus(player.getUUID(), org.academy.api.common.data.AbilityData.Status.NORMAL);
+                system.setPlayerStatus(player.getUUID(), AbilityData.Status.NORMAL);
                 var skill = Skills.KINETIC_ENERGY_APPLIED.get(); system.addPlayerSkill(player, skill.getKeyString());
                 if (!skill.isEnabled(player)) system.toggleSkill(player.getUUID(), skill.getKeyString());
                 player.setData(AttachmentTypes.KINETIC_BLOCK_BREAK_ENABLED.get(), true);
@@ -141,7 +150,7 @@ public final class StructureDamageSmoke {
                 if (name().equals("structure_click")) {
                     var local=new Vec3(.5,.5,.5);
                     var hit=new StructureHit(new SpaceBlockRef(reference,BlockPos.ZERO),handle.runtimeId(),handle.geometryRevision(),
-                            handle.pose(),net.minecraft.core.Direction.UP,local,center,false);
+                            handle.pose(),Direction.UP,local,center,false);
                     StructureContexts.run(handle,context -> KineticEnergyApplied.Events.onStructureMining(new StructureMiningEvent(
                             player,hit,context,StructureMiningEvent.Phase.START,handle.world().read(BlockPos.ZERO),ItemStack.EMPTY)));
                     phase=4; ticks=0; return;
@@ -200,7 +209,7 @@ public final class StructureDamageSmoke {
     private static void verify() {
         var state=domain.storage().getBlockState(domain.position(BlockPos.ZERO));
         boolean preserved=Set.of("hollow","slab_gap","rotated_slab_gap","plant","break_cancel","replace_during_break","stale_payload","stale_pose","locked_payload","stale_lock").contains(name());
-        check(preserved ? !state.isAir() : state.isAir(),"unexpected source state: " + state);
+        check(preserved != state.isAir(),"unexpected source state: " + state);
         if (name().equals("plant")) check(domain.storage().getBlockState(domain.position(BlockPos.ZERO.above())).isAir(),"non-collidable plant missed");
         if (name().equals("replace_during_break") || name().equals("stale_payload")) check(state.is(Blocks.GOLD_BLOCK),"replacement overwritten");
         var items=player.level().getEntitiesOfClass(ItemEntity.class,new AABB(center,center).inflate(6));
@@ -227,8 +236,8 @@ public final class StructureDamageSmoke {
     private static void lockPayload() {
         payloadLock=UUID.randomUUID();
         player.level().setBlock(seed.east(2),Blocks.IRON_BLOCK.defaultBlockState(),2);
-        org.academy.internal.common.structure.transaction.PayloadIsolation.lock(player.level(),List.of(seed.east(2)),payloadLock);
-        org.academy.internal.common.structure.transaction.PayloadIsolation.lock(domain.storage(),List.of(domain.position(BlockPos.ZERO)),payloadLock);
+        PayloadIsolation.lock(player.level(),List.of(seed.east(2)),payloadLock);
+        PayloadIsolation.lock(domain.storage(),List.of(domain.position(BlockPos.ZERO)),payloadLock);
     }
     private static int nearbyIronCells() {
         int count=0;
@@ -243,10 +252,10 @@ public final class StructureDamageSmoke {
     }
     /** Fixture-only pose injection makes the pre/apply stale-pose check deterministic. */
     private static void rotateFixture() {
-        var rotation=new org.joml.Quaterniond().rotateXYZ(.3,.7,.2);
-        if (org.academy.internal.common.sublevel.SubLevelStructureRefs.isSubLevel(reference)) {
-            var runtime=org.academy.internal.common.sublevel.SubLevelServer.runtime(player.level()).orElseThrow();
-            check(runtime.rotateTo(new org.academy.internal.common.sublevel.SubLevelId(reference.id()),new StructurePose(Vec3.ZERO,rotation)),"fixture rotation failed");
+        var rotation=new Quaterniond().rotateXYZ(.3,.7,.2);
+        if (SubLevelStructureRefs.isSubLevel(reference)) {
+            var runtime=SubLevelServer.runtime(player.level()).orElseThrow();
+            check(runtime.rotateTo(new SubLevelId(reference.id()),new StructurePose(Vec3.ZERO,rotation)),"fixture rotation failed");
         } else {
             throw new UnsupportedOperationException("Sable fixture rotation lives in academy-sable-compat");
         }
@@ -266,7 +275,7 @@ public final class StructureDamageSmoke {
         if (name().equals("loot_modify_xp")) { event.getDrops().getFirst().setItem(new ItemStack(Items.EMERALD,2)); event.setDroppedExperience(7); }
     }
     private static void finish() {
-        if (payloadLock!=null) org.academy.internal.common.structure.transaction.PayloadIsolation.release(player.level().getServer(),payloadLock);
+        if (payloadLock!=null) PayloadIsolation.release(player.level().getServer(),payloadLock);
         payloadLock=null;
         RESULTS.add(Map.of("case",name(),"passed",true,"backend",reference.backend().toString(),"break_events",breaks,"loot_events",lootEvents));
         AcademyCraft.LOGGER.info("STRUCTURE_DAMAGE_SMOKE_PASS {}",name());
@@ -277,15 +286,15 @@ public final class StructureDamageSmoke {
         try { Files.writeString(directory.resolve("structure-damage-result.json"),new GsonBuilder().setPrettyPrinting().create().toJson(Map.of("passed",!failed,"failure",failure,"cases",RESULTS,"ticks",age))); }
         catch(Exception error) { AcademyCraft.LOGGER.error("Damage report failed",error); }
     }
-    @SubscribeEvent public static void client(ClientTickEvent.Post event) {
+    @SubscribeEvent public static void client(ClientTickEvent.Post ignored) {
         if (!ENABLED || closing) return;
         var minecraft=Minecraft.getInstance();
         if(done||failed) { closing=true; minecraft.stop(); return; }
         if(minecraft.player==null||minecraft.level==null) return;
-        if(minecraft.gui.screen() instanceof net.minecraft.client.gui.screens.PauseScreen) minecraft.gui.setScreen(null);
+        if(minecraft.gui.screen() instanceof PauseScreen) minecraft.gui.setScreen(null);
         directory=minecraft.gameDirectory.toPath().toAbsolutePath().normalize();
         check(directory.getFileName().toString().startsWith("native-sublevel-direct-smoke"),"isolated world required");
-        if(!ready) org.lwjgl.glfw.GLFW.glfwIconifyWindow(minecraft.getWindow().handle()); ready=true;
+        if(!ready) GLFW.glfwIconifyWindow(minecraft.getWindow().handle()); ready=true;
     }
     private static void check(boolean condition,String message) { if(!condition) throw new IllegalStateException(message); }
 }

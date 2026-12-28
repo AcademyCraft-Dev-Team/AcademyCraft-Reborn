@@ -4,9 +4,11 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.core.UUIDUtil;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.NbtOps;
 import net.minecraft.network.protocol.Packet;
 import net.minecraft.network.protocol.game.ClientGamePacketListener;
 import net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.storage.ValueInput;
@@ -14,6 +16,8 @@ import net.minecraft.world.level.storage.ValueOutput;
 import org.academy.api.common.ability.darkmatter.DarkmatterBlockBehavior;
 import org.academy.api.common.ability.darkmatter.DarkmatterBlockProfile;
 import org.academy.internal.common.world.level.block.DarkmatterConfigurableBlock;
+import org.academy.internal.server.ability.DarkmatterBlockViews;
+import org.academy.internal.server.ability.DarkmatterEntanglementData;
 import org.jspecify.annotations.Nullable;
 
 import java.util.UUID;
@@ -42,7 +46,7 @@ public final class DarkmatterBlockEntity extends BlockEntity {
         return profile;
     }
 
-    public void setProfile(DarkmatterBlockProfile profile) {
+    public void setProfile(@Nullable DarkmatterBlockProfile profile) {
         this.profile = profile == null ? DarkmatterBlockProfile.DEFAULT : profile;
         syncProfileState();
         setChanged();
@@ -55,7 +59,7 @@ public final class DarkmatterBlockEntity extends BlockEntity {
     }
 
     private void syncProfileState() {
-        if (level instanceof net.minecraft.server.level.ServerLevel server
+        if (level instanceof ServerLevel server
                 && getBlockState().getBlock() instanceof DarkmatterConfigurableBlock block) {
             var state = block.stateForProfile(profile, server, worldPosition);
             if (state != getBlockState()) server.setBlockAndUpdate(worldPosition, state);
@@ -91,8 +95,8 @@ public final class DarkmatterBlockEntity extends BlockEntity {
     @Override
     public void preRemoveSideEffects(BlockPos pos, BlockState state) {
         super.preRemoveSideEffects(pos, state);
-        if (!falling && owner != null && endpoint != null && level instanceof net.minecraft.server.level.ServerLevel server) {
-            org.academy.internal.server.ability.DarkmatterEntanglementData.get(server.getServer()).remove(owner, endpoint);
+        if (!falling && owner != null && endpoint != null && level instanceof ServerLevel server) {
+            DarkmatterEntanglementData.get(server.getServer()).remove(owner, endpoint);
         }
     }
 
@@ -172,7 +176,7 @@ public final class DarkmatterBlockEntity extends BlockEntity {
 
     @Override
     public CompoundTag getUpdateTag(HolderLookup.Provider registries) {
-        return updateFor(org.academy.internal.server.ability.DarkmatterBlockViews.observer());
+        return updateFor(DarkmatterBlockViews.observer());
     }
 
     public CompoundTag updateFor(@Nullable UUID observer) {
@@ -191,7 +195,7 @@ public final class DarkmatterBlockEntity extends BlockEntity {
                     profile.gravity(), new DarkmatterBlockBehavior(behavior.template(), 1, Optional.empty(), 0, 20,
                     DarkmatterBlockBehavior.Effect.NONE, passage, visibility, DarkmatterBlockBehavior.Funding.CASTER,
                     behavior.glint(), behavior.jadeDisguise()));
-            DarkmatterBlockProfile.CODEC.encodeStart(net.minecraft.nbt.NbtOps.INSTANCE, visibleProfile)
+            DarkmatterBlockProfile.CODEC.encodeStart(NbtOps.INSTANCE, visibleProfile)
                     .result().ifPresent(encoded -> tag.put("profile", encoded));
         }
         return tag;

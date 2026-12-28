@@ -7,6 +7,7 @@ import net.minecraft.world.phys.Vec3;
 import org.academy.api.client.util.VertexUtil;
 import org.joml.Quaternionf;
 import org.joml.Vector3f;
+import org.jspecify.annotations.Nullable;
 
 /**
  * Shared oriented cylinder beam layers (Y-up local space scaled to length/radius).
@@ -22,7 +23,7 @@ public final class OrientedCylinderBeam {
      *
      * @return false if length/direction invalid (pose not pushed)
      */
-    public static boolean preparePose(PoseStack poseStack, Vec3 start, Vec3 direction, float length) {
+    public static boolean preparePose(PoseStack poseStack, Vec3 start, @Nullable Vec3 direction, float length) {
         var directionLengthSqr = direction == null ? 0.0 : direction.lengthSqr();
         if (!(length > 0.0f)
                 || !Float.isFinite(length)

@@ -4,6 +4,8 @@ import net.minecraft.server.level.ServerPlayer;
 import net.neoforged.bus.api.Event;
 import net.neoforged.bus.api.ICancellableEvent;
 
+import java.util.Objects;
+
 /**
  * Server-side protection hook for audited native block-use adapters. The actor remains
  * in the host world. Cancel to deny. This is not a vanilla PlayerInteractEvent substitute
@@ -24,7 +26,7 @@ public final class StructureInteractionEvent extends Event implements ICancellab
         this.actor = actor;
         this.hit = hit;
         this.context = context;
-        this.action = java.util.Objects.requireNonNull(action, "action");
+        this.action = Objects.requireNonNull(action, "action");
     }
 
     public ServerPlayer actor() { return actor; }

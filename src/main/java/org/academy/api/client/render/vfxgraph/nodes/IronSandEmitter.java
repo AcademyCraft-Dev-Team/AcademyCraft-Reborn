@@ -24,7 +24,7 @@ public final class IronSandEmitter {
     }
 
     /** form: 0 = ankle ring, 1 = rising directional guard (+Z), 2 = whip, 3 = chainsaw cloud. */
-    public static SimNode create(VfxBlock block, PortValueSource ports) {
+    public static SimNode create(VfxBlock block, PortValueSource ignoredPorts) {
         long group = SkyDischargeEmitter.newGroup();
         // mass is an emitter ownership tag, as in SkyDischargeEmitter; this graph has no physics blocks.
         float owner = group;

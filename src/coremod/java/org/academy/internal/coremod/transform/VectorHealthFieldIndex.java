@@ -4,10 +4,8 @@ import org.objectweb.asm.ClassReader;
 import org.objectweb.asm.Opcodes;
 import org.objectweb.asm.Type;
 import org.objectweb.asm.tree.*;
-import org.objectweb.asm.tree.analysis.Analyzer;
 import org.objectweb.asm.tree.analysis.AnalyzerException;
 import org.objectweb.asm.tree.analysis.Frame;
-import org.objectweb.asm.tree.analysis.SourceInterpreter;
 import org.objectweb.asm.tree.analysis.SourceValue;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -359,8 +357,8 @@ final class VectorHealthFieldIndex {
                     Opcodes.LCMP, Opcodes.FCMPL, Opcodes.FCMPG, Opcodes.DCMPL, Opcodes.DCMPG -> 2;
             case Opcodes.I2D, Opcodes.I2F, Opcodes.I2L, Opcodes.L2D, Opcodes.L2F, Opcodes.L2I,
                     Opcodes.F2D, Opcodes.F2I, Opcodes.F2L, Opcodes.D2F, Opcodes.D2I, Opcodes.D2L,
-                    Opcodes.INEG, Opcodes.LNEG, Opcodes.FNEG, Opcodes.DNEG -> 1;
-            case Opcodes.I2B, Opcodes.I2C, Opcodes.I2S -> 1;
+                    Opcodes.INEG, Opcodes.LNEG, Opcodes.FNEG, Opcodes.DNEG,
+                    Opcodes.I2B, Opcodes.I2C, Opcodes.I2S -> 1;
             default -> 0;
         };
         if (source instanceof MethodInsnNode call && call.owner.equals("java/lang/Math")

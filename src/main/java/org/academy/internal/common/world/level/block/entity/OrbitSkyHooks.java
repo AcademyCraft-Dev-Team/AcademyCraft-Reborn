@@ -18,8 +18,8 @@ public final class OrbitSkyHooks {
     }
 
     public static void setHooks(
-            Consumer<EnergyLaserTowerBlockEntity> sync,
-            Consumer<BlockPos> remove
+            @Nullable Consumer<EnergyLaserTowerBlockEntity> sync,
+            @Nullable Consumer<BlockPos> remove
     ) {
         syncHook = sync != null ? sync : be -> {
         };

@@ -1,9 +1,9 @@
 package org.academy.internal.common.ability.accelerator.skills.lv5.wing;
 
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.sounds.SoundSource;
-import org.academy.api.server.ability.AbilitySoundFeedback;
-import org.academy.internal.common.sounds.SoundEvents;
+import org.academy.internal.common.skilldata.SkillData;
+import org.academy.internal.common.sounds.SkillSounds;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.projectile.Projectile;
@@ -29,12 +29,12 @@ import org.academy.internal.common.world.damagesource.CTAEntityActuallyHurt;
 import org.academy.internal.common.world.damagesource.CtaFriendlyFireWhitelist;
 import org.academy.internal.common.world.damagesource.DamageTypes;
 import org.academy.internal.common.world.damagesource.SkillDamageUtil;
+import org.jspecify.annotations.Nullable;
 import org.misaka.MisakaNetworkServer;
 
+import java.util.function.Predicate;
+
 public final class WingFlightSupport {
-    static void playDeploySound(LivingEntity actor) {
-        AbilitySoundFeedback.play(actor, SoundEvents.WING_SLASH.get(), SoundSource.PLAYERS, 0.85f, 0.85f);
-    }
 
     static final double ATTACK_RANGE = 32.0;
     static final double FAN_COS_THRESHOLD = 0.35;
@@ -67,10 +67,11 @@ public final class WingFlightSupport {
                 active = false;
             }
         }
-        if (!active && skill.getRuntimeData(player).map(data -> data.isEnabled()).orElse(false)) {
+        if (!active && skill.getRuntimeData(player).map(SkillData::isEnabled).orElse(false)) {
             forceDeactivateSkill(player, skill);
         }
         sync(player, attachment, active);
+        if (active && skill == Skills.BLACK_WING.get()) SkillSounds.BLACK_WING_FLY.loop(player);
         if (active) WingFlightRuntime.tick(player, skill);
         else WingFlightRuntime.clear(player, skill);
         return active;
@@ -90,6 +91,12 @@ public final class WingFlightSupport {
         if (wasActive != active) {
             player.setData(attachment, active);
             player.syncData(attachment);
+            if (!active && attachment == AttachmentTypes.ACTIVATED_BLACK_WING.get()) {
+                    SkillSounds.BLACK_WING_FLY.stop(player);
+                    SkillSounds.BLACK_WING_END.play(player);
+                }
+                if (!active && attachment == AttachmentTypes.ACTIVATED_WHITE_WING.get()) SkillSounds.WHITE_WING_FLY.stop(player);
+                if (!active && attachment == AttachmentTypes.ACTIVATED_PLATINUM_WING.get()) SkillSounds.PLATINUM_WING_END.play(player);
         }
         if (!active) {
             // All wing skills call this every player tick. Shared pose cleanup must remain
@@ -118,8 +125,8 @@ public final class WingFlightSupport {
     }
 
     public static int fanAttack(LivingEntity player, Skill skill, int milestone, float multiplier, double rangeScale,
-                                java.util.function.Predicate<LivingEntity> permitted) {
-        var level = (net.minecraft.server.level.ServerLevel) player.level();
+                                Predicate<LivingEntity> permitted) {
+        var level = (ServerLevel) player.level();
         var origin = player.getEyePosition();
         var forward = player.getLookAngle().normalize();
         var advancedBlackSweep = skill == Skills.BLACK_WING.get()
@@ -142,8 +149,7 @@ public final class WingFlightSupport {
         );
         var hitCount = new int[1];
 
-        level.playSound(null, player, SoundEvents.WING_SLASH.get(),
-                SoundSource.PLAYERS, 0.85f, 0.9f + player.getRandom().nextFloat() * 0.15f);
+        (skill == Skills.PLATINUM_WING.get() ? SkillSounds.PLATINUM_WING_SWING : SkillSounds.BLACK_WING_SLASH).play(player);
         CTADamageUtil.runGuarded(player, () -> {
             for (var target : ViewTargetScanner.scan(
                     level,
@@ -266,7 +272,7 @@ public final class WingFlightSupport {
         }
     }
 
-    static boolean isInFan(Vec3 origin, Vec3 forward, Vec3 target, double range, double cosThreshold) {
+    static boolean isInFan(Vec3 origin, Vec3 forward, @Nullable Vec3 target, double range, double cosThreshold) {
         if (origin == null || forward == null || target == null || range <= 0) return false;
         return target.distanceToSqr(origin) > 1.0E-6
                 && ViewTargetScanner.matches(

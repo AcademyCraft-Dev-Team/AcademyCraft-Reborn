@@ -2,6 +2,7 @@ package org.academy.internal.common.ability.teleport.chunk;
 
 import com.mojang.authlib.GameProfile;
 import com.mojang.serialization.MapCodec;
+import io.netty.buffer.Unpooled;
 import io.netty.channel.embedded.EmbeddedChannel;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
@@ -11,6 +12,7 @@ import net.minecraft.gametest.framework.GameTestInstance;
 import net.minecraft.gametest.framework.TestData;
 import net.minecraft.gametest.framework.TestEnvironmentDefinition;
 import net.minecraft.network.Connection;
+import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.network.protocol.PacketFlow;
 import net.minecraft.network.protocol.game.ClientboundBundlePacket;
 import net.minecraft.network.protocol.game.ClientboundPlayerPositionPacket;
@@ -21,6 +23,7 @@ import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.network.CommonListenerCookie;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.item.ItemStack;
@@ -46,6 +49,7 @@ import org.academy.internal.common.ability.Skills;
 import org.academy.internal.common.ability.program.CapturedProgramPlayer;
 import org.academy.internal.common.ability.teleport.map.ChunkMapViewService;
 import org.academy.internal.common.ability.teleport.targeting.TeleportEntityLookup;
+import org.academy.internal.common.ability.teleport.targeting.TeleportSafety;
 import org.academy.internal.common.ability.teleport.targeting.TeleportSync;
 import org.academy.internal.common.entitycontrol.EntityMotionGuard;
 import org.academy.internal.common.sounds.SoundEvents;
@@ -556,16 +560,16 @@ public final class ChunkSwapGameTests {
         }
 
         private void verifyOrdinaryEntityArrival(GameTestHelper helper, ServerLevel source, ServerLevel target, Vec3 origin) {
-            var cow = net.minecraft.world.entity.EntityTypes.COW.create(source, net.minecraft.world.entity.EntitySpawnReason.COMMAND);
+            var cow = EntityTypes.COW.create(source, EntitySpawnReason.COMMAND);
             if (cow == null) throw new IllegalStateException("Could not create the test entity");
             cow.setPos(origin.x, origin.y + 3, origin.z);
             cow.setNoGravity(true);
             helper.assertTrue(source.addFreshEntity(cow), "The source must admit the cow");
             var uuid = cow.getUUID();
-            net.minecraft.world.entity.Entity arrived = null;
+            Entity arrived = null;
             try {
                 var desired = new Vec3(-1.5, 100, -70.5);
-                var safe = org.academy.internal.common.ability.teleport.targeting.TeleportSafety.findSafe(cow, target, desired);
+                var safe = TeleportSafety.findSafe(cow, target, desired);
                 helper.assertTrue(safe != null, "The preloaded End must offer a clear test position");
                 arrived = TeleportSync.teleportInstantlyAndResolve(cow, target, Objects.requireNonNull(safe));
                 helper.assertTrue(arrived != null && arrived != cow && arrived.level() == target
@@ -747,7 +751,7 @@ public final class ChunkSwapGameTests {
             var sectionIndex = chunk.getSectionIndex(pos.getY());
             var section = chunk.getSection(sectionIndex);
 
-            var buffer = new net.minecraft.network.FriendlyByteBuf(io.netty.buffer.Unpooled.buffer(8192));
+            var buffer = new FriendlyByteBuf(Unpooled.buffer(8192));
             try {
                 section.write(buffer);
                 var written = buffer.readableBytes();

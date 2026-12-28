@@ -105,7 +105,7 @@ public final class SkillVfxClient {
     }
 
     @SubscribeEvent(priority = EventPriority.HIGHEST)
-    public static void tick(ClientTickEvent.Post event) {
+    public static void tick(ClientTickEvent.Post ignored) {
         var level = Minecraft.getInstance().level;
         if (level != world) reset(level);
         if (level == null || Minecraft.getInstance().isPaused()) return;
@@ -121,7 +121,7 @@ public final class SkillVfxClient {
     }
 
     @SubscribeEvent
-    public static void logout(ClientPlayerNetworkEvent.LoggingOut event) { reset(null); }
+    public static void logout(ClientPlayerNetworkEvent.LoggingOut ignored) { reset(null); }
 
     private static void reset(@Nullable ClientLevel level) {
         ACTIVE.values().forEach(Replica::release);

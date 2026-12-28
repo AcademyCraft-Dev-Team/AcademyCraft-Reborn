@@ -20,7 +20,7 @@ public final class PrecisionProgramImporter {
     private PrecisionProgramImporter() {
     }
 
-    public static ImportResult importGraph(PrecisionGraph source) {
+    public static ImportResult importGraph(@Nullable PrecisionGraph source) {
         if (source == null || source.nodes().isEmpty()) {
             return new ImportResult(
                     ProgramGraph.EMPTY,
@@ -42,7 +42,7 @@ public final class PrecisionProgramImporter {
     /**
      * Converts an in-progress legacy canvas without requiring all inputs or flow links yet.
      */
-    public static ImportResult importEditableGraph(PrecisionGraph source) {
+    public static ImportResult importEditableGraph(@Nullable PrecisionGraph source) {
         if (source == null || source.nodes().isEmpty()) {
             return new ImportResult(
                     ProgramGraph.EMPTY,

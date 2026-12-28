@@ -48,7 +48,7 @@ public abstract class AeromanipChargeContext extends ServerContext {
 
     public final void release() {
         if (ended) return;
-        if (!canContinue()) {
+        if (mustStop()) {
             cancel();
             return;
         }
@@ -70,9 +70,9 @@ public abstract class AeromanipChargeContext extends ServerContext {
         unregister();
     }
 
-    private boolean canContinue() {
-        return !player.hasDisconnected() && player.isAlive() && player.level() == initialLevel
-                && skill.isEnabled(player);
+    private boolean mustStop() {
+        return player.hasDisconnected() || !player.isAlive() || player.level() != initialLevel
+                || !skill.isEnabled(player);
     }
 
     private void onChargeTick() {
@@ -124,8 +124,8 @@ public abstract class AeromanipChargeContext extends ServerContext {
 
     private final class ChargeTickListener {
         @SubscribeEvent
-        public void onServerTick(ServerTickEvent.Pre event) {
-            if (!ended && !canContinue()) cancel();
+        public void onServerTick(ServerTickEvent.Pre ignored) {
+            if (!ended && mustStop()) cancel();
         }
 
         @SubscribeEvent

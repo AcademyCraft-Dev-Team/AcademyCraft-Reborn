@@ -63,7 +63,7 @@ class ScreenDispatcher private constructor() {
     }
 
     @SubscribeEvent
-    fun onRenderLoop(@Suppress("unused") event: RenderLoopEvent) {
+    fun onRenderLoop(event: RenderLoopEvent) {
         val mc = Minecraft.getInstance()
         val screen = mc.gui.screen()
         if (screen is RenderRoot) {
@@ -106,7 +106,7 @@ class ScreenDispatcher private constructor() {
     }
 
     @SubscribeEvent
-    fun onWorldComposite(@Suppress("unused") event: WorldCompositeEvent) {
+    fun onWorldComposite(event: WorldCompositeEvent) {
         val mc = Minecraft.getInstance()
         val screen = mc.gui.screen() as? RenderRoot ?: return
         val mainTarget = mc.gameRenderer.mainRenderTarget()
@@ -153,7 +153,7 @@ class ScreenDispatcher private constructor() {
     }
 
     @SubscribeEvent
-    fun onClientStopped(@Suppress("unused") event: ClientStoppedEvent) {
+    fun onClientStopped(event: ClientStoppedEvent) {
         uiContext.close()
         backdropBlur.close()
         renderTarget.destroyBuffers()

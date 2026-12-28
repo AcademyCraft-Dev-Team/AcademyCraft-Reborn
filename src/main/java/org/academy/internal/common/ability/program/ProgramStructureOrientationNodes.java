@@ -3,13 +3,16 @@ package org.academy.internal.common.ability.program;
 import com.google.gson.JsonObject;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.DataResult;
+import com.mojang.serialization.MapCodec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import org.academy.api.common.ability.program.*;
 import org.academy.api.common.structure.upgrade.StructureOrientation;
 import org.jspecify.annotations.Nullable;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.Objects;
 
 /** Shared schemas and stable configuration encodings for the new attitude actions. */
 public final class ProgramStructureOrientationNodes {
@@ -29,7 +32,7 @@ public final class ProgramStructureOrientationNodes {
     }
 
     public static ProgramNodeType<Boolean> groupRotateType(ProgramNodeScope scope) {
-        return new OrientationNodeType<>(com.mojang.serialization.MapCodec.unit(false).codec(), groupSchema(ProgramPortDefinition.optionalInput("pose", ProgramValueTypes.STRUCTURE_POSE)), scope);
+        return new OrientationNodeType<>(MapCodec.unit(false).codec(), groupSchema(ProgramPortDefinition.optionalInput("pose", ProgramValueTypes.STRUCTURE_POSE)), scope);
     }
     public static ProgramNodeType<ResetConfiguration> groupResetType(ProgramNodeScope scope) {
         return new OrientationNodeType<>(ResetConfiguration.CODEC, groupSchema(null), scope);
@@ -38,7 +41,7 @@ public final class ProgramStructureOrientationNodes {
         return new OrientationNodeType<>(SpinConfiguration.CODEC, groupSchema(ProgramPortDefinition.optionalInput("axis", ProgramValueTypes.DIRECTION)), scope);
     }
     private static ProgramNodeSchema groupSchema(@Nullable ProgramPortDefinition parameter) {
-        var inputs = new java.util.ArrayList<>(List.of(ProgramPortDefinition.requiredInput("flow", ProgramValueTypes.FLOW),
+        var inputs = new ArrayList<>(List.of(ProgramPortDefinition.requiredInput("flow", ProgramValueTypes.FLOW),
                 ProgramPortDefinition.optionalInput("structures", ProgramValueTypes.STRUCTURE_SET),
                 ProgramPortDefinition.optionalInput("structure", ProgramValueTypes.STRUCTURE_REFERENCE)));
         if (parameter != null) inputs.add(parameter);
@@ -65,7 +68,7 @@ public final class ProgramStructureOrientationNodes {
     }
 
     private static ProgramNodeSchema schema(boolean spin) {
-        var inputs = new java.util.ArrayList<>(List.of(
+        var inputs = new ArrayList<>(List.of(
                 ProgramPortDefinition.requiredInput("flow", ProgramValueTypes.FLOW),
                 ProgramPortDefinition.requiredInput("control", ProgramValueTypes.STRUCTURE_CONTROL)));
         if (spin) inputs.add(ProgramPortDefinition.requiredInput("axis", ProgramValueTypes.DIRECTION));
@@ -89,8 +92,8 @@ public final class ProgramStructureOrientationNodes {
         ).apply(instance, ResetConfiguration::new));
 
         public ResetConfiguration {
-            java.util.Objects.requireNonNull(resetMode, "resetMode");
-            java.util.Objects.requireNonNull(missingBaseline, "missingBaseline");
+            Objects.requireNonNull(resetMode, "resetMode");
+            Objects.requireNonNull(missingBaseline, "missingBaseline");
             requireSeconds(timeoutSeconds);
         }
 
@@ -112,8 +115,8 @@ public final class ProgramStructureOrientationNodes {
         ).apply(instance, SpinConfiguration::new));
 
         public SpinConfiguration {
-            java.util.Objects.requireNonNull(frame, "frame");
-            java.util.Objects.requireNonNull(finishMode, "finishMode");
+            Objects.requireNonNull(frame, "frame");
+            Objects.requireNonNull(finishMode, "finishMode");
             requireSeconds(durationSeconds);
             if (!Double.isFinite(angularSpeed) || angularSpeed == 0.0
                     || Math.abs(angularSpeed) > StructureOrientation.MAX_ANGULAR_SPEED) {

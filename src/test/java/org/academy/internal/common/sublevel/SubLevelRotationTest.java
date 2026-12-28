@@ -1,5 +1,6 @@
 package org.academy.internal.common.sublevel;
 
+import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import org.academy.api.common.structure.StructurePose;
 import org.joml.Quaterniond;
@@ -27,7 +28,7 @@ class SubLevelRotationTest {
     @Test
     void poseChangesDoNotInvalidateGeometryTargets() {
         var subLevel = new SubLevel(SubLevelId.random(), new PlotPos(0, 0),
-                new net.minecraft.world.phys.AABB(0, 0, 0, 2, 2, 2), StructurePose.identity(Vec3.ZERO));
+                new AABB(0, 0, 0, 2, 2, 2), StructurePose.identity(Vec3.ZERO));
         subLevel.setPose(StructurePose.identity(new Vec3(1, 0, 0)));
         assertEquals(0, subLevel.geometryRevision());
         subLevel.geometryChanged();

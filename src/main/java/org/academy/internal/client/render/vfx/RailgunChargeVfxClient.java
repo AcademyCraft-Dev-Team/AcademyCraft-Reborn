@@ -41,7 +41,7 @@ public final class RailgunChargeVfxClient {
     public static void register() { registered = true; }
 
     @SubscribeEvent
-    public static void tick(ClientTickEvent.Post event) {
+    public static void tick(ClientTickEvent.Post ignored) {
         if (!registered) return;
         var mc = Minecraft.getInstance();
         if (mc.level == null) { clear(); return; }

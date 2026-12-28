@@ -1,6 +1,7 @@
 package org.academy.internal.common.ability.program.registry;
 
 import com.google.gson.JsonArray;
+import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import com.google.gson.JsonPrimitive;
@@ -8,9 +9,14 @@ import com.mojang.serialization.JsonOps;
 import net.minecraft.resources.Identifier;
 import org.academy.api.common.ability.program.*;
 import org.academy.internal.client.ability.program.ProgramConfigurationOptions;
+import org.academy.internal.common.ability.accelerator.program.AcceleratorProgramNodeIds;
+import org.academy.internal.common.ability.aeromanip.program.AeromanipProgramNodeIds;
+import org.academy.internal.common.ability.darkmatter.program.DarkmatterProgramNodeIds;
+import org.academy.internal.common.ability.meltdowner.program.MeltdownerProgramNodeIds;
 import org.academy.internal.common.ability.program.CommonProgramExecutors;
 import org.academy.internal.common.ability.program.ProgramSamplingNodes;
 import org.academy.internal.common.ability.program.ProgramFactorCatalog;
+import org.academy.internal.common.ability.teleport.program.TeleportProgramNodeIds;
 import org.junit.jupiter.api.Test;
 
 import java.io.IOException;
@@ -54,25 +60,25 @@ class ProgramSamplingNodeContractTest {
         var allExpected = new HashSet<String>();
         legacy.getAsJsonArray("nodes").forEach(row -> allExpected.add(row.getAsJsonObject().get("id").getAsString()));
         allExpected.removeAll(PrecisionNodeCatalogContractTest.REMOVED_ACTION_IDS);
-        allExpected.add(org.academy.internal.common.ability.accelerator.program.AcceleratorProgramNodeIds.DISPLACE_TARGET.toString());
+        allExpected.add(AcceleratorProgramNodeIds.DISPLACE_TARGET.toString());
         allExpected.add(CommonProgramNodeIds.SAMPLE_VALUE.toString());
         allExpected.add(PrecisionProgramNodeIds.FILTER_MENTAL_IMMUNITY.toString());
         allExpected.add(PrecisionProgramNodeIds.COORDINATED_EMPOWER.toString());
         allExpected.add(PrecisionProgramNodeIds.WIDE_AREA_EMPOWER.toString());
-        allExpected.add(org.academy.internal.common.ability.teleport.program.TeleportProgramNodeIds.FILTER_SPATIAL_IMMUNITY.toString());
-        allExpected.add(org.academy.internal.common.ability.meltdowner.program.MeltdownerProgramNodeIds.ENTITY_TRANSFER.toString());
-        allExpected.add(org.academy.internal.common.ability.meltdowner.program.MeltdownerProgramNodeIds.DIMENSION_CUT.toString());
-        allExpected.add(org.academy.internal.common.ability.meltdowner.program.MeltdownerProgramNodeIds.SPATIAL_ADDRESS.toString());
-        allExpected.add(org.academy.internal.common.ability.meltdowner.program.MeltdownerProgramNodeIds.BLOCK_TRANSFER.toString());
-        allExpected.add(org.academy.internal.common.ability.accelerator.program.AcceleratorProgramNodeIds.SEPARATE_ENTITY.toString());
-        allExpected.add(org.academy.internal.common.ability.accelerator.program.AcceleratorProgramNodeIds.WING_SWEEP.toString());
-        allExpected.add(org.academy.internal.common.ability.accelerator.program.AcceleratorProgramNodeIds.WING_DASH.toString());
-        allExpected.add(org.academy.internal.common.ability.accelerator.program.AcceleratorProgramNodeIds.GUARD_ENTITY.toString());
-        allExpected.add(org.academy.internal.common.ability.aeromanip.program.AeromanipProgramNodeIds.VORTEX_PULL.toString());
-        allExpected.add(org.academy.internal.common.ability.aeromanip.program.AeromanipProgramNodeIds.ADIABATIC_COMPRESSION.toString());
-        allExpected.add(org.academy.internal.common.ability.darkmatter.program.DarkmatterProgramNodeIds.DARKMATTER_INTERFERENCE.toString());
-        allExpected.add(org.academy.internal.common.ability.darkmatter.program.DarkmatterProgramNodeIds.DISASSEMBLE.toString());
-        allExpected.add(org.academy.internal.common.ability.aeromanip.program.AeromanipProgramNodeIds.STRUCTURE_EXTRACT_LEGACY.toString());
+        allExpected.add(TeleportProgramNodeIds.FILTER_SPATIAL_IMMUNITY.toString());
+        allExpected.add(MeltdownerProgramNodeIds.ENTITY_TRANSFER.toString());
+        allExpected.add(MeltdownerProgramNodeIds.DIMENSION_CUT.toString());
+        allExpected.add(MeltdownerProgramNodeIds.SPATIAL_ADDRESS.toString());
+        allExpected.add(MeltdownerProgramNodeIds.BLOCK_TRANSFER.toString());
+        allExpected.add(AcceleratorProgramNodeIds.SEPARATE_ENTITY.toString());
+        allExpected.add(AcceleratorProgramNodeIds.WING_SWEEP.toString());
+        allExpected.add(AcceleratorProgramNodeIds.WING_DASH.toString());
+        allExpected.add(AcceleratorProgramNodeIds.GUARD_ENTITY.toString());
+        allExpected.add(AeromanipProgramNodeIds.VORTEX_PULL.toString());
+        allExpected.add(AeromanipProgramNodeIds.ADIABATIC_COMPRESSION.toString());
+        allExpected.add(DarkmatterProgramNodeIds.DARKMATTER_INTERFERENCE.toString());
+        allExpected.add(DarkmatterProgramNodeIds.DISASSEMBLE.toString());
+        allExpected.add(AeromanipProgramNodeIds.STRUCTURE_EXTRACT_LEGACY.toString());
         ProgramFactorNodeContractTest.IDS.forEach(id -> allExpected.add(id.toString()));
         assertEquals(allExpected, actual, "Every new ID requires its own explicit contract");
         assertEquals(361 - PrecisionNodeCatalogContractTest.REMOVED_ACTION_IDS.size()
@@ -107,7 +113,7 @@ class ProgramSamplingNodeContractTest {
     @Test
     void allTwentyTwoModesKeepFixedStrongPortsAndHaveNoRuntimeTypeConfigurationPort() throws IOException {
         var expected = nodeContract();
-        var choices = expected.getAsJsonArray("type_options").asList().stream().map(value -> value.getAsString()).toList();
+        var choices = expected.getAsJsonArray("type_options").asList().stream().map(JsonElement::getAsString).toList();
         assertEquals(22, choices.size());
         assertEquals(choices, ProgramValueSnapshots.supportedTypes().stream().map(type -> type.id().toString()).toList());
         for (var definition : AbilityProgramDefinitions.all()) {
@@ -163,7 +169,7 @@ class ProgramSamplingNodeContractTest {
     }
 
     private static Set<String> strings(JsonArray values) {
-        return values.asList().stream().map(value -> value.getAsString()).collect(Collectors.toSet());
+        return values.asList().stream().map(JsonElement::getAsString).collect(Collectors.toSet());
     }
 
     private static JsonObject nodeContract() throws IOException {

@@ -12,8 +12,10 @@ import net.minecraft.resources.Identifier;
 import org.academy.AcademyCraft;
 import org.academy.api.common.ability.program.*;
 import org.academy.internal.common.ability.accelerator.program.AcceleratorProgramNodeCatalog;
+import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -21,7 +23,9 @@ import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.stream.IntStream;
 
+import static org.academy.internal.common.ability.program.ProgramAssertions.assertCompiled;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -50,10 +54,9 @@ class ProgramVmTest {
         var graph = new ProgramGraph(List.of(node(1, ENTRY), node(2, source),
                 new ProgramGraph.Node(3, foreach, 1, config), node(4, INCREMENT)), List.of(
                 edge(1, "flow", 3, "flow"), edge(2, "value", 3, "collection"), edge(3, "body", 4, "flow")));
-        var compiled = ProgramCompiler.compile(graph, new ProgramCompileContext(CATEGORY, Set.of(), ProgramLimits.DEFAULT),
-                types::get);
-        assertTrue(compiled.valid(), () -> compiled.diagnostics().toString());
-        var selection = new ProgramFactor.Collection(java.util.stream.IntStream.range(0, ProgramFactor.Collection.MAX_MEMBERS)
+        var compiled = assertCompiled(ProgramCompiler.compile(graph, new ProgramCompileContext(CATEGORY, Set.of(), ProgramLimits.DEFAULT),
+                types::get));
+        var selection = new ProgramFactor.Collection(IntStream.range(0, ProgramFactor.Collection.MAX_MEMBERS)
                 .<ProgramFactor>mapToObj(ProgramFactor.Numeric::new).toList());
         var reads = new AtomicInteger();
         var executors = executors();
@@ -62,7 +65,7 @@ class ProgramVmTest {
             reads.incrementAndGet();
             return ProgramNodeStep.data(Map.of("value", new ProgramValue<>(ProgramValueTypes.FACTOR_COLLECTION, selection)));
         });
-        var session = new ProgramVm.Session(Objects.requireNonNull(compiled.program()));
+        var session = new ProgramVm.Session(compiled);
         var result = session.run(0, 128, executors::get, null);
         assertEquals(ProgramVmResult.Status.FUEL_EXHAUSTED, result.status());
         for (int tick = 1; tick < 40 && result.status() == ProgramVmResult.Status.FUEL_EXHAUSTED; tick++) {
@@ -137,9 +140,8 @@ class ProgramVmTest {
                 node(5, select), node(6, INCREMENT)), List.of(edge(1, "flow", 6, "flow"),
                 edge(4, "value", 5, "false_value"), edge(3, "value", 5, "true_value"),
                 edge(2, "value", 5, "condition"), edge(5, "value", 6, "value")));
-        var compiled = ProgramCompiler.compile(graph,
-                new ProgramCompileContext(CATEGORY, Set.of(), ProgramLimits.DEFAULT), types::get);
-        assertTrue(compiled.valid(), () -> compiled.diagnostics().toString());
+        var compiled = assertCompiled(ProgramCompiler.compile(graph,
+                new ProgramCompileContext(CATEGORY, Set.of(), ProgramLimits.DEFAULT), types::get));
         for (var flag : List.of(true, false)) {
             int chosen = flag ? 3 : 4;
             var executors = executors();
@@ -155,7 +157,7 @@ class ProgramVmTest {
                 assertEquals(new ProgramFactor.Numeric(chosen), inputs.require("value", ProgramValueTypes.FACTOR).value());
                 return ProgramNodeStep.next("flow");
             });
-            var result = new ProgramVm.Session(compiled.program()).run(0, 5, executors::get, null);
+            var result = new ProgramVm.Session(compiled).run(0, 5, executors::get, null);
             assertEquals(ProgramVmResult.Status.COMPLETED, result.status());
         }
     }
@@ -172,9 +174,8 @@ class ProgramVmTest {
                 List.of(flowOutput("flow")))));
         var graph = new ProgramGraph(List.of(node(1, ENTRY), node(2, source), node(3, INCREMENT)),
                 List.of(edge(1, "flow", 3, "flow"), edge(2, "value", 3, "target")));
-        var compiled = ProgramCompiler.compile(graph,
-                new ProgramCompileContext(CATEGORY, Set.of(), ProgramLimits.DEFAULT), types::get);
-        assertTrue(compiled.valid(), () -> compiled.diagnostics().toString());
+        var compiled = assertCompiled(ProgramCompiler.compile(graph,
+                new ProgramCompileContext(CATEGORY, Set.of(), ProgramLimits.DEFAULT), types::get));
         var queries = new AtomicInteger();
         var visits = new AtomicInteger();
         var executors = executors();
@@ -185,7 +186,7 @@ class ProgramVmTest {
             assertEquals(true, inputs.require("target", ProgramValueTypes.BOOLEAN).value());
             return visits.getAndIncrement() == 0 ? ProgramNodeStep.retry(1) : ProgramNodeStep.next("flow");
         });
-        var session = new ProgramVm.Session(Objects.requireNonNull(compiled.program()));
+        var session = new ProgramVm.Session(compiled);
         assertEquals(ProgramVmResult.Status.SUSPENDED, session.run(40, 16, executors::get, null).status());
         assertEquals(ProgramVmResult.Status.COMPLETED, session.run(41, 16, executors::get, null).status());
         assertEquals(1, queries.get());
@@ -203,14 +204,13 @@ class ProgramVmTest {
                 List.of(flowOutput("flow")))));
         var graph = new ProgramGraph(List.of(node(1, ENTRY), node(2, INCREMENT), node(7, sourceId)),
                 List.of(edge(1, "flow", 2, "flow"), edge(7, "value", 2, "condition")));
-        var compiled = ProgramCompiler.compile(graph,
-                new ProgramCompileContext(CATEGORY, Set.of(), ProgramLimits.DEFAULT), types::get);
-        assertTrue(compiled.valid(), () -> compiled.diagnostics().toString());
+        var compiled = assertCompiled(ProgramCompiler.compile(graph,
+                new ProgramCompileContext(CATEGORY, Set.of(), ProgramLimits.DEFAULT), types::get));
         var executors = executors();
         executors.put(sourceId, (context, configuration, inputs) -> {
             throw new ArithmeticException("Program float result is not finite");
         });
-        var result = new ProgramVm.Session(Objects.requireNonNull(compiled.program())).run(0, 10, executors::get, null);
+        var result = new ProgramVm.Session(compiled).run(0, 10, executors::get, null);
         assertEquals(7, result.nodeId());
         assertEquals(ProgramVmDiagnostic.NON_FINITE_RESULT, result.diagnostic());
     }
@@ -227,24 +227,23 @@ class ProgramVmTest {
                 List.of(flowOutput("flow")))));
         var graph = new ProgramGraph(List.of(node(1, ENTRY), node(2, INCREMENT), node(7, sourceId)),
                 List.of(edge(1, "flow", 2, "flow"), edge(7, "value", 2, "condition")));
-        var compiled = ProgramCompiler.compile(graph,
-                new ProgramCompileContext(CATEGORY, Set.of(), ProgramLimits.DEFAULT), types::get);
-        assertTrue(compiled.valid(), () -> compiled.diagnostics().toString());
+        var compiled = assertCompiled(ProgramCompiler.compile(graph,
+                new ProgramCompileContext(CATEGORY, Set.of(), ProgramLimits.DEFAULT), types::get));
         var executors = executors();
         assertEquals(new ProgramVmResult(ProgramVmResult.Status.FAILED, 7,
                         ProgramVmDiagnostic.MISSING_EXECUTOR, "value", null),
-                new ProgramVm.Session(Objects.requireNonNull(compiled.program())).run(0, 10, executors::get, null));
+                new ProgramVm.Session(compiled).run(0, 10, executors::get, null));
 
         executors.put(sourceId, (context, configuration, inputs) -> ProgramNodeStep.next("wrong_flow"));
         assertEquals(new ProgramVmResult(ProgramVmResult.Status.FAILED, 7,
                         ProgramVmDiagnostic.INVALID_FLOW_OUTPUT, "wrong_flow", null),
-                new ProgramVm.Session(compiled.program()).run(0, 10, executors::get, null));
+                new ProgramVm.Session(compiled).run(0, 10, executors::get, null));
 
         executors.put(sourceId, (context, configuration, inputs) -> ProgramNodeStep.data(
                 Map.of("wrong_port", new ProgramValue<>(ProgramValueTypes.BOOLEAN, true))));
         assertEquals(new ProgramVmResult(ProgramVmResult.Status.FAILED, 7,
                         ProgramVmDiagnostic.INVALID_OUTPUT, "wrong_port", null),
-                new ProgramVm.Session(compiled.program()).run(0, 10, executors::get, null));
+                new ProgramVm.Session(compiled).run(0, 10, executors::get, null));
     }
 
     @Test
@@ -259,19 +258,18 @@ class ProgramVmTest {
                 List.of(flowOutput("flow")))));
         var graph = new ProgramGraph(List.of(node(1, ENTRY), node(2, INCREMENT), node(7, sourceId)),
                 List.of(edge(1, "flow", 2, "flow"), edge(7, "value", 2, "to")));
-        var compiled = ProgramCompiler.compile(graph,
-                new ProgramCompileContext(CATEGORY, Set.of(), ProgramLimits.DEFAULT), types::get);
-        assertTrue(compiled.valid(), () -> compiled.diagnostics().toString());
+        var compiled = assertCompiled(ProgramCompiler.compile(graph,
+                new ProgramCompileContext(CATEGORY, Set.of(), ProgramLimits.DEFAULT), types::get));
         var executors = executors();
         executors.put(sourceId, (_, _, _) -> ProgramNodeStep.data(Map.of(
                 "value", new ProgramValue<>(ProgramValueTypes.FACTOR, ProgramFactor.Empty.INSTANCE))));
-        var empty = new ProgramVm.Session(Objects.requireNonNull(compiled.program())).run(0, 10, executors::get, null);
+        var empty = new ProgramVm.Session(compiled).run(0, 10, executors::get, null);
         assertEquals(new ProgramVmResult(ProgramVmResult.Status.FAILED, 2,
                 ProgramVmDiagnostic.EMPTY_FACTOR_INPUT, "to", null), empty);
 
         executors.put(sourceId, (_, _, _) -> ProgramNodeStep.data(Map.of(
                 "value", new ProgramValue<>(ProgramValueTypes.FACTOR, new ProgramFactor.Numeric(10)))));
-        var mismatched = new ProgramVm.Session(compiled.program()).run(0, 10, executors::get, null);
+        var mismatched = new ProgramVm.Session(compiled).run(0, 10, executors::get, null);
         assertEquals(new ProgramVmResult(ProgramVmResult.Status.FAILED, 2,
                 ProgramVmDiagnostic.FACTOR_TYPE_MISMATCH, "to", "program_type/vector"), mismatched);
     }
@@ -291,13 +289,12 @@ class ProgramVmTest {
         var graph = new ProgramGraph(
                 List.of(node(1, ENTRY), new ProgramGraph.Node(2, INCREMENT, 1, configuration), node(7, sourceId)),
                 List.of(edge(1, "flow", 2, "flow"), edge(7, "value", 2, "strength")));
-        var compiled = ProgramCompiler.compile(graph,
-                new ProgramCompileContext(CATEGORY, Set.of(), ProgramLimits.DEFAULT), types::get);
-        assertTrue(compiled.valid(), () -> compiled.diagnostics().toString());
+        var compiled = assertCompiled(ProgramCompiler.compile(graph,
+                new ProgramCompileContext(CATEGORY, Set.of(), ProgramLimits.DEFAULT), types::get));
         var executors = executors();
         executors.put(sourceId, (_, _, _) -> ProgramNodeStep.data(Map.of(
                 "value", new ProgramValue<>(ProgramValueTypes.INTEGER, 10))));
-        var result = new ProgramVm.Session(Objects.requireNonNull(compiled.program())).run(0, 10, executors::get, null);
+        var result = new ProgramVm.Session(compiled).run(0, 10, executors::get, null);
         assertEquals(new ProgramVmResult(ProgramVmResult.Status.FAILED, 2,
                 ProgramVmDiagnostic.CONFIGURATION_INPUT_RANGE, "strength", "10:0:2"), result);
     }
@@ -364,13 +361,12 @@ class ProgramVmTest {
         var executors = executors();
         ProgramFactorNodes.registerTypes(types);
         ProgramFactorNodes.registerExecutors(executors);
-        var compiled = ProgramCompiler.compile(graph,
-                new ProgramCompileContext(CATEGORY, Set.of(), ProgramLimits.DEFAULT), types::get);
-        assertTrue(compiled.valid(), () -> compiled.diagnostics().toString());
-        var session = new ProgramVm.Session(Objects.requireNonNull(compiled.program()));
+        var compiled = assertCompiled(ProgramCompiler.compile(graph,
+                new ProgramCompileContext(CATEGORY, Set.of(), ProgramLimits.DEFAULT), types::get));
+        var session = new ProgramVm.Session(compiled);
         var transaction = new ProgramActionTransaction();
         var frame = new ProgramExecutionFrame(transaction, null);
-        var sounds = new java.util.ArrayList<Boolean>();
+        var sounds = new ArrayList<Boolean>();
         executors.put(INCREMENT, (context, configuration, inputs) -> {
             frame.stage(context, () -> {
                 sounds.add(ProgramActionSound.muted());
@@ -383,7 +379,7 @@ class ProgramVmTest {
         assertEquals(ProgramVmResult.Status.COMPLETED, session.run(103, 10, executors::get, frame).status());
         assertTrue(transaction.commit().successful());
         assertEquals(List.of(false, true), sounds);
-        org.junit.jupiter.api.Assertions.assertFalse(ProgramActionSound.muted());
+        Assertions.assertFalse(ProgramActionSound.muted());
     }
 
     @Test
@@ -404,14 +400,13 @@ class ProgramVmTest {
                 List.of(edge(1, "flow", 2, "flow"),
                         edge(2, "flow", 3, "flow"),
                         edge(2, "control", 3, "control")));
-        var compiled = ProgramCompiler.compile(graph,
-                new ProgramCompileContext(CATEGORY, Set.of(), ProgramLimits.DEFAULT), types::get);
-        assertTrue(compiled.valid(), () -> compiled.diagnostics().toString());
+        var compiled = assertCompiled(ProgramCompiler.compile(graph,
+                new ProgramCompileContext(CATEGORY, Set.of(), ProgramLimits.DEFAULT), types::get));
         var executors = executors();
         executors.put(sourceId, (context, configuration, inputs) -> ProgramNodeStep.next("flow"));
         executors.put(consumerId, (context, configuration, inputs) -> ProgramNodeStep.next("flow"));
 
-        var result = new ProgramVm.Session(Objects.requireNonNull(compiled.program())).run(0, 10, executors::get, null);
+        var result = new ProgramVm.Session(compiled).run(0, 10, executors::get, null);
 
         assertEquals(ProgramVmResult.Status.FAILED, result.status());
         assertEquals(3, result.nodeId());

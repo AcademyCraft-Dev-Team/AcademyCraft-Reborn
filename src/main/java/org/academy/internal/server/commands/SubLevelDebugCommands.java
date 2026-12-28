@@ -6,6 +6,7 @@ import com.mojang.brigadier.context.CommandContext;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
 import net.minecraft.network.chat.Component;
+import net.minecraft.world.phys.Vec3;
 import org.academy.internal.common.sublevel.SubLevelServer;
 import org.academy.internal.common.structure.upgrade.lifecycle.LocalStructureRestorationBatch;
 
@@ -85,7 +86,7 @@ final class SubLevelDebugCommands {
 
     private static int launch(CommandContext<CommandSourceStack> context) {
         var result = SubLevelServer.launchFirst(context.getSource().getServer(),
-                new net.minecraft.world.phys.Vec3(DoubleArgumentType.getDouble(context, "dx"),
+                new Vec3(DoubleArgumentType.getDouble(context, "dx"),
                         DoubleArgumentType.getDouble(context, "dy"),
                         DoubleArgumentType.getDouble(context, "dz")),
                 DoubleArgumentType.getDouble(context, "speed"));

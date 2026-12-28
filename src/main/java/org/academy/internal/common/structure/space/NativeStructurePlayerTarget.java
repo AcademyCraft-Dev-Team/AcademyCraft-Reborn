@@ -37,7 +37,7 @@ public final class NativeStructurePlayerTarget {
     private static @Nullable StructureHit current(ServerPlayer player, @Nullable StructureHit proposed, Actor actor) {
         var end = actor.eye.add(actor.look.scale(actor.range));
         double lengthSquared = actor.eye.distanceToSqr(end);
-        if (!Actor.finite(end) || lengthSquared < 1.0E-12
+        if (Actor.isNonFinite(end) || lengthSquared < 1.0E-12
                 || lengthSquared > StructureQueries.MAX_RAY_LENGTH * StructureQueries.MAX_RAY_LENGTH) return null;
         var hit = proposed == null ? StructureQueries.raycast(actor.host, actor.eye, end).orElse(null)
                 : NativeStructureQueries.validateMoving(actor.host, actor.eye, end, proposed).currentHit().orElse(null);
@@ -45,26 +45,26 @@ public final class NativeStructurePlayerTarget {
         // validateMoving has already verified this old point against a server-published pose
         // and the real historical outline. Never use an unaccepted packet point as authority.
         var originalPoint = proposed == null ? hit.worldPoint() : proposed.worldPoint();
-        if (!permitted(player, actor.host, originalPoint) || !permitted(player, actor.host, hit.worldPoint())
-                || !clearEntities(player, actor.host, actor.eye, end, actor.eye.distanceToSqr(originalPoint))
-                || !clearEntities(player, actor.host, actor.eye, hit.worldPoint(), actor.eye.distanceToSqr(hit.worldPoint()))
+        if (isInteractionBlocked(player, actor.host, originalPoint) || isInteractionBlocked(player, actor.host, hit.worldPoint())
+                || blockedByEntity(player, actor.host, actor.eye, end, actor.eye.distanceToSqr(originalPoint))
+                || blockedByEntity(player, actor.host, actor.eye, hit.worldPoint(), actor.eye.distanceToSqr(hit.worldPoint()))
                 || !actor.matches(player)) return null;
         return hit;
     }
 
-    private static boolean permitted(ServerPlayer player, ServerLevel host, Vec3 point) {
+    private static boolean isInteractionBlocked(ServerPlayer player, ServerLevel host, Vec3 point) {
         var position = BlockPos.containing(point);
-        return host.hasChunkAt(position) && host.getWorldBorder().isWithinBounds(position)
-                && host.mayInteract(player, position);
+        return !host.hasChunkAt(position) || !host.getWorldBorder().isWithinBounds(position)
+                || !host.mayInteract(player, position);
     }
 
-    private static boolean clearEntities(ServerPlayer player, ServerLevel host, Vec3 from, Vec3 to,
+    private static boolean blockedByEntity(ServerPlayer player, ServerLevel host, Vec3 from, Vec3 to,
                                          double maximumDistanceSquared) {
         for (var entity : host.getEntities(player, new AABB(from, to).inflate(1),
                 candidate -> !candidate.isSpectator() && candidate.isPickable())) {
-            if (occludes(entity.getBoundingBox(), entity.getPickRadius(), from, to, maximumDistanceSquared)) return false;
+            if (occludes(entity.getBoundingBox(), entity.getPickRadius(), from, to, maximumDistanceSquared)) return true;
         }
-        return true;
+        return false;
     }
 
     /** Shared by both ray segments; an entity behind the selected face must not block use. */
@@ -116,7 +116,7 @@ public final class NativeStructurePlayerTarget {
             var eye = player.getEyePosition();
             var look = player.getLookAngle();
             double range = player.blockInteractionRange();
-            if (!finite(position) || !finite(eye) || !finite(look) || !Double.isFinite(range)
+            if (isNonFinite(position) || isNonFinite(eye) || isNonFinite(look) || !Double.isFinite(range)
                     || range <= 0 || range > StructureQueries.MAX_RAY_LENGTH
                     || look.lengthSqr() < 1.0E-12) return null;
             var actor = new Actor(host, position, eye, look, range);
@@ -133,8 +133,8 @@ public final class NativeStructurePlayerTarget {
                     && look.equals(player.getLookAngle()) && range == player.blockInteractionRange();
         }
 
-        private static boolean finite(Vec3 value) {
-            return Double.isFinite(value.x) && Double.isFinite(value.y) && Double.isFinite(value.z);
+        private static boolean isNonFinite(Vec3 value) {
+            return !Double.isFinite(value.x) || !Double.isFinite(value.y) || !Double.isFinite(value.z);
         }
     }
 }

@@ -65,7 +65,7 @@ public final class ChunkMapSelection {
     /** UUID is authoritative for ordinary entities; structures use their advertised runtime reference. */
     public record EntitySource(ResourceKey<Level> dimension, UUID uuid, ProgramStructureReference structure,
                                int markerId, int typeId, int x, int z) {
-        public boolean matches(UUID markerUuid, ProgramStructureReference markerStructure) {
+        public boolean matches(UUID markerUuid, @Nullable ProgramStructureReference markerStructure) {
             return structure == null ? uuid != null && markerStructure == null && uuid.equals(markerUuid)
                     : structure.equals(markerStructure);
         }

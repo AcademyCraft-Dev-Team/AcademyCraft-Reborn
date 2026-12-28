@@ -120,21 +120,21 @@ public final class ElectromasterProgramExecutionBridge {
                         ProgramValueTypes.BLOCK_POSITION_SET,
                         runtime(context).chargeableBlocksAround(
                                 worldPosition(inputs, "center"),
-                                floatValue(inputs, "radius"))));
+                                floatValue(inputs))));
         put(result, ElectromasterProgramNodeIds.MAGNETIC_ENTITIES,
                 (context, _, inputs) -> data(
                         "entities",
                         ProgramValueTypes.ENTITY_SET,
                         runtime(context).magneticEntitiesAround(
                                 worldPosition(inputs, "center"),
-                                floatValue(inputs, "radius"))));
+                                floatValue(inputs))));
         put(result, ElectromasterProgramNodeIds.ENERGY_DETECTION,
                 (ProgramVmContext context,
                  ElectromasterProgramNodeCatalog.EnergyDetectionConfiguration configuration,
                  ProgramInputView inputs) -> {
                     var fraction = configuration.targetType()
                             == ElectromasterProgramNodeCatalog.EnergyTargetType.ENTITY
-                            ? runtime(context).entityEnergyFraction(entity(inputs, "entity"))
+                            ? runtime(context).entityEnergyFraction(entity(inputs))
                             : runtime(context).blockEnergyFraction(blockPosition(inputs, "block"));
                     var threshold = configuration.percent() / 100.0;
                     var matches = fraction.isPresent() && switch (configuration.mode()) {
@@ -149,7 +149,7 @@ public final class ElectromasterProgramExecutionBridge {
                  ProgramInputView inputs) -> {
                     var fraction = configuration.targetType()
                             == ElectromasterProgramNodeCatalog.EnergyTargetType.ENTITY
-                            ? runtime(context).entityEnergyFraction(entity(inputs, "entity"))
+                            ? runtime(context).entityEnergyFraction(entity(inputs))
                             : runtime(context).blockEnergyFraction(blockPosition(inputs, "block"));
                     return ProgramNodeStep.data(Map.of(
                             "percent", new ProgramValue<>(ProgramValueTypes.FLOAT,
@@ -174,7 +174,7 @@ public final class ElectromasterProgramExecutionBridge {
                  ElectromasterProgramNodeCatalog.PowerConfiguration configuration,
                  ProgramInputView inputs) -> {
                     stage(context, runtime(context).arcDischarge(
-                            entity(inputs, "entity"), configuration.power()));
+                            entity(inputs), configuration.power()));
                     return ProgramNodeStep.next("flow");
                 });
         put(result, ElectromasterProgramNodeIds.CHAIN_DISCHARGE,
@@ -182,7 +182,7 @@ public final class ElectromasterProgramExecutionBridge {
                  ElectromasterProgramNodeCatalog.ChainConfiguration configuration,
                  ProgramInputView inputs) -> {
                     var runtime = runtime(context);
-                    var targets = entities(inputs, "entities");
+                    var targets = entities(inputs);
                     var origin = runtime.caster();
                     for (var index = 0;
                          index < Math.min(targets.size(), configuration.maximumJumps());
@@ -208,7 +208,7 @@ public final class ElectromasterProgramExecutionBridge {
                     stage(context, runtime(context).magneticMove(
                             configuration.targetType()
                                     == ElectromasterProgramNodeCatalog.EnergyTargetType.ENTITY
-                                    ? entity(inputs, "entity")
+                                    ? entity(inputs)
                                     : blockPosition(inputs, "block"),
                             worldPosition(inputs, "destination"),
                             configuration.power(),
@@ -224,7 +224,7 @@ public final class ElectromasterProgramExecutionBridge {
                     stage(context, runtime(context).currentRecharge(
                             configuration.targetType()
                                     == ElectromasterProgramNodeCatalog.EnergyTargetType.ENTITY
-                                    ? entity(inputs, "entity")
+                                    ? entity(inputs)
                                     : blockPosition(inputs, "block"),
                             configuration.targetType()));
                     return ProgramNodeStep.next("flow");
@@ -242,7 +242,7 @@ public final class ElectromasterProgramExecutionBridge {
         put(result, ElectromasterProgramNodeIds.STRUCTURE_CONTROL,
                 (context, _, inputs) -> structureResult(
                         runtime(context).controlStructure(
-                                structureReference(inputs, "structure")),
+                                structureReference(inputs)),
                         false,
                         true));
         put(result, ElectromasterProgramNodeIds.STRUCTURE_MOVE,
@@ -250,24 +250,24 @@ public final class ElectromasterProgramExecutionBridge {
                  ElectromasterProgramNodeCatalog.MoveStructureConfiguration configuration,
                  ProgramInputView inputs) -> ProgramStructureMovementExecutors.run(context, runtime(context),
                         () -> new ProgramStructureMovementExecutors.Request(structureControl(inputs),
-                                optionalWorldPosition(inputs, "target"), optionalStructureAnchor(inputs, "anchor"),
-                                optionalFloat(inputs, "seconds", configuration.durationSeconds())),
+                                optionalWorldPosition(inputs), optionalStructureAnchor(inputs),
+                                optionalFloat(inputs, configuration.durationSeconds())),
                         request -> runtime(context).moveStructure(request.control(), request.target(),
                                 request.anchor(), request.seconds()).result()));
         put(result, ElectromasterProgramNodeIds.STRUCTURE_MOVE_GROUP,
-                org.academy.internal.common.ability.program.ProgramStructureGroupExecutors::move);
+                ProgramStructureGroupExecutors::move);
         put(result, ElectromasterProgramNodeIds.STRUCTURE_ROTATE_GROUP,
-                org.academy.internal.common.ability.program.ProgramStructureGroupExecutors::rotate);
+                ProgramStructureGroupExecutors::rotate);
         put(result, ElectromasterProgramNodeIds.STRUCTURE_RESET_GROUP,
-                org.academy.internal.common.ability.program.ProgramStructureGroupExecutors::reset);
+                ProgramStructureGroupExecutors::reset);
         put(result, ElectromasterProgramNodeIds.STRUCTURE_SPIN_GROUP,
-                org.academy.internal.common.ability.program.ProgramStructureGroupExecutors::spin);
+                ProgramStructureGroupExecutors::spin);
         put(result, ElectromasterProgramNodeIds.STRUCTURE_RESET_ORIENTATION,
-                org.academy.internal.common.ability.program.ProgramStructureOrientationExecutors::reset);
+                ProgramStructureOrientationExecutors::reset);
         put(result, ElectromasterProgramNodeIds.STRUCTURE_SPIN,
-                org.academy.internal.common.ability.program.ProgramStructureOrientationExecutors::spin);
+                ProgramStructureOrientationExecutors::spin);
         put(result, ElectromasterProgramNodeIds.STRUCTURE_ROTATE,
-                org.academy.internal.common.ability.program.ProgramStructureOrientationExecutors::rotate);
+                ProgramStructureOrientationExecutors::rotate);
         put(result, ElectromasterProgramNodeIds.STRUCTURE_LAUNCH,
                 (ProgramVmContext context,
                  ElectromasterProgramNodeCatalog.PowerConfiguration configuration,
@@ -286,8 +286,8 @@ public final class ElectromasterProgramExecutionBridge {
         put(result, ElectromasterProgramNodeIds.STRUCTURE_STATICIZE,
                 (context, _, inputs) -> structureResult(
                         runtime(context).staticizeStructure(
-                                structureReference(inputs, "structure"),
-                                optionalBlockPosition(inputs, "target")),
+                                structureReference(inputs),
+                                optionalBlockPosition(inputs)),
                         false,
                         false));
         return Map.copyOf(result);
@@ -302,21 +302,18 @@ public final class ElectromasterProgramExecutionBridge {
         if (result.status() == ProgramStructureOperationResult.Status.PENDING) {
             return ProgramNodeStep.retry(1);
         }
-        if (result.status() != ProgramStructureOperationResult.Status.COMPLETED
-                && result.status() != ProgramStructureOperationResult.Status.PENDING) {
+        if (result.status() != ProgramStructureOperationResult.Status.COMPLETED) {
             throw new ProgramActionFailure(
                     ProgramVmDiagnostic.structureFailure(result),
                     statusDetail(result));
         }
-        if (result.status() == ProgramStructureOperationResult.Status.COMPLETED) {
-            if (includeStructure && operation.structure() == null) {
-                throw new ProgramActionFailure(ProgramVmDiagnostic.ACTION_REJECTED,
-                        statusDetail(result, "structure_missing"));
-            }
-            if (includeControl && operation.control() == null) {
-                throw new ProgramActionFailure(ProgramVmDiagnostic.ACTION_REJECTED,
-                        statusDetail(result, "control_missing"));
-            }
+        if (includeStructure && operation.structure() == null) {
+            throw new ProgramActionFailure(ProgramVmDiagnostic.ACTION_REJECTED,
+                    statusDetail(result, "structure_missing"));
+        }
+        if (includeControl && operation.control() == null) {
+            throw new ProgramActionFailure(ProgramVmDiagnostic.ACTION_REJECTED,
+                    statusDetail(result, "control_missing"));
         }
         var outputs = new HashMap<String, ProgramValue<?>>();
         outputs.put("result", new ProgramValue<>(
@@ -362,12 +359,12 @@ public final class ElectromasterProgramExecutionBridge {
                 action, "Electromaster runtime returned a null action"));
     }
 
-    private static Object entity(ProgramInputView inputs, String port) {
-        return inputs.requireCompatible(port, ProgramValueTypes.ENTITY_REFERENCE).value();
+    private static Object entity(ProgramInputView inputs) {
+        return inputs.requireCompatible("entity", ProgramValueTypes.ENTITY_REFERENCE).value();
     }
 
-    private static List<?> entities(ProgramInputView inputs, String port) {
-        var value = inputs.requireCompatible(port, ProgramValueTypes.ENTITY_SET).value();
+    private static List<?> entities(ProgramInputView inputs) {
+        var value = inputs.requireCompatible("entities", ProgramValueTypes.ENTITY_SET).value();
         if (!(value instanceof List<?> list)) {
             throw new IllegalArgumentException("Program entity set input is invalid");
         }
@@ -389,9 +386,9 @@ public final class ElectromasterProgramExecutionBridge {
                 "direction", ProgramValueTypes.DIRECTION).value();
     }
 
-    private static ProgramStructureReference structureReference(ProgramInputView inputs, String port) {
+    private static ProgramStructureReference structureReference(ProgramInputView inputs) {
         return (ProgramStructureReference) inputs.requireCompatible(
-                port, ProgramValueTypes.STRUCTURE_REFERENCE).value();
+                "structure", ProgramValueTypes.STRUCTURE_REFERENCE).value();
     }
 
     private static ProgramStructureControl structureControl(ProgramInputView inputs) {
@@ -400,10 +397,9 @@ public final class ElectromasterProgramExecutionBridge {
     }
 
     private static @Nullable ProgramWorldPosition optionalWorldPosition(
-            ProgramInputView inputs,
-            String port
+            ProgramInputView inputs
     ) {
-        return inputs.first(port)
+        return inputs.first("target")
                 .filter(value -> ProgramValueTypes.canConnect(
                         value.type(), ProgramValueTypes.WORLD_POSITION))
                 .map(value -> (ProgramWorldPosition) value.value())
@@ -411,10 +407,9 @@ public final class ElectromasterProgramExecutionBridge {
     }
 
     private static @Nullable ProgramBlockPosition optionalBlockPosition(
-            ProgramInputView inputs,
-            String port
+            ProgramInputView inputs
     ) {
-        return inputs.first(port)
+        return inputs.first("target")
                 .filter(value -> ProgramValueTypes.canConnect(
                         value.type(), ProgramValueTypes.BLOCK_POSITION))
                 .map(value -> (ProgramBlockPosition) value.value())
@@ -422,35 +417,24 @@ public final class ElectromasterProgramExecutionBridge {
     }
 
     private static @Nullable ProgramStructureAnchor optionalStructureAnchor(
-            ProgramInputView inputs,
-            String port
+            ProgramInputView inputs
     ) {
-        return inputs.first(port)
+        return inputs.first("anchor")
                 .filter(value -> value.type().equals(ProgramValueTypes.STRUCTURE_ANCHOR))
                 .map(value -> (ProgramStructureAnchor) value.value())
                 .orElse(null);
     }
 
-    private static @Nullable ProgramStructurePose optionalStructurePose(
-            ProgramInputView inputs,
-            String port
-    ) {
-        return inputs.first(port)
-                .filter(value -> value.type().equals(ProgramValueTypes.STRUCTURE_POSE))
-                .map(value -> (ProgramStructurePose) value.value())
-                .orElse(null);
-    }
-
-    private static double optionalFloat(ProgramInputView inputs, String port, double fallback) {
-        return inputs.first(port)
+    private static double optionalFloat(ProgramInputView inputs, double fallback) {
+        return inputs.first("seconds")
                 .filter(value -> ProgramValueTypes.canConnect(
                         value.type(), ProgramValueTypes.FLOAT))
                 .map(value -> ((Number) value.value()).doubleValue())
                 .orElse(fallback);
     }
 
-    private static double floatValue(ProgramInputView inputs, String port) {
-        var raw = inputs.requireCompatible(port, ProgramValueTypes.FLOAT).value();
+    private static double floatValue(ProgramInputView inputs) {
+        var raw = inputs.requireCompatible("radius", ProgramValueTypes.FLOAT).value();
         if (!(raw instanceof Number number) || !Double.isFinite(number.doubleValue())) {
             throw new IllegalArgumentException("Program float input is invalid");
         }

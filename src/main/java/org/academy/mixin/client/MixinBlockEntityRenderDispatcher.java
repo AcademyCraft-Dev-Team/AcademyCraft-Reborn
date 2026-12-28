@@ -25,9 +25,9 @@ public abstract class MixinBlockEntityRenderDispatcher {
     @Inject(method = "tryExtractRenderState", at = @At("HEAD"), cancellable = true)
     private <E extends BlockEntity, S extends BlockEntityRenderState> void academy$hideWideAreaBlockEntity(
             E blockEntity,
-            float partialTick,
-            ModelFeatureRenderer.CrumblingOverlay crumblingOverlay,
-            boolean force,
+            float ignoredPartialTick,
+            ModelFeatureRenderer.CrumblingOverlay ignoredCrumblingOverlay,
+            boolean ignoredForce,
             CallbackInfoReturnable<@Nullable S> cir
     ) {
         if (WideAreaInterferenceClientState.isBlockHidden(blockEntity.getBlockPos())) {

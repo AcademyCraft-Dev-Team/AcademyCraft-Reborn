@@ -22,7 +22,7 @@ public abstract class MixinLevelChunkNativeStructureChanges {
 
     @Inject(method = "setBlockState(Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/block/state/BlockState;I)Lnet/minecraft/world/level/block/state/BlockState;",
             at = @At("RETURN"))
-    private void academy$trackNativeCell(BlockPos position, BlockState state, int flags,
+    private void academy$trackNativeCell(BlockPos position, BlockState state, int ignoredFlags,
                                          CallbackInfoReturnable<BlockState> callback) {
         var previous = callback.getReturnValue();
         if (previous != null && previous != state && level instanceof ServerLevel serverLevel) {

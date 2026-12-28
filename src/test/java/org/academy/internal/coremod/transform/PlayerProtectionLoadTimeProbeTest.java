@@ -19,6 +19,7 @@ import java.lang.invoke.MethodHandles;
 import java.util.Collections;
 import java.util.IdentityHashMap;
 import java.util.Set;
+import java.util.stream.Collectors;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -128,7 +129,7 @@ class PlayerProtectionLoadTimeProbeTest {
         private final Set<Target> targets;
 
         private GuardProcessor(Set<String> names) {
-            targets = names.stream().map(Target::new).collect(java.util.stream.Collectors.toSet());
+            targets = names.stream().map(Target::new).collect(Collectors.toSet());
         }
 
         @Override

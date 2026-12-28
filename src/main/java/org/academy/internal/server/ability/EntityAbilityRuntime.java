@@ -3,7 +3,6 @@ package org.academy.internal.server.ability;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.LivingEntity;
-import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.player.Player;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
@@ -24,6 +23,7 @@ import org.academy.internal.common.world.entity.misaka.favor.FavorService;
 import org.academy.internal.server.world.level.storage.MisakaSisterRoster;
 import org.jspecify.annotations.Nullable;
 import java.util.List;
+import java.util.function.Function;
 import java.util.function.Predicate;
 
 @EventBusSubscriber
@@ -97,7 +97,7 @@ public final class EntityAbilityRuntime {
     }
 
     private static void maintained(Skill skill, int level,
-                                    java.util.function.Function<AbilityActorContext, AbilityExecutionHandle> start) {
+                                    Function<AbilityActorContext, AbilityExecutionHandle> start) {
         EntityAbilityService.register(new AbilitySkillExecutor() {
             public Skill skill() { return skill; }
             public int minimumLevel() { return level; }

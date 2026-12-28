@@ -84,7 +84,7 @@ class ProgramTriggersTest {
 
     @Test
     void periodicAndMovementTriggersMatchTheirConfiguration() {
-        var loop = configuration("interval", 20);
+        var loop = intervalConfiguration(20);
         var loopProgram = program(CommonProgramNodeIds.TRIGGER_LOOP, loop);
         assertTrue(ProgramTriggers.matches(
                 loopProgram, ProgramTriggers.Type.LOOP, null, 20));
@@ -99,7 +99,7 @@ class ProgramTriggersTest {
                 program(CommonProgramNodeIds.TRIGGER_LOOP, loop),
                 ProgramTriggers.Type.LOOP, null, 37));
 
-        var movement = configuration("condition", "sprint");
+        var movement = conditionConfiguration("sprint");
         var movementProgram = program(CommonProgramNodeIds.TRIGGER_MOVEMENT, movement);
         assertTrue(ProgramTriggers.matches(
                 movementProgram,
@@ -116,9 +116,9 @@ class ProgramTriggersTest {
     @Test
     void periodicTriggersToggleInsteadOfRunningAsManualPrograms() {
         assertFalse(ProgramTriggers.acceptsManualExecution(compiled(
-                CommonProgramNodeIds.TRIGGER_LOOP, configuration("interval", 20))));
+                CommonProgramNodeIds.TRIGGER_LOOP, intervalConfiguration(20))));
         assertTrue(ProgramTriggers.acceptsManualExecution(compiled(
-                CommonProgramNodeIds.TRIGGER_MOVEMENT, configuration("condition", "jump"))));
+                CommonProgramNodeIds.TRIGGER_MOVEMENT, conditionConfiguration("jump"))));
         assertFalse(ProgramTriggers.acceptsManualExecution(compiled(
                 CommonProgramNodeIds.TRIGGER_MELEE, new JsonObject())));
         assertFalse(ProgramTriggers.acceptsManualExecution(compiled(
@@ -127,7 +127,7 @@ class ProgramTriggersTest {
 
     @Test
     void togglingPeriodicTriggerPersistsEnabledStateWithoutMutatingOldSnapshot() {
-        var configuration = configuration("interval", 20);
+        var configuration = intervalConfiguration(20);
         configuration.addProperty("enabled", true);
         var original = program(CommonProgramNodeIds.TRIGGER_LOOP, configuration);
 
@@ -152,7 +152,7 @@ class ProgramTriggersTest {
                 enabled.program(), ProgramTriggers.Type.LOOP, null, 20));
         assertTrue(ProgramTriggers.toggleLoop(program(
                 CommonProgramNodeIds.TRIGGER_MOVEMENT,
-                configuration("condition", "jump")
+                conditionConfiguration("jump")
         )).isEmpty());
     }
 
@@ -165,11 +165,11 @@ class ProgramTriggersTest {
         assertEquals(40, loopDefaults.get("interval").getAsInt());
         assertNull(catalog.schema(
                 CommonProgramNodeIds.TRIGGER_LOOP,
-                configuration("interval", -1)
+                intervalConfiguration(-1)
         ));
         assertNull(catalog.schema(
                 CommonProgramNodeIds.TRIGGER_LOOP,
-                configuration("interval", 1201)
+                intervalConfiguration(1201)
         ));
 
         var graph = new ProgramGraph(
@@ -268,15 +268,15 @@ class ProgramTriggersTest {
         return new ProgramGraph.Node(id, type, 1, configuration);
     }
 
-    private static JsonObject configuration(String field, Number value) {
+    private static JsonObject intervalConfiguration(Number value) {
         var configuration = new JsonObject();
-        configuration.addProperty(field, value);
+        configuration.addProperty("interval", value);
         return configuration;
     }
 
-    private static JsonObject configuration(String field, String value) {
+    private static JsonObject conditionConfiguration(String value) {
         var configuration = new JsonObject();
-        configuration.addProperty(field, value);
+        configuration.addProperty("condition", value);
         return configuration;
     }
 }

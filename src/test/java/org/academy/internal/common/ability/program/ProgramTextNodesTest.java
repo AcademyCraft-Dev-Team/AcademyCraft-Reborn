@@ -10,6 +10,7 @@ import org.junit.jupiter.api.Test;
 
 import java.util.*;
 
+import static org.academy.internal.common.ability.program.ProgramAssertions.assertCompiled;
 import static org.junit.jupiter.api.Assertions.*;
 
 class ProgramTextNodesTest {
@@ -43,10 +44,9 @@ class ProgramTextNodesTest {
                 edge(1, "text", 2, "text"), edge(2, "text", 3, "text"),
                 edge(3, "success", 4, "condition"), edge(4, "true", 5, "flow"),
                 edge(3, "result", 5, "value")));
-        var compiled = definition.compile(graph, Set.of());
-        assertTrue(compiled.valid(), () -> compiled.diagnostics().toString());
+        var compiled = assertCompiled(definition.compile(graph, Set.of()));
         for (var message : List.of("前进|^ ^ ^5|确认", "前进|格式错误|确认")) {
-            var session = new ProgramVm.Session(Objects.requireNonNull(compiled.program()));
+            var session = new ProgramVm.Session(compiled);
             var invocation = new ProgramInvocationContext(UUID.randomUUID(), 0,
                     ProgramTriggers.Type.CHAT, null, 0, null, null, null, message);
             var frame = new ProgramExecutionFrame(ProgramActionTransaction.sequential(), resolver(), invocation, null);
@@ -61,28 +61,30 @@ class ProgramTextNodesTest {
 
     @Test
     void dynamicIndexOverridesConfigurationAndEmptyFragmentsHaveAnExistenceSignal() {
+        var context = new ProgramVmContext(0, Map.of(), Map.of(), null);
         var configuration = new CommonProgramNodeCatalog.TextSplitConfiguration("delimiter", "|", 0, true, false);
-        var step = execute(CommonProgramNodeIds.TEXT_SPLIT, configuration, null,
+        var step = execute(CommonProgramNodeIds.TEXT_SPLIT, configuration, context,
                 Map.of("text", text("A||C"), "fragment_index", integer(1)));
         assertEquals("", step.outputs().get("text").value());
         assertEquals(3, step.outputs().get("count").value());
         assertEquals(true, step.outputs().get("exists").value());
-        var missing = execute(CommonProgramNodeIds.TEXT_SPLIT, configuration, null,
+        var missing = execute(CommonProgramNodeIds.TEXT_SPLIT, configuration, context,
                 Map.of("text", text("A||C"), "fragment_index", integer(-1)));
         assertEquals(false, missing.outputs().get("exists").value());
     }
 
     @Test
     void directionIsNormalizedWithoutOverflowAndZeroOrMalformedInputHasNoResult() {
+        var context = new ProgramVmContext(0, Map.of(), Map.of(), null);
         var configuration = new CommonProgramNodeCatalog.TextToVec3Configuration(
                 CommonProgramNodeCatalog.Vec3Kind.DIRECTION, "exact", 0);
         for (var input : List.of("0 0 7", "0 0 1e308", "0 0 1e-300")) {
-            var step = execute(CommonProgramNodeIds.TEXT_TO_VEC3, configuration, null, Map.of("text", text(input)));
+            var step = execute(CommonProgramNodeIds.TEXT_TO_VEC3, configuration, context, Map.of("text", text(input)));
             assertEquals(new ProgramDirection(0, 0, 1), step.outputs().get("result").value());
             assertEquals(true, step.outputs().get("success").value());
         }
         for (var input : List.of("0 0 0", "1e309 0 1", "~ ~ ~", "^1 ~2 ^3")) {
-            var step = execute(CommonProgramNodeIds.TEXT_TO_VEC3, configuration, null, Map.of("text", text(input)));
+            var step = execute(CommonProgramNodeIds.TEXT_TO_VEC3, configuration, context, Map.of("text", text(input)));
             assertEquals(false, step.outputs().get("success").value());
             assertFalse(step.outputs().containsKey("result"));
         }

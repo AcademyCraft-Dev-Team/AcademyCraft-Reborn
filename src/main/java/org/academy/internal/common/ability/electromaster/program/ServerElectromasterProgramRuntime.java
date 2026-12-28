@@ -1,6 +1,7 @@
 package org.academy.internal.common.ability.electromaster.program;
 
 import org.academy.api.common.ability.SkillCastPoseId;
+import org.academy.api.common.ability.electromaster.MagneticMovement;
 import org.academy.api.common.ability.program.ProgramStructureMoveRequest;
 import org.academy.api.server.ability.AbilityCastPresentation;
 
@@ -11,6 +12,7 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.item.FallingBlockEntity;
+import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
@@ -34,6 +36,9 @@ import org.academy.api.common.damage.SkillDamageSource;
 import org.academy.api.common.structure.StructureDynamics;
 import org.academy.api.common.structure.StructureRef;
 import org.academy.api.common.structure.upgrade.StructureCaptureExtractions;
+import org.academy.api.server.ability.program.ProgramSpacePolicy;
+import org.academy.internal.common.ability.program.ProgramImpulseAccumulator;
+import org.academy.internal.common.ability.program.ProgramStructureControlChecks;
 import org.academy.internal.common.ability.program.ProgramStructureExtraction;
 import org.academy.api.common.structure.StructureSpaces;
 import org.academy.api.common.util.ViewTargetScanner;
@@ -53,6 +58,8 @@ import org.academy.internal.common.ability.program.ProgramDamage;
 import org.academy.internal.common.ability.program.ProgramProjection;
 import org.academy.internal.common.ability.program.ProgramVmDiagnostic;
 import org.academy.internal.common.ability.program.ProgramStructureCaptureMonitor;
+import org.academy.internal.common.ability.program.ServerStructureGroupControl;
+import org.academy.internal.common.ability.program.ServerStructureGroupMovement;
 import org.academy.internal.common.ability.program.StructureProgramActions;
 import org.academy.internal.common.ability.program.SubLevelProgramControl;
 import org.academy.internal.common.ability.program.ProgramOrientationControl;
@@ -65,6 +72,7 @@ import org.academy.internal.common.entitycontrol.EntityMotionGuard;
 import org.academy.internal.common.sublevel.SubLevelStructureRefs;
 import org.academy.internal.common.util.EnergyChargeHelper;
 import org.academy.internal.common.world.damagesource.CtaFriendlyFireWhitelist;
+import org.academy.internal.common.world.damagesource.PvpSetting;
 import org.jspecify.annotations.NonNull;
 import org.jspecify.annotations.Nullable;
 
@@ -76,8 +84,8 @@ import java.util.function.Supplier;
  */
 @EventBusSubscriber(modid = AcademyCraft.MOD_ID)
 public final class ServerElectromasterProgramRuntime implements ElectromasterProgramRuntime, ForwardingProgramTargetResolver {
-    private final org.academy.internal.common.ability.program.ProgramImpulseAccumulator impulses =
-            new org.academy.internal.common.ability.program.ProgramImpulseAccumulator();
+    private final ProgramImpulseAccumulator impulses =
+            new ProgramImpulseAccumulator();
     public static final double MAX_QUERY_RANGE = AbilityProgramSpatialRanges.forCategory(
             ElectromasterProgramNodeCatalog.ELECTROMASTER).queryRange();
     public static final double MAX_ACTION_RANGE = AbilityProgramSpatialRanges.forCategory(
@@ -98,7 +106,7 @@ public final class ServerElectromasterProgramRuntime implements ElectromasterPro
     private final UUID runtimeToken = UUID.randomUUID();
     private final SubLevelProgramControl subLevelControls;
     private final ProgramOrientationControl orientationControls;
-    private final org.academy.internal.common.ability.program.ServerStructureGroupControl groupControls;
+    private final ServerStructureGroupControl groupControls;
     private @Nullable StructureRef pendingExtraction;
     private @Nullable UUID pendingCaptureOperation;
     private @Nullable ServerLevel extractionHost;
@@ -124,13 +132,13 @@ public final class ServerElectromasterProgramRuntime implements ElectromasterPro
         actionReach = ProgramReach.action(player, ElectromasterProgramNodeCatalog.ELECTROMASTER);
         subLevelControls = new SubLevelProgramControl(player, runtimeToken, actionReach);
         orientationControls = new ProgramOrientationControl(player, actionReach, this::validateOrientationControl);
-        groupControls = new org.academy.internal.common.ability.program.ServerStructureGroupControl(player, actionReach, Skills.MAGNET_MANIPULATION.get(),
+        groupControls = new ServerStructureGroupControl(player, actionReach, Skills.MAGNET_MANIPULATION.get(),
                 (STRUCTURE_CONTROL_COST + STRUCTURE_MOVE_COST) * costMultiplier,
                 () -> requireCasterReady(Skills.MAGNET_MANIPULATION.get()), reference -> SubLevelStructureRefs.isSubLevel(reference.reference())
                         ? (subLevelControls.hasMagneticParticipation(reference) ? null : "no_magnetic_participation")
-                        : org.academy.internal.common.ability.program.ServerStructureGroupControl.magneticRejection(player, reference), reference -> org.academy.internal.common.ability.program.ServerStructureGroupMovement.Profile.magnetic(
+                        : ServerStructureGroupControl.magneticRejection(player, reference), reference -> ServerStructureGroupMovement.Profile.magnetic(
                         SubLevelStructureRefs.isSubLevel(reference.reference()) ? subLevelControls.magneticParticipationFactor(reference)
-                                : org.academy.internal.common.ability.program.ServerStructureGroupMovement.magneticParticipation(player, reference)));
+                                : ServerStructureGroupMovement.magneticParticipation(player, reference)));
     }
 
     @Override
@@ -167,11 +175,11 @@ public final class ServerElectromasterProgramRuntime implements ElectromasterPro
             @Override
             public void validate() {
                 requireCasterReady(Skills.ARC_GENERATE.get());
-                var canProject = org.academy.api.server.ability.program.ProgramSpacePolicy.canProject(player);
+                var canProject = ProgramSpacePolicy.canProject(player);
                 activeProjection = initialProjection;
                 if (activeProjection == null && canProject && entityReference instanceof LivingEntity rawLiving
                         && rawLiving.isAlive() && !rawLiving.isRemoved()
-                        && (rawLiving.level() != targets.level() || !actionReach.contains(rawLiving.position()))
+                        && (rawLiving.level() != player.level() || !actionReach.contains(rawLiving.position()))
                         && rawLiving.level() instanceof ServerLevel targetLevel) {
                     activeProjection = ProgramProjection.target(player, targetLevel, rawLiving.position(), rawLiving);
                     if (activeProjection == null) throw ProgramProjection.unavailable();
@@ -182,7 +190,7 @@ public final class ServerElectromasterProgramRuntime implements ElectromasterPro
                     if (origin instanceof ProgramProjection prior) {
                         if (prior.level() != target.level()) throw ProgramProjection.unavailable();
                         start = prior.requireEntity(player).getBoundingBox().getCenter();
-                    } else if (origin != null && origin != player && origin instanceof Entity source) {
+                    } else if (origin != player && origin instanceof Entity source) {
                         if (source.level() != target.level() || !source.isAlive() || source.isRemoved()
                                 || !(source.level() instanceof ServerLevel sourceLevel)
                                 || ProgramProjection.loaded(sourceLevel, source.blockPosition()) == null
@@ -284,13 +292,13 @@ public final class ServerElectromasterProgramRuntime implements ElectromasterPro
                 if (targetType != ElectromasterProgramNodeCatalog.EnergyTargetType.ENTITY) {
                     throw new ProgramActionFailure(ProgramVmDiagnostic.MAGNETIC_MOVE_LEGACY_BLOCK, "block", null);
                 }
-                var canProject = org.academy.api.server.ability.program.ProgramSpacePolicy.canProject(player);
+                var canProject = ProgramSpacePolicy.canProject(player);
                 activeProjection = initialProjection;
                 if (activeProjection == null && canProject && targetReference instanceof Entity raw
                         && raw.isAlive() && !raw.isRemoved() && raw.level() instanceof ServerLevel rawLevel) {
                     var destVec = new Vec3(destination.x(), destination.y(), destination.z());
-                    if (rawLevel != targets.level()
-                            || !destination.dimension().equals(targets.level().dimension().identifier())
+                    if (rawLevel != player.level()
+                            || !destination.dimension().equals(player.level().dimension().identifier())
                             || !actionReach.contains(raw.position())
                             || !actionReach.permitsStep(raw.getBoundingBox().getCenter(), destVec)) {
                         activeProjection = ProgramProjection.targetAny(player, rawLevel, raw.position(), raw);
@@ -395,8 +403,8 @@ public final class ServerElectromasterProgramRuntime implements ElectromasterPro
             if (projection != null) {
                 target = projection.requireEntity(player);
             } else if (reference instanceof Entity raw && raw.isAlive() && !raw.isRemoved()
-                    && (raw.level() != targets.level() || !actionReach.contains(raw.position()))
-                    && org.academy.api.server.ability.program.ProgramSpacePolicy.canProject(player)
+                    && (raw.level() != player.level() || !actionReach.contains(raw.position()))
+                    && ProgramSpacePolicy.canProject(player)
                     && raw.level() instanceof ServerLevel rawLevel) {
                 projection = ProgramProjection.targetAny(player, rawLevel, raw.position(), raw);
                 if (projection == null) throw ProgramProjection.unavailable();
@@ -455,7 +463,7 @@ public final class ServerElectromasterProgramRuntime implements ElectromasterPro
             var projection = actionReach.projection(position.center());
             var level = projection == null ? targets.level() : projection.level();
             var pos = projection == null ? requireLocalBlock(position) : projection.requireBlock(player);
-            if (projection != null && !ProgramProjection.loadedArea(level, new net.minecraft.world.phys.AABB(pos).inflate(2)))
+            if (projection != null && !ProgramProjection.loadedArea(level, new AABB(pos).inflate(2)))
                 throw ProgramProjection.unavailable();
             var plan = MagneticTransfer.plan(level, player, pos, slot, collect);
             if (!plan.magnetic() && !forceMagnetize) throw new IllegalArgumentException("Transfer target is not magnetic");
@@ -497,10 +505,10 @@ public final class ServerElectromasterProgramRuntime implements ElectromasterPro
                 return StructureOperation.result(operationResult(result));
             }
             pendingExtraction = MagneticStructureService.programSession(player)
-                    .map(state -> state.reference()).orElse(null);
+                    .map(MagneticStructureService.Session::reference).orElse(null);
             pendingCaptureOperation = MagneticStructureService.pendingProgramCapture(player).orElse(null);
             captureMonitor.track(Optional.ofNullable(pendingCaptureOperation));
-            extractionHost = (ServerLevel) player.level();
+            extractionHost = player.level();
             pendingForceMagnetize = forceMagnetize;
             extractionDeadline = player.level().getGameTime() + (StructureCaptureExtractions.enabled() ? 800 : 400);
             if (pendingExtraction == null && pendingCaptureOperation == null) {
@@ -532,8 +540,8 @@ public final class ServerElectromasterProgramRuntime implements ElectromasterPro
         var reference = pendingExtraction;
         if (state.stage() == MagneticStructureService.Stage.CAPTURING
                 || state.stage() == MagneticStructureService.Stage.AWAITING_PHYSICS
-                || org.academy.api.common.structure.StructureDynamics.motion(
-                        (ServerLevel) player.level(), reference).isEmpty()) {
+                || StructureDynamics.motion(
+                        player.level(), reference).isEmpty()) {
             return StructureOperation.result(ProgramStructureOperationResult.pending("capture_pending"));
         }
         var extraction = ProgramStructureExtraction.poll(player, reference);
@@ -582,7 +590,7 @@ public final class ServerElectromasterProgramRuntime implements ElectromasterPro
 
     @Override
     public void closeStructureControls() {
-        for (var control : java.util.List.copyOf(issuedControls.values())) releaseStructure(control);
+        for (var control : List.copyOf(issuedControls.values())) releaseStructure(control);
         issuedControls.clear();
     }
 
@@ -598,7 +606,7 @@ public final class ServerElectromasterProgramRuntime implements ElectromasterPro
     public @NonNull ProgramStructureOperationResult structureControlStatus(@NonNull ProgramStructureControl control) {
         requireCasterReady(Skills.MAGNET_MANIPULATION.get());
         var rejection = validateControl(control);
-        return rejection == null ? org.academy.internal.common.ability.program.ProgramStructureControlChecks.inspect(player, control, actionReach)
+        return rejection == null ? ProgramStructureControlChecks.inspect(player, control, actionReach)
                 : ProgramStructureOperationResult.rejected(rejection);
     }
 
@@ -662,7 +670,7 @@ public final class ServerElectromasterProgramRuntime implements ElectromasterPro
 
     @Override public @NonNull Optional<ProgramVector> defaultStructureDisplacement() {
         var look = player.getLookAngle().scale(3);
-        return java.util.Optional.of(new ProgramVector(look.x, look.y, look.z));
+        return Optional.of(new ProgramVector(look.x, look.y, look.z));
     }
 
     @Override public @NonNull Operation moveStructures(@NonNull List<ProgramStructureReference> structures, @NonNull ProgramStructureMoveRequest request) {
@@ -764,7 +772,7 @@ public final class ServerElectromasterProgramRuntime implements ElectromasterPro
             double radius
     ) {
         var area = ProgramReach.query(player, ElectromasterProgramNodeCatalog.ELECTROMASTER).resolve();
-        var canProject = org.academy.api.server.ability.program.ProgramSpacePolicy.canProject(player);
+        var canProject = ProgramSpacePolicy.canProject(player);
         if (canProject) {
             var point = ProgramProjection.requirePoint(player, center);
             var level = point.level();
@@ -836,7 +844,7 @@ public final class ServerElectromasterProgramRuntime implements ElectromasterPro
 
     @Override
     public List<?> magneticEntitiesAround(ProgramWorldPosition center, double radius) {
-        var limit = org.academy.api.server.ability.program.ProgramSpacePolicy.canProject(player)
+        var limit = ProgramSpacePolicy.canProject(player)
                 ? Double.MAX_VALUE
                 : ProgramReach.query(player, ElectromasterProgramNodeCatalog.ELECTROMASTER).resolve().maximumRadius();
         return targets.entitiesAround(center, Math.clamp(radius, 0.0, limit)).stream()
@@ -854,7 +862,7 @@ public final class ServerElectromasterProgramRuntime implements ElectromasterPro
             entity = handle.requireEntity(player);
         } else if (entityReference instanceof Entity raw && raw.isAlive() && !raw.isRemoved()
                 && raw.level() instanceof ServerLevel rawLevel
-                && org.academy.api.server.ability.program.ProgramSpacePolicy.canProject(player)
+                && ProgramSpacePolicy.canProject(player)
                 && ProgramProjection.targetAny(player, rawLevel, raw.position(), raw) != null) {
             entity = raw;
         } else {
@@ -879,19 +887,20 @@ public final class ServerElectromasterProgramRuntime implements ElectromasterPro
         var projection = actionReach.projection(block.center());
         if (projection != null) {
             var pos = projection.requireBlock(player);
-            if (!ProgramProjection.loadedArea(projection.level(), new net.minecraft.world.phys.AABB(pos).inflate(2))) {
+            var projectionLevel = projection.level();
+            if (!ProgramProjection.loadedArea(projectionLevel, new AABB(pos).inflate(2))) {
                 throw ProgramProjection.unavailable();
             }
-            return projection.level().getBestNeighborSignal(pos);
+            return projectionLevel.getBestNeighborSignal(pos);
         }
-        return targets.level().getBestNeighborSignal(requireLocalBlock(block));
+        return player.level().getBestNeighborSignal(requireLocalBlock(block));
     }
 
     @Override
     public ProgramActionTransaction.ProgramAction rechargeBlocks(List<ProgramBlockPosition> blocks,
                                                                   boolean redstone, int parameter) {
-        if (org.academy.api.server.ability.program.ProgramSpacePolicy.canProject(player)) {
-            boolean anyRemote = blocks.stream().anyMatch(block -> !block.dimension().equals(targets.level().dimension().identifier())
+        if (ProgramSpacePolicy.canProject(player)) {
+            boolean anyRemote = blocks.stream().anyMatch(block -> !block.dimension().equals(player.level().dimension().identifier())
                     || !actionReach.contains(new Vec3(block.x() + 0.5, block.y() + 0.5, block.z() + 0.5)));
             if (anyRemote) {
                 var handles = blocks.stream()
@@ -963,8 +972,8 @@ public final class ServerElectromasterProgramRuntime implements ElectromasterPro
                     if (projection != null) {
                         resolved = projection.requireLiving(player);
                     } else if (targetReference instanceof LivingEntity rawLiving && rawLiving.isAlive() && !rawLiving.isRemoved()
-                            && (rawLiving.level() != targets.level() || !actionReach.contains(rawLiving.position()))
-                            && org.academy.api.server.ability.program.ProgramSpacePolicy.canProject(player)
+                            && (rawLiving.level() != player.level() || !actionReach.contains(rawLiving.position()))
+                            && ProgramSpacePolicy.canProject(player)
                             && rawLiving.level() instanceof ServerLevel rawLevel) {
                         projection = ProgramProjection.targetAny(player, rawLevel, rawLiving.position(), rawLiving);
                         if (projection == null) throw ProgramProjection.unavailable();
@@ -1084,13 +1093,13 @@ public final class ServerElectromasterProgramRuntime implements ElectromasterPro
 
     private BlockPos requireLocalBlock(Object value) {
         if (!(value instanceof ProgramBlockPosition(var dimension, var x, var y, var z))
-                || !dimension.equals(targets.level().dimension().identifier())) {
+                || !dimension.equals(player.level().dimension().identifier())) {
             throw new IllegalArgumentException("Block target is in another dimension");
         }
         var position = new BlockPos(x, y, z);
-        if (!targets.level().hasChunkAt(position)
-                || position.getY() < targets.level().getMinY()
-                || position.getY() >= targets.level().getMaxY()
+        if (!player.level().hasChunkAt(position)
+                || position.getY() < player.level().getMinY()
+                || position.getY() >= player.level().getMaxY()
                 || !actionReach.contains(Vec3.atCenterOf(position))) {
             throw new IllegalArgumentException("Block target is outside program range");
         }
@@ -1107,14 +1116,14 @@ public final class ServerElectromasterProgramRuntime implements ElectromasterPro
             throw new IllegalArgumentException("Structure host block is outside program range");
         }
         var position = new BlockPos(block.x(), block.y(), block.z());
-        if (!targets.level().hasChunkAt(position) || !targets.level().isInWorldBounds(position)) {
+        if (!player.level().hasChunkAt(position) || !player.level().isInWorldBounds(position)) {
             throw new IllegalArgumentException("Structure host block is unavailable");
         }
         return position;
     }
 
     private ProgramStructureReference programReference(StructureRef reference) {
-        var handle = StructureSpaces.resolve(targets.level().getServer(), reference).orElseThrow(() ->
+        var handle = StructureSpaces.resolve(player.level().getServer(), reference).orElseThrow(() ->
                 new IllegalStateException("Committed structure handle is unavailable"));
         return new ProgramStructureReference(reference, handle.runtimeId());
     }
@@ -1202,13 +1211,13 @@ public final class ServerElectromasterProgramRuntime implements ElectromasterPro
                 : new Vec3(0.0, 1.0, 0.0);
         var source = SkillDamageSource.of(player, Skills.MAGNET_MANIPULATION.get());
         var level = projection == null ? targets.level() : projection.level();
-        var visited = new java.util.HashSet<UUID>();
+        var visited = new HashSet<UUID>();
         int steps = Math.max(1, (int) Math.ceil(trajectoryLength / 32.0));
         double stepLength = trajectoryLength / steps;
         for (int step = 0; step < steps; step++) {
             var segStart = origin.add(direction.scale(step * stepLength));
             var segEnd = origin.add(direction.scale((step + 1) * stepLength));
-            if (!ProgramProjection.loadedArea(level, new net.minecraft.world.phys.AABB(segStart, segEnd).inflate(1.5))) {
+            if (!ProgramProjection.loadedArea(level, new AABB(segStart, segEnd).inflate(1.5))) {
                 break;
             }
             for (var living : ViewTargetScanner.scan(
@@ -1282,13 +1291,13 @@ public final class ServerElectromasterProgramRuntime implements ElectromasterPro
     }
 
     @SubscribeEvent
-    public static void onServerStopped(ServerStoppedEvent event) {
+    public static void onServerStopped(ServerStoppedEvent ignored) {
         MagneticStructureService.clearProgramsAll();
     }
 
     private void requireHostileActionAllowed(LivingEntity target) {
         if (CtaFriendlyFireWhitelist.shouldProtect(player, target)
-                || org.academy.internal.common.world.damagesource.PvpSetting.shouldPrevent(player, target)) {
+                || PvpSetting.shouldPrevent(player, target)) {
             throw new IllegalArgumentException("Friendly-fire policy protects the target");
         }
     }
@@ -1353,7 +1362,7 @@ public final class ServerElectromasterProgramRuntime implements ElectromasterPro
             }
             var origin = controlledTarget.getBoundingBox().getCenter();
             var difference = destination.subtract(origin);
-            var velocity = org.academy.api.common.ability.electromaster.MagneticMovement.calculatePullVelocity(
+            var velocity = MagneticMovement.calculatePullVelocity(
                     controlledTarget.getDeltaMovement(), origin, destination,
                     difference, magneticMoveSpeed(power), 0.65);
             if (finiteNonZero(velocity)) {
@@ -1377,11 +1386,6 @@ public final class ServerElectromasterProgramRuntime implements ElectromasterPro
 
     private static float arcCost(float power) {
         return ProgramPowerScale.cost(10.0f, power);
-    }
-
-    private static double magneticMoveRange(float power) {
-        ProgramPowerScale.require(power);
-        return MAX_ACTION_RANGE;
     }
 
     private static double magneticMoveSpeed(float power) {

@@ -8,6 +8,7 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.level.ClipContext;
 import org.academy.AcademyCraft;
 import org.academy.api.common.misaka.MisakaComputeAccess;
+import org.academy.api.server.ability.WorldBlockTargets;
 import org.academy.internal.common.misaka.MisakaNetworkPermission;
 import org.academy.internal.common.network.misaka.MisakaOrbitalChargePacket;
 import org.academy.internal.server.world.level.storage.MisakaNetworkGovernance;
@@ -261,10 +262,10 @@ public final class MisakaOrbitalCharge {
         var eye = player.getEyePosition();
         var look = player.getViewVector(1.0f);
         var end = eye.add(look.scale(range));
-        var target = org.academy.api.server.ability.WorldBlockTargets.clip(
+        var target = WorldBlockTargets.clip(
                 player, eye, end, ClipContext.Block.OUTLINE);
         if (!target.hit()) return null;
-        boolean structure = target.source() == org.academy.api.server.ability.WorldBlockTargets.Source.STRUCTURE;
+        boolean structure = target.source() == WorldBlockTargets.Source.STRUCTURE;
         // Step just inside the hit surface. Structure points remain world-space effects,
         // never addresses for editing the host terrain beneath a moving structure.
         return new StrikeTarget(BlockPos.containing(target.position().add(look.scale(1.0E-4))), !structure);

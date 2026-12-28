@@ -70,9 +70,9 @@ public final class VortexAttackGeometry {
 
     public float widthScale(float u) {
         float attackWidth = switch (mode) {
-            case 2 -> (1.35f - 0.80f * strike) * (1f - 0.94f * strike * smooth(0.66f, 1f, u));
+            case 2 -> (1.35f - 0.80f * strike) * (1f - 0.94f * strike * smooth(0.66f, u));
             case 3 -> 0.70f;
-            default -> (1f - 0.35f * strike) * (1f - 0.72f * smooth(0.68f, 1f, u));
+            default -> (1f - 0.35f * strike) * (1f - 0.72f * smooth(0.68f, u));
         };
         return 1f + (attackWidth - 1f) * activity;
     }
@@ -124,13 +124,14 @@ public final class VortexAttackGeometry {
     }
 
     /** Includes smooth return to the exact idle spine; endpoints never detach from the nozzle. */
-    private Vector3f animatedSpine(float u, Vector3f out) {
+    private void animatedSpine(float u, Vector3f out) {
         if (isWhip()) {
             float index = Math.clamp(u, 0f, 1f) * WHIP_SEGMENTS;
             int a = Math.min((int) index, WHIP_SEGMENTS - 1);
             float t = index - a;
-            return blendIdle(u, mix(whipX[a], whipX[a + 1], t),
+            blendIdle(u, mix(whipX[a], whipX[a + 1], t),
                     mix(whipY[a], whipY[a + 1], t), mix(whipZ[a], whipZ[a + 1], t), out);
+            return;
         }
         float c1x, c1y, c1z, c2x, c2y, c2z, ex, ey, ez;
         if (mode == 2) {
@@ -163,7 +164,7 @@ public final class VortexAttackGeometry {
         float coil = (mode == 2 ? 0.55f : 0.80f) * (1f - strike * 0.75f)
                 * (float) Math.sin(Math.PI * u);
         float angle = u * (mode == 2 ? 15f : 9f) - progress * 12f + branch * 2.2f;
-        return blendIdle(u, w1 * c1x + w2 * c2x + w3 * ex + coil * (float) Math.cos(angle),
+        blendIdle(u, w1 * c1x + w2 * c2x + w3 * ex + coil * (float) Math.cos(angle),
                 w1 * c1y + w2 * c2y + w3 * ey + coil * (float) Math.sin(angle),
                 w1 * c1z + w2 * c2z + w3 * ez, out);
     }
@@ -213,10 +214,10 @@ public final class VortexAttackGeometry {
         }
     }
 
-    private Vector3f blendIdle(float u, float x, float y, float z, Vector3f out) {
+    private void blendIdle(float u, float x, float y, float z, Vector3f out) {
         VortexJetGeometry.sample(u, time, 0f, 0f,
                 length, rise, back, radius, turns, speed, out);
-        return out.set(mix(out.x, x, activity), mix(out.y, y, activity), mix(out.z, z, activity));
+        out.set(mix(out.x, x, activity), mix(out.y, y, activity), mix(out.z, z, activity));
     }
 
     private static float mix(float a, float b, float t) { return a + (b - a) * t; }
@@ -227,8 +228,8 @@ public final class VortexAttackGeometry {
         return u * u * u * (u * (u * 6f - 15f) + 10f);
     }
 
-    private static float smooth(float a, float b, float t) {
-        float u = Math.clamp((t - a) / (b - a), 0f, 1f);
+    private static float smooth(float a, float t) {
+        float u = Math.clamp((t - a) / (1f - a), 0f, 1f);
         return u * u * (3f - 2f * u);
     }
 }

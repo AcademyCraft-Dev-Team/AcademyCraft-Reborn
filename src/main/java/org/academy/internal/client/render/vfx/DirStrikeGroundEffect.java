@@ -63,7 +63,6 @@ public final class DirStrikeGroundEffect implements Vfx {
     private static final float RISE_TICKS = 6.0f;
     private static final float DEG_TO_RAD = (float) (Mth.PI / 180.0);
     private static final double GROUND_SECTOR_COS = Mth.cos((45.0) * Mth.DEG_TO_RAD);
-    private static final double MAX_RENDER_DISTANCE_SQR = 128.0 * 128.0;
     private static final int INITIAL_VERTICES = 65536;
     private static final List<Timeline> ACTIVE = new ArrayList<>();
     private static final TemporalEffectHistory.Projection<GroundFrame> HISTORY =
@@ -207,7 +206,7 @@ public final class DirStrikeGroundEffect implements Vfx {
         var requiredBytes = (long) requiredVertices * DirStrikeGroundData.VERTEX_STRIDE;
         if (vertexData.capacity() >= requiredBytes) return;
         var newCapacity = Math.max(requiredVertices,
-                (int) (vertexData.capacity() / DirStrikeGroundData.VERTEX_STRIDE) * 2);
+                (vertexData.capacity() / DirStrikeGroundData.VERTEX_STRIDE) * 2);
         vertexData = BufferUtils.createByteBuffer(Math.toIntExact((long) newCapacity * DirStrikeGroundData.VERTEX_STRIDE));
     }
 
@@ -547,7 +546,7 @@ public final class DirStrikeGroundEffect implements Vfx {
     }
 
     @SubscribeEvent
-    public static void onLogout(ClientPlayerNetworkEvent.LoggingOut event) {
+    public static void onLogout(ClientPlayerNetworkEvent.LoggingOut ignored) {
         clear();
     }
 

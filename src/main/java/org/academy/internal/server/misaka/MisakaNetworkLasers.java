@@ -70,7 +70,7 @@ public final class MisakaNetworkLasers {
             int limit
     ) {
         var selectable = listUnbound(level, connectedNodePos);
-        int cap = Math.max(0, Math.min(limit, selectable.size()));
+        int cap = Math.clamp(limit, 0, selectable.size());
         var rows = new ArrayList<LaserRow>(cap);
         for (int i = 0; i < cap; i++) {
             var pos = selectable.get(i).immutable();

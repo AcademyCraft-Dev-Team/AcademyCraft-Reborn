@@ -4,6 +4,7 @@ import com.google.gson.GsonBuilder;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.Screenshot;
 import net.minecraft.client.gui.screens.TitleScreen;
+import net.minecraft.client.tutorial.TutorialSteps;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.neoforged.api.distmarker.Dist;
@@ -128,7 +129,7 @@ public final class PrecisionPresentationSmoke {
     private static void open(Minecraft client, Scene scene) throws Exception {
         language = client.getLanguageManager().getSelected();
         check(Set.of("zh_cn", "en_us").contains(language), "unexpected language " + language);
-        client.getTutorial().setStep(net.minecraft.client.tutorial.TutorialSteps.NONE);
+        client.getTutorial().setStep(TutorialSteps.NONE);
         var category = Identifier.parse("academy:" + scene.category());
         if (FACTOR_PORTS) client.options.guiScale().set(2);
         var definition = AbilityProgramDefinitions.require(category);

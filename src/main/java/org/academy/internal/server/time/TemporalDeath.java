@@ -80,12 +80,12 @@ final class TemporalDeath {
             return;
         }
         for (var drop : drops) {
-            if (!drop.matches() || !owned(level, scope, runtime, drop.entity)) rejected = true;
+            if (!drop.matches() || ownershipLost(level, scope, runtime, drop.entity)) rejected = true;
         }
         // Vanilla can merge XP during award or later. Neither case permits removing another award.
         long amount = 0;
         for (var orb : orbs) {
-            if (((TemporalOrbAccess) orb).academy$orbCount() != 1 || !owned(level, scope, runtime, orb)) rejected = true;
+            if (((TemporalOrbAccess) orb).academy$orbCount() != 1 || ownershipLost(level, scope, runtime, orb)) rejected = true;
             amount += orb.getValue();
         }
         if (amount != expectedXp) rejected = true;
@@ -96,11 +96,11 @@ final class TemporalDeath {
                 || runtime.isRateImmune(entity, TemporalPauseSource.ACADEMY_PAUSE);
     }
 
-    private boolean owned(ServerLevel level, TemporalScope scope, TemporalRuntime runtime, Entity entity) {
-        return !entity.isRemoved() && entity.level() == level && level.getEntity(entity.getUUID()) == entity
-                && !immune(entity, runtime) && !entity.isPassenger() && !entity.isVehicle()
-                && !runtime.hasSingleTimeline(entity.getUUID())
-                && (scope instanceof TemporalScope.Entities ? entity.distanceToSqr(actor) <= 16 * 16
+    private boolean ownershipLost(ServerLevel level, TemporalScope scope, TemporalRuntime runtime, Entity entity) {
+        return entity.isRemoved() || entity.level() != level || level.getEntity(entity.getUUID()) != entity
+                || immune(entity, runtime) || entity.isPassenger() || entity.isVehicle()
+                || runtime.hasSingleTimeline(entity.getUUID())
+                || !(scope instanceof TemporalScope.Entities ? entity.distanceToSqr(actor) <= 16 * 16
                 && !runtime.inAreaTimeline(entity)
                 : scope.contains(level.dimension(), entity.position()));
     }
@@ -130,8 +130,8 @@ final class TemporalDeath {
                     || !replacement.getUUID().equals(actor.getUUID()) || replacement.level() != level
                     || replacement.position().distanceToSqr(position) > 1.0e-8
                     || immune(replacement, runtime) || !replacement.isAlive()
-                    || drops.stream().anyMatch(drop -> !drop.matches() || !owned(level, scope, runtime, drop.entity))
-                    || orbs.stream().anyMatch(orb -> !owned(level, scope, runtime, orb)
+                    || drops.stream().anyMatch(drop -> !drop.matches() || ownershipLost(level, scope, runtime, drop.entity))
+                    || orbs.stream().anyMatch(orb -> ownershipLost(level, scope, runtime, orb)
                     || ((TemporalOrbAccess) orb).academy$orbCount() != 1)) return null;
             for (var drop : drops) drop.entity.discard();
             for (var orb : orbs) orb.discard();

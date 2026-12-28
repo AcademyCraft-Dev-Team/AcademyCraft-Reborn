@@ -92,7 +92,7 @@ public record SkyStrikeGeometry(
         }
 
         for (var i = 0; i < groundCount; i++) {
-            var angle = Mth.TWO_PI * i / Math.max(1, groundCount) + random.nextDouble() * 0.18;
+            var angle = Mth.TWO_PI * i / groundCount + random.nextDouble() * 0.18;
             var minRadius = thunderclap ? 3.0 : 1.5;
             var maxRadius = thunderclap ? 9.0 : 4.5;
             var radius = minRadius + random.nextDouble() * (maxRadius - minRadius);

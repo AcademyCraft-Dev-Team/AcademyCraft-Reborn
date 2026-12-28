@@ -1,5 +1,6 @@
 package org.academy.internal.client.sublevel;
 
+import net.minecraft.client.Minecraft;
 import net.minecraft.core.BlockPos;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
@@ -26,13 +27,13 @@ public final class SubLevelMiningClient {
     }
 
     @SubscribeEvent
-    public static void beginTick(ClientTickEvent.Pre event) {
+    public static void beginTick(ClientTickEvent.Pre ignored) {
         ticks++;
         if (ticks % 20 == 0) purge();
     }
 
     public static void accept(SubLevelMiningProgressPacket packet) {
-        var minecraft = net.minecraft.client.Minecraft.getInstance();
+        var minecraft = Minecraft.getInstance();
         if (minecraft.getConnection() == null || packet.getPacketListener() != minecraft.getConnection()) return;
         SubLevelClientInteraction.accept(packet);
         if (packet.id() == null) return;

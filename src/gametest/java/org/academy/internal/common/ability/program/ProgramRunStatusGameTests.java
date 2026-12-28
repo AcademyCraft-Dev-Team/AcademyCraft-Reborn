@@ -28,6 +28,7 @@ import org.academy.internal.common.ability.program.registry.AbilityProgramDefini
 import org.academy.internal.common.ability.program.registry.CommonProgramNodeIds;
 import org.jspecify.annotations.NonNull;
 
+import java.io.IOException;
 import java.nio.file.Files;
 import java.util.*;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -265,7 +266,7 @@ public final class ProgramRunStatusGameTests {
             report.put("failure", failure == null ? "" : failure.toString());
             try { Files.writeString(helper.getLevel().getServer().getWorldPath(LevelResource.ROOT).resolve("precision-run-status-smoke.json"),
                     new GsonBuilder().setPrettyPrinting().create().toJson(report) + "\n"); }
-            catch (java.io.IOException e) { throw new IllegalStateException(e); }
+            catch (IOException e) { throw new IllegalStateException(e); }
         }
     }
     private static ProgramGraph.Node node(int id, Identifier type, String json) { return new ProgramGraph.Node(id, type, 1, JsonParser.parseString(json)); }

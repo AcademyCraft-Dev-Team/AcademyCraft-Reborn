@@ -11,6 +11,7 @@ import org.academy.api.client.render.vfxgraph.nodes.VfxNodeRegistry;
 import org.academy.api.common.vfx.DirectionalArea;
 import org.junit.jupiter.api.Test;
 
+import java.util.Collections;
 import java.util.List;
 import java.util.Optional;
 
@@ -28,7 +29,7 @@ class DirectionalFieldStyleTest {
         var mixed = List.of(live, live, past, past);
         assertEquals(2, Field.batchEnd(mixed, 0));
         assertEquals(4, Field.batchEnd(mixed, 2));
-        assertEquals(16, Field.batchEnd(java.util.Collections.nCopies(20, past), 0));
+        assertEquals(16, Field.batchEnd(Collections.nCopies(20, past), 0));
     }
 
     @Test void graphDefaultsAndLiveEditsControlSceneOutputWithoutRebuildingTheEffect() {

@@ -80,7 +80,7 @@ public final class ExternalAttachmentFields {
                            Map<String, String> keys, Map<String, Number> defaults) {
     }
 
-    public static void enterBypass(Object holder) {
+    public static void enterBypass(@Nullable Object holder) {
         if (holder == null) return;
         var list = BYPASS_HOLDERS.get();
         if (list == null) {
@@ -119,7 +119,7 @@ public final class ExternalAttachmentFields {
                 && binding.owner.get() == owner && binding.type == type) return;
         if (isBypassedFor(owner)) return;
         var id = NeoForgeRegistries.ATTACHMENT_TYPES.getKey(type);
-        if (id == null || !externalNamespace(id.getNamespace())) return;
+        if (id == null || reservedNamespace(id.getNamespace())) return;
         var declared = FIELDS.get(value.getClass());
         if (declared.isEmpty()) return;
         var keys = new HashMap<String, String>(declared.size());
@@ -144,10 +144,9 @@ public final class ExternalAttachmentFields {
         return computed.values;
     }
 
-    @SuppressWarnings("unchecked")
     private static @Nullable Function<IAttachmentHolder, ?> defaultValueSupplier(AttachmentType<?> type) {
         if ((Object) type instanceof AttachmentTypeAccessor<?> accessor) {
-            return (Function<IAttachmentHolder, ?>) accessor.academy$getDefaultValueSupplier();
+            return accessor.academy$getDefaultValueSupplier();
         }
         return null;
     }
@@ -164,7 +163,7 @@ public final class ExternalAttachmentFields {
             if (supplier != null) {
                 try {
                     var fresh = supplier.apply(PROBE_HOLDER);
-                    if (fresh != null && storageClass.isInstance(fresh)) {
+                    if (storageClass.isInstance(fresh)) {
                         return new DefaultSnapshot(readNumericFields(fresh, declared), true);
                     }
                 } catch (RuntimeException ignored) {
@@ -173,7 +172,7 @@ public final class ExternalAttachmentFields {
                 if (owner != null) {
                     try {
                         var fresh = supplier.apply(owner);
-                        if (fresh != null && storageClass.isInstance(fresh)) {
+                        if (storageClass.isInstance(fresh)) {
                             return new DefaultSnapshot(readNumericFields(fresh, declared), false);
                         }
                     } catch (RuntimeException ignored) {
@@ -239,8 +238,8 @@ public final class ExternalAttachmentFields {
         else if (type == double.class) field.setDouble(target, value.doubleValue());
     }
 
-    private static boolean externalNamespace(String namespace) {
-        return !namespace.equals("academy") && !namespace.equals("minecraft") && !namespace.equals("neoforge");
+    private static boolean reservedNamespace(String namespace) {
+        return namespace.equals("academy") || namespace.equals("minecraft") || namespace.equals("neoforge");
     }
 
     static String fieldId(Identifier attachment, String field) {
@@ -263,7 +262,7 @@ public final class ExternalAttachmentFields {
     }
 
     public static boolean isFieldId(Identifier id) {
-        if (!externalNamespace(id.getNamespace()) || !id.getPath().startsWith(FIELD_PATH)) return false;
+        if (reservedNamespace(id.getNamespace()) || !id.getPath().startsWith(FIELD_PATH)) return false;
         int separator = id.getPath().lastIndexOf('/');
         return separator > FIELD_PATH.length() && id.getPath().substring(separator + 1).matches("[a-z0-9_]+");
     }
@@ -286,7 +285,8 @@ public final class ExternalAttachmentFields {
      */
     public static RestoreOutcome restoreField(ServerPlayer player, String fieldId) {
         if (player == null || fieldId == null || fieldId.isBlank()) return RestoreOutcome.UNAVAILABLE;
-        if (!(player.level() instanceof ServerLevel level) || !level.getServer().isSameThread()) {
+        var level = player.level();
+        if (!level.getServer().isSameThread()) {
             return RestoreOutcome.UNAVAILABLE;
         }
         var parsed = Identifier.tryParse(fieldId.strip());

@@ -27,10 +27,14 @@ import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.phys.shapes.VoxelShape;
 import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.event.level.block.BreakBlockEvent;
+import org.academy.api.common.structure.upgrade.StructureDamage;
+import org.academy.api.common.structure.upgrade.StructureDamages;
+import org.academy.api.common.structure.upgrade.StructureOperation;
+import org.academy.api.common.structure.upgrade.StructurePathDamage;
 import org.academy.api.server.ability.WorldBlockTargets;
 import org.academy.api.server.ability.AbilityBlockDrops;
 import org.academy.api.server.ability.AbilityEffectPolicy;
-import org.academy.internal.common.ability.meltdowner.skills.lv2.MiningBeam;
+import org.academy.api.server.entity.ShieldSuppressionService;
 import org.academy.internal.common.world.entity.EntityTypes;
 import org.academy.internal.server.storage.SpatialStorageService;
 import org.apache.commons.lang3.tuple.Pair;
@@ -39,6 +43,10 @@ import org.jspecify.annotations.Nullable;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.function.BiPredicate;
+import java.util.function.BooleanSupplier;
+import java.util.function.Consumer;
+import java.util.function.Predicate;
 
 public class LevelUtil {
     static final int SILENT_BLOCK_UPDATE_FLAGS = Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE;
@@ -198,7 +206,7 @@ public class LevelUtil {
     /** Ability removal with caller-owned activation/payload/pose validation across mod callbacks. */
     public static boolean destroyBlockSilently(Level level, BlockPos pos, boolean dropBlock,
                                                @Nullable ServerPlayer breaker,
-                                               java.util.function.BooleanSupplier stillCurrent) {
+                                               BooleanSupplier stillCurrent) {
         return destroyBlockSilently(level, pos, dropBlock, breaker, stillCurrent,
                 (position, state) -> canAbilityBreak(level, position, state, breaker));
     }
@@ -206,18 +214,18 @@ public class LevelUtil {
     /** The admission callback also budgets and protects unsupported neighbouring cells. */
     public static boolean destroyBlockSilently(Level level, BlockPos pos, boolean dropBlock,
                                                @Nullable ServerPlayer breaker,
-                                               java.util.function.BooleanSupplier stillCurrent,
-                                               java.util.function.BiPredicate<BlockPos, BlockState> admission) {
+                                               BooleanSupplier stillCurrent,
+                                               BiPredicate<BlockPos, BlockState> admission) {
         return destroyBlockSilently(level, pos, dropBlock, breaker,
                 new BreakGuard(stillCurrent, admission, ignored -> true, () -> true, ignored -> {}));
     }
 
     /** Bounded, protected callbacks used by world/structure ability destruction, never transfer. */
-    public record BreakGuard(java.util.function.BooleanSupplier stillCurrent,
-                             java.util.function.BiPredicate<BlockPos, BlockState> admission,
-                             java.util.function.Predicate<BlockPos> scanNeighbor,
-                             java.util.function.BooleanSupplier spaceCurrent,
-                             java.util.function.Consumer<BlockPos> removed) {}
+    public record BreakGuard(BooleanSupplier stillCurrent,
+                             BiPredicate<BlockPos, BlockState> admission,
+                             Predicate<BlockPos> scanNeighbor,
+                             BooleanSupplier spaceCurrent,
+                             Consumer<BlockPos> removed) {}
 
     public static boolean destroyBlockSilently(Level level, BlockPos pos, boolean dropBlock,
                                                @Nullable ServerPlayer breaker, BreakGuard guard) {
@@ -285,14 +293,14 @@ public class LevelUtil {
         var pathLength = start.distanceTo(end);
         if (level instanceof ServerLevel host && breaker != null) {
             try {
-                var request = new org.academy.api.common.structure.upgrade.StructurePathDamage.Request(
+                var request = new StructurePathDamage.Request(
                         start, end, radius, miningLevel, dropBlock
-                        ? org.academy.api.common.structure.upgrade.StructureDamage.DropPolicy.EXISTING_SKILL_RULES
-                        : org.academy.api.common.structure.upgrade.StructureDamage.DropPolicy.NO_DROPS,
+                        ? StructureDamage.DropPolicy.EXISTING_SKILL_RULES
+                        : StructureDamage.DropPolicy.NO_DROPS,
                         spawnParticles, canBlock, simulate, removeUnsupportedBlocksSilently, includeFluids, dropHandler);
-                var result = org.academy.api.common.structure.upgrade.StructureDamages.service().path(
-                        new org.academy.api.common.structure.upgrade.StructureDamage.ActiveActor(
-                                new org.academy.api.common.structure.upgrade.StructureOperation.ActorContext(host, breaker)), request);
+                var result = StructureDamages.service().path(
+                        new StructureDamage.ActiveActor(
+                                new StructureOperation.ActorContext(host, breaker)), request);
                 return Pair.of(result.distance() < pathLength, result.distance());
             } catch (IllegalArgumentException invalidPath) {
                 return Pair.of(true, 0.0);
@@ -473,7 +481,7 @@ public class LevelUtil {
             if (dist < minBlockedDist) {
                 var blockState = level.getBlockState(pos);
                 if (!canAbilityBreak(level, pos, blockState, breaker)) continue;
-                try (var dropScope = AbilityBlockDrops.capture(breaker)) {
+                try (var _ = AbilityBlockDrops.capture(breaker)) {
                     // Capture BE before setting block to air meow
                     var blockEntity = blockState.hasBlockEntity() ? level.getBlockEntity(pos) : null;
 
@@ -511,9 +519,9 @@ public class LevelUtil {
 
     private static void removeBlockAndUnsupportedNeighbors(Level level, BlockPos pos, BlockState state,
             BlockState replacement, @Nullable Entity source, boolean dropNeighbors,
-            java.util.function.BiPredicate<BlockPos, BlockState> admission,
-            java.util.function.Predicate<BlockPos> scanNeighbor, java.util.function.BooleanSupplier spaceCurrent,
-            java.util.function.Consumer<BlockPos> onRemoved) {
+            BiPredicate<BlockPos, BlockState> admission,
+            Predicate<BlockPos> scanNeighbor, BooleanSupplier spaceCurrent,
+            Consumer<BlockPos> onRemoved) {
         var breaker = source instanceof ServerPlayer player ? player : null;
         var removedBlocks = new ArrayList<RemovedBlock>();
         var pending = new ArrayDeque<BlockPos>();
@@ -630,7 +638,7 @@ public class LevelUtil {
                         && e.isAlive()
                         && e.getType() != EntityTypes.HIGH_SPEED_ELECTRON_BEAM.get()
         )) {
-            org.academy.api.server.entity.ShieldSuppressionService.observeDamage(entity, damageSource,
+            ShieldSuppressionService.observeDamage(entity, damageSource,
                     () -> entity.hurtServer(serverLevel, damageSource, damage));
         }
     }

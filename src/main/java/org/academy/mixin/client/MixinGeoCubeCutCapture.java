@@ -12,8 +12,8 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 @Mixin(value = GeoCube.class, remap = false)
 public abstract class MixinGeoCubeCutCapture {
     @Inject(method = "render", at = @At("HEAD"))
-    private void academy$beginCutComponent(PoseStack pose, VertexConsumer consumer, int light, int overlay,
-                                           int color, CallbackInfo ci) {
+    private void academy$beginCutComponent(PoseStack ignoredPose, VertexConsumer consumer, int ignoredLight, int ignoredOverlay,
+                                           int ignoredColor, CallbackInfo ignoredCi) {
         CutVertexCapture.beginComponent(consumer);
     }
 }

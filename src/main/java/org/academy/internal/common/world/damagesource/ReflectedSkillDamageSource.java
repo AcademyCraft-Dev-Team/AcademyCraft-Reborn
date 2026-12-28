@@ -88,7 +88,7 @@ public final class ReflectedSkillDamageSource extends SkillDamageSource
     }
 
     public LivingEntity reflector() {
-        return (LivingEntity) getEntity();
+        return (LivingEntity) Objects.requireNonNull(getEntity());
     }
 
     public boolean shouldTriggerSkillCallbacks() {

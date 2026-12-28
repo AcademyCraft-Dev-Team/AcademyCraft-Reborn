@@ -40,7 +40,7 @@ public final class StructureCutDamage {
             Objects.requireNonNull(materials, "materials");
             Objects.requireNonNull(drops, "drops");
             double length = start.distanceTo(end);
-            if (!finite(start) || !finite(end) || !finite(planeDirection)
+            if (isNonFinite(start) || isNonFinite(end) || isNonFinite(planeDirection)
                     || !Double.isFinite(length) || length < 1.0e-6 || length > 2048
                     || !Double.isFinite(halfWidth) || !Double.isFinite(halfThickness)
                     || halfWidth <= 0 || halfThickness <= 0 || Math.hypot(halfWidth, halfThickness) > 32
@@ -60,7 +60,7 @@ public final class StructureCutDamage {
         }
     }
 
-    private static boolean finite(Vec3 value) {
-        return Double.isFinite(value.x) && Double.isFinite(value.y) && Double.isFinite(value.z);
+    private static boolean isNonFinite(Vec3 value) {
+        return !Double.isFinite(value.x) || !Double.isFinite(value.y) || !Double.isFinite(value.z);
     }
 }

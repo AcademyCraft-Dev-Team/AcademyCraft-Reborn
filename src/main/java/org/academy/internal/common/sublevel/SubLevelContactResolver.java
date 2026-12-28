@@ -1,6 +1,7 @@
 package org.academy.internal.common.sublevel;
 
 import net.minecraft.core.Direction;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
@@ -11,12 +12,15 @@ import net.minecraft.world.phys.shapes.Shapes;
 import net.minecraft.world.phys.shapes.VoxelShape;
 import org.academy.api.common.structure.StructureContactResolver;
 import org.academy.api.common.structure.StructurePose;
+import org.academy.api.common.structure.StructureRef;
 import org.jspecify.annotations.NonNull;
+import org.jspecify.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.Set;
 import java.util.TreeSet;
 import java.util.UUID;
@@ -73,7 +77,7 @@ public final class SubLevelContactResolver implements StructureContactResolver {
         var result = new ArrayList<Candidate>(Math.min(entries.size(), limitsValue.candidateStructures()));
         for (var entry : entries) {
             if (result.size() >= limitsValue.candidateStructures()) break;
-            result.add(new Candidate(new org.academy.api.common.structure.StructureRef(entry.id().value(),
+            result.add(new Candidate(new StructureRef(entry.id().value(),
                     host.dimension().identifier(), SubLevelStructureRefs.BACKEND, 0),
                     entry.geometryRevision(), entry.poseRevision(), entry.previousPose(), entry.pose(),
                     entry.localBoxes(), entry.worldBounds()));
@@ -122,7 +126,7 @@ public final class SubLevelContactResolver implements StructureContactResolver {
             }
         }
         return new ContactFrame(entity.getUUID(), levelTick(host), result.contacts(), result.movement(),
-                Vec3.ZERO, java.util.Optional.ofNullable(support), result.exhausted());
+                Vec3.ZERO, Optional.ofNullable(support), result.exhausted());
     }
 
     @Override
@@ -153,7 +157,7 @@ public final class SubLevelContactResolver implements StructureContactResolver {
      * The caller owns the per-tick applied set so two structures cannot move the same body twice.
      */
     public static Vec3 carry(Level host, Entity entity, StructurePose previousPose, StructurePose currentPose,
-                             List<AABB> localBoxes, Set<Entity> applied, Limits limits) {
+                             List<AABB> localBoxes, Set<Entity> applied, @Nullable Limits limits) {
         if (entity == null || entity.isRemoved() || entity.noPhysics || entity.isPassenger()
                 || entity.isSpectator() || !entity.isAlive()) return Vec3.ZERO;
         if (applied.contains(entity)) return Vec3.ZERO;
@@ -313,12 +317,12 @@ public final class SubLevelContactResolver implements StructureContactResolver {
     }
 
     private static List<Obstacle> obstacles(List<SubLevelCollisionIndex.Entry> entries, AABB sweep,
-                                             net.minecraft.resources.Identifier dimension) {
+                                             Identifier dimension) {
         var result = new ArrayList<Obstacle>();
         for (var entry : entries) {
             var localQuery = inverseBounds(sweep, entry.pose());
             for (var local : entry.localBoxesIn(localQuery)) {
-                var reference = new org.academy.api.common.structure.StructureRef(entry.id().value(),
+                var reference = new StructureRef(entry.id().value(),
                         dimension, SubLevelStructureRefs.BACKEND, 0);
                 result.add(new Obstacle(SubLevelOrientedCollision.Box.of(local, entry.pose()), reference,
                         entry.geometryRevision(), entry.poseRevision(), local.getCenter()));
@@ -357,7 +361,7 @@ public final class SubLevelContactResolver implements StructureContactResolver {
     }
 
     record Obstacle(SubLevelOrientedCollision.Box box,
-                            org.academy.api.common.structure.StructureRef reference,
+                            StructureRef reference,
                             long geometryVersion, long poseVersion, Vec3 localAnchor) {
     }
 

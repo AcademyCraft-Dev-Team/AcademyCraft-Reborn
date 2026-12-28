@@ -10,6 +10,7 @@ import org.jspecify.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.LinkedHashSet;
 import java.util.List;
 
 /**
@@ -118,7 +119,7 @@ public record ChunkLeapSelection(ResourceKey<Level> dimension, int originChunkX,
      * transmitted, so both sides iterate the same offsets in the same order.
      */
     public static @Nullable ChunkLeapSelection of(ResourceKey<Level> dimension, Iterable<ChunkPos> chunks) {
-        var unique = new java.util.LinkedHashSet<ChunkPos>();
+        var unique = new LinkedHashSet<ChunkPos>();
         var minX = Integer.MAX_VALUE;
         var minZ = Integer.MAX_VALUE;
         for (var chunk : chunks) {

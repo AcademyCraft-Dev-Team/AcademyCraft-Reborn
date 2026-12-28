@@ -5,6 +5,7 @@ import org.academy.api.common.structure.StructurePose;
 import org.junit.jupiter.api.Test;
 
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
@@ -31,7 +32,7 @@ class PhysicsProviderBoundaryTest {
         assertThrows(IllegalArgumentException.class, () -> new PhysicsProvider.Descriptor(identity,
                 PhysicsProvider.Readiness.SCAFFOLD_UNAVAILABLE, Set.of(PhysicsProvider.Capability.RIGID_BODY),
                 Set.of(), "unimplemented"));
-        var mutable = new java.util.HashSet<>(Set.of(PhysicsProvider.Capability.FLUID_SPH));
+        var mutable = new HashSet<>(Set.of(PhysicsProvider.Capability.FLUID_SPH));
         var description = new PhysicsProvider.Descriptor(identity, PhysicsProvider.Readiness.SCAFFOLD_UNAVAILABLE,
                 Set.of(), mutable, "unimplemented");
         mutable.clear();

@@ -6,6 +6,7 @@ import com.mojang.serialization.MapCodec;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.Holder;
+import net.minecraft.core.SectionPos;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.gametest.framework.*;
 import net.minecraft.network.chat.Component;
@@ -14,25 +15,35 @@ import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.level.Ticket;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.entity.EntityTypes;
+import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.Mob;
+import net.minecraft.world.entity.decoration.ArmorStand;
+import net.minecraft.world.entity.item.FallingBlockEntity;
+import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.Level;
 import net.minecraft.world.level.TicketStorage;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.Rotation;
 import net.minecraft.world.level.block.entity.ChestBlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.entity.Visibility;
 import net.minecraft.world.level.storage.LevelResource;
+import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.RegisterGameTestsEvent;
 import net.neoforged.neoforge.registries.RegisterEvent;
 import org.academy.AcademyCraft;
+import org.academy.api.common.data.AbilityData;
+import org.academy.internal.common.ability.aeromanip.movement.HighSpeedJetStructureService;
 import org.academy.internal.common.ability.program.editor.ProgramEditorNodeCatalog;
 import org.academy.internal.common.ability.program.registry.AbilityProgramDefinition;
 import org.academy.internal.common.ability.teleport.program.ServerTeleportProgramRuntime;
@@ -40,6 +51,8 @@ import org.academy.internal.common.ability.teleport.program.TeleportProgramNodeC
 import org.academy.api.common.ability.AbilityCategory;
 import org.academy.api.common.ability.program.*;
 import org.academy.api.common.entitycontrol.ControlCapability;
+import org.academy.api.common.entitycontrol.ControlDestination;
+import org.academy.api.common.entitycontrol.ControlDirective;
 import org.academy.api.common.structure.StructureCaptureRequest;
 import org.academy.api.common.structure.StructureDynamics;
 import org.academy.api.common.structure.StructureDirectControl;
@@ -49,10 +62,12 @@ import org.academy.api.common.structure.StructureTransactions;
 import org.academy.api.server.ability.AbilitySystemServer;
 import org.academy.internal.client.ability.program.ProgramTaskTemplates;
 import org.academy.internal.common.ability.AbilityCategories;
+import org.academy.internal.common.ability.Skills;
 import org.academy.internal.common.ability.accelerator.program.AcceleratorProgramExecutionBridge;
 import org.academy.internal.common.ability.aeromanip.program.AeromanipProgramExecutionBridge;
 import org.academy.internal.common.ability.darkmatter.program.DarkmatterProgramExecutionBridge;
 import org.academy.internal.common.ability.darkmatter.program.DarkmatterProgramCapabilities;
+import org.academy.internal.common.ability.darkmatter.program.DarkmatterProgramNodeIds;
 import org.academy.internal.common.ability.darkmatter.skills.lv4.DarkmatterCreation;
 import org.academy.internal.common.ability.electromaster.program.ElectromasterProgramExecutionBridge;
 import org.academy.internal.common.ability.electromaster.skills.lv3.CurrentRecharge;
@@ -64,15 +79,23 @@ import org.academy.internal.common.ability.program.editor.ProgramEditorNodeCatal
 import org.academy.internal.common.ability.program.registry.AbilityProgramDefinitions;
 import org.academy.internal.common.ability.program.registry.CommonProgramNodeIds;
 import org.academy.internal.common.ability.teleport.program.TeleportProgramExecutionBridge;
+import org.academy.internal.common.skilldata.DarkmatterCreationData;
 import org.academy.internal.common.structure.space.NativeStructureTickets;
+import org.academy.internal.common.world.damagesource.DestroyBlocksSetting;
+import org.academy.internal.common.world.entity.ability.DarkmatterBeetle;
+import org.academy.internal.common.world.entity.skill.HighSpeedElectronBeam;
 import org.academy.internal.common.world.entity.skill.HighSpeedJetNozzle;
 import org.academy.internal.common.world.level.block.entity.WirelessNodeBlockEntity;
+import org.academy.mixin.common.PersistentEntitySectionManagerAccessor;
 import org.academy.mixin.common.ServerLevelEntityManagerAccessor;
 import org.jspecify.annotations.NonNull;
+import org.jspecify.annotations.Nullable;
 
+import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.util.*;
+import java.util.stream.Collectors;
 
 /** Isolated, opt-in real server execution of the seven new editable advanced recipes. */
 @EventBusSubscriber(modid = AcademyCraft.MOD_ID)
@@ -200,9 +223,9 @@ public final class ProgramAdvancedTaskGameTests {
                 set(cell, (caseIndex == 1 ? Blocks.OBSIDIAN : Blocks.IRON_BLOCK).defaultBlockState());
             }
             var skill = switch (kind) {
-                case ACCELERATOR_ROTATE_STRUCTURE -> org.academy.internal.common.ability.Skills.KINETIC_THROW.get();
-                case ELECTROMASTER_ROTATE_STRUCTURE -> org.academy.internal.common.ability.Skills.MAGNET_MANIPULATION.get();
-                case AEROMANIP_ROTATE_STRUCTURE -> org.academy.internal.common.ability.Skills.HIGH_SPEED_JET.get();
+                case ACCELERATOR_ROTATE_STRUCTURE -> Skills.KINETIC_THROW.get();
+                case ELECTROMASTER_ROTATE_STRUCTURE -> Skills.MAGNET_MANIPULATION.get();
+                case AEROMANIP_ROTATE_STRUCTURE -> Skills.HIGH_SPEED_JET.get();
                 default -> throw new IllegalArgumentException("Not a spin template: " + kind);
             };
             var request = new StructureCaptureRequest(cells, cells.size(), cells.size(), StructureCaptureRequest.ALLOW, true)
@@ -232,7 +255,7 @@ public final class ProgramAdvancedTaskGameTests {
                 var initial = StructureDynamics.motion(level, target).orElseThrow();
                 if (caseIndex == 4) {
                     var local = BlockPos.containing(initial.localCenterOfMass());
-                    check(org.academy.internal.common.ability.aeromanip.movement.HighSpeedJetStructureService
+                    check(HighSpeedJetStructureService
                             .resolvesSupportCell(level, target, local), "spin nozzle needs a live support cell");
                     fixtureNozzle = new HighSpeedJetNozzle(
                             org.academy.internal.common.world.entity.EntityTypes.HIGH_SPEED_JET_NOZZLE.get(), level);
@@ -408,9 +431,9 @@ public final class ProgramAdvancedTaskGameTests {
             set(pos, Blocks.AIR.defaultBlockState());
             var inventory = player.getInventory();
             inventory.setSelectedSlot(0);
-            inventory.setItem(0, net.minecraft.world.item.ItemStack.EMPTY);
-            inventory.setItem(2, new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.COBBLESTONE, 2));
-            inventory.setItem(3, net.minecraft.world.item.ItemStack.EMPTY);
+            inventory.setItem(0, ItemStack.EMPTY);
+            inventory.setItem(2, new ItemStack(Items.COBBLESTONE, 2));
+            inventory.setItem(3, ItemStack.EMPTY);
             var book = ProgramBook.empty(10);
             Integer[] wiring = {10, 4, null, 0, 3};
             for (int slot = 0; slot < wiring.length; slot++) {
@@ -454,7 +477,7 @@ public final class ProgramAdvancedTaskGameTests {
                             && level.getBlockState(pos).is(Blocks.COBBLESTONE) && inventory.getItem(2).getCount() == 1
                             && inventory.getItem(0).isEmpty() && cp() < before,
                     "explicit slot did not place and consume exactly one cobblestone");
-            inventory.setItem(0, new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.SPRUCE_PLANKS, 2));
+            inventory.setItem(0, new ItemStack(Items.SPRUCE_PLANKS, 2));
             for (int slot = 2; slot <= 3; slot++) {
                 set(pos, Blocks.AIR.defaultBlockState());
                 check(castForResult(player, category, slot, slot + 4, revision).code() == AbilityProgramManager.ResultCode.OK
@@ -483,15 +506,15 @@ public final class ProgramAdvancedTaskGameTests {
             var point = Vec3.atCenterOf(pos);
             set(pos, Blocks.AIR.defaultBlockState());
             var inventory = player.getInventory();
-            var dirt = net.minecraft.world.item.Items.DIRT;
-            var cobble = net.minecraft.world.item.Items.COBBLESTONE;
+            var dirt = Items.DIRT;
+            var cobble = Items.COBBLESTONE;
             for (int slot = 0; slot < inventory.getNonEquipmentItems().size(); slot++) {
-                inventory.setItem(slot, new net.minecraft.world.item.ItemStack(dirt, 64));
+                inventory.setItem(slot, new ItemStack(dirt, 64));
             }
             inventory.setSelectedSlot(0);
-            inventory.setItem(0, new net.minecraft.world.item.ItemStack(cobble, 63));
-            var drop = new net.minecraft.world.entity.item.ItemEntity(level, point.x, point.y, point.z,
-                    new net.minecraft.world.item.ItemStack(cobble, 2));
+            inventory.setItem(0, new ItemStack(cobble, 63));
+            var drop = new ItemEntity(level, point.x, point.y, point.z,
+                    new ItemStack(cobble, 2));
             drop.setNoGravity(true);
             drop.setDeltaMovement(Vec3.ZERO);
             check(level.addFreshEntity(drop), "could not create exact two-item collect fixture");
@@ -528,7 +551,7 @@ public final class ProgramAdvancedTaskGameTests {
                 check(inventory.getItem(0).getCount() == 63 && drop.isAlive()
                                 && drop.getItem().getCount() == 2 && level.getBlockState(pos).isAir(),
                         "collect with space for one inserted partially, lost the drop or changed the target");
-                inventory.setItem(0, new net.minecraft.world.item.ItemStack(cobble, 62));
+                inventory.setItem(0, new ItemStack(cobble, 62));
 
                 system.setPlayerAvailableCP(player.getUUID(), 1);
                 var noCp = castForResult(player, category, 0, 2, revision);
@@ -552,7 +575,7 @@ public final class ProgramAdvancedTaskGameTests {
                                 && level.getBlockState(pos).is(Blocks.DIRT) && inventory.getItem(1).getCount() == 64
                                 && cp() == beforeDirt && data.getCpOccupations().size() == beforeDirtOccupations,
                         "failed block collect did not restore the removed dirt or preserve CP");
-                inventory.setItem(1, new net.minecraft.world.item.ItemStack(dirt, 63));
+                inventory.setItem(1, new ItemStack(dirt, 63));
                 check(castForResult(player, category, 0, 5, revision).code() == AbilityProgramManager.ResultCode.OK
                                 && level.getBlockState(pos).isAir() && inventory.getItem(1).getCount() == 64
                                 && cp() < beforeDirt && data.getCpOccupations().size() == beforeDirtOccupations + 1,
@@ -744,7 +767,7 @@ public final class ProgramAdvancedTaskGameTests {
                 }
                 check(player.position().distanceToSqr(before) < 1E-10, "negative path moved the player: " + kind);
                 check(cp() == cp, "negative path charged CP: " + kind);
-                record(kind.name().toLowerCase(Locale.ROOT) + "_negative", invocation, true);
+                record(kind.name().toLowerCase(Locale.ROOT) + "_negative", invocation);
                 checks.add(kind + ": non-matching targets caused no world effect or CP cost");
                 closePeer(); clearBlocks();
             }
@@ -758,7 +781,7 @@ public final class ProgramAdvancedTaskGameTests {
             assertBranch(invocation, "true");
             check(peer.player().position().distanceToSqr(center.add(0, 0, 3)) < 1E-8, "clear checked teleport did not reach the sampled destination");
             check(cp() < before, "successful teleport must retain actual CP charging");
-            record("teleport_positive", invocation, true); checks.add("Clear forward destination teleported through the real transaction and consumed CP");
+            record("teleport_positive", invocation); checks.add("Clear forward destination teleported through the real transaction and consumed CP");
             closePeer();
 
             var disassemble = ProgramTaskTemplates.Kind.DARKMATTER_FILTERED_BLOCK;
@@ -768,7 +791,7 @@ public final class ProgramAdvancedTaskGameTests {
             check(execute(program, invocation), "matching stone must be disassembled"); assertDisassemblyVisited(program, invocation);
             check(level.getBlockState(target).isAir(), "real disassembly did not destroy its selected stone");
             check(cp() < before, "real disassembly did not charge CP");
-            record("darkmatter_positive", invocation, true); checks.add("Matching stone was destroyed by the real Darkmatter action and consumed CP");
+            record("darkmatter_positive", invocation); checks.add("Matching stone was destroyed by the real Darkmatter action and consumed CP");
             closePeer(); clearBlocks();
 
             open(disassemble, "disassemble-insufficient-cp"); set(target, Blocks.STONE.defaultBlockState());
@@ -779,7 +802,7 @@ public final class ProgramAdvancedTaskGameTests {
             check(cp() == 1.0f, "insufficient CP changed the balance");
             check(lastRejection == ProgramActionRejection.Reason.INSUFFICIENT_CP,
                     "low CP must produce a typed payment rejection: " + lastExecution);
-            record("darkmatter_insufficient_cp", invocation, true);
+            record("darkmatter_insufficient_cp", invocation);
             assertInsufficientCpFeedback(program, target);
             checks.add("Matching target passed the condition but the final skill CP payment reported INSUFFICIENT_CP");
             closePeer(); clearBlocks();
@@ -836,7 +859,7 @@ public final class ProgramAdvancedTaskGameTests {
                 check(level.getBlockState(original).isAir(), "latched target was not used after WAIT");
                 check(level.getBlockState(next).is(Blocks.STONE), "WAIT re-queried and destroyed the new crosshair target");
                 assertDisassemblyVisited(program, invocation);
-                record("sample_wait_crosshair_changed", invocation, true);
+                record("sample_wait_crosshair_changed", invocation);
                 checks.add("Natural WAIT resumed with the original sampled block after the live crosshair moved to another stone");
                 closePeer(); clearBlocks(); finish();
             }));
@@ -860,8 +883,8 @@ public final class ProgramAdvancedTaskGameTests {
                 set(pos.below(), Blocks.STONE.defaultBlockState());
                 set(pos, Blocks.IRON_BLOCK.defaultBlockState());
             }
-            var skill = (nozzle ? org.academy.internal.common.ability.Skills.HIGH_SPEED_JET.get()
-                    : org.academy.internal.common.ability.Skills.KINETIC_THROW.get()).getKey();
+            var skill = (nozzle ? Skills.HIGH_SPEED_JET.get()
+                    : Skills.KINETIC_THROW.get()).getKey();
             var mine = captureStructure(ownedPos, player.getUUID(), skill);
             var other = captureStructure(foreignPos, UUID.randomUUID(), skill);
             awaitOwnedStructures(kind, mine, other, 0);
@@ -1052,7 +1075,7 @@ public final class ProgramAdvancedTaskGameTests {
                             packet.type() == AbilityProgramManager.FeedbackType.DEFERRED
                                     && packet.code() == AbilityProgramManager.ResultCode.OK)
                             && pending.stream().map(AbilityProgramManager.ResultPacket::slot)
-                                    .collect(java.util.stream.Collectors.toSet()).equals(Set.copyOf(slots)),
+                                    .collect(Collectors.toSet()).equals(Set.copyOf(slots)),
                     "manual casts must initially send only one DEFERRED result per slot");
             helper.runAfterDelay(3, () -> guarded(() -> {
                 check(level.getGameTime() - castTick < delay, "fixture pre-resume check missed the delay");
@@ -1166,7 +1189,7 @@ public final class ProgramAdvancedTaskGameTests {
             check(initial.size() == 4 && initial.stream().allMatch(packet ->
                             packet.category().equals(category.toString()) && packet.revision() == revision)
                             && initial.stream().filter(packet -> packet.type() == AbilityProgramManager.FeedbackType.DEFERRED)
-                            .map(AbilityProgramManager.ResultPacket::slot).collect(java.util.stream.Collectors.toSet())
+                            .map(AbilityProgramManager.ResultPacket::slot).collect(Collectors.toSet())
                             .equals(Set.of(2, 3, 4)),
                     "Mental Out initial responses: " + describeMovementFeedback(initial));
             var immediate = initial.stream().filter(packet -> packet.slot() == 1).findFirst().orElseThrow();
@@ -1222,19 +1245,19 @@ public final class ProgramAdvancedTaskGameTests {
             check(MentaloutControlContext.addTarget(player, mentalSubject) == MentaloutControlContext.ToggleResult.ADDED,
                     "guard subject was not admitted to the real roster");
 
-            var other = Objects.requireNonNull(level.getServer().getLevel(net.minecraft.world.level.Level.NETHER));
+            var other = Objects.requireNonNull(level.getServer().getLevel(Level.NETHER));
             var destination = Objects.requireNonNull(EntityTypes.ARMOR_STAND.create(other, EntitySpawnReason.COMMAND));
             destination.snapTo(center.x, other.getMaxY() - 8, center.z, 0, 0);
             destination.setNoGravity(true);
             var remoteChunk = new ChunkPos(destination.getBlockX() >> 4, destination.getBlockZ() >> 4);
             var manager = ((ServerLevelEntityManagerAccessor) other).academy$getEntityManager();
-            var sections = ((org.academy.mixin.common.PersistentEntitySectionManagerAccessor<?>) (Object) manager)
+            var sections = ((PersistentEntitySectionManagerAccessor<?>) manager)
                     .academy$getSectionStorage();
-            var section = net.minecraft.core.SectionPos.asLong(destination.blockPosition());
+            var section = SectionPos.asLong(destination.blockPosition());
             var previousVisibility = sections.getOrCreateSection(section).getStatus();
             try {
                 // This isolated server does not tick an inactive remote dimension. Make only the fixture visible.
-                manager.updateChunkStatus(remoteChunk, net.minecraft.world.level.entity.Visibility.TRACKED);
+                manager.updateChunkStatus(remoteChunk, Visibility.TRACKED);
                 check(other.addFreshEntity(destination) && other.getEntity(destination.getUUID()) == destination,
                         "cross-dimension destination is not indexed in the fixture world");
                 var book = ProgramBook.empty(10);
@@ -1371,8 +1394,8 @@ public final class ProgramAdvancedTaskGameTests {
                                 + describeMovementFeedback(List.of(accepted))));
                 var expected = Vec3.atBottomCenterOf(wall.north());
                 check(accepted.code() == AbilityProgramManager.ResultCode.OK
-                                && lease.directive() instanceof org.academy.api.common.entitycontrol.ControlDirective.Guard directive
-                                && directive.destination() instanceof org.academy.api.common.entitycontrol.ControlDestination.Position position
+                                && lease.directive() instanceof ControlDirective.Guard directive
+                                && directive.destination() instanceof ControlDestination.Position position
                                 && position.value().distanceToSqr(expected) < 1.0e-8 && cp() < before,
                         "wall hit did not send Guard to the exact near-face block: " + lease);
                 checks.add("Mental Out Sight Position: open sky reported once at #3/observer without CP or lease; the same graph used the solid wall near-face position as the actual Guard directive");
@@ -1460,7 +1483,7 @@ public final class ProgramAdvancedTaskGameTests {
             var category = kind.category();
             var definition = AbilityProgramDefinitions.require(category);
             var system = AbilitySystemServer.getSystem(player);
-            var skill = org.academy.internal.common.ability.Skills.PNEUMATIC_GRASP.get();
+            var skill = Skills.PNEUMATIC_GRASP.get();
             system.addPlayerSkill(player, skill.getKeyString());
             if (!skill.isEnabled(player)) system.toggleSkill(player.getUUID(), skill.getKeyString());
             check(skill.isEnabled(player), "airflow test skill is not active");
@@ -1477,9 +1500,9 @@ public final class ProgramAdvancedTaskGameTests {
             check(level.addFreshEntity(mentalSubject), "could not spawn airflow target");
             var resolver = new ServerProgramTargetResolver(player, 32, 32);
             var eye = player.getEyePosition().add(0, -.25, 4);
-            var query = new org.academy.api.common.ability.program.ProgramWorldPosition(
+            var query = new ProgramWorldPosition(
                     level.dimension().identifier(), eye.x, eye.y, eye.z);
-            var forwards = new org.academy.api.common.ability.program.ProgramDirection(0, 0, 1);
+            var forwards = new ProgramDirection(0, 0, 1);
             check(resolver.entitiesAround(query, 32).contains(mentalSubject)
                             && resolver.raycastEntity(query, forwards, 32).orElse(null) == mentalSubject,
                     "a point 28 blocks from its target must support both general query modes");
@@ -1582,7 +1605,7 @@ public final class ProgramAdvancedTaskGameTests {
                         "bare recharge target did not produce exact rejection without CP: " + describeMovementFeedback(List.of(failed)));
             }
             var tablet = org.academy.internal.common.world.item.Items.ABILITY_CONTROL_TABLET.get();
-            mentalSubject.setItemSlot(net.minecraft.world.entity.EquipmentSlot.MAINHAND, new net.minecraft.world.item.ItemStack(tablet));
+            mentalSubject.setItemSlot(EquipmentSlot.MAINHAND, new ItemStack(tablet));
             check(tablet.getEnergyStored(mentalSubject.getMainHandItem()) == 0, "test item is not empty");
             var charged = castForResult(player, category, 0, 3, book.revision());
             check(charged.code() == AbilityProgramManager.ResultCode.OK && cp() < before, "equipped target did not start charging");
@@ -1609,15 +1632,15 @@ public final class ProgramAdvancedTaskGameTests {
             var category = kind.category();
             var definition = AbilityProgramDefinitions.require(category);
             var system = AbilitySystemServer.getSystem(player);
-            var skill = org.academy.internal.common.ability.Skills.DARKMATTER_CREATION.get();
-            var generation = org.academy.internal.common.ability.Skills.DARKMATTER_GENERATION.get();
+            var skill = Skills.DARKMATTER_CREATION.get();
+            var generation = Skills.DARKMATTER_GENERATION.get();
             for (var needed : List.of(generation, skill)) {
                 system.addPlayerSkill(player, needed.getKeyString());
                 if (!needed.isEnabled(player)) system.toggleSkill(player.getUUID(), needed.getKeyString());
                 check(needed.isEnabled(player), "fixture could not enable " + needed.getKeyString());
             }
             var data = system.getPlayerData(player.getUUID());
-            var creation = (org.academy.internal.common.skilldata.DarkmatterCreationData)
+            var creation = (DarkmatterCreationData)
                     data.getSkillDataMap().get(skill.getKeyString());
             var matter = system.getDarkmatterResourceManager();
             var entry = definition.editorCatalog().entries().stream()
@@ -1666,14 +1689,14 @@ public final class ProgramAdvancedTaskGameTests {
             var summon = creation.getSummons().getFirst();
             try {
                 var creature = level.getEntity(summon.uuid().orElseThrow());
-                check(creature instanceof org.academy.internal.common.world.entity.ability.DarkmatterBeetle
+                check(creature instanceof DarkmatterBeetle
                                 && creature.position().distanceToSqr(point) < 1e-8,
                         "successful beetle did not spawn at the specified coordinates");
                 var matterSpent = before - matter.getView(player).totalMatter();
                 var cpReserved = data.getCpOccupations().stream()
                         .filter(entryOccupation -> entryOccupation.isPermanent()
                                 && entryOccupation.getSkillId().equals(skill.getKeyString()))
-                        .mapToDouble(entryOccupation -> entryOccupation.getAmount()).sum();
+                        .mapToDouble(AbilityData.CpOccupationData::getAmount).sum();
                 var expectedCp = DarkmatterCreation.RESERVED_CP_PER_BEETLE * system.getPlayerCalculationIntensity(player.getUUID());
                 check(Math.abs(matterSpent - summon.investment()) < .001 && Math.abs(cpReserved - expectedCp) < .001,
                         "beetle resource mismatch: matter " + matterSpent + "/" + summon.investment()
@@ -1693,7 +1716,7 @@ public final class ProgramAdvancedTaskGameTests {
             var category = kind.category();
             var definition = AbilityProgramDefinitions.require(category);
             var system = AbilitySystemServer.getSystem(player);
-            var beamSkill = org.academy.internal.common.ability.Skills.SINGLE_HIGH_SPEED_ELECTRON_BEAM.get();
+            var beamSkill = Skills.SINGLE_HIGH_SPEED_ELECTRON_BEAM.get();
             system.addPlayerSkill(player, beamSkill.getKeyString());
             if (!beamSkill.isEnabled(player)) system.toggleSkill(player.getUUID(), beamSkill.getKeyString());
             check(beamSkill.isEnabled(player), "fixture did not enable electron beam");
@@ -1738,8 +1761,8 @@ public final class ProgramAdvancedTaskGameTests {
             system.getPlayerData(player.getUUID())
                     .setAbilityProgramBook(category.toString(), AbilityProgramManager.encodeStoredBook(book));
             float before = cp();
-            var bounds = new net.minecraft.world.phys.AABB(block).inflate(8);
-            var type = org.academy.internal.common.world.entity.skill.HighSpeedElectronBeam.class;
+            var bounds = new AABB(block).inflate(8);
+            var type = HighSpeedElectronBeam.class;
             checkBeamFailure(castForResult(player, category, 0, 1, revision), AbilityProgramManager.FeedbackType.ERROR,
                     "target_position");
             checkBeamFailure(castForResult(player, category, 2, 2, revision), AbilityProgramManager.FeedbackType.ERROR,
@@ -1762,7 +1785,7 @@ public final class ProgramAdvancedTaskGameTests {
                             "distinct coordinates did not spawn beam for slot " + slot);
                 }
                 check(cp() < before, "positive beams did not reserve CP");
-                level.getEntitiesOfClass(type, bounds).forEach(net.minecraft.world.entity.Entity::discard);
+                level.getEntitiesOfClass(type, bounds).forEach(Entity::discard);
                 checks.add("Meltdowner coincident points: electron #3/target_position and legacy mining #3/block rejected immediately; target-position mining reported once after Wait, no beam or CP; target positions beyond 32 blocks spawned both beam types");
                 closePeer();
                 blockDisplacementFeedback();
@@ -1776,10 +1799,10 @@ public final class ProgramAdvancedTaskGameTests {
             var category = kind.category();
             var definition = AbilityProgramDefinitions.require(category);
             var system = AbilitySystemServer.getSystem(player);
-            var skill = org.academy.internal.common.ability.Skills.KINETIC_ENERGY_APPLIED.get();
+            var skill = Skills.KINETIC_ENERGY_APPLIED.get();
             system.addPlayerSkill(player, skill.getKeyString());
             if (!skill.isEnabled(player)) system.toggleSkill(player.getUUID(), skill.getKeyString());
-            org.academy.internal.common.world.damagesource.DestroyBlocksSetting.setDestroyBlocksEnabled(player, true);
+            DestroyBlocksSetting.setDestroyBlocksEnabled(player, true);
             check(skill.isEnabled(player), "fixture did not enable kinetic block movement");
             var action = AcademyCraft.academy("program/accelerator/action/displace_target");
             var entry = definition.editorCatalog().entries().stream()
@@ -1788,8 +1811,8 @@ public final class ProgramAdvancedTaskGameTests {
             var end = source.offset(2, 0, 0);
             var midpoint = source.offset(1, 0, 0);
             var point = Vec3.atCenterOf(source);
-            var bounds = new net.minecraft.world.phys.AABB(source).inflate(4);
-            var falling = net.minecraft.world.entity.item.FallingBlockEntity.class;
+            var bounds = new AABB(source).inflate(4);
+            var falling = FallingBlockEntity.class;
             set(source, Blocks.AIR.defaultBlockState());
             set(midpoint, Blocks.AIR.defaultBlockState());
             set(end, Blocks.AIR.defaultBlockState());
@@ -1841,7 +1864,7 @@ public final class ProgramAdvancedTaskGameTests {
             check(level.getBlockState(end).is(Blocks.COBBLESTONE), "move replaced the obstructing block");
             set(end, Blocks.AIR.defaultBlockState());
 
-            var armorStand = new net.minecraft.world.entity.decoration.ArmorStand(
+            var armorStand = new ArmorStand(
                     level, end.getX() + 0.5, end.getY(), end.getZ() + 0.5);
             check(level.addFreshEntity(armorStand), "could not add landing obstruction");
             try {
@@ -1894,7 +1917,7 @@ public final class ProgramAdvancedTaskGameTests {
             var category = kind.category();
             var definition = AbilityProgramDefinitions.require(category);
             var system = AbilitySystemServer.getSystem(player);
-            var skill = org.academy.internal.common.ability.Skills.KINETIC_ENERGY_APPLIED.get();
+            var skill = Skills.KINETIC_ENERGY_APPLIED.get();
             system.addPlayerSkill(player, skill.getKeyString());
             if (!skill.isEnabled(player)) system.toggleSkill(player.getUUID(), skill.getKeyString());
             var entry = definition.editorCatalog().entries().stream()
@@ -2061,7 +2084,7 @@ public final class ProgramAdvancedTaskGameTests {
             var system = AbilitySystemServer.getSystem(player);
             system.setPlayerAbilityCategory(player.getUUID(), category(kind)); system.setPlayerLevel(player.getUUID(), 5);
             system.setPlayerBaseMaxCP(player.getUUID(), 100_000); system.setPlayerAvailableCP(player.getUUID(), 100_000);
-            system.setPlayerStatus(player.getUUID(), org.academy.api.common.data.AbilityData.Status.NORMAL);
+            system.setPlayerStatus(player.getUUID(), AbilityData.Status.NORMAL);
             for (var capability : ProgramTaskTemplates.requiredCapabilities(AbilityProgramDefinitions.require(kind.category()), kind)) {
                 var skill = org.academy.api.common.registries.Registries.SKILLS.get(capability).orElseThrow().value();
                 system.addPlayerSkill(player, skill.getKeyString());
@@ -2119,7 +2142,7 @@ public final class ProgramAdvancedTaskGameTests {
             };
         }
         static int disassemblyNode(AbilityProgram program) {
-            var type = org.academy.internal.common.ability.darkmatter.program.DarkmatterProgramNodeIds.DISASSEMBLE;
+            var type = DarkmatterProgramNodeIds.DISASSEMBLE;
             return program.graph().nodes().stream().filter(node -> node.type().equals(type))
                     .findFirst().orElseThrow().id();
         }
@@ -2134,9 +2157,9 @@ public final class ProgramAdvancedTaskGameTests {
             check(invocation.runTrace().steps().stream().anyMatch(step -> step.flowOutput().equals(branch)),
                     "expected actual " + branch + " branch, trace=" + invocation.runTrace().steps());
         }
-        void record(String name, ProgramInvocationContext invocation, boolean passed) {
+        void record(String name, ProgramInvocationContext invocation) {
             observeFlow(programs.get(invocation.programId()), invocation);
-            cases.add(Map.of("name", name, "passed", passed, "initial_execution_result", lastExecution,
+            cases.add(Map.of("name", name, "passed", true, "initial_execution_result", lastExecution,
                     "flow_trace", invocation.runTrace().steps()));
         }
         void observeFlow(AbilityProgram program, ProgramInvocationContext invocation) {
@@ -2144,7 +2167,7 @@ public final class ProgramAdvancedTaskGameTests {
         }
         void observeFlow(AbilityProgram program, List<ProgramRunTrace.Step> steps) {
             var ids = steps.stream().map(ProgramRunTrace.Step::nodeId)
-                    .collect(java.util.stream.Collectors.toSet());
+                    .collect(Collectors.toSet());
             var observed = observedFlow.computeIfAbsent(program.category(), _ -> new HashSet<>());
             program.graph().nodes().stream().filter(node -> ids.contains(node.id())).map(ProgramGraph.Node::type)
                     .forEach(observed::add);
@@ -2235,7 +2258,7 @@ public final class ProgramAdvancedTaskGameTests {
                 helper.fail("Advanced editable tasks: " + failure);
             }
         }
-        void write(boolean passed, Throwable failure) {
+        void write(boolean passed, @Nullable Throwable failure) {
             var report = new LinkedHashMap<String, Object>();
             report.put("passed", passed); report.put("checks", checks); report.put("cases", cases);
             report.put("coverage_scope", "Flow trace only; a data or query node can execute without an observable flow step.");
@@ -2259,7 +2282,7 @@ public final class ProgramAdvancedTaskGameTests {
             }
             try { Files.writeString(level.getServer().getWorldPath(LevelResource.ROOT).resolve("precision-advanced-tasks.json"),
                     new GsonBuilder().setPrettyPrinting().create().toJson(report) + "\n"); }
-            catch (java.io.IOException io) { throw new IllegalStateException(io); }
+            catch (IOException io) { throw new IllegalStateException(io); }
         }
     }
 

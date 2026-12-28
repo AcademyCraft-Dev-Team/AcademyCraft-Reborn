@@ -91,7 +91,7 @@ public final class VfxManager {
                     VfxRegistry.renderPhase(VfxPhase.WORLD_ALWAYS_ON_TOP, frameData, renderContext));
             AcademyProfiler.runZone("academy.vfx.screen", () ->
                     VfxRegistry.renderPhase(VfxPhase.SCREEN_SPACE_POST, frameData, renderContext));
-            if (!hasPhaseData(VfxPhase.WORLD_GLOW)) {
+            if (!hasPhaseData()) {
                 frameData.clear();
             }
         });
@@ -109,7 +109,7 @@ public final class VfxManager {
     }
 
     public boolean hasGlowData() {
-        return hasPhaseData(VfxPhase.WORLD_GLOW);
+        return hasPhaseData();
     }
 
     public void renderGlowFrame(GpuTextureView color, @Nullable GpuTextureView depth) {
@@ -124,7 +124,8 @@ public final class VfxManager {
         }
     }
 
-    private boolean hasPhaseData(VfxPhase phase) {
+    private boolean hasPhaseData() {
+        var phase = VfxPhase.WORLD_GLOW;
         for (var registration : VfxRegistry.entries()) {
             if (registration.phase() != phase) continue;
             var bucket = frameData.get(registration.dataType());

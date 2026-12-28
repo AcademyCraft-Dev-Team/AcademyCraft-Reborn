@@ -5,12 +5,16 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.level.entity.EntityTypeTest;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import org.academy.api.common.ability.program.*;
+import org.academy.api.common.entitycontrol.PerceptionDecision;
 import org.academy.api.server.ability.WorldBlockTargets;
+import org.academy.internal.common.ability.mentalout.control.MentalPerceptionRuntime;
+import org.academy.internal.common.erosion.ErosionFragment;
 import org.academy.internal.common.world.damagesource.PvpSetting;
 
 import java.util.ArrayList;
@@ -37,12 +41,12 @@ final class ProjectedQuery {
     private static ProgramFactor entity(ProgramVmContext context, ServerPlayer actor, ServerLevel level,
                                         Entity entity, ProgramReach.Area area) {
         if (entity == actor || !entity.isAlive() || entity.isRemoved() || entity.isSpectator()
-                || entity instanceof org.academy.internal.common.erosion.ErosionFragment
+                || entity instanceof ErosionFragment
                 || ProgramProjection.loaded(level, entity.blockPosition()) == null) return ProgramFactor.Empty.INSTANCE;
         if (level == actor.level() && area.contains(entity.position())) {
             if (PvpSetting.shouldPrevent(actor, entity) || entity instanceof LivingEntity living
-                    && org.academy.internal.common.ability.mentalout.control.MentalPerceptionRuntime.decision(actor, living)
-                    == org.academy.api.common.entitycontrol.PerceptionDecision.HIDDEN) return ProgramFactor.Empty.INSTANCE;
+                    && MentalPerceptionRuntime.decision(actor, living)
+                    == PerceptionDecision.HIDDEN) return ProgramFactor.Empty.INSTANCE;
             return new ProgramFactor.Entity(entity.getUUID());
         }
         return ProgramProjection.entityFactor(context, actor, level, entity.position(), entity);
@@ -54,7 +58,7 @@ final class ProjectedQuery {
         var origin = point.origin();
         var level = point.level();
         var type = filter instanceof SpatialSelection selection ? selection.entityClass() : Entity.class;
-        if (type == net.minecraft.world.entity.player.Player.class) {
+        if (type == Player.class) {
             return players(context, actor, level, area, e -> origin.distanceToSqr(e.position()) <= radius * radius && filter.test(e));
         }
         var localRadius = Math.min(radius, Math.max(SEARCH_LIMIT, area.maximumRadius()));
@@ -87,7 +91,7 @@ final class ProjectedQuery {
 
     static List<ProgramFactor> entities(ProgramVmContext context, ServerPlayer actor, ServerLevel level, AABB box,
                                         ProgramReach.Area area, Class<? extends Entity> type, Predicate<Entity> filter) {
-        if (type == net.minecraft.world.entity.player.Player.class) return players(context, actor, level, area, filter);
+        if (type == Player.class) return players(context, actor, level, area, filter);
         var results = new ArrayList<ProgramFactor>();
         level.getEntities().get(EntityTypeTest.forClass(type), box.inflate(1e-7), entity -> {
             if (!ProgramProjectionIndex.take(actor)) return ABORT;

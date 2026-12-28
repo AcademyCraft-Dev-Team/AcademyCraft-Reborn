@@ -1,10 +1,15 @@
 package org.academy.internal.common.structure.teleport;
 
+import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import org.academy.api.common.structure.StructurePose;
 import org.academy.internal.common.ability.teleport.targeting.TeleportStructures;
 import org.joml.Quaterniond;
 import org.junit.jupiter.api.Test;
+
+import java.util.List;
+import java.util.Set;
+import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -27,7 +32,7 @@ class StructureTeleportMathTest {
         var center = new Vec3(2, .5, -3);
         var destination = StructureTeleportMath.destination(source, center, new Vec3(20, 40, -10), null);
         var delta = destination.worldOrigin().subtract(source.worldOrigin());
-        for (var local : java.util.List.of(Vec3.ZERO, center, new Vec3(1, 2, 9))) {
+        for (var local : List.of(Vec3.ZERO, center, new Vec3(1, 2, 9))) {
             assertVector(source.localToWorldPoint(local).add(delta), destination.localToWorldPoint(local));
         }
     }
@@ -56,15 +61,15 @@ class StructureTeleportMathTest {
     }
 
     @Test void chunkCarriedContactOnlyPreservesTheSameCollisionImageAndRelativeGeometry() {
-        var id = java.util.UUID.randomUUID();
+        var id = UUID.randomUUID();
         var source = StructurePose.identity(new Vec3(10, 20 - 1E-6, 30));
         var displacement = new Vec3(48, 0, -16);
-        var floor = new net.minecraft.world.phys.AABB(10, 19, 30, 11, 20, 31).move(displacement);
-        var observation = new LiveStructureTeleport.CarriedTerrain(id, source, displacement, java.util.Set.of(floor));
+        var floor = new AABB(10, 19, 30, 11, 20, 31).move(displacement);
+        var observation = new LiveStructureTeleport.CarriedTerrain(id, source, displacement, Set.of(floor));
         var target = StructureTeleportMath.destination(source, new Vec3(.5, .5, .5),
                 source.localToWorldPoint(new Vec3(.5, .5, .5)).add(displacement), null);
         assertTrue(observation.permits(id, source, target, floor), "unchanged carried floor contact is not a new overlap");
-        assertFalse(observation.permits(java.util.UUID.randomUUID(), source, target, floor));
+        assertFalse(observation.permits(UUID.randomUUID(), source, target, floor));
         assertFalse(observation.permits(id, source, target, floor.move(0, .001, 0)), "a different wall image has no contact allowance");
         assertFalse(observation.permits(id, source, new StructurePose(target.worldOrigin().add(0, -.001, 0), target.rotation()), floor),
                 "the carried allowance cannot add any requested penetration");

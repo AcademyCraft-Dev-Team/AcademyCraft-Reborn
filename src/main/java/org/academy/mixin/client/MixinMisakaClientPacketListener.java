@@ -30,28 +30,28 @@ public abstract class MixinMisakaClientPacketListener {
 
     @WrapMethod(method = "handleAddEntity")
     private void academy$receiveSister(ClientboundAddEntityPacket packet, Operation<Void> original) {
-        MisakaClientLifecycleGuard.add((ClientPacketListener) (Object) this, packet, () -> original.call(packet));
+        MisakaClientLifecycleGuard.add(ClientPacketListener.class.cast(this), packet, () -> original.call(packet));
     }
 
     @WrapMethod(method = "handleRemoveEntities")
     private void academy$removeSister(ClientboundRemoveEntitiesPacket packet, Operation<Void> original) {
-        MisakaClientLifecycleGuard.remove((ClientPacketListener) (Object) this, packet, () -> original.call(packet));
+        MisakaClientLifecycleGuard.remove(ClientPacketListener.class.cast(this), packet, () -> original.call(packet));
     }
 
     @WrapMethod(method = "handleSetEntityData")
     private void academy$receiveSisterData(ClientboundSetEntityDataPacket packet, Operation<Void> original) {
-        MisakaClientLifecycleGuard.update((ClientPacketListener) (Object) this, packet, packet.id(), false,
+        MisakaClientLifecycleGuard.update(ClientPacketListener.class.cast(this), packet, packet.id(), false,
                 () -> original.call(packet));
     }
 
     @WrapMethod(method = "handleUpdateAttributes")
     private void academy$receiveSisterAttributes(ClientboundUpdateAttributesPacket packet, Operation<Void> original) {
-        MisakaClientLifecycleGuard.update((ClientPacketListener) (Object) this, packet, packet.getEntityId(), true,
+        MisakaClientLifecycleGuard.update(ClientPacketListener.class.cast(this), packet, packet.getEntityId(), true,
                 () -> original.call(packet));
     }
 
     @WrapMethod(method = "handleForgetLevelChunk")
     private void academy$forgetSisterChunk(ClientboundForgetLevelChunkPacket packet, Operation<Void> original) {
-        MisakaClientLifecycleGuard.forgetChunk((ClientPacketListener) (Object) this, packet, () -> original.call(packet));
+        MisakaClientLifecycleGuard.forgetChunk(ClientPacketListener.class.cast(this), packet, () -> original.call(packet));
     }
 }

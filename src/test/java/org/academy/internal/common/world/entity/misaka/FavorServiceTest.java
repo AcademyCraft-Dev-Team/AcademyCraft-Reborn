@@ -1,6 +1,8 @@
 package org.academy.internal.common.world.entity.misaka;
 
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.level.ChunkPos;
 import org.academy.internal.common.world.entity.misaka.favor.FavorService;
@@ -252,12 +254,12 @@ class FavorServiceTest {
     @Test
     void proximityDoesNotBridgeAcrossDimensions() {
         var overworld = ResourceKey.create(
-                net.minecraft.core.registries.Registries.DIMENSION,
-                net.minecraft.resources.Identifier.withDefaultNamespace("overworld")
+                Registries.DIMENSION,
+                Identifier.withDefaultNamespace("overworld")
         );
         var nether = ResourceKey.create(
-                net.minecraft.core.registries.Registries.DIMENSION,
-                net.minecraft.resources.Identifier.withDefaultNamespace("the_nether")
+                Registries.DIMENSION,
+                Identifier.withDefaultNamespace("the_nether")
         );
         var a = awakenedRecord(100_001);
         var b = awakenedRecord(100_002);

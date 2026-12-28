@@ -1,5 +1,6 @@
 package org.academy.internal.coremod.transform;
 
+import net.neoforged.neoforgespi.transformation.ClassProcessor;
 import net.neoforged.neoforgespi.transformation.ClassProcessorIds;
 import net.neoforged.neoforgespi.transformation.ClassProcessorProvider;
 import net.neoforged.neoforgespi.transformation.ProcessorName;
@@ -9,6 +10,8 @@ import org.objectweb.asm.tree.ClassNode;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import java.nio.file.Path;
+import java.util.HashSet;
 import java.util.Set;
 
 /** Bytecode-only processors loaded before the game module layer is created. */
@@ -30,7 +33,7 @@ public final class AcademyCoremodProvider implements ClassProcessorProvider {
         collector.add(new ExternalAttachmentProcessor());
     }
 
-    private static final class ExternalAttachmentProcessor implements net.neoforged.neoforgespi.transformation.ClassProcessor {
+    private static final class ExternalAttachmentProcessor implements ClassProcessor {
         private ExternalAttachmentFieldIndex index;
         private Set<String> targets = Set.of();
 
@@ -54,7 +57,7 @@ public final class AcademyCoremodProvider implements ClassProcessorProvider {
         }
     }
 
-    private static final class DeathCallbackProcessor implements net.neoforged.neoforgespi.transformation.ClassProcessor {
+    private static final class DeathCallbackProcessor implements ClassProcessor {
         private final StartupClassIndexes startupIndexes;
         private Set<String> targets = Set.of();
 
@@ -78,7 +81,7 @@ public final class AcademyCoremodProvider implements ClassProcessorProvider {
         }
     }
 
-    private static final class AuxiliaryHealthProcessor implements net.neoforged.neoforgespi.transformation.ClassProcessor {
+    private static final class AuxiliaryHealthProcessor implements ClassProcessor {
         private final StartupClassIndexes startupIndexes;
         private VectorHealthFieldIndex index;
         private ExternalVitalFlowIndex flows = new ExternalVitalFlowIndex();
@@ -124,10 +127,10 @@ public final class AcademyCoremodProvider implements ClassProcessorProvider {
         }
     }
 
-    private static final class InputMutationProcessor implements net.neoforged.neoforgespi.transformation.ClassProcessor {
+    private static final class InputMutationProcessor implements ClassProcessor {
         private final StartupClassIndexes startupIndexes;
         private InputFieldOwnership inputFields;
-        private final SovereigntySettings settings = SovereigntySettings.load(java.nio.file.Path.of("config", "academy-server.json"));
+        private final SovereigntySettings settings = SovereigntySettings.load(Path.of("config", "academy-server.json"));
         private Set<String> targets = Set.of();
 
         private InputMutationProcessor(StartupClassIndexes startupIndexes) {
@@ -136,7 +139,7 @@ public final class AcademyCoremodProvider implements ClassProcessorProvider {
 
         @Override public void link(LinkContext context) {
             inputFields = new InputFieldOwnership(context.bytecodeProvider());
-            var selected = new java.util.HashSet<>(startupIndexes.get().inputMutations());
+            var selected = new HashSet<>(startupIndexes.get().inputMutations());
             for (var site : settings.methods()) selected.add(site.substring(0, site.indexOf('.')));
             targets = Set.copyOf(selected);
         }

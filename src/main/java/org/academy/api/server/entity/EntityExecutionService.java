@@ -4,6 +4,8 @@ import net.minecraft.resources.Identifier;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.Mob;
+import org.academy.api.server.damage.HealthDamageObservations;
 import org.academy.internal.server.entity.EntityExecutionRuntime;
 import org.jspecify.annotations.Nullable;
 import java.util.function.BooleanSupplier;
@@ -24,7 +26,7 @@ public final class EntityExecutionService {
     }
 
     /** Finish a loaded zero-health mob whose ordinary death procedure has stalled. */
-    public static @Nullable EntityExecutionHandle finishStalledDeath(LivingEntity actor, net.minecraft.world.entity.Mob target,
+    public static @Nullable EntityExecutionHandle finishStalledDeath(LivingEntity actor, Mob target,
             DamageSource source, Identifier reason, BooleanSupplier stillStalled) {
         return EntityExecutionRuntime.prepare(actor, target, source, reason, 1, stillStalled, true);
     }
@@ -35,7 +37,7 @@ public final class EntityExecutionService {
 
     /** Completes only a lethal projection certified by a finished damage scope; no preparation skill is implied. */
     public static @Nullable EntityExecutionHandle completeLethalDamage(
-            org.academy.api.server.damage.HealthDamageObservations.LethalReceipt receipt) {
+            HealthDamageObservations.LethalReceipt receipt) {
         return EntityExecutionRuntime.completeLethalDamage(receipt);
     }
 

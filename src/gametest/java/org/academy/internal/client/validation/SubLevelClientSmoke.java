@@ -2,7 +2,8 @@ package org.academy.internal.client.validation;
 
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.Screenshot;
-import net.minecraft.world.InteractionHand;
+import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
+import net.minecraft.resources.Identifier;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.server.MinecraftServer;
@@ -10,12 +11,16 @@ import net.minecraft.world.InteractionHand;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.entity.decoration.ArmorStand;
+import net.minecraft.world.level.GameType;
 import org.academy.api.common.ability.program.ProgramBlockPosition;
 import org.academy.api.common.ability.program.ProgramDirection;
 import org.academy.api.common.ability.program.ProgramStructureOperationResult;
 import org.academy.api.common.ability.program.ProgramStructurePose;
 import org.academy.api.common.ability.program.ProgramWorldPosition;
+import org.academy.api.common.data.AbilityData;
 import org.academy.api.server.ability.AbilitySystemServer;
+import org.academy.internal.client.sublevel.SubLevelClientInteraction;
+import org.academy.internal.client.sublevel.SubLevelClientState;
 import org.academy.internal.common.ability.AbilityCategories;
 import org.academy.internal.common.ability.Skills;
 import org.academy.internal.common.ability.aeromanip.program.ServerAeromanipProgramRuntime;
@@ -23,8 +28,10 @@ import org.academy.internal.common.ability.accelerator.program.AcceleratorProgra
 import org.academy.internal.common.ability.accelerator.program.ServerAcceleratorProgramRuntime;
 import org.academy.internal.common.ability.electromaster.program.ServerElectromasterProgramRuntime;
 import org.academy.internal.common.ability.aeromanip.movement.HighSpeedJetStructureService;
+import org.academy.internal.common.structure.space.NativeStructureView;
 import org.academy.internal.common.world.entity.EntityTypes;
 import org.academy.internal.common.world.entity.skill.HighSpeedJetNozzle;
+import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.ChestBlock;
 import net.minecraft.world.level.block.DoorBlock;
@@ -32,12 +39,12 @@ import net.minecraft.world.level.block.LeverBlock;
 import net.minecraft.world.level.block.entity.BarrelBlockEntity;
 import net.minecraft.world.level.block.entity.ChestBlockEntity;
 import net.minecraft.world.level.block.entity.TrappedChestBlockEntity;
-import net.minecraft.world.level.block.entity.AbstractFurnaceBlockEntity;
 import net.minecraft.world.level.block.entity.DispenserBlockEntity;
 import net.minecraft.world.level.block.entity.DropperBlockEntity;
 import net.minecraft.world.level.block.entity.FurnaceBlockEntity;
 import net.minecraft.world.level.block.entity.HopperBlockEntity;
 import net.minecraft.world.level.block.state.properties.ChestType;
+import net.minecraft.world.level.block.state.properties.DoorHingeSide;
 import net.minecraft.world.level.block.state.properties.DoubleBlockHalf;
 import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.level.block.state.properties.AttachFace;
@@ -53,7 +60,6 @@ import org.academy.internal.client.renderer.entity.NativeStructureProjectionRend
 import org.academy.internal.common.network.SubLevelInteractPacket;
 import org.academy.internal.common.sublevel.SubLevelCaptureService;
 import net.minecraft.world.entity.item.ItemEntity;
-import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.phys.AABB;
 import org.academy.internal.common.sublevel.SubLevelStructureHandle;
 import org.academy.internal.common.sublevel.SubLevelStructureRefs;
@@ -68,7 +74,9 @@ import org.academy.internal.common.world.entity.structure.NativeStructureProject
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.List;
 import java.util.Objects;
+import java.util.UUID;
 
 /** Real integrated-client visual probe for a captured SubLevel. */
 @EventBusSubscriber(modid = AcademyCraft.MOD_ID, value = Dist.CLIENT)
@@ -160,9 +168,9 @@ public final class SubLevelClientSmoke {
     private static int carryWait;
     private static int rotatePhase;
     private static double carryBeforeY;
-    private static java.util.UUID armorStandId;
-    private static java.util.UUID vehicleId;
-    private static java.util.UUID vehicleRiderId;
+    private static UUID armorStandId;
+    private static UUID vehicleId;
+    private static UUID vehicleRiderId;
     private static volatile boolean skillPermissionProbed;
     private static volatile boolean doubleChestSent;
     private static volatile boolean doubleChestSeen;
@@ -200,7 +208,7 @@ public final class SubLevelClientSmoke {
     }
 
     @SubscribeEvent
-    public static void clientTick(ClientTickEvent.Post event) {
+    public static void clientTick(ClientTickEvent.Post ignored) {
         if (!ENABLED || failed) return;
         var minecraft = Minecraft.getInstance();
         if (screenshotSaved) {
@@ -256,14 +264,14 @@ public final class SubLevelClientSmoke {
                 return;
             }
             requested = true;
-            server.execute(() -> capture(server, minecraft));
+            server.execute(() -> capture(server));
             return;
         }
         if (result == null) return;
         // Capture binds this plot lease to result.id(). Client-only projections retain the
         // unassigned legacy reference, but accept() gives the plot snapshot and its projection
         // the same immutable view object. Match that identity, never an arbitrary cell count.
-        var snapshot = org.academy.internal.client.sublevel.SubLevelClientState.snapshots(minecraft.level)
+        var snapshot = SubLevelClientState.snapshots(minecraft.level)
                 .stream().filter(value -> value.plot().equals(result.plot())).findFirst().orElse(null);
         if (snapshot == null || snapshot.view().isEmpty()) return;
         NativeStructureProjectionEntity projection = null;
@@ -283,7 +291,7 @@ public final class SubLevelClientSmoke {
         if (!controlMatrixRequested || matrixComplete()) aimAt(minecraft, projection);
         if (Boolean.getBoolean("academy.sublevel.clientBreakProbe") && !breakSeen) {
             if (!breakSent) {
-                if (!org.academy.internal.client.sublevel.SubLevelClientInteraction.attack(minecraft)) {
+                if (!SubLevelClientInteraction.attack(minecraft)) {
                     fail("client SubLevel attack raycast missed");
                     return;
                 }
@@ -302,11 +310,11 @@ public final class SubLevelClientSmoke {
             if (!placeSent) {
                 var eye = minecraft.player.getEyePosition();
                 var view = minecraft.player.getViewVector(1.0F);
-                var hit = org.academy.internal.client.sublevel.SubLevelClientState.raycast(
+                var hit = SubLevelClientState.raycast(
                         minecraft.level, eye, eye.add(view.scale(minecraft.player.blockInteractionRange() + 0.5)));
                 AcademyCraft.LOGGER.info("CLIENT_SUBLEVEL_PLACE_RAY eye={} view={} yaw={} pitch={} hit={}",
                         eye, view, minecraft.player.getYRot(), minecraft.player.getXRot(), hit);
-                if (!org.academy.internal.client.sublevel.SubLevelClientInteraction.use(minecraft)) {
+                if (!SubLevelClientInteraction.use(minecraft)) {
                     fail("client SubLevel place raycast missed");
                     return;
                 }
@@ -371,7 +379,7 @@ public final class SubLevelClientSmoke {
                 AcademyCraft.LOGGER.info("CLIENT_SUBLEVEL_CHEST_SENT local={}", chest.position());
                 return;
             }
-            if (minecraft.gui.screen() instanceof net.minecraft.client.gui.screens.inventory.AbstractContainerScreen<?> screen) {
+            if (minecraft.gui.screen() instanceof AbstractContainerScreen<?> screen) {
                 chestSeen = true;
                 AcademyCraft.LOGGER.info("CLIENT_SUBLEVEL_CHEST_OPENED screen={} slots={} item0={}",
                         screen.getClass().getSimpleName(), screen.getMenu().slots.size(),
@@ -401,7 +409,7 @@ public final class SubLevelClientSmoke {
                 AcademyCraft.LOGGER.info("CLIENT_SUBLEVEL_DOUBLE_CHEST_SENT local={}", chest.position());
                 return;
             }
-            if (minecraft.gui.screen() instanceof net.minecraft.client.gui.screens.inventory.AbstractContainerScreen<?> screen
+            if (minecraft.gui.screen() instanceof AbstractContainerScreen<?> screen
                     && screen.getMenu().slots.size() >= 90) {
                 doubleChestSeen = true;
                 AcademyCraft.LOGGER.info("CLIENT_SUBLEVEL_DOUBLE_CHEST_OPENED screen={} slots={} item0={}",
@@ -432,7 +440,7 @@ public final class SubLevelClientSmoke {
                 AcademyCraft.LOGGER.info("CLIENT_SUBLEVEL_TRAPPED_CHEST_SENT local={}", chest.position());
                 return;
             }
-            if (minecraft.gui.screen() instanceof net.minecraft.client.gui.screens.inventory.AbstractContainerScreen<?> screen
+            if (minecraft.gui.screen() instanceof AbstractContainerScreen<?> screen
                     && screen.getMenu().slots.size() >= 63) {
                 trappedSeen = true;
                 AcademyCraft.LOGGER.info("CLIENT_SUBLEVEL_TRAPPED_CHEST_OPENED screen={} slots={} item0={}",
@@ -463,7 +471,7 @@ public final class SubLevelClientSmoke {
                 AcademyCraft.LOGGER.info("CLIENT_SUBLEVEL_HOPPER_SENT local={}", hopper.position());
                 return;
             }
-            if (minecraft.gui.screen() instanceof net.minecraft.client.gui.screens.inventory.AbstractContainerScreen<?> screen
+            if (minecraft.gui.screen() instanceof AbstractContainerScreen<?> screen
                     && screen.getMenu().slots.size() >= 41) {
                 hopperSeen = true;
                 AcademyCraft.LOGGER.info("CLIENT_SUBLEVEL_HOPPER_OPENED screen={} slots={} item0={}",
@@ -494,7 +502,7 @@ public final class SubLevelClientSmoke {
                 AcademyCraft.LOGGER.info("CLIENT_SUBLEVEL_DISPENSER_SENT local={}", dispenser.position());
                 return;
             }
-            if (minecraft.gui.screen() instanceof net.minecraft.client.gui.screens.inventory.AbstractContainerScreen<?> screen
+            if (minecraft.gui.screen() instanceof AbstractContainerScreen<?> screen
                     && screen.getMenu().slots.size() >= 45) {
                 dispenserSeen = true;
                 AcademyCraft.LOGGER.info("CLIENT_SUBLEVEL_DISPENSER_OPENED screen={} slots={} item0={}",
@@ -525,7 +533,7 @@ public final class SubLevelClientSmoke {
                 AcademyCraft.LOGGER.info("CLIENT_SUBLEVEL_DROPPER_SENT local={}", dropper.position());
                 return;
             }
-            if (minecraft.gui.screen() instanceof net.minecraft.client.gui.screens.inventory.AbstractContainerScreen<?> screen
+            if (minecraft.gui.screen() instanceof AbstractContainerScreen<?> screen
                     && screen.getMenu().slots.size() >= 45) {
                 dropperSeen = true;
                 AcademyCraft.LOGGER.info("CLIENT_SUBLEVEL_DROPPER_OPENED screen={} slots={} item0={}",
@@ -556,7 +564,7 @@ public final class SubLevelClientSmoke {
                 AcademyCraft.LOGGER.info("CLIENT_SUBLEVEL_FURNACE_SENT local={}", furnace.position());
                 return;
             }
-            if (minecraft.gui.screen() instanceof net.minecraft.client.gui.screens.inventory.AbstractContainerScreen<?> screen
+            if (minecraft.gui.screen() instanceof AbstractContainerScreen<?> screen
                     && screen.getMenu().slots.size() >= 39) {
                 furnaceSeen = true;
                 AcademyCraft.LOGGER.info("CLIENT_SUBLEVEL_FURNACE_OPENED screen={} slots={} item0={}",
@@ -616,7 +624,7 @@ public final class SubLevelClientSmoke {
                 AcademyCraft.LOGGER.info("CLIENT_SUBLEVEL_BARREL_SENT local={}", barrel.position());
                 return;
             }
-            if (minecraft.gui.screen() instanceof net.minecraft.client.gui.screens.inventory.AbstractContainerScreen<?> screen
+            if (minecraft.gui.screen() instanceof AbstractContainerScreen<?> screen
                     && screen.getMenu().slots.size() >= 63) {
                 barrelSeen = true;
                 AcademyCraft.LOGGER.info("CLIENT_SUBLEVEL_BARREL_OPENED screen={} slots={} item0={}",
@@ -699,7 +707,7 @@ public final class SubLevelClientSmoke {
         if (Boolean.getBoolean("academy.sublevel.clientCollision") && !collisionProbed) {
             collisionProbed = true;
             var center = projection.renderPose(1.0F).localToWorldPoint(new Vec3(1, 1, 1));
-            var query = new net.minecraft.world.phys.AABB(center.x - 0.5, center.y - 0.5, center.z - 0.5,
+            var query = new AABB(center.x - 0.5, center.y - 0.5, center.z - 0.5,
                     center.x + 0.5, center.y + 0.5, center.z + 0.5);
             int collisions = 0;
             for (var shape : minecraft.level.getBlockCollisions(minecraft.player, query)) {
@@ -978,8 +986,8 @@ public final class SubLevelClientSmoke {
             var runtime = SubLevelServer.runtime(server).orElseThrow(() -> new IllegalStateException("SubLevel backend unavailable"));
             var subLevel = runtime.get(id).orElseThrow();
             var cells = runtime.view(id).cells();
-            org.academy.internal.common.structure.space.NativeStructureView.Cell lower = null;
-            org.academy.internal.common.structure.space.NativeStructureView.Cell upper = null;
+            NativeStructureView.Cell lower = null;
+            NativeStructureView.Cell upper = null;
             for (var a : cells) {
                 for (var b : cells) {
                     if (a.position().getX() == b.position().getX()
@@ -995,7 +1003,7 @@ public final class SubLevelClientSmoke {
                     .setValue(DoorBlock.FACING, Direction.NORTH)
                     .setValue(DoorBlock.OPEN, false)
                     .setValue(DoorBlock.POWERED, false)
-                    .setValue(DoorBlock.HINGE, net.minecraft.world.level.block.state.properties.DoorHingeSide.LEFT);
+                    .setValue(DoorBlock.HINGE, DoorHingeSide.LEFT);
             var lowerState = baseDoor.setValue(DoorBlock.HALF, DoubleBlockHalf.LOWER);
             var upperState = baseDoor.setValue(DoorBlock.HALF, DoubleBlockHalf.UPPER);
             if (!runtime.storage().setBlock(subLevel.plot(), lower.position(), lowerState, 3)
@@ -1107,8 +1115,8 @@ public final class SubLevelClientSmoke {
         }
     }
 
-    private static org.academy.internal.common.structure.space.NativeStructureView.Cell findBlock(
-            NativeStructureProjectionEntity projection, net.minecraft.world.level.block.Block block) {
+    private static NativeStructureView.Cell findBlock(
+            NativeStructureProjectionEntity projection, Block block) {
         for (var cell : projection.view().cells()) {
             if (cell.state().is(block)) return cell;
         }
@@ -1178,7 +1186,7 @@ public final class SubLevelClientSmoke {
         }
     }
 
-    private static org.academy.internal.common.structure.space.NativeStructureView.Cell findChest(
+    private static NativeStructureView.Cell findChest(
             NativeStructureProjectionEntity projection) {
         for (var cell : projection.view().cells()) {
             if (cell.state().is(Blocks.CHEST)) return cell;
@@ -1191,8 +1199,8 @@ public final class SubLevelClientSmoke {
             var runtime = SubLevelServer.runtime(server).orElseThrow(() -> new IllegalStateException("SubLevel backend unavailable"));
             var subLevel = runtime.get(id).orElseThrow();
             var cells = runtime.view(id).cells();
-            org.academy.internal.common.structure.space.NativeStructureView.Cell left = null;
-            org.academy.internal.common.structure.space.NativeStructureView.Cell right = null;
+            NativeStructureView.Cell left = null;
+            NativeStructureView.Cell right = null;
             for (var a : cells) {
                 for (var b : cells) {
                     if (a.position().getY() == b.position().getY()
@@ -1229,7 +1237,7 @@ public final class SubLevelClientSmoke {
         }
     }
 
-    private static org.academy.internal.common.structure.space.NativeStructureView.Cell findLever(
+    private static NativeStructureView.Cell findLever(
             NativeStructureProjectionEntity projection) {
         for (var cell : projection.view().cells()) {
             if (cell.state().is(Blocks.LEVER)) return cell;
@@ -1251,7 +1259,7 @@ public final class SubLevelClientSmoke {
     private static void aimAt(Minecraft minecraft, NativeStructureProjectionEntity projection) {
         var cells = projection.view().cells();
         if (cells.isEmpty()) return;
-        var cell = cells.get(cells.size() - 1);
+        var cell = cells.getLast();
         var target = projection.renderPose(1.0F).localToWorldPoint(new Vec3(
                 cell.position().getX() + 0.5, cell.position().getY() + 0.5, cell.position().getZ() + 0.5));
         var player = Objects.requireNonNull(minecraft.player);
@@ -1268,7 +1276,7 @@ public final class SubLevelClientSmoke {
             var player = server.getPlayerList().getPlayers().getFirst();
             var position = player.blockPosition().below();
             var before = level.getBlockState(position);
-            var denied = SubLevelSkillSupport.capture(level, java.util.List.of(position),
+            var denied = SubLevelSkillSupport.capture(level, List.of(position),
                     (host, candidate) -> false);
             if (denied.isPresent()) throw new IllegalStateException("denied capture returned a SubLevel");
             if (!level.getBlockState(position).equals(before)) {
@@ -1280,7 +1288,7 @@ public final class SubLevelClientSmoke {
         }
     }
 
-    private static void capture(MinecraftServer server, Minecraft minecraft) {
+    private static void capture(MinecraftServer server) {
         try {
             var runtime = SubLevelServer.runtime(server).orElseThrow(() -> new IllegalStateException("SubLevel backend unavailable"));
             var player = server.getPlayerList().getPlayers().getFirst();
@@ -1328,15 +1336,15 @@ public final class SubLevelClientSmoke {
     private static void probeProgramChain(MinecraftServer server) {
         try {
             var player = server.getPlayerList().getPlayers().getFirst();
-            var level = (net.minecraft.server.level.ServerLevel) player.level();
+            var level = player.level();
             var system = AbilitySystemServer.getSystem(player);
             var id = player.getUUID();
             system.setPlayerAbilityCategory(id, AbilityCategories.AEROMANIP.get());
             system.setPlayerLevel(id, 5);
             system.setPlayerBaseMaxCP(id, 100_000);
             system.setPlayerAvailableCP(id, 100_000);
-            player.setGameMode(net.minecraft.world.level.GameType.SURVIVAL);
-            system.setPlayerStatus(id, org.academy.api.common.data.AbilityData.Status.NORMAL);
+            player.setGameMode(GameType.SURVIVAL);
+            system.setPlayerStatus(id, AbilityData.Status.NORMAL);
             var skill = Skills.HIGH_SPEED_JET.get();
             system.addPlayerSkill(player, skill.getKeyString());
             if (!skill.isEnabled(player)) system.toggleSkill(id, skill.getKeyString());
@@ -1379,7 +1387,7 @@ public final class SubLevelClientSmoke {
             item.setNoGravity(true);
             if (!plotLevel.addFreshEntity(item)) throw new IllegalStateException("cannot add migration fixture entity");
             var wrongDimension = runtime.staticizeStructure(extract.structure(), new ProgramBlockPosition(
-                    net.minecraft.resources.Identifier.fromNamespaceAndPath("minecraft", "the_nether"),
+                    Identifier.fromNamespaceAndPath("minecraft", "the_nether"),
                     seed.getX(), seed.getY(), seed.getZ()));
             var farTarget = runtime.staticizeStructure(extract.structure(), new ProgramBlockPosition(
                     level.dimension().identifier(), seed.getX() + 1_000, seed.getY(), seed.getZ()));

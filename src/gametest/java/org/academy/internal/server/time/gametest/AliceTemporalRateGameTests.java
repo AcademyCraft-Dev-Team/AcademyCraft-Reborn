@@ -1,27 +1,34 @@
 package org.academy.internal.server.time.gametest;
 
+import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
+import com.mojang.authlib.GameProfile;
 import com.mojang.serialization.MapCodec;
+import io.netty.channel.embedded.EmbeddedChannel;
 import net.minecraft.core.Holder;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.gametest.framework.*;
+import net.minecraft.network.Connection;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
+import net.minecraft.network.protocol.PacketFlow;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.server.network.CommonListenerCookie;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityTypes;
+import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Rotation;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.ModList;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.RegisterGameTestsEvent;
+import net.neoforged.neoforge.network.registration.NetworkRegistry;
 import net.neoforged.neoforge.registries.RegisterEvent;
 import org.academy.AcademyCraft;
 import org.academy.api.server.ability.AbilitySystemServer;
 import org.academy.api.server.time.*;
-import org.academy.api.server.vanilla.MinecraftServerContext;
 import org.academy.internal.common.ability.AbilityCategories;
 import org.academy.internal.common.ability.Skills;
 import org.academy.internal.common.ability.accelerator.skills.lv4.VectorReflection;
@@ -52,18 +59,18 @@ public final class AliceTemporalRateGameTests {
 
     private static void verify(GameTestHelper helper) {
         var level = helper.getLevel();
-        var profile = new com.mojang.authlib.GameProfile(UUID.randomUUID(), "time-authority");
-        var cookie = net.minecraft.server.network.CommonListenerCookie.createInitial(profile, false);
+        var profile = new GameProfile(UUID.randomUUID(), "time-authority");
+        var cookie = CommonListenerCookie.createInitial(profile, false);
         var player = new ServerPlayer(level.getServer(), level, profile, cookie.clientInformation());
-        var connection = new net.minecraft.network.Connection(net.minecraft.network.protocol.PacketFlow.SERVERBOUND) {
+        var connection = new Connection(PacketFlow.SERVERBOUND) {
             @Override public boolean isMemoryConnection() { return true; }
         };
-        var channel = new io.netty.channel.embedded.EmbeddedChannel(connection);
-        net.neoforged.neoforge.network.registration.NetworkRegistry.configureMockConnection(connection);
+        var channel = new EmbeddedChannel(connection);
+        NetworkRegistry.configureMockConnection(connection);
         level.getServer().getPlayerList().placeNewPlayer(connection, player, cookie);
         player.connection.markClientLoaded();
         // The GameTest server may default to creative, which Alice deliberately excludes.
-        player.setGameMode(net.minecraft.world.level.GameType.SURVIVAL);
+        player.setGameMode(GameType.SURVIVAL);
         player.setPos(helper.absoluteVec(new Vec3(2, 3, 2)));
         player.setNoGravity(true);
         var control = helper.spawn(EntityTypes.COW, 3, 3, 2);
@@ -125,7 +132,7 @@ public final class AliceTemporalRateGameTests {
     }
 
     private static TemporalImmunityLease reflectionLease(ServerPlayer player) throws ReflectiveOperationException {
-        var runtime = ((MinecraftServerContext) player.level().getServer()).getAcademyCraftServer().getVectorReflectionRuntime();
+        var runtime = player.level().getServer().getAcademyCraftServer().getVectorReflectionRuntime();
         var anchors = (Map<?, ?>) field(runtime.getClass(), "anchors").get(runtime);
         var anchor = anchors.get(player.getUUID());
         return anchor == null ? null : (TemporalImmunityLease) field(anchor.getClass(), "temporalImmunity").get(anchor);
@@ -143,7 +150,7 @@ public final class AliceTemporalRateGameTests {
         private final Map<Object, Object> servers;
         private final Object server, previous, session;
         private final JsonObject timeRules;
-        private final com.google.gson.JsonElement previousMaximum;
+        private final JsonElement previousMaximum;
         private final Field acceleration;
 
         @SuppressWarnings({"unchecked", "rawtypes"})

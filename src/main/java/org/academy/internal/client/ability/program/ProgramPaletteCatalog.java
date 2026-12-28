@@ -5,7 +5,6 @@ import org.academy.api.common.ability.program.ProgramNodeExtension;
 import org.academy.api.common.ability.program.ProgramNodeRole;
 import org.academy.AcademyCraft;
 import org.academy.internal.common.ability.program.ProgramFactorCatalog;
-import org.academy.internal.common.ability.program.editor.ProgramEditorNodeCatalog;
 import org.academy.internal.common.ability.program.editor.ProgramEditorNodeCatalog.Entry;
 import org.academy.internal.common.ability.program.editor.ProgramEditorNodeCatalog.Group;
 import org.academy.internal.common.ability.program.editor.ProgramEditorNodeCatalog.PresentationStatus;

@@ -2,8 +2,10 @@ package org.academy.api.server.ability.spell;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.phys.Vec3;
+import org.academy.api.server.ability.program.ProgramSpacePolicy;
 import org.jspecify.annotations.Nullable;
 
 import java.util.Objects;
@@ -33,26 +35,26 @@ public final class SpellCastGeometry {
         var target = request.target();
         if (target != null && (target.level() != level || !target.isAlive() || target.isRemoved()
                 || level.getEntity(target.getUUID()) != target)) throw new SpellGeometryException(TARGET_UNREACHABLE, "Target unavailable");
-        var unbounded = caster instanceof net.minecraft.server.level.ServerPlayer player
-                && org.academy.api.server.ability.program.ProgramSpacePolicy.canProject(player);
+        var unbounded = caster instanceof ServerPlayer player
+                && ProgramSpacePolicy.canProject(player);
         var resolved = resolve(request, caster.getEyePosition(), caster.getLookAngle(), unbounded);
         if (request.origin() != null) {
             var originPos = BlockPos.containing(resolved.origin);
             if (!level.hasChunkAt(originPos)
-                    || (unbounded && !level.mayInteract((net.minecraft.server.level.ServerPlayer) caster, originPos))) {
+                    || (unbounded && !level.mayInteract(caster, originPos))) {
                 throw new SpellGeometryException(INVALID_INPUT, "Origin chunk is not loaded");
             }
         }
         if (request.endpoint() != null) {
             var endpointPos = BlockPos.containing(request.endpoint());
             if (!level.hasChunkAt(endpointPos)
-                    || (unbounded && !level.mayInteract((net.minecraft.server.level.ServerPlayer) caster, endpointPos))) {
+                    || (unbounded && !level.mayInteract(caster, endpointPos))) {
                 throw new SpellGeometryException(INVALID_INPUT, "Endpoint chunk is not loaded");
             }
         }
         if (unbounded && target != null) {
             var targetPos = target.blockPosition();
-            if (!level.hasChunkAt(targetPos) || !level.mayInteract((net.minecraft.server.level.ServerPlayer) caster, targetPos)) {
+            if (!level.hasChunkAt(targetPos) || !level.mayInteract(caster, targetPos)) {
                 throw new SpellGeometryException(TARGET_UNREACHABLE, "Target chunk is not loaded");
             }
         }

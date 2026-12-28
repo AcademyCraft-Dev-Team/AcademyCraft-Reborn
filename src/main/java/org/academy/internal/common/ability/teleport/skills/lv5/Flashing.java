@@ -42,6 +42,7 @@ import org.academy.api.common.ability.DevCondition;
 import org.academy.api.common.ability.Skill;
 import org.academy.api.common.gson.TypeHandler;
 import org.academy.api.server.ability.AbilitySystemServer;
+import org.academy.api.server.ability.CoordinatedEmpowermentQuery;
 import org.academy.api.server.vanilla.MinecraftServerContext;
 import org.academy.internal.client.render.vfx.TeleportCursorRenderer;
 import org.academy.internal.client.time.TemporalEntityPresentation;
@@ -171,7 +172,7 @@ public final class Flashing extends Skill {
         }
 
         @SubscribeEvent
-        public static void onClientTick(ClientTickEvent.Post event) {
+        public static void onClientTick(ClientTickEvent.Post ignored) {
             var minecraft = Minecraft.getInstance();
             if (minecraft.player == null || minecraft.gui.screen() != null
                     || !AbilitySystemClient.canUseSkill(Skills.FLASHING.get())) {
@@ -330,12 +331,12 @@ public final class Flashing extends Skill {
             }
         }
 
-        public static boolean isDashInvulnerable(ServerPlayer player) {
+        public static boolean isDashInvulnerable(@Nullable ServerPlayer player) {
             return player != null
                     && isDashInvulnerable(player.getUUID(), player.level().getGameTime());
         }
 
-        public static boolean blocksNegativeHealthWrite(ServerPlayer player, float requestedHealth) {
+        public static boolean blocksNegativeHealthWrite(@Nullable ServerPlayer player, float requestedHealth) {
             return player != null && blocksNegativeHealthWrite(
                     player.getUUID(),
                     player.level().getGameTime(),
@@ -353,7 +354,7 @@ public final class Flashing extends Skill {
             return isDashInvulnerable(playerId, now) && requestedHealth < currentHealth;
         }
 
-        static boolean tryAutoEscape(ServerPlayer player, DamageSource source) {
+        static boolean tryAutoEscape(ServerPlayer player, @Nullable DamageSource source) {
             if (player == null || source == null || !player.isAlive() || player.hasDisconnected()) return false;
             var attacker = source.getEntity();
             var directAttacker = source.getDirectEntity();
@@ -365,7 +366,7 @@ public final class Flashing extends Skill {
                     && ProficiencySkillSettings.isEnabled(player, ProficiencySkillSettings.FLASHING_AUTO_ESCAPE);
             boolean sharedFromCoordinated = false;
             if (!ownEnabled) {
-                var linked = org.academy.api.server.ability.CoordinatedEmpowermentQuery.coordinatedTargetOf(player);
+                var linked = CoordinatedEmpowermentQuery.coordinatedTargetOf(player);
                 if (linked instanceof ServerPlayer teleportPlayer && skill.isEnabled(teleportPlayer)
                         && ProficiencySkillSettings.isEnabled(teleportPlayer, ProficiencySkillSettings.FLASHING_AUTO_ESCAPE)) {
                     sharedFromCoordinated = true;
@@ -375,7 +376,7 @@ public final class Flashing extends Skill {
 
             var playerId = player.getUUID();
             var now = player.level().getGameTime();
-            long cooldown = (sharedFromCoordinated || org.academy.api.server.ability.CoordinatedEmpowermentQuery.isCoordinated(player))
+            long cooldown = (sharedFromCoordinated || CoordinatedEmpowermentQuery.isCoordinated(player))
                     ? COORDINATED_AUTO_ESCAPE_COOLDOWN_TICKS
                     : AUTO_ESCAPE_COOLDOWN_TICKS;
             if (!isAutoEscapeReady(playerId, now, cooldown)) return false;
@@ -436,7 +437,7 @@ public final class Flashing extends Skill {
             return null;
         }
 
-        static Vec3 autoEscapeDirection(Vec3 origin, Vec3 sourcePosition, double fallbackAngle) {
+        static Vec3 autoEscapeDirection(@Nullable Vec3 origin, @Nullable Vec3 sourcePosition, double fallbackAngle) {
             if (origin != null && sourcePosition != null) {
                 var away = origin.subtract(sourcePosition).multiply(1.0, 0.0, 1.0);
                 if (away.lengthSqr() >= 1.0e-6) return away.normalize();

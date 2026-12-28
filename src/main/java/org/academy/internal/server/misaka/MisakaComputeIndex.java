@@ -121,7 +121,7 @@ public final class MisakaComputeIndex extends SavedData {
         topologyDirty = false;
     }
 
-    public UUID resolveNetworkIdCached(ServerLevel level, BlockPos nodePos) {
+    public UUID resolveNetworkIdCached(ServerLevel level, @Nullable BlockPos nodePos) {
         if (nodePos == null) {
             return new UUID(0L, 0L);
         }
@@ -195,10 +195,7 @@ public final class MisakaComputeIndex extends SavedData {
      */
     public boolean hasOtherReconstruction(UUID networkId, @Nullable UUID except) {
         UUID holder = reconstructionSisterUuid(networkId);
-        if (holder == null) {
-            return false;
-        }
-        return except == null || !holder.equals(except);
+        return holder != null && !holder.equals(except);
     }
 
     public int networkSisterCount(UUID networkId) {
@@ -238,7 +235,7 @@ public final class MisakaComputeIndex extends SavedData {
      */
     public void adjustCoverageContribution(
             MinecraftServer server,
-            MisakaSisterRecord record,
+            @Nullable MisakaSisterRecord record,
             boolean wasIn,
             boolean nowIn
     ) {
@@ -429,9 +426,9 @@ public final class MisakaComputeIndex extends SavedData {
     }
 
     public record NetworkGroupKey(UUID networkId, String groupKey) {
-        public NetworkGroupKey {
-            networkId = networkId == null ? new UUID(0L, 0L) : networkId;
-            groupKey = groupKey == null ? UNASSIGNED : groupKey;
+        public NetworkGroupKey(@Nullable UUID networkId, @Nullable String groupKey) {
+            this.networkId = networkId == null ? new UUID(0L, 0L) : networkId;
+            this.groupKey = groupKey == null ? UNASSIGNED : groupKey;
         }
 
         public List<String> groupNames() {

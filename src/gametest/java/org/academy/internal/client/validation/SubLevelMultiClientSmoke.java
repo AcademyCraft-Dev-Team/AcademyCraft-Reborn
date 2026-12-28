@@ -3,6 +3,7 @@ package org.academy.internal.client.validation;
 import net.minecraft.client.Minecraft;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.MinecraftServer;
+import net.minecraft.world.level.GameType;
 import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.level.block.Blocks;
 import net.neoforged.api.distmarker.Dist;
@@ -50,7 +51,7 @@ public final class SubLevelMultiClientSmoke {
     }
 
     @SubscribeEvent
-    public static void clientTick(ClientTickEvent.Post event) {
+    public static void clientTick(ClientTickEvent.Post ignored) {
         if (!ENABLED || failure != null) return;
         var minecraft = Minecraft.getInstance();
         if (minecraft.level == null || minecraft.player == null) return;
@@ -92,7 +93,7 @@ public final class SubLevelMultiClientSmoke {
     }
 
     @SubscribeEvent
-    public static void frame(RenderFrameEvent.Pre event) {
+    public static void frame(RenderFrameEvent.Pre ignored) {
         if (!ENABLED) return;
         long now = System.nanoTime();
         if (sampling && lastFrame != 0) frameMillis.add((now - lastFrame) / 1_000_000.0);
@@ -153,7 +154,7 @@ public final class SubLevelMultiClientSmoke {
             results = List.copyOf(captured);
             if (LARGE) {
                 var eye = Vec3.atLowerCornerOf(base).add(GRID * 6, 16, -32);
-                player.setGameMode(net.minecraft.world.level.GameType.SPECTATOR);
+                player.setGameMode(GameType.SPECTATOR);
                 player.connection.teleport(eye.x, eye.y, eye.z, 0, 20);
             }
             captureDone = true;

@@ -118,7 +118,7 @@ public final class HudLayoutEditorScreen extends Screen {
 
     private String fit(String label, int available) {
         if (font.width(label) <= available) return label;
-        var ellipsis = "\u2026";
+        var ellipsis = "…";
         var remaining = available - font.width(ellipsis);
         return remaining <= 0 ? "" : font.plainSubstrByWidth(label, remaining) + ellipsis;
     }

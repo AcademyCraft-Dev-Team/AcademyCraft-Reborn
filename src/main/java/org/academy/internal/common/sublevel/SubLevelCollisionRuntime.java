@@ -5,6 +5,7 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.shapes.Shapes;
 import net.minecraft.world.phys.shapes.VoxelShape;
+import org.jspecify.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -32,7 +33,7 @@ public final class SubLevelCollisionRuntime {
         INDEXES.remove(level, index);
     }
 
-    public static Optional<SubLevelCollisionIndex> index(Level level) {
+    public static Optional<SubLevelCollisionIndex> index(@Nullable Level level) {
         if (level == null) return Optional.empty();
         synchronized (SubLevelCollisionRuntime.class) {
             return Optional.ofNullable(INDEXES.get(level));

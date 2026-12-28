@@ -28,6 +28,7 @@ import org.academy.api.server.ability.accelerator.VectorSpaceEffects.Displacemen
 import org.academy.api.server.ability.accelerator.VectorSpaceEffects.ProjectileMove;
 import org.academy.api.server.ability.accelerator.VectorSpaceEffects.Translation;
 import org.academy.api.server.ability.accelerator.VectorSpaceEffects.TranslationReason;
+import org.academy.api.server.ability.program.PrecisionTarget;
 import org.academy.api.server.ability.spatial.BlockSpatialTransfers;
 import org.academy.api.server.ability.spatial.EntitySpatialTransfers;
 import org.academy.internal.common.ability.teleport.effect.TeleportCompletedEvent;
@@ -42,6 +43,7 @@ import java.util.HashMap;
 import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
 import java.util.function.BiPredicate;
@@ -112,21 +114,21 @@ public final class VectorSpaceRuntime {
 
     public static AutoCloseable watchBlock(LivingEntity observer, BlockPos source, Consumer<Displacement> listener) {
         var level = requireLevel(observer);
-        if (listener == null || !visibleBlock(observer, level, source))
+        if (listener == null || blockObscured(observer, level, source))
             throw new IllegalArgumentException("Invalid block observation");
         var key = new BlockKey(level, source.immutable(), level.getBlockState(source).getBlock());
         return new Watch<>(BLOCKS, observer, key, listener);
     }
 
-    private static boolean visibleBlock(LivingEntity observer, ServerLevel level, BlockPos source) {
+    private static boolean blockObscured(LivingEntity observer, ServerLevel level, BlockPos source) {
         var center = Vec3.atCenterOf(source);
         var eye = observer.getEyePosition();
         if (eye.distanceToSqr(center) > 24 * 24 || !level.isInWorldBounds(source)
                 || !level.getWorldBorder().isWithinBounds(source) || !level.hasChunkAt(source)
                 || StructureBackendRouter.privateBlockPosition(level, source)
-                || level.getBlockState(source).isAir()) return false;
+                || level.getBlockState(source).isAir()) return true;
         var hit = WorldBlockTargets.clip(observer, eye, center, ClipContext.Block.OUTLINE);
-        return !hit.hit() || source.equals(hit.terrainBlock());
+        return hit.hit() && !Objects.equals(source, hit.terrainBlock());
     }
 
     /** Copy transfers never feed another observer, including another player's watch. */
@@ -182,7 +184,7 @@ public final class VectorSpaceRuntime {
                                       Supplier<Translation> operation) {
         var level = actor.level();
         if (!level.getServer().isSameThread()) throw new IllegalStateException("Server thread required");
-        var binding = org.academy.api.server.ability.program.PrecisionTarget.current(actor.subject());
+        var binding = PrecisionTarget.current(actor.subject());
         if (!live(actor.subject(), level) || !live(subject, binding == null || subject == actor.subject() ? level : binding.level())
                 || binding != null && binding.entity() != null && binding.entity() != subject) {
             return new Translation(TranslationReason.INVALID_TARGET, Vec3.ZERO);
@@ -221,7 +223,7 @@ public final class VectorSpaceRuntime {
         var subject = actor.subject();
         return consume(level, subject, displacement, () -> {
             var offset = displacement.blockOffset();
-            if (offset.equals(BlockPos.ZERO) || !visibleBlock(subject, level, source)
+            if (offset.equals(BlockPos.ZERO) || blockObscured(subject, level, source)
                     || !(subject instanceof ServerPlayer) && !EventHooks.canEntityGrief(level, subject)) return false;
             BiPredicate<ServerLevel, BlockPos> permission = (world, cell) ->
                     world == level && live(subject, level) && level.areEntitiesLoaded(ChunkPos.pack(cell))
@@ -301,7 +303,7 @@ public final class VectorSpaceRuntime {
         }
     }
 
-    static TranslationReason checkPlacement(ServerLevel level, LivingEntity actor, Vec3 point) {
+    static TranslationReason checkPlacement(ServerLevel level, LivingEntity actor, @Nullable Vec3 point) {
         if (point == null || !Double.isFinite(point.lengthSqr())) return TranslationReason.INVALID_OFFSET;
         var eye = actor.getEyePosition();
         if (eye.distanceToSqr(point) > 24 * 24) return TranslationReason.OUT_OF_RANGE;

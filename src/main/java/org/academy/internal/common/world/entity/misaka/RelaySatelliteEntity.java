@@ -6,6 +6,7 @@ import net.minecraft.network.syncher.EntityDataSerializers;
 import net.minecraft.network.syncher.SynchedEntityData;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.util.Mth;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.MoverType;
 import net.minecraft.world.level.ClipContext;
@@ -336,7 +337,7 @@ public final class RelaySatelliteEntity extends RenderOnlyEntity implements GeoE
         );
     }
 
-    private net.minecraft.world.entity.Entity resolveCrashExplosionSource(ServerLevel serverLevel) {
+    private Entity resolveCrashExplosionSource(ServerLevel serverLevel) {
         if (satelliteId == null) {
             return this;
         }

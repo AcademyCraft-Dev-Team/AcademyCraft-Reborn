@@ -8,6 +8,7 @@ import net.minecraft.server.network.ServerGamePacketListenerImpl;
 import org.academy.internal.common.music.PlaybackTimeline;
 import org.academy.internal.common.music.QueueSnapshot;
 import org.academy.internal.common.music.SharedTrackEntry;
+import org.academy.internal.server.music.MusicRoomManager;
 import org.jspecify.annotations.Nullable;
 import org.misaka.MisakaNetworkServer;
 import org.misaka.api.common.network.ThreadType;
@@ -95,10 +96,10 @@ public final class MusicRoomPackets {
 
         public ActionPacket(
                 RoomAction action,
-                String roomCode,
-                String text,
-                String targetName,
-                String token,
+                @Nullable String roomCode,
+                @Nullable String text,
+                @Nullable String targetName,
+                @Nullable String token,
                 float seekSeconds,
                 int queueIndex,
                 @Nullable SharedTrackEntry entry
@@ -252,13 +253,13 @@ public final class MusicRoomPackets {
 
         public SyncPacket(
                 boolean inRoom,
-                String roomCode,
-                String roomName,
-                String hostName,
+                @Nullable String roomCode,
+                @Nullable String roomName,
+                @Nullable String hostName,
                 boolean isHost,
                 List<String> members,
                 @Nullable PlaybackTimeline timeline,
-                QueueSnapshot queue,
+                @Nullable QueueSnapshot queue,
                 long serverGameTime
         ) {
             this.inRoom = inRoom;
@@ -420,7 +421,7 @@ public final class MusicRoomPackets {
 
         @SubscribePacket
         public static void onAction(ActionPacket packet) {
-            org.academy.internal.server.music.MusicRoomManager.handleAction(packet);
+            MusicRoomManager.handleAction(packet);
         }
     }
 }

@@ -2,6 +2,7 @@ package org.academy.internal.client.validation;
 
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.Screenshot;
+import net.minecraft.client.tutorial.TutorialSteps;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import org.academy.api.common.ability.program.*;
@@ -9,6 +10,7 @@ import org.academy.internal.client.ability.mentalout.ModularProgramEditorSession
 import org.academy.internal.client.ability.mentalout.ModularProgramScreen;
 import org.academy.internal.common.ability.program.registry.AbilityProgramDefinitions;
 import org.jspecify.annotations.NonNull;
+import org.lwjgl.glfw.GLFW;
 
 import java.nio.file.Files;
 import java.util.Set;
@@ -24,8 +26,8 @@ public final class StructureGroupEditorSmoke {
         if (failure != null) throw failure;
         if (saved) return true;
         if (++ticks == 1) {
-            org.lwjgl.glfw.GLFW.glfwRestoreWindow(client.getWindow().handle());
-            client.getTutorial().setStep(net.minecraft.client.tutorial.TutorialSteps.NONE);
+            GLFW.glfwRestoreWindow(client.getWindow().handle());
+            client.getTutorial().setStep(TutorialSteps.NONE);
             var definition = AbilityProgramDefinitions.require(program.category());
             for (var node : program.graph().nodes()) if (node.type().getPath().endsWith("_group")) {
                 var entry = definition.editorCatalog().entry(node.type());

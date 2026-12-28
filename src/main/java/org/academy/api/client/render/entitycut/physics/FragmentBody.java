@@ -7,9 +7,9 @@ import org.academy.api.client.render.cut.CutTriangle;
 import org.joml.Quaternionf;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Map;
 import java.util.Objects;
 
 /**
@@ -341,7 +341,7 @@ public final class FragmentBody {
         if (candidates.size() <= MAX_COLLISION_POINTS) return List.copyOf(candidates);
         var result = new ArrayList<Vec3>(MAX_COLLISION_POINTS);
         var nearest = new double[candidates.size()];
-        java.util.Arrays.fill(nearest, Double.POSITIVE_INFINITY);
+        Arrays.fill(nearest, Double.POSITIVE_INFINITY);
         int selected = 0;
         for (int i = 1; i < candidates.size(); i++) {
             if (candidates.get(i).distanceToSqr(center) > candidates.get(selected).distanceToSqr(center)) selected = i;

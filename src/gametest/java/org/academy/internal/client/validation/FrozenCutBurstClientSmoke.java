@@ -3,9 +3,11 @@ package org.academy.internal.client.validation;
 import com.google.gson.GsonBuilder;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.Screenshot;
+import net.minecraft.client.gui.screens.DeathScreen;
 import net.minecraft.client.gui.screens.TitleScreen;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.network.protocol.game.ServerboundClientCommandPacket;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
@@ -13,8 +15,10 @@ import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.ai.attributes.Attributes;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.storage.LevelResource;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.api.distmarker.Dist;
@@ -32,6 +36,7 @@ import org.academy.internal.common.ability.Skills;
 import org.academy.internal.common.ability.accelerator.skills.lv5.CrossingTheAbyss;
 import org.academy.internal.common.ability.meltdowner.skills.lv5.ZeroDimensionPoint;
 
+import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
@@ -42,6 +47,7 @@ import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
 import java.util.function.Consumer;
+import javax.imageio.ImageIO;
 
 import static org.academy.internal.common.entitycontrol.GameTestAttributes.requireAttribute;
 
@@ -83,9 +89,9 @@ public final class FrozenCutBurstClientSmoke {
                 }
                 return;
             }
-            if (mc.gui.screen() instanceof net.minecraft.client.gui.screens.DeathScreen) {
-                if (ticks % 20 == 0) mc.player.connection.send(new net.minecraft.network.protocol.game.ServerboundClientCommandPacket(
-                        net.minecraft.network.protocol.game.ServerboundClientCommandPacket.Action.PERFORM_RESPAWN));
+            if (mc.gui.screen() instanceof DeathScreen) {
+                if (ticks % 20 == 0) mc.player.connection.send(new ServerboundClientCommandPacket(
+                        ServerboundClientCommandPacket.Action.PERFORM_RESPAWN));
                 return;
             }
             if (!started) {
@@ -186,11 +192,11 @@ public final class FrozenCutBurstClientSmoke {
     private static void setup(ServerPlayer player) {
         var level = player.level();
         try {
-            check(level.getServer().getWorldPath(net.minecraft.world.level.storage.LevelResource.ROOT).toRealPath()
+            check(level.getServer().getWorldPath(LevelResource.ROOT).toRealPath()
                     .startsWith(directory.resolve("saves").toRealPath()), "Fixture save escaped its isolated directory");
-        } catch (java.io.IOException failure) { throw new IllegalStateException("Cannot verify isolated fixture save", failure); }
+        } catch (IOException failure) { throw new IllegalStateException("Cannot verify isolated fixture save", failure); }
         for (var entity : level.getEntitiesOfClass(Entity.class, new AABB(2038, 198, 2036, 2087, 210, 2067),
-                entity -> !(entity instanceof net.minecraft.world.entity.player.Player))) entity.discard();
+                entity -> !(entity instanceof Player))) entity.discard();
         for (var position : BlockPos.betweenClosed(new BlockPos(2038, 200, 2036), new BlockPos(2086, 208, 2066))) {
             level.getChunkAt(position);
             level.setBlock(position, position.getY() == 200 ? Blocks.SMOOTH_STONE.defaultBlockState() : Blocks.AIR.defaultBlockState(), 3);
@@ -210,7 +216,7 @@ public final class FrozenCutBurstClientSmoke {
         level.dimensionType().defaultClock().ifPresent(clock -> level.getServer().clockManager().setTotalTicks(clock, 6000));
         var identities = new ArrayList<UUID>();
         for (int index = 0; index < 24; index++) {
-            var target = spawn(player, TYPES.get(index % TYPES.size()), new Vec3(2041 + index % 6 * 3.8, 201, 2045 + index / 6 * 4.5));
+            var target = spawn(player, TYPES.get(index % TYPES.size()), new Vec3(2041 + index % 6 * 3.8, 201, 2045 + Math.floorDiv(index, 6) * 4.5));
             SERVER_TARGETS.add(target);
             identities.add(target.getUUID());
         }
@@ -267,7 +273,7 @@ public final class FrozenCutBurstClientSmoke {
             try {
                 check(Files.isRegularFile(path), "Missing screenshot " + message.getString());
                 if (name.startsWith("abyss-soul-separation-")) {
-                    var pixels = javax.imageio.ImageIO.read(path.toFile());
+                    var pixels = ImageIO.read(path.toFile());
                     int magenta = 0;
                     for (int x = pixels.getWidth() / 2 - 220; x < pixels.getWidth() / 2 + 220; x++) {
                         for (int y = pixels.getHeight() / 2 - 140; y < pixels.getHeight() / 2 + 140; y++) {

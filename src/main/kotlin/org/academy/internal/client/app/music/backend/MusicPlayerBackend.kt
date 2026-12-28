@@ -81,7 +81,7 @@ class MusicPlayerBackend private constructor() {
     }
 
     @SubscribeEvent
-    fun onLoggingOut(@Suppress("unused") event: ClientPlayerNetworkEvent.LoggingOut) {
+    fun onLoggingOut(event: ClientPlayerNetworkEvent.LoggingOut) {
         gamePaused = false
         isSessionActive.set(false)
         resumeAfterGamePause.set(false)
@@ -89,7 +89,7 @@ class MusicPlayerBackend private constructor() {
     }
 
     @SubscribeEvent
-    fun onMainLoop(@Suppress("unused") event: MainLoopEvent) {
+    fun onMainLoop(event: MainLoopEvent) {
         runOnSoundEngine { update() }
     }
 

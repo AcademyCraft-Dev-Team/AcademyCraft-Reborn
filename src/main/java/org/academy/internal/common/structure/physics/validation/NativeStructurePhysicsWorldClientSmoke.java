@@ -46,7 +46,7 @@ public final class NativeStructurePhysicsWorldClientSmoke {
     private NativeStructurePhysicsWorldClientSmoke() {}
 
     @SubscribeEvent
-    public static void tick(ClientTickEvent.Post event) {
+    public static void tick(ClientTickEvent.Post ignored) {
         if (!Boolean.getBoolean("academy.nativeStructurePhysicsSmoke")
                 || !"client".equals(System.getProperty("academy.nativeStructurePhysicsSmokeMode")) || finished) return;
         try { advance(); }
@@ -211,7 +211,7 @@ public final class NativeStructurePhysicsWorldClientSmoke {
         originalStart = null; originalStop = null; customBinding = false;
     }
 
-    @SubscribeEvent public static void logout(ClientPlayerNetworkEvent.LoggingOut event) { restoreBindings(); }
+    @SubscribeEvent public static void logout(ClientPlayerNetworkEvent.LoggingOut ignored) { restoreBindings(); }
 
     private static NativeStructureProjectionEntity projection(ClientLevel level, StructureRef reference) {
         if (reference == null) return null;

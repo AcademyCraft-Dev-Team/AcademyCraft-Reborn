@@ -20,7 +20,7 @@ public abstract class MixinMentalControlCanAttackOverrides {
             LivingEntity target,
             CallbackInfoReturnable<Boolean> cir
     ) {
-        var decision = MentalControlRuntime.attackDecision((LivingEntity) (Object) this, target);
+        var decision = MentalControlRuntime.attackDecision(LivingEntity.class.cast(this), target);
         if (decision == AttackDecision.ALLOW) cir.setReturnValue(true);
         if (decision == AttackDecision.DENY) cir.setReturnValue(false);
     }

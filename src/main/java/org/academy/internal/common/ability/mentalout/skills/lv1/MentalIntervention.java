@@ -6,12 +6,10 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.sounds.SoundSource;
-import org.academy.api.server.ability.AbilitySoundFeedback;
 import org.academy.api.server.ability.MentaloutVisualEffects;
 import org.academy.api.common.ability.SkillCastPoseId;
 import org.academy.api.server.ability.AbilityCastPresentation;
-import org.academy.internal.common.sounds.SoundEvents;
+import org.academy.internal.common.sounds.SkillSounds;
 import net.minecraft.server.network.ServerGamePacketListenerImpl;
 import net.minecraft.world.entity.LivingEntity;
 import org.academy.AcademyCraftClient;
@@ -89,7 +87,7 @@ public final class MentalIntervention extends Skill {
 
     public static double selectionRange(ServerPlayer player) {
         var milestone = Skills.MENTAL_INTERVENTION.get().getEffectiveProficiencyMilestone(player);
-        return milestone >= 2 ? 24.0 : milestone >= 1 ? 20.0 : 16.0;
+        return milestone >= 2 ? 24.0 : milestone == 1 ? 20.0 : 16.0;
     }
 
     public static final class Client {
@@ -173,7 +171,8 @@ public final class MentalIntervention extends Skill {
             }
             if (result == MentaloutControlContext.ToggleResult.ADDED
                     || result == MentaloutControlContext.ToggleResult.REMOVED) {
-                AbilitySoundFeedback.play(player, SoundEvents.MENTAL_REMOTE_CLICK.get(), SoundSource.PLAYERS, 1.0f, 1.0f);
+                SkillSounds.MENTAL_INTERVENTION_KEY.play(player);
+                (result == MentaloutControlContext.ToggleResult.ADDED ? SkillSounds.MENTAL_INTERVENTION_LINK : SkillSounds.MENTAL_INTERVENTION_CLEAR).play(player);
                 AbilityCastPresentation.triggerPose(player, SkillCastPoseId.MENTAL_REMOTE_CLICK, 10);
                 MentaloutVisualEffects.remotePulse(player);
             }

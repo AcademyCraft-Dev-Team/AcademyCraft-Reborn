@@ -5,6 +5,7 @@ import com.mojang.serialization.Codec;
 import com.mojang.serialization.MapCodec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import io.netty.channel.embedded.EmbeddedChannel;
+import io.netty.buffer.ByteBuf;
 import io.netty.buffer.Unpooled;
 import io.netty.util.ReferenceCountUtil;
 import net.minecraft.network.VarInt;
@@ -36,6 +37,7 @@ import org.academy.internal.common.ability.meltdowner.spatial.ZeroDimensionTrans
 import org.academy.internal.common.ability.meltdowner.spatial.ZeroDimensionTransferPackets.Request;
 import org.academy.internal.common.ability.meltdowner.spatial.ZeroDimensionTransferPackets.Response;
 import org.academy.internal.common.ability.meltdowner.spatial.ZeroDimensionTransferServer;
+import org.joml.Quaternionf;
 import org.jspecify.annotations.NonNull;
 import org.misaka.api.common.network.packet.S2CPacket;
 import org.academy.internal.common.network.PacketTypes;
@@ -93,9 +95,13 @@ import org.academy.internal.common.attachment.AttachmentTypes;
 import org.academy.internal.common.world.damagesource.CtaFriendlyFireWhitelist;
 import org.academy.internal.common.world.damagesource.ReflectedSkillDamageSource;
 
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Objects;
 import java.util.UUID;
+import java.util.function.Consumer;
 
 import static org.academy.internal.common.entitycontrol.GameTestAttributes.requireAttribute;
 
@@ -137,8 +143,8 @@ public final class HostileTargetGameTests {
                 profile, cookie.clientInformation());
         var server = helper.getLevel().getServer();
         server.getPlayerList().loadPlayerData(player.nameAndId()).ifPresent(tag ->
-                player.load(net.minecraft.world.level.storage.TagValueInput.create(
-                        net.minecraft.util.ProblemReporter.DISCARDING, server.registryAccess(), tag)));
+                player.load(TagValueInput.create(
+                        ProblemReporter.DISCARDING, server.registryAccess(), tag)));
         var connection = new Connection(PacketFlow.SERVERBOUND);
         new EmbeddedChannel(connection);
         helper.getLevel().getServer().getPlayerList().placeNewPlayer(connection, player, cookie);
@@ -251,7 +257,7 @@ public final class HostileTargetGameTests {
         }
 
         var target = helper.spawn(EntityTypes.SKELETON, 5, 3, 5);
-        target.setItemSlot(net.minecraft.world.entity.EquipmentSlot.CHEST,
+        target.setItemSlot(EquipmentSlot.CHEST,
                 new ItemStack(net.minecraft.world.item.Items.DIAMOND_CHESTPLATE));
         target.setData(AttachmentTypes.LIVING_EROSION, MaterialGrid.box(0, 0, 0, 16, 4, 16));
         var aim = LivingErosion.aimPoint(target);
@@ -275,7 +281,7 @@ public final class HostileTargetGameTests {
 
     private static void beamBurst(GameTestHelper helper, ServerPlayer first, ServerPlayer second, Runnable finish) {
         var level = first.level();
-        var expected = new java.util.LinkedHashMap<BlockPos, Integer>();
+        var expected = new LinkedHashMap<BlockPos, Integer>();
         for (var owner : List.of(first, second)) {
             enableMeltdowner(owner, Skills.SINGLE_HIGH_SPEED_ELECTRON_BEAM.get());
             DestroyBlocksSetting.setDestroyBlocksEnabled(owner, true);
@@ -380,7 +386,7 @@ public final class HostileTargetGameTests {
         var packet = new Request(command);
         packet.setPacketListener(player.connection);
         ZeroDimensionTransferServer.handle(packet);
-        var replies = new java.util.ArrayList<State>();
+        var replies = new ArrayList<State>();
         readReplies(player, buffer -> {
             if (VarInt.read(buffer) == PacketTypes.ZERO_DIMENSION_TRANSFER_RESPONSE.get().getPacketId()) {
                 replies.add(Response.CODEC.decode(buffer).state);
@@ -390,7 +396,7 @@ public final class HostileTargetGameTests {
         return replies.getFirst();
     }
 
-    private static void readReplies(ServerPlayer player, java.util.function.Consumer<io.netty.buffer.ByteBuf> reader) {
+    private static void readReplies(ServerPlayer player, Consumer<ByteBuf> reader) {
         var connection = player.connection.getConnection();
         var channel = (EmbeddedChannel) connection.channel();
         connection.flushChannel();
@@ -452,7 +458,7 @@ public final class HostileTargetGameTests {
 
     private static ErosionFragment fragment(GameTestHelper helper, Vec3 origin) {
         var level = helper.getLevel();
-        var piece = new ErosionFragment.Piece(Vec3.ZERO, new Vec3(1, 1, 1), new org.joml.Quaternionf(),
+        var piece = new ErosionFragment.Piece(Vec3.ZERO, new Vec3(1, 1, 1), new Quaternionf(),
                 Blocks.AIR.defaultBlockState(), 0, MaterialGrid.FULL);
         check(helper, ErosionFragment.spawn(level, origin, List.of(piece), Vec3.ZERO, 0), "Fragment spawn failed");
         return level.getEntitiesOfClass(ErosionFragment.class, new AABB(origin, origin.add(1, 1, 1))).getFirst();
@@ -552,7 +558,7 @@ public final class HostileTargetGameTests {
     }
 
     private static List<SkillVfxState.Beam> flashes(ServerPlayer player) {
-        var beams = new java.util.ArrayList<SkillVfxState.Beam>();
+        var beams = new ArrayList<SkillVfxState.Beam>();
         readReplies(player, buffer -> {
             if (VarInt.read(buffer) == PacketTypes.SKILL_VFX.get().getPacketId()
                     && SkillVfxPacket.CODEC.decode(buffer).state instanceof SkillVfxState.Beam beam) {
@@ -620,7 +626,7 @@ public final class HostileTargetGameTests {
                 health[i] = target.getHealth();
             }
             check(helper, hits[0] >= 2 && hits[1] >= 2,
-                    "Cruise hits: armored=" + hits[0] + ", bare=" + hits[1] + ", health=" + java.util.Arrays.toString(health));
+                    "Cruise hits: armored=" + hits[0] + ", bare=" + hits[1] + ", health=" + Arrays.toString(health));
         }).thenExecute(() -> {
             targets.forEach(Entity::discard);
             finish.run();
@@ -654,7 +660,7 @@ public final class HostileTargetGameTests {
         } catch (Exception failure) {
             throw new IllegalStateException("Repeated needle transfer failed", failure);
         }
-        var drops = owner.level().getEntitiesOfClass(ItemEntity.class, new net.minecraft.world.phys.AABB(pos));
+        var drops = owner.level().getEntitiesOfClass(ItemEntity.class, new AABB(pos));
         int count = drops.stream().map(ItemEntity::getItem).filter(stack -> stack.is(Items.NEEDLE.get()))
                 .mapToInt(ItemStack::getCount).sum();
         check(helper, owner.getInventory().getItem(8).isEmpty() && count == 6, "Expected six needles, found " + count);
@@ -675,10 +681,10 @@ public final class HostileTargetGameTests {
         var end = Objects.requireNonNull(owner.level().getServer().getLevel(Level.END));
         end.setChunkForced(2, 2, true);
         helper.startSequence().thenWaitUntil(() -> check(helper,
-                end.isPositionEntityTicking(new net.minecraft.core.BlockPos(40, 160, 40))
-                        && end.areEntitiesLoaded(net.minecraft.world.level.ChunkPos.pack(2, 2)),
+                end.isPositionEntityTicking(new BlockPos(40, 160, 40))
+                        && end.areEntitiesLoaded(ChunkPos.pack(2, 2)),
                 "Waiting for End entities")).thenExecute(() -> {
-            var spawned = new java.util.ArrayList<Entity>();
+            var spawned = new ArrayList<Entity>();
             try {
                 check(helper, TeleportSync.teleportInstantly(owner, end, new Vec3(36.5, 160, 40.5)),
                         "Cannot reach the End");
@@ -769,7 +775,7 @@ public final class HostileTargetGameTests {
         check(helper, !HostileTargets.isMarked(attacker, magnetic), "Synthetic magnetic melee must not mark");
     }
 
-    private static void expiry(GameTestHelper helper, ServerPlayer attacker, ServerPlayer other, Runnable finish) {
+    private static void expiry(GameTestHelper helper, ServerPlayer attacker, Runnable finish) {
         var automaticTarget = pig(helper);
         var refreshedTarget = pig(helper);
         HostileTargets.mark(attacker, automaticTarget);
@@ -846,7 +852,7 @@ public final class HostileTargetGameTests {
         pet.discard();
     }
 
-    private static void cleanup(GameTestHelper helper, ServerPlayer attacker, ServerPlayer other) {
+    private static void cleanup(GameTestHelper helper, ServerPlayer attacker) {
         var target = pig(helper);
         HostileTargets.mark(attacker, target);
         target.discard();
@@ -883,7 +889,7 @@ public final class HostileTargetGameTests {
                 if (players.getPlayer(other.getUUID()) != null) players.remove(other);
             };
             if (scenario.equals("expiry")) {
-                expiry(helper, attacker, other, finish);
+                expiry(helper, attacker, finish);
                 return;
             }
             if (scenario.startsWith("cut_")) {
@@ -931,7 +937,7 @@ public final class HostileTargetGameTests {
                     case "automatic" -> automatic(helper, attacker, other);
                     case "protection" -> protection(helper, attacker, other);
                     case "cta_friendly_fire" -> ctaFriendlyFire(helper, attacker, other);
-                    case "cleanup" -> cleanup(helper, attacker, other);
+                    case "cleanup" -> cleanup(helper, attacker);
                     default -> throw new IllegalArgumentException(scenario);
                 }
                 helper.succeed();

@@ -117,7 +117,7 @@ public final class MusicPlaybackClientSmoke {
                     RoomSessionController.INSTANCE.createRoom("Playback smoke");
                     next();
                 }
-                case 3 -> {
+                case 3, 25 -> {
                     if (RoomSessionController.INSTANCE.getRoomState() == null) return;
                     RoomSessionController.INSTANCE.playTrack(sharedTrack);
                     next();
@@ -269,11 +269,6 @@ public final class MusicPlaybackClientSmoke {
                     RoomSessionController.INSTANCE.createRoom("Playback smoke again");
                     next();
                 }
-                case 25 -> {
-                    if (RoomSessionController.INSTANCE.getRoomState() == null) return;
-                    RoomSessionController.INSTANCE.playTrack(sharedTrack);
-                    next();
-                }
                 case 26 -> {
                     if (!roomPlaying(backend) || ticks < 20) return;
                     clickLocalTrack();
@@ -361,14 +356,14 @@ public final class MusicPlaybackClientSmoke {
                 default -> throw new IllegalStateException("Unknown stage " + stage);
             }
         } catch (Throwable failure) {
-            AcademyCraft.LOGGER.error("MUSIC_PLAYBACK_CLIENT_SMOKE_FAILED stage=" + stage, failure);
+            AcademyCraft.LOGGER.error("MUSIC_PLAYBACK_CLIENT_SMOKE_FAILED stage={}", stage, failure);
             try { write(client, false, failure); } catch (Exception ignored) { }
             finished = true;
             client.stop();
         }
     }
 
-    private static MusicInfo track(String name, String title) throws Exception {
+    private static MusicInfo track(String name, String title) {
         var id = Identifier.parse("minecraft:sounds/music/game/" + name + ".ogg");
         var source = MusicSource.Companion.fromIdentifier(id);
         int duration;
@@ -445,7 +440,7 @@ public final class MusicPlaybackClientSmoke {
                 "normal play/pause icon stale: " + id);
     }
 
-    private static String currentTimeText() { return ((TextWidget) requireWidget(content, "time_current")).getText().toString(); }
+    private static String currentTimeText() { return ((TextWidget) requireWidget(content, "time_current")).getText(); }
 
     private static void assertSearchIcon(Minecraft client, Widget row, String action, Identifier expected) {
         var icon = (ImageWidget) requireWidget(requireWidget(row, action), "icon");
@@ -494,7 +489,7 @@ public final class MusicPlaybackClientSmoke {
             check(name.getWidth() >= 70f && name.getHeight() > 0f && !name.getText().isBlank(),
                     "search result title has no readable space: " + name.getWidth() + "x" + name.getHeight());
             var count = (TextWidget) requireWidget(content, "search_count");
-            check(count.isVisible() && count.getText().toString().endsWith("(" + search.getResults().size() + ")"),
+            check(count.isVisible() && count.getText().endsWith("(" + search.getResults().size() + ")"),
                     "search result count stale in GUI");
             result.put("passed", true);
             result.put("result_row_visible", true);

@@ -6,6 +6,7 @@ import java.nio.ByteBuffer;
 import java.util.HashSet;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class CurveToMeshBuilderTest {
@@ -63,7 +64,7 @@ class CurveToMeshBuilderTest {
         buffer.clear();
         var reused = buffer.add();
         assertEquals(0, reused.maxTubeSegments(), "A later main column must not inherit attachment LOD");
-        assertTrue(!reused.endCap(), "Ordinary arcs must not inherit the beam's terminal disk");
+        assertFalse(reused.endCap(), "Ordinary arcs must not inherit the beam's terminal disk");
     }
 
     @Test
@@ -77,8 +78,8 @@ class CurveToMeshBuilderTest {
         var size = CurveToMeshBuilder.measure(arc, 8);
         assertEquals(50, size.vertices());
         assertEquals(144, size.indices());
-        var vertices = java.nio.ByteBuffer.allocate(size.vertices() * 48);
-        var indices = java.nio.ByteBuffer.allocate(size.indices() * 4);
+        var vertices = ByteBuffer.allocate(size.vertices() * 48);
+        var indices = ByteBuffer.allocate(size.indices() * 4);
         assertEquals(size.vertices(), CurveToMeshBuilder.append(arc, 8, 1, 1, 1, 1, 1,
                 vertices, indices, 100));
         assertEquals(vertices.capacity(), vertices.position());
@@ -143,7 +144,8 @@ class CurveToMeshBuilderTest {
         var ny = buf.getFloat(16);
         var nz = buf.getFloat(20);
         var nlen = (float) Math.sqrt(nx * nx + ny * ny + nz * nz);
-        assertEquals(1.0f, nlen, 0.01f, "Normal should be unit length");
+        assertEquals(1.0f, nlen, 0.01f,
+                () -> "Normal should be unit length at vertex (" + px + ", " + py + ", " + pz + ")");
     }
 
     @Test

@@ -17,20 +17,21 @@ class ControlSovereigntyTest {
         var book = new LeaseBook(transitions::add);
         var source = Identifier.parse("academy:control");
         var other = Identifier.parse("academy:shield");
-        var first = book.grant(source);
-        var second = book.grant(source);
-        book.maintain(other, true);
-        book.maintain(other, true);
-        first.release();
-        first.release();
-        book.maintain(other, false);
-        assertEquals(List.of(true), transitions);
-        book.clear();
-        var next = book.grant(source);
-        second.release();
-        assertEquals(List.of(true, false, true), transitions);
-        next.release();
-        assertEquals(List.of(true, false, true, false), transitions);
+        try (var first = book.grant(source); var second = book.grant(source)) {
+            book.maintain(other, true);
+            book.maintain(other, true);
+            first.release();
+            first.release();
+            book.maintain(other, false);
+            assertEquals(List.of(true), transitions);
+            book.clear();
+            try (var next = book.grant(source)) {
+                second.release();
+                assertEquals(List.of(true, false, true), transitions);
+                next.release();
+                assertEquals(List.of(true, false, true, false), transitions);
+            }
+        }
     }
 
     @Test

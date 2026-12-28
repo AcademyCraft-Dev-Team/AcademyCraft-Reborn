@@ -13,7 +13,6 @@ import net.minecraft.network.protocol.game.ClientboundSetEntityMotionPacket;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.network.ServerGamePacketListenerImpl;
-import net.minecraft.sounds.SoundSource;
 import net.minecraft.util.Mth;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.Entity;
@@ -26,6 +25,7 @@ import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.event.entity.player.PlayerEvent;
 import net.neoforged.neoforge.event.tick.PlayerTickEvent;
 import org.academy.AcademyCraft;
 import org.academy.api.common.ability.SkillCastPoseId;
@@ -58,7 +58,7 @@ import org.academy.internal.common.ability.proficiency.ProficiencyPolicy;
 import org.academy.internal.common.ability.effect.TimedSkillEffectRuntime;
 import org.academy.internal.common.entitycontrol.EntityMotionGuard;
 import org.academy.internal.common.network.PacketTypes;
-import org.academy.internal.common.sounds.SoundEvents;
+import org.academy.internal.common.sounds.SkillSounds;
 import org.academy.internal.common.world.damagesource.DamageTypes;
 import org.academy.internal.common.world.damagesource.PvpSetting;
 import org.academy.internal.common.world.damagesource.SkillDamageUtil;
@@ -77,6 +77,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.WeakHashMap;
+import java.util.function.Predicate;
 
 public final class VectorAccel extends Skill {
     public static final long MAX_CHARGE_TICKS = 40;
@@ -149,7 +150,7 @@ public final class VectorAccel extends Skill {
                 }
 
                 @Override
-                public VectorAccel.Client.Config getDefault() {
+                public Config getDefault() {
                     return new Config();
                 }
 
@@ -446,7 +447,7 @@ public final class VectorAccel extends Skill {
                     / Math.max(1L, maxChargeTicks), 0.0f, 1.0f);
         }
 
-        public static Vec3 normalizeDashDirection(Vec3 direction) {
+        public static Vec3 normalizeDashDirection(@Nullable Vec3 direction) {
             if (direction == null
                     || !Double.isFinite(direction.x)
                     || !Double.isFinite(direction.y)
@@ -473,6 +474,7 @@ public final class VectorAccel extends Skill {
             if (!Skills.VECTOR_ACCEL.get().isEnabled(player)) return;
             CHARGES.put(player, new Charge(player.level()));
             AbilityCastPresentation.beginChargePose(player, SkillCastPoseId.VECTOR_CHARGE_BRACE, VectorAccel.class, 0.0f);
+            SkillSounds.VECTOR_ACCEL_CHARGE.start(player);
         }
 
         @SubscribePacket
@@ -498,8 +500,7 @@ public final class VectorAccel extends Skill {
                             () -> player.setDeltaMovement(direction.scale(getSpeed(chargeRatio)))
                     );
                     player.resetFallDistance();
-                    player.level().playSound(null, player.blockPosition(), SoundEvents.VECTOR_ACCEL.get(),
-                            SoundSource.PLAYERS, 1.0f, 1.0f);
+                    (chargeRatio >= 1.0f ? SkillSounds.VECTOR_ACCEL_MAX : SkillSounds.VECTOR_ACCEL_GO).play(player);
                     player.connection.send(new ClientboundSetEntityMotionPacket(player));
                     AcceleratorVisualEffects.vectorAccelBurst(player, origin, direction);
                     if (skill.hasProficiencyMilestone(player, 3)) {
@@ -545,6 +546,7 @@ public final class VectorAccel extends Skill {
 
         private static void endChargePose(ServerPlayer player) {
             AbilityCastPresentation.endChargePose(player, SkillCastPoseId.VECTOR_CHARGE_BRACE, VectorAccel.class);
+            SkillSounds.VECTOR_ACCEL_CHARGE.stop(player);
         }
 
         private static final class Charge {
@@ -573,16 +575,16 @@ public final class VectorAccel extends Skill {
         }
 
         @SubscribeEvent
-        public static void onLogout(net.neoforged.neoforge.event.entity.player.PlayerEvent.PlayerLoggedOutEvent event) {
+        public static void onLogout(PlayerEvent.PlayerLoggedOutEvent event) {
             if (event.getEntity() instanceof ServerPlayer player) Server.clearCharge(player);
         }
 
         @SubscribeEvent
-        public static void onDimensionChange(net.neoforged.neoforge.event.entity.player.PlayerEvent.PlayerChangedDimensionEvent event) {
+        public static void onDimensionChange(PlayerEvent.PlayerChangedDimensionEvent event) {
             if (event.getEntity() instanceof ServerPlayer player) Server.clearCharge(player);
         }
 
-        public static void tickDashImpact(LivingEntity player, java.util.function.Predicate<LivingEntity> permitted, float multiplier) {
+        public static void tickDashImpact(LivingEntity player, Predicate<LivingEntity> permitted, float multiplier) {
             var skill = Skills.VECTOR_ACCEL.get();
             var now = player.level().getGameTime();
             var impact = TimedSkillEffectRuntime.get(

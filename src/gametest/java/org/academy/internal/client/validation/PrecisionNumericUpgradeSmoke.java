@@ -5,6 +5,7 @@ import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.Screenshot;
+import net.minecraft.client.tutorial.TutorialSteps;
 import net.minecraft.resources.Identifier;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
@@ -60,7 +61,7 @@ public final class PrecisionNumericUpgradeSmoke {
     private static volatile boolean screenshotDone;
     private static volatile Throwable screenshotFailure;
 
-    @SubscribeEvent public static void tick(ClientTickEvent.Post event) {
+    @SubscribeEvent public static void tick(ClientTickEvent.Post ignored) {
         if (!ENABLED || finished) return;
         var client = Minecraft.getInstance();
         if (client.player == null || client.level == null || client.getSingleplayerServer() == null) return;
@@ -72,7 +73,7 @@ public final class PrecisionNumericUpgradeSmoke {
                     language = client.getLanguageManager().getSelected();
                     check(Set.of("zh_cn", "en_us").contains(language), "externally configure zh_cn or en_us");
                     client.options.pauseOnLostFocus = false; client.gui.setScreen(null);
-                    client.getTutorial().setStep(net.minecraft.client.tutorial.TutorialSteps.NONE); client.gui.toastManager().clear();
+                    client.getTutorial().setStep(TutorialSteps.NONE); client.gui.toastManager().clear();
                     original = originalProgram();
                     pending = server(player -> {
                         var system = AbilitySystemServer.getSystem(player);
@@ -115,10 +116,10 @@ public final class PrecisionNumericUpgradeSmoke {
                     if (!screenshotDone) return;
                     clickUpgrade("numericUpgradeKeepBounds"); check(plan() == null, "keep-original action left the modal open");
                     same(original, document().program(), "keeping the old graph changed its bytes");
-                    check(history("undo") == 0, "opening/keeping a preview created undo history");
+                    check(undoHistorySize() == 0, "opening/keeping a preview created undo history");
                     tool(11); check(plan() != null, "second explicit preview was unavailable"); clickUpgrade("numericUpgradeApplyBounds");
                     check(plan() == null, "apply did not close its modal"); same(candidate, document().program(), "apply did not install the reviewed candidate");
-                    check(history("undo") == 1 && document().validation().valid(), "upgrade was not one valid editable history operation");
+                    check(undoHistorySize() == 1 && document().validation().valid(), "upgrade was not one valid editable history operation");
                     backup = (ProgramUpgradeBackup.Receipt) screenField("numericUpgradeLastBackup");
                     check(backup != null && Files.isRegularFile(backup.path()) && backup.path().toRealPath().startsWith(isolated(client)), "local backup was not written inside the isolated game directory");
                     var json = JsonParser.parseString(Files.readString(backup.path())).getAsJsonObject();
@@ -127,7 +128,7 @@ public final class PrecisionNumericUpgradeSmoke {
                     var book = Objects.requireNonNull(saved(client), "Lost synchronized book");
                     same(original, book.slot(0).program(), "apply silently saved the server graph");
                     var metrics = ProgramNetworkMetrics.snapshot();
-                    check(calls(metrics, "save", "send") == 0 && calls(metrics, "execute", "send") == 1,
+                    check(sendCalls(metrics, "save") == 0 && sendCalls(metrics, "execute") == 1,
                             "preview or draft application sent an unexpected save/execute packet");
                     EVIDENCE.put("preview_apply_network", metrics); EVIDENCE.put("backup", isolated(client).relativize(backup.path()).toString());
                     CHECKS.add("Preview/keep/apply changed only the reviewed draft after creating a recoverable local backup; saved graph and execution count stayed unchanged");
@@ -136,7 +137,7 @@ public final class PrecisionNumericUpgradeSmoke {
                     CHECKS.add("One ordinary undo and redo preserved full graph, configuration, ports and layout");
                     screenshot("applied"); next();
                 }
-                case 6 -> {
+                case 6, 11 -> {
                     if (!screenshotDone) return;
                     tool(9); client.gui.setScreen(null); next();
                 }
@@ -167,7 +168,6 @@ public final class PrecisionNumericUpgradeSmoke {
                     CHECKS.add("The documented original_clipboard + normal import restored the complete original draft");
                     screenshot("restored"); next();
                 }
-                case 11 -> { if (!screenshotDone) return; tool(9); client.gui.setScreen(null); next(); }
                 case 12 -> {
                     var book = Objects.requireNonNull(saved(client), "Lost synchronized book");
                     if (book.revision() != revision + 1) return;
@@ -185,7 +185,7 @@ public final class PrecisionNumericUpgradeSmoke {
         } catch (Throwable failure) { finish(client, failure); }
     }
 
-    @SubscribeEvent public static void render(RenderFrameEvent.Post event) {
+    @SubscribeEvent public static void render(RenderFrameEvent.Post ignored) {
         if (!ENABLED || screenshotRequested == null) return;
         var client = Minecraft.getInstance(); if (client.gui.overlay() != null) return;
         if (screenshotFrames++ == 0) { client.gui.toastManager().clear(); return; }
@@ -232,7 +232,7 @@ public final class PrecisionNumericUpgradeSmoke {
     }
     private static ProgramNumericUpgrades.Plan plan() throws Exception { return (ProgramNumericUpgrades.Plan) screenField("numericUpgradePreview"); }
     private static ProgramEditorDocument document() throws Exception { return (ProgramEditorDocument) screenField("document"); }
-    private static int history(String name) throws Exception { return ((Deque<?>) screenField(name)).size(); }
+    private static int undoHistorySize() throws Exception { return ((Deque<?>) screenField("undo")).size(); }
     private static int number(String name) throws Exception { return ((Number) screenField(name)).intValue(); }
     private static Object screenField(String name) throws Exception { return field(screen, ModularProgramScreen.class, name); }
     private static Object field(Object owner, Class<?> type, String name) throws Exception { var field = type.getDeclaredField(name); field.setAccessible(true); return field.get(owner); }
@@ -249,7 +249,13 @@ public final class PrecisionNumericUpgradeSmoke {
     }
     private static ProgramBook saved(Minecraft client) throws Exception { var state = state(client); return state == null ? null : (ProgramBook) field(state, state.getClass(), "saved"); }
     @SuppressWarnings("unchecked") private static Map<Integer, List<ProgramRunTrace.Step>> traces(Minecraft client) throws Exception { var state = state(client); return (Map<Integer, List<ProgramRunTrace.Step>>) field(state, state.getClass(), "runTraces"); }
-    @SuppressWarnings("unchecked") private static long calls(Map<String, Object> metrics, String kind, String phase) { return ((List<Map<String, Object>>) metrics.get("operations")).stream().filter(row -> kind.equals(row.get("kind")) && phase.equals(row.get("phase"))).mapToLong(row -> ((Number) row.get("calls")).longValue()).sum(); }
+    @SuppressWarnings("unchecked")
+    private static long sendCalls(Map<String, Object> metrics, String kind) {
+        return ((List<Map<String, Object>>) metrics.get("operations")).stream()
+                .filter(row -> kind.equals(row.get("kind")) && "send".equals(row.get("phase")))
+                .mapToLong(row -> ((Number) row.get("calls")).longValue())
+                .sum();
+    }
     private static Path isolated(Minecraft client) { var path = client.gameDirectory.toPath().toAbsolutePath().normalize(); check(path.getParent().getFileName().toString().equals("run") && path.getFileName().toString().startsWith("native-sublevel-direct-smoke-precision-numeric-upgrade-"), "a disposable copied numeric-upgrade world is required"); return path; }
     private static void next() { phase++; phaseTicks = 0; }
     private static void finish(Minecraft client, Throwable failure) {

@@ -1,6 +1,7 @@
 package org.academy.api.client.render.vfxgraph.arc;
 
 import java.util.Arrays;
+import java.util.Objects;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -178,7 +179,7 @@ public final class ArcCurve {
     public String layer() { return layer; }
 
     public void setLayer(String name) {
-        layer = java.util.Objects.requireNonNull(name);
+        layer = Objects.requireNonNull(name);
     }
 
     public void setEndCap(boolean endCap) {

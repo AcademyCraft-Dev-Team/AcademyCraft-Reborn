@@ -31,8 +31,8 @@ final class NativePhysicsSmokeChecks {
             require(bindingModule.equals(nativeModule.isNamed() ? nativeModule.getName() : "ALL-UNNAMED")
                             || "ALL-UNNAMED".equals(bindingModule) && bindingNativeAccess,
                     "Unexpected native physics binding module");
-            var floor = world.createBody(BodyType.FIXED, pose(0, -0.5, 0), boxes(8, 0.5, 8), 1, 0.6, 0, false);
-            var falling = world.createBody(BodyType.DYNAMIC, pose(0, 4, 0), boxes(0.5, 0.5, 0.5), 1, 0.6, 0, true);
+            var floor = world.createBody(BodyType.FIXED, poseAtHeight(-0.5), unitHeightBox(8, 8), 1, 0.6, 0, false);
+            var falling = world.createBody(BodyType.DYNAMIC, poseAtHeight(4), unitHeightBox(0.5, 0.5), 1, 0.6, 0, true);
             for (int step = 0; step < 60; step++) world.step(1.0 / 120.0, 1);
             double intermediate = falling.pose().position().y();
             require(intermediate > 2 && intermediate < 3.1 && falling.linearVelocity().y() < -4,
@@ -51,12 +51,12 @@ final class NativePhysicsSmokeChecks {
                 + "\nclosed=true\n";
     }
 
-    private static PhysicsPose pose(double x, double y, double z) {
-        return new PhysicsPose(new PhysicsVector(x, y, z), PhysicsQuaternion.IDENTITY);
+    private static PhysicsPose poseAtHeight(double y) {
+        return new PhysicsPose(new PhysicsVector(0.0, y, 0.0), PhysicsQuaternion.IDENTITY);
     }
 
-    private static List<PhysicsBox> boxes(double x, double y, double z) {
-        return List.of(new PhysicsBox(PhysicsVector.ZERO, PhysicsQuaternion.IDENTITY, new PhysicsVector(x, y, z)));
+    private static List<PhysicsBox> unitHeightBox(double x, double z) {
+        return List.of(new PhysicsBox(PhysicsVector.ZERO, PhysicsQuaternion.IDENTITY, new PhysicsVector(x, 0.5, z)));
     }
 
     private static void require(boolean condition, String message) {

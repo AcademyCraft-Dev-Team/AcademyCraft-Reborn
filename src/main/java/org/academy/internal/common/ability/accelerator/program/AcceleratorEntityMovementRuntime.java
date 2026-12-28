@@ -73,7 +73,7 @@ public final class AcceleratorEntityMovementRuntime {
     }
 
     @SubscribeEvent
-    public static void onServerTick(ServerTickEvent.Pre event) {
+    public static void onServerTick(ServerTickEvent.Pre ignored) {
         for (var movement : List.copyOf(ACTIVE.values())) movement.tick();
     }
 
@@ -165,7 +165,7 @@ public final class AcceleratorEntityMovementRuntime {
     }
 
     private static void setVelocity(
-            ServerPlayer controller,
+            @Nullable ServerPlayer controller,
             Entity target,
             Vec3 velocity
     ) {

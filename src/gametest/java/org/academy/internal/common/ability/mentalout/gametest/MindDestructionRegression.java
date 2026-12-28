@@ -2,13 +2,16 @@ package org.academy.internal.common.ability.mentalout.gametest;
 
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.network.chat.Component;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.ai.attributes.Attributes;
+import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.storage.ServerLevelData;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
+import net.neoforged.neoforge.event.entity.player.PlayerEvent;
 import org.academy.AcademyCraft;
 import org.academy.api.common.entitycontrol.*;
 import org.academy.api.server.ability.AbilityResourceAccount;
@@ -19,18 +22,23 @@ import org.academy.api.server.time.TemporalApi;
 import org.academy.api.server.time.TemporalChannel;
 import org.academy.internal.common.ability.AbilityCategories;
 import org.academy.internal.common.ability.Skills;
+import org.academy.internal.common.ability.mentalout.control.MentalControlEvents;
 import org.academy.internal.common.ability.mentalout.resistance.MentalResistanceManager;
 import org.academy.internal.common.ability.mentalout.skills.lv5.MindDestruction;
 import org.academy.internal.common.skilldata.OutputControlData;
+import org.academy.internal.common.world.damagesource.PvpSetting;
+import org.jspecify.annotations.Nullable;
 
 import java.lang.reflect.Field;
+import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 
 import static org.academy.internal.common.entitycontrol.GameTestAttributes.requireAttribute;
 
 /** Exercises actual skill pulses and suppression in the isolated mental-defense test environment. */
 final class MindDestructionRegression {
-    private static final net.minecraft.resources.Identifier SOURCE = AcademyCraft.academy("test_mind_destruction");
+    private static final Identifier SOURCE = AcademyCraft.academy("test_mind_destruction");
 
     private MindDestructionRegression() {}
 
@@ -42,7 +50,7 @@ final class MindDestructionRegression {
             verifyHealthGuard(helper, immune);
         } finally {
             MindDestruction.releaseEntity(controller.getUUID());
-            for (var entity : java.util.List.of(immune, resistant, plain, player)) {
+            for (var entity : List.of(immune, resistant, plain, player)) {
                 MagneticFieldEffects.setPassives(entity, false);
                 MentalResistanceManager.releaseEntity(entity.getUUID());
                 MentalImmunity.set(entity, SOURCE, Component.empty(), false);
@@ -127,7 +135,7 @@ final class MindDestructionRegression {
         var stupor = (ControlHandle) value(effect, "stupor");
         helper.assertTrue(stupor != null && !stupor.isClosed(), "Tagged resistance allows initial stupor");
         pulse(server, effect);
-        helper.assertTrue(resistant.isAlive() && resistant.getHealth() == 1 && stupor.isClosed(),
+        helper.assertTrue(resistant.isAlive() && resistant.getHealth() == 1 && Objects.requireNonNull(stupor).isClosed(),
                 "Latent tagged resistance must be stripped and stupor released on a lethal pulse");
 
         plain.setHealth(5);
@@ -187,9 +195,9 @@ final class MindDestructionRegression {
         }
         helper.assertTrue(MentalResistanceManager.isManuallyResistant(player), "Manual resistance setup must break free");
         player.connection.markClientLoaded();
-        player.setGameMode(net.minecraft.world.level.GameType.SURVIVAL);
-        org.academy.internal.common.world.damagesource.PvpSetting.trySetPvpEnabled(controller, true);
-        org.academy.internal.common.world.damagesource.PvpSetting.trySetPvpEnabled(player, true);
+        player.setGameMode(GameType.SURVIVAL);
+        PvpSetting.trySetPvpEnabled(controller, true);
+        PvpSetting.trySetPvpEnabled(player, true);
         player.setHealth(5);
         pulse(server, start(controller, player, false));
         helper.assertTrue(player.isAlive() && player.getHealth() == 1 && MentalImmunity.isSuppressed(player),
@@ -197,8 +205,8 @@ final class MindDestructionRegression {
         MentalControlApi.restoreMentalProtection(player);
         helper.assertValueEqual(MentalControlApi.resistanceRemainingTicks(player), 0L, "Manual immunity timer must be deleted");
         MentalControlApi.suppressMentalProtection(player);
-        org.academy.internal.common.ability.mentalout.control.MentalControlEvents.onPlayerClone(
-                new net.neoforged.neoforge.event.entity.player.PlayerEvent.Clone(player, player, true));
+        MentalControlEvents.onPlayerClone(
+                new PlayerEvent.Clone(player, player, true));
         helper.assertTrue(!MentalImmunity.isSuppressed(player), "Respawn must restore the ability to gain protection");
     }
 
@@ -236,7 +244,7 @@ final class MindDestructionRegression {
         try {
             var method = MindDestruction.class.getDeclaredMethod("start", ServerPlayer.class, LivingEntity.class, boolean.class);
             method.setAccessible(true);
-            var before = java.util.List.copyOf(effects().values());
+            var before = List.copyOf(effects().values());
             method.invoke(null, controller, target, stupor);
             return effects().values().stream().filter(value -> !before.contains(value)).findFirst().orElseThrow();
         } catch (ReflectiveOperationException error) { throw new AssertionError(error); }
@@ -248,9 +256,9 @@ final class MindDestructionRegression {
         MentalResistanceManager.Server.input(packet);
     }
 
-    private static Map<?, ?> effects() { return (Map<?, ?>) value(MindDestruction.class, "ACTIVE"); }
+    private static Map<?, ?> effects() { return (Map<?, ?>) Objects.requireNonNull(value(MindDestruction.class, "ACTIVE")); }
 
-    private static Object value(Object instance, String name) {
+    private static @Nullable Object value(Object instance, String name) {
         try {
             return field(instance instanceof Class<?> type ? type : instance.getClass(), name)
                     .get(instance instanceof Class<?> ? null : instance);

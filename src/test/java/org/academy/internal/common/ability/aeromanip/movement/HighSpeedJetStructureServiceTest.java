@@ -9,6 +9,7 @@ import org.junit.jupiter.api.Test;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -66,7 +67,7 @@ class HighSpeedJetStructureServiceTest {
         var limits = new AABB(-100.0, -64.0, -100.0, 100.0, 320.0, 100.0);
         var bounds = HighSpeedJetStructureService.regionBounds(
                 List.of(new BlockPos(0, 64, 0)), new Vec3(0.0, 0.0, 1.0), -64.0, 320.0, limits);
-        assertTrue(bounds != null);
+        assertNotNull(bounds);
         assertEquals(24.0, bounds.getZsize(), 1.0e-9);
         assertTrue(bounds.minX < 0.5 && bounds.maxX > 0.5);
         assertTrue(bounds.minY < 64.5 && bounds.maxY > 64.5);
@@ -110,7 +111,7 @@ class HighSpeedJetStructureServiceTest {
         var limits = new AABB(-100.0, -64.0, -100.0, 100.0, 320.0, 10.0);
         var bounds = HighSpeedJetStructureService.regionBounds(
                 List.of(new BlockPos(0, 64, 0)), new Vec3(0.0, 0.0, 1.0), -64.0, 320.0, limits);
-        assertTrue(bounds != null);
+        assertNotNull(bounds);
         assertEquals(10.0, bounds.maxZ, 1.0e-9);
         assertTrue(bounds.minZ <= 0.0);
         assertTrue(bounds.getZsize() <= 24.0);

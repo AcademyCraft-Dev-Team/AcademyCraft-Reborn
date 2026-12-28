@@ -5,9 +5,12 @@ import org.academy.api.client.gui.layout.Gravity
 import org.academy.api.client.gui.layout.Orientation
 import org.academy.api.client.gui.layout.SizeMode
 import org.academy.api.client.gui.widget.*
+import org.academy.internal.common.network.misaka.RequestMisakaPanelPacket
+import org.academy.internal.common.network.misaka.SetMisakaAbilityPacket
 import org.academy.internal.common.world.entity.misaka.MisakaPersonality
 import org.academy.internal.common.world.entity.misaka.MobRelation
 import org.academy.internal.common.world.entity.misaka.WanderStyle
+import org.misaka.MisakaNetworkClient
 
 internal object MisakaPanelMainPage {
     fun build(host: MisakaPanelHost): LinearLayoutWidget {
@@ -174,16 +177,16 @@ internal object MisakaPanelMainPage {
                 }
                 if (host.data.privilege()) {
                     body.addChild("ability_${skill.id().path}", host.textActionButton("$name · $state") {
-                        org.misaka.MisakaNetworkClient.send(
-                            org.academy.internal.common.network.misaka.SetMisakaAbilityPacket(
+                        MisakaNetworkClient.send(
+                            SetMisakaAbilityPacket(
                                 host.data.entityUuid(), skill.id().toString(), !skill.enabled()))
                     })
                 } else body.addChild("ability_${skill.id().path}", host.infoRow(name, state))
             }
             body.addChild("ability_refresh", host.textActionButton(
                 Component.translatable("screen.academy.misaka_ability_refresh").string) {
-                org.misaka.MisakaNetworkClient.send(
-                    org.academy.internal.common.network.misaka.RequestMisakaPanelPacket(host.data.entityUuid()))
+                MisakaNetworkClient.send(
+                    RequestMisakaPanelPacket(host.data.entityUuid()))
             })
         }
         if (readOnly) {

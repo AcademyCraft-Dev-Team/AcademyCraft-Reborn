@@ -2,12 +2,19 @@ package org.academy.internal.client.validation;
 
 import com.google.gson.GsonBuilder;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.screens.PauseScreen;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.component.DataComponents;
+import net.minecraft.core.registries.Registries;
 import net.minecraft.network.chat.Component;
+import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceKey;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.Container;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
@@ -32,6 +39,12 @@ import org.academy.api.common.structure.upgrade.*;
 import org.academy.internal.common.structure.StructureBackendRouter;
 import org.academy.internal.common.structure.transaction.*;
 import org.academy.internal.common.structure.upgrade.lifecycle.*;
+import org.academy.internal.common.sublevel.SubLevelId;
+import org.academy.internal.common.sublevel.SubLevelInteractionService;
+import org.academy.internal.common.sublevel.SubLevelServer;
+import org.academy.internal.common.sublevel.SubLevelStructureRefs;
+import org.academy.internal.common.world.damagesource.DestroyBlocksSetting;
+import org.lwjgl.glfw.GLFW;
 
 import java.nio.file.*;
 import java.util.*;
@@ -57,7 +70,7 @@ public final class StructurePayloadSmoke {
             check(++age < 9000, "payload fixture deadline");
             if (player == null) {
                 player = event.getServer().getPlayerList().getPlayers().getFirst(); player.setGameMode(GameType.SURVIVAL);
-                org.academy.internal.common.world.damagesource.DestroyBlocksSetting.setDestroyBlocksEnabled(player, true);
+                DestroyBlocksSetting.setDestroyBlocksEnabled(player, true);
             }
             player.setNoGravity(true); player.setDeltaMovement(Vec3.ZERO); player.resetFallDistance();
             ticks++;
@@ -83,7 +96,7 @@ public final class StructurePayloadSmoke {
                 if (scenario != 4) {
                     var local = EXPECTED.keySet().stream().filter(pos -> EXPECTED.get(pos).blockEntityData() != null).findFirst().orElse(null);
                     if (local != null) {
-                        if (org.academy.internal.common.sublevel.SubLevelStructureRefs.isSubLevel(reference)) verifyNativeMenu(local);
+                        if (SubLevelStructureRefs.isSubLevel(reference)) verifyNativeMenu(local);
                         var stack = new ItemStack(Items.DIAMOND, 37); stack.set(DataComponents.CUSTOM_NAME, Component.literal("after capture"));
                         ((Container) liveEntity(local)).setItem(0, stack);
                         EXPECTED.put(local, StructureCellPayload.normalize(world.read(local)));
@@ -111,7 +124,7 @@ public final class StructurePayloadSmoke {
 
     private static void verifyNativeMenu(BlockPos local) {
         var entity = liveEntity(local);
-        var id = new org.academy.internal.common.sublevel.SubLevelId(reference.id());
+        var id = new SubLevelId(reference.id());
         var hit = StructureSpaces.resolve(player.level().getServer(), reference).orElseThrow().pose().localToWorldPoint(Vec3.atCenterOf(local));
         BlockEntity partner = null;
         if (entity.getBlockState().getBlock() instanceof ChestBlock && entity.getBlockState().getValue(ChestBlock.TYPE) != ChestType.SINGLE) {
@@ -119,27 +132,27 @@ public final class StructurePayloadSmoke {
         }
         var lockOwner = UUID.randomUUID();
         if (partner != null) {
-            PayloadIsolation.lock((net.minecraft.server.level.ServerLevel) partner.getLevel(), List.of(partner.getBlockPos()), lockOwner);
-            check(org.academy.internal.common.sublevel.SubLevelInteractionService.useBlock(player.level().getServer(), id,
-                    local, Direction.UP, hit, player, net.minecraft.world.InteractionHand.MAIN_HAND) == net.minecraft.world.InteractionResult.FAIL,
+            PayloadIsolation.lock((ServerLevel) partner.getLevel(), List.of(partner.getBlockPos()), lockOwner);
+            check(SubLevelInteractionService.useBlock(player.level().getServer(), id,
+                    local, Direction.UP, hit, player, InteractionHand.MAIN_HAND) == InteractionResult.FAIL,
                     "double chest opened through its locked other half");
             PayloadIsolation.release(player.level().getServer(), lockOwner);
         }
-        check(org.academy.internal.common.sublevel.SubLevelInteractionService.useBlock(player.level().getServer(), id,
-                local, Direction.UP, hit, player, net.minecraft.world.InteractionHand.MAIN_HAND).consumesAction(), "native menu did not open");
+        check(SubLevelInteractionService.useBlock(player.level().getServer(), id,
+                local, Direction.UP, hit, player, InteractionHand.MAIN_HAND).consumesAction(), "native menu did not open");
         check(player.containerMenu != player.inventoryMenu && player.containerMenu.stillValid(player), "native menu is invalid");
         check(player.containerMenu.getSlot(0).getItem().getCount() == 19, "native menu lost inventory");
         var guarded = partner == null ? entity : partner;
-        PayloadIsolation.lock((net.minecraft.server.level.ServerLevel) guarded.getLevel(), List.of(guarded.getBlockPos()), lockOwner);
+        PayloadIsolation.lock((ServerLevel) guarded.getLevel(), List.of(guarded.getBlockPos()), lockOwner);
         check(!player.containerMenu.stillValid(player), "pending container retained a usable menu");
         player.closeContainer();
         PayloadIsolation.release(player.level().getServer(), lockOwner);
     }
 
     private static BlockEntity liveEntity(BlockPos local) {
-        if (org.academy.internal.common.sublevel.SubLevelStructureRefs.isSubLevel(reference)) {
-            var runtime = org.academy.internal.common.sublevel.SubLevelServer.runtime(player.level()).orElseThrow();
-            var body = runtime.get(new org.academy.internal.common.sublevel.SubLevelId(reference.id())).orElseThrow();
+        if (SubLevelStructureRefs.isSubLevel(reference)) {
+            var runtime = SubLevelServer.runtime(player.level()).orElseThrow();
+            var body = runtime.get(new SubLevelId(reference.id())).orElseThrow();
             return runtime.storage().blockEntity(body.plot(), local);
         }
         return SableFixture.entity(local);
@@ -175,8 +188,8 @@ public final class StructurePayloadSmoke {
             player.level().setBlock(seed.east(2), Blocks.OAK_STAIRS.defaultBlockState().setValue(BlockStateProperties.WATERLOGGED,true), 2);
         }
         for (var pos : cells) if (player.level().getBlockEntity(pos) instanceof RandomizableContainerBlockEntity container) {
-            if (scenario == 4) { container.setLootTable(net.minecraft.resources.ResourceKey.create(net.minecraft.core.registries.Registries.LOOT_TABLE,
-                    net.minecraft.resources.Identifier.withDefaultNamespace("chests/simple_dungeon"))); container.setLootTableSeed(981234); }
+            if (scenario == 4) { container.setLootTable(ResourceKey.create(Registries.LOOT_TABLE,
+                    Identifier.withDefaultNamespace("chests/simple_dungeon"))); container.setLootTableSeed(981234); }
             else { var stack = new ItemStack(Items.DIAMOND, 19); stack.set(DataComponents.CUSTOM_NAME, Component.literal("before capture")); container.setItem(0, stack); }
             container.setChanged();
         }
@@ -213,15 +226,15 @@ public final class StructurePayloadSmoke {
                 Map.of("passed", !failed, "failure", failure, "cases", RESULTS, "server_ticks", age))); }
         catch (Exception error) { AcademyCraft.LOGGER.error("Payload report failed",error); }
     }
-    @SubscribeEvent public static void clientTick(ClientTickEvent.Post event) {
+    @SubscribeEvent public static void clientTick(ClientTickEvent.Post ignored) {
         if (!ENABLED || closing) return;
         var minecraft = Minecraft.getInstance();
         if (complete || failed) { closing = true; minecraft.stop(); return; }
         if (minecraft.player == null || minecraft.level == null) return;
-        if (minecraft.gui.screen() instanceof net.minecraft.client.gui.screens.PauseScreen) minecraft.gui.setScreen(null);
+        if (minecraft.gui.screen() instanceof PauseScreen) minecraft.gui.setScreen(null);
         directory = minecraft.gameDirectory.toPath().toAbsolutePath().normalize();
         check(directory.getFileName().toString().startsWith("native-sublevel-direct-smoke"), "isolated world required");
-        if (!ready) org.lwjgl.glfw.GLFW.glfwIconifyWindow(minecraft.getWindow().handle());
+        if (!ready) GLFW.glfwIconifyWindow(minecraft.getWindow().handle());
         ready = true;
     }
     private static void check(boolean condition, String detail) { if (!condition) throw new IllegalStateException(detail); }

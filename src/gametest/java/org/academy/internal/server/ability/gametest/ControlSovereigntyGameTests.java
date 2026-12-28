@@ -30,6 +30,7 @@ import org.jspecify.annotations.NonNull;
 
 import java.util.List;
 import java.util.UUID;
+import java.util.function.Supplier;
 
 @EventBusSubscriber
 public final class ControlSovereigntyGameTests extends GameTestInstance {
@@ -87,10 +88,10 @@ public final class ControlSovereigntyGameTests extends GameTestInstance {
         var hand = InteractionHand.MAIN_HAND;
         player.setItemInHand(hand, stack);
         player.setItemInHand(InteractionHand.OFF_HAND, new ItemStack(Items.ARROW));
-        java.util.function.Supplier<InteractionResult> replay = () -> SovereigntyRecheck.use(player, hand, stack);
+        Supplier<InteractionResult> replay = () -> SovereigntyRecheck.use(player, hand, stack);
         helper.assertTrue(SovereigntyRecheck.check(player, () -> InteractionResult.FAIL, replay) == InteractionResult.FAIL
                 && !player.isUsingItem(), "Ordinary failure is preserved");
-        try (var lease = ControlSovereignty.grant(player, TYPE)) {
+        try (var _ = ControlSovereignty.grant(player, TYPE)) {
             helper.assertTrue(ControlSovereignty.isSovereign(player), "Granted control");
             SovereigntyRecheck.check(player, () -> {
                 SovereigntyRecheck.reached();

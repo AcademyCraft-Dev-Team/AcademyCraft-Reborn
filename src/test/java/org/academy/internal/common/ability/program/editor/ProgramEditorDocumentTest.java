@@ -1,5 +1,6 @@
 package org.academy.internal.common.ability.program.editor;
 
+import org.academy.internal.common.ability.program.ProgramFactorCatalog;
 import org.academy.internal.common.ability.program.registry.AbilityProgramDefinitions;
 import org.academy.internal.common.ability.program.registry.CommonProgramNodeCatalog;
 import org.academy.internal.common.ability.program.registry.CommonProgramNodeIds;
@@ -14,6 +15,7 @@ import org.academy.api.common.ability.program.AbilityProgram;
 import org.academy.api.common.ability.program.ProgramDiagnosticCode;
 import org.academy.api.common.ability.program.ProgramEditorLayout;
 import org.academy.api.common.ability.program.ProgramGraph;
+import org.academy.api.common.ability.program.ProgramValueTypes;
 import org.junit.jupiter.api.Test;
 
 import java.io.InputStreamReader;
@@ -35,7 +37,7 @@ class ProgramEditorDocumentTest {
                 CommonProgramNodeCatalog.INSTANCE.types().size()
                         + PrecisionProgramNodeCatalog.INSTANCE.types().size(),
                 catalog.entries().stream().filter(entry -> !(entry.type() instanceof
-                        org.academy.internal.common.ability.program.ProgramFactorCatalog.Adapter<?> adapter)
+                        ProgramFactorCatalog.Adapter<?> adapter)
                         || adapter.source().equals(entry.id())).count()
         );
         for (var entry : catalog.entries()) {
@@ -80,12 +82,12 @@ class ProgramEditorDocumentTest {
             assertEquals("screen.academy.program.port.target_block_position", assertEntry(catalog,
                     Identifier.parse(prefix + "staticize")).portTranslationKey("target"));
             for (var action : List.of("rotate", "reset_orientation", "spin")) {
-                assertEquals(org.academy.api.common.ability.program.ProgramValueTypes.STRUCTURE_CONTROL,
+                assertEquals(ProgramValueTypes.STRUCTURE_CONTROL,
                         assertEntry(catalog, Identifier.parse(prefix + action))
                                 .defaultSchema().output("control").orElseThrow().type());
             }
             for (var action : List.of("move_group", "rotate_group", "reset_group", "spin_group")) {
-                assertEquals(org.academy.api.common.ability.program.ProgramValueTypes.STRUCTURE_SET,
+                assertEquals(ProgramValueTypes.STRUCTURE_SET,
                         assertEntry(catalog, Identifier.parse(prefix + action))
                                 .defaultSchema().output("structures").orElseThrow().type());
             }

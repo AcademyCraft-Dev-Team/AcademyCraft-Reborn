@@ -15,6 +15,7 @@ import org.academy.AcademyCraft;
 import org.academy.api.common.ability.Skill;
 import org.academy.internal.common.network.PacketTypes;
 import org.academy.internal.server.config.AbilityConfig;
+import org.jspecify.annotations.Nullable;
 import org.misaka.MisakaNetworkClient;
 import org.misaka.MisakaNetworkServer;
 import org.misaka.api.common.network.ThreadType;
@@ -32,7 +33,7 @@ public final class ProficiencyPolicy {
     private ProficiencyPolicy() {
     }
 
-    public static Snapshot server(ServerPlayer player) {
+    public static Snapshot server(@Nullable ServerPlayer player) {
         if (player == null) return Snapshot.DEFAULT;
         var server = player.level().getServer();
         if (server == null || !server.hasAcademyCraftServer()) {
@@ -45,7 +46,7 @@ public final class ProficiencyPolicy {
         return clientSnapshot;
     }
 
-    public static boolean clientHasRestriction(Skill skill) {
+    public static boolean clientHasRestriction(@Nullable Skill skill) {
         if (skill == null) return false;
         var policy = clientSnapshot;
         if (!policy.enabled()) return true;
@@ -62,7 +63,7 @@ public final class ProficiencyPolicy {
         MisakaNetworkClient.NETWORK_MANAGER.register(Client.class);
     }
 
-    static Snapshot sanitize(AbilityConfig.ProficiencySettings settings) {
+    static Snapshot sanitize(AbilityConfig.@Nullable ProficiencySettings settings) {
         if (settings == null) return Snapshot.DEFAULT;
         return new Snapshot(
                 settings.enabled,

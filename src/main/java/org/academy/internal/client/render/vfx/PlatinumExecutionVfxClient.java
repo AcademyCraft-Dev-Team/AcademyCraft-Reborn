@@ -1,5 +1,6 @@
 package org.academy.internal.client.render.vfx;
 
+import org.jspecify.annotations.Nullable;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.UUID;
@@ -35,7 +36,7 @@ public final class PlatinumExecutionVfxClient {
         // Graph 资产与通用电弧渲染器由 VfxGraphManager 统一管理。
     }
 
-    public static void enqueue(UUID executionId, int entityId, double x, double y, double z,
+    public static void enqueue(@Nullable UUID executionId, int entityId, double x, double y, double z,
                                float yRot, float width, float height, int durationTicks) {
         var minecraft = Minecraft.getInstance();
         var level = minecraft.level;
@@ -43,10 +44,7 @@ public final class PlatinumExecutionVfxClient {
         var target = level.getEntity(entityId);
         if (target != null) target.setInvisible(true);
 
-        var previous = ACTIVE.remove(executionId);
-        if (previous != null) {
-            VfxGraphManager.INSTANCE.stop(previous.effect);
-        }
+        stop(executionId);
         float safeWidth = Math.max(0.3f, width);
         float safeHeight = Math.max(0.5f, height);
         int safeDuration = Math.max(1, durationTicks);
@@ -83,7 +81,7 @@ public final class PlatinumExecutionVfxClient {
     }
 
     @SubscribeEvent
-    public static void onClientTick(ClientTickEvent.Post event) {
+    public static void onClientTick(ClientTickEvent.Post ignored) {
         var level = Minecraft.getInstance().level;
         if (level == null) {
             for (var state : ACTIVE.values()) {
@@ -149,7 +147,7 @@ public final class PlatinumExecutionVfxClient {
             if (level == null) return 1f;
             float partialTick = minecraft.getDeltaTracker().getGameTimeDeltaPartialTick(false);
             return Mth.clamp(
-                    (float) ((level.getGameTime() + partialTick - startTick) / durationTicks),
+                    ((level.getGameTime() + partialTick - startTick) / durationTicks),
                     0f,
                     1f);
         }

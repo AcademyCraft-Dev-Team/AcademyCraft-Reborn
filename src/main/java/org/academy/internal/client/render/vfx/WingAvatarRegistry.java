@@ -24,7 +24,7 @@ public final class WingAvatarRegistry {
         ROOTS.clear();
         ACTOR_TORSOS.clear();
         HANDS.clear();
-        org.academy.api.client.render.vfxgraph.shape.HumanoidSurfacePose.beginFrame();
+        HumanoidSurfacePose.beginFrame();
     }
 
     public static void capture(int entityId, Matrix4f root) {

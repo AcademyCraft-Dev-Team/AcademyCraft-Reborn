@@ -5,6 +5,7 @@ import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.Screenshot;
+import net.minecraft.client.tutorial.TutorialSteps;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.neoforged.api.distmarker.Dist;
@@ -104,7 +105,7 @@ public final class PrecisionLearningPathSmoke {
                 call("syncLayout");
                 check((boolean) field("compactLeft") && (boolean) field("compactRight"), "compact layout was not reached");
                 ensurePaletteVisible();
-                openFamily("family.structure_move");
+                openStructureMoveFamily();
                 assertBrowseUnchanged();
                 clickPalette(paletteX() + paletteWidth() / 2.0, number("canvasY") + 31 + 6);
                 check((boolean) field("leftDrawerOpen"), "compact palette drawer was not open");
@@ -148,7 +149,7 @@ public final class PrecisionLearningPathSmoke {
         check(Set.of("zh_cn", "en_us").contains(language), "unexpected language " + language);
         originalWindowWidth = client.getWindow().getWidth();
         originalWindowHeight = client.getWindow().getHeight();
-        client.getTutorial().setStep(net.minecraft.client.tutorial.TutorialSteps.NONE);
+        client.getTutorial().setStep(TutorialSteps.NONE);
         checkLearningTranslations(client);
         for (var value : AbilityProgramDefinitions.all()) {
             var capabilities = capabilities(value);
@@ -199,13 +200,13 @@ public final class PrecisionLearningPathSmoke {
                 assertions.put("default_common_families", true);
             }
             case FAMILY -> {
-                openFamily("family.structure_move");
+                openStructureMoveFamily();
                 check(cards().stream().map(card -> card.members().getFirst().id().getPath()).toList().equals(List.of(
                         "program/accelerator/action/structure/move_group", "program/accelerator/action/structure/move")),
                         "family must expose the original group and advanced single-control nodes");
                 clickPalette(paletteX() + paletteWidth() / 2.0, number("canvasY") + 31 + 6);
                 check(field("paletteFamilyId") == null, "family back did not return to root");
-                openFamily("family.structure_move");
+                openStructureMoveFamily();
                 assertions.put("family_enter_back_enter", true);
                 assertions.put("original_advanced_member_retained", true);
             }
@@ -213,7 +214,7 @@ public final class PrecisionLearningPathSmoke {
                 var sharedVariable = AcademyCraft.academy("program/core/query/factor_shared_variable");
                 setSearch(sharedVariable.toString());
                 check(singletonMatches(sharedVariable), "common search did not find the advanced id");
-                clickLayer(ProgramPaletteCatalog.Layer.ADVANCED);
+                clickAdvancedLayer();
                 check(singletonMatches(sharedVariable), "advanced search did not find the factor variable");
                 assertPaletteDefaults(cards().getFirst().members().getFirst());
                 assertions.put("common_and_advanced_search", true);
@@ -221,7 +222,7 @@ public final class PrecisionLearningPathSmoke {
             }
             case COMPATIBILITY -> {
                 check(ProgramPaletteCatalog.Layer.values().length == 2, "retired palette layer remains visible");
-                clickLayer(ProgramPaletteCatalog.Layer.ADVANCED);
+                clickAdvancedLayer();
                 setSearch(CommonProgramNodeIds.INTEGER_CONSTANT.toString());
                 check(cards().isEmpty(), "retired integer node remains reachable");
                 setSearch("academy:program/accelerator/action/structure/staticize");
@@ -308,20 +309,22 @@ public final class PrecisionLearningPathSmoke {
         check(program().equals(before) && history("undo") == depth, "opening the task picker edited the graph");
     }
 
-    private static void clickLayer(ProgramPaletteCatalog.Layer layer) throws Exception {
+    private static void clickAdvancedLayer() throws Exception {
+        var layer = ProgramPaletteCatalog.Layer.ADVANCED;
         int width = (paletteWidth() - 8) / ProgramPaletteCatalog.Layer.values().length;
         clickPalette(paletteX() + 4 + layer.ordinal() * width + width / 2.0, number("canvasY") + 16 + 6);
         check(field("paletteLayer") == layer && field("paletteFamilyId") == null, "layer click did not reset family");
     }
 
-    private static void openFamily(String id) throws Exception {
+    private static void openStructureMoveFamily() throws Exception {
+        var id = "family.structure_move";
         var available = cards();
         int row = -1;
         for (int i = 0; i < available.size(); i++) if (available.get(i).id().equals(id)) row = i;
         check(row >= 0 && available.get(row).family(), "family card missing: " + id);
         int visibleRows = Math.max(1, (number("canvasH") - 67) / 14);
         int scroll = Math.max(0, row - visibleRows + 1);
-        setField("paletteScroll", scroll);
+        setPaletteScroll(scroll);
         clickPalette(paletteX() + paletteWidth() / 2.0, number("canvasY") + 64 + (row - scroll) * 14 + 6);
         check(id.equals(field("paletteFamilyId")) && call("selectedPaletteFamily") != null, "family did not open");
         check(cards().stream().noneMatch(ProgramPaletteCatalog.Card::family), "family did not drill into concrete nodes");
@@ -354,7 +357,7 @@ public final class PrecisionLearningPathSmoke {
         var search = field("search");
         search.getClass().getMethod("setText", String.class).invoke(search, value);
         INVOCATIONS.merge("TextInputWidget.setText", 1, Integer::sum);
-        setField("paletteScroll", 0);
+        setPaletteScroll(0);
     }
 
     private static void checkCardTranslations(List<ProgramPaletteCatalog.Card> values) {
@@ -515,8 +518,8 @@ public final class PrecisionLearningPathSmoke {
         return field.get(screen);
     }
 
-    private static void setField(String name, Object value) throws Exception {
-        var field = ModularProgramScreen.class.getDeclaredField(name);
+    private static void setPaletteScroll(int value) throws Exception {
+        var field = ModularProgramScreen.class.getDeclaredField("paletteScroll");
         field.setAccessible(true);
         field.set(screen, value);
     }

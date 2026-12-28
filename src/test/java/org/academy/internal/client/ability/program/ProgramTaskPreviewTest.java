@@ -18,11 +18,11 @@ import org.junit.jupiter.api.Test;
 
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
 import java.math.BigInteger;
 
+import static org.academy.internal.common.ability.program.ProgramAssertions.assertCompiled;
 import static org.junit.jupiter.api.Assertions.*;
 
 class ProgramTaskPreviewTest {
@@ -142,9 +142,8 @@ class ProgramTaskPreviewTest {
                 new ProgramGraph.Node(4, CommonProgramNodeIds.VARIABLE_SET, 1, target)), List.of(
                 edge(1, "flow", 4, "flow"), edge(3, "time", 2, "value"), edge(2, "value", 4, "value")));
         var program = new AbilityProgram(1, UUID.randomUUID(), "dynamic constant", definition.category(), graph, ProgramEditorLayout.EMPTY);
-        var compiled = definition.compile(program, Set.of());
-        assertTrue(compiled.valid(), () -> compiled.diagnostics().toString());
-        var session = new ProgramVm.Session(Objects.requireNonNull(compiled.program()));
+        var compiled = assertCompiled(definition.compile(program, Set.of()));
+        var session = new ProgramVm.Session(compiled);
         assertEquals(ProgramVmResult.Status.COMPLETED, session.run(42, 100, definition.executors(), null).status());
         assertEquals(BigInteger.valueOf(42), session.variables().get("observed").value(),
                 "The real executor reads the connected override, not the stored value 3");

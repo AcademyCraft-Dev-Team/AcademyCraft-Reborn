@@ -35,11 +35,9 @@ public final class MeltdownerProgramNodeCatalog implements ProgramNodeLookup {
                                 ProgramPortDefinition.output("available", ProgramValueTypes.BOOLEAN))),
                 ProgramNodeRole.QUERY, ProgramNodePurity.WORLD_QUERY, capabilityScope(MeltdownerProgramCapabilities.SPATIAL_TRANSFER)));
         put(result, MeltdownerProgramNodeIds.CASTER, unitType(
-                querySchema(), ProgramNodeRole.QUERY, ProgramNodePurity.WORLD_QUERY,
-                categoryScope()));
+                querySchema()));
         put(result, MeltdownerProgramNodeIds.LOOK_TARGET, unitType(
-                querySchema(), ProgramNodeRole.QUERY, ProgramNodePurity.WORLD_QUERY,
-                categoryScope()));
+                querySchema()));
         put(result, MeltdownerProgramNodeIds.ELECTRON_BEAM, beamType(
                 BeamConfiguration.CODEC, MeltdownerProgramNodeCatalog::electronBeamSchema,
                 MeltdownerProgramCapabilities.ELECTRON_BEAM));
@@ -169,19 +167,6 @@ public final class MeltdownerProgramNodeCatalog implements ProgramNodeLookup {
         );
     }
 
-    private static ProgramNodeType<PowerConfiguration> powerType(
-            ProgramNodeSchema schema,
-            Identifier capability
-    ) {
-        return new FixedNodeType<>(
-                PowerConfiguration.CODEC,
-                _ -> schema,
-                ProgramNodeRole.ACTION,
-                ProgramNodePurity.ACTION,
-                capabilityScope(capability)
-        );
-    }
-
     private static <C> ProgramNodeType<C> beamType(
             Codec<C> codec,
             Function<C, ProgramNodeSchema> schema,
@@ -197,11 +182,11 @@ public final class MeltdownerProgramNodeCatalog implements ProgramNodeLookup {
     }
 
     private static ProgramNodeType<EmptyConfiguration> unitType(
-            ProgramNodeSchema schema,
-            ProgramNodeRole role,
-            ProgramNodePurity purity,
-            ProgramNodeScope scope
+            ProgramNodeSchema schema
     ) {
+        var role = ProgramNodeRole.QUERY;
+        var purity = ProgramNodePurity.WORLD_QUERY;
+        var scope = categoryScope();
         return new FixedNodeType<>(
                 MapCodec.unit(EmptyConfiguration.INSTANCE).codec(),
                 _ -> schema,

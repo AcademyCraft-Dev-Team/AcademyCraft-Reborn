@@ -70,10 +70,10 @@ public final class ProgramKeyState {
             case "backspace" -> 259;
             case "insert" -> 260;
             case "delete" -> 261;
-            case "right", "\u2192" -> 262;
-            case "left", "\u2190" -> 263;
-            case "down", "\u2193" -> 264;
-            case "up", "\u2191" -> 265;
+            case "right", "→" -> 262;
+            case "left", "←" -> 263;
+            case "down", "↓" -> 264;
+            case "up", "↑" -> 265;
             case "page.up", "pageup" -> 266;
             case "page.down", "pagedown" -> 267;
             case "home" -> 268;

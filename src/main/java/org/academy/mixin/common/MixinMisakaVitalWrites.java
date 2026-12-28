@@ -16,7 +16,7 @@ public abstract class MixinMisakaVitalWrites {
     @WrapOperation(method = "actuallyHurt", at = @At(value = "INVOKE",
             target = "Lnet/minecraft/world/entity/LivingEntity;setHealth(F)V"))
     private void academy$misakaDamage(LivingEntity entity, float requested, Operation<Void> original,
-                                      ServerLevel level, DamageSource source, float amount) {
+                                      ServerLevel ignoredLevel, DamageSource source, float ignoredAmount) {
         MisakaVitalState.vanillaWrite(entity, requested, source, "damage", value -> {
             original.call(entity, (float) value);
             return true;
@@ -34,7 +34,7 @@ public abstract class MixinMisakaVitalWrites {
 
     @WrapOperation(method = "readAdditionalSaveData", at = @At(value = "INVOKE",
             target = "Lnet/minecraft/world/entity/LivingEntity;setHealth(F)V"))
-    private void academy$misakaLoad(LivingEntity entity, float requested, Operation<Void> original, ValueInput input) {
+    private void academy$misakaLoad(LivingEntity entity, float requested, Operation<Void> original, ValueInput ignoredInput) {
         MisakaVitalState.vanillaWrite(entity, requested, null, "load", value -> {
             original.call(entity, (float) value);
             return true;
