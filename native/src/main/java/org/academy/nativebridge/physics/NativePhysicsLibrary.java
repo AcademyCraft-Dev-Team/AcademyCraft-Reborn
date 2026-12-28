@@ -45,14 +45,27 @@ public final class NativePhysicsLibrary implements AutoCloseable {
     }
 
     public NativePhysicsWorld createWorld(PhysicsVector worldOrigin, PhysicsVector gravity) {
+        return createWorld(worldOrigin, gravity, false);
+    }
+
+    public NativePhysicsWorld createOnDemandWorld(PhysicsVector worldOrigin, PhysicsVector gravity) {
+        return createWorld(worldOrigin, gravity, true);
+    }
+
+    private NativePhysicsWorld createWorld(PhysicsVector worldOrigin, PhysicsVector gravity, boolean onDemand) {
         requireOpen();
         Objects.requireNonNull(worldOrigin, "worldOrigin");
         Objects.requireNonNull(gravity, "gravity");
         PhysicsLimits.vector(gravity, 1.0E4, "gravity");
-        if (worlds.size() >= MAX_WORLDS) throw new IllegalStateException("Native physics world limit reached");
-        var world = new NativePhysicsWorld(this, access, gravity, worldOrigin);
+        var world = new NativePhysicsWorld(this, access, gravity, worldOrigin, onDemand);
         worlds.add(world);
         return world;
+    }
+
+    void requireWorldSlot() {
+        if (worlds.stream().filter(NativePhysicsWorld::isAllocated).count() >= MAX_WORLDS) {
+            throw new NativePhysicsException("world_create", 3);
+        }
     }
 
     void requireOpen() {

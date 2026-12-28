@@ -22,7 +22,7 @@ public abstract class MixinMisakaEntityLookup<T extends EntityAccess> {
     @Shadow @Final @Mutable private Map<UUID, T> byUuid;
 
     @Inject(method = "<init>", at = @At("RETURN"))
-    private void academy$guardMisakaLookupStorage(CallbackInfo ci) {
+    private void academy$guardMisakaLookupStorage(CallbackInfo ignoredCi) {
         byId = MisakaGuardedCollections.ints(byId, MisakaGuardedCollections.membership(MisakaLifecycleGuard.IndexOperation.LOOKUP));
         byUuid = MisakaGuardedCollections.map(byUuid, MisakaGuardedCollections.membership(MisakaLifecycleGuard.IndexOperation.LOOKUP));
     }

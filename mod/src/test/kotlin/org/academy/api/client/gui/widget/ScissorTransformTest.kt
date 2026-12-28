@@ -17,7 +17,8 @@ class ScissorTransformTest {
         }
     }
 
-    private fun Widget.measureAndLayout(width: Float, height: Float) {
+    private fun Widget.measureAndLayoutFixture(height: Float) {
+        val width = 40f
         measure(
             MeasureSpec(MeasureSpec.Mode.EXACTLY, width),
             MeasureSpec(MeasureSpec.Mode.EXACTLY, height)
@@ -35,7 +36,7 @@ class ScissorTransformTest {
             scaleY = 2f
         }
         root.addChild("probe", SubmitProbe())
-        root.measureAndLayout(40f, 40f)
+        root.measureAndLayoutFixture(40f)
 
         val ctx = Canvas()
         root.render(ctx)
@@ -51,7 +52,7 @@ class ScissorTransformTest {
             scaleY = 2f
         }
         pager.addChild("page", SubmitProbe())
-        pager.measureAndLayout(40f, 40f)
+        pager.measureAndLayoutFixture(40f)
 
         val ctx = Canvas()
         pager.render(ctx)
@@ -68,7 +69,7 @@ class ScissorTransformTest {
             setItemHeight(15f)
             addChild("item", SubmitProbe())
         }
-        picker.measureAndLayout(40f, 45f)
+        picker.measureAndLayoutFixture(45f)
 
         val ctx = Canvas()
         picker.render(ctx)
@@ -84,7 +85,7 @@ class ScissorTransformTest {
             addChild("probe", SubmitProbe())
         }
         root.addChild("moving", moving)
-        root.measureAndLayout(40f, 40f)
+        root.measureAndLayoutFixture(40f)
 
         val ctx = Canvas()
         root.render(ctx)

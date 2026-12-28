@@ -14,7 +14,6 @@ public final class SisterFoodData {
     private int foodLevel = 20;
     private float saturationLevel = 5.0f;
     private int foodTickTimer;
-    private int starveTickTimer;
     private long nextTableMeal;
 
     public int getFoodLevel() {

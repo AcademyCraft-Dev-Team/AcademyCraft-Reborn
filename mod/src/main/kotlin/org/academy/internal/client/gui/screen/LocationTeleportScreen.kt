@@ -80,7 +80,7 @@ class LocationTeleportScreen : UiScreen(label("title")) {
         addWidget(EditBox(uiFont, 0, 0, 1, 10, name).also {
             it.isBordered = false
             it.setTextColor(TEXT)
-            it.setTextShadow(false)
+            it.textShadow = false
             it.setMaxLength(maxLength)
             it.value = value
         })
@@ -570,7 +570,7 @@ class LocationTeleportScreen : UiScreen(label("title")) {
 
     private fun clearInputFocus() {
         clearFocus()
-        setDragging(false)
+        isDragging = false
     }
 
     override fun keyPressed(e: KeyEvent): Boolean {

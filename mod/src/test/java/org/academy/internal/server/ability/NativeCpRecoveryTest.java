@@ -14,18 +14,18 @@ import java.util.UUID;
 import static org.junit.jupiter.api.Assertions.*;
 
 class NativeCpRecoveryTest {
-    private static PlayerData grownPlayer(float maximum, float applied) {
+    private static PlayerData grownPlayer(float maximum) {
         var player = new PlayerData();
         player.getCpData().setMaxCP(maximum);
         player.getCpData().setAvailableCP(maximum);
-        player.setAppliedCommonSkillMaxCpBonus(applied);
+        player.setAppliedCommonSkillMaxCpBonus(500f);
         player.setMaxCpInitialized(true);
         return player;
     }
 
     @Test
     void repairsAlreadyClampedSaveWithoutRegrantingItsRecordedBonuses() {
-        var player = grownPlayer(400, 500);
+        var player = grownPlayer(400);
         player.getCpData().setAvailableCP(350);
         assertTrue(PlayerCPManager.updateAcademyMaxCp(player, 500));
         assertTrue(PlayerCPManager.restoreAcademyMaxCp(player, null));
@@ -38,7 +38,7 @@ class NativeCpRecoveryTest {
 
     @Test
     void retainsLegacyExtraGrowthAcrossCategoryWritesAndServerRestart() {
-        var player = grownPlayer(740, 500);
+        var player = grownPlayer(740);
         PlayerCPManager.updateAcademyMaxCp(player, 500);
         player.getCpData().setMaxCP(400);
         player.getCpData().setAvailableCP(370);
@@ -55,7 +55,7 @@ class NativeCpRecoveryTest {
 
     @Test
     void recordsGrowthEvenWhenCategoryRepeatedlyOverwritesMutableMaximum() {
-        var player = grownPlayer(600, 500);
+        var player = grownPlayer(600);
         PlayerCPManager.updateAcademyMaxCp(player, 500);
         player.getCpData().setMaxCP(400);
         PlayerCPManager.updateAcademyMaxCp(player, 520);
@@ -71,7 +71,7 @@ class NativeCpRecoveryTest {
 
     @Test
     void ignoresLaterInflationOfTheMutableMaximum() {
-        var player = grownPlayer(600, 500);
+        var player = grownPlayer(600);
         PlayerCPManager.updateAcademyMaxCp(player, 500);
         player.getCpData().setMaxCP(900);
         player.getCpData().setAvailableCP(870);
@@ -93,7 +93,7 @@ class NativeCpRecoveryTest {
 
     @Test
     void retainsDebugMaximumWithoutPersistingItAsNaturalGrowth() {
-        var player = grownPlayer(600, 500);
+        var player = grownPlayer(600);
         PlayerCPManager.updateAcademyMaxCp(player, 500);
         PlayerCPManager.restoreAcademyMaxCp(player, 250.0f);
         assertEquals(250, player.getCpData().getAvailableCP());

@@ -1,5 +1,6 @@
 package org.academy.desktop.grapheditor.clipboard
 
+import org.academy.api.client.render.graph.registry.NodeRegistry
 import org.academy.desktop.grapheditor.EditorTestFixtures
 import org.academy.desktop.grapheditor.canvas.GraphEditorModel
 import org.junit.jupiter.api.Assertions.*
@@ -117,6 +118,6 @@ class GraphClipboardTest {
         assertNull(clipboardFrom(registry).decode(""))
     }
 
-    private fun clipboardFrom(registry: org.academy.api.client.render.graph.registry.NodeRegistry) =
+    private fun clipboardFrom(registry: NodeRegistry) =
         GraphClipboard(registry)
 }

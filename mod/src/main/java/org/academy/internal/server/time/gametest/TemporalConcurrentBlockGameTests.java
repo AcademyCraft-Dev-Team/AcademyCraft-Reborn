@@ -4,7 +4,10 @@ import com.mojang.serialization.MapCodec;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
 import net.minecraft.core.registries.Registries;
-import net.minecraft.gametest.framework.*;
+import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.gametest.framework.GameTestInstance;
+import net.minecraft.gametest.framework.TestData;
+import net.minecraft.gametest.framework.TestEnvironmentDefinition;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.resources.Identifier;
@@ -20,7 +23,11 @@ import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.RegisterGameTestsEvent;
 import net.neoforged.neoforge.registries.RegisterEvent;
 import org.academy.AcademyCraft;
-import org.academy.api.server.time.*;
+import org.academy.api.common.gametest.GameTestData;
+import org.academy.api.server.time.TemporalApi;
+import org.academy.api.server.time.TemporalChannel;
+import org.academy.api.server.time.TemporalScope;
+import org.academy.api.server.time.TemporalTimeline;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -42,7 +49,7 @@ public final class TemporalConcurrentBlockGameTests {
     @SubscribeEvent public static void registerTests(RegisterGameTestsEvent event) {
         var environment = event.registerEnvironment(AcademyCraft.academy("time/concurrent_blocks"),
                 new TestEnvironmentDefinition.AllOf(List.of()));
-        var data = org.academy.api.common.gametest.GameTestData.of(environment, Identifier.withDefaultNamespace("empty"),
+        var data = GameTestData.of(environment, Identifier.withDefaultNamespace("empty"),
                 40, 0, true, Rotation.NONE, false, 1, 1, false, 16);
         event.registerTest(AcademyCraft.academy("time_concurrent_blocks"), new Instance(data));
     }

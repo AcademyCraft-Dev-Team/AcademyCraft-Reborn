@@ -27,7 +27,7 @@ object AcademyGuiFont {
         val provider = (Minecraft.getInstance().font as ProviderAccess).`academy$getProvider`()
         Font(object : Font.Provider {
             override fun glyphs(description: FontDescription): GlyphSource =
-                if (description == FontDescription.DEFAULT) AcademyGuiFont.glyphs(provider) else provider.glyphs(description)
+                if (description == FontDescription.DEFAULT) glyphs(provider) else provider.glyphs(description)
 
             override fun effect(): EffectGlyph = provider.effect()
         })

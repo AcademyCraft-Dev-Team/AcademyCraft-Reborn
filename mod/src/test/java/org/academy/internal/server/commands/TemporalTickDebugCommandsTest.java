@@ -50,7 +50,7 @@ class TemporalTickDebugCommandsTest {
                 .getChild("world").getCommand());
         assertNotNull(timeline.getChild("list").getCommand());
         var selected = timeline.getChild("id").getChild("uuid");
-        var argument = assertInstanceOf(ArgumentCommandNode.class, selected);
+        ArgumentCommandNode<?, ?> argument = assertInstanceOf(ArgumentCommandNode.class, selected);
         assertInstanceOf(UuidArgument.class, SerializableArgument.unwrapOrThrow(argument.getType()));
         assertNotNull(argument.getCustomSuggestions());
         for (var controls : List.of(timeline, selected)) {

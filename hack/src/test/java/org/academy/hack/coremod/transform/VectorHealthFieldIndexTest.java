@@ -139,6 +139,7 @@ class VectorHealthFieldIndexTest {
         var original = index(Pools.class, Thresholds.class);
         var session = original.copy();
         try (var input = UnrelatedDeath.class.getResourceAsStream("/" + Type.getInternalName(UnrelatedDeath.class) + ".class")) {
+            assertNotNull(input);
             session.inspect(input.readAllBytes());
         }
         session.finish();
@@ -168,12 +169,12 @@ class VectorHealthFieldIndexTest {
 
     @Test
     void discoversNativeAliveOverridesBeforeAnyDeathCallOrWriteExists() {
-        var bytes = new org.objectweb.asm.ClassWriter(0);
+        var bytes = new ClassWriter(0);
         bytes.visit(Opcodes.V25, Opcodes.ACC_PUBLIC, "fixture/NativeCounter", null,
                 "net/minecraft/world/entity/LivingEntity", null);
         bytes.visitField(Opcodes.ACC_PUBLIC, "state", "I", null, null).visitEnd();
         var alive = bytes.visitMethod(Opcodes.ACC_PUBLIC, "isAlive", "()Z", null, null);
-        var healthy = new org.objectweb.asm.Label();
+        var healthy = new Label();
         alive.visitVarInsn(Opcodes.ALOAD, 0);
         alive.visitFieldInsn(Opcodes.GETFIELD, "fixture/NativeCounter", "state", "I");
         alive.visitIntInsn(Opcodes.BIPUSH, 100);

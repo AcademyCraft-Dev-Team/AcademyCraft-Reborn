@@ -7,7 +7,7 @@ final class UpdateBlocks {
     private UpdateBlocks() {
     }
 
-    static SimNode velocity(VfxBlock block, PortValueSource ports) {
+    static SimNode velocity(VfxBlock ignoredBlock, PortValueSource ignoredPorts) {
         return (buf, ctx) -> {
             var dt = ctx.dt();
             for (var i = 0; i < buf.count(); i++) {
@@ -19,7 +19,7 @@ final class UpdateBlocks {
         };
     }
 
-    static SimNode gravity(VfxBlock block, PortValueSource ports) {
+    static SimNode gravity(VfxBlock block, PortValueSource ignoredPorts) {
         var properties = block.properties();
         var g = BlockProps.getFloat(properties, "gravity", -9.8f);
         var param = BlockProps.getString(properties, "param", "");
@@ -32,7 +32,7 @@ final class UpdateBlocks {
         };
     }
 
-    static SimNode force(VfxBlock block, PortValueSource ports) {
+    static SimNode force(VfxBlock block, PortValueSource ignoredPorts) {
         var properties = block.properties();
         var fx = BlockProps.getFloat(properties, "fx", 0f);
         var fy = BlockProps.getFloat(properties, "fy", 0f);
@@ -50,7 +50,7 @@ final class UpdateBlocks {
         };
     }
 
-    static SimNode noise(VfxBlock block, PortValueSource ports) {
+    static SimNode noise(VfxBlock block, PortValueSource ignoredPorts) {
         var properties = block.properties();
         var amp = BlockProps.getFloat(properties, "amplitude", 1f);
         var freq = BlockProps.getFloat(properties, "frequency", 1f);
@@ -69,7 +69,7 @@ final class UpdateBlocks {
         };
     }
 
-    static SimNode turbulence(VfxBlock block, PortValueSource ports) {
+    static SimNode turbulence(VfxBlock block, PortValueSource ignoredPorts) {
         var properties = block.properties();
         var amp = BlockProps.getFloat(properties, "amplitude", 1f);
         var freq = BlockProps.getFloat(properties, "frequency", 1f);
@@ -104,7 +104,7 @@ final class UpdateBlocks {
         };
     }
 
-    static SimNode vortex(VfxBlock block, PortValueSource ports) {
+    static SimNode vortex(VfxBlock block, PortValueSource ignoredPorts) {
         var properties = block.properties();
         var cx = BlockProps.getFloat(properties, "cx", 0f);
         var cy = BlockProps.getFloat(properties, "cy", 0f);
@@ -141,7 +141,7 @@ final class UpdateBlocks {
         };
     }
 
-    static SimNode follow(VfxBlock block, PortValueSource ports) {
+    static SimNode follow(VfxBlock block, PortValueSource ignoredPorts) {
         var properties = block.properties();
         var positionParam = BlockProps.getString(properties, "position_param", "projectile_position");
         var directionParam = BlockProps.getString(properties, "direction_param", "projectile_direction");
@@ -204,7 +204,7 @@ final class UpdateBlocks {
         };
     }
 
-    static SimNode live(VfxBlock block, PortValueSource ports) {
+    static SimNode live(VfxBlock block, PortValueSource ignoredPorts) {
         var properties = block.properties();
         var filter = BlockSim.layerFilter(properties);
         var sizeParam = BlockProps.getString(properties, "size_param", "");
@@ -232,7 +232,7 @@ final class UpdateBlocks {
         };
     }
 
-    static SimNode drag(VfxBlock block, PortValueSource ports) {
+    static SimNode drag(VfxBlock block, PortValueSource ignoredPorts) {
         var drag = BlockProps.getFloat(block.properties(), "drag", 0.1f);
         return (buf, ctx) -> {
             var factor = (float) Math.exp(-drag * ctx.dt());
@@ -242,7 +242,7 @@ final class UpdateBlocks {
         };
     }
 
-    static SimNode damping(VfxBlock block, PortValueSource ports) {
+    static SimNode damping(VfxBlock block, PortValueSource ignoredPorts) {
         var damping = BlockProps.getFloat(block.properties(), "damping", 0.5f);
         return (buf, ctx) -> {
             var factor = Math.max(0f, 1f - damping * ctx.dt());
@@ -252,7 +252,7 @@ final class UpdateBlocks {
         };
     }
 
-    static SimNode age(VfxBlock block, PortValueSource ports) {
+    static SimNode age(VfxBlock ignoredBlock, PortValueSource ignoredPorts) {
         return (buf, ctx) -> {
             var dt = ctx.dt();
             var i = 0;
@@ -268,7 +268,7 @@ final class UpdateBlocks {
         };
     }
 
-    static SimNode fade(VfxBlock block, PortValueSource ports) {
+    static SimNode fade(VfxBlock ignoredBlock, PortValueSource ignoredPorts) {
         return (buf, ctx) -> {
             for (var i = 0; i < buf.count(); i++) {
                 var t = Math.min(1f, buf.age(i) / buf.lifetime(i));

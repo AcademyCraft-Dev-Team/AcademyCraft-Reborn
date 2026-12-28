@@ -12,7 +12,7 @@ final class ArcEmitterBlocks {
     private ArcEmitterBlocks() {
     }
 
-    static SimNode bolt(VfxBlock block, PortValueSource ports) {
+    static SimNode bolt(VfxBlock block, PortValueSource ignoredPorts) {
         var properties = block.properties();
         var ox = BlockProps.getFloat(properties, "origin_x", 0f);
         var oy = BlockProps.getFloat(properties, "origin_y", 0f);
@@ -118,7 +118,7 @@ final class ArcEmitterBlocks {
         };
     }
 
-    static SimNode orbit(VfxBlock block, PortValueSource ports) {
+    static SimNode orbit(VfxBlock block, PortValueSource ignoredPorts) {
         var properties = block.properties();
         var ox = BlockProps.getFloat(properties, "origin_x", 0f);
         var oy = BlockProps.getFloat(properties, "origin_y", 0f);
@@ -155,7 +155,7 @@ final class ArcEmitterBlocks {
         };
     }
 
-    static SimNode shockwave(VfxBlock block, PortValueSource ports) {
+    static SimNode shockwave(VfxBlock block, PortValueSource ignoredPorts) {
         var properties = block.properties();
         var duration = BlockProps.getFloat(properties, "duration", 1.25f);
         var baseRadius = BlockProps.getFloat(properties, "base_radius", 1.5f);
@@ -194,7 +194,7 @@ final class ArcEmitterBlocks {
         };
     }
 
-    static SimNode radialRipple(VfxBlock block, PortValueSource ports) {
+    static SimNode radialRipple(VfxBlock block, PortValueSource ignoredPorts) {
         var properties = block.properties();
         var duration = Math.max(0.001f, BlockProps.getFloat(properties, "duration", 1f));
         var durationParam = BlockProps.getString(properties, "duration_param", "");
@@ -256,7 +256,7 @@ final class ArcEmitterBlocks {
         };
     }
 
-    static SimNode collapsingBox(VfxBlock block, PortValueSource ports) {
+    static SimNode collapsingBox(VfxBlock block, PortValueSource ignoredPorts) {
         var properties = block.properties();
         var progressParam = BlockProps.getString(properties, "progress_param", "progress");
         var widthParam = BlockProps.getString(properties, "width_param", "width");

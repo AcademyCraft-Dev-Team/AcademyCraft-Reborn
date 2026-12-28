@@ -4,6 +4,7 @@ import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.shapes.Shapes;
 import net.minecraft.world.phys.shapes.VoxelShape;
 import org.academy.api.common.structure.BlockStructureCollision;
+import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.Test;
 
 import java.util.ArrayList;
@@ -96,7 +97,7 @@ class BlockStructureCollisionRuntimeTest {
     private static final class StubCollision implements BlockStructureCollision {
         private final List<VoxelShape> shapes;
         private int queries;
-        private AABB lastBounds;
+        private @Nullable AABB lastBounds;
 
         private StubCollision(VoxelShape... shapes) {
             this.shapes = List.of(shapes);

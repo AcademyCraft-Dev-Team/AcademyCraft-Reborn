@@ -121,7 +121,7 @@ public abstract class AeromanipChargeContext extends ServerContext {
 
     private final class ChargeTickListener {
         @SubscribeEvent
-        public void onTick(ServerTickEvent.Pre event) {
+        public void onTick(ServerTickEvent.Pre ignored) {
             onChargeTick();
         }
     }

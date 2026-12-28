@@ -3,8 +3,6 @@ package org.academy.internal.common.ability.aeromanip.movement;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.sounds.SoundEvents;
-import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.LivingEntity;
@@ -15,13 +13,18 @@ import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.tick.EntityTickEvent;
 import net.neoforged.neoforge.event.tick.ServerTickEvent;
 import org.academy.api.common.damage.SkillDamageSource;
+import org.academy.api.common.effect.CutPlane;
+import org.academy.api.server.ability.SkillSound;
+import org.academy.api.server.effect.EntityCutEffects;
 import org.academy.internal.common.ability.AbilityCategories;
 import org.academy.internal.common.ability.Skills;
 import org.academy.internal.common.ability.aeromanip.AeromanipSuffocationRuntime;
 import org.academy.internal.common.ability.aeromanip.targeting.AeromanipTargeting;
 import org.academy.internal.common.ability.aeromanip.vfx.AeromanipVfx;
+import org.academy.internal.common.sounds.SkillSounds;
 import org.academy.internal.common.world.damagesource.SkillDamageUtil;
 import org.academy.internal.server.ability.AbilitySystemServer;
+import org.jspecify.annotations.Nullable;
 
 import java.util.HashMap;
 import java.util.Map;
@@ -34,6 +37,7 @@ public final class AeromanipDisplacementTracker {
     static final int SETTLEMENT_INTERVAL_TICKS = 10;
     static final double DISTANCE_PER_DAMAGE_STEP = 0.2;
     static final float DAMAGE_PER_DISTANCE_STEP = 2.0f;
+    private static final double DAMAGE_PER_BLOCKED_BLOCK = 2.0;
     static final float INITIAL_DAMAGE = 2.0f;
     static final float MAX_SETTLEMENT_DAMAGE = 20.0f;
     static final int INITIAL_HIT_INTERVAL_TICKS = 20;
@@ -47,7 +51,7 @@ public final class AeromanipDisplacementTracker {
     private AeromanipDisplacementTracker() {
     }
 
-    public static void mark(ServerPlayer owner, Entity target) {
+    public static void mark(ServerPlayer owner, @Nullable Entity target) {
         if (target == null) return;
         var velocity = target.getDeltaMovement();
         mark(owner, target, velocity, velocity);
@@ -59,30 +63,42 @@ public final class AeromanipDisplacementTracker {
             Vec3 previousVelocity,
             Vec3 appliedVelocity
     ) {
+        mark(owner, target, previousVelocity, appliedVelocity, null);
+    }
+
+    public static void mark(
+            @Nullable ServerPlayer owner,
+            @Nullable Entity target,
+            Vec3 previousVelocity,
+            Vec3 appliedVelocity,
+            @Nullable CutPlane cutPlane
+    ) {
         if (owner == null || target == null || target == owner || target.isRemoved()
-                || !(target instanceof LivingEntity) || owner.level() != target.level()
+                || !(target instanceof LivingEntity living) || owner.level() != target.level()
                 || !finite(previousVelocity) || !finite(appliedVelocity)
                 || !Skills.TURBULENT_CAVITATION.get().isEnabled(owner)
                 || !AeromanipTargeting.canAffectNegatively(owner, target)) return;
         var now = target.level().getGameTime();
+        var cut = cutPlane == null ? null : new DisplacementCut(cutPlane, target.position());
         var current = TICKETS.get(target.getUUID());
         if (current != null && current.ownerId.equals(owner.getUUID())
                 && current.dimension.equals(target.level().dimension())) {
             current.expiresAt = now + MARK_DURATION_TICKS;
             current.recordAppliedMotion(previousVelocity, appliedVelocity);
+            current.cut = cut;
             return;
         }
         var ticket = new Ticket(
                 owner.getUUID(), target.level().dimension(), target.position(),
                 now + MARK_DURATION_TICKS, now + SETTLEMENT_INTERVAL_TICKS);
         ticket.recordAppliedMotion(previousVelocity, appliedVelocity);
+        ticket.cut = cut;
         TICKETS.put(target.getUUID(), ticket);
-        var living = (LivingEntity) target;
         var lastHit = INITIAL_HITS.get(living);
         if (lastHit == null || now - lastHit >= INITIAL_HIT_INTERVAL_TICKS || now < lastHit) {
             INITIAL_HITS.put(living, now);
             AeromanipSuffocationRuntime.apply(owner, living, AeromanipSuffocationRuntime.CAVITATION_INITIAL_DELTA);
-            applyHit(owner, living, INITIAL_DAMAGE, false);
+            applyHit(owner, living, INITIAL_DAMAGE, false, cutPlane, SkillSounds.TURBULENT_CAVITATION_POP);
         }
     }
 
@@ -92,12 +108,23 @@ public final class AeromanipDisplacementTracker {
         return (float) Math.min(Float.MAX_VALUE, steps * DAMAGE_PER_DISTANCE_STEP);
     }
 
-    static float settlementDamage(double distance, double collisionSpeed) {
+    static float settlementDamage(double distance, double collisionSpeed, double blockedDistance) {
         var distanceDamage = damageForDistance(distance);
         var collisionDamage = Double.isFinite(collisionSpeed)
                 ? Math.max(0.0, collisionSpeed)
                 : 0.0;
-        return (float) Math.min(MAX_SETTLEMENT_DAMAGE, distanceDamage + collisionDamage);
+        var blockedDamage = Double.isFinite(blockedDistance)
+                ? Math.max(0.0, blockedDistance) * DAMAGE_PER_BLOCKED_BLOCK
+                : 0.0;
+        return (float) Math.min(MAX_SETTLEMENT_DAMAGE, distanceDamage + collisionDamage + blockedDamage);
+    }
+
+    static double blockedDisplacement(Vec3 requestedVelocity, Vec3 actualMovement, Vec3 airflowDelta) {
+        if (!finite(requestedVelocity) || !finite(actualMovement) || !finite(airflowDelta)
+                || airflowDelta.lengthSqr() <= MOTION_EPSILON_SQUARED) return 0.0;
+        var direction = airflowDelta.normalize();
+        if (actualMovement.dot(direction) > Math.sqrt(MOTION_EPSILON_SQUARED)) return 0.0;
+        return Math.max(0.0, requestedVelocity.dot(direction));
     }
 
     static int armorWearForDistance(double distance, int milestone) {
@@ -149,29 +176,36 @@ public final class AeromanipDisplacementTracker {
         var movement = current.subtract(ticket.lastPosition);
         ticket.lastPosition = current;
         if (finite(movement)) ticket.accumulatedDistance += movement.length();
-        ticket.collisionSpeed = Math.max(ticket.collisionSpeed, collisionSpeed(
-                ticket.requestedVelocity,
-                movement,
-                ticket.airflowDelta,
-                target.horizontalCollision,
-                target.verticalCollision
-        ));
+        var blockedDistance = blockedDisplacement(ticket.requestedVelocity, movement, ticket.airflowDelta);
+        if (blockedDistance > 0.0) {
+            ticket.blockedDistance += blockedDistance;
+        } else {
+            ticket.collisionSpeed = Math.max(ticket.collisionSpeed, collisionSpeed(
+                    ticket.requestedVelocity,
+                    movement,
+                    ticket.airflowDelta,
+                    target.horizontalCollision,
+                    target.verticalCollision
+            ));
+        }
         ticket.clearAppliedMotion();
         if (now < ticket.nextSettlementAt) return;
 
         var accumulatedDistance = ticket.accumulatedDistance;
-        var baseDamage = settlementDamage(accumulatedDistance, ticket.collisionSpeed);
+        var baseDamage = settlementDamage(accumulatedDistance, ticket.collisionSpeed, ticket.blockedDistance);
         if (baseDamage > 0.0f) {
             AeromanipSuffocationRuntime.apply(owner, target,
                     AeromanipSuffocationRuntime.cavitationSettlementDelta(baseDamage));
         }
-        if (applyHit(owner, target, baseDamage, ticket.collisionSpeed > 0.0)) {
+        if (applyHit(owner, target, baseDamage, ticket.collisionSpeed > 0.0 || ticket.blockedDistance > 0.0,
+                ticket.cut == null || baseDamage <= 0.0f ? null : ticket.cut.at(current))) {
             damageArmor(target, armorWearForDistance(
                     accumulatedDistance - distanceRemainder(accumulatedDistance),
                     skill.getEffectiveProficiencyMilestone(owner)));
         }
         ticket.accumulatedDistance = distanceRemainder(accumulatedDistance);
         ticket.collisionSpeed = 0.0;
+        ticket.blockedDistance = 0.0;
         ticket.nextSettlementAt = now + SETTLEMENT_INTERVAL_TICKS;
     }
 
@@ -182,6 +216,17 @@ public final class AeromanipDisplacementTracker {
     }
 
     public static boolean applyHit(ServerPlayer owner, LivingEntity target, float baseDamage, boolean collision) {
+        return applyHit(owner, target, baseDamage, collision, null);
+    }
+
+    private static boolean applyHit(ServerPlayer owner, LivingEntity target, float baseDamage,
+                                    boolean collision, @Nullable CutPlane cutPlane) {
+        var sound = collision ? SkillSounds.TURBULENT_CAVITATION_BASH : SkillSounds.TURBULENT_CAVITATION_WEAR;
+        return applyHit(owner, target, baseDamage, collision, cutPlane, sound);
+    }
+
+    private static boolean applyHit(ServerPlayer owner, LivingEntity target, float baseDamage,
+                                    boolean collision, @Nullable CutPlane cutPlane, SkillSound sound) {
         if (owner == null || target == null || owner.level() != target.level()
                 || !Float.isFinite(baseDamage) || baseDamage <= 0.0f
                 || !AeromanipTargeting.canAffectNegatively(owner, target)) return false;
@@ -189,14 +234,17 @@ public final class AeromanipDisplacementTracker {
         // The damage pipeline applies the skill's configured damage multiplier centrally.
         var damage = baseDamage
                 * AbilitySystemServer.getSystem(owner).getPlayerDamageMultiplier(owner.getUUID());
-        if (!Float.isFinite(damage) || damage <= 0.0f
-                || !SkillDamageUtil.applyDirect(owner.level(), target, SkillDamageSource.of(owner, skill), damage))
-            return false;
+        if (!Float.isFinite(damage) || damage <= 0.0f) return false;
+        var source = SkillDamageSource.of(owner, skill);
+        var applied = cutPlane == null
+                ? SkillDamageUtil.applyDirect(owner.level(), target, source, damage)
+                : EntityCutEffects.apply(target, cutPlane,
+                        () -> SkillDamageUtil.applyDirect(owner.level(), target, source, damage));
+        if (!applied) return false;
         var center = target.position().add(0.0, target.getBbHeight() * 0.5, 0.0);
         AeromanipVfx.burst(owner.level(), center, collision ? 1.2 : 0.65);
         if (collision) AeromanipVfx.ring(owner.level(), center, 1.4);
-        owner.level().playSound(null, target.blockPosition(), SoundEvents.BUBBLE_COLUMN_BUBBLE_POP,
-                SoundSource.PLAYERS, collision ? 0.9f : 0.65f, collision ? 0.65f : 1.15f);
+        sound.pulse(owner, center, 3);
         return true;
     }
 
@@ -217,6 +265,12 @@ public final class AeromanipDisplacementTracker {
                 && Double.isFinite(value.z);
     }
 
+    record DisplacementCut(CutPlane plane, Vec3 impactPosition) {
+        CutPlane at(Vec3 position) {
+            return new CutPlane(plane.point().add(position.subtract(impactPosition)), plane.normal());
+        }
+    }
+
     private static final class Ticket {
         private final UUID ownerId;
         private final ResourceKey<Level> dimension;
@@ -225,8 +279,10 @@ public final class AeromanipDisplacementTracker {
         private long nextSettlementAt;
         private double accumulatedDistance;
         private double collisionSpeed;
+        private double blockedDistance;
         private Vec3 requestedVelocity = Vec3.ZERO;
         private Vec3 airflowDelta = Vec3.ZERO;
+        private @Nullable DisplacementCut cut;
 
         private Ticket(
                 UUID ownerId,
@@ -246,10 +302,6 @@ public final class AeromanipDisplacementTracker {
             requestedVelocity = appliedVelocity;
             var delta = appliedVelocity.subtract(previousVelocity);
             if (delta.lengthSqr() > MOTION_EPSILON_SQUARED) airflowDelta = airflowDelta.add(delta);
-            else if (airflowDelta.lengthSqr() <= MOTION_EPSILON_SQUARED
-                    && appliedVelocity.lengthSqr() > MOTION_EPSILON_SQUARED) {
-                airflowDelta = appliedVelocity;
-            }
         }
 
         private void clearAppliedMotion() {

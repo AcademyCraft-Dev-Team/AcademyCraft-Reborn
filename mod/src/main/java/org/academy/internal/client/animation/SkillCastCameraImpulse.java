@@ -118,7 +118,7 @@ public final class SkillCastCameraImpulse {
     }
 
     @SubscribeEvent
-    public static void onLogout(ClientPlayerNetworkEvent.LoggingOut event) {
+    public static void onLogout(ClientPlayerNetworkEvent.LoggingOut ignored) {
         reset();
     }
 

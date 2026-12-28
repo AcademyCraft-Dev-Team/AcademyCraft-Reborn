@@ -1,7 +1,6 @@
 package org.academy.internal.common.network;
 
 import net.minecraft.network.PacketListener;
-import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.Test;
 import org.misaka.api.common.network.NetworkManager;
 import org.misaka.api.common.network.annotation.SubscribePacket;
@@ -35,8 +34,8 @@ class NetworkRegistrationPolicyTest {
 
     public static final class TestPacket extends Packet<PacketListener, TestPacket> {
         @Override
-        public @Nullable PacketType<PacketListener, TestPacket> getPacketType() {
-            return null;
+        public PacketType<PacketListener, TestPacket> getPacketType() {
+            throw new UnsupportedOperationException();
         }
     }
 }

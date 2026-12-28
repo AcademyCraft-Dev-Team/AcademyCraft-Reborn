@@ -3,6 +3,7 @@ package org.academy.internal.common.ability.accelerator.skills.lv1;
 import net.minecraft.world.phys.Vec3;
 import org.junit.jupiter.api.Test;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -14,7 +15,7 @@ class VectorBlastTest {
         assertTrue(near.z > 3 && far.z > 1 && near.z > far.z);
         assertTrue(near.y > 0 && near.y == far.y);
         assertTrue(VectorBlast.blastImpulse(new Vec3(1, 0, 0), 0, 64).x > 3);
-        assertTrue(VectorBlast.blastImpulse(Vec3.ZERO, 0, 64).lengthSqr() == 0);
+        assertEquals(0.0D, VectorBlast.blastImpulse(Vec3.ZERO, 0, 64).lengthSqr(), 0.0D);
     }
 
     private static final Vec3 ORIGIN = Vec3.ZERO;

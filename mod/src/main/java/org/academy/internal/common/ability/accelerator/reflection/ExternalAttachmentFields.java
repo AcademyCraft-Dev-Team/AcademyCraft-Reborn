@@ -89,7 +89,7 @@ public final class ExternalAttachmentFields {
 
     @SubscribeEvent
     public static void onLogout(PlayerEvent.PlayerLoggedOutEvent event) {
-        if (event.getEntity() instanceof ServerPlayer player) forget(player);
+        forget(event.getEntity());
     }
 
     static void forget(IAttachmentHolder player) {
@@ -135,7 +135,7 @@ public final class ExternalAttachmentFields {
                    BiPredicate<IAttachmentHolder, String> policy) {
     }
 
-    public static void enterBypass(Object holder) {
+    public static void enterBypass(@Nullable Object holder) {
         if (holder == null) return;
         var list = BYPASS_HOLDERS.get();
         if (list == null) {
@@ -181,7 +181,7 @@ public final class ExternalAttachmentFields {
                 && binding.owner.get() == owner && binding.type == type) return;
         if (isBypassedFor(owner)) return;
         var id = NeoForgeRegistries.ATTACHMENT_TYPES.getKey(type);
-        if (id == null || !externalNamespace(id.getNamespace())) return;
+        if (id == null || reservedNamespace(id.getNamespace())) return;
         var declared = FIELDS.get(value.getClass());
         if (declared.isEmpty()) return;
         var keys = fieldKeys(id, value);
@@ -197,7 +197,7 @@ public final class ExternalAttachmentFields {
     }
 
     static Map<String, String> fieldKeys(Identifier id, Object value) {
-        if (!externalNamespace(id.getNamespace())) return Map.of();
+        if (reservedNamespace(id.getNamespace())) return Map.of();
         var keys = new HashMap<String, String>();
         for (var field : FIELDS.get(value.getClass()).keySet()) {
             var key = fieldId(id, field);
@@ -241,7 +241,7 @@ public final class ExternalAttachmentFields {
             if (supplier != null) {
                 try {
                     var fresh = supplier.apply(PROBE_HOLDER);
-                    if (fresh != null && storageClass.isInstance(fresh)) {
+                    if (storageClass.isInstance(fresh)) {
                         return new DefaultSnapshot(readNumericFields(fresh, declared), true);
                     }
                 } catch (RuntimeException | LinkageError | AssertionError ignored) {
@@ -249,7 +249,7 @@ public final class ExternalAttachmentFields {
                 if (owner != null) {
                     try {
                         var fresh = supplier.apply(owner);
-                        if (fresh != null && storageClass.isInstance(fresh)) {
+                        if (storageClass.isInstance(fresh)) {
                             return new DefaultSnapshot(readNumericFields(fresh, declared), false);
                         }
                     } catch (RuntimeException | LinkageError | AssertionError ignored) {
@@ -312,8 +312,8 @@ public final class ExternalAttachmentFields {
         else if (type == double.class) field.setDouble(target, value.doubleValue());
     }
 
-    private static boolean externalNamespace(String namespace) {
-        return !namespace.equals("academy") && !namespace.equals("minecraft") && !namespace.equals("neoforge");
+    private static boolean reservedNamespace(String namespace) {
+        return namespace.equals("academy") || namespace.equals("minecraft") || namespace.equals("neoforge");
     }
 
     static String fieldId(Identifier attachment, String field) {
@@ -335,7 +335,7 @@ public final class ExternalAttachmentFields {
     }
 
     public static boolean isFieldId(Identifier id) {
-        if (!externalNamespace(id.getNamespace()) || !id.getPath().startsWith(FIELD_PATH)) return false;
+        if (reservedNamespace(id.getNamespace()) || !id.getPath().startsWith(FIELD_PATH)) return false;
         int separator = id.getPath().lastIndexOf('/');
         return separator > FIELD_PATH.length() && id.getPath().substring(separator + 1).matches("[a-z0-9_]+");
     }
@@ -346,7 +346,7 @@ public final class ExternalAttachmentFields {
             for (var type : NeoForgeRegistries.ATTACHMENT_TYPES) {
                 try {
                     var id = NeoForgeRegistries.ATTACHMENT_TYPES.getKey(type);
-                    if (id == null || !externalNamespace(id.getNamespace())) continue;
+                    if (id == null || reservedNamespace(id.getNamespace())) continue;
                     var value = player.getExistingDataOrNull(type);
                     if (value != null) keys.addAll(fieldKeys(id, value).values());
                 } catch (RuntimeException | LinkageError | AssertionError ignored) {
@@ -367,7 +367,8 @@ public final class ExternalAttachmentFields {
 
     private static RestoreOutcome restoreExisting(ServerPlayer player, String fieldId) {
         if (fieldId.isBlank() || fieldId.length() > MAX_FIELD_ID_LENGTH) return RestoreOutcome.UNAVAILABLE;
-        if (!(player.level() instanceof ServerLevel level) || !level.getServer().isSameThread()) {
+        var level = player.level();
+        if (!level.getServer().isSameThread()) {
             return RestoreOutcome.UNAVAILABLE;
         }
         var parsed = Identifier.tryParse(fieldId.strip());

@@ -14,7 +14,7 @@ import static org.junit.jupiter.api.Assertions.*;
 class AbilityRegistrationValidatorTest {
     @Test
     void hiddenDependenciesAreAllowedOutsideTheLearningPath() {
-        var category = new TestCategory("hidden_dependency");
+        var category = new TestCategory();
         var hiddenDependency = new TestSkill(category, true);
         var hiddenDependent = new TestSkill(category, true);
 
@@ -23,7 +23,7 @@ class AbilityRegistrationValidatorTest {
 
     @Test
     void visibleSkillsStillRequireAnAvailableDependency() {
-        var category = new TestCategory("visible_dependency");
+        var category = new TestCategory();
         var hiddenDependency = new TestSkill(category, true);
         var visibleSkill = new TestSkill(category, false);
 
@@ -83,7 +83,7 @@ class AbilityRegistrationValidatorTest {
     }
 
     private static final class TestCategory extends AbilityCategory {
-        private TestCategory(String name) {
+        private TestCategory() {
             super(1.0f);
         }
 

@@ -6,6 +6,7 @@ import com.mojang.blaze3d.vertex.PoseStack
 import com.mojang.renderpearl.api.textures.FilterMode
 import com.mojang.renderpearl.api.textures.GpuTextureView
 import net.minecraft.client.Minecraft
+import net.minecraft.network.chat.Component
 import net.neoforged.bus.api.EventPriority
 import net.neoforged.bus.api.SubscribeEvent
 import net.neoforged.neoforge.common.NeoForge
@@ -419,7 +420,7 @@ class AbilityInfoHud private constructor() {
                             val current = AbilitySystemClient.getCurrMP().roundToInt()
                             val maxValue = maximum.roundToInt()
                             val label = if (category == AbilityCategories.ELECTROMASTER.get())
-                                net.minecraft.network.chat.Component.translatable("hud.academy.iron_sand.mass").string else "MP"
+                                Component.translatable("hud.academy.iron_sand.mass").string else "MP"
                             "$label $current/$maxValue"
                         } else {
                             ""

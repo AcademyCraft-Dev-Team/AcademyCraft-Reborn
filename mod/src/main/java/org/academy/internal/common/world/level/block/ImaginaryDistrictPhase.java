@@ -16,6 +16,7 @@ import org.jspecify.annotations.Nullable;
 
 import java.util.HashSet;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import java.util.WeakHashMap;
 
@@ -80,8 +81,8 @@ public final class ImaginaryDistrictPhase {
 
     private static boolean protectedInChunk(LevelChunk chunk, BlockPos pos) {
         if (templateBlocks(chunk).contains(pos)) return true;
-        var fragment = chunk.getExistingDataOrNull(AttachmentTypes.IMAGINARY_DISTRICT_FRAGMENT.get());
-        if (fragment == null || fragment.isEmpty()) return false;
+        var fragment = chunk.getExistingData(AttachmentTypes.IMAGINARY_DISTRICT_FRAGMENT.get()).orElseGet(Optional::empty);
+        if (fragment.isEmpty()) return false;
         var data = fragment.get();
         return data.protectedCells().contains(pos) || data.poolCells().contains(pos);
     }

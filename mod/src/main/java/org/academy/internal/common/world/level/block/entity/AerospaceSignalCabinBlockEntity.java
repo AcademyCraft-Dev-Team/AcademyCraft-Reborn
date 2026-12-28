@@ -185,7 +185,7 @@ public final class AerospaceSignalCabinBlockEntity extends MultiBlockEntity
         return selectedSatNetworkName;
     }
 
-    private void setOpsFeedback(String key) {
+    private void setOpsFeedback(@Nullable String key) {
         opsFeedbackKey = key == null ? "" : key;
     }
 

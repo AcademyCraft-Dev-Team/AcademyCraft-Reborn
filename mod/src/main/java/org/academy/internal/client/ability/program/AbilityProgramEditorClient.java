@@ -24,6 +24,8 @@ import org.academy.api.common.ability.Skill;
 import org.academy.api.common.ability.program.*;
 import org.academy.api.common.ability.program.compile.ProgramBookCodec;
 import org.academy.api.common.gson.TypeHandler;
+import org.academy.internal.client.util.GlfwKeyMapping;
+import org.academy.internal.common.ability.accelerator.skills.lv4.ReflectionFilter;
 import org.academy.internal.common.ability.program.AbilityProgramManager;
 import org.academy.internal.common.ability.program.ProgramKeyState;
 import org.academy.internal.common.ability.program.ProgramNetworkMetrics;
@@ -38,6 +40,7 @@ import org.misaka.MisakaNetworkClient;
 import java.nio.charset.StandardCharsets;
 import java.util.*;
 import java.util.function.IntConsumer;
+import java.util.function.IntPredicate;
 import java.util.stream.Collectors;
 
 @EventBusSubscriber(value = Dist.CLIENT)
@@ -76,7 +79,7 @@ public final class AbilityProgramEditorClient {
                 KEY_NAME_OPEN,
                 openKey,
                 context -> {
-                    if (context.action() == InputConstants.PRESS) {
+                    if (context.action() == InputConstants.PRESS && !ReflectionFilter.Client.hasPriorityForOpenInput(context)) {
                         openEditor();
                     }
                 }
@@ -148,7 +151,7 @@ public final class AbilityProgramEditorClient {
     }
 
     @SubscribeEvent
-    public static void tickProgramKeys(ClientTickEvent.Post event) {
+    public static void tickProgramKeys(ClientTickEvent.Post ignored) {
         var client = Minecraft.getInstance();
         if (client.player == null || !canUsePrecisionOperation()) {
             keySamplingBook = null;
@@ -167,14 +170,19 @@ public final class AbilityProgramEditorClient {
         }
         var down = new BitSet();
         if (keySamplingRequired && client.isWindowActive() && client.gui.screen() == null && client.gui.overlay() == null) {
-            for (int key = InputConstants.KEY_SPACE; key <= ProgramKeyState.LAST_KEY; key++) {
-                if (InputConstants.isKeyDown(key)) down.set(key);
-            }
+            sampleProgramKeys(down, InputConstants::isKeyDown);
         }
         if (!down.equals(sentKeys) || !down.isEmpty() && ++keyRefreshTicks >= 25) {
             sentKeys = down;
             keyRefreshTicks = 0;
             MisakaNetworkClient.send(new ProgramKeyState.InputPacket(down.toByteArray()));
+        }
+    }
+
+    static void sampleProgramKeys(BitSet down, IntPredicate isKeyDown) {
+        for (int key = 32; key <= ProgramKeyState.LAST_KEY; key++) {
+            int scanCode = GlfwKeyMapping.scanCode(key, 0);
+            if (scanCode != 0 && isKeyDown.test(scanCode)) down.set(key);
         }
     }
 
@@ -238,7 +246,7 @@ public final class AbilityProgramEditorClient {
         ));
     }
 
-    static boolean validBook(Identifier category, ProgramBook book) {
+    static boolean validBook(Identifier category, @Nullable ProgramBook book) {
         if (book == null
                 || book.schemaVersion() != ProgramBook.CURRENT_SCHEMA_VERSION
                 || book.slots().size() != SLOT_COUNT) {
@@ -252,7 +260,7 @@ public final class AbilityProgramEditorClient {
                 && book.slots().stream().allMatch(ProgramBook.Slot::empty);
     }
 
-    static boolean shouldImportCachedBook(ProgramBook server, ProgramBook cached) {
+    static boolean shouldImportCachedBook(ProgramBook server, @Nullable ProgramBook cached) {
         return emptyBook(server)
                 && cached != null
                 && (!cached.packages().isEmpty() || cached.slots().stream().anyMatch(slot -> !slot.empty()));
@@ -265,7 +273,7 @@ public final class AbilityProgramEditorClient {
             if (decoded.valid()) {
                 var book = decoded.book();
                 if (book.schemaVersion() == ProgramBook.CURRENT_SCHEMA_VERSION
-                        && book.slots().size() > 0
+                        && !book.slots().isEmpty()
                         && book.slots().size() <= SLOT_COUNT
                         && book.hasCompatiblePrograms(category)) {
                     var definition = AbilityProgramDefinitions.find(category);
@@ -725,7 +733,7 @@ public final class AbilityProgramEditorClient {
     }
 
     @SubscribeEvent
-    public static void onLogout(ClientPlayerNetworkEvent.LoggingOut event) {
+    public static void onLogout(ClientPlayerNetworkEvent.LoggingOut ignored) {
         if (activeSession != null) persistDrafts(activeSession.state);
         STATES.clear();
         starterDismissed = null;
@@ -1064,7 +1072,8 @@ public final class AbilityProgramEditorClient {
                     runTraces.remove(slot);
                     truncatedTraces.remove(slot);
                 }
-                if (drafts[slot] != null && matchesSaved(drafts[slot], saved.slot(slot).program())) drafts[slot] = null;
+                var draft = drafts[slot];
+                if (draft != null && matchesSaved(draft, saved.slot(slot).program())) drafts[slot] = null;
                 updateRunGraphMatch(slot, saved.slot(slot).program());
             }
             this.saved = saved;

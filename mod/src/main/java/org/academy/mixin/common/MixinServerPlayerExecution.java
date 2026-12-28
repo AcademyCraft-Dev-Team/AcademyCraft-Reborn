@@ -18,26 +18,25 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 @Mixin(ServerPlayer.class)
 public abstract class MixinServerPlayerExecution {
     @Inject(method = "die", at = @At("HEAD"), cancellable = true)
-    private void academy$observeExecutionDeath(DamageSource source, CallbackInfo ci) {
-        var player = (ServerPlayer) (Object) this;
+    private void academy$observeExecutionDeath(DamageSource ignoredSource, CallbackInfo ci) {
+        var player = ServerPlayer.class.cast(this);
         if (VectorReflectionRuntime.preventDeath(player)) {
             ci.cancel();
             return;
         }
         if (!EntityExecutionService.tryBeginDeathProcedure(player)) {
             ci.cancel();
-            return;
         }
     }
 
     @Inject(method = "die", at = @At(value = "NEW", target = "net/minecraft/network/protocol/game/ClientboundPlayerCombatKillPacket"))
-    private void academy$endVectorMirror(DamageSource source, CallbackInfo ci) {
-        VectorHealthSnapshot.endForDeath((ServerPlayer) (Object) this);
+    private void academy$endVectorMirror(DamageSource ignoredSource, CallbackInfo ignoredCi) {
+        VectorHealthSnapshot.endForDeath(ServerPlayer.class.cast(this));
     }
 
     @Inject(method = "die", at = @At("TAIL"))
-    private void academy$confirmPlayerCutDeath(DamageSource source, CallbackInfo ci) {
-        EntityDeathRuntime.onVanillaDeathCompleted((ServerPlayer) (Object) this);
+    private void academy$confirmPlayerCutDeath(DamageSource ignoredSource, CallbackInfo ignoredCi) {
+        EntityDeathRuntime.onVanillaDeathCompleted(ServerPlayer.class.cast(this));
     }
 
     @WrapOperation(method = "die", at = @At(value = "INVOKE",

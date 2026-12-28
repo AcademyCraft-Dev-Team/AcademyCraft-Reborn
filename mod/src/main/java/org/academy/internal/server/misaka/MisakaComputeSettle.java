@@ -60,7 +60,7 @@ public final class MisakaComputeSettle {
 
     public static Result settle(
             List<GroupBucket> groups,
-            Map<String, Float> demandMskByName,
+            @Nullable Map<String, Float> demandMskByName,
             Map<String, Boolean> onlineByName,
             @Nullable Map<String, Float> consumerWeights,
             int @Nullable [] sinkPercents,
@@ -178,7 +178,7 @@ public final class MisakaComputeSettle {
 
     public static Result settleUnintegrated(
             List<GroupBucket> groups,
-            Map<String, Float> demandMskByName,
+            @Nullable Map<String, Float> demandMskByName,
             Map<String, Boolean> onlineByName,
             @Nullable Map<String, Float> consumerWeights,
             float cpPerMsk,
@@ -249,7 +249,7 @@ public final class MisakaComputeSettle {
     }
 
     private static List<GroupBucket> sortedGroups(@Nullable List<GroupBucket> groups) {
-        var ordered = new ArrayList<>(groups == null ? List.<GroupBucket>of() : groups);
+        ArrayList<GroupBucket> ordered = new ArrayList<>(groups == null ? List.of() : groups);
         ordered.sort(Comparator.comparing(
                 bucket -> String.join("\u0001", bucket.groupNames()),
                 Comparator.nullsFirst(String::compareTo)
@@ -274,8 +274,8 @@ public final class MisakaComputeSettle {
     }
 
     public static Map<String, Float> applyCpDeltas(
-            Map<String, PlayerCpState> before,
-            Result result
+            @Nullable Map<String, PlayerCpState> before,
+            @Nullable Result result
     ) {
         var after = new HashMap<String, Float>();
         if (before != null) {
@@ -332,7 +332,6 @@ public final class MisakaComputeSettle {
                     allocated.merge(nj, fair, Float::sum);
                     remainingDemand.put(nj, remainingDemand.getOrDefault(nj, 0.0f) - fair);
                 }
-                remaining = 0.0f;
                 break;
             }
         }
@@ -375,7 +374,6 @@ public final class MisakaComputeSettle {
                         remainingDemand.put(name, remainingDemand.getOrDefault(name, 0.0f) - take);
                     }
                 }
-                remaining = 0.0f;
                 break;
             }
             saturated.sort(String::compareTo);

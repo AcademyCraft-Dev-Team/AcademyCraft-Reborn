@@ -37,7 +37,7 @@ public final class MisakaDeviceQuotaClient {
         return remainingPercentSlots;
     }
 
-    public static MisakaDeviceQuotaSyncPacket.@Nullable DeviceQuotaRow row(Identifier id) {
+    public static MisakaDeviceQuotaSyncPacket.@Nullable DeviceQuotaRow row(@Nullable Identifier id) {
         return id == null ? null : rows.get(id);
     }
 

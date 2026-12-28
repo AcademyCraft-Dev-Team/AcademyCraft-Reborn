@@ -16,6 +16,7 @@ import org.academy.api.common.ability.program.ProgramVector;
 import org.academy.api.common.ability.program.ProgramVmResult;
 import org.academy.api.common.ability.program.ProgramWorldPosition;
 import org.academy.api.common.ability.program.registry.CommonProgramNodeIds;
+import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.Test;
 
 import java.util.ArrayList;
@@ -26,6 +27,8 @@ import java.util.Set;
 import java.util.UUID;
 
 import static org.academy.AcademyServices.PROGRAM_RUNTIME;
+import static org.academy.addon.program.AddonProgramFixture.assertCompiled;
+import static org.academy.addon.program.AddonProgramFixture.assertNode;
 import static org.junit.jupiter.api.Assertions.*;
 
 class DarkmatterProgramExecutionBridgeTest {
@@ -46,16 +49,13 @@ class DarkmatterProgramExecutionBridgeTest {
                     entry.exclusiveCategory().orElseThrow());
         }
         assertEquals(Set.of(DarkmatterProgramCapabilities.DISASSEMBLE),
-                DarkmatterProgramNodeCatalog.INSTANCE
-                        .find(DarkmatterProgramNodeIds.DISASSEMBLE)
+                assertNode(DarkmatterProgramNodeCatalog.INSTANCE, DarkmatterProgramNodeIds.DISASSEMBLE)
                         .scope().requiredCapabilities());
         assertEquals(Set.of(DarkmatterProgramCapabilities.DARKMATTER_CUT),
-                DarkmatterProgramNodeCatalog.INSTANCE
-                        .find(DarkmatterProgramNodeIds.DARKMATTER_CUT)
+                assertNode(DarkmatterProgramNodeCatalog.INSTANCE, DarkmatterProgramNodeIds.DARKMATTER_CUT)
                         .scope().requiredCapabilities());
         assertEquals(Set.of(DarkmatterProgramCapabilities.CREATE_BEETLE),
-                DarkmatterProgramNodeCatalog.INSTANCE
-                        .find(DarkmatterProgramNodeIds.CREATE_BEETLE)
+                assertNode(DarkmatterProgramNodeCatalog.INSTANCE, DarkmatterProgramNodeIds.CREATE_BEETLE)
                         .scope().requiredCapabilities());
 
         var invalid = new JsonObject();
@@ -67,20 +67,19 @@ class DarkmatterProgramExecutionBridgeTest {
     void openDarkmatterCutRootStagesAndCommitsTypedDirection() {
         var graph = new ProgramGraph(
                 List.of(
-                        directionNode(1, 0.0, 0.0, 1.0),
-                        powerNode(2, DarkmatterProgramNodeIds.DARKMATTER_CUT, 2)
+                        node(1, CommonProgramNodeIds.DIRECTION_CONSTANT, directionConfiguration()),
+                        node(2, DarkmatterProgramNodeIds.DARKMATTER_CUT, powerConfiguration())
                 ),
                 List.of(edge(1, "direction", 2, "direction"))
         );
-        var compiled = AddonProgramFixture.require(
+        var compiled = assertCompiled(AddonProgramFixture.require(
                         DarkmatterProgramNodeCatalog.DARKMATTER)
-                .compile(graph, Set.of(DarkmatterProgramCapabilities.DARKMATTER_CUT));
-        assertTrue(compiled.valid(), () -> compiled.diagnostics().toString());
+                .compile(graph, Set.of(DarkmatterProgramCapabilities.DARKMATTER_CUT)));
         var runtime = new FakeRuntime();
         var transaction = new ProgramActionTransaction();
 
         var result = AddonProgramFixture.execute(DarkmatterProgramNodeCatalog.DARKMATTER,
-                compiled.program(), 40L, runtime, transaction);
+                compiled, 40L, runtime, transaction);
 
         assertEquals(ProgramVmResult.Status.COMPLETED, result.status());
         assertTrue(transaction.commit().successful());
@@ -92,20 +91,19 @@ class DarkmatterProgramExecutionBridgeTest {
     void createBeetleReceivesTypedWorldPosition() {
         var graph = new ProgramGraph(
                 List.of(
-                        worldPositionNode(1, 4.5, 70.0, -2.5),
-                        powerNode(2, DarkmatterProgramNodeIds.CREATE_BEETLE, 2)
+                        node(1, CommonProgramNodeIds.WORLD_POSITION_CONSTANT, worldPositionConfiguration()),
+                        node(2, DarkmatterProgramNodeIds.CREATE_BEETLE, powerConfiguration())
                 ),
                 List.of(edge(1, "position", 2, "position"))
         );
-        var compiled = AddonProgramFixture.require(
+        var compiled = assertCompiled(AddonProgramFixture.require(
                         DarkmatterProgramNodeCatalog.DARKMATTER)
-                .compile(graph, Set.of(DarkmatterProgramCapabilities.CREATE_BEETLE));
-        assertTrue(compiled.valid(), () -> compiled.diagnostics().toString());
+                .compile(graph, Set.of(DarkmatterProgramCapabilities.CREATE_BEETLE)));
         var runtime = new FakeRuntime();
         var transaction = new ProgramActionTransaction();
 
         var result = AddonProgramFixture.execute(DarkmatterProgramNodeCatalog.DARKMATTER,
-                compiled.program(), 80L, runtime, transaction);
+                compiled, 80L, runtime, transaction);
 
         assertEquals(ProgramVmResult.Status.COMPLETED, result.status());
         assertTrue(transaction.commit().successful());
@@ -124,18 +122,17 @@ class DarkmatterProgramExecutionBridgeTest {
         var graph = new ProgramGraph(
                 List.of(
                         node(1, collection, new JsonObject()),
-                        powerNode(2, DarkmatterProgramNodeIds.DISASSEMBLE, 2)
+                        node(2, DarkmatterProgramNodeIds.DISASSEMBLE, powerConfiguration())
                 ), List.of(
                         edge(1, "value", 2, "targets")
                 )
         );
         var definition = AddonProgramFixture.require(DarkmatterProgramNodeCatalog.DARKMATTER);
-        var compiled = definition.compile(graph, Set.of(DarkmatterProgramCapabilities.DISASSEMBLE));
-        assertTrue(compiled.valid(), () -> compiled.diagnostics().toString());
+        var compiled = assertCompiled(definition.compile(graph, Set.of(DarkmatterProgramCapabilities.DISASSEMBLE)));
         var runtime = new FakeRuntime();
         var transaction = new ProgramActionTransaction();
 
-        var result = PROGRAM_RUNTIME.session(compiled.program()).run(100L, 64,
+        var result = PROGRAM_RUNTIME.session(compiled).run(100L, 64,
                 id -> id.equals(collection) ? (_, _, _) -> ProgramNodeStep.data(
                         Map.of("value", new ProgramValue<>(ProgramValueTypes.FACTOR_COLLECTION, targets)))
                         : definition.executors().find(id), PROGRAM_RUNTIME.frame(transaction, runtime));
@@ -159,41 +156,27 @@ class DarkmatterProgramExecutionBridgeTest {
         return new ProgramGraph.Node(id, type, nodeType.schemaVersion(), configuration);
     }
 
-    private static ProgramGraph.Node powerNode(
-            int id,
-            Identifier type,
-            int power
-    ) {
+    private static JsonObject powerConfiguration() {
         var configuration = new JsonObject();
-        configuration.addProperty("power", power);
-        return node(id, type, configuration);
+        configuration.addProperty("power", 2);
+        return configuration;
     }
 
-    private static ProgramGraph.Node directionNode(
-            int id,
-            double x,
-            double y,
-            double z
-    ) {
+    private static JsonObject directionConfiguration() {
         var configuration = new JsonObject();
-        configuration.addProperty("x", x);
-        configuration.addProperty("y", y);
-        configuration.addProperty("z", z);
-        return node(id, CommonProgramNodeIds.DIRECTION_CONSTANT, configuration);
+        configuration.addProperty("x", 0.0);
+        configuration.addProperty("y", 0.0);
+        configuration.addProperty("z", 1.0);
+        return configuration;
     }
 
-    private static ProgramGraph.Node worldPositionNode(
-            int id,
-            double x,
-            double y,
-            double z
-    ) {
+    private static JsonObject worldPositionConfiguration() {
         var configuration = new JsonObject();
         configuration.addProperty("dimension", "minecraft:overworld");
-        configuration.addProperty("x", x);
-        configuration.addProperty("y", y);
-        configuration.addProperty("z", z);
-        return node(id, CommonProgramNodeIds.WORLD_POSITION_CONSTANT, configuration);
+        configuration.addProperty("x", 4.5);
+        configuration.addProperty("y", 70.0);
+        configuration.addProperty("z", -2.5);
+        return configuration;
     }
 
     private static ProgramGraph.Edge edge(
@@ -254,12 +237,12 @@ class DarkmatterProgramExecutionBridgeTest {
         }
 
         @Override
-        public Optional<ProgramWorldPosition> positionOf(Object entityReference) {
+        public Optional<ProgramWorldPosition> positionOf(@Nullable Object entityReference) {
             return Optional.empty();
         }
 
         @Override
-        public Optional<ProgramDirection> lookDirectionOf(Object entityReference) {
+        public Optional<ProgramDirection> lookDirectionOf(@Nullable Object entityReference) {
             return Optional.empty();
         }
 

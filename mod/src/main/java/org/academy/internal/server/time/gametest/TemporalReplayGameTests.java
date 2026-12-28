@@ -3,7 +3,10 @@ package org.academy.internal.server.time.gametest;
 import com.mojang.serialization.MapCodec;
 import net.minecraft.core.Holder;
 import net.minecraft.core.registries.Registries;
-import net.minecraft.gametest.framework.*;
+import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.gametest.framework.GameTestInstance;
+import net.minecraft.gametest.framework.TestData;
+import net.minecraft.gametest.framework.TestEnvironmentDefinition;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.resources.Identifier;
@@ -15,6 +18,7 @@ import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.RegisterGameTestsEvent;
 import net.neoforged.neoforge.registries.RegisterEvent;
 import org.academy.AcademyCraft;
+import org.academy.api.common.gametest.GameTestData;
 import org.academy.api.server.time.*;
 import org.academy.internal.server.time.TemporalRuntime;
 
@@ -36,7 +40,7 @@ public final class TemporalReplayGameTests {
     @SubscribeEvent public static void registerTests(RegisterGameTestsEvent event) {
         var environment = event.registerEnvironment(AcademyCraft.academy("time/replay"),
                 new TestEnvironmentDefinition.AllOf(List.of()));
-        var data = org.academy.api.common.gametest.GameTestData.of(environment, Identifier.withDefaultNamespace("empty"),
+        var data = GameTestData.of(environment, Identifier.withDefaultNamespace("empty"),
                 50, 0, true, Rotation.NONE, false, 1, 1, false, 16);
         event.registerTest(AcademyCraft.academy("time_replay"), new Instance(data));
     }
@@ -109,7 +113,7 @@ public final class TemporalReplayGameTests {
                     recording.close();
                     slowdown.close();
                     leases.add(service.acquireTimeControlImmunity(immune));
-                    try (var invalid = service.record(TemporalScope.entities(Set.of(immune.getUUID())), 16)) {
+                    try (var _ = service.record(TemporalScope.entities(Set.of(immune.getUUID())), 16)) {
                         helper.assertTrue(false, "An immune entity acquired a timeline");
                     } catch (IllegalArgumentException expected) {
                         helper.assertTrue(service.isTimeStopImmune(immune), "Unexpected immunity rejection");
@@ -156,7 +160,7 @@ public final class TemporalReplayGameTests {
                     try {
                         helper.assertTrue(target.position().distanceToSqr(start.add(1, 0, 0)) < 1e-8
                                 && service.effectiveScale(target, TemporalChannel.ENTITY) == 2, "Late immunity ignored");
-                        try (var hold = service.acquireField(TemporalField.pause(single, CHANNELS,
+                        try (var _ = service.acquireField(TemporalField.pause(single, CHANNELS,
                                 TemporalPauseSource.ACADEMY_PAUSE))) {
                             leases.getLast().close();
                             regional[0].close();

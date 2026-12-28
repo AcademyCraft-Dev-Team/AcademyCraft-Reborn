@@ -19,6 +19,7 @@ import org.academy.internal.common.misaka.MisakaOrbitalChargeDisplay;
 import org.academy.internal.server.misaka.MisakaOrbitalCharge;
 import org.academy.internal.server.misaka.MisakaOrbitalStrikeSupport;
 import org.academy.internal.server.world.level.storage.MisakaRelayEntry;
+import org.jspecify.annotations.Nullable;
 
 import java.util.Optional;
 import java.util.UUID;
@@ -29,7 +30,7 @@ public final class LaserDesignatorItem extends Item {
         super(properties.stacksTo(1));
     }
 
-    public static Optional<UUID> boundSatellite(ItemStack stack) {
+    public static Optional<UUID> boundSatellite(@Nullable ItemStack stack) {
         if (stack == null || stack.isEmpty() || !stack.is(Items.LASER_DESIGNATOR.get())) {
             return Optional.empty();
         }
@@ -44,7 +45,7 @@ public final class LaserDesignatorItem extends Item {
         stack.remove(ItemDataComponents.DESIGNATOR_SATELLITE_ID.get());
     }
 
-    public static boolean isDesignator(ItemStack stack) {
+    public static boolean isDesignator(@Nullable ItemStack stack) {
         return stack != null && !stack.isEmpty() && stack.is(Items.LASER_DESIGNATOR.get());
     }
 

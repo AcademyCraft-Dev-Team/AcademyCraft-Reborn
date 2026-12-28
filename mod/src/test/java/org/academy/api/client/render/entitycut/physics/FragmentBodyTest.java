@@ -6,16 +6,15 @@ import org.academy.api.client.render.cut.CutMesh;
 import org.academy.api.client.render.cut.CutTriangle;
 import org.academy.api.client.render.cut.CutVertex;
 import org.academy.api.client.render.cut.MeshBisector;
+import org.joml.Quaternionf;
 import org.junit.jupiter.api.Test;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertThrows;
-import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.*;
 
 class FragmentBodyTest {
     private static final CollisionWorld EMPTY = bounds -> List.of();
@@ -123,7 +122,7 @@ class FragmentBodyTest {
         assertEquals(before, body.interpolated(0).position());
         assertEquals(body.snapshot().position(), body.interpolated(1).position());
         var rotation = body.snapshot().orientation();
-        var frozenRotation = new org.joml.Quaternionf(rotation);
+        var frozenRotation = new Quaternionf(rotation);
         rotation.rotateX(1);
         assertEquals(frozenRotation, body.snapshot().orientation());
     }
@@ -169,7 +168,7 @@ class FragmentBodyTest {
     }
 
     private static CollisionWorld terrain(AABB... boxes) {
-        return bounds -> java.util.Arrays.stream(boxes).filter(box -> box.intersects(bounds)).toList();
+        return bounds -> Arrays.stream(boxes).filter(box -> box.intersects(bounds)).toList();
     }
 
     private static void addBox(List<CutTriangle> output, int component, Vec3 center, Vec3 size) {

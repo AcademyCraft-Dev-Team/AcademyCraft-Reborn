@@ -31,8 +31,8 @@ public abstract class MixinAddonEntityRenderer<T extends Entity, S extends Entit
     private void academy$highlightInterferenceTarget(
             T entity,
             S state,
-            float partialTicks,
-            CallbackInfo ci
+            float ignoredPartialTicks,
+            CallbackInfo ignoredCi
     ) {
         if (WideAreaInterferenceClientState.shouldOutline(entity)) {
             state.outlineColor = WideAreaInterferenceClientState.outlineColor(entity);

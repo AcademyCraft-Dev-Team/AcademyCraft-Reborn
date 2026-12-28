@@ -19,7 +19,7 @@ import org.academy.internal.common.ability.program.ProgramProjection;
 import org.academy.internal.common.ability.shared.linear.LinearSegment;
 import org.academy.internal.common.ability.shared.linear.ResolvedLinearAttack;
 import org.academy.internal.common.network.SkillVfxState;
-import org.academy.internal.common.util.LevelUtil;
+import org.academy.internal.common.structure.upgrade.damage.LiveStructureDamage;
 import org.academy.internal.common.world.entity.skill.HighSpeedElectronBeam;
 import org.academy.internal.server.ability.SkillVfxRuntime;
 import org.jspecify.annotations.Nullable;
@@ -51,7 +51,10 @@ public final class ProgramBeamRuntime {
         var level = projection.level();
         var start = path.start();
         var end = path.end();
-        return ProgramProjection.loadedSegment(level, new AABB(start, start).inflate(1.5),
+        if (start.distanceToSqr(end) <= 64.0 * 64.0) {
+            return ProgramProjection.loadedArea(level, new AABB(start, end).inflate(1.5));
+        }
+        return ProgramProjection.loadedSegment(level, new AABB(start, start).inflate(0.5),
                 end.subtract(start));
     }
 
@@ -96,19 +99,22 @@ public final class ProgramBeamRuntime {
             }
         }
         for (var shot : ready) {
-            if (shot.pulse.destroysBlocks() && MeltdownerBeamActions.hasMeltingSurface(shot.pulse.skill())
-                    && !LevelUtil.hasErosionBudget(server)) {
+            if (shot.pulse.destroysBlocks() && !LiveStructureDamage.hasPathBudget(server, shot.owner.getUUID(),
+                    MeltdownerBeamActions.hasMeltingSurface(shot.pulse.skill()))) {
                 shot.deferred = true;
                 continue;
             }
             if (!PENDING.remove(shot)) continue;
             try {
-                if (shot.available()) shot.fire();
+                if (shot.available() && !shot.fire()) {
+                    shot.deferred = true;
+                    PENDING.add(shot);
+                    continue;
+                }
             } catch (RuntimeException failure) {
                 AcademyCraft.LOGGER.warn("Program beam failed during settlement", failure);
-            } finally {
-                shot.visual.finish(shot.path.start());
             }
+            shot.visual.finish(shot.path.start());
         }
     }
 
@@ -153,14 +159,16 @@ public final class ProgramBeamRuntime {
                     && pulse.skill().isEnabled(owner) && level.hasChunkAt(BlockPos.containing(path.start()));
         }
 
-        void fire() {
+        boolean fire() {
             var attack = bypassOutput
                     ? OutputControl.callWithoutOutputAdjustment(() -> MeltdownerBeamActions.firePulse(level, owner, path, pulse))
                     : MeltdownerBeamActions.firePulse(level, owner, path, pulse);
-            visual.update(snapshot(delay, attack));
+            if (attack.isEmpty()) return false;
+            visual.update(snapshot(delay, attack.orElseThrow()));
             if (pulse.skill() == Skills.SINGLE_HIGH_SPEED_ELECTRON_BEAM.get()) {
                 AbilityCastPresentation.triggerPose(owner, SkillCastPoseId.MELT_PALM_BEAM, 10);
             }
+            return true;
         }
 
         SkillVfxState.Beam snapshot(int charge, @Nullable ResolvedLinearAttack attack) {

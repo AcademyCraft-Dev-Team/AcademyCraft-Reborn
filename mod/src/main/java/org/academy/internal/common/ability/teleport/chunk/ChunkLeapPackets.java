@@ -563,7 +563,7 @@ public final class ChunkLeapPackets {
         private final String reasonKey;
         private final List<ChunkLeapRegion> affected;
 
-        public SwapResultPacket(UUID opId, boolean success, String reasonKey, List<ChunkLeapRegion> affected) {
+        public SwapResultPacket(UUID opId, boolean success, @Nullable String reasonKey, List<ChunkLeapRegion> affected) {
             this.opId = opId;
             this.success = success;
             this.reasonKey = reasonKey == null ? "" : reasonKey;
@@ -611,7 +611,7 @@ public final class ChunkLeapPackets {
             this(null, success, reasonKey);
         }
 
-        public TeleportResultPacket(@Nullable UUID opId, boolean success, String reasonKey) {
+        public TeleportResultPacket(@Nullable UUID opId, boolean success, @Nullable String reasonKey) {
             this.opId = opId;
             this.success = success;
             this.reasonKey = reasonKey == null ? "" : reasonKey;
@@ -849,7 +849,7 @@ public final class ChunkLeapPackets {
         private final List<ChunkLeapInspector.BlockTally> palette;
 
         public InspectResultPacket(String dimensionId, int chunkX, int chunkZ, boolean loaded,
-                                   String surfaceBlock, int surfaceY, String biome, int entityCount,
+                                   @Nullable String surfaceBlock, int surfaceY, @Nullable String biome, int entityCount,
                                    List<ChunkLeapInspector.BlockTally> palette) {
             this.dimensionId = dimensionId;
             this.chunkX = chunkX;
@@ -1159,6 +1159,6 @@ public final class ChunkLeapPackets {
     }
 
     static int clampCoord(int value) {
-        return Math.max(-30_000_000, Math.min(30_000_000, value));
+        return Math.clamp(value, -30_000_000, 30_000_000);
     }
 }

@@ -5,18 +5,25 @@ import com.mojang.blaze3d.pipeline.TextureTarget;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.renderpearl.api.GpuFormat;
+import com.mojang.renderpearl.api.commands.RenderPass;
 import com.mojang.renderpearl.api.textures.GpuSampler;
 import com.mojang.renderpearl.api.textures.GpuTextureView;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.model.Model;
 import net.minecraft.client.renderer.RenderBuffers;
 import net.minecraft.client.renderer.RenderPassLayouts;
 import net.minecraft.client.renderer.SubmitNodeStorage;
-import net.minecraft.client.renderer.chunk.ChunkSectionLayerGroup;
-import net.minecraft.client.renderer.chunk.ChunkSectionsToRender;
 import net.minecraft.client.renderer.entity.state.EntityRenderState;
 import net.minecraft.client.renderer.feature.FeatureRenderDispatcher;
+import net.minecraft.client.renderer.rendertype.RenderSetup;
+import net.minecraft.client.renderer.rendertype.RenderType;
 import net.minecraft.client.renderer.state.level.CameraRenderState;
+import net.minecraft.client.renderer.texture.UvMapping;
+import net.minecraft.core.BlockPos;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.phys.Vec3;
+import org.academy.api.client.compatibility.IrisIntegration;
+import org.academy.api.client.render.Render;
 import org.academy.api.common.util.DirectionalArea;
 import org.joml.Matrix3f;
 import org.joml.Matrix4f;
@@ -24,16 +31,32 @@ import org.joml.Vector4f;
 import org.jspecify.annotations.Nullable;
 
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.OptionalDouble;
+import java.util.function.Consumer;
 
 public final class WorldSurfaceMasks {
-    private record EntityDraw(EntityRenderState state, CameraRenderState camera, double x, double y, double z,
-                              Matrix4f pose, Matrix3f normal, boolean selected) {
+    private static final class EntityMaskStorage extends SubmitNodeStorage {
+        private final Map<Identifier, RenderType> materials = new HashMap<>();
+
+        @Override
+        public <S> void submitModel(Model<? super S> model, S state, PoseStack pose, RenderType type, int light,
+                                    int overlay, int color, @Nullable UvMapping uv, int outline) {
+            var texture = type.state.textures.get("Sampler0");
+            if (texture != null) {
+                type = materials.computeIfAbsent(texture.location(), id -> RenderType.create("academy_entity_mask",
+                        RenderSetup.builder(_ -> Render.RenderPipelines.LEVEL_POS_TEX_COLOR)
+                                .withTexture("Sampler0", id).createRenderSetup()));
+            }
+            super.submitModel(model, state, pose, type, light, overlay, color, uv, outline);
+        }
     }
 
-    private record TranslucentDraw(ChunkSectionsToRender chunks, GpuSampler sampler, GpuTextureView atlas) {
+    private record EntityDraw(EntityRenderState state, CameraRenderState camera, double x, double y, double z,
+                              Matrix4f pose, Matrix3f normal, boolean selected) {
     }
 
     private static final List<EntityDraw> ENTITIES = new ArrayList<>();
@@ -41,7 +64,6 @@ public final class WorldSurfaceMasks {
     private static @Nullable TextureTarget transparent, entities, selected;
     private static @Nullable FeatureRenderDispatcher dispatcher;
     private static @Nullable RenderBuffers buffers;
-    private static @Nullable TranslucentDraw translucent;
     private static boolean ready;
     private static boolean maskPassActive;
 
@@ -75,13 +97,12 @@ public final class WorldSurfaceMasks {
     public static void beginFrame(List<DirectionalArea> regions) {
         areas = regions;
         ENTITIES.clear();
-        translucent = null;
         ready = false;
         if (regions.isEmpty()) releaseTargets();
     }
 
     public static void capture(EntityRenderState state, CameraRenderState camera, double x, double y, double z, PoseStack pose) {
-        if (!active() || maskPassActive || state.isInvisible) return;
+        if (!active() || maskPassActive || state.isInvisible || IrisIntegration.isRenderingShadowPass()) return;
         var center = new Vec3(state.x, state.y + state.boundingBoxHeight / 2, state.z);
         double margin = Math.max(state.boundingBoxHeight, state.boundingBoxWidth);
         if (areas.stream().noneMatch(a -> center.distanceTo(a.origin()) <= a.radius() + margin)) return;
@@ -89,19 +110,24 @@ public final class WorldSurfaceMasks {
                 new Matrix3f(pose.last().normal()), areas.stream().anyMatch(a -> a.contains(center))));
     }
 
-    public static void recordTranslucent(ChunkSectionsToRender chunks, GpuSampler sampler, GpuTextureView atlas) {
-        if (active() && !maskPassActive) translucent = new TranslucentDraw(chunks, sampler, atlas);
+    public static void blockChanged(BlockPos pos) {
+        TranslucentTerrainMask.blockChanged(pos);
     }
 
-    public static void captureMasks() {
+    public static void captureMasks(GpuSampler sampler, GpuTextureView atlas, Consumer<RenderPass> drawTranslucent) {
         if (!active()) return;
         var sceneDepth = sceneDepth();
         if (sceneDepth == null) return;
         ensureTargets();
+        if (IrisIntegration.isShaderPackInUse()) {
+            drawTranslucent = TranslucentTerrainMask.prepare(areas, sampler, atlas);
+        } else {
+            TranslucentTerrainMask.clear();
+        }
+        captureTranslucent(sceneDepth, drawTranslucent);
         ensureDispatcher();
         maskPassActive = true;
         try {
-            captureTranslucent(sceneDepth);
             replay(entities, false, sceneDepth);
             replay(selected, true, sceneDepth);
         } finally {
@@ -111,9 +137,7 @@ public final class WorldSurfaceMasks {
         ready = true;
     }
 
-    private static void captureTranslucent(GpuTextureView sceneDepth) {
-        var draw = translucent;
-        if (draw == null) return;
+    private static void captureTranslucent(GpuTextureView sceneDepth, Consumer<RenderPass> drawTranslucent) {
         var color = transparent.getColorTextureView();
         var depth = transparent.getDepthTextureView();
         if (color == null || depth == null) return;
@@ -121,7 +145,7 @@ public final class WorldSurfaceMasks {
         try (var pass = RenderSystem.getDevice().createCommandEncoder().createRenderPass(
                 () -> "Directional field transparent surfaces", RenderPassLayouts.COLOR_DEPTH, color, Optional.of(new Vector4f(0)), depth, OptionalDouble.empty())) {
             RenderSystem.bindDefaultUniforms(pass);
-            draw.chunks().renderGroup(ChunkSectionLayerGroup.TRANSLUCENT, pass, draw.sampler(), draw.atlas(), null, false, false);
+            drawTranslucent.accept(pass);
         }
     }
 
@@ -156,7 +180,7 @@ public final class WorldSurfaceMasks {
         var depth = output.getDepthTextureView();
         if (color == null || depth == null) return;
         seedDepth(depth, sceneDepth);
-        var storage = new SubmitNodeStorage();
+        var storage = IrisIntegration.isShaderPackInUse() ? new EntityMaskStorage() : new SubmitNodeStorage();
         for (var draw : ENTITIES) {
             if (onlySelected && !draw.selected) continue;
             var state = draw.state;
@@ -201,12 +225,12 @@ public final class WorldSurfaceMasks {
     public static void reset() {
         areas = List.of();
         ENTITIES.clear();
-        translucent = null;
         ready = false;
         releaseTargets();
     }
 
     private static void releaseTargets() {
+        TranslucentTerrainMask.clear();
         for (var target : new @Nullable TextureTarget[]{transparent, entities, selected})
             if (target != null) target.destroyBuffers();
         transparent = entities = selected = null;

@@ -6,6 +6,7 @@ import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.api.parallel.ResourceLock;
 
 import java.nio.file.Path;
+import java.util.Arrays;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicReference;
 
@@ -23,7 +24,7 @@ class NativePhysicsLifecycleTest {
             var world = library.createWorld(origin, PhysicsVector.ZERO);
             var position = origin.add(new PhysicsVector(0.125, 2, -0.25));
             var body = world.createBody(BodyType.DYNAMIC, new PhysicsPose(position, PhysicsQuaternion.IDENTITY), BOX, 1, 0.5, 0, true);
-            assertArrayEquals(new double[]{0.125, 2, -0.25}, java.util.Arrays.copyOf(access.description, 3));
+            assertArrayEquals(new double[]{0.125, 2, -0.25}, Arrays.copyOf(access.description, 3));
             assertEquals(position, body.pose().position());
             body.applyImpulse(new PhysicsVector(3, 0, 0), origin.add(new PhysicsVector(0.5, 1, 0)));
             assertArrayEquals(new double[]{3, 0, 0, 0.5, 1, 0}, access.impulse);

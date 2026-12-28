@@ -1,10 +1,11 @@
 package org.academy.internal.common.ability.program;
 
+import com.google.gson.JsonObject;
+import net.minecraft.core.BlockPos;
+import net.minecraft.resources.Identifier;
 import org.academy.api.common.ability.program.ProgramActionFailure;
 import org.academy.api.common.ability.program.ProgramActionTransaction;
 import org.academy.api.common.ability.program.ProgramVmDiagnostic;
-import net.minecraft.resources.Identifier;
-import net.minecraft.core.BlockPos;
 import org.academy.api.server.ability.spatial.SpatialTransferOperations;
 import org.academy.internal.common.ability.meltdowner.program.MeltdownerProgramCapabilities;
 import org.academy.internal.common.ability.meltdowner.program.MeltdownerProgramNodeCatalog;
@@ -19,7 +20,10 @@ import java.util.List;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.function.BooleanSupplier;
+import java.util.function.Function;
 
+import static org.academy.internal.common.ability.program.editor.DeclaredProgramCatalogFixture.assertSchema;
 import static org.junit.jupiter.api.Assertions.*;
 
 class ProgramSpatialTransferExecutorsTest {
@@ -36,7 +40,7 @@ class ProgramSpatialTransferExecutorsTest {
             assertEquals(id.equals(MeltdownerProgramNodeIds.ENTITY_TRANSFER), schema.input("entity").isPresent());
             if (id.equals(MeltdownerProgramNodeIds.BLOCK_TRANSFER)) {
                 assertFalse(schema.input("second_corner").orElseThrow().required());
-                assertTrue(definition.editorCatalog().schema(id, new com.google.gson.JsonObject()).input("second_corner").isPresent());
+                assertTrue(assertSchema(definition.editorCatalog(), id, new JsonObject()).input("second_corner").isPresent());
             } else assertTrue(schema.input("second_corner").isEmpty());
             assertTrue(entry.visible());
         }
@@ -59,7 +63,7 @@ class ProgramSpatialTransferExecutorsTest {
         var context = context(transaction);
         var handle = new Handle();
         var prepares = new AtomicInteger();
-        java.util.function.Function<java.util.function.BooleanSupplier, SpatialTransferOperations.Handle> prepare = active -> {
+        Function<BooleanSupplier, SpatialTransferOperations.Handle> prepare = active -> {
             assertTrue(active.getAsBoolean());
             prepares.incrementAndGet();
             return handle;

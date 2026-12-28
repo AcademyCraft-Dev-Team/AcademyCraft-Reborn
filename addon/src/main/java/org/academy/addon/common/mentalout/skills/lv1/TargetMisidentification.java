@@ -7,7 +7,6 @@ import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.network.ServerGamePacketListenerImpl;
-import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.entity.LivingEntity;
 import org.academy.AcademyCraftClient;
 import org.academy.AcademyCraftConfig;
@@ -27,7 +26,6 @@ import org.academy.api.common.ability.Skill;
 import org.academy.api.common.ability.SkillCastPoseId;
 import org.academy.api.common.gson.TypeHandler;
 import org.academy.api.server.ability.AbilityCastPresentation;
-import org.academy.api.server.ability.AbilitySoundFeedback;
 import org.academy.api.server.vanilla.MinecraftServerContext;
 import org.jspecify.annotations.Nullable;
 import org.misaka.MisakaNetworkClient;
@@ -83,7 +81,7 @@ public final class TargetMisidentification extends Skill {
 
     public static ApplicationResult applyToSubjects(
             ServerPlayer player,
-            LivingEntity target,
+            @Nullable LivingEntity target,
             @Nullable Set<UUID> subjectIds
     ) {
         var context = MentaloutControlContext.get(player);
@@ -179,7 +177,8 @@ public final class TargetMisidentification extends Skill {
             var application = applyToSubjects(player, target, null);
             var result = application.batch();
             if (application.clearing() || result.applied() > 0) {
-                AbilitySoundFeedback.play(player, AddonSoundEvents.MENTAL_REMOTE_CLICK.get(), SoundSource.PLAYERS, 1.0f, 1.05f);
+                AddonSkillSounds.TARGET_MISIDENTIFICATION_KEY.play(player);
+                (!application.clearing() ? AddonSkillSounds.TARGET_MISIDENTIFICATION_INVERT : AddonSkillSounds.TARGET_MISIDENTIFICATION_CLEAR).play(player);
                 AbilityCastPresentation.triggerPose(player, SkillCastPoseId.MENTAL_REMOTE_CLICK, 10);
                 MentaloutVisualEffects.remotePulse(player);
             }

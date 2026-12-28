@@ -1,17 +1,9 @@
 package org.academy.internal.common.ability.program;
 
-import org.academy.api.common.ability.program.ProgramActionFailure;
-import org.academy.api.common.ability.program.ProgramSharedVariables;
-import org.academy.api.common.ability.program.ProgramFactorStorage;
 import net.minecraft.resources.Identifier;
-import org.academy.api.common.ability.program.ProgramFactor;
-import org.academy.api.common.ability.program.ProgramNodePurity;
-import org.academy.api.common.ability.program.ProgramNodeRole;
-import org.academy.api.common.ability.program.ProgramValueTypes;
-import org.academy.api.common.ability.program.ProgramWorldPosition;
-import org.academy.api.common.ability.program.ProgramValue;
-import org.academy.api.common.ability.program.ProgramVector;
+import org.academy.api.common.ability.program.*;
 import org.academy.api.server.ability.program.ProgramSpacePolicy;
+import org.academy.internal.common.ability.teleport.program.ServerTeleportProgramRuntime;
 import org.junit.jupiter.api.Test;
 
 import java.util.List;
@@ -151,9 +143,9 @@ class ProgramSpacePolicyTest {
 
     @Test
     void projectedDistanceBillingStaysCappedBeyondStandardRange() {
-        var at64 = org.academy.internal.common.ability.teleport.program.ServerTeleportProgramRuntime
+        var at64 = ServerTeleportProgramRuntime
                 .entityCostForTest(1.0f, 64.0);
-        var at10000 = org.academy.internal.common.ability.teleport.program.ServerTeleportProgramRuntime
+        var at10000 = ServerTeleportProgramRuntime
                 .entityCostForTest(1.0f, 10_000.0);
         assertEquals(at64, at10000, 1.0e-6f);
     }

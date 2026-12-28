@@ -48,7 +48,7 @@ public abstract class MixinAddonCamera implements CameraSmoothingBridge, ClientA
                     shift = At.Shift.AFTER
             )
     )
-    private void academy$applyControlledPlayerView(DeltaTracker deltaTracker, CallbackInfo ci) {
+    private void academy$applyControlledPlayerView(DeltaTracker ignoredDeltaTracker, CallbackInfo ignoredCi) {
         academy$applyAddonView();
     }
 
@@ -60,7 +60,7 @@ public abstract class MixinAddonCamera implements CameraSmoothingBridge, ClientA
     @Override
     public void academy$applyAddonView() {
         if (PlayerControlClientState.hasControllerView()) {
-            ((Camera) (Object) this).setRotation(
+            Camera.class.cast(this).setRotation(
                     PlayerControlClientState.controllerViewYaw(),
                     PlayerControlClientState.controllerViewPitch()
             );
@@ -69,8 +69,8 @@ public abstract class MixinAddonCamera implements CameraSmoothingBridge, ClientA
         if (WideAreaInterferenceClientState.isRtsView()) {
             depthFar = Math.max(depthFar, (float) WideAreaInterferenceClientState.pickDistance());
         }
-        ((Camera) (Object) this).setPosition(WideAreaInterferenceClientState.cameraPosition());
-        ((Camera) (Object) this).setRotation(
+        Camera.class.cast(this).setPosition(WideAreaInterferenceClientState.cameraPosition());
+        Camera.class.cast(this).setRotation(
                 WideAreaInterferenceClientState.cameraYaw(),
                 WideAreaInterferenceClientState.cameraPitch()
         );
@@ -88,8 +88,8 @@ public abstract class MixinAddonCamera implements CameraSmoothingBridge, ClientA
     @Inject(method = "extractRenderState", at = @At("TAIL"))
     private void academy$disableInterferenceViewOcclusion(
             CameraRenderState cameraState,
-            DeltaTracker deltaTracker,
-            CallbackInfo ci
+            DeltaTracker ignoredDeltaTracker,
+            CallbackInfo ignoredCi
     ) {
         if (WideAreaInterferenceClientState.hasCameraOverride()) {
             cameraState.smartCull = false;

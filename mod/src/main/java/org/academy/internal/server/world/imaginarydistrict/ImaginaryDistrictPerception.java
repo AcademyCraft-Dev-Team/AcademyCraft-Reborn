@@ -113,7 +113,7 @@ public final class ImaginaryDistrictPerception {
     }
 
     @SubscribeEvent(priority = EventPriority.HIGHEST)
-    public static void startTick(ServerTickEvent.Pre event) {
+    public static void startTick(ServerTickEvent.Pre ignored) {
         ImaginaryDistrictPhase.clearExplosionSnapshots();
     }
 

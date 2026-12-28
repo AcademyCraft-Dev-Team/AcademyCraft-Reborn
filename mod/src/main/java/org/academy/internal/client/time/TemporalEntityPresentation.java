@@ -315,7 +315,7 @@ public final class TemporalEntityPresentation {
     }
 
     @SubscribeEvent
-    public static void finishDeaths(ClientTickEvent.Post event) {
+    public static void finishDeaths(ClientTickEvent.Post ignored) {
         if (DEATH_TAILS.isEmpty() || Minecraft.getInstance().isPaused()) return;
         for (var entity : List.copyOf(DEATH_TAILS.keySet())) {
             var tail = DEATH_TAILS.get(entity);

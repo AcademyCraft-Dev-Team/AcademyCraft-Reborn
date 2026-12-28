@@ -40,7 +40,7 @@ public final class FavorService {
         return adjusted;
     }
 
-    public static void modifyFavor(MisakaSisterRecord record, String name, int delta) {
+    public static void modifyFavor(MisakaSisterRecord record, @Nullable String name, int delta) {
         if (!record.awakened || name == null || name.isEmpty()) {
             return;
         }
@@ -59,7 +59,7 @@ public final class FavorService {
     public static void modifyFavorLan(
             MinecraftServer server,
             Collection<MisakaSisterRecord> seeds,
-            String name,
+            @Nullable String name,
             int delta
     ) {
         if (name == null || name.isEmpty() || seeds == null || seeds.isEmpty()) {
@@ -178,7 +178,7 @@ public final class FavorService {
             @Nullable ResourceKey<Level> dimA,
             @Nullable ResourceKey<Level> dimB
     ) {
-        if (chunkA == null || chunkB == null || dimA == null || dimB == null || !dimA.equals(dimB)) {
+        if (chunkA == null || chunkB == null || dimA == null || !dimA.equals(dimB)) {
             return false;
         }
         return Math.max(Math.abs(chunkA.x() - chunkB.x()), Math.abs(chunkA.z() - chunkB.z()))
@@ -260,7 +260,7 @@ public final class FavorService {
         return null;
     }
 
-    private static @Nullable ResourceKey<Level> positionDimension(MisakaSisterRecord record) {
+    private static ResourceKey<Level> positionDimension(MisakaSisterRecord record) {
         return record.lastKnownDimension != null ? record.lastKnownDimension : OVERWORLD_KEY;
     }
 

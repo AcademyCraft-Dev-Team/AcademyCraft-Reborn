@@ -6,8 +6,8 @@ import org.jspecify.annotations.Nullable;
 import java.util.Objects;
 
 public final class SubLevelPoseInterpolation {
-    private StructurePose previous;
-    private StructurePose current;
+    private @Nullable StructurePose previous;
+    private @Nullable StructurePose current;
     private @Nullable StructurePose target;
 
     public void accept(StructurePose pose) {
@@ -24,27 +24,28 @@ public final class SubLevelPoseInterpolation {
     }
 
     public StructurePose advance() {
-        requirePose();
+        var next = requirePose(target);
         previous = current;
-        current = target;
-        return current;
+        current = next;
+        return next;
     }
 
     public StructurePose current() {
-        requirePose();
-        return current;
+        return requirePose(current);
     }
 
     public StructurePose sample(double partialTick) {
-        requirePose();
+        var from = requirePose(previous);
+        var to = current();
         if (!Double.isFinite(partialTick)) throw new IllegalArgumentException("Partial tick must be finite");
         double fraction = Math.clamp(partialTick, 0.0, 1.0);
-        if (fraction == 0.0) return previous;
-        if (fraction == 1.0 || previous.equals(current)) return current;
-        return previous.lerp(current, fraction);
+        if (fraction == 0.0) return from;
+        if (fraction == 1.0 || from.equals(to)) return to;
+        return from.lerp(to, fraction);
     }
 
-    private void requirePose() {
-        if (target == null) throw new IllegalStateException("No SubLevel pose has been received");
+    private static StructurePose requirePose(@Nullable StructurePose pose) {
+        if (pose == null) throw new IllegalStateException("No SubLevel pose has been received");
+        return pose;
     }
 }

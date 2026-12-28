@@ -10,19 +10,19 @@ public final class AcceleratorVisualEffects {
     private AcceleratorVisualEffects() {}
 
     public static void vectorAccelBurst(LivingEntity actor, Vec3 origin, Vec3 direction) {
-        provider.vectorAccelBurst(actor, origin, direction);
+        provider().vectorAccelBurst(actor, origin, direction);
     }
 
     public static void kineticThrowLift(LivingEntity actor, Vec3 bottomCenter, float radius) {
-        provider.kineticThrowLift(actor, bottomCenter, radius);
+        provider().kineticThrowLift(actor, bottomCenter, radius);
     }
 
     public static void abyssSeparateLock(LivingEntity actor, LivingEntity target) {
-        provider.abyssSeparateLock(actor, target);
+        provider().abyssSeparateLock(actor, target);
     }
 
     public static void abyssSeparateFinish(LivingEntity actor, LivingEntity target) {
-        provider.abyssSeparateFinish(actor, target);
+        provider().abyssSeparateFinish(actor, target);
     }
 
     public interface Provider {
@@ -33,6 +33,10 @@ public final class AcceleratorVisualEffects {
     }
 
     private static volatile @Nullable Provider provider;
+
+    private static Provider provider() {
+        return Objects.requireNonNull(provider, "AcceleratorVisualEffects has not been initialized");
+    }
 
     public static synchronized void install(Provider implementation) {
         if (provider != null) throw new IllegalStateException("AcceleratorVisualEffects already initialized");

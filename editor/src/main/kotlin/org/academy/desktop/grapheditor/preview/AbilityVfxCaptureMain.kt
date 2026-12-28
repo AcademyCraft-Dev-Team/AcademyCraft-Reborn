@@ -28,7 +28,7 @@ import org.joml.Vector3f
 import java.nio.file.Files
 import java.nio.file.Path
 
-private class AbilityVfxCaptureApp(private val root: Path, private val environment: DesktopEnvironment) : EditorApp {
+private class AbilityVfxCaptureApp(private val root: Path) : EditorApp {
     override var title = "Ability VFX / stages 4–6"
     private val metadata = SimpleNodeRegistry()
     private val blocks = VfxBlockRegistry()
@@ -179,5 +179,5 @@ fun main(args: Array<String>) {
     val root = args.firstOrNull { it.startsWith("--project-root=") }?.substringAfter('=')?.let(Path::of)
         ?: Path.of("").toAbsolutePath()
     val environment = DesktopEnvironment(root, 1280, 720, 1f)
-    DesktopApplication.run(AbilityVfxCaptureApp(root, environment), environment)
+    DesktopApplication.run(AbilityVfxCaptureApp(root), environment)
 }

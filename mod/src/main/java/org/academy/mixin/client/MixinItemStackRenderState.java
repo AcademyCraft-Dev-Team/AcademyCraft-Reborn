@@ -30,11 +30,11 @@ public abstract class MixinItemStackRenderState {
     @Inject(method = "submit", at = @At("HEAD"))
     private void academy$captureItem(
             PoseStack poseStack,
-            SubmitNodeCollector submitNodeCollector,
-            int lightCoords,
-            int overlayCoords,
-            int outlineColor,
-            CallbackInfo ci
+            SubmitNodeCollector ignoredSubmitNodeCollector,
+            int ignoredLightCoords,
+            int ignoredOverlayCoords,
+            int ignoredOutlineColor,
+            CallbackInfo ignoredCi
     ) {
         if (displayContext == ItemDisplayContext.FIRST_PERSON_LEFT_HAND
                 || displayContext == ItemDisplayContext.FIRST_PERSON_RIGHT_HAND) {
@@ -71,7 +71,7 @@ public abstract class MixinItemStackRenderState {
             builtMesh = true;
         }
         if (builtMesh) return;
-        var box = ((ItemStackRenderState) (Object) this).getModelBoundingBox();
+        var box = ItemStackRenderState.class.cast(this).getModelBoundingBox();
         if (box.getXsize() < 1.0e-4 && box.getYsize() < 1.0e-4 && box.getZsize() < 1.0e-4) {
             box = new AABB(-0.25, -0.25, -0.25, 0.25, 0.25, 0.25);
         }

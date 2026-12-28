@@ -10,6 +10,7 @@ import net.neoforged.neoforge.event.entity.player.PlayerEvent;
 import net.neoforged.neoforge.event.server.ServerStoppedEvent;
 import net.neoforged.neoforge.event.tick.ServerTickEvent;
 import org.academy.api.common.ability.Skill;
+import org.jspecify.annotations.Nullable;
 
 import java.util.*;
 
@@ -30,8 +31,8 @@ public final class TimedSkillEffectRuntime {
     }
 
     public static synchronized boolean put(
-            LivingEntity source,
-            UUID target,
+            @Nullable LivingEntity source,
+            @Nullable UUID target,
             Skill skill,
             String effect,
             int durationTicks,
@@ -141,7 +142,7 @@ public final class TimedSkillEffectRuntime {
         return schedule((LivingEntity) source, delayTicks, action);
     }
 
-    public static synchronized boolean schedule(LivingEntity source, int delayTicks, Runnable action) {
+    public static synchronized boolean schedule(@Nullable LivingEntity source, int delayTicks, Runnable action) {
         if (source == null || delayTicks < 0 || action == null || SCHEDULED.size() >= MAX_EFFECTS) return false;
         var sourceCount = SCHEDULED.stream().filter(entry -> entry.source() == source).count();
         if (sourceCount >= MAX_EFFECTS_PER_SOURCE) return false;
@@ -206,7 +207,7 @@ public final class TimedSkillEffectRuntime {
     }
 
     @SubscribeEvent
-    public static void onServerStopped(ServerStoppedEvent event) {
+    public static void onServerStopped(ServerStoppedEvent ignored) {
         clearAll();
     }
 

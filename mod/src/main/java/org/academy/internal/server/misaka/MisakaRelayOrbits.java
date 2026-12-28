@@ -40,7 +40,7 @@ public final class MisakaRelayOrbits {
     private MisakaRelayOrbits() {
     }
 
-    public static boolean isAboveLaserHorizon(BlockPos laserBase, Vec3 targetWorld) {
+    public static boolean isAboveLaserHorizon(BlockPos laserBase, @Nullable Vec3 targetWorld) {
         return targetWorld != null && Double.isFinite(targetWorld.y) && targetWorld.y >= laserBase.getY();
     }
 
@@ -82,7 +82,7 @@ public final class MisakaRelayOrbits {
         return -Math.min(0.08, Math.max(0.05, maxSpeed) / 40.0);
     }
 
-    public static double visualOrbitY(Level level, int orbitHeightConfig) {
+    public static double visualOrbitY(@Nullable Level level, int orbitHeightConfig) {
         if (level == null) {
             return orbitHeightConfig;
         }

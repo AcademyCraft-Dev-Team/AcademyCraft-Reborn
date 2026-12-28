@@ -39,7 +39,7 @@ class ControlledTargetsHud private constructor() {
     }
 
     @SubscribeEvent
-    fun onTick(@Suppress("unused") event: ClientTickEvent.Post) {
+    fun onTick(event: ClientTickEvent.Post) {
         if (Minecraft.getInstance().player == null) {
             MentaloutRosterClientState.clearLocal()
         } else {
@@ -48,7 +48,7 @@ class ControlledTargetsHud private constructor() {
     }
 
     @SubscribeEvent
-    fun onLoggingOut(@Suppress("unused") event: ClientPlayerNetworkEvent.LoggingOut) {
+    fun onLoggingOut(event: ClientPlayerNetworkEvent.LoggingOut) {
         MentaloutRosterClientState.clearLocal()
     }
 
@@ -57,7 +57,7 @@ class ControlledTargetsHud private constructor() {
     }
 
     @SubscribeEvent
-    fun onResizeDisplay(@Suppress("unused") event: ResizeDisplayEvent) {
+    fun onResizeDisplay(event: ResizeDisplayEvent) {
         context.rebuildLayout()
     }
 

@@ -33,7 +33,7 @@ public final class SubLevelQueries {
         var subLevel = runtime.get(id).orElse(null);
         var activation = SubLevelActivationRegistry.find(id).orElse(null);
         if (subLevel == null || activation == null || activation.generation() != reference.generation()
-                || !active(subLevel)) return Optional.empty();
+                || inactive(subLevel)) return Optional.empty();
         return Optional.of(new SubLevelStructureHandle(subLevel, runtime.storage(), reference.dimension()));
     }
 
@@ -61,7 +61,7 @@ public final class SubLevelQueries {
                 ? Double.POSITIVE_INFINITY : from.distanceToSqr(terrain.getLocation());
         StructureHit nearest = null;
         for (var subLevel : runtime.subLevels()) {
-            if (!active(subLevel)) continue;
+            if (inactive(subLevel)) continue;
             var pose = subLevel.pose();
             var hit = runtime.view(subLevel.id()).clip(new ClipContext(pose.worldToLocalPoint(from),
                     pose.worldToLocalPoint(to), shape, ClipContext.Fluid.NONE, CollisionContext.empty()));
@@ -103,8 +103,8 @@ public final class SubLevelQueries {
         return StructureHitValidation.valid(current);
     }
 
-    private static boolean active(SubLevel subLevel) {
-        return subLevel.state() == SubLevelState.ACTIVE || subLevel.state() == SubLevelState.SLEEPING;
+    private static boolean inactive(SubLevel subLevel) {
+        return subLevel.state() != SubLevelState.ACTIVE && subLevel.state() != SubLevelState.SLEEPING;
     }
 
     private record HostBlocks(ServerLevel host) implements BlockGetter {

@@ -320,7 +320,7 @@ public final class SkillVfxRuntime {
     }
 
     @SubscribeEvent
-    public static void clear(ServerStoppedEvent event) {
+    public static void clear(ServerStoppedEvent ignored) {
         ACTIVE.clear();
         UPDATES.clear();
 

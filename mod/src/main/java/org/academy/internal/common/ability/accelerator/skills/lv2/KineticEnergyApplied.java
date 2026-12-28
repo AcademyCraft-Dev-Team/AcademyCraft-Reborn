@@ -74,7 +74,7 @@ import org.academy.internal.common.ability.program.ProgramProjection;
 import org.academy.internal.common.attachment.AttachmentTypes;
 import org.academy.internal.common.network.PacketTypes;
 import org.academy.internal.common.network.SkillVfxState;
-import org.academy.internal.common.sounds.SoundEvents;
+import org.academy.internal.common.sounds.SkillSounds;
 import org.academy.internal.common.structure.upgrade.damage.LiveStructureDamage;
 import org.academy.internal.common.world.damagesource.*;
 import org.academy.internal.server.ability.AbilityEffectPolicy;
@@ -385,7 +385,11 @@ public class KineticEnergyApplied extends Skill {
 
         @SubscribePacket
         public static void handleToggle(TogglePacket packet) {
-            Skills.KINETIC_ENERGY_APPLIED.get().toggle(packet.getPacketListener().getPlayer());
+            var player = packet.getPacketListener().getPlayer();
+                var skill = Skills.KINETIC_ENERGY_APPLIED.get();
+                var wasEnabled = skill.isEnabled(player);
+                skill.toggle(player);
+                if (wasEnabled != skill.isEnabled(player)) (wasEnabled ? SkillSounds.KINETIC_ENERGY_APPLIED_OFF : SkillSounds.KINETIC_ENERGY_APPLIED_ON).play(player);
         }
 
         @SubscribePacket
@@ -414,7 +418,7 @@ public class KineticEnergyApplied extends Skill {
         @SubscribePacket
         public static void handleAttackWave(AttackWavePacket packet) {
             var player = packet.getPacketListener().getPlayer();
-            if (!canCreateShockwave(player)) return;
+            if (cannotCreateShockwave(player)) return;
             attackAir(player);
         }
 
@@ -426,11 +430,11 @@ public class KineticEnergyApplied extends Skill {
             return velocity * 2.0f;
         }
 
-        private static boolean canCreateShockwave(ServerPlayer player) {
-            return player != null
-                    && player.isAlive()
-                    && !player.hasDisconnected()
-                    && Skills.KINETIC_ENERGY_APPLIED.get().isEnabled(player);
+        private static boolean cannotCreateShockwave(ServerPlayer player) {
+            return player == null
+                    || !player.isAlive()
+                    || player.hasDisconnected()
+                    || !Skills.KINETIC_ENERGY_APPLIED.get().isEnabled(player);
         }
 
         private static boolean canCreateProgramShockwave(ServerPlayer player) {
@@ -444,7 +448,7 @@ public class KineticEnergyApplied extends Skill {
         }
 
         private static void attackAir(ServerPlayer player) {
-            if (!(player.level() instanceof ServerLevel level)) return;
+            var level = player.level();
             if (!serverSeesAir(player, level)) return;
             if (!claimImpactTrigger(player)) return;
 
@@ -495,7 +499,7 @@ public class KineticEnergyApplied extends Skill {
                     system.getPlayerAbilityPowerMultiplier(player.getUUID()),
                     system.getPlayerDamageMultiplier(player.getUUID())
             );
-            applyAreaDamage(level, player, center, direction, targetRadius, damage, impactLevel);
+            applyAreaDamage(level, player, center, targetRadius, damage, impactLevel);
             spawnShockwave(level, player, center, direction, radius, impactLevel);
             if (canDestroyBlocks(player)) {
                 enqueueBreakTask(level, player, center, blockRadius, direction, impactLevel, priorityBlock);
@@ -532,7 +536,7 @@ public class KineticEnergyApplied extends Skill {
                 Vec3 direction,
                 int impactLevel
         ) {
-            if (!validProgramImpact(player, center, direction)) return false;
+            if (invalidProgramImpact(player, center, direction)) return false;
             var level = player.level();
             var clampedLevel = clampImpactLevel(impactLevel);
             applyImpactEffects(
@@ -583,7 +587,7 @@ public class KineticEnergyApplied extends Skill {
                 }
             } else if (damage > 0.0f) {
                 applyAreaDamage(
-                        level, player, center, normalized, radius, damage, PROGRAM_IMPACT_LEVEL);
+                        level, player, center, radius, damage, PROGRAM_IMPACT_LEVEL);
             }
             spawnShockwave(level, player, center, normalized, radius, PROGRAM_IMPACT_LEVEL);
             if (destroyBlocks && DestroyBlocksSetting.canDestroyBlocks(
@@ -607,7 +611,7 @@ public class KineticEnergyApplied extends Skill {
                 Vec3 direction,
                 int impactLevel
         ) {
-            if (!validProgramImpact(player, center, direction)) {
+            if (invalidProgramImpact(player, center, direction)) {
                 return false;
             }
             return executeImpact(
@@ -620,8 +624,8 @@ public class KineticEnergyApplied extends Skill {
             );
         }
 
-        private static boolean validProgramImpact(ServerPlayer player, Vec3 center, Vec3 direction) {
-            return canCreateShockwave(player) && validProgramImpactGeometry(player, center, direction);
+        private static boolean invalidProgramImpact(ServerPlayer player, Vec3 center, Vec3 direction) {
+            return cannotCreateShockwave(player) || !validProgramImpactGeometry(player, center, direction);
         }
 
         private static boolean validConfiguredProgramImpact(
@@ -652,7 +656,7 @@ public class KineticEnergyApplied extends Skill {
         }
 
         private static void applyAreaDamage(ServerLevel level, ServerPlayer player, Vec3 center,
-                                            Vec3 direction, float radius, float damage, int impactLevel) {
+                                            float radius, float damage, int impactLevel) {
             var source = SkillDamageSource.of(
                     player,
                     Skills.KINETIC_ENERGY_APPLIED.get(),
@@ -741,8 +745,13 @@ public class KineticEnergyApplied extends Skill {
                     level, center, normalized, Math.min(radius, MAX_VISUAL_RADIUS), impactLevel);
 
             var soundPosition = player.level() == level ? audiblePosition(player, center) : center;
+            var wave = switch (impactLevel) {
+                    case 1 -> SkillSounds.KINETIC_ENERGY_APPLIED_WAVE1;
+                    case 2 -> SkillSounds.KINETIC_ENERGY_APPLIED_WAVE2;
+                    default -> SkillSounds.KINETIC_ENERGY_APPLIED_WAVE3;
+                };
             level.playSound(null, soundPosition.x, soundPosition.y, soundPosition.z,
-                    SoundEvents.KINETIC_SHOCKWAVE.get(), SoundSource.PLAYERS,
+                    wave.event(), SoundSource.PLAYERS,
                     Math.clamp(0.75f + impactLevel * 0.08f, 0.75f, 1.25f),
                     Math.clamp(1.08f - impactLevel * 0.025f, 0.9f, 1.08f));
         }
@@ -1062,7 +1071,7 @@ public class KineticEnergyApplied extends Skill {
         public static void onAttackEntity(AttackEntityEvent event) {
             if (!(event.getEntity() instanceof ServerPlayer player)) return;
             if (!(event.getTarget() instanceof LivingEntity target) || !target.isAlive()) return;
-            if (!Server.canCreateShockwave(player)) return;
+            if (Server.cannotCreateShockwave(player)) return;
             if (!Server.claimImpactTrigger(player)) return;
 
             var center = target.getBoundingBox().getCenter();
@@ -1075,7 +1084,7 @@ public class KineticEnergyApplied extends Skill {
         public static void onLeftClickBlock(PlayerInteractEvent.LeftClickBlock event) {
             if (!(event.getEntity() instanceof ServerPlayer player)) return;
             if (event.getAction() != PlayerInteractEvent.LeftClickBlock.Action.START) return;
-            if (!Server.canCreateShockwave(player)) return;
+            if (Server.cannotCreateShockwave(player)) return;
             if (!Server.claimImpactTrigger(player)) return;
 
             var aim = WorldBlockTargets.clip(player, player.getEyePosition(),
@@ -1093,7 +1102,7 @@ public class KineticEnergyApplied extends Skill {
         public static void onStructureMining(StructureMiningEvent event) {
             if (event.isCanceled() || event.phase() != StructureMiningEvent.Phase.START) return;
             var player = event.actor();
-            if (!Server.canCreateShockwave(player) || !Server.claimImpactTrigger(player)) return;
+            if (Server.cannotCreateShockwave(player) || !Server.claimImpactTrigger(player)) return;
             var center = event.hit().worldPoint();
             var impactLevel = clampImpactLevel(player.getData(AttachmentTypes.KINETIC_IMPACT_LEVEL.get()));
             Server.executeImpact(player.level(), player, center, center.subtract(player.getEyePosition()), impactLevel, null);
@@ -1101,12 +1110,12 @@ public class KineticEnergyApplied extends Skill {
 
         @SubscribeEvent
         public static void onPlayerLoggedOut(PlayerEvent.PlayerLoggedOutEvent event) {
-            if (event.getEntity() instanceof ServerPlayer player) clearTransientState(player);
+            clearTransientState(event.getEntity());
         }
 
         @SubscribeEvent
         public static void onPlayerChangedDimension(PlayerEvent.PlayerChangedDimensionEvent event) {
-            if (event.getEntity() instanceof ServerPlayer player) clearTransientState(player);
+            clearTransientState(event.getEntity());
         }
 
         @SubscribeEvent

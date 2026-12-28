@@ -24,7 +24,9 @@ class TemporalReplayClientTest {
         area(first, 0, Mode.RECORDING, 40);
         area(second, 20, Mode.RECORDING, 12);
         var left = tracks.find(null, 4, 0, 0);
+        assertNotNull(left);
         var right = tracks.find(null, 20, 0, 0);
+        assertNotNull(right);
         assertNull(tracks.find(null, 5, 0, 0));
         assertEquals(first, left.id());
         assertEquals(second, right.id());
@@ -49,13 +51,19 @@ class TemporalReplayClientTest {
         var other = UUID.randomUUID();
         area(first, 0, Mode.RECORDING, 5);
         tracks.receive(new TemporalReplayState(LEVEL, second, Mode.RECORDING, 0, 5, actor, Vec3.ZERO, 0));
-        assertEquals(second, tracks.find(actor, 0, 0, 0).id());
-        assertEquals(first, tracks.find(other, 0, 0, 0).id());
+        var actorTrack = tracks.find(actor, 0, 0, 0);
+        assertNotNull(actorTrack);
+        assertEquals(second, actorTrack.id());
+        var otherTrack = tracks.find(other, 0, 0, 0);
+        assertNotNull(otherTrack);
+        assertEquals(first, otherTrack.id());
         assertNull(tracks.find(null, 100, 0, 0));
         try {
             var firstHistory = TemporalAnimationHistory.recording(other, first);
+            assertNotNull(firstHistory);
             firstHistory.store(new TemporalAnimationHistory.Frame(5));
             var secondHistory = TemporalAnimationHistory.recording(actor, second);
+            assertNotNull(secondHistory);
             secondHistory.store(new TemporalAnimationHistory.Frame(5));
             area(first, 0, Mode.REWINDING, 4);
             area(first, 0, Mode.RECORDING, 4);
@@ -63,8 +71,11 @@ class TemporalReplayClientTest {
             assertNotNull(secondHistory.at(5));
             assertSame(secondHistory, TemporalAnimationHistory.recording(actor, second));
             tracks.receive(new TemporalReplayState(LEVEL, second, Mode.CLOSED, 0, 5, actor, Vec3.ZERO, 0));
-            assertEquals(first, tracks.find(actor, 0, 0, 0).id());
+            var fallbackTrack = tracks.find(actor, 0, 0, 0);
+            assertNotNull(fallbackTrack);
+            assertEquals(first, fallbackTrack.id());
             var moved = TemporalAnimationHistory.recording(actor, first);
+            assertNotNull(moved);
             assertNull(moved.at(5));
             assertNotSame(moved, TemporalAnimationHistory.recording(actor, second));
         } finally {
@@ -77,6 +88,7 @@ class TemporalReplayClientTest {
     void dimensionCoversDistantPositionsAndExemptsOnlyItsOwnParticlePause() {
         tracks.receive(new TemporalReplayState(LEVEL, first, Mode.PAUSED, 9, 10, null, Vec3.ZERO, 0, Profile.WORLD));
         var dimension = tracks.find(null, 25_000_000, -64, 11_000_000);
+        assertNotNull(dimension);
         assertSame(dimension, tracks.find(UUID.randomUUID(), 0, 64, 0));
         assertTrue(dimension.spatial());
         assertTrue(dimension.world());

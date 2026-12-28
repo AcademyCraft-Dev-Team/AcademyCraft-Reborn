@@ -22,11 +22,11 @@ public abstract class MixinAddonEntity {
     private boolean academy$allowImpressionControlledPlayerVehicle(
             boolean serializable,
             Entity vehicle,
-            boolean force,
-            boolean emitGameEvent
+            boolean ignoredForce,
+            boolean ignoredEmitGameEvent
     ) {
         return serializable || ImpressionRidingManager.permitsNonSerializableVehicle(
-                (Entity) (Object) this,
+                Entity.class.cast(this),
                 vehicle
         );
     }
@@ -40,7 +40,7 @@ public abstract class MixinAddonEntity {
             Entity other,
             CallbackInfoReturnable<Boolean> cir
     ) {
-        if (!((Object) this instanceof LivingEntity source) || !(other instanceof LivingEntity target)) return;
+        if (!(Entity.class.cast(this) instanceof LivingEntity source) || !(other instanceof LivingEntity target)) return;
         var decision = MentalControlRuntime.allianceDecision(source, target);
         var reverseDecision = MentalControlRuntime.allianceDecision(target, source);
         if (decision == AttackDecision.ALLOW || reverseDecision == AttackDecision.ALLOW) {

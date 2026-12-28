@@ -25,7 +25,7 @@ public abstract class MixinDerivedLevelDataClock implements TemporalDimensionClo
     }
 
     @Inject(method = "setGameTime", at = @At("HEAD"))
-    private void academy$setDimensionTime(long time, CallbackInfo ci) {
+    private void academy$setDimensionTime(long time, CallbackInfo ignoredCi) {
         if (academy$dimensionClock != null) academy$dimensionClock.setTime(time);
     }
 }

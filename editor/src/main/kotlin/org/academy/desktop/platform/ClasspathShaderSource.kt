@@ -2,10 +2,13 @@ package org.academy.desktop.platform
 
 import com.mojang.blaze3d.pipeline.ShaderSource
 import com.mojang.renderpearl.api.pipeline.ShaderType
+import net.minecraft.SharedConstants
 import net.minecraft.resources.Identifier
+import java.io.File
 import java.nio.file.Files
 import java.nio.file.Path
 import java.util.concurrent.ConcurrentHashMap
+import java.util.zip.ZipFile
 
 /**
  * renderpearl [ShaderSource] resolving GLSL (and `#moj_import` includes) from:
@@ -58,12 +61,12 @@ object ClasspathShaderSource : ShaderSource {
 
     private fun readFromVanillaJar(location: Identifier): String? {
         return try {
-            val codeSource = net.minecraft.SharedConstants::class.java.protectionDomain.codeSource ?: return null
+            val codeSource = SharedConstants::class.java.protectionDomain.codeSource ?: return null
             val locationUrl = codeSource.location
             if (locationUrl.protocol != "file") return null
-            val jarFile = java.io.File(locationUrl.toURI().path)
+            val jarFile = File(locationUrl.toURI().path)
             if (!jarFile.isFile) return null
-            java.util.zip.ZipFile(jarFile).use { zip ->
+            ZipFile(jarFile).use { zip ->
                 val entry = zip.getEntry("assets/${location.namespace}/${location.path}") ?: return null
                 zip.getInputStream(entry).use { stream -> stream.bufferedReader().readText() }
             }

@@ -39,7 +39,7 @@ public final class MisakaInteractionFeedback {
         if (favorite) {
             affection(sister, 3);
         }
-        play(sister, SoundEvents.GENERIC_EAT, 0.9f, 1.0f);
+        play(sister, SoundEvents.GENERIC_EAT);
         actionBar(player, favorite
                 ? "message.academy.misaka_fed_favorite"
                 : "message.academy.misaka_fed");
@@ -181,7 +181,7 @@ public final class MisakaInteractionFeedback {
         );
     }
 
-    private static void play(MisakaSisterEntity sister, Holder<SoundEvent> sound, float volume, float pitch) {
+    private static void play(MisakaSisterEntity sister, Holder<SoundEvent> sound) {
         sister.level().playSound(
                 null,
                 sister.getX(),
@@ -189,8 +189,8 @@ public final class MisakaInteractionFeedback {
                 sister.getZ(),
                 sound,
                 SoundSource.NEUTRAL,
-                volume,
-                pitch
+                0.9f,
+                1.0f
         );
     }
 

@@ -136,11 +136,13 @@ final class ImaginaryDistrictTemplatePiece extends StructurePiece {
         var result = slices;
         if (result != null) return result;
         synchronized (this) {
-            if (slices == null) {
-                slices = prepare(level);
-                if (slices.isEmpty()) AcademyCraft.LOGGER.warn("Unable to load Imaginary District templates at {}", origin);
+            result = slices;
+            if (result == null) {
+                result = prepare(level);
+                slices = result;
+                if (result.isEmpty()) AcademyCraft.LOGGER.warn("Unable to load Imaginary District templates at {}", origin);
             }
-            return slices;
+            return result;
         }
     }
 

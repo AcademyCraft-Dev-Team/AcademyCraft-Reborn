@@ -5,7 +5,6 @@ import io.netty.buffer.ByteBuf;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.network.ServerGamePacketListenerImpl;
-import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.effect.MobEffectCategory;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.entity.EquipmentSlot;
@@ -38,8 +37,8 @@ import org.academy.api.common.ability.Skill;
 import org.academy.api.common.ability.SkillCastPoseId;
 import org.academy.api.common.gson.TypeHandler;
 import org.academy.api.server.ability.AbilityCastPresentation;
-import org.academy.api.server.ability.AbilitySoundFeedback;
 import org.academy.api.server.vanilla.MinecraftServerContext;
+import org.jspecify.annotations.Nullable;
 import org.misaka.MisakaNetworkClient;
 import org.misaka.MisakaNetworkServer;
 import org.misaka.api.common.network.ThreadType;
@@ -59,6 +58,7 @@ public final class DarkmatterRepair extends Skill {
         super(Builder
                 .of(AddonAbilityCategories.DARKMATTER.get())
                 .level(AbilityLevel.LEVEL4)
+                .programCast(Server::tryPulse)
                 .energyCost(60_000)
                 .passive()
                 .initiallyDisabled()
@@ -143,7 +143,7 @@ public final class DarkmatterRepair extends Skill {
             toggle(packet.getPacketListener().getPlayer());
         }
 
-        public static boolean toggle(ServerPlayer player) {
+        public static boolean toggle(@Nullable ServerPlayer player) {
             if (player == null) return false;
             var skill = AddonSkills.DARKMATTER_REPAIR.get();
             var before = skill.isEnabled(player);
@@ -152,6 +152,7 @@ public final class DarkmatterRepair extends Skill {
             if (!before && enabled) {
                 AbilityCastPresentation.triggerPose(player, SkillCastPoseId.MATTER_WEAVE, 10);
             }
+            if (enabled != before) (enabled ? AddonSkillSounds.DARKMATTER_REPAIR_ON : AddonSkillSounds.DARKMATTER_REPAIR_END).play(player);
             return enabled != before;
         }
 
@@ -197,7 +198,7 @@ public final class DarkmatterRepair extends Skill {
             tryPulse(player);
         }
 
-        public static boolean tryPulse(ServerPlayer player) {
+        public static boolean tryPulse(@Nullable ServerPlayer player) {
             if (player == null) return false;
             var skill = AddonSkills.DARKMATTER_REPAIR.get();
             if (!skill.isEnabled(player) || !player.isAlive()) return false;
@@ -274,8 +275,7 @@ public final class DarkmatterRepair extends Skill {
                 PRODUCTIVE_PULSES.put(player.getUUID(), pulse);
                 productive[0] = true;
                 DarkmatterGraphEffects.repair(player, visualParts);
-                AbilitySoundFeedback.playThrottled(player, "academy:darkmatter_repair", 20,
-                        AddonSoundEvents.DARKMATTER_PHASE_TUNE.get(), SoundSource.PLAYERS, 0.5f, 1.2f);
+                AddonSkillSounds.DARKMATTER_REPAIR_FIX.pulse(player, player.position(), 20);
                 player.getInventory().setChanged();
             }, true);
             return executed && productive[0];
@@ -306,7 +306,7 @@ public final class DarkmatterRepair extends Skill {
             if (remaining == effect.getDuration()) return false;
             var type = effect.getEffect();
             player.removeEffect(type);
-            if (remaining <= 0) return true;
+            if (remaining == 0) return true;
             player.addEffect(new MobEffectInstance(
                     type, remaining, effect.getAmplifier(), effect.isAmbient(),
                     effect.isVisible(), effect.showIcon()));
@@ -349,7 +349,7 @@ public final class DarkmatterRepair extends Skill {
         }
 
         @SubscribeEvent
-        public static void onServerStopped(ServerStoppedEvent event) {
+        public static void onServerStopped(ServerStoppedEvent ignored) {
             Server.clearAll();
         }
     }

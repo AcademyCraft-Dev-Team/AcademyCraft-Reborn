@@ -5,6 +5,7 @@ import net.minecraft.server.level.ServerPlayer;
 import org.academy.api.common.misaka.MisakaComputeDevices;
 import org.academy.internal.common.network.misaka.MisakaDeviceQuotaSyncPacket;
 import org.academy.internal.server.world.level.storage.MisakaPlayerDeviceAllocations;
+import org.jspecify.annotations.Nullable;
 import org.misaka.MisakaNetworkServer;
 
 import java.util.ArrayList;
@@ -14,7 +15,7 @@ public final class MisakaDeviceQuotaSync {
     private MisakaDeviceQuotaSync() {
     }
 
-    public static void syncAll(MinecraftServer server) {
+    public static void syncAll(@Nullable MinecraftServer server) {
         if (server == null) {
             return;
         }
@@ -23,7 +24,7 @@ public final class MisakaDeviceQuotaSync {
         }
     }
 
-    public static void sync(ServerPlayer player) {
+    public static void sync(@Nullable ServerPlayer player) {
         if (player == null || player.level().getServer() == null) {
             return;
         }

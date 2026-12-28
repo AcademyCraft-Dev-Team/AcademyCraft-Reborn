@@ -29,6 +29,7 @@ import org.misaka.MisakaNetworkClient
 import kotlin.math.max
 import kotlin.math.roundToInt
 import java.util.Locale
+import java.util.UUID
 
 object MisakaDeviceQuotaApp : App.Targeted {
     private const val ROW_HEIGHT = 34f
@@ -54,7 +55,7 @@ object MisakaDeviceQuotaApp : App.Targeted {
         private var suppress = false
         private var lastSyncRevision = -1
         private var lastEnergyState: MisakaEquipmentEnergyPacket? = null
-        private var editingNetwork: java.util.UUID? = null
+        private var editingNetwork: UUID? = null
         private var nextEnergyRequest = 0L
         private var energySelected = targetDevice == null
         private val computeScroll = ScrollPanelWidget(Orientation.VERTICAL)
@@ -295,7 +296,7 @@ object MisakaDeviceQuotaApp : App.Targeted {
             }
         }
 
-        private fun editNetwork(id: java.util.UUID?) {
+        private fun editNetwork(id: UUID?) {
             editingNetwork = id
             lastEnergyState = MisakaEquipmentEnergyClient.state()
             rebuildEnergy(MisakaEquipmentEnergyClient.state())

@@ -41,9 +41,11 @@ import org.academy.internal.common.ability.shared.linear.LinearAttackExecutor;
 import org.academy.internal.common.ability.shared.linear.LinearSegment;
 import org.academy.internal.common.ability.shared.linear.ResolvedLinearAttack;
 import org.academy.internal.common.network.PacketTypes;
+import org.academy.internal.common.sounds.SkillSounds;
 import org.academy.internal.common.world.damagesource.DestroyBlocksSetting;
 import org.academy.internal.common.world.entity.skill.HighSpeedElectronBeam;
 import org.academy.internal.server.ability.AbilitySystemServer;
+import org.jspecify.annotations.Nullable;
 import org.misaka.MisakaNetworkClient;
 import org.misaka.MisakaNetworkServer;
 import org.misaka.api.common.network.ThreadType;
@@ -161,6 +163,7 @@ public final class ParticleWaveCannon extends Skill {
             var context = new Context(player);
             CONTEXT_MAP.put(player, context);
             AbilitySystemServer.registerContext(context);
+            SkillSounds.PARTICLE_WAVE_CANNON_CHARGE.start(player);
             AbilityCastPresentation.beginChargePose(player, SkillCastPoseId.MELT_CANNON_CHARGE,
                     ParticleWaveCannon.class, 0f);
         }
@@ -178,7 +181,7 @@ public final class ParticleWaveCannon extends Skill {
         private int lastPaidTick;
         private boolean beaming;
         private boolean ended;
-        private HighSpeedElectronBeam visual;
+        private @Nullable HighSpeedElectronBeam visual;
         private final int proficiencyMilestone;
         private final float maximumLength;
         private final float damageRadius;
@@ -198,7 +201,7 @@ public final class ParticleWaveCannon extends Skill {
         }
 
         @SubscribeEvent
-        public void onTick(ServerTickEvent.Pre event) {
+        public void onTick(ServerTickEvent.Pre ignored) {
             var skill = Skills.PARTICLE_WAVE_CANNON.get();
             if (player.level() != initialLevel
                     || !skill.isEnabled(player)
@@ -222,7 +225,8 @@ public final class ParticleWaveCannon extends Skill {
                     ParticleWaveCannon.class, Math.min(1f, ticks / (float) CHARGE_TICKS));
             if (!beaming) return;
 
-            if (!ContinuousBeam.followFromMainHand(player, visual, maximumLength, 0.2f)) {
+            var beam = visual;
+            if (beam == null || !ContinuousBeam.followFromMainHand(player, beam, maximumLength, 0.2f)) {
                 end();
                 return;
             }
@@ -236,8 +240,9 @@ public final class ParticleWaveCannon extends Skill {
                 lastPaidTick = ticks;
             }
 
-            var start = visual.position();
-            var end = start.add(visual.getLookAngle().scale(visual.getBeamLength()));
+            SkillSounds.PARTICLE_WAVE_CANNON_STREAM.loop(player);
+            var start = beam.position();
+            var end = start.add(beam.getLookAngle().scale(beam.getBeamLength()));
             var damageTick = ticks % DAMAGE_INTERVAL_TICKS == 0;
             var system = AbilitySystemServer.getSystem(player);
             var payload = MeltdownerBeamActions.createPayload(
@@ -277,7 +282,7 @@ public final class ParticleWaveCannon extends Skill {
                         initialLevel, attack.reflectionCandidate().orElseThrow().terrainActor(player),
                         segment.start(), segment.end(), breakRadius, SkillTuning.miningLevel(initialLevel, skill)));
             }
-            updateVisual(attack);
+            updateVisual(beam, attack);
             if (damageTick) {
                 var returnResult = LinearAttackExecutor.executeReturn(initialLevel, attack, payload, outboundResult);
                 if (proficiencyMilestone >= 3) updateResidualTargets(outboundResult, returnResult, system);
@@ -320,7 +325,7 @@ public final class ParticleWaveCannon extends Skill {
             }
         }
 
-        private void updateVisual(ResolvedLinearAttack attack) {
+        private static void updateVisual(HighSpeedElectronBeam visual, ResolvedLinearAttack attack) {
             visual.setBeamLength((float) attack.outbound().length());
             if (attack.isRedirected()) {
                 var returnSegment = attack.returnSegment().orElseThrow();
@@ -334,6 +339,8 @@ public final class ParticleWaveCannon extends Skill {
 
         private void beginBeam() {
             beaming = true;
+            SkillSounds.PARTICLE_WAVE_CANNON_CHARGE.stop(player);
+            SkillSounds.PARTICLE_WAVE_CANNON_FIRE.play(player);
             visual = ContinuousBeam.spawnFromMainHand(initialLevel, player, 3.0f, maximumLength);
             ContinuousBeam.followFromMainHand(player, visual, maximumLength, 0.2f);
         }
@@ -348,6 +355,13 @@ public final class ParticleWaveCannon extends Skill {
             ended = true;
             Server.CONTEXT_MAP.remove(player, this);
             AbilityCastPresentation.endChargePose(player, SkillCastPoseId.MELT_CANNON_CHARGE, ParticleWaveCannon.class);
+            if (beaming) {
+                    SkillSounds.PARTICLE_WAVE_CANNON_STREAM.stop(player);
+                    SkillSounds.PARTICLE_WAVE_CANNON_STOP.play(player);
+                } else {
+                    SkillSounds.PARTICLE_WAVE_CANNON_CHARGE.stop(player);
+                    SkillSounds.PARTICLE_WAVE_CANNON_CANCEL.play(player);
+                }
             ContinuousBeam.kill(visual);
         }
     }

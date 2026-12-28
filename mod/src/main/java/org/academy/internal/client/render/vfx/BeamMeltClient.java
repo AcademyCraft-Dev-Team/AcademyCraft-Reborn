@@ -129,7 +129,7 @@ public final class BeamMeltClient {
         effect.setGameTimeLifetimeSeconds(.55f);
     }
 
-    @SubscribeEvent public static void tick(ClientTickEvent.Post event) {
+    @SubscribeEvent public static void tick(ClientTickEvent.Post ignored) {
         updateScene();
         if (scene == null || Minecraft.getInstance().isPaused()) return;
         long now = scene.getGameTime();
@@ -273,7 +273,7 @@ public final class BeamMeltClient {
             });
         }
         for (var w : wounds.values()) {
-            float age = (float)(time-w.born);
+            float age = (time-w.born);
             var posed = w.posed;
             var pos = w.entity.getPosition(event.getPartialTick()).subtract(camera);
             for (var face : w.patch.faces()) {

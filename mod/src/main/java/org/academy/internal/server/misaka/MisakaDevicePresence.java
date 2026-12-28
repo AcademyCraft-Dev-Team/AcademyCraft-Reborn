@@ -14,13 +14,14 @@ import org.jspecify.annotations.Nullable;
 import top.theillusivec4.curios.api.CuriosApi;
 
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 
 public final class MisakaDevicePresence {
     private MisakaDevicePresence() {
     }
 
-    public static boolean isPresent(ServerPlayer player, MisakaComputeDevice device) {
+    public static boolean isPresent(@Nullable ServerPlayer player, @Nullable MisakaComputeDevice device) {
         if (player == null || device == null) {
             return false;
         }
@@ -39,7 +40,7 @@ public final class MisakaDevicePresence {
         }
     }
 
-    public static boolean isActivelyUsing(ServerPlayer player, MisakaComputeDevice device) {
+    public static boolean isActivelyUsing(@Nullable ServerPlayer player, @Nullable MisakaComputeDevice device) {
         if (player == null || device == null || device.presence() != MisakaComputePresence.HELD) {
             return false;
         }
@@ -68,7 +69,7 @@ public final class MisakaDevicePresence {
                 out.add(device);
             }
         }
-        out.sort((a, b) -> a.id().compareTo(b.id()));
+        out.sort(Comparator.comparing(MisakaComputeDevice::id));
         return out;
     }
 

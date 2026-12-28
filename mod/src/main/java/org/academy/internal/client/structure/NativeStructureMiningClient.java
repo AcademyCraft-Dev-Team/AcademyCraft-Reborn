@@ -47,12 +47,12 @@ public final class NativeStructureMiningClient {
         if (!input.current()) { abort(mc); return true; }
         if (picked == null) { abort(mc); return false; }
         input.gameMode().stopDestroyBlock();
-        if (!eligible(input, missTime, picked)) { abort(mc); return true; }
+        if (ineligible(input, missTime, picked)) { abort(mc); return true; }
         if (ticks < cooldownUntil || lastInputTick == ticks) return true;
         lastInputTick = ticks;
         if (!click(mc, picked) || !input.current()) { abort(mc); return true; }
         picked = pick(input);
-        if (picked == null || !eligible(input, missTime, picked)) { abort(mc); return true; }
+        if (picked == null || ineligible(input, missTime, picked)) { abort(mc); return true; }
         if (session != null && matches(input, picked)) return true;
         begin(input, picked);
         return true;
@@ -67,13 +67,13 @@ public final class NativeStructureMiningClient {
         if (!input.current()) { abort(mc); return true; }
         if (picked == null) { abort(mc); return false; }
         input.gameMode().stopDestroyBlock();
-        if (!eligible(input, missTime, picked)) { abort(mc); return true; }
+        if (ineligible(input, missTime, picked)) { abort(mc); return true; }
         if (session != null && !matches(input, picked)) abort(mc);
         if (ticks < cooldownUntil || lastInputTick == ticks) return true;
         lastInputTick = ticks;
         if (!click(mc, picked) || !input.current()) { abort(mc); return true; }
         picked = pick(input);
-        if (picked == null || !eligible(input, missTime, picked)) { abort(mc); return true; }
+        if (picked == null || ineligible(input, missTime, picked)) { abort(mc); return true; }
         if (session != null && !matches(input, picked)) abort(mc);
         if (session == null) {
             begin(input, picked);
@@ -130,13 +130,13 @@ public final class NativeStructureMiningClient {
     public static boolean isActive() { return session != null; }
 
     @SubscribeEvent
-    public static void beginTick(ClientTickEvent.Pre event) {
+    public static void beginTick(ClientTickEvent.Pre ignored) {
         synchronizeLevel(Minecraft.getInstance());
         ticks++;
     }
 
     @SubscribeEvent
-    public static void tick(ClientTickEvent.Post event) {
+    public static void tick(ClientTickEvent.Post ignored) {
         var mc = Minecraft.getInstance();
         synchronizeLevel(mc);
         UPDATES.active(ticks);
@@ -168,20 +168,20 @@ public final class NativeStructureMiningClient {
         if (!own && mc.level.getEntity(packet.breakerEntityId()) == null) return;
         if (!(own ? UPDATES.acceptOwn(packet, ticks, current) : UPDATES.accept(packet, ticks, true))) return;
 
-        boolean terminal = packet.status() == NativeStructureMiningProgressPacket.Status.COMPLETED
-                || packet.status() == NativeStructureMiningProgressPacket.Status.ABORTED
-                || packet.status() == NativeStructureMiningProgressPacket.Status.REJECTED;
+        boolean terminal = switch (packet.status()) {
+            case STARTED, PROGRESS, READY -> false;
+            case COMPLETED, ABORTED, REJECTED -> true;
+        };
         if (!current && !(lastRequest && terminal)) return;
-        if (session != null) session.lastUpdateTick = ticks;
+        if (session != null) {
+            session.lastUpdateTick = ticks;
+            if (packet.status() == NativeStructureMiningProgressPacket.Status.READY) session.ready = true;
+        }
         lastStatus = packet.status();
         lastStage = packet.stage();
-        switch (packet.status()) {
-            case STARTED, PROGRESS -> { }
-            case READY -> session.ready = true;
-            case COMPLETED, ABORTED, REJECTED -> {
-                session = null;
-                cooldownUntil = ticks + 5;
-            }
+        if (terminal) {
+            session = null;
+            cooldownUntil = ticks + 5;
         }
     }
 
@@ -201,9 +201,9 @@ public final class NativeStructureMiningClient {
         return NativeStructureRaycast.pick(player, player.blockInteractionRange(), 1).orElse(null);
     }
 
-    private static boolean eligible(StructureInput input, int missTime, NativeStructureRaycast.Hit picked) {
-        return missTime <= 0 && input.canMine()
-                && NativeStructureMiningPolicy.canMine(input.player().getMainHandItem(),
+    private static boolean ineligible(StructureInput input, int missTime, NativeStructureRaycast.Hit picked) {
+        return missTime > 0 || !input.canMine()
+                || !NativeStructureMiningPolicy.canMine(input.player().getMainHandItem(),
                         picked.projection().view().getBlockState(picked.localPosition()));
     }
 

@@ -86,6 +86,7 @@ class InputSystemPrimaryBindingTest {
         );
 
         var binding = InputSystem.getKeyBinding(TEST_BINDING);
+        assertNotNull(binding);
         assertTrue(binding.unbound());
         assertEquals("None", InputSystem.formatKeyCombination(binding));
         assertFalse(InputSystem.matchesKeyBindingGesture(

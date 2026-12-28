@@ -1,12 +1,17 @@
 package org.academy.internal.client.ability.aeromanip;
 
 import io.netty.buffer.Unpooled;
+import io.netty.handler.codec.DecoderException;
+import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.resources.Identifier;
 import org.academy.internal.common.ability.aeromanip.network.FlowSensePacket;
 import org.junit.jupiter.api.Test;
+
 import java.util.List;
 import java.util.UUID;
-import static org.junit.jupiter.api.Assertions.*;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 
 class FlowObservationCacheTest {
     @Test void oversizedWireBatchIsRejectedBeforeAllocatingItsRecords() {
@@ -14,9 +19,9 @@ class FlowObservationCacheTest {
         try {
             Identifier.STREAM_CODEC.encode(bytes, Identifier.fromNamespaceAndPath("minecraft", "overworld"));
             bytes.writeLong(1).writeLong(1).writeBoolean(false);
-            net.minecraft.network.codec.ByteBufCodecs.VAR_INT.encode(bytes, 60); bytes.writeFloat(32);
-            net.minecraft.network.codec.ByteBufCodecs.VAR_INT.encode(bytes, Integer.MAX_VALUE);
-            assertThrows(io.netty.handler.codec.DecoderException.class, () -> FlowSensePacket.CODEC.decode(bytes));
+            ByteBufCodecs.VAR_INT.encode(bytes, 60); bytes.writeFloat(32);
+            ByteBufCodecs.VAR_INT.encode(bytes, Integer.MAX_VALUE);
+            assertThrows(DecoderException.class, () -> FlowSensePacket.CODEC.decode(bytes));
         } finally { bytes.release(); }
     }
     private static FlowSensePacket packet(long session, long tick, boolean clear, List<FlowSensePacket.Sample> samples, List<Integer> removed) {

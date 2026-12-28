@@ -7,6 +7,7 @@ import org.jspecify.annotations.Nullable;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.UUID;
 
 final class ProgramRunStatusTracker {
@@ -53,7 +54,8 @@ final class ProgramRunStatusTracker {
         sub.latest = new ProgramRunStatus(sub.token, sub.target, handle.runSequence, ++sub.update,
                 progress.phase, progress.waitKind, progress.nodeId, progress.sourceNodeId, progress.nodeType,
                 progress.logicalTick, progress.wakeAt, progress.worldTick, now,
-                progress.diagnostic, progress.port, progress.reason, progress.rollbackIncomplete);
+                progress.diagnostic, Objects.requireNonNullElse(progress.port, ""),
+                Objects.requireNonNullElse(progress.reason, ""), progress.rollbackIncomplete);
         return true;
     }
 

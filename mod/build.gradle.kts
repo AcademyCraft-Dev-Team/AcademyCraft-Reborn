@@ -34,6 +34,8 @@ val modVersion = libs.versions.academy.get()
 
 val isDev = (System.getProperty("isDev") ?: System.getenv("IS_DEV") ?: "false").toBoolean()
 val isCompat = (System.getProperty("isCompat") ?: System.getenv("IS_COMPAT") ?: "false").toBoolean()
+val enhancedHotSwap = providers.gradleProperty("academyEnhancedHotSwap")
+    .map { it.toBooleanStrict() }.getOrElse(false)
 val modId = project.property("mod_id").toString()
 
 val renderDocVersion = libs.versions.renderdoc.get()
@@ -189,7 +191,7 @@ neoForge {
                 jvmArgument("-Xcheck:jni")
             } else {
                 systemProperty("mixin.debug.export", "true")
-                jvmArgument("-XX:+AllowEnhancedClassRedefinition")
+                jvmArgument("-XX:${if (enhancedHotSwap) "+" else "-"}AllowEnhancedClassRedefinition")
                 jvmArgument("-Xverify:none")
             }
         }

@@ -2,15 +2,22 @@ package org.academy.internal.server.misaka.gametest;
 
 import com.mojang.authlib.GameProfile;
 import com.mojang.serialization.MapCodec;
+import net.minecraft.core.Holder;
 import net.minecraft.core.registries.Registries;
-import net.minecraft.gametest.framework.*;
+import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.gametest.framework.GameTestInstance;
+import net.minecraft.gametest.framework.TestData;
+import net.minecraft.gametest.framework.TestEnvironmentDefinition;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.resources.Identifier;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Rotation;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
@@ -44,14 +51,14 @@ public final class MisakaEquipmentGameTests {
     private static void registerTests(RegisterGameTestsEvent event) {
         var environment = event.registerEnvironment(TYPE, new TestEnvironmentDefinition.AllOf(List.of()));
         event.registerTest(AcademyCraft.academy("misaka_equipment"), new Instance(new TestData<>(
-                environment, net.minecraft.world.level.Level.OVERWORLD, Identifier.withDefaultNamespace("empty"), 100, 0, true,
+                environment, Level.OVERWORLD, Identifier.withDefaultNamespace("empty"), 100, 0, true,
                 Rotation.NONE, false, 1, 1, false, 16)));
     }
 
     public static final class Instance extends GameTestInstance {
         static final MapCodec<Instance> CODEC = TestData.CODEC.xmap(Instance::new, Instance::info);
 
-        public Instance(TestData<net.minecraft.core.Holder<TestEnvironmentDefinition<?>>> data) {
+        public Instance(TestData<Holder<TestEnvironmentDefinition<?>>> data) {
             super(data);
         }
 
@@ -68,7 +75,7 @@ public final class MisakaEquipmentGameTests {
             Items.CALCULATION_ASSIST_ELECTRODE.get().receiveEnergy(heldElectrode, 1000, false);
             Items.CLOCKWORK_BANDAGE.get().receiveEnergy(bandage, 1000, false);
             player.setItemSlot(EquipmentSlot.MAINHAND, heldElectrode);
-            Items.CALCULATION_ASSIST_ELECTRODE.get().use(level, player, net.minecraft.world.InteractionHand.MAIN_HAND);
+            Items.CALCULATION_ASSIST_ELECTRODE.get().use(level, player, InteractionHand.MAIN_HAND);
             helper.assertTrue(player.getItemBySlot(EquipmentSlot.HEAD).is(Items.CALCULATION_ASSIST_ELECTRODE.get()),
                     "The normal use entry point equips the electrode in its vanilla armor slot");
             var electrode = player.getItemBySlot(EquipmentSlot.HEAD);
@@ -123,7 +130,7 @@ public final class MisakaEquipmentGameTests {
             });
         }
 
-        private static void verifyOccupiedCp(GameTestHelper helper, net.minecraft.server.level.ServerPlayer player) {
+        private static void verifyOccupiedCp(GameTestHelper helper, ServerPlayer player) {
             var ability = player.level().getServer().getAcademyCraftServer().getAbilitySystemServer();
             var source = AcademyCraft.academy("equipment_test");
             float base = ability.getPlayerMaxCP(player.getUUID());

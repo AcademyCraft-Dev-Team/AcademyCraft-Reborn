@@ -12,7 +12,7 @@ public final class SkillDamageTypeResolver {
     private SkillDamageTypeResolver() {
     }
 
-    public static @Nullable ResourceKey<DamageType> resolve(Skill skill) {
+    public static @Nullable ResourceKey<DamageType> resolve(@Nullable Skill skill) {
         if (skill == null) return null;
         if (skill.getDamageType().isPresent()) return skill.getDamageType().orElseThrow();
         if (skill.getDamageProfile().isPresent()) {

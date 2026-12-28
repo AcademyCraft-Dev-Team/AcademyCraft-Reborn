@@ -20,12 +20,11 @@ import java.util.Map;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class VfxGraphValidatorTest {
-    private SimpleNodeRegistry registry;
     private VfxGraphValidator validator;
 
     @BeforeEach
     void setUp() {
-        registry = new SimpleNodeRegistry();
+        var registry = new SimpleNodeRegistry();
         registry.register(new NodeType("vfx.block.spawn_rate", "spawn", "Spawn Rate", List.of(), List.of()));
         registry.register(new NodeType("vfx.block.output_quad", "output", "Output Quad", List.of(), List.of()));
         registry.register(new NodeType("vfx.op.attr_position", "attribute", "Attribute Position",

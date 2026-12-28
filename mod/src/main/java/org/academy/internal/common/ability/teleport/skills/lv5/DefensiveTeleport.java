@@ -27,6 +27,7 @@ import org.academy.api.client.input.InputSystem;
 import org.academy.api.client.input.MouseScrollEvent;
 import org.academy.api.client.render.LevelRenderEvent;
 import org.academy.api.client.resources.R;
+import org.academy.api.client.resources.sounds.SkillSoundClient;
 import org.academy.api.client.util.ClientUtil;
 import org.academy.api.common.ability.AbilityLevel;
 import org.academy.api.common.ability.DevCondition;
@@ -49,6 +50,7 @@ import org.academy.internal.common.ability.teleport.targeting.TeleportStructures
 import org.academy.internal.common.ability.teleport.targeting.TeleportSync;
 import org.academy.internal.common.entitycontrol.EntityMotionGuard;
 import org.academy.internal.common.network.PacketTypes;
+import org.academy.internal.common.sounds.SkillSounds;
 import org.academy.internal.common.structure.upgrade.control.OrientationBackendAccess;
 import org.academy.internal.common.structure.upgrade.lifecycle.LiveStructureProvenance;
 import org.academy.internal.common.world.damagesource.PvpSetting;
@@ -129,6 +131,7 @@ public final class DefensiveTeleport extends Skill {
                     || !AbilitySystemClient.canUseSkill(Skills.DEFENSIVE_TELEPORT.get())) return;
             current = new SelectionContext();
             AbilitySystemClient.registerContext(current);
+            SkillSoundClient.playLocal(SkillSounds.DEFENSIVE_TELEPORT_FRAME);
         }
 
         private static void end() {
@@ -332,6 +335,7 @@ public final class DefensiveTeleport extends Skill {
                                 == StructureTeleports.Result.TELEPORTED;
                     }
                 }
+                if (moved) SkillSounds.DEFENSIVE_TELEPORT_SWEEP.play(player);
                 if (moved) AbilityCastPresentation.triggerPose(player, SkillCastPoseId.TELEPORT_SPATIAL_SLICE, 10);
             });
         }

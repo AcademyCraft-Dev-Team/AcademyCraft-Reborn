@@ -93,8 +93,8 @@ public final class ExtractionPlanBuilder {
 
     static ExtractionPlanner.Limits plannerLimits(StructureExtraction.Limits limits, double liftHeight) {
         double retreat = limits.maxRetreatDistance();
-        double step = retreat > 0.0 ? Math.max(0.001, Math.min(0.5, retreat)) : 0.5;
-        double path = Math.min(256.0, Math.max(1.0, liftHeight + 2.0 * retreat + 2.0));
+        double step = retreat > 0.0 ? Math.clamp(retreat, 0.001, 0.5) : 0.5;
+        double path = Math.clamp(liftHeight + 2.0 * retreat + 2.0, 1.0, 256.0);
         return new ExtractionPlanner.Limits(limits.maxShapeTests(),
                 Math.min(MAX_OBSTACLE_SHAPES, ExtractionPlanner.MAX_OBSTACLE_SHAPES),
                 32, 9, path, retreat, step);

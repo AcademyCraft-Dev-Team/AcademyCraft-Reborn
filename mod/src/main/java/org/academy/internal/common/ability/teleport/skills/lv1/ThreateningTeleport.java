@@ -9,7 +9,6 @@ import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.network.ServerGamePacketListenerImpl;
-import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.ai.attributes.Attributes;
@@ -26,6 +25,7 @@ import org.academy.api.client.config.KeyBindingConfig;
 import org.academy.api.client.input.InputSystem;
 import org.academy.api.client.render.LevelRenderEvent;
 import org.academy.api.client.resources.R;
+import org.academy.api.client.resources.sounds.SkillSoundClient;
 import org.academy.api.client.util.ClientUtil;
 import org.academy.api.common.ability.AbilityLevel;
 import org.academy.api.common.ability.DevCondition;
@@ -46,7 +46,7 @@ import org.academy.internal.common.ability.teleport.effect.TeleportDamage;
 import org.academy.internal.common.ability.teleport.effect.TeleportedItems;
 import org.academy.internal.common.ability.teleport.targeting.TeleportTargeting;
 import org.academy.internal.common.network.PacketTypes;
-import org.academy.internal.common.sounds.SoundEvents;
+import org.academy.internal.common.sounds.SkillSounds;
 import org.academy.internal.common.world.damagesource.FriendlyFireSetting;
 import org.academy.internal.common.world.damagesource.PvpSetting;
 import org.academy.internal.server.ability.AbilitySystemServer;
@@ -146,6 +146,7 @@ public final class ThreateningTeleport extends Skill {
             if (player == null || player.getMainHandItem().isEmpty() || currentContext != null) return;
             currentContext = new TargetContext(player);
             AbilitySystemClient.registerContext(currentContext);
+            SkillSoundClient.playLocal(SkillSounds.THREATENING_TELEPORT_AIM);
         }
 
         private static void end() {
@@ -156,6 +157,7 @@ public final class ThreateningTeleport extends Skill {
             if (!ClientUtil.hasScreen()) {
                 MisakaNetworkClient.send(new CastPacket(targetId));
             }
+            else SkillSoundClient.playLocal(SkillSounds.THREATENING_TELEPORT_CANCEL);
         }
 
         private static final class TargetContext extends ClientContext {
@@ -172,6 +174,7 @@ public final class ThreateningTeleport extends Skill {
                 if (currentContext != this || player.isRemoved()
                         || !AbilitySystemClient.canUseSkill(Skills.THREATENING_TELEPORT.get())
                         || player.getMainHandItem().isEmpty()) {
+                    SkillSoundClient.playLocal(SkillSounds.THREATENING_TELEPORT_CANCEL);
                     cleanup();
                     return;
                 }
@@ -255,14 +258,7 @@ public final class ThreateningTeleport extends Skill {
 
                 if (lockedTarget == null) {
                     TeleportedItems.drop(player.level(), player, untargetedDestination, teleported, recall);
-                    player.level().playSound(
-                            null,
-                            BlockPos.containing(untargetedDestination),
-                            SoundEvents.THREATENING_TELEPORT.get(),
-                            SoundSource.PLAYERS,
-                            1.0f,
-                            1.0f
-                    );
+                    SkillSounds.THREATENING_TELEPORT_MISS.play(player.level(), untargetedDestination);
                     return;
                 }
 
@@ -281,8 +277,7 @@ public final class ThreateningTeleport extends Skill {
                         SpaceFoldingTheorem.damageMultiplier(player)
                 );
 
-                player.level().playSound(null, lockedTarget.blockPosition(), SoundEvents.THREATENING_TELEPORT.get(),
-                        SoundSource.PLAYERS, 1.0f, 1.0f);
+                (needle ? SkillSounds.THREATENING_TELEPORT_NAIL : SkillSounds.THREATENING_TELEPORT_INSERT).play(lockedTarget);
                 var source = SkillDamageSource.of(player, skill);
                 var effectiveSource = needle ? new NeedleDamage(source) : source;
                 hit(player, lockedTarget, teleported, recall, effectiveSource, damage);

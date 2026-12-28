@@ -23,6 +23,7 @@ import org.academy.internal.common.entitycontrol.EntityMotionGuard;
 import org.academy.internal.server.ability.HostileTargets;
 import org.academy.internal.server.team.TeamRelations;
 import org.academy.internal.server.time.VectorTimeRuntime;
+import org.jspecify.annotations.Nullable;
 
 import java.util.function.BooleanSupplier;
 import java.util.function.Predicate;
@@ -34,7 +35,7 @@ final class VectorTranslation {
 
     enum Kind { SELF, HOSTILE, BLOCK }
 
-    static Translation landing(Kind kind, Vec3 start, Vec3 offset, Predicate<Vec3> allowed) {
+    static Translation landing(Kind kind, Vec3 start, @Nullable Vec3 offset, Predicate<Vec3> allowed) {
         if (offset == null || !Double.isFinite(offset.lengthSqr()) || offset.lengthSqr() == 0
                 || kind == Kind.BLOCK && (offset.x != Math.rint(offset.x) || offset.y != Math.rint(offset.y)
                 || offset.z != Math.rint(offset.z))) return failure(INVALID_OFFSET);
@@ -47,7 +48,7 @@ final class VectorTranslation {
         return new Translation(OK, end);
     }
 
-    static Translation block(AbilityActorContext context, BlockPos source, Vec3 offset, Predicate<Vec3> allowed,
+    static Translation block(AbilityActorContext context, @Nullable BlockPos source, Vec3 offset, Predicate<Vec3> allowed,
                              boolean execute) {
         if (source == null) return failure(INVALID_TARGET);
         var actor = context.subject();

@@ -13,7 +13,7 @@ public record CutPlane(Vec3 point, Vec3 normal) {
     }
 
     public static CutPlane fromForwardAndRoll(Vec3 point, Vec3 forward, float rollRadians) {
-        if (!finite(forward)) {
+        if (isNonFinite(forward)) {
             throw new IllegalArgumentException("Blade direction must be finite and nonzero");
         }
         double max = Math.max(Math.abs(forward.x), Math.max(Math.abs(forward.y), Math.abs(forward.z)));
@@ -32,7 +32,7 @@ public record CutPlane(Vec3 point, Vec3 normal) {
     public CutPlane {
         Objects.requireNonNull(point, "point");
         Objects.requireNonNull(normal, "normal");
-        if (!finite(point) || !finite(normal)) {
+        if (isNonFinite(point) || isNonFinite(normal)) {
             throw new IllegalArgumentException("Cut plane coordinates must be finite");
         }
         var length = Math.hypot(Math.hypot(normal.x, normal.y), normal.z);
@@ -44,11 +44,11 @@ public record CutPlane(Vec3 point, Vec3 normal) {
 
     public double signedDistance(Vec3 position) {
         Objects.requireNonNull(position, "position");
-        if (!finite(position)) throw new IllegalArgumentException("Position must be finite");
+        if (isNonFinite(position)) throw new IllegalArgumentException("Position must be finite");
         return position.subtract(point).dot(normal);
     }
 
-    private static boolean finite(Vec3 vector) {
-        return Double.isFinite(vector.x) && Double.isFinite(vector.y) && Double.isFinite(vector.z);
+    private static boolean isNonFinite(Vec3 vector) {
+        return !Double.isFinite(vector.x) || !Double.isFinite(vector.y) || !Double.isFinite(vector.z);
     }
 }

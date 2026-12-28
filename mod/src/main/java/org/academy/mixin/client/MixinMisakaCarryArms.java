@@ -19,7 +19,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 public abstract class MixinMisakaCarryArms {
     @Inject(method = "submitArmWithItem", at = @At("HEAD"), cancellable = true)
     private void academy$submitCarryArms(PlayerRenderState player, FirstPersonHandsAndItemsRenderState hands,
-                                         float partialTick, float pitch, InteractionHand hand, float attack,
+                                         float ignoredPartialTick, float ignoredPitch, InteractionHand hand, float attack,
                                          ItemStack stack, float inverseArmHeight, PoseStack pose,
                                          SubmitNodeCollector collector, int light, CallbackInfo ci) {
         var avatar = player.avatarRenderState;

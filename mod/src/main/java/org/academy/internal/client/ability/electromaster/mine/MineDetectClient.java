@@ -6,6 +6,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.Identifier;
+import net.minecraft.sounds.SoundSource;
 import net.minecraft.tags.TagKey;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockState;
@@ -20,6 +21,7 @@ import net.neoforged.neoforge.client.event.lifecycle.ClientStoppedEvent;
 import net.neoforged.neoforge.event.TagsUpdatedEvent;
 import net.neoforged.neoforge.event.level.ChunkEvent;
 import org.academy.AcademyCraft;
+import org.academy.internal.common.sounds.SkillSounds;
 import org.joml.Matrix4fc;
 import org.jspecify.annotations.Nullable;
 
@@ -38,6 +40,7 @@ public final class MineDetectClient {
     private static final TagKey<Block> FORGE_ORES = TagKey.create(Registries.BLOCK, Identifier.fromNamespaceAndPath("forge", "ores"));
     private static @Nullable MineDetectClient instance;
     private final ClientLevel level;
+    private boolean signaledOre;
     private final OreScanCache scan = new OreScanCache();
     private final MineDetectRenderer renderer = new MineDetectRenderer();
     private final Map<BlockState, Boolean> oreTypes = new IdentityHashMap<>();
@@ -80,6 +83,10 @@ public final class MineDetectClient {
         instance.scan.moveTo(center.getX(), center.getY(), center.getZ(), radius);
         instance.collectMeshes();
         instance.scan.scan(instance.source, level.getGameTime(), start + 1_250_000, System::nanoTime);
+        if (!instance.signaledOre && instance.scan.cells().stream().anyMatch(cell -> cell.count() > 0)) {
+                instance.signaledOre = true;
+                level.playLocalSound(center, SkillSounds.MINE_DETECT_ORE.event(), SoundSource.PLAYERS, 0.8f, 1.0f, false);
+            }
         instance.submitMeshes();
         instance.lastTickNanos = System.nanoTime() - start;
     }
@@ -176,10 +183,10 @@ public final class MineDetectClient {
         instance = null;
     }
 
-    @SubscribeEvent public static void logout(ClientPlayerNetworkEvent.LoggingOut event) { reset(); }
-    @SubscribeEvent public static void stopped(ClientStoppedEvent event) { reset(); }
-    @SubscribeEvent public static void resources(ClientResourceLoadFinishedEvent event) { reset(); }
-    @SubscribeEvent public static void tags(TagsUpdatedEvent event) {
+    @SubscribeEvent public static void logout(ClientPlayerNetworkEvent.LoggingOut ignored) { reset(); }
+    @SubscribeEvent public static void stopped(ClientStoppedEvent ignored) { reset(); }
+    @SubscribeEvent public static void resources(ClientResourceLoadFinishedEvent ignored) { reset(); }
+    @SubscribeEvent public static void tags(TagsUpdatedEvent ignored) {
         Minecraft.getInstance().execute(MineDetectClient::reset);
     }
     @SubscribeEvent public static void chunkLoad(ChunkEvent.Load event) { chunkChanged(event); }

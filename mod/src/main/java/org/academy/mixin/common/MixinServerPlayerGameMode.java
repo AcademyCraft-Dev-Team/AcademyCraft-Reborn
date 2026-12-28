@@ -16,12 +16,12 @@ public abstract class MixinServerPlayerGameMode {
     protected ServerPlayer player;
 
     @Inject(method = "destroyBlock", at = @At("HEAD"))
-    private void academy$pushBlockLootPlayer(BlockPos pos, CallbackInfoReturnable<Boolean> cir) {
+    private void academy$pushBlockLootPlayer(BlockPos ignoredPos, CallbackInfoReturnable<Boolean> ignoredCir) {
         BlockLootPlayerContext.push(player);
     }
 
     @Inject(method = "destroyBlock", at = @At("RETURN"))
-    private void academy$popBlockLootPlayer(BlockPos pos, CallbackInfoReturnable<Boolean> cir) {
+    private void academy$popBlockLootPlayer(BlockPos ignoredPos, CallbackInfoReturnable<Boolean> ignoredCir) {
         BlockLootPlayerContext.pop();
     }
 }

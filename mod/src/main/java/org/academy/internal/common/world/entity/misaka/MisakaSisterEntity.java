@@ -876,10 +876,12 @@ public class MisakaSisterEntity extends PathfinderMob implements GeoEntity {
 
     public Optional<MisakaSisterRecord> rosterRecord() {
         UUID identity = getMisakaUuid();
-        if (identity == null || level().getServer() == null) {
+        if (identity == null) return Optional.empty();
+        var server = level().getServer();
+        if (server == null) {
             return Optional.empty();
         }
-        return MisakaSisterRoster.get(level().getServer()).get(identity);
+        return MisakaSisterRoster.get(server).get(identity);
     }
 
     public @Nullable MisakaFollowGoal followGoal() {

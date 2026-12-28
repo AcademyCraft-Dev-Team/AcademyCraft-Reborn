@@ -2,20 +2,20 @@ package org.academy.internal.common.ability.program;
 
 import com.google.gson.JsonObject;
 import net.minecraft.resources.Identifier;
+import org.academy.AcademyCraft;
 import org.academy.api.common.ability.program.*;
 import org.academy.api.common.ability.program.compile.ProgramBookCodec;
+import org.academy.api.common.ability.program.registry.CommonProgramNodeIds;
 import org.academy.internal.common.ability.program.editor.ProgramEditorDocument;
 import org.academy.internal.common.ability.program.editor.ProgramPackageSelection;
 import org.academy.internal.common.ability.program.registry.AbilityProgramDefinitions;
-import org.academy.api.common.ability.program.registry.CommonProgramNodeIds;
+import org.academy.internal.common.ability.program.registry.BaseAbilityProgramDefinition;
 import org.academy.internal.common.ability.program.registry.ProgramNodeExecutor;
 import org.junit.jupiter.api.Test;
 
-import java.util.List;
-import java.util.Map;
-import java.util.Set;
-import java.util.UUID;
+import java.util.*;
 
+import static org.academy.internal.common.ability.program.registry.DeclaredProgramDefinitionFixture.assertCompiled;
 import static org.junit.jupiter.api.Assertions.*;
 
 class ProgramPackageVmTest {
@@ -26,7 +26,7 @@ class ProgramPackageVmTest {
     void unifiedCollectionAcceptsNumbersTextAndVectorsInInsertionOrder() {
         var single = core("collection/factor_single");
         var add = core("collection/factor_add");
-        var initial = program(List.of(node(1, org.academy.internal.common.ability.program.registry.BaseAbilityProgramDefinition.entryId(org.academy.AcademyCraft.academy("accelerator"))),
+        var initial = program(List.of(node(1, BaseAbilityProgramDefinition.entryId(AcademyCraft.academy("accelerator"))),
                         node(2, CommonProgramNodeIds.FLOAT_CONSTANT, "value", -1.75),
                         node(3, CommonProgramNodeIds.TEXT_CONSTANT, "value", "label"),
                         node(4, CommonProgramNodeIds.VECTOR_CONSTRUCT),
@@ -48,6 +48,7 @@ class ProgramPackageVmTest {
     void eventEntityRemainsLatchedWhenTheFlowResumesAfterLaunch() {
         var launch = CommonProgramNodeIds.TRIGGER_OWNED_PROJECTILE;
         var wait = ProgramFactorCatalog.variant(CommonProgramNodeIds.WAIT);
+        assertNotNull(wait);
         var graph = program(List.of(node(1, launch), node(2, wait),
                         node(3, CommonProgramNodeIds.FLOAT_CONSTANT, "value", 2.0),
                         node(4, WRITE, "name", "shot")),
@@ -67,8 +68,9 @@ class ProgramPackageVmTest {
 
     @Test
     void unifiedWaitFloorsDoubleTicksBeforeExecutingTheOriginalWaitBehavior() {
-        var wait = org.academy.internal.common.ability.program.ProgramFactorCatalog.variant(CommonProgramNodeIds.WAIT);
-        var initial = program(List.of(node(1, org.academy.internal.common.ability.program.registry.BaseAbilityProgramDefinition.entryId(org.academy.AcademyCraft.academy("accelerator"))),
+        var wait = ProgramFactorCatalog.variant(CommonProgramNodeIds.WAIT);
+        assertNotNull(wait);
+        var initial = program(List.of(node(1, BaseAbilityProgramDefinition.entryId(AcademyCraft.academy("accelerator"))),
                         node(2, CommonProgramNodeIds.FLOAT_CONSTANT, "value", 2.9), node(3, wait),
                         node(4, core("flow/end_run"))),
                 List.of(edge(1, "flow", 3, "flow"), edge(2, "value", 3, "ticks"), edge(3, "flow", 4, "flow")));
@@ -82,7 +84,7 @@ class ProgramPackageVmTest {
 
     @Test
     void dataSelectionSurvivesTheBookCodecAndFeedsItsOriginalConsumer() {
-        var initial = program(List.of(node(1, org.academy.internal.common.ability.program.registry.BaseAbilityProgramDefinition.entryId(org.academy.AcademyCraft.academy("accelerator"))),
+        var initial = program(List.of(node(1, BaseAbilityProgramDefinition.entryId(AcademyCraft.academy("accelerator"))),
                         node(2, CommonProgramNodeIds.FLOAT_CONSTANT, "value", 19.5),
                         node(3, core("logic/factor_arithmetic"), "operator", "add"), node(4, WRITE, "name", "result")),
                 List.of(edge(1, "flow", 4, "flow"), edge(2, "value", 3, "left"),
@@ -93,9 +95,13 @@ class ProgramPackageVmTest {
         var original = ProgramBook.empty(1).replaceSlot(0, packed.replacement()).withPackages(Map.of("number", packed.item()));
         var decoded = ProgramBookCodec.decode(ProgramBookCodec.encode(original));
         assertTrue(decoded.valid());
-        assertEquals(original, decoded.book());
-        var session = session(decoded.book().slot(0).program());
-        var frame = frame(packed.replacement(), decoded.book().packages());
+        var restored = decoded.book();
+        assertNotNull(restored);
+        assertEquals(original, restored);
+        var program = restored.slot(0).program();
+        assertNotNull(program);
+        var session = session(program);
+        var frame = frame(packed.replacement(), restored.packages());
         var result = session.run(0, 100, definition.executors(), frame);
         assertEquals(ProgramVmResult.Status.COMPLETED, result.status(), result.toString());
         assertEquals(new ProgramFactor.Numeric(39), session.variables().get("result").value());
@@ -103,7 +109,7 @@ class ProgramPackageVmTest {
 
     @Test
     void flowPackageResumesAfterWaitingAndReportsMissingPackages() {
-        var initial = program(List.of(node(1, org.academy.internal.common.ability.program.registry.BaseAbilityProgramDefinition.entryId(org.academy.AcademyCraft.academy("accelerator"))), node(2, CommonProgramNodeIds.WAIT),
+        var initial = program(List.of(node(1, BaseAbilityProgramDefinition.entryId(AcademyCraft.academy("accelerator"))), node(2, CommonProgramNodeIds.WAIT),
                         node(3, CommonProgramNodeIds.INTEGER_CONSTANT, "value", 3)),
                 List.of(edge(1, "flow", 2, "flow"), edge(3, "value", 2, "ticks")));
         var definition = AbilityProgramDefinitions.require(CATEGORY);
@@ -124,7 +130,7 @@ class ProgramPackageVmTest {
         for (boolean choice : List.of(true, false)) {
             var condition = new JsonObject();
             condition.addProperty("value", choice);
-            var initial = program(List.of(node(1, org.academy.internal.common.ability.program.registry.BaseAbilityProgramDefinition.entryId(org.academy.AcademyCraft.academy("accelerator"))),
+            var initial = program(List.of(node(1, BaseAbilityProgramDefinition.entryId(AcademyCraft.academy("accelerator"))),
                             node(2, CommonProgramNodeIds.BRANCH),
                             new ProgramGraph.Node(3, CommonProgramNodeIds.BOOLEAN_CONSTANT, 1, condition),
                             node(4, CommonProgramNodeIds.WAIT), node(5, CommonProgramNodeIds.WAIT),
@@ -158,7 +164,7 @@ class ProgramPackageVmTest {
         for (boolean choice : List.of(true, false)) {
             var condition = new JsonObject();
             condition.addProperty("value", choice);
-            var initial = program(List.of(node(1, org.academy.internal.common.ability.program.registry.BaseAbilityProgramDefinition.entryId(org.academy.AcademyCraft.academy("accelerator"))),
+            var initial = program(List.of(node(1, BaseAbilityProgramDefinition.entryId(AcademyCraft.academy("accelerator"))),
                             node(2, CommonProgramNodeIds.BRANCH),
                             new ProgramGraph.Node(3, CommonProgramNodeIds.BOOLEAN_CONSTANT, 1, condition),
                             node(4, sample), node(5, sample), node(6, WRITE, "name", "left"),
@@ -187,7 +193,7 @@ class ProgramPackageVmTest {
         var foreach = core("collection/factor_foreach");
         var compare = core("logic/factor_numeric_compare");
         var nearest = core("collection/factor_at");
-        var initial = program(List.of(node(1, org.academy.internal.common.ability.program.registry.BaseAbilityProgramDefinition.entryId(org.academy.AcademyCraft.academy("accelerator"))),
+        var initial = program(List.of(node(1, BaseAbilityProgramDefinition.entryId(AcademyCraft.academy("accelerator"))),
                         node(2, CommonProgramNodeIds.FLOAT_CONSTANT, "value", 1),
                         node(3, CommonProgramNodeIds.FLOAT_CONSTANT, "value", 2),
                         node(4, single), node(5, add), node(6, foreach, "kind", "any"),
@@ -271,7 +277,7 @@ class ProgramPackageVmTest {
     @Test
     void variadicTextInputsKeepTheirOrderAcrossBothSidesOfTheBoundary() {
         var concat = core("query/text_concat");
-        var initial = program(List.of(node(1, org.academy.internal.common.ability.program.registry.BaseAbilityProgramDefinition.entryId(org.academy.AcademyCraft.academy("accelerator"))),
+        var initial = program(List.of(node(1, BaseAbilityProgramDefinition.entryId(AcademyCraft.academy("accelerator"))),
                         node(2, CommonProgramNodeIds.TEXT_CONSTANT, "value", "A"),
                         node(3, CommonProgramNodeIds.TEXT_CONSTANT, "value", "B"),
                         node(4, CommonProgramNodeIds.TEXT_CONSTANT, "value", "C"),
@@ -295,13 +301,13 @@ class ProgramPackageVmTest {
     }
 
     private static AbilityProgram traversal(List<ProgramGraph.Node> body, List<ProgramGraph.Edge> bodyEdges) {
-        var nodes = new java.util.ArrayList<>(List.of(node(1, org.academy.internal.common.ability.program.registry.BaseAbilityProgramDefinition.entryId(org.academy.AcademyCraft.academy("accelerator"))),
+        var nodes = new ArrayList<>(List.of(node(1, BaseAbilityProgramDefinition.entryId(AcademyCraft.academy("accelerator"))),
                 node(2, CommonProgramNodeIds.FLOAT_CONSTANT, "value", 1),
                 node(3, CommonProgramNodeIds.FLOAT_CONSTANT, "value", 2),
                 node(4, core("collection/factor_single")), node(5, core("collection/factor_add")),
                 node(6, core("collection/factor_foreach"), "kind", "any"), node(10, WRITE, "name", "done")));
         nodes.addAll(body);
-        var edges = new java.util.ArrayList<>(List.of(edge(1, "flow", 6, "flow"), edge(2, "value", 4, "value"),
+        var edges = new ArrayList<>(List.of(edge(1, "flow", 6, "flow"), edge(2, "value", 4, "value"),
                 edge(4, "result", 5, "collection"), edge(3, "value", 5, "value"), edge(5, "result", 6, "collection"),
                 edge(6, "done", 10, "flow"), edge(3, "value", 10, "value")));
         edges.addAll(bodyEdges);
@@ -318,7 +324,7 @@ class ProgramPackageVmTest {
 
     @Test
     void replacingPackageBodyKeepsItsSignatureAndRejectsSelfCalls() {
-        var initial = program(List.of(node(1, org.academy.internal.common.ability.program.registry.BaseAbilityProgramDefinition.entryId(org.academy.AcademyCraft.academy("accelerator"))), node(2, CommonProgramNodeIds.WAIT),
+        var initial = program(List.of(node(1, BaseAbilityProgramDefinition.entryId(AcademyCraft.academy("accelerator"))), node(2, CommonProgramNodeIds.WAIT),
                         node(3, CommonProgramNodeIds.INTEGER_CONSTANT, "value", 3)),
                 List.of(edge(1, "flow", 2, "flow"), edge(3, "value", 2, "ticks")));
         var definition = AbilityProgramDefinitions.require(CATEGORY);
@@ -343,9 +349,8 @@ class ProgramPackageVmTest {
     }
 
     private static ProgramVm.Session session(AbilityProgram program) {
-        var compiled = AbilityProgramDefinitions.require(CATEGORY).compile(program, Set.of());
-        assertTrue(compiled.valid(), () -> compiled.diagnostics().toString());
-        return new ProgramVm.Session(compiled.program());
+        var compiled = assertCompiled(AbilityProgramDefinitions.require(CATEGORY).compile(program, Set.of()));
+        return new ProgramVm.Session(compiled);
     }
 
     private static ProgramExecutionFrame frame(AbilityProgram program, Map<String, ProgramPackage> packages) {

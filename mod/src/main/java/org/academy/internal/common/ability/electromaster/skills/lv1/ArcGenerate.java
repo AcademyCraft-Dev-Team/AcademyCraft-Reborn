@@ -23,7 +23,6 @@ import org.academy.api.common.ability.SkillCastPoseId;
 import org.academy.api.common.damage.SkillDamageSource;
 import org.academy.api.common.gson.TypeHandler;
 import org.academy.api.server.ability.AbilityCastPresentation;
-import org.academy.api.server.ability.program.ProgramSkillCasting;
 import org.academy.api.server.vanilla.MinecraftServerContext;
 import org.academy.internal.common.ability.AbilityCategories;
 import org.academy.internal.common.ability.SkillNames;
@@ -32,6 +31,7 @@ import org.academy.internal.common.ability.electromaster.arc.ElectromasterArcAct
 import org.academy.internal.common.ability.electromaster.arc.ElectromasterArcTargeting;
 import org.academy.internal.common.ability.shared.linear.*;
 import org.academy.internal.common.network.PacketTypes;
+import org.academy.internal.common.sounds.SkillSounds;
 import org.academy.internal.common.sounds.SoundEvents;
 import org.academy.internal.common.util.LevelUtil;
 import org.academy.internal.common.world.damagesource.PvpSetting;
@@ -62,6 +62,7 @@ public final class ArcGenerate extends Skill {
                         .of(AbilityCategories.ELECTROMASTER.get())
                         .damage()
                         .level(AbilityLevel.LEVEL1)
+                        .programCast(Server::tryAutomatedAttack)
                         .energyCost(5_000)
                         .cpCost(10)
                         .iterationTicks(5)
@@ -97,7 +98,6 @@ _ -> Client.handler());
     @Override
     public void initServer(MinecraftServerContext context) {
         MisakaNetworkServer.NETWORK_MANAGER.register(Server.class);
-        ProgramSkillCasting.register(this, Server::tryAutomatedAttack);
     }
 
     public static final class Client {
@@ -240,6 +240,7 @@ _ -> Client.handler());
                 var target = candidates.get(index);
                 if (!ElectromasterArcActions.strikeChain(
                         level, player, source, origin, target, damage * factors[index])) break;
+                SkillSounds.ARC_GENERATE_CHAIN.play(target);
                 origin = target;
             }
         }

@@ -7,6 +7,7 @@ import net.minecraft.world.entity.monster.Enemy;
 import net.minecraft.world.entity.player.Player;
 import org.academy.internal.common.world.damagesource.PvpSetting;
 import org.academy.internal.server.team.TeamRelations;
+import org.jspecify.annotations.Nullable;
 
 /**
  * Additional, actor-specific hostility for server-side skill and program target selection.
@@ -36,7 +37,7 @@ public final class HostileTargets {
      * Automatic weapon target admission: natural or marked hostility, excluding allied,
      * creative, PVP-protected and actor-owned pet targets.
      */
-    public static boolean isDetectable(LivingEntity actor, LivingEntity target) {
+    public static boolean isDetectable(@Nullable LivingEntity actor, @Nullable LivingEntity target) {
         if (actor == null || target == null || actor == target
                 || !target.isAlive() || target.isRemoved() || target.isSpectator()) return false;
         if (target instanceof Player victim && victim.isCreative()) return false;

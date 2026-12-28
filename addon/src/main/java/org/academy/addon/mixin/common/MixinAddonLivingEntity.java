@@ -26,18 +26,17 @@ public abstract class MixinAddonLivingEntity {
             cancellable = true
     )
     private void academy$checkControlledDamage(
-            ServerLevel level,
+            ServerLevel ignoredLevel,
             DamageSource source,
-            float damage,
+            float ignoredDamage,
             CallbackInfoReturnable<Boolean> cir
     ) {
-        var victim = (LivingEntity) (Object) this;
+        var victim = LivingEntity.class.cast(this);
         if (!COMBAT.isHurtProbe(victim, source)
                 && source.getEntity() instanceof LivingEntity attacker
                 && attacker != victim
                 && MentalControlRuntime.damageDecision(attacker, victim) == AttackDecision.DENY) {
             cir.setReturnValue(false);
-            return;
         }
     }
 
@@ -51,7 +50,7 @@ public abstract class MixinAddonLivingEntity {
             CallbackInfoReturnable<Boolean> cir
     ) {
         if (target instanceof LivingEntity living
-                && !MentalPerceptionApi.canPerceive((LivingEntity) (Object) this, living)) {
+                && !MentalPerceptionApi.canPerceive(LivingEntity.class.cast(this), living)) {
             cir.setReturnValue(false);
         }
     }
@@ -61,18 +60,18 @@ public abstract class MixinAddonLivingEntity {
             LivingEntity target,
             CallbackInfoReturnable<Boolean> cir
     ) {
-        var decision = MentalControlRuntime.attackDecision((LivingEntity) (Object) this, target);
+        var decision = MentalControlRuntime.attackDecision(LivingEntity.class.cast(this), target);
         if (decision == AttackDecision.ALLOW) cir.setReturnValue(true);
         if (decision == AttackDecision.DENY) cir.setReturnValue(false);
     }
 
     @Inject(method = "travelRidden", at = @At("HEAD"), cancellable = true)
     private void academy$blockRiderInputDuringMentalStupor(
-            Player controller,
-            Vec3 selfInput,
+            Player ignoredController,
+            Vec3 ignoredSelfInput,
             CallbackInfo ci
     ) {
-        if ((Object) this instanceof Mob mob && MentalControlRuntime.isFrozen(mob)) {
+        if (LivingEntity.class.cast(this) instanceof Mob mob && MentalControlRuntime.isFrozen(mob)) {
             mob.travel(Vec3.ZERO);
             ci.cancel();
         }

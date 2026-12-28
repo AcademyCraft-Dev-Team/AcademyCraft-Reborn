@@ -66,7 +66,7 @@ final class CutComponentSplitter {
                 target = new Group(local);
                 allGroups.add(target);
             } else if (candidates.size() == 1) {
-                target = candidates.iterator().next();
+                target = candidates.getFirst();
             } else {
                 var ordered = new ArrayList<>(candidates);
                 ordered.sort(Comparator
@@ -160,17 +160,17 @@ final class CutComponentSplitter {
             return false;
         }
 
-        return !wouldCloseEdge(primary, secondary, e0, u0)
-                && !wouldCloseEdge(primary, secondary, e1, u1)
-                && !wouldCloseEdge(primary, secondary, e2, u2);
+        return wouldLeaveEdgeOpen(primary, secondary, e0, u0)
+                && wouldLeaveEdgeOpen(primary, secondary, e1, u1)
+                && wouldLeaveEdgeOpen(primary, secondary, e2, u2);
     }
 
-    private static boolean wouldCloseEdge(Group primary, Group secondary, long directed, long undirected) {
+    private static boolean wouldLeaveEdgeOpen(Group primary, Group secondary, long directed, long undirected) {
         long reverse = reverseDirected(directed);
-        return (primary.openHalfEdges.contains(directed) && secondary.openHalfEdges.contains(reverse))
+        return !((primary.openHalfEdges.contains(directed) && secondary.openHalfEdges.contains(reverse))
                 || (primary.openHalfEdges.contains(reverse) && secondary.openHalfEdges.contains(directed))
                 || primary.closedEdges.contains(undirected)
-                || secondary.closedEdges.contains(undirected);
+                || secondary.closedEdges.contains(undirected));
     }
 
     private static void merge(Group primary, Group secondary, Map<Long, Deque<Group>> index) {

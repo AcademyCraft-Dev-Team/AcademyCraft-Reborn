@@ -88,7 +88,7 @@ class StructureContextsTest {
     }
 
     @Test
-    void workerCannotInheritTheScopeOrEnterWithAnotherThreadsHandle() throws Exception {
+    void workerCannotInheritTheScopeOrEnterWithAnotherThreadsHandle() {
         var handle = new TestHandle();
         try (var worker = Executors.newSingleThreadExecutor()) {
             StructureContexts.run(handle, outer -> {

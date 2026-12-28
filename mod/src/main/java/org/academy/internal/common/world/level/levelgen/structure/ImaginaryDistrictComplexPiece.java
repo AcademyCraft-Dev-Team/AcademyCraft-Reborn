@@ -105,13 +105,15 @@ final class ImaginaryDistrictComplexPiece extends StructurePiece {
         var result = blueprint;
         if (result != null) return result;
         synchronized (this) {
-            if (blueprint == null) {
+            result = blueprint;
+            if (result == null) {
                 var manager = level.getLevel().getStructureTemplateManager();
-                blueprint = ImaginaryDistrictComplexBlueprint.bake(plan, origin, seed,
+                result = ImaginaryDistrictComplexBlueprint.bake(plan, origin, seed,
                         module -> manager.get(module.id).map(template -> template.save(new CompoundTag())));
-                if (blueprint.isEmpty()) AcademyCraft.LOGGER.warn("Unable to read modular Imaginary District at {}", origin);
+                blueprint = result;
+                if (result.isEmpty()) AcademyCraft.LOGGER.warn("Unable to read modular Imaginary District at {}", origin);
             }
-            return blueprint;
+            return result;
         }
     }
 

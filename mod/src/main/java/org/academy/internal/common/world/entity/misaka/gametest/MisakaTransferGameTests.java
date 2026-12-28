@@ -11,8 +11,8 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
-import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
@@ -31,7 +31,10 @@ import org.academy.internal.common.world.entity.misaka.MisakaSisterEntity;
 import org.academy.internal.server.misaka.MisakaLoadedSisterIndex;
 import org.jspecify.annotations.Nullable;
 
+import java.lang.invoke.MethodHandles;
+import java.lang.invoke.MethodType;
 import java.util.List;
+import java.util.Objects;
 import java.util.UUID;
 
 @EventBusSubscriber
@@ -52,7 +55,7 @@ public final class MisakaTransferGameTests {
         var environment = event.registerEnvironment(AcademyCraft.academy("misaka_transfer"),
                 new TestEnvironmentDefinition.AllOf(List.of()));
         event.registerTest(AcademyCraft.academy("misaka_transfer_rollback"), new Instance(new TestData<>(
-                environment, net.minecraft.world.level.Level.OVERWORLD, Identifier.withDefaultNamespace("empty"), 160, 0, true,
+                environment, Level.OVERWORLD, Identifier.withDefaultNamespace("empty"), 160, 0, true,
                 Rotation.NONE, false, 1, 1, false, 16)));
     }
 
@@ -101,7 +104,7 @@ public final class MisakaTransferGameTests {
         helper.assertTrue(sister.getItemBySlot(EquipmentSlot.MAINHAND).is(Items.DIAMOND_SWORD)
                 && sister.getItemBySlot(EquipmentSlot.MAINHAND).getCount() == 1,
                 "failed transfer restores equipment cleared by vanilla Mob handoff");
-        helper.assertTrue(MisakaLoadedSisterIndex.get(sister.getMisakaUuid(), sister.getSerial()) == sister,
+        helper.assertTrue(MisakaLoadedSisterIndex.get(Objects.requireNonNull(sister.getMisakaUuid()), sister.getSerial()) == sister,
                 "roster identity remains attached to the unique source instance");
     }
 
@@ -112,9 +115,9 @@ public final class MisakaTransferGameTests {
             helperMethod.invoke(sister);
             verify(helper, sister, destination);
 
-            var lookup = java.lang.invoke.MethodHandles.privateLookupIn(Entity.class, java.lang.invoke.MethodHandles.lookup());
+            var lookup = MethodHandles.privateLookupIn(Entity.class, MethodHandles.lookup());
             lookup.findSpecial(Entity.class, "removeAfterChangingDimensions",
-                    java.lang.invoke.MethodType.methodType(void.class), Entity.class).invoke(sister);
+                    MethodType.methodType(void.class), Entity.class).invoke(sister);
             verify(helper, sister, destination);
         } catch (Throwable exception) {
             throw new AssertionError("Direct dimension-exit helper probe failed", exception);
@@ -127,7 +130,9 @@ public final class MisakaTransferGameTests {
 
         @Override public void run(GameTestHelper helper) {
             var destination = helper.getLevel().getServer().getLevel(Level.NETHER);
-            helper.assertTrue(destination != null, "destination dimension exists");
+            if (destination == null) {
+                throw helper.assertionException(Component.literal("destination dimension exists"));
+            }
             var sister = helper.spawn(EntityTypes.MISAKA_SISTER.get(), 2, 2, 2);
             sister.setNoAi(true);
             sister.setNoGravity(true);

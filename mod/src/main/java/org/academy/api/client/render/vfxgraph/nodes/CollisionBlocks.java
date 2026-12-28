@@ -9,11 +9,11 @@ final class CollisionBlocks {
     private CollisionBlocks() {
     }
 
-    static SimNode ground(VfxBlock block, PortValueSource ports) {
+    static SimNode ground(VfxBlock block, PortValueSource ignoredPorts) {
         return planeAt(block.properties());
     }
 
-    static SimNode plane(VfxBlock block, PortValueSource ports) {
+    static SimNode plane(VfxBlock block, PortValueSource ignoredPorts) {
         var properties = block.properties();
         return planeAt(BlockProps.getFloat(properties, "height", 0f), properties);
     }
@@ -41,7 +41,7 @@ final class CollisionBlocks {
         };
     }
 
-    static SimNode sphere(VfxBlock block, PortValueSource ports) {
+    static SimNode sphere(VfxBlock block, PortValueSource ignoredPorts) {
         var properties = block.properties();
         var cx = BlockProps.getFloat(properties, "cx", 0f);
         var cy = BlockProps.getFloat(properties, "cy", 0f);
@@ -70,7 +70,7 @@ final class CollisionBlocks {
         };
     }
 
-    static SimNode bounds(VfxBlock block, PortValueSource ports) {
+    static SimNode bounds(VfxBlock block, PortValueSource ignoredPorts) {
         var properties = block.properties();
         var minX = BlockProps.getFloat(properties, "min_x", -10f);
         var minY = BlockProps.getFloat(properties, "min_y", -10f);
@@ -93,7 +93,7 @@ final class CollisionBlocks {
         };
     }
 
-    static SimNode kill(VfxBlock block, PortValueSource ports) {
+    static SimNode kill(VfxBlock block, PortValueSource ignoredPorts) {
         var time = BlockProps.getFloat(block.properties(), "time", 5f);
         return (buf, ctx) -> {
             var i = 0;

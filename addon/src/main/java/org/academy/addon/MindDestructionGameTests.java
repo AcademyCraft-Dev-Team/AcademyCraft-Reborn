@@ -33,6 +33,7 @@ import org.academy.api.server.time.*;
 
 import java.util.List;
 import java.util.Locale;
+import java.util.Objects;
 import java.util.UUID;
 
 import static org.academy.AcademyServices.COMBAT;
@@ -125,11 +126,10 @@ public final class MindDestructionGameTests {
 
         private void validate() {
             beginMindDestruction();
-            helper.runAfterDelay(21L, () -> guarded(() -> {
-                helper.assertTrue(Math.abs(TemporalApi.get(controlled).effectiveScale(
-                                controlled, TemporalChannel.ENTITY) - 2.0D / 3.0D) < 1.0E-9,
-                        "Mind Destruction must slow its target after the first damaging pulse");
-            }));
+            helper.runAfterDelay(21L, () -> guarded(() ->
+                    helper.assertTrue(Math.abs(TemporalApi.get(controlled).effectiveScale(
+                                    controlled, TemporalChannel.ENTITY) - 2.0D / 3.0D) < 1.0E-9,
+                            "Mind Destruction must slow its target after the first damaging pulse")));
             helper.runAfterDelay(201L, () -> guarded(() -> {
                 helper.assertTrue(TemporalApi.get(controlled).effectiveScale(
                                 controlled, TemporalChannel.ENTITY) == 1.0D,
@@ -150,7 +150,7 @@ public final class MindDestructionGameTests {
         private void beginMindDestruction() {
             COMBAT.trySetPvpEnabled(controlled, true);
             COMBAT.trySetPvpEnabled(reference, true);
-            controlled.getAttribute(Attributes.MAX_HEALTH).setBaseValue(1000);
+            Objects.requireNonNull(controlled.getAttribute(Attributes.MAX_HEALTH)).setBaseValue(1000);
             controlled.setHealth(1000);
             try {
                 var start = MindDestruction.class

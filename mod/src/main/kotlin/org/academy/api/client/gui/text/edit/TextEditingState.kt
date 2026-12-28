@@ -153,7 +153,7 @@ class TextEditingState(var maxLength: Int) {
     fun moveHome(extend: Boolean) {
         prepareMove(extend)
         caretPos = 0
-        if (extend) selectionEnd = caretPos
+        if (extend) selectionEnd = 0
     }
 
     fun moveEnd(extend: Boolean) {

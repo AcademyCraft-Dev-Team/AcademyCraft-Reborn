@@ -18,6 +18,7 @@ import net.minecraft.client.renderer.RenderPassLayouts
 import org.academy.AcademyCraft
 import org.academy.api.client.render.Render
 import org.jetbrains.annotations.ApiStatus
+import org.lwjgl.sdl.SDL_Event
 import java.io.IOException
 import java.lang.ref.Reference
 import java.nio.ByteBuffer
@@ -26,6 +27,7 @@ import java.nio.file.Files
 import java.nio.file.StandardCopyOption
 import java.util.*
 import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.atomic.AtomicLong
 
 private val LOGGER = AcademyCraft.getLogger()
 
@@ -53,7 +55,7 @@ class ImGuiBackend(
     private val reusableClipRect = ImVec4()
 
     private val textures = ConcurrentHashMap<Long, Pair<GpuTextureView, GpuSampler>>()
-    private val nextTextureId = java.util.concurrent.atomic.AtomicLong(2L)
+    private val nextTextureId = AtomicLong(2L)
 
     companion object {
         const val FONT_TEX_ID = 1L
@@ -356,9 +358,6 @@ class ImGuiBackend(
         var vertexOffset = 0L
         var indexOffset = 0L
 
-        val physicalWidth = areaWidth
-        val physicalHeight = areaHeight
-
         for (n in 0 until drawData.cmdListsCount) {
             val vtxCount = drawData.getCmdListVtxBufferSize(n)
             val idxCount = drawData.getCmdListIdxBufferSize(n)
@@ -386,10 +385,10 @@ class ImGuiBackend(
                 val scissorH = (clipMaxY - clipMinY).toInt()
 
                 if (scissorW > 0 && scissorH > 0) {
-                    val clampedX = scissorX.coerceIn(0, physicalWidth)
-                    val clampedY = scissorY.coerceIn(0, physicalHeight)
-                    val clampedRight = (scissorX + scissorW).coerceIn(0, physicalWidth)
-                    val clampedBottom = (scissorY + scissorH).coerceIn(0, physicalHeight)
+                    val clampedX = scissorX.coerceIn(0, areaWidth)
+                    val clampedY = scissorY.coerceIn(0, areaHeight)
+                    val clampedRight = (scissorX + scissorW).coerceIn(0, areaWidth)
+                    val clampedBottom = (scissorY + scissorH).coerceIn(0, areaHeight)
                     val clampedWidth = clampedRight - clampedX
                     val clampedHeight = clampedBottom - clampedY
                     if (clampedWidth > 0 && clampedHeight > 0) {
@@ -420,7 +419,7 @@ class ImGuiBackend(
         ImGui.getIO().clearEventsQueue()
     }
 
-    fun onSdlEvent(event: org.lwjgl.sdl.SDL_Event) {
+    fun onSdlEvent(event: SDL_Event) {
         inputBackend.processEvent(event)
     }
 

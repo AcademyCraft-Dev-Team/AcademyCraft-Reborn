@@ -11,6 +11,7 @@ import net.minecraft.commands.arguments.FloatArgument;
 import net.minecraft.commands.arguments.IdentifierArgument;
 import net.minecraft.commands.arguments.IntegerArgument;
 import net.minecraft.commands.suggestions.SuggestionProviders;
+import net.minecraft.core.Holder;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
 import org.academy.addon.common.darkmatter.Darkmatter;
@@ -119,7 +120,7 @@ final class DarkmatterDebugCommands {
         var player = EntityArgument.getPlayer(ctx, "target");
         var id = IdentifierArgument.getId(ctx, "skill");
         var value = FloatArgument.getFloat(ctx, "value");
-        var skill = Registries.SKILLS.get(id).map(reference -> reference.value()).orElse(null);
+        var skill = Registries.SKILLS.get(id).map(Holder.Reference::value).orElse(null);
         if (skill == null || skill.getCategory() != AddonAbilityCategories.DARKMATTER.get()
                 || !ABILITIES.system(ctx).setPlayerSkillProficiency(player.getUUID(), skill, value)) {
             ctx.getSource().sendFailure(Component.literal("Unable to set darkmatter proficiency for " + id));

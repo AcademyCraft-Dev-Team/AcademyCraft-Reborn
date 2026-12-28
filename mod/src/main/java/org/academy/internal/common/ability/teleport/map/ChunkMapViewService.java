@@ -85,7 +85,7 @@ public final class ChunkMapViewService {
         }
     }
 
-    public static void onViewRequest(ServerPlayer player, ChunkLeapPackets.ViewRequestPacket packet) {
+    public static void onViewRequest(@Nullable ServerPlayer player, ChunkLeapPackets.@Nullable ViewRequestPacket packet) {
         if (player == null || packet == null || packet.region() == null) return;
         var server = player.level().getServer();
         if (server == null) return;
@@ -138,7 +138,7 @@ public final class ChunkMapViewService {
                 width, height);
     }
 
-    public static void onViewRelease(ServerPlayer player, ChunkLeapPackets.ViewReleasePacket packet) {
+    public static void onViewRelease(@Nullable ServerPlayer player, ChunkLeapPackets.ViewReleasePacket packet) {
         if (player == null) return;
         var session = SESSIONS.remove(player.getUUID());
         if (session != null) {
@@ -176,7 +176,7 @@ public final class ChunkMapViewService {
         }
     }
 
-    public static void invalidateChunks(ServerLevel level, ChunkLeapRegion changed) {
+    public static void invalidateChunks(@Nullable ServerLevel level, @Nullable ChunkLeapRegion changed) {
         if (level == null || changed == null) return;
         var dimensionId = level.dimension().identifier().toString();
         for (var session : SESSIONS.values()) {
@@ -230,7 +230,7 @@ public final class ChunkMapViewService {
             var level = server.getLevel(session.dimension);
             if (level == null) continue;
             retryAwaiting(session, level, tick);
-            rasterise(player, session, level, tick);
+            rasterise(player, session, level, session.dimension, tick);
             maybeSendEntities(player, session, level, tick);
         }
     }
@@ -252,12 +252,13 @@ public final class ChunkMapViewService {
         }
     }
 
-    private static void rasterise(ServerPlayer player, ViewSession session, ServerLevel level, long tick) {
+    private static void rasterise(ServerPlayer player, ViewSession session, ServerLevel level,
+                                  ResourceKey<Level> dimension, long tick) {
         if (session.pending.isEmpty()) {
 
             if (session.awaiting.isEmpty() && tick - session.lastStatusTick >= 10) {
                 session.lastStatusTick = tick;
-                sendViewStatus(player, session, level);
+                sendViewStatus(player, session, level, dimension);
             }
             return;
         }
@@ -281,7 +282,7 @@ public final class ChunkMapViewService {
         }
         if (!tiles.isEmpty()) {
             MisakaNetworkServer.send(player, new ChunkLeapPackets.TilesPacket(
-                    session.dimension.identifier().toString(), session.epoch, tiles));
+                    dimension.identifier().toString(), session.epoch, tiles));
         }
     }
 
@@ -382,7 +383,8 @@ public final class ChunkMapViewService {
         return -1;
     }
 
-    private static void sendViewStatus(ServerPlayer player, ViewSession session, ServerLevel level) {
+    private static void sendViewStatus(ServerPlayer player, ViewSession session, ServerLevel level,
+                                       ResourceKey<Level> dimension) {
         var region = session.region;
         if (region == null) return;
         var total = 0;
@@ -394,7 +396,7 @@ public final class ChunkMapViewService {
             }
         }
         MisakaNetworkServer.send(player, new ChunkLeapPackets.ViewStatusPacket(
-                session.dimension.identifier().toString(), loaded, total));
+                dimension.identifier().toString(), loaded, total));
     }
 
     private static void releaseSession(ViewSession session) {
@@ -407,7 +409,7 @@ public final class ChunkMapViewService {
 
     @SubscribeEvent
     public static void onPlayerLoggedOut(PlayerEvent.PlayerLoggedOutEvent event) {
-        if (!(event.getEntity() instanceof ServerPlayer player)) return;
+        var player = event.getEntity();
         ADVERTISED_ENTITIES.remove(player.getUUID());
         var session = SESSIONS.remove(player.getUUID());
         if (session != null) releaseSession(session);
@@ -416,7 +418,7 @@ public final class ChunkMapViewService {
     }
 
     @SubscribeEvent
-    public static void onServerStopping(ServerStoppingEvent event) {
+    public static void onServerStopping(ServerStoppingEvent ignored) {
         SESSIONS.clear();
         ADVERTISED_ENTITIES.clear();
         ChunkTicketLeaseManager.releaseAll();

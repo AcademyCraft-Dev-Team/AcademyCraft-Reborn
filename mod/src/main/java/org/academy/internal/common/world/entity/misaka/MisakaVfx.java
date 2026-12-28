@@ -21,33 +21,33 @@ public final class MisakaVfx {
 
     public static void affection(ServerLevel level, Vec3 at, float intensity) {
         float scale = Math.clamp(0.18f + intensity * 0.04f, 0.2f, 0.85f);
-        spawn(level, MIST_RING, at, UP, scale, 0.7f);
+        spawn(level, MIST_RING, at, scale, 0.7f);
         if (intensity >= 6f) {
-            spawn(level, SPARK, at, UP, scale * 0.55f, 0.55f);
+            spawn(level, SPARK, at, scale * 0.55f, 0.55f);
         }
     }
 
     public static void upgradeOk(ServerLevel level, Vec3 at) {
-        spawn(level, BURST, at, UP, 0.45f, 0.8f);
-        spawn(level, SPARK, at, UP, 0.5f, 0.7f);
+        spawn(level, BURST, at, 0.45f, 0.8f);
+        spawn(level, SPARK, at, 0.5f, 0.7f);
     }
 
     public static void reject(ServerLevel level, Vec3 at) {
-        spawn(level, MIST_BURST, at, UP, 0.35f, 0.55f);
+        spawn(level, MIST_BURST, at, 0.35f, 0.55f);
     }
 
     public static void feedCrumb(ServerLevel level, Vec3 at) {
-        spawn(level, MIST_BURST, at, UP, 0.22f, 0.45f);
+        spawn(level, MIST_BURST, at, 0.22f, 0.45f);
     }
 
     public static void hotSpringSteam(ServerLevel level, Vec3 at) {
-        spawn(level, MIST_FIELD, at, UP, 0.4f, 0.85f);
-        spawn(level, MIST_STREAM, at, UP, 0.28f, 0.7f);
+        spawn(level, MIST_FIELD, at, 0.4f, 0.85f);
+        spawn(level, MIST_STREAM, at, 0.28f, 0.7f);
     }
 
     private static void spawn(ServerLevel level, Identifier graph, Vec3 position,
-            Vec3 direction, float scale, float lifetimeSeconds) {
-        var safe = direction.lengthSqr() > 1.0e-8 ? direction.normalize() : UP;
+            float scale, float lifetimeSeconds) {
+        var safe = UP.lengthSqr() > 1.0e-8 ? UP.normalize() : UP;
         SpawnVfxGraphPacket.broadcast(level, graph, position, safe, -1, scale, lifetimeSeconds, Map.of());
     }
 

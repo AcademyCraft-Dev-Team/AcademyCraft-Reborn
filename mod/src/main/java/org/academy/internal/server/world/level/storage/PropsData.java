@@ -162,7 +162,7 @@ public final class PropsData {
 
     private void enforceTotalLimit() {
         var total = Arrays.stream(values).sum();
-        if (total <= PropsMath.MAX_TOTAL || total <= 0.0) return;
+        if (total <= PropsMath.MAX_TOTAL) return;
         var scale = PropsMath.MAX_TOTAL / total;
         for (var i = 0; i < values.length; i++) values[i] *= scale;
     }

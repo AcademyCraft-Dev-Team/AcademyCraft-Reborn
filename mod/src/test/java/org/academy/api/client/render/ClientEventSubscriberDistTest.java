@@ -9,11 +9,7 @@ import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 class ClientEventSubscriberDistTest {
     @Test
     void renderPipelineSubscribersAreClientOnly() {
-        assertClientOnly(Render.RenderPipelines.class);
-    }
-
-    private static void assertClientOnly(Class<?> subscriberClass) {
-        var annotation = subscriberClass.getAnnotation(EventBusSubscriber.class);
+        var annotation = Render.RenderPipelines.class.getAnnotation(EventBusSubscriber.class);
         assertArrayEquals(new Dist[]{Dist.CLIENT}, annotation.value());
     }
 }

@@ -202,7 +202,6 @@ final class ProgramFactorBoxQuery {
     private static @Nullable BlockPos scan(@Nullable ProgramVmContext context, ServerPlayer player, ServerLevel level,
                                           BlockPos minimum, BlockPos maximum, @Nullable Sphere sphere,
                                           boolean includeAir, @Nullable BlockPos start, List<ProgramFactor> result, SpatialSelection selection) {
-        int limit = RESULT_LIMIT;
         int remaining = NearbyBlockQuery.SCAN_LIMIT;
         var air = new ArrayList<ProgramFactor>();
         var minimumY = Math.max(minimum.getY(), level.getMinY());
@@ -240,7 +239,7 @@ final class ProgramFactorBoxQuery {
                                 }
                                 var point = new Vec3(x + .5, y + .5, z + .5);
                                 if (sphere != null && !sphere.contains(point)) continue;
-                                if (result.size() + air.size() == limit) {
+                                if (result.size() + air.size() == RESULT_LIMIT) {
                                     result.addAll(air);
                                     return new BlockPos(x, y, z);
                                 }

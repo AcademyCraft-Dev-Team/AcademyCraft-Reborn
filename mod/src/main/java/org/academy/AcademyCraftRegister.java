@@ -39,7 +39,7 @@ import org.academy.internal.common.compatibility.MisakaEquipmentCuriosCompat;
 import org.academy.internal.common.compatibility.SpatialStorageCuriosCompat;
 import org.academy.internal.common.core.particles.ParticleTypes;
 import org.academy.internal.common.network.syncher.EntityDataSerializers;
-import org.academy.internal.common.sounds.SoundEvents;
+import org.academy.internal.common.sounds.SkillSounds;
 import org.academy.internal.common.structure.space.NativeStructureTickets;
 import org.academy.internal.common.structure.upgrade.StructureUpgradeBootstrap;
 import org.academy.internal.common.sublevel.SubLevelEnhancementBootstrap;
@@ -101,7 +101,7 @@ public final class AcademyCraftRegister {
         BlockEntityTypes.BLOCK_ENTITY_TYPES.register(modEventBus);
         EntityTypes.ENTITY_TYPES.register(modEventBus);
         EntityDataSerializers.ENTITY_DATA_SERIALIZERS.register(modEventBus);
-        SoundEvents.SOUND_EVENTS.register(modEventBus);
+        SkillSounds.register(modEventBus);
         MenuTypes.MENU_TYPES.register(modEventBus);
         ParticleTypes.PARTICLE_TYPES.register(modEventBus);
         StatusEffects.MOB_EFFECTS.register(modEventBus);

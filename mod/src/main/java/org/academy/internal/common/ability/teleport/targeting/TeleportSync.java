@@ -27,7 +27,7 @@ public final class TeleportSync {
     private TeleportSync() {
     }
 
-    public static boolean teleportInstantly(Entity entity, Vec3 destination) {
+    public static boolean teleportInstantly(@Nullable Entity entity, @Nullable Vec3 destination) {
         if (entity == null || destination == null
                 || !(entity.level() instanceof ServerLevel)
                 || EntityMotionGuard.shouldBlockTeleport(entity)) {

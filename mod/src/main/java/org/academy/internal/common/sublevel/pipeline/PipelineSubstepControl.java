@@ -18,14 +18,14 @@ public final class PipelineSubstepControl {
         }
         var worldPoint = motion.pose().localToWorldPoint(command.localPoint());
         var force = StructurePhysicsControls.force(command, motion);
-        if (!finite(force)) throw new IllegalStateException("Controller produced a non-finite force");
+        if (isNonFinite(force)) throw new IllegalStateException("Controller produced a non-finite force");
         var centerOfMass = motion.pose().localToWorldPoint(motion.localCenterOfMass());
         var torque = worldPoint.subtract(centerOfMass).cross(force);
-        if (!finite(torque)) throw new IllegalStateException("Controller produced a non-finite torque");
+        if (isNonFinite(torque)) throw new IllegalStateException("Controller produced a non-finite torque");
         return new StructurePipeline.SubstepForce(force, torque, worldPoint);
     }
 
-    private static boolean finite(Vec3 value) {
-        return Double.isFinite(value.x) && Double.isFinite(value.y) && Double.isFinite(value.z);
+    private static boolean isNonFinite(Vec3 value) {
+        return !Double.isFinite(value.x) || !Double.isFinite(value.y) || !Double.isFinite(value.z);
     }
 }

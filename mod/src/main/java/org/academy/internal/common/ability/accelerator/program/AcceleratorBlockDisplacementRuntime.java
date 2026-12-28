@@ -79,7 +79,7 @@ public final class AcceleratorBlockDisplacementRuntime {
     }
 
     @SubscribeEvent
-    public static void onServerTick(ServerTickEvent.Pre event) {
+    public static void onServerTick(ServerTickEvent.Pre ignored) {
         for (var movement : List.copyOf(ACTIVE)) movement.tick();
     }
 

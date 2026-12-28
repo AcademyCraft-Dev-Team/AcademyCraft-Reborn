@@ -17,25 +17,24 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 @Mixin(value = LevelExtractor.class, priority = 1100)
 public abstract class MixinAddonLevelExtractor {
     @Inject(method = "extractPlayerState", at = @At("TAIL"))
-    private void academy$controlledHands(Camera camera, DeltaTracker delta, float partialTick,
-                                         PlayerRenderState state, CallbackInfo ci) {
+    private void academy$controlledHands(Camera ignoredCamera, DeltaTracker delta, float ignoredPartialTick,
+                                         PlayerRenderState state, CallbackInfo ignoredCi) {
         if (state.hasPlayer) ControlledItemInHandRendererBridge.extract(state, delta.getGameTimeDeltaPartialTick(true));
     }
 
     @Inject(method = "isEntityVisible", at = @At("HEAD"), cancellable = true)
     private void academy$hideMentalPerceptionTarget(
             Entity entity,
-            Frustum frustum,
-            double camX,
-            double camY,
-            double camZ,
-            float partialTicks,
-            long chunkFadeDuration,
+            Frustum ignoredFrustum,
+            double ignoredCamX,
+            double ignoredCamY,
+            double ignoredCamZ,
+            float ignoredPartialTicks,
+            long ignoredChunkFadeDuration,
             CallbackInfoReturnable<Boolean> cir
     ) {
         if (MentalIntrusionClientState.isHidden(entity)) {
             cir.setReturnValue(false);
-            return;
         }
     }
 }

@@ -15,7 +15,6 @@ import net.minecraft.util.LightCoordsUtil;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.block.state.BlockState;
-import net.minecraft.world.level.chunk.LevelChunk;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
@@ -42,7 +41,8 @@ public final class PhasedIronRenderer {
 
     @SubscribeEvent
     public static void chunkLoaded(ChunkEvent.Load event) {
-        if (!(event.getLevel() instanceof ClientLevel level) || !(event.getChunk() instanceof LevelChunk chunk)) return;
+        if (!(event.getLevel() instanceof ClientLevel level)) return;
+        var chunk = event.getChunk();
         track(level);
         var positions = new HashSet<BlockPos>();
         var chunkPos = chunk.getPos();
@@ -72,7 +72,7 @@ public final class PhasedIronRenderer {
     }
 
     @SubscribeEvent
-    public static void logout(ClientPlayerNetworkEvent.LoggingOut event) {
+    public static void logout(ClientPlayerNetworkEvent.LoggingOut ignored) {
         CHUNKS.clear();
         MESHES.clear();
         trackedLevel = null;

@@ -12,6 +12,7 @@ import org.academy.internal.common.ability.aeromanip.program.AeromanipProgramNod
 import org.academy.internal.common.ability.electromaster.program.ElectromasterProgramNodeIds;
 import org.academy.internal.common.ability.program.*;
 import org.academy.internal.common.ability.program.registry.CommonProgramNodeCatalog;
+import org.academy.api.server.ability.program.ProgramSkillCasting;
 import org.jspecify.annotations.Nullable;
 
 import java.util.*;
@@ -403,6 +404,9 @@ public final class ProgramEditorNodeCatalog implements ProgramCatalogs.Catalog {
         }
     }
 
+    private record CastSelection(Identifier category) {
+    }
+
     public record Entry(
             Identifier id,
             ProgramNodeType<?> type,
@@ -427,7 +431,17 @@ public final class ProgramEditorNodeCatalog implements ProgramCatalogs.Catalog {
 
         @Override
         public JsonElement defaultConfiguration() {
-            return defaultConfiguration.deepCopy();
+            var result = defaultConfiguration.deepCopy();
+            if (metadata instanceof CastSelection && result.isJsonObject()) {
+                var skills = castSkills();
+                if (!skills.isEmpty()) result.getAsJsonObject().addProperty("skill", skills.getFirst().toString());
+            }
+            return result;
+        }
+
+        public List<Identifier> castSkills() {
+            return metadata instanceof CastSelection(var selectedCategory)
+                    ? ProgramSkillCasting.skillsForCategory(selectedCategory) : ProgramSkillCasting.skills();
         }
 
         public PresentationStatus presentationStatus() {
@@ -556,6 +570,9 @@ public final class ProgramEditorNodeCatalog implements ProgramCatalogs.Catalog {
                 boolean visible,
                 @Nullable Object metadata
         ) {
+            if (metadata == null && id.getPath().equals("program/core/action/cast_skill")) {
+                metadata = new CastSelection(category);
+            }
             put(
                     entries,
                     Objects.requireNonNull(id, "id"),

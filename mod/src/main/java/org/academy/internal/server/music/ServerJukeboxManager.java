@@ -56,14 +56,15 @@ public final class ServerJukeboxManager {
 
     @SubscribeEvent
     public static void onPlayerLoggedIn(PlayerEvent.PlayerLoggedInEvent event) {
-        if (!(event.getEntity() instanceof ServerPlayer player) || server == null) return;
+        var player = event.getEntity();
+        if (server == null) return;
         subscribers.add(player.getUUID());
         sendStateTo(player);
     }
 
     @SubscribeEvent
     public static void onPlayerLoggedOut(PlayerEvent.PlayerLoggedOutEvent event) {
-        if (!(event.getEntity() instanceof ServerPlayer player)) return;
+        var player = event.getEntity();
         subscribers.remove(player.getUUID());
         requestCooldowns.remove(player.getUUID());
         if (votes != null && votes.removeVote(player.getUUID()) && votes.voteCount() == 0) {
@@ -123,7 +124,7 @@ public final class ServerJukeboxManager {
             return;
         }
         var now = System.currentTimeMillis();
-        var lastRequest = requestCooldowns.getOrDefault(player.getUUID(), 0L);
+        long lastRequest = requestCooldowns.getOrDefault(player.getUUID(), 0L);
         if (now - lastRequest < settings.requestCooldownSeconds * 1000L) {
             var remaining = (settings.requestCooldownSeconds * 1000L - (now - lastRequest) + 999) / 1000;
             player.sendSystemMessage(Component.translatable(

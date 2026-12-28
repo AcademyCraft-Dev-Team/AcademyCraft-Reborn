@@ -14,6 +14,7 @@ import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.ChestBlock;
 import net.minecraft.world.level.block.Rotation;
@@ -42,7 +43,7 @@ public final class NativeStructureMiningPolicyGameTests {
     private static void registerTests(RegisterGameTestsEvent event) {
         var environment = event.registerEnvironment(TYPE, new TestEnvironmentDefinition.AllOf(List.of()));
         event.registerTest(AcademyCraft.academy("native_structure_mining_policy"),
-                new Instance(new TestData<>(environment, net.minecraft.world.level.Level.OVERWORLD, Identifier.withDefaultNamespace("empty"),
+                new Instance(new TestData<>(environment, Level.OVERWORLD, Identifier.withDefaultNamespace("empty"),
                         40, 0, true, Rotation.NONE, false, 1, 1, false, 16)));
     }
 

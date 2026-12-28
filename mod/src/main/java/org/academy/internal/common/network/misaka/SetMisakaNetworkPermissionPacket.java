@@ -7,6 +7,7 @@ import net.minecraft.server.network.ServerGamePacketListenerImpl;
 import org.academy.internal.common.misaka.MisakaNetworkPermission;
 import org.academy.internal.common.network.PacketTypes;
 import org.academy.internal.server.misaka.MisakaNetManageSupport;
+import org.jspecify.annotations.Nullable;
 import org.misaka.MisakaNetworkServer;
 import org.misaka.api.common.network.ThreadType;
 import org.misaka.api.common.network.annotation.PacketTarget;
@@ -33,8 +34,8 @@ public final class SetMisakaNetworkPermissionPacket
 
     public SetMisakaNetworkPermissionPacket(
             UUID misakaUuid,
-            String targetPlayerName,
-            String permissionName,
+            @Nullable String targetPlayerName,
+            @Nullable String permissionName,
             boolean grant,
             int pageIndex
     ) {

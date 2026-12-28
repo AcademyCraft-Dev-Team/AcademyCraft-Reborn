@@ -22,7 +22,7 @@ public abstract class MixinMisakaClassInstanceMultiMap<T> {
     @Shadow @Final @Mutable private List<T> allInstances;
 
     @Inject(method = "<init>", at = @At("RETURN"))
-    private void academy$guardMisakaSectionLists(Class<T> baseClass, CallbackInfo ci) {
+    private void academy$guardMisakaSectionLists(Class<T> baseClass, CallbackInfo ignoredCi) {
         if (!EntityAccess.class.isAssignableFrom(baseClass)) return;
         allInstances = MisakaGuardedCollections.list(allInstances,
                 MisakaGuardedCollections.membership(MisakaLifecycleGuard.IndexOperation.SECTION));

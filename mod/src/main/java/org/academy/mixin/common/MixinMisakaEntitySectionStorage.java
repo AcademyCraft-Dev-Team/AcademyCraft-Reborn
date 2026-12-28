@@ -20,7 +20,7 @@ public abstract class MixinMisakaEntitySectionStorage<T extends EntityAccess> {
     @Shadow @Final @Mutable private LongSortedSet sectionIds;
 
     @Inject(method = "<init>", at = @At("RETURN"))
-    private void academy$guardMisakaWholeSections(CallbackInfo ci) {
+    private void academy$guardMisakaWholeSections(CallbackInfo ignoredCi) {
         sections = MisakaGuardedCollections.longs(sections, MisakaGuardedCollections::mayRemoveSection);
         sectionIds = MisakaGuardedCollections.sortedLongs(sectionIds, MisakaGuardedCollections.sectionKeys(sections));
     }

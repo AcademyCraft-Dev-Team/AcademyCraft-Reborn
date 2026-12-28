@@ -64,6 +64,6 @@ class CommandPalette {
     }
 
     companion object {
-        private val WINDOW_FLAGS = ImGuiWindowFlags.AlwaysAutoResize or ImGuiWindowFlags.NoResize
+        private const val WINDOW_FLAGS = ImGuiWindowFlags.AlwaysAutoResize or ImGuiWindowFlags.NoResize
     }
 }

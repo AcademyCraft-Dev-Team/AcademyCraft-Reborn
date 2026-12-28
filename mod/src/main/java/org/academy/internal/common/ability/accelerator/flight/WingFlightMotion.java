@@ -6,7 +6,13 @@ import net.minecraft.world.phys.Vec3;
  * Shared, side-independent wing movement. Time advances with local physics, never packet count.
  */
 public final class WingFlightMotion {
+    private static final double GUARD_SPEED = 0.35;
+
     private WingFlightMotion() {
+    }
+
+    public static Vec3 limitGuardSpeed(Vec3 velocity) {
+        return velocity.lengthSqr() > GUARD_SPEED * GUARD_SPEED ? velocity.normalize().scale(GUARD_SPEED) : velocity;
     }
 
     public static float clampMomentum(float value) {

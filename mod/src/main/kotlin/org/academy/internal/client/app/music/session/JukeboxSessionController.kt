@@ -1,6 +1,8 @@
 package org.academy.internal.client.app.music.session
 
 import com.google.gson.GsonBuilder
+import com.google.gson.JsonObject
+import com.google.gson.JsonParser
 import net.minecraft.client.Minecraft
 import net.neoforged.bus.api.SubscribeEvent
 import net.neoforged.fml.loading.FMLPaths
@@ -19,6 +21,7 @@ import org.misaka.MisakaNetworkClient
 import org.misaka.api.common.network.annotation.SubscribePacket
 import java.nio.charset.StandardCharsets
 import java.nio.file.Files
+import java.nio.file.Path
 
 /**
  * 全服点播客户端会话：订阅/静音（静音偏好本地持久化），接收点播状态并经
@@ -60,7 +63,7 @@ object JukeboxSessionController {
     /**
      * 惰性解析：若写成字段，[subscribed] 的初始化会早于该字段而读到 null（启动时报 NPE 并丢失静音偏好）喵。
      */
-    private val preferenceFile: java.nio.file.Path
+    private val preferenceFile: Path
         get() = FMLPaths.GAMEDIR.get()
             .resolve("academy_music")
             .resolve("jukebox.json")
@@ -155,7 +158,7 @@ object JukeboxSessionController {
     }
 
     @SubscribeEvent
-    fun onLoggingIn(@Suppress("unused") event: ClientPlayerNetworkEvent.LoggingIn) {
+    fun onLoggingIn(event: ClientPlayerNetworkEvent.LoggingIn) {
         // 把本地静音偏好同步给服务端：订阅时服务端会顺带回推当前点播状态喵.
         if (subscribed) {
             MisakaNetworkClient.send(MusicJukeboxPackets.ActionPacket.subscribe(true))
@@ -166,12 +169,12 @@ object JukeboxSessionController {
     }
 
     @SubscribeEvent
-    fun onLoggingOut(@Suppress("unused") event: ClientPlayerNetworkEvent.LoggingOut) {
+    fun onLoggingOut(event: ClientPlayerNetworkEvent.LoggingOut) {
         releaseLocally()
     }
 
     @SubscribeEvent
-    fun onMainLoop(@Suppress("unused") event: MainLoopEvent) {
+    fun onMainLoop(event: MainLoopEvent) {
         if (!subscribed || state?.enabled != true) return
         if (RoomSessionController.roomState != null) return
         val sync = lastSync ?: return
@@ -216,7 +219,7 @@ object JukeboxSessionController {
     private fun loadSubscribedPreference(): Boolean {
         return try {
             if (!Files.exists(preferenceFile)) return true
-            val root = com.google.gson.JsonParser.parseReader(
+            val root = JsonParser.parseReader(
                 Files.newBufferedReader(preferenceFile, StandardCharsets.UTF_8)
             ).asJsonObject
             !root.has("subscribed") || root.get("subscribed").asBoolean
@@ -229,7 +232,7 @@ object JukeboxSessionController {
     private fun saveSubscribedPreference(value: Boolean) {
         try {
             Files.createDirectories(preferenceFile.parent)
-            val root = com.google.gson.JsonObject()
+            val root = JsonObject()
             root.addProperty("subscribed", value)
             Files.newBufferedWriter(preferenceFile, StandardCharsets.UTF_8).use {
                 gson.toJson(root, it)

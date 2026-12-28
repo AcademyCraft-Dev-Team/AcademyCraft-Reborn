@@ -21,7 +21,7 @@ public abstract class MixinLevelExtractorNativeStructureProjection {
 
     @Inject(method = "isEntityVisible", at = @At("HEAD"), cancellable = true)
     private void academy$cullProjectionBounds(Entity entity, Frustum frustum,
-                                              double camX, double camY, double camZ, float partialTicks, long gameTime,
+                                              double camX, double camY, double camZ, float partialTicks, long ignoredGameTime,
                                               CallbackInfoReturnable<Boolean> callback) {
         if (!(entity instanceof NativeStructureProjectionEntity projection)) return;
 

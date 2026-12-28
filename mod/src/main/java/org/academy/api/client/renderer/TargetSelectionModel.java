@@ -19,11 +19,11 @@ public final class TargetSelectionModel {
         void quad(Vec3 a, Vec3 b, Vec3 c, Vec3 d, float opacity);
     }
 
-    public static @Nullable Layout layout(AABB target, boolean region, double seconds) {
+    public static @Nullable Layout layout(@Nullable AABB target, boolean region, double seconds) {
         return layout(target, region, seconds, false);
     }
 
-    public static @Nullable Layout layout(AABB target, boolean region, double seconds, boolean grounded) {
+    public static @Nullable Layout layout(@Nullable AABB target, boolean region, double seconds, boolean grounded) {
         if (target == null || !finite(target) || target.getXsize() <= 0
                 || target.getYsize() <= 0 || target.getZsize() <= 0) return null;
         var center = target.getCenter();

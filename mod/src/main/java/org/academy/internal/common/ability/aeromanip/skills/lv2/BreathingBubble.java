@@ -38,6 +38,7 @@ import org.academy.internal.common.ability.Skills;
 import org.academy.internal.common.ability.aeromanip.Aeromanip;
 import org.academy.internal.common.ability.aeromanip.vfx.AeromanipVfx;
 import org.academy.internal.common.network.PacketTypes;
+import org.academy.internal.common.sounds.SkillSounds;
 import org.academy.internal.server.ability.AbilitySystemServer;
 import org.academy.internal.server.team.TeamRelations;
 import org.misaka.MisakaNetworkClient;
@@ -166,16 +167,16 @@ public final class BreathingBubble extends Skill {
 
         @SubscribeEvent
         public static void onLogout(PlayerEvent.PlayerLoggedOutEvent event) {
-            if (event.getEntity() instanceof ServerPlayer player) Server.stop(player);
+            Server.stop(event.getEntity());
         }
 
         @SubscribeEvent
         public static void dimension(PlayerEvent.PlayerChangedDimensionEvent event) {
-            if (event.getEntity() instanceof ServerPlayer player) Server.stop(player);
+            Server.stop(event.getEntity());
         }
 
         @SubscribeEvent
-        public static void stopped(ServerStoppedEvent event) {
+        public static void stopped(ServerStoppedEvent ignored) {
             Server.ACTIVE.clear();
             Server.PROTECTION.clear();
         }
@@ -229,6 +230,7 @@ public final class BreathingBubble extends Skill {
                 return;
             }
             AbilityCastPresentation.triggerPose(player, SkillCastPoseId.AERO_DOME_HOLD, 10);
+            SkillSounds.BREATHING_BUBBLE_OPEN.play(player);
             player.sendSystemMessage(Component.translatable("message.academy.breathing_bubble.on"));
         }
 
@@ -254,6 +256,8 @@ public final class BreathingBubble extends Skill {
         public static void stop(ServerPlayer player) {
             var level = ACTIVE.remove(player);
             if (level != null) {
+                SkillSounds.BREATHING_BUBBLE_AIR.stop(player);
+                SkillSounds.BREATHING_BUBBLE_CLOSE.play(player);
                 WaterSuppression.release(level, player.getUUID());
                 var index = PROTECTION.get(level);
                 if (index != null) {
@@ -279,6 +283,7 @@ public final class BreathingBubble extends Skill {
                     target.setAirSupply(target.getMaxAirSupply());
                 }
             }
+            SkillSounds.BREATHING_BUBBLE_AIR.loop(player);
             if (player.tickCount % REFRESH_INTERVAL_TICKS == 0) skill.reportActivity(player, true);
         }
 

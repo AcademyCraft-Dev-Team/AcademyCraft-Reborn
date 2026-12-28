@@ -14,6 +14,7 @@ import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -48,7 +49,7 @@ class CapturePlanRegistryTest {
         var capture = UUID.randomUUID();
         var plan = preview(actor, control, 200);
         registry.register(plan, source(), NOW);
-        var bound = boundPlan(plan.planId(), control, NOW + 400);
+        var bound = boundPlan(plan.planId(), control);
 
         var first = registry.bind(actor, bound, capture, NOW);
         assertEquals(CapturePlanRegistry.Outcome.READY, first.outcome());
@@ -61,7 +62,9 @@ class CapturePlanRegistryTest {
         assertSame(bound, repeated.plan(), "A repeated retry must return the stored plan, not a new one");
         assertEquals(CapturePlanRegistry.Outcome.CONFLICT,
                 registry.bind(actor, bound, UUID.randomUUID(), NOW + 2).outcome());
-        assertTrue(registry.resolve(plan.planId(), actor, NOW).entry().bound());
+        var resolved = registry.resolve(plan.planId(), actor, NOW).entry();
+        assertNotNull(resolved);
+        assertTrue(resolved.bound());
     }
 
     @Test
@@ -72,10 +75,10 @@ class CapturePlanRegistryTest {
         var capture = UUID.randomUUID();
         var preview = preview(actor, control, 200);
         registry.register(preview, source(), NOW);
-        var bound = boundPlan(preview.planId(), control, NOW + 400);
+        var bound = boundPlan(preview.planId(), control);
         assertEquals(CapturePlanRegistry.Outcome.READY, registry.bind(actor, bound, capture, NOW).outcome());
         assertEquals(CapturePlanRegistry.Outcome.CONFLICT,
-                registry.bind(actor, boundPlan(preview.planId(), control, NOW + 400), capture, NOW + 1).outcome());
+                registry.bind(actor, boundPlan(preview.planId(), control), capture, NOW + 1).outcome());
         var reactivated = new StructureExtraction.Plan(bound.planId(), bound.reference(), UUID.randomUUID(),
                 bound.contentRevision(), bound.poseRevision(), bound.terrainRevision(), bound.expiresAtGameTime(),
                 bound.request(), bound.worldPath(), bound.blockedCells());
@@ -86,7 +89,9 @@ class CapturePlanRegistryTest {
                 bound.request(), bound.worldPath(), bound.blockedCells());
         assertEquals(CapturePlanRegistry.Outcome.CONFLICT,
                 registry.bind(actor, contentChanged, capture, NOW + 1).outcome());
-        assertSame(bound, registry.resolve(preview.planId(), actor, NOW + 1).entry().boundPlan().orElseThrow());
+        var resolved = registry.resolve(preview.planId(), actor, NOW + 1).entry();
+        assertNotNull(resolved);
+        assertSame(bound, resolved.boundPlan().orElseThrow());
     }
 
     @Test
@@ -98,12 +103,14 @@ class CapturePlanRegistryTest {
         registry.register(plan, source(), NOW);
 
         assertEquals(CapturePlanRegistry.Outcome.DENIED,
-                registry.bind(UUID.randomUUID(), boundPlan(plan.planId(), control, NOW + 400), UUID.randomUUID(), NOW)
+                registry.bind(UUID.randomUUID(), boundPlan(plan.planId(), control), UUID.randomUUID(), NOW)
                         .outcome());
         assertEquals(CapturePlanRegistry.Outcome.DENIED,
-                registry.bind(actor, boundPlan(plan.planId(), UUID.randomUUID(), NOW + 400), UUID.randomUUID(), NOW)
+                registry.bind(actor, boundPlan(plan.planId(), UUID.randomUUID()), UUID.randomUUID(), NOW)
                         .outcome(), "A binding must keep the previewed control token");
-        assertFalse(registry.resolve(plan.planId(), actor, NOW).entry().bound());
+        var resolved = registry.resolve(plan.planId(), actor, NOW).entry();
+        assertNotNull(resolved);
+        assertFalse(resolved.bound());
     }
 
     @Test
@@ -148,12 +155,12 @@ class CapturePlanRegistryTest {
                 new StructureExtraction.Limits(50.0, 500.0, 5_000.0, 1.0, 50_000));
     }
 
-    private static StructureExtraction.Plan boundPlan(UUID planId, UUID control, long expiresAt) {
+    private static StructureExtraction.Plan boundPlan(UUID planId, UUID control) {
         var reference = new StructureRef(UUID.randomUUID(), DIMENSION, BACKEND, 1);
         var request = new StructureExtraction.PlanRequest(control, StructureExtraction.SourceKind.NEW_CAPTURE,
                 StructurePose.identity(Vec3.ZERO), new Vec3(0.5, 0.5, 0.5), 5.0, 200, 200,
                 new StructureExtraction.Limits(50.0, 500.0, 5_000.0, 1.0, 50_000));
-        return new StructureExtraction.Plan(planId, reference, UUID.randomUUID(), 1, 1, 0, expiresAt, request,
+        return new StructureExtraction.Plan(planId, reference, UUID.randomUUID(), 1, 1, 0, NOW + 400, request,
                 List.of(Vec3.ZERO, new Vec3(0, 5, 0)), List.of());
     }
 }

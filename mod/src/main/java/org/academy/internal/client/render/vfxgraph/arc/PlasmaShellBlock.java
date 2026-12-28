@@ -10,7 +10,7 @@ final class PlasmaShellBlock {
     private PlasmaShellBlock() {
     }
 
-    static SimNode create(VfxBlock block, PortValueSource ports) {
+    static SimNode create(VfxBlock block, PortValueSource ignoredPorts) {
         var properties = block.properties();
         var positionParam = BlockProps.getString(properties, "position_param", "");
         var emissionParam = BlockProps.getString(properties, "emission_param", "");
@@ -58,15 +58,14 @@ final class PlasmaShellBlock {
                         + BlockSim.hash(index + 2.3f, 23.7f, 1.9f) * (float) (Math.PI * 2.0);
                 var normalHorizontal = (float) Math.sqrt(1f - normalY * normalY);
                 var nx = (float) Math.cos(normalAngle) * normalHorizontal;
-                var ny = normalY;
                 var nz = (float) Math.sin(normalAngle) * normalHorizontal;
                 var horizontalLength = Math.max(1.0e-4f, (float) Math.sqrt(nx * nx + nz * nz));
                 var ux = nz / horizontalLength;
                 var uy = 0f;
                 var uz = -nx / horizontalLength;
-                var vx = ny * uz;
+                var vx = normalY * uz;
                 var vy = nz * ux - nx * uz;
-                var vz = -ny * ux;
+                var vz = -normalY * ux;
                 var spanFraction = BlockSim.lerp(arcSpanMin, arcSpanMax,
                         BlockSim.hash(index + 7.1f, flickerFrame + 2.7f, 11.9f));
                 var arcSpan = (float) (Math.PI * 2.0) * spanFraction;
@@ -91,7 +90,7 @@ final class PlasmaShellBlock {
                     var crossJolt = (BlockSim.hash(index * 43.1f + point, flickerFrame * 23.9f, 37.7f) * 2f - 1f)
                             * jitterAmount * 0.82f;
                     var sx = qx + tx * tangentJolt + nx * crossJolt;
-                    var sy = qy + ty * tangentJolt + ny * crossJolt;
+                    var sy = qy + ty * tangentJolt + normalY * crossJolt;
                     var sz = qz + tz * tangentJolt + nz * crossJolt;
                     var invLength = 1f / Math.max(1.0e-4f, (float) Math.sqrt(sx * sx + sy * sy + sz * sz));
                     var radialCrackle = shellRadius * jitterAmount * 0.055f

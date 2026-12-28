@@ -11,7 +11,6 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.network.ServerGamePacketListenerImpl;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.level.ClipContext;
-import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
@@ -31,6 +30,7 @@ import org.academy.api.common.ability.Skill;
 import org.academy.api.common.ability.SkillCastPoseId;
 import org.academy.api.common.gson.TypeHandler;
 import org.academy.api.server.ability.AbilityCastPresentation;
+import org.academy.api.server.ability.WorldBlockTargets;
 import org.academy.api.server.vanilla.MinecraftServerContext;
 import org.academy.internal.client.ability.WingFlightClient;
 import org.academy.internal.client.config.WingFlightConfig;
@@ -44,6 +44,7 @@ import org.academy.internal.common.ability.accelerator.flight.WingFlightRuntime;
 import org.academy.internal.common.ability.accelerator.skills.lv4.StormWing;
 import org.academy.internal.common.attachment.AttachmentTypes;
 import org.academy.internal.common.network.PacketTypes;
+import org.academy.internal.common.sounds.SkillSounds;
 import org.jspecify.annotations.Nullable;
 import org.misaka.MisakaNetworkClient;
 import org.misaka.MisakaNetworkServer;
@@ -118,7 +119,7 @@ public final class BlackWing extends Skill {
         }
 
         @SubscribeEvent
-        public static void tick(ClientTickEvent.Post event) {
+        public static void tick(ClientTickEvent.Post ignored) {
             var player = Minecraft.getInstance().player;
             var epoch = player == null ? -1 : Accelerator.Client.WingVfx.blackActivationEpoch(player.getId());
             if (Minecraft.getInstance().isPaused()) {
@@ -253,7 +254,7 @@ public final class BlackWing extends Skill {
                 StormWing.Server.forceDeactivate(player);
                 WhiteWing.Server.forceDeactivate(player);
                 PlatinumWing.Server.forceDeactivate(player);
-                WingFlightSupport.playDeploySound(player);
+                SkillSounds.BLACK_WING_OPEN.play(player);
                 AbilityCastPresentation.triggerPose(player, SkillCastPoseId.VECTOR_WING_SURGE, 13);
             } else skill.toggle(player);
             WingFlightSupport.sync(player, AttachmentTypes.ACTIVATED_BLACK_WING.get(),
@@ -311,17 +312,15 @@ public final class BlackWing extends Skill {
 
         private static Vec3 groundTarget(ServerPlayer player, Vec3 corner) {
             var top = corner.add(0, 16, 0);
-            var ground = player.level().clip(new ClipContext(top,
-                    new Vec3(corner.x, player.level().getMinY(), corner.z),
-                    ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, player));
-            return ground.getType() == HitResult.Type.MISS ? corner : ground.getLocation().add(0, 0.05, 0);
+            var ground = WorldBlockTargets.clip(player, top,
+                    new Vec3(corner.x, player.level().getMinY(), corner.z), ClipContext.Block.COLLIDER);
+            return ground.hit() ? ground.position().add(0, 0.05, 0) : corner;
         }
 
         private static Vec3 aimTarget(ServerPlayer player) {
             var origin = player.getEyePosition();
-            var hit = player.pick(
-                    Skills.BLACK_WING.get().scaledRange(player, WingFlightSupport.ATTACK_RANGE), 1f, false);
-            var target = hit.getLocation();
+            var target = WorldBlockTargets.aimedPoint(player,
+                    Skills.BLACK_WING.get().scaledRange(player, WingFlightSupport.ATTACK_RANGE));
             var distance = origin.distanceToSqr(target);
             // Use the nearest entity along the aim ray, stopping at the first block.
             var rayBounds = player.getBoundingBox().expandTowards(target.subtract(origin)).inflate(1.0);
@@ -350,25 +349,27 @@ public final class BlackWing extends Skill {
 
         @SubscribeEvent
         public static void onStartTracking(PlayerEvent.StartTracking event) {
-            if (event.getEntity() instanceof ServerPlayer observer && event.getTarget() instanceof ServerPlayer target)
+            var observer = event.getEntity();
+            if (event.getTarget() instanceof ServerPlayer target)
                 Server.startTracking(observer, target);
         }
 
         @SubscribeEvent
         public static void onStopTracking(PlayerEvent.StopTracking event) {
-            if (event.getEntity() instanceof ServerPlayer observer && event.getTarget() instanceof ServerPlayer target)
+            var observer = event.getEntity();
+            if (event.getTarget() instanceof ServerPlayer target)
                 Server.stopTracking(observer, target);
         }
 
         @SubscribeEvent
-        public static void onServerStopped(ServerStoppedEvent event) {
+        public static void onServerStopped(ServerStoppedEvent ignored) {
             Server.ATTACK_SESSIONS.clear();
             Server.OBSERVERS.clear();
         }
 
         @SubscribeEvent
         public static void onLogout(PlayerEvent.PlayerLoggedOutEvent event) {
-            if (event.getEntity() instanceof ServerPlayer player) Server.disconnected(player);
+            Server.disconnected(event.getEntity());
         }
 
         @SubscribeEvent

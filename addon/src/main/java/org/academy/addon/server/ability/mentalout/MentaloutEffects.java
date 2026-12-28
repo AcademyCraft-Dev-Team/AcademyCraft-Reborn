@@ -219,9 +219,9 @@ public final class MentaloutEffects {
                 || !skill.isEnabled(caster) || positions.isEmpty() || positions.size() > WorkSettings.MAX_POSITIONS
                 || level.getServer() != caster.level().getServer() || projected && !ProgramSpacePolicy.canProject(caster)
                 || subjects.stream().anyMatch(subject -> subject.level() != level)
-                || !validWorkPosition(caster, level, destination)
-                || supply.filter(pos -> !validWorkPosition(caster, level, pos)).isPresent()
-                || positions.stream().anyMatch(pos -> !validWorkPosition(caster, level, pos))) {
+                || invalidWorkPosition(caster, level, destination)
+                || supply.filter(pos -> invalidWorkPosition(caster, level, pos)).isPresent()
+                || positions.stream().anyMatch(pos -> invalidWorkPosition(caster, level, pos))) {
             return new GroupControlResult(0, 0, subjects.size(), List.of());
         }
         var bounds = BoundingBox.encapsulatingPositions(positions).orElseThrow();
@@ -283,8 +283,8 @@ public final class MentaloutEffects {
             List<LivingEntity> subjects, AABB bounds, Vec3 rally, boolean spread, int durationTicks) {
         var skill = AddonSkills.TARGET_MISIDENTIFICATION.get();
         if (!skill.isEnabled(caster) || durationTicks < 1 || durationTicks > 1200
-                || !validCombatPoint(caster, level, bounds.getMinPosition()) || !validCombatPoint(caster, level, bounds.getMaxPosition())
-                || !validCombatPoint(caster, level, rally) || bounds.getXsize() > 32 || bounds.getYsize() > 32
+                || invalidCombatPoint(caster, level, bounds.getMinPosition()) || invalidCombatPoint(caster, level, bounds.getMaxPosition())
+                || invalidCombatPoint(caster, level, rally) || bounds.getXsize() > 32 || bounds.getYsize() > 32
                 || bounds.getZsize() > 32) return List.of();
         var workers = subjects.stream().distinct()
                 .filter(subject -> subject instanceof Mob && !(subject instanceof EnderDragon)
@@ -316,22 +316,22 @@ public final class MentaloutEffects {
         }
     }
 
-    private static boolean validCombatPoint(ServerPlayer caster, ServerLevel level, Vec3 point) {
+    private static boolean invalidCombatPoint(ServerPlayer caster, ServerLevel level, Vec3 point) {
         var block = BlockPos.containing(point);
         boolean reachable = inProgram(caster)
                 ? level == caster.level() && PROGRAM_RUNTIME.action(caster).contains(point)
                     || ProgramSpacePolicy.canProject(caster)
                 : level == caster.level() && caster.position().distanceToSqr(point) <= COMBAT_RANGE * COMBAT_RANGE;
-        return reachable && level.getServer() == caster.level().getServer() && level.mayInteract(caster, block)
-                && !level.isOutsideBuildHeight(block) && level.getWorldBorder().isWithinBounds(block)
-                && level.hasChunkAt(block);
+        return !reachable || level.getServer() != caster.level().getServer() || !level.mayInteract(caster, block)
+                || level.isOutsideBuildHeight(block) || !level.getWorldBorder().isWithinBounds(block)
+                || !level.hasChunkAt(block);
     }
 
-    private static boolean validWorkPosition(ServerPlayer caster, ServerLevel level, BlockPos pos) {
-        return pos.getY() >= level.getMinY() && pos.getY() < level.getMaxY()
-                && level.getWorldBorder().isWithinBounds(pos) && level.hasChunkAt(pos)
-                && level.mayInteract(caster, pos)
-                && (inProgram(caster) || pos.distToCenterSqr(caster.getX(), caster.getY(), caster.getZ()) <= RANGE * RANGE);
+    private static boolean invalidWorkPosition(ServerPlayer caster, ServerLevel level, BlockPos pos) {
+        return pos.getY() < level.getMinY() || pos.getY() >= level.getMaxY()
+                || !level.getWorldBorder().isWithinBounds(pos) || !level.hasChunkAt(pos)
+                || !level.mayInteract(caster, pos)
+                || (!inProgram(caster) && !(pos.distToCenterSqr(caster.getX(), caster.getY(), caster.getZ()) <= RANGE * RANGE));
     }
 
     private static boolean valid(ServerPlayer caster, LivingEntity subject) {

@@ -1,6 +1,7 @@
 package org.academy.internal.server.ability;
 
 import net.minecraft.advancements.AdvancementType;
+import net.minecraft.core.Holder;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerPlayer;
@@ -46,6 +47,7 @@ public class PlayerCPManager implements AbilitySubsystem, AbilityCapacity {
     private static final float TICKS_PER_ITERATION_POINT = 20.0f;
     private static final int FOOD_SP_RECOVERY_TICKS_PER_NUTRITION = 20 * 10;
     private static final float CP_EPSILON = 1.0e-4f;
+    private static final float CP_COST_MULTIPLIER = 1.0f;
 
     private final PlayerDataManager playerDataManager;
     private final SyncManager syncManager;
@@ -364,7 +366,7 @@ public class PlayerCPManager implements AbilitySubsystem, AbilityCapacity {
             var recoveryRate = (float) (getCpIterationRate(debugMode)
                     * PlayerAttributeRuntime.neuralIterationMultiplier(player)
                     * getBonuses(player.getUUID()).iterationMultiplier());
-            var progress = cpIterationProgress.merge(player.getUUID(), recoveryRate, Float::sum);
+            float progress = cpIterationProgress.merge(player.getUUID(), recoveryRate, Float::sum);
             recoverySteps = Mth.floor(progress / TICKS_PER_ITERATION_POINT);
             if (recoverySteps > 0) {
                 cpIterationProgress.put(
@@ -820,7 +822,7 @@ public class PlayerCPManager implements AbilitySubsystem, AbilityCapacity {
         var replacementTotal = 0.0f;
         for (var entry : permanentAmounts.entrySet()) {
             var skill = entry.getKey();
-            var amount = entry.getValue();
+            float amount = entry.getValue();
             if (!Float.isFinite(amount) || amount < 0) return null;
             if (!replacementIds.add(skill.getKeyString())) return null;
             replacementTotal += amount;
@@ -1240,7 +1242,7 @@ public class PlayerCPManager implements AbilitySubsystem, AbilityCapacity {
     }
 
     public float getCalculationIntensity(UUID uuid) {
-        return 1.0f / (1.0f + getCalculationEfficiency(uuid) * 2.0f);
+        return CP_COST_MULTIPLIER;
     }
 
     public float getAbilityPowerMultiplier(UUID uuid) {
@@ -1339,7 +1341,7 @@ public class PlayerCPManager implements AbilitySubsystem, AbilityCapacity {
         for (var entry : playerData.getSkillDataMap().entrySet()) {
             var id = Identifier.tryParse(entry.getKey());
             if (id == null) continue;
-            var skill = Registries.SKILLS.get(id).map(reference -> reference.value()).orElse(null);
+            var skill = Registries.SKILLS.get(id).map(Holder.Reference::value).orElse(null);
             if (skill == null || !LearningHelper.isSkillAvailableForCategory(category, skill)) continue;
             skillBonus += CommonSkillBonuses.reachedProficiencyThresholds(
                     entry.getValue().getProficiency()
@@ -1491,7 +1493,7 @@ public class PlayerCPManager implements AbilitySubsystem, AbilityCapacity {
             }
             @Override public double recover(double amount) {
                 if (!Double.isFinite(amount) || amount <= 0) return 0;
-                double received = Math.min(amount, Math.max(0, capacity() - current()));
+                double received = Math.clamp(capacity() - current(), 0.0, amount);
                 if (received > 0) {
                     setCurrMP(uuid, (float) (current() + received));
                     syncManager.schedulePlayerSync(uuid, SyncTypes.CP_DATA);

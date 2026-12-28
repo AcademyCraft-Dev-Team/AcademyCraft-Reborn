@@ -4,6 +4,7 @@ import net.minecraft.client.Minecraft
 import net.minecraft.core.BlockPos
 import net.minecraft.network.chat.Component
 import net.minecraft.world.entity.player.Inventory
+import net.minecraft.world.inventory.ContainerLevelAccess
 import org.academy.api.client.gui.animation.EasingFunctions
 import org.academy.api.client.gui.animation.ObjectAnimator
 import org.academy.api.client.gui.dsl.*
@@ -160,7 +161,7 @@ class WirelessNodeScreen(
             val boundMenu = WirelessNodeMenu(
                 menu.containerId,
                 playerInventory,
-                net.minecraft.world.inventory.ContainerLevelAccess.create(level, mainPos),
+                ContainerLevelAccess.create(level, mainPos),
                 entity
             )
             return WirelessNodeScreen(boundMenu, playerInventory, title, entity)

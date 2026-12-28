@@ -65,8 +65,8 @@ public final class LiveStructureLaunches {
                 BuiltInRegistries.ENTITY_TYPE.getKey(context.actor().getType()), owner, policyId, policy.version,
                 now, Math.addExact(now, lifetimeTicks), binding);
         if (!check(() -> policy.policy.mayIssue(context, grant)) || !present(host, context.actor())
-                || !sourceCurrent(host, grant) || !check(() -> policy.policy.mayUse(host, grant, context.actor()))
-                || !present(host, context.actor()) || !sourceCurrent(host, grant)) return denied("launch_policy_denied");
+                || isSourceStale(host, grant) || !check(() -> policy.policy.mayUse(host, grant, context.actor()))
+                || !present(host, context.actor()) || isSourceStale(host, grant)) return denied("launch_policy_denied");
         var ledger = state.ledger(host.getServer());
         if (ledger == null) return denied("launch_ledger_unavailable");
         try {
@@ -88,11 +88,11 @@ public final class LiveStructureLaunches {
         long now = host.getGameTime();
         if (!grant.dimension().equals(host.dimension().identifier()) || !grant.ownerId().equals(claim.ownerId())
                 || !grant.policyId().equals(claim.policyId()) || policy == null || policy.version != grant.policyVersion()
-                || now < grant.createdTick() || now >= grant.expiresTick() || !sourceCurrent(host, grant)) return Optional.empty();
+                || now < grant.createdTick() || now >= grant.expiresTick() || isSourceStale(host, grant)) return Optional.empty();
         var actor = actor(host, grant);
         if (!check(() -> policy.policy.mayUse(host, grant, actor)) || !unchanged(ledger, entry)
                 || actor(host, grant) != actor
-                || !sourceCurrent(host, grant)) return Optional.empty();
+                || isSourceStale(host, grant)) return Optional.empty();
         return Optional.of(grant);
     }
 
@@ -136,12 +136,12 @@ public final class LiveStructureLaunches {
         catch (IOException | RuntimeException failure) { AcademyCraft.LOGGER.error("Launch revocation was not durably acknowledged", failure); return false; }
     }
 
-    private static boolean sourceCurrent(ServerLevel host, StructureLaunches.Grant grant) {
-        if (grant.source().isEmpty()) return true;
+    private static boolean isSourceStale(ServerLevel host, StructureLaunches.Grant grant) {
+        if (grant.source().isEmpty()) return false;
         var source = grant.source().orElseThrow();
         var metadata = LiveStructureProvenance.metadata(host.getServer(), source.reference()).orElse(null);
-        return metadata != null && metadata.creationOperationId().equals(source.creationId()) && metadata.ownerId().equals(grant.ownerId())
-                && LiveStructureProvenance.liveReference(host.getServer(), source.reference()).isPresent();
+        return metadata == null || !metadata.creationOperationId().equals(source.creationId()) || !metadata.ownerId().equals(grant.ownerId())
+                || LiveStructureProvenance.liveReference(host.getServer(), source.reference()).isEmpty();
     }
     private static boolean unchanged(StructureLaunchLedger ledger, StructureLaunchLedger.Entry entry) {
         return ledger.find(entry.grant().id()).filter(entry::equals).isPresent();

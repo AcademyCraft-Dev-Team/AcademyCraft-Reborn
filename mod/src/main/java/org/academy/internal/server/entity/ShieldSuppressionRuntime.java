@@ -104,8 +104,8 @@ public final class ShieldSuppressionRuntime {
     private static boolean ceiling(ShieldPoolAdapter adapter, Entity subject, float ceiling) {
         return provider(adapter, () -> reconciling(subject, () -> { adapter.setCeiling(subject, ceiling); return true; }), false);
     }
-    private static boolean write(ShieldPoolAdapter adapter, Entity subject, float amount) {
-        return provider(adapter, () -> reconciling(subject, () -> {
+    private static void write(ShieldPoolAdapter adapter, Entity subject, float amount) {
+        provider(adapter, () -> reconciling(subject, () -> {
             adapter.writeCurrent(subject, amount);
             recordCommitted(subject, id(adapter), current(adapter, subject));
             return true;
@@ -173,7 +173,7 @@ public final class ShieldSuppressionRuntime {
         return List.copyOf(result);
     }
 
-    public static void declareDamage(Entity target, Identifier poolId, DamageSource source, float damage) {
+    public static void declareDamage(Entity target, Identifier poolId, @Nullable DamageSource source, float damage) {
         if (!Float.isFinite(damage) || damage <= 0 || source == null || target.level().isClientSide()
                 || isHurtNotification(target)) return;
         requireServer(target);
@@ -188,7 +188,7 @@ public final class ShieldSuppressionRuntime {
         declareDamage(subject, poolId, source, before, damage);
     }
 
-    public static void declareDamage(Entity target, Identifier poolId, DamageSource source, float before, float damage) {
+    public static void declareDamage(Entity target, Identifier poolId, @Nullable DamageSource source, float before, float damage) {
         if (!valid(before) || before <= 0 || !Float.isFinite(damage) || damage <= 0 || source == null
                 || target.level().isClientSide() || isReconciling(target) || isHurtNotification(target)) return;
         requireServer(target);
@@ -218,7 +218,7 @@ public final class ShieldSuppressionRuntime {
         };
     }
 
-    public static float projected(Entity subject, Identifier pool, float observed) {
+    public static float projected(@Nullable Entity subject, Identifier pool, float observed) {
         if (subject == null || isRawRead(subject)) return Float.NaN;
         var state = state(subject, pool);
         if (state == null || !enabled(pool(pool))) return Float.NaN;

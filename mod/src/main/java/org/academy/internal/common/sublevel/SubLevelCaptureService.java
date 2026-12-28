@@ -46,7 +46,8 @@ public final class SubLevelCaptureService {
         Objects.requireNonNull(permission, "permission");
         if (!host.getServer().isSameThread()) throw new IllegalStateException("Capture requires the server thread");
         if (host != runtime.host()) throw new IllegalArgumentException("Host/runtime dimension mismatch");
-        if (host == runtime.storage().level() || NativeStructureDimensions.isStorageLevel(host.dimension())) {
+        var storageLevel = runtime.storage().level();
+        if (host == storageLevel || NativeStructureDimensions.isStorageLevel(host.dimension())) {
             throw new IllegalArgumentException("Cannot capture from a storage/plot dimension");
         }
         var normalized = new LinkedHashSet<BlockPos>();
@@ -95,9 +96,9 @@ public final class SubLevelCaptureService {
                         local, state, placed, runtime.storage().blockState(lease.plot(), local));
                 if (tag != null) {
                     var plotPosition = runtime.storage().worldPosition(lease.plot(), local);
-                    var loaded = BlockEntity.loadStatic(plotPosition, state, tag, runtime.storage().level().registryAccess());
+                    var loaded = BlockEntity.loadStatic(plotPosition, state, tag, storageLevel.registryAccess());
                     if (loaded == null) throw new IllegalStateException("Could not restore block entity " + position);
-                    runtime.storage().level().setBlockEntity(loaded);
+                    storageLevel.setBlockEntity(loaded);
                     loaded.setChanged();
                     var observed = runtime.storage().blockEntity(lease.plot(), local);
                     AcademyCraft.LOGGER.debug("SubLevel plot BE copy at {} state={} loaded={} observed={}",

@@ -232,7 +232,7 @@ public final class WideAreaInterferenceClientState {
         return mode == Mode.RTS;
     }
 
-    public static boolean shouldOutline(Entity entity) {
+    public static boolean shouldOutline(@Nullable Entity entity) {
         return mode == Mode.RTS && entity != null && entity.isAlive() && !entity.isRemoved()
                 && Minecraft.getInstance().player != entity;
     }
@@ -243,15 +243,15 @@ public final class WideAreaInterferenceClientState {
                 ? CONTROLLED_OUTLINE : WHITE_OUTLINE;
     }
 
-    public static void setSelectedTargets(Collection<UUID> targetIds) {
+    public static void setSelectedTargets(@Nullable Collection<UUID> targetIds) {
         if (SELECTED_TARGETS.equals(targetIds)) return;
         SELECTED_TARGETS.clear();
         if (targetIds != null) SELECTED_TARGETS.addAll(targetIds);
     }
 
     public static void setWorkRegionPreview(
-            BlockPos first,
-            BlockPos second,
+            @Nullable BlockPos first,
+            @Nullable BlockPos second,
             int height,
             int verticalOffset
     ) {
@@ -313,7 +313,7 @@ public final class WideAreaInterferenceClientState {
     }
 
     public static @Nullable ScreenProjection projectWorld(
-            Vec3 point,
+            @Nullable Vec3 point,
             double screenWidth,
             double screenHeight
     ) {
@@ -396,7 +396,7 @@ public final class WideAreaInterferenceClientState {
         if (mode == Mode.RTS) godFocus = godFocus.add(0, amount, 0);
     }
 
-    public static void focus(Vec3 position) {
+    public static void focus(@Nullable Vec3 position) {
         if (mode != Mode.RTS || position == null) return;
         godFocus = position;
         setCutaway(null);
@@ -440,7 +440,7 @@ public final class WideAreaInterferenceClientState {
                 BlockPos.containing(box.maxX - 1, box.maxY - 1, box.maxZ - 1));
     }
 
-    public static void hideRegion(BlockPos first, BlockPos second) {
+    public static void hideRegion(@Nullable BlockPos first, @Nullable BlockPos second) {
         if (first == null || second == null) return;
         var min = new BlockPos(
                 Math.min(first.getX(), second.getX()),
@@ -471,7 +471,7 @@ public final class WideAreaInterferenceClientState {
         HIDDEN_REGIONS.clear();
     }
 
-    public static boolean isBlockHidden(BlockPos pos) {
+    public static boolean isBlockHidden(@Nullable BlockPos pos) {
         var bounds = cutaway;
         return pos != null && (bounds != null && bounds.contains(pos)
                 || !HIDDEN_BLOCKS.isEmpty() && HIDDEN_BLOCKS.contains(pos.asLong()));
@@ -704,7 +704,7 @@ public final class WideAreaInterferenceClientState {
         }
 
         @SubscribeEvent
-        public static void onLevelRendered(RenderLevelStageEvent.AfterLevel event) {
+        public static void onLevelRendered(RenderLevelStageEvent.AfterLevel ignored) {
             var minecraft = Minecraft.getInstance();
             if (minecraft.gui.screen() instanceof WideAreaInterferenceScreen) captureCurrentFrame();
         }

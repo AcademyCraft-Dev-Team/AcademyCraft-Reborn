@@ -19,6 +19,7 @@ import net.minecraft.server.network.CommonListenerCookie;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Rotation;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.bus.api.SubscribeEvent;
@@ -29,14 +30,9 @@ import org.academy.AcademyCraft;
 import org.academy.api.common.damage.SkillDamageSource;
 import org.academy.internal.common.ability.Skills;
 import org.academy.internal.common.ability.meltdowner.targeting.MeltdownerTargeting;
-import org.academy.internal.common.world.damagesource.CtaFriendlyFireWhitelist;
-import org.academy.internal.common.world.damagesource.DamageTypes;
-import org.academy.internal.common.world.damagesource.FriendlyFireSetting;
-import org.academy.internal.common.world.damagesource.ReflectedSkillDamageSource;
-import org.academy.internal.common.world.damagesource.SkillDamageUtil;
+import org.academy.internal.common.world.damagesource.*;
 import org.academy.internal.common.world.entity.EntityTypes;
 import org.academy.internal.common.world.entity.misaka.MisakaSisterEntity;
-import org.academy.internal.server.world.level.storage.MisakaSisterRoster;
 
 import java.util.List;
 import java.util.UUID;
@@ -58,7 +54,7 @@ public final class MisakaFriendlyFireGameTests {
         var environment = event.registerEnvironment(
                 AcademyCraft.academy("misaka/friendly_fire"),
                 new TestEnvironmentDefinition.AllOf(List.of()));
-        var data = new TestData<>(environment, net.minecraft.world.level.Level.OVERWORLD, Identifier.withDefaultNamespace("empty"),
+        var data = new TestData<>(environment, Level.OVERWORLD, Identifier.withDefaultNamespace("empty"),
                 100, 0, true, Rotation.NONE, false, 1, 1, false, 16);
         event.registerTest(AcademyCraft.academy("misaka_friendly_fire"), new FriendlyFireTest(data));
     }
@@ -156,7 +152,7 @@ public final class MisakaFriendlyFireGameTests {
         var target = spawnSister(player);
         try {
             var source = SkillDamageSource.of(caster, Skills.ARC_GENERATE.get(),
-                    org.academy.internal.common.world.damagesource.DamageTypes.ELECTRO_DAMAGE);
+                    DamageTypes.ELECTRO_DAMAGE);
             require(target.hurtServer(player.level(), source, 2), "Non-player skill damage remains available");
         } finally {
             parkSisterUntilWorldUnload(caster);

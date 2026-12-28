@@ -37,6 +37,7 @@ import org.academy.internal.common.ability.teleport.area.AreaTeleportState;
 import org.academy.internal.common.ability.teleport.targeting.TeleportStructures;
 import org.academy.internal.common.ability.teleport.targeting.TeleportSync;
 import org.academy.internal.common.network.PacketTypes;
+import org.academy.internal.common.sounds.SkillSounds;
 import org.academy.internal.common.structure.upgrade.control.TranslationSweep;
 import org.academy.internal.common.world.level.block.MultiBlock;
 import org.joml.Quaterniond;
@@ -70,7 +71,7 @@ public final class AreaTeleportStart {
             var destination = AreaTeleportState.destination(player.getUUID());
             var policy = ProficiencyPolicy.server(player);
             var transform = AreaTeleportState.transform(player.getUUID());
-            var swapSelected = AreaTeleportState.swap(player.getUUID());
+            var swap = AreaTeleportState.swap(player.getUUID());
             var skill = Skills.AREA_TELEPORT_SELECT.get();
             var milestone = skill.getEffectiveProficiencyMilestone(player);
             var transformed = transform != AreaTeleportState.Transform.IDENTITY;
@@ -78,14 +79,11 @@ public final class AreaTeleportStart {
                     || transform == AreaTeleportState.Transform.MIRROR_Z;
             if (transformed && (!policy.allowAreaTeleportTransforms()
                     || milestone < 2 || mirrored && milestone < 3)
-                    || swapSelected && (!policy.allowAreaTeleportSwap()
+                    || swap && (!policy.allowAreaTeleportSwap()
                     || milestone < 3)) {
                 return;
             }
-            var swap = swapSelected
-                    && milestone >= 3
-                    && policy.allowAreaTeleportSwap();
-            var designedAxis = milestone >= 3 ? 40 : milestone >= 2 ? 36 : 32;
+            var designedAxis = milestone >= 3 ? 40 : milestone == 2 ? 36 : 32;
             var maxAxis = Math.min(designedAxis, policy.maxAreaTeleportAxis());
             if (source == null || destination == null || !source.withinLimit(maxAxis) || !destination.withinLimit(maxAxis)
                     || source.volume() != destination.volume()
@@ -100,6 +98,7 @@ public final class AreaTeleportStart {
                 AbilityCastPresentation.triggerPose(player, SkillCastPoseId.TELEPORT_COOP_LINK, 11);
                 if (movePrepared(level, player, source, destination, transform, swap,
                         ctx.milestone() >= 2, devices)) {
+                    (swap ? SkillSounds.AREA_TELEPORT_SELECT_SWAP : SkillSounds.AREA_TELEPORT_SELECT_MOVE).play(player);
                     AreaTeleportState.clear(player.getUUID());
                     AreaTeleportSelect.Server.sync(player);
                 }
@@ -386,7 +385,6 @@ public final class AreaTeleportStart {
             }
         }
 
-        @SuppressWarnings("unchecked")
         private static <T> List<ScheduledTickSnapshot<T>> captureScheduledTicks(
                 LevelTicks<T> ticks,
                 AreaTeleportState.Region region

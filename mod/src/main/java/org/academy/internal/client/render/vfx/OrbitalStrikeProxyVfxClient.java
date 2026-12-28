@@ -69,7 +69,7 @@ public final class OrbitalStrikeProxyVfxClient {
     }
 
     @SubscribeEvent
-    public static void onClientTick(ClientTickEvent.Post event) {
+    public static void onClientTick(ClientTickEvent.Post ignored) {
         var level = Minecraft.getInstance().level;
         if (level == null) {
             stopAll();
@@ -135,7 +135,7 @@ public final class OrbitalStrikeProxyVfxClient {
             );
             var bundle = entry.getValue();
             if (bundle.firing) {
-                updateFireAnchors(proxy, bundle, partial);
+                updateFireAnchors(proxy, bundle);
             }
         }
     }
@@ -197,8 +197,8 @@ public final class OrbitalStrikeProxyVfxClient {
         boolean firing = proxy.isFiring();
         boolean hyper = proxy.isHyper();
         if (!firing) {
-            var idle = spawn(MIST_FIELD, proxyPos(proxy), IDLE_SCALE, true);
-            return new Bundle(false, hyper, null, null, null, idle, 0);
+            var idle = spawn(MIST_FIELD, proxyPos(proxy), IDLE_SCALE);
+            return new Bundle(false, hyper, null, null, null, idle);
         }
         var impact = impactSurface(proxy.getImpact());
 
@@ -210,12 +210,12 @@ public final class OrbitalStrikeProxyVfxClient {
 
         float fireScale = hyper ? FIRE_SCALE_HYPER : FIRE_SCALE;
         float fieldScale = hyper ? FIELD_SCALE_HYPER : FIELD_SCALE;
-        var fire = spawn(FIRE, impact, fireScale, true);
+        var fire = spawn(FIRE, impact, fireScale);
         fire.setRotation(upRotation());
-        var field = spawn(MIST_FIELD, impact, fieldScale, true);
+        var field = spawn(MIST_FIELD, impact, fieldScale);
         var stream = spawn(MIST_STREAM, new Vector3f(impact.x, impact.y + 0.45f, impact.z),
-                hyper ? STREAM_SCALE_HYPER : STREAM_SCALE, true);
-        return new Bundle(true, hyper, fire, field, stream, null, 0);
+                hyper ? STREAM_SCALE_HYPER : STREAM_SCALE);
+        return new Bundle(true, hyper, fire, field, stream, null);
     }
 
     private static void tickBundle(OrbitalStrikeProxyEntity proxy, Bundle bundle) {
@@ -226,7 +226,7 @@ public final class OrbitalStrikeProxyVfxClient {
             }
             return;
         }
-        updateFireAnchors(proxy, bundle, 0.0f);
+        updateFireAnchors(proxy, bundle);
         bundle.pulseTicker++;
         if (bundle.pulseTicker % PULSE_INTERVAL != 0) {
             return;
@@ -243,7 +243,7 @@ public final class OrbitalStrikeProxyVfxClient {
         }
     }
 
-    private static void updateFireAnchors(OrbitalStrikeProxyEntity proxy, Bundle bundle, float unusedPartial) {
+    private static void updateFireAnchors(OrbitalStrikeProxyEntity proxy, Bundle bundle) {
         var impact = impactSurface(proxy.getImpact());
         if (bundle.fire != null) {
             bundle.fire.setPosition(impact);
@@ -259,17 +259,17 @@ public final class OrbitalStrikeProxyVfxClient {
         }
     }
 
-    private static ActiveEffect spawn(Identifier asset, Vector3f pos, float scale, boolean alwaysVisible) {
+    private static ActiveEffect spawn(Identifier asset, Vector3f pos, float scale) {
         var effect = VfxGraphManager.INSTANCE.spawn(asset, pos);
         effect.setScale(scale);
-        effect.setAlwaysVisible(alwaysVisible);
+        effect.setAlwaysVisible(true);
         effect.setRotation(upRotation());
         return effect;
     }
 
     private static void spawnOneShot(Identifier asset, Vector3f pos, float scale, float lifeSeconds) {
         try {
-            var effect = spawn(asset, pos, scale, true);
+            var effect = spawn(asset, pos, scale);
             effect.setLifetimeSeconds(lifeSeconds);
         } catch (RuntimeException exception) {
             AcademyCraft.getLogger().debug("Orbital strike one-shot VFX failed: {}", asset, exception);
@@ -310,8 +310,7 @@ public final class OrbitalStrikeProxyVfxClient {
                 @Nullable ActiveEffect fire,
                 @Nullable ActiveEffect field,
                 @Nullable ActiveEffect stream,
-                @Nullable ActiveEffect idle,
-                int pulseTicker
+                @Nullable ActiveEffect idle
         ) {
             this.firing = firing;
             this.hyper = hyper;
@@ -319,7 +318,6 @@ public final class OrbitalStrikeProxyVfxClient {
             this.field = field;
             this.stream = stream;
             this.idle = idle;
-            this.pulseTicker = pulseTicker;
         }
 
         private boolean isDead() {

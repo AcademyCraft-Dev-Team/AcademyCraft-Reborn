@@ -121,13 +121,12 @@ public final class ProgramChunkLeases {
 
     @SubscribeEvent
     public static void logout(PlayerEvent.PlayerLoggedOutEvent event) {
-        if (event.getEntity() instanceof ServerPlayer player) {
-            for (var lease : List.copyOf(ACTIVE.values())) if (lease.player == player) lease.close();
-        }
+        var player = event.getEntity();
+        for (var lease : List.copyOf(ACTIVE.values())) if (lease.player == player) lease.close();
     }
 
     @SubscribeEvent
-    public static void stop(ServerStoppingEvent event) {
+    public static void stop(ServerStoppingEvent ignored) {
         List.copyOf(ACTIVE.values()).forEach(Lease::close);
         RELEASED.clear();
         BUDGET.recent.clear();

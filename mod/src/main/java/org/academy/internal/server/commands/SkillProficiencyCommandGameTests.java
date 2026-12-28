@@ -33,6 +33,7 @@ import org.academy.internal.server.ability.AbilitySystemServer;
 
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.UUID;
 import java.util.stream.Collectors;
 
@@ -69,7 +70,7 @@ public final class SkillProficiencyCommandGameTests {
             var system = AbilitySystemServer.getSystem(player);
             var uuid = player.getUUID();
             var data = system.getPlayerData(uuid);
-            var source = server.createCommandSourceStack().withEntity(player)
+            var source = Objects.requireNonNull(server.createCommandSourceStack()).withEntity(player)
                     .withPermission(PermissionSet.ALL_PERMISSIONS);
             helper.assertTrue(data.getSkillDataMap().isEmpty(), "New test player must have no learned skills");
             helper.assertTrue(GameTestData.execute("academy set_exp max", source) == 0,

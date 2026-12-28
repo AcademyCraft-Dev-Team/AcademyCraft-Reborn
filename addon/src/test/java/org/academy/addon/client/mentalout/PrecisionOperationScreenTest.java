@@ -1,6 +1,7 @@
 package org.academy.addon.client.mentalout;
 
 import com.mojang.blaze3d.platform.InputConstants;
+import org.academy.addon.AddonProgramTestSetup;
 import org.academy.addon.common.mentalout.precision.PrecisionProgramBookMigrator;
 import org.academy.api.common.ability.program.AbilityProgram;
 import org.academy.api.common.ability.program.ProgramBook;
@@ -12,6 +13,7 @@ import org.academy.api.common.ability.program.registry.CommonProgramNodeIds;
 import org.academy.api.common.ability.program.registry.PrecisionProgramNodeCatalog;
 import org.academy.api.common.ability.program.registry.PrecisionProgramNodeIds;
 import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 
 import java.util.List;
@@ -23,9 +25,9 @@ import static org.academy.AcademyServices.PROGRAM_CATALOGS;
 import static org.junit.jupiter.api.Assertions.*;
 
 class PrecisionOperationScreenTest {
-    @org.junit.jupiter.api.BeforeAll
+    @BeforeAll
     static void registerPrograms() {
-        org.academy.addon.AddonProgramTestSetup.setup();
+        AddonProgramTestSetup.setup();
     }
 
     @AfterEach

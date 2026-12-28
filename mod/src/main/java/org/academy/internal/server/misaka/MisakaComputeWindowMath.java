@@ -1,6 +1,7 @@
 package org.academy.internal.server.misaka;
 
 import net.minecraft.resources.Identifier;
+import org.jspecify.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -15,14 +16,14 @@ public final class MisakaComputeWindowMath {
     public record Grant(Identifier id, float amount) {
     }
 
-    public static List<Grant> flushActualCalls(float remaining, List<Call> calls) {
+    public static List<Grant> flushActualCalls(float remaining, @Nullable List<Call> calls) {
         var out = new ArrayList<Grant>();
         if (calls == null || calls.isEmpty() || !(remaining > 0.0f)) {
             return out;
         }
         if (calls.size() == 1) {
             var call = calls.getFirst();
-            float grant = Math.min(Math.max(0.0f, call.want()), remaining);
+            float grant = Math.clamp(call.want(), 0.0f, remaining);
             if (grant > 0.0f) {
                 out.add(new Grant(call.id(), grant));
             }
@@ -55,18 +56,16 @@ public final class MisakaComputeWindowMath {
         }
         if (rem > 1.0e-7f && weightLeft > 0.0f) {
             float rem2 = rem;
-            float pool2 = rem;
             for (int i = 0; i < calls.size(); i++) {
                 float left = Math.max(0.0f, calls.get(i).want() - grant[i]);
                 if (!(left > 1.0e-7f)) {
                     continue;
                 }
-                float soft = pool2 * (Math.max(0, calls.get(i).weight()) / weightLeft);
+                float soft = rem * (Math.max(0, calls.get(i).weight()) / weightLeft);
                 float extra = Math.min(left, Math.min(soft, rem2));
                 grant[i] += extra;
                 rem2 -= extra;
             }
-            rem = rem2;
         }
         for (int i = 0; i < calls.size(); i++) {
             if (grant[i] > 1.0e-7f) {
@@ -76,7 +75,7 @@ public final class MisakaComputeWindowMath {
         return out;
     }
 
-    public static float totalGranted(List<Grant> grants) {
+    public static float totalGranted(@Nullable List<Grant> grants) {
         float sum = 0.0f;
         if (grants == null) {
             return 0.0f;

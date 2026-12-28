@@ -10,18 +10,13 @@ import java.util.ArrayList;
 import java.util.List;
 
 public final class MagneticWeaponBladeMotion {
-    public static final int MIN_STRIKE_TICKS = 6;
-    public static final int MIN_RETURN_TICKS = 6;
-    public static final int MAX_STRIKE_TICKS = 24;
-    public static final int MAX_RETURN_TICKS = 30;
-    public static final double STRIKE_TICKS_PER_BLOCK = 0.6;
-    public static final double RETURN_TICKS_PER_BLOCK = 0.6;
+    public static final Timing ATTACK_TIMING = new Timing(5, 5);
     public static final float IDLE_ROLL = 100.0f;
     public static final float MAX_SWEEP_DIAGONAL = 35.0f;
     public static final float MIN_SWEEP_SWING = 70.0f;
     public static final float MAX_SWEEP_SWING = 160.0f;
     public static final float RETURN_GRACE_TICKS = 1.5f;
-    public static final int PREP_TICKS = 3;
+    public static final int PREP_TICKS = 2;
 
     private static final double WINDUP_RISE = 0.4;
     private static final double WINDUP_OUTWARD = 0.3;
@@ -53,19 +48,9 @@ public final class MagneticWeaponBladeMotion {
         public int totalTicks() {
             return strikeTicks + returnTicks;
         }
-
-        public static Timing forDistance(double distance) {
-            var strike = Math.clamp(
-                    (int) Math.ceil(distance * STRIKE_TICKS_PER_BLOCK), MIN_STRIKE_TICKS, MAX_STRIKE_TICKS);
-            var returning = Math.clamp(
-                    (int) Math.ceil(distance * RETURN_TICKS_PER_BLOCK), MIN_RETURN_TICKS, MAX_RETURN_TICKS);
-            return new Timing(strike, returning);
-        }
     }
 
-    public record Sweep(float side, float diagonal, float swing) {
-        public static final Sweep NONE = new Sweep(1.0f, 0.0f, 0.0f);
-    }
+    public record Sweep(float side, float diagonal, float swing) {}
 
     public record BladePath(List<Vec3> knots, List<Double> marks, int impactIndex) {
         public Vec3 origin() {
@@ -109,11 +94,11 @@ public final class MagneticWeaponBladeMotion {
         if (elapsedTicks <= timing.strikeTicks()) {
             var span = timing.strikeTicks() - PREP_TICKS;
             var fraction = span > 0 ? (elapsedTicks - PREP_TICKS) / span : 1.0;
-            return Mth.lerp(easeIn(fraction, STRIKE_EASE), prepMark, impactMark);
+            return Mth.lerp(easeIn(fraction), prepMark, impactMark);
         }
         var after = elapsedTicks - timing.strikeTicks();
         if (after <= timing.returnTicks()) {
-            return Mth.lerp(easeOut(after / timing.returnTicks(), RETURN_EASE), impactMark, endMark);
+            return Mth.lerp(easeOut(after / timing.returnTicks()), impactMark, endMark);
         }
         return endMark;
     }
@@ -401,7 +386,7 @@ public final class MagneticWeaponBladeMotion {
                             * smootherstep(progress / OVERSHOOT_RETURN_FRACTION);
                 }
                 yield OVERSHOOT_SWING
-                        * (1.0 - smootherstep(segment(progress, OVERSHOOT_RETURN_FRACTION, 1.0)));
+                        * (1.0 - smootherstep(segment(progress)));
             }
         };
     }
@@ -412,8 +397,8 @@ public final class MagneticWeaponBladeMotion {
         return 16.0 * product * product;
     }
 
-    private static double segment(double value, double from, double to) {
-        return Math.clamp((value - from) / (to - from), 0.0, 1.0);
+    private static double segment(double value) {
+        return Math.clamp((value - OVERSHOOT_RETURN_FRACTION) / (1.0 - OVERSHOOT_RETURN_FRACTION), 0.0, 1.0);
     }
 
     private static double smootherstep(double t) {
@@ -421,12 +406,12 @@ public final class MagneticWeaponBladeMotion {
         return value * value * value * (value * (value * 6.0 - 15.0) + 10.0);
     }
 
-    private static double easeIn(double t, double power) {
-        return Math.pow(Math.clamp(t, 0.0, 1.0), power);
+    private static double easeIn(double t) {
+        return Math.pow(Math.clamp(t, 0.0, 1.0), STRIKE_EASE);
     }
 
-    private static double easeOut(double t, double power) {
-        return 1.0 - Math.pow(1.0 - Math.clamp(t, 0.0, 1.0), power);
+    private static double easeOut(double t) {
+        return 1.0 - Math.pow(1.0 - Math.clamp(t, 0.0, 1.0), RETURN_EASE);
     }
 
     private static Vec3 rotateAboutAxis(Vec3 vector, Vec3 axis, double radians) {

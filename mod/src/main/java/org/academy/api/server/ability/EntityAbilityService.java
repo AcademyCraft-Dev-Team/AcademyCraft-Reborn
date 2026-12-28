@@ -14,7 +14,6 @@ import org.academy.AcademyServices;
 import org.academy.api.common.ability.AbilityActorProfile;
 import org.academy.api.common.ability.AbilityActorSnapshot;
 import org.academy.api.common.ability.AbilityActorState;
-import org.academy.api.server.vanilla.MinecraftServerContext;
 import org.jspecify.annotations.Nullable;
 
 import java.util.*;
@@ -61,7 +60,7 @@ public final class EntityAbilityService {
                         Math.max(state.cooldown(id), state.globalCooldown()), isRunning(actor, id))).toList());
     }
     public static AbilitySettings config(LivingEntity actor) {
-        return ((MinecraftServerContext) ((ServerLevel) actor.level()).getServer()).getAcademyCraftServer().getAbilityConfig();
+        return ((ServerLevel) actor.level()).getServer().getAcademyCraftServer().getAbilityConfig();
     }
     public static boolean canAct(LivingEntity actor) { return !actor.isRemoved() && provider(actor).canAct(actor); }
 

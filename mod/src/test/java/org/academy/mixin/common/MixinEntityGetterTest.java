@@ -9,6 +9,7 @@ import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.shapes.Shapes;
 import net.minecraft.world.phys.shapes.VoxelShape;
 import org.academy.internal.common.structure.BlockStructureCollisionRuntime.CollisionQuery;
+import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.Test;
 import org.objectweb.asm.ClassReader;
 import org.objectweb.asm.tree.ClassNode;
@@ -39,16 +40,16 @@ class MixinEntityGetterTest {
                 "academy$replaceStructureBounds", ImmutableList.Builder.class, Object.class,
                 Operation.class, Entity.class, AABB.class, Entity.class, LocalRef.class);
         handler.setAccessible(true);
-        var query = new LocalRef<CollisionQuery>() {
-            private CollisionQuery value;
+        var query = new LocalRef<@Nullable CollisionQuery>() {
+            private @Nullable CollisionQuery value;
 
             @Override
-            public CollisionQuery get() {
+            public @Nullable CollisionQuery get() {
                 return value;
             }
 
             @Override
-            public void set(CollisionQuery value) {
+            public void set(@Nullable CollisionQuery value) {
                 this.value = value;
             }
         };

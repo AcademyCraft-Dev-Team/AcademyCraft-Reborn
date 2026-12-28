@@ -39,6 +39,7 @@ import org.academy.internal.common.attachment.AttachmentTypes;
 import org.academy.internal.common.network.PacketTypes;
 import org.academy.internal.common.world.damagesource.CategoryDamageRuntime;
 import org.academy.internal.server.ability.AbilitySystemServer;
+import org.jspecify.annotations.Nullable;
 import org.misaka.MisakaNetworkClient;
 import org.misaka.MisakaNetworkServer;
 import org.misaka.api.common.network.ThreadType;
@@ -150,7 +151,7 @@ public final class WhiteWing extends Skill {
         }
 
         @SubscribeEvent
-        public static void tick(ClientTickEvent.Post event) {
+        public static void tick(ClientTickEvent.Post ignored) {
             var mc = Minecraft.getInstance();
             var player = mc.player;
             if (player == null || !player.getData(AttachmentTypes.ACTIVATED_WHITE_WING.get()) || mc.isPaused()) {
@@ -242,7 +243,7 @@ public final class WhiteWing extends Skill {
                     && player.getData(AttachmentTypes.ACTIVATED_WHITE_WING.get());
         }
 
-        public static void forceDeactivate(ServerPlayer player) {
+        public static void forceDeactivate(@Nullable ServerPlayer player) {
             if (player == null) return;
             WingFlightSupport.forceDeactivateSkill(player, Skills.WHITE_WING.get());
             WingFlightRuntime.clear(player, Skills.WHITE_WING.get());
@@ -286,7 +287,8 @@ public final class WhiteWing extends Skill {
         }
 
         @SubscribeEvent public static void onTracking(PlayerEvent.StartTracking event) {
-            if (event.getEntity() instanceof ServerPlayer observer && event.getTarget() instanceof LivingEntity subject)
+            var observer = event.getEntity();
+            if (event.getTarget() instanceof LivingEntity subject)
                 WhiteWingActionsRuntime.sendSnapshot(observer, subject);
         }
         @SubscribeEvent public static void onLeave(EntityLeaveLevelEvent event) {
@@ -294,7 +296,7 @@ public final class WhiteWing extends Skill {
                 WhiteWingActionsRuntime.close(subject);
         }
         @SubscribeEvent public static void onLogout(PlayerEvent.PlayerLoggedOutEvent event) {
-            if (event.getEntity() instanceof ServerPlayer player) Server.suspend(player);
+            Server.suspend(event.getEntity());
         }
         @SubscribeEvent public static void onOverload(AbilityOverloadEvent event) {
             if (event.getEntity() instanceof ServerPlayer player) {
@@ -303,12 +305,11 @@ public final class WhiteWing extends Skill {
             }
         }
         @SubscribeEvent public static void onDimension(PlayerEvent.PlayerChangedDimensionEvent event) {
-            if (event.getEntity() instanceof ServerPlayer player) {
-                Server.suspend(player);
-                Server.tick(player);
-            }
+            var player = event.getEntity();
+            Server.suspend(player);
+            Server.tick(player);
         }
-        @SubscribeEvent public static void onStop(ServerStoppedEvent event) { WhiteWingActionsRuntime.clear(); }
+        @SubscribeEvent public static void onStop(ServerStoppedEvent ignored) { WhiteWingActionsRuntime.clear(); }
 
         @SubscribeEvent
         public static void onPlayerTick(PlayerTickEvent.Post event) {

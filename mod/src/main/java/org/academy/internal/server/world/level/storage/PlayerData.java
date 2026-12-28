@@ -244,13 +244,12 @@ public final class PlayerData implements AbilityPlayerData {
         markDirty();
     }
 
-    @SuppressWarnings("unchecked")
     public <T> T getExtension(PlayerExtensionData.Key<T> key) {
         Objects.requireNonNull(key, "key");
         var cache = runtimeExtensions();
         var existing = cache.get(key.id());
-        if (existing != null && key.type().isInstance(existing)) {
-            return (T) existing;
+        if (key.type().isInstance(existing)) {
+            return key.type().cast(existing);
         }
         T loaded = null;
         var raw = addonStatesMap().get(key.id().toString());

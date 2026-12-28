@@ -6,7 +6,10 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.Holder;
 import net.minecraft.core.registries.Registries;
-import net.minecraft.gametest.framework.*;
+import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.gametest.framework.GameTestInstance;
+import net.minecraft.gametest.framework.TestData;
+import net.minecraft.gametest.framework.TestEnvironmentDefinition;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.resources.Identifier;
@@ -29,8 +32,6 @@ import net.neoforged.neoforge.transfer.energy.ItemAccessEnergyHandler;
 import net.neoforged.neoforge.transfer.energy.SimpleEnergyHandler;
 import net.neoforged.neoforge.transfer.transaction.Transaction;
 import org.academy.AcademyCraft;
-import org.academy.internal.server.wireless.EquipmentEnergy;
-import org.academy.internal.server.wireless.SatelliteEnergyService;
 import org.academy.internal.common.misaka.MisakaNetworkPermission;
 import org.academy.internal.common.world.item.AbilityControlTabletItem;
 import org.academy.internal.common.world.item.ItemDataComponents;
@@ -39,14 +40,15 @@ import org.academy.internal.common.world.level.block.Blocks;
 import org.academy.internal.common.world.level.block.entity.EnergyLaserTowerBlockEntity;
 import org.academy.internal.common.world.level.block.entity.SolarGenBlockEntity;
 import org.academy.internal.common.world.level.block.entity.WirelessNodeBlockEntity;
+import org.academy.internal.server.misaka.MisakaEquipmentCharging;
 import org.academy.internal.server.misaka.MisakaOrbitalStrikeSupport;
-import org.academy.internal.server.world.level.storage.MisakaNetworkGovernance;
-import org.academy.internal.server.world.level.storage.MisakaRelayEntry;
-import org.academy.internal.server.world.level.storage.MisakaRelayRegistry;
-import org.academy.internal.server.world.level.storage.WirelessNetworkData;
+import org.academy.internal.server.wireless.EquipmentEnergy;
+import org.academy.internal.server.wireless.SatelliteEnergyService;
+import org.academy.internal.server.world.level.storage.*;
 
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.UUID;
 import java.util.WeakHashMap;
 
@@ -75,7 +77,7 @@ public final class SatelliteEnergyGameTests {
     private static void registerTests(RegisterGameTestsEvent event) {
         var environment = event.registerEnvironment(TYPE, new TestEnvironmentDefinition.AllOf(List.of()));
         event.registerTest(AcademyCraft.academy("satellite_energy"), new Instance(new TestData<>(
-                environment, net.minecraft.world.level.Level.OVERWORLD, Identifier.withDefaultNamespace("empty"), 200, 0, true,
+                environment, Level.OVERWORLD, Identifier.withDefaultNamespace("empty"), 200, 0, true,
                 Rotation.NONE, false, 1, 1, false, 16)));
     }
 
@@ -114,7 +116,9 @@ public final class SatelliteEnergyGameTests {
             var sourceLevel = helper.getLevel();
             var server = sourceLevel.getServer();
             var nether = server.getLevel(Level.NETHER);
-            helper.assertTrue(nether != null, "The remote receiver uses the real Nether dimension");
+            if (nether == null) {
+                throw helper.assertionException(Component.literal("The remote receiver uses the real Nether dimension"));
+            }
             var receiver = FakePlayerFactory.get(nether, new GameProfile(UUID.randomUUID(), "energy-remote"));
             receiver.snapTo(1_000_000, 100, -1_000_000, 0, 0);
             var tablet = new ItemStack(Items.ABILITY_CONTROL_TABLET.get());
@@ -147,8 +151,8 @@ public final class SatelliteEnergyGameTests {
                 fixture.tower().setEnergyStored(200_000);
                 fixture.feed();
                 var item = (AbilityControlTabletItem) tablet.getItem();
-                item.setStoredEnergy(tablet, item.getMaxEnergyStored(tablet) - 7);
-                item.setStoredEnergy(second, item.getMaxEnergyStored(second));
+                AbilityControlTabletItem.setStoredEnergy(tablet, item.getMaxEnergyStored(tablet) - 7);
+                AbilityControlTabletItem.setStoredEnergy(second, item.getMaxEnergyStored(second));
                 int before = fixture.tower().getEnergyStored();
                 helper.assertTrue(SatelliteEnergyService.chargeEquipment(receiver, receiver, fixture.network(), 1000) == 7,
                         "Partially full equipment requests only its remaining capacity");
@@ -163,12 +167,12 @@ public final class SatelliteEnergyGameTests {
                                 && before - fixture.tower().getEnergyStored() == 300,
                         "FE is written back to the inventory slot without losing items or energy");
                 receiver.getInventory().setItem(21, ItemStack.EMPTY);
-                item.setStoredEnergy(tablet, 0);
+                AbilityControlTabletItem.setStoredEnergy(tablet, 0);
                 var governance = MisakaNetworkGovernance.get(server);
                 governance.revoke(fixture.network(), receiver.getUUID(), MisakaNetworkPermission.ENERGY_USE);
-                var preferences = org.academy.internal.server.world.level.storage.MisakaEquipmentChargingData.get(server);
+                var preferences = MisakaEquipmentChargingData.get(server);
                 preferences.configure(receiver.getUUID(), fixture.network(), true);
-                org.academy.internal.server.misaka.MisakaEquipmentCharging.configure(receiver, fixture.network(), false);
+                MisakaEquipmentCharging.configure(receiver, fixture.network(), false);
                 helper.assertTrue(!preferences.settings(receiver.getUUID()).enabled(),
                         "A player can disable charging after energy permission has been revoked");
                 governance.grant(fixture.network(), receiver.getUUID(), receiver.getGameProfile().name(), MisakaNetworkPermission.ACCESS);
@@ -177,7 +181,7 @@ public final class SatelliteEnergyGameTests {
                         "Compute access does not permit energy withdrawal after revocation");
                 helper.assertTrue(fixture.tower().getEnergyStored() == before, "Unauthorized requests do not drain the tower");
                 governance.grant(fixture.network(), receiver.getUUID(), receiver.getGameProfile().name(), MisakaNetworkPermission.ENERGY_USE);
-                var entry = MisakaRelayRegistry.get(server).get(fixture.satellite());
+                var entry = Objects.requireNonNull(MisakaRelayRegistry.get(server).get(fixture.satellite()), "Fixture satellite was not registered");
                 entry.phase = MisakaRelayEntry.Phase.LAUNCHING;
                 helper.assertTrue(SatelliteEnergyService.chargeEquipment(receiver, receiver, fixture.network(), 1000) == 0,
                         "Launching satellites cannot route energy");
@@ -217,11 +221,13 @@ public final class SatelliteEnergyGameTests {
         var pos = helper.absolutePos(new BlockPos(5, 3, 2));
         level.setBlockAndUpdate(pos, Blocks.WIRELESS_NODE.get().defaultBlockState());
         level.setBlockAndUpdate(pos.east(), net.minecraft.world.level.block.Blocks.FURNACE.defaultBlockState());
-        var node = (WirelessNodeBlockEntity) level.getBlockEntity(pos);
+        var node = (WirelessNodeBlockEntity) Objects.requireNonNull(level.getBlockEntity(pos));
         node.setEnergyStored(30_000);
         var top = level.getCapability(Capabilities.Energy.BLOCK, pos, Direction.UP);
         var bottom = level.getCapability(Capabilities.Energy.BLOCK, pos, Direction.DOWN);
-        helper.assertTrue(top != null && top == bottom, "All node faces expose the same FE output");
+        if (top == null || top != bottom) {
+            throw helper.assertionException(Component.literal("All node faces expose the same FE output"));
+        }
         try (var transaction = Transaction.openRoot()) {
             helper.assertTrue(top.extract(20_000, transaction) == 20_000, "Pipes can extract through a face");
         }
@@ -248,8 +254,8 @@ public final class SatelliteEnergyGameTests {
         level.setBlockAndUpdate(pos, Blocks.WIRELESS_NODE.get().defaultBlockState());
         level.setBlockAndUpdate(source, Blocks.GEOTHERMAL_GEN.get().defaultBlockState());
         level.setBlockAndUpdate(source.above(), net.minecraft.world.level.block.Blocks.STONE.defaultBlockState());
-        var node = (WirelessNodeBlockEntity) level.getBlockEntity(pos);
-        var generator = (SolarGenBlockEntity) level.getBlockEntity(source);
+        var node = (WirelessNodeBlockEntity) Objects.requireNonNull(level.getBlockEntity(pos));
+        var generator = (SolarGenBlockEntity) Objects.requireNonNull(level.getBlockEntity(source));
         node.setEnergyStored(0);
         generator.setConnectedNodePosition(pos);
         var network = WirelessNetworkData.get(level);
@@ -283,7 +289,7 @@ public final class SatelliteEnergyGameTests {
         var pos = new BlockPos(100_000, 80, 100_000);
         var fixture = prepare(level, pos, receiver);
         fixture.feed();
-        var entry = registry.get(fixture.satellite());
+        var entry = Objects.requireNonNull(registry.get(fixture.satellite()), "Fixture satellite was not registered");
         helper.assertTrue(registry.isReceivingLivePower(entry.satelliteId), "The tower paid a real maintenance pulse");
         entry.unpoweredTicks = server.getAcademyCraftServer().getGenericConfig().misakaRelayCrashTicks - 1;
         helper.startSequence().thenWaitUntil(() -> helper.assertTrue(

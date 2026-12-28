@@ -24,7 +24,7 @@ public final class PortableAbilityResources {
     }
 
     public static AbilityResourceItem.@Nullable Type resourceType(AbilityCategory category) {
-        return provider.resourceType(category);
+        return provider().resourceType(category);
     }
 
     public static List<ItemStack> reservoirs(LivingEntity subject, AbilityResourceItem.Type type) {
@@ -87,11 +87,11 @@ public final class PortableAbilityResources {
     }
 
     public static boolean canFill(ServerPlayer player, ItemStack stack) {
-        return provider.canFill(player, stack);
+        return provider().canFill(player, stack);
     }
 
     public static float fill(ServerPlayer player, ItemStack stack, float limit) {
-        return provider.fill(player, stack, limit);
+        return provider().fill(player, stack, limit);
     }
 
     public static String occupationId(Item item) {
@@ -114,6 +114,10 @@ public final class PortableAbilityResources {
     }
 
     private static volatile @Nullable Provider provider;
+
+    private static Provider provider() {
+        return Objects.requireNonNull(provider, "PortableAbilityResources has not been initialized");
+    }
 
     public static synchronized void install(Provider implementation) {
         if (provider != null) throw new IllegalStateException("PortableAbilityResources already initialized");

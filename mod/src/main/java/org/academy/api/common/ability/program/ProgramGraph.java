@@ -11,7 +11,7 @@ public record ProgramGraph(List<Node> nodes, List<Edge> edges) {
 
     public ProgramGraph {
         nodes = List.copyOf(nodes);
-        edges = List.copyOf(edges);
+        edges = ProgramCategoryHooks.canonicalInputs(nodes, List.copyOf(edges));
     }
 
     public record Node(

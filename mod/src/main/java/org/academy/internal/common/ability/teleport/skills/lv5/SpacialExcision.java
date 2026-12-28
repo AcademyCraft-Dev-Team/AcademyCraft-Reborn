@@ -77,6 +77,7 @@ import org.academy.internal.common.ability.Skills;
 import org.academy.internal.common.ability.teleport.effect.SpacialExcisionMath;
 import org.academy.internal.common.ability.teleport.effect.TeleportCompletedEvent;
 import org.academy.internal.common.network.PacketTypes;
+import org.academy.internal.common.sounds.SkillSounds;
 import org.academy.internal.common.world.damagesource.DamageTypes;
 import org.academy.internal.common.world.damagesource.PvpSetting;
 import org.academy.internal.common.world.damagesource.SkillDamageUtil;
@@ -110,6 +111,7 @@ public final class SpacialExcision extends Skill {
         super(Builder
                 .of(AbilityCategories.TELEPORT.get())
                 .level(AbilityLevel.LEVEL5)
+                .programCast(Server::tryActivate)
                 .energyCost(100_000)
                 .cpCost(ACTIVATION_CP)
                 .iterationTicks(20)
@@ -183,7 +185,7 @@ public final class SpacialExcision extends Skill {
         }
 
         @SubscribeEvent
-        public static void onLoggingOut(ClientPlayerNetworkEvent.LoggingOut event) {
+        public static void onLoggingOut(ClientPlayerNetworkEvent.LoggingOut ignored) {
             Vfx.releaseTransientResources();
         }
 
@@ -481,7 +483,7 @@ public final class SpacialExcision extends Skill {
                 for (var i = 0; i < polygon.size(); i++) {
                     var current = polygon.get(i);
                     var next = polygon.get((i + 1) % polygon.size());
-                    if (!current.isFinite() || !next.isFinite()
+                    if (current.isNonFinite() || next.isNonFinite()
                             || current.w() < nearW || next.w() < nearW) {
                         return 0.0;
                     }
@@ -503,7 +505,7 @@ public final class SpacialExcision extends Skill {
                     List<ClipPoint> input, int boundary, float nearW
             ) {
                 var output = new ArrayList<ClipPoint>(input.size() + 1);
-                var previous = input.get(input.size() - 1);
+                var previous = input.getLast();
                 var previousDistance = clipDistance(previous, boundary, nearW);
                 if (!Float.isFinite(previousDistance)) return List.of();
                 var previousInside = previousDistance >= 0.0f;
@@ -522,7 +524,7 @@ public final class SpacialExcision extends Skill {
                             intersection = new ClipPoint(
                                     intersection.x(), intersection.y(), nearW);
                         }
-                        if (!intersection.isFinite()) return List.of();
+                        if (intersection.isNonFinite()) return List.of();
                         output.add(intersection);
                     }
                     if (currentInside) output.add(current);
@@ -534,7 +536,7 @@ public final class SpacialExcision extends Skill {
             }
 
             private static float clipDistance(ClipPoint point, int boundary, float nearW) {
-                if (!point.isFinite()) return Float.NaN;
+                if (point.isNonFinite()) return Float.NaN;
                 return switch (boundary) {
                     case 0 -> point.w() - nearW;
                     case 1 -> point.x() + point.w();
@@ -607,8 +609,8 @@ public final class SpacialExcision extends Skill {
             }
 
             record ClipPoint(float x, float y, float w) {
-                private boolean isFinite() {
-                    return Float.isFinite(x) && Float.isFinite(y) && Float.isFinite(w);
+                private boolean isNonFinite() {
+                    return !Float.isFinite(x) || !Float.isFinite(y) || !Float.isFinite(w);
                 }
 
                 private ClipPoint lerp(ClipPoint other, float t) {
@@ -627,7 +629,7 @@ public final class SpacialExcision extends Skill {
             }
         }
 
-        public static record CutCamera(
+        public record CutCamera(
                 Vector3f pos,
                 Matrix4f projectionMatrix,
                 Matrix4f viewRotationMatrix,
@@ -1505,15 +1507,14 @@ public final class SpacialExcision extends Skill {
                         clearLatestFrame();
                         return;
                     }
-                    var now = gameTime;
                     var dimension = level.dimension().identifier();
                     List<Session> snapshot;
-                    pruneEndedSessions(now);
+                    pruneEndedSessions(gameTime);
                     var iterator = SESSIONS.entrySet().iterator();
                     while (iterator.hasNext()) {
                         var entry = iterator.next();
-                        if (now < entry.getValue().localEndTick) continue;
-                        rememberEndedSession(entry.getKey(), now + TOMBSTONE_TICKS);
+                        if (gameTime < entry.getValue().localEndTick) continue;
+                        rememberEndedSession(entry.getKey(), gameTime + TOMBSTONE_TICKS);
                         iterator.remove();
                     }
                     snapshot = List.copyOf(SESSIONS.values());
@@ -1531,7 +1532,7 @@ public final class SpacialExcision extends Skill {
                         for (var segment : session.segments) {
                             if (!dimension.equals(segment.dimension)) continue;
                             var progress = SpacialExcisionMath.transitionProgress(
-                                    now, segment.localCreatedTick, session.localEndTick);
+                                    gameTime, segment.localCreatedTick, session.localEndTick);
                             if (progress <= 0.0f) continue;
                             var basis = segment.basis;
                             var falloffWidth = effectiveFalloffWidth(
@@ -1540,18 +1541,17 @@ public final class SpacialExcision extends Skill {
                             var proxy = nearMaskProxy(camera, segment, basis, falloffWidth);
                             var visible = new VisibleCut(
                                     segment, progress,
-                                    RenderMath.breathScale(segment.breathParams, now),
+                                    RenderMath.breathScale(segment.breathParams, gameTime),
                                     basis, requestedWorldDisplacement(basis, progress),
                                     falloffWidth,
                                     proxy.offset(), proxy.clipOriginalToCameraFront());
                             visibleCuts.add(visible);
-                            var lineRequired = LINE_MAX_VERTICES_PER_SEGMENT;
                             var lineGrowthRequirement = lineGrowthVertexRequirement(lineVertices);
                             if (lineGrowthRequirement < 0) {
                                 clearLatestFrame();
                                 return;
                             }
-                            if (lineData.remaining() < (long) lineRequired * LINE_VERTEX_STRIDE) {
+                            if (lineData.remaining() < (long) LINE_MAX_VERTICES_PER_SEGMENT * LINE_VERTEX_STRIDE) {
                                 var grown = grow(lineData, lineGrowthRequirement, LINE_VERTEX_STRIDE);
                                 if (grown == null) {
                                     clearLatestFrame();
@@ -1565,7 +1565,7 @@ public final class SpacialExcision extends Skill {
                     }
                     if (!visibleCuts.isEmpty()) {
                         latestCamera = camera;
-                        latestGameTime = now;
+                        latestGameTime = gameTime;
                         latestVisibleCuts = List.copyOf(visibleCuts);
                     } else {
                         clearLatestFrame();
@@ -1653,7 +1653,7 @@ public final class SpacialExcision extends Skill {
                     var original = footprintPoints(
                             visible.segment(), visible.basis(), Vec3.ZERO, visible.falloffWidth());
                     if (visible.clipOriginalToCameraFront()) {
-                        original = clipWorldPolygonToFront(original, camera, 0.0f);
+                        original = clipWorldPolygonToFront(original, camera);
                     }
                     if (original.isEmpty()) return List.of();
                     return original.stream()
@@ -1771,10 +1771,9 @@ public final class SpacialExcision extends Skill {
 
                 private static List<Vec3> clipWorldPolygonToFront(
                         List<Vec3> input,
-                        CutCamera camera,
-                        float minimumW
+                        CutCamera camera
                 ) {
-                    if (input.size() < 3 || !Float.isFinite(minimumW) || minimumW < 0.0f) {
+                    if (input.size() < 3) {
                         return List.of();
                     }
                     var vertices = new ArrayList<WorldClipVertex>(input.size());
@@ -1784,16 +1783,16 @@ public final class SpacialExcision extends Skill {
                         vertices.add(new WorldClipVertex(point, clip.w));
                     }
                     var output = new ArrayList<WorldClipVertex>(vertices.size() + 1);
-                    var previous = vertices.get(vertices.size() - 1);
-                    var previousInside = previous.clipW() >= minimumW;
+                    var previous = vertices.getLast();
+                    var previousInside = previous.clipW() >= 0.0f;
                     for (var current : vertices) {
-                        var currentInside = current.clipW() >= minimumW;
+                        var currentInside = current.clipW() >= 0.0f;
                         if (currentInside != previousInside) {
                             var t = SpacialExcisionMath.frontClipInterpolation(
-                                    previous.clipW(), current.clipW(), minimumW);
+                                    previous.clipW(), current.clipW(), 0.0f);
                             if (!Float.isFinite(t)) return List.of();
                             output.add(new WorldClipVertex(
-                                    previous.point().lerp(current.point(), t), minimumW));
+                                    previous.point().lerp(current.point(), t), 0.0f));
                         }
                         if (currentInside) output.add(current);
                         previous = current;
@@ -1903,13 +1902,13 @@ public final class SpacialExcision extends Skill {
                                 target, left0, right0, right1,
                                 flow0, flow0, flow1,
                                 materialU0, materialU0, materialU1,
-                                0.0f, 1.0f, 1.0f,
+                                1.0f,
                                 progress, progress, progress, visible, camera);
                         count += putLineTriangle(
                                 target, left0, right1, left1,
                                 flow0, flow1, flow1,
                                 materialU0, materialU1, materialU1,
-                                0.0f, 1.0f, 0.0f,
+                                0.0f,
                                 progress, progress, progress, visible, camera);
                     }
                     return count;
@@ -2095,7 +2094,7 @@ public final class SpacialExcision extends Skill {
                     var cameraPos = camera.pos();
                     var count = 0;
                     for (var i = 1; i + 1 < clipped.size(); i++) {
-                        putMaskVertex(target, clipped.get(0), cameraPos);
+                        putMaskVertex(target, clipped.getFirst(), cameraPos);
                         putMaskVertex(target, clipped.get(i), cameraPos);
                         putMaskVertex(target, clipped.get(i + 1), cameraPos);
                         count += 3;
@@ -2216,8 +2215,6 @@ public final class SpacialExcision extends Skill {
                         float materialUA,
                         float materialUB,
                         float materialUC,
-                        float materialVA,
-                        float materialVB,
                         float materialVC,
                         float alphaA,
                         float alphaB,
@@ -2226,17 +2223,17 @@ public final class SpacialExcision extends Skill {
                         CutCamera camera
                 ) {
                     if (!putLineClipVertex(
-                            lineClipScratchA, 0, a, flowA, materialUA, materialVA,
+                            lineClipScratchA, 0, a, flowA, materialUA, 0.0f,
                             alphaA, camera)
                             || !putLineClipVertex(
-                            lineClipScratchA, 1, b, flowB, materialUB, materialVB,
+                            lineClipScratchA, 1, b, flowB, materialUB, 1.0f,
                             alphaB, camera)
                             || !putLineClipVertex(
                             lineClipScratchA, 2, c, flowC, materialUC, materialVC,
                             alphaC, camera)) {
                         return 0;
                     }
-                    var clippedCount = prepareLineVertices(3, visible, camera);
+                    var clippedCount = prepareLineVertices(visible, camera);
                     if (clippedCount < 3) return 0;
                     var clipped = visible.clipOriginalToCameraFront()
                             ? lineClipScratchA : lineClipScratchB;
@@ -2277,15 +2274,14 @@ public final class SpacialExcision extends Skill {
                 }
 
                 private int prepareLineVertices(
-                        int inputCount,
                         VisibleCut visible,
                         CutCamera camera
                 ) {
                     var moved = lineClipScratchA;
-                    var movedCount = inputCount;
+                    var movedCount = 3;
                     if (visible.clipOriginalToCameraFront()) {
                         movedCount = clipLineVertices(
-                                lineClipScratchA, inputCount, 0.0f, lineClipScratchB);
+                                lineClipScratchA, 3, 0.0f, lineClipScratchB);
                         if (movedCount < 3) return 0;
                         moved = lineClipScratchB;
                     }
@@ -2714,11 +2710,13 @@ public final class SpacialExcision extends Skill {
 
         @SubscribePacket
         public static void handle(ActivatePacket packet) {
-            var player = packet.getPacketListener().getPlayer();
-            if (ACTIVE.containsKey(player)) return;
+            tryActivate(packet.getPacketListener().getPlayer());
+        }
 
+        public static boolean tryActivate(ServerPlayer player) {
+            if (ACTIVE.containsKey(player)) return false;
             var skill = Skills.SPACIAL_EXCISION.get();
-            skill.executeActive(player, (ctx, actualCost) -> {
+            return skill.executeActive(player, (ctx, actualCost) -> {
                 var server = player.level().getServer();
                 var startTick = server.getTickCount();
                 var context = new Context(player, UUID.randomUUID(), startTick,
@@ -2726,6 +2724,7 @@ public final class SpacialExcision extends Skill {
                 ACTIVE.put(player, context);
                 AbilitySystemServer.registerContext(context);
                 AbilityCastPresentation.triggerPose(player, SkillCastPoseId.TELEPORT_SPATIAL_SLICE, 10);
+                SkillSounds.SPACIAL_EXCISION_ON.play(player);
             });
         }
 
@@ -2787,7 +2786,7 @@ public final class SpacialExcision extends Skill {
 
         @SubscribeEvent
         public void onTeleportSkillStart(SkillExecutionStartEvent event) {
-            if (ended || !isOwnerTeleportExecution(event.context())) return;
+            if (ended || isNotOwnerTeleportExecution(event.context())) return;
             teleportExecutions.push(event.context());
             pending.put(event.context(), new ArrayList<>());
         }
@@ -2801,7 +2800,7 @@ public final class SpacialExcision extends Skill {
 
         @SubscribeEvent
         public void onTeleportSkillFinish(SkillExecutionFinishEvent event) {
-            if (!isOwnerTeleportExecution(event.context())) return;
+            if (isNotOwnerTeleportExecution(event.context())) return;
             var recorded = pending.remove(event.context());
             removeTeleportExecutionByIdentity(event.context());
             if (!event.successful() || recorded == null) return;
@@ -2827,6 +2826,7 @@ public final class SpacialExcision extends Skill {
 
         private void tickCombat(long now) {
             if (ended) return;
+            if (!segments.isEmpty()) SkillSounds.SPACIAL_EXCISION_RIFT.loop(player);
             for (var segment : List.copyOf(segments)) {
                 if (ended) break;
                 querySegment(now, segment);
@@ -2871,6 +2871,7 @@ public final class SpacialExcision extends Skill {
                             (float) Field.PERSISTENT_DAMAGE));
                     if (damaged) {
                         segment.persistentLastHitAges().put(target.getUUID(), age);
+                        SkillSounds.SPACIAL_EXCISION_PULSE.pulse(player, target.position(), 5);
                     }
                 }
                 if (isAttractionTarget(target)) {
@@ -2908,11 +2909,11 @@ public final class SpacialExcision extends Skill {
             return isEligibleCombatTarget(target) && !TeamRelations.areAllied(player, target);
         }
 
-        private boolean isOwnerTeleportExecution(ActiveExecutionContext context) {
-            if (context.player() != player) return false;
+        private boolean isNotOwnerTeleportExecution(ActiveExecutionContext context) {
+            if (context.player() != player) return true;
             var skill = context.skill();
-            return skill != Skills.SPACIAL_EXCISION.get()
-                    && skill.getCategory() == AbilityCategories.TELEPORT.get();
+            return skill == Skills.SPACIAL_EXCISION.get()
+                    || skill.getCategory() != AbilityCategories.TELEPORT.get();
         }
 
         private void recordSuccessfulTeleport(TeleportCompletedEvent event) {
@@ -2934,6 +2935,7 @@ public final class SpacialExcision extends Skill {
                     new HashMap<>()
             );
             segments.add(segment);
+            SkillSounds.SPACIAL_EXCISION_TEAR.play(player);
             var packet = new SegmentPacket(
                     sessionId, startTick, segment.createdTick(), endTick,
                     segment.dimension(), segment.start(), segment.end(),
@@ -2971,6 +2973,8 @@ public final class SpacialExcision extends Skill {
             pending.clear();
             teleportExecutions.clear();
             segments.clear();
+            SkillSounds.SPACIAL_EXCISION_RIFT.stop(player);
+            SkillSounds.SPACIAL_EXCISION_CLOSE.play(player);
             queryCandidates.clear();
             var packet = new EndPacket(sessionId);
             for (var observer : List.copyOf(observers)) {
@@ -3012,7 +3016,7 @@ public final class SpacialExcision extends Skill {
         static boolean intersectsExpandedAabb(
                 Vec3 start, Vec3 end, AABB bounds, double halfExtent
         ) {
-            if (!isFinite(start) || !isFinite(end) || !isFinite(bounds)
+            if (!isFinite(start) || !isFinite(end) || isNonFinite(bounds)
                     || !Double.isFinite(halfExtent) || halfExtent < 0.0) {
                 return false;
             }
@@ -3100,7 +3104,7 @@ public final class SpacialExcision extends Skill {
                 Vec3 velocity, AABB bounds, Vec3 start, Vec3 end, double knownDistance
         ) {
             var boundedVelocity = clampVelocity(isFinite(velocity) ? velocity : Vec3.ZERO);
-            if (!isFinite(bounds) || !isFinite(start) || !isFinite(end)) {
+            if (isNonFinite(bounds) || !isFinite(start) || !isFinite(end)) {
                 return boundedVelocity;
             }
 
@@ -3153,7 +3157,7 @@ public final class SpacialExcision extends Skill {
         }
 
         static double attractionDistance(AABB bounds, Vec3 start, Vec3 end) {
-            if (!isFinite(bounds) || !isFinite(start) || !isFinite(end)) {
+            if (isNonFinite(bounds) || !isFinite(start) || !isFinite(end)) {
                 return Double.POSITIVE_INFINITY;
             }
             var centerX = (bounds.minX + bounds.maxX) * 0.5;
@@ -3197,11 +3201,11 @@ public final class SpacialExcision extends Skill {
                     && Double.isFinite(value.y) && Double.isFinite(value.z);
         }
 
-        private static boolean isFinite(AABB bounds) {
-            return Double.isFinite(bounds.minX)
-                    && Double.isFinite(bounds.minY) && Double.isFinite(bounds.minZ)
-                    && Double.isFinite(bounds.maxX) && Double.isFinite(bounds.maxY)
-                    && Double.isFinite(bounds.maxZ);
+        private static boolean isNonFinite(AABB bounds) {
+            return !Double.isFinite(bounds.minX)
+                    || !Double.isFinite(bounds.minY) || !Double.isFinite(bounds.minZ)
+                    || !Double.isFinite(bounds.maxX) || !Double.isFinite(bounds.maxY)
+                    || !Double.isFinite(bounds.maxZ);
         }
 
         private static Vec3 clampVelocity(Vec3 velocity) {
@@ -3216,7 +3220,7 @@ public final class SpacialExcision extends Skill {
             return normalized.scale(MAX_PULL_SPEED / normalizedLength);
         }
 
-        public static record TickActions(boolean spawnStrike, boolean persistentDamage) {
+        public record TickActions(boolean spawnStrike, boolean persistentDamage) {
         }
     }
 

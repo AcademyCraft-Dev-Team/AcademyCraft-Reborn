@@ -14,7 +14,7 @@ import java.util.Collection;
 public abstract class MixinMisakaMaximumAttribute {
     @WrapMethod(method = "setBaseValue")
     private void academy$misakaMaximumBase(double value, Operation<Void> original) {
-        AttributeInstance self = (AttributeInstance) (Object) this;
+        AttributeInstance self = AttributeInstance.class.cast(this);
         if (!MisakaVitalState.beforeAttributeMutation(self)) return;
         boolean success = false;
         try { original.call(value); success = true; }
@@ -24,7 +24,7 @@ public abstract class MixinMisakaMaximumAttribute {
     @WrapMethod(method = {"addOrUpdateTransientModifier", "addTransientModifier", "addOrReplacePermanentModifier",
             "addPermanentModifier", "removeModifier(Lnet/minecraft/world/entity/ai/attributes/AttributeModifier;)V"})
     private void academy$misakaMaximumModifier(AttributeModifier modifier, Operation<Void> original) {
-        AttributeInstance self = (AttributeInstance) (Object) this;
+        AttributeInstance self = AttributeInstance.class.cast(this);
         if (!MisakaVitalState.beforeAttributeMutation(self)) return;
         boolean success = false;
         try { original.call(modifier); success = true; }
@@ -33,7 +33,7 @@ public abstract class MixinMisakaMaximumAttribute {
 
     @WrapMethod(method = "addPermanentModifiers")
     private void academy$misakaMaximumModifiers(Collection<AttributeModifier> modifiers, Operation<Void> original) {
-        AttributeInstance self = (AttributeInstance) (Object) this;
+        AttributeInstance self = AttributeInstance.class.cast(this);
         if (!MisakaVitalState.beforeAttributeMutation(self)) return;
         boolean success = false;
         try { original.call(modifiers); success = true; }
@@ -42,7 +42,7 @@ public abstract class MixinMisakaMaximumAttribute {
 
     @WrapMethod(method = "removeModifiers")
     private void academy$misakaMaximumClear(Operation<Void> original) {
-        AttributeInstance self = (AttributeInstance) (Object) this;
+        AttributeInstance self = AttributeInstance.class.cast(this);
         if (!MisakaVitalState.beforeAttributeMutation(self)) return;
         boolean success = false;
         try { original.call(); success = true; }
@@ -51,7 +51,7 @@ public abstract class MixinMisakaMaximumAttribute {
 
     @WrapMethod(method = "removeModifier(Lnet/minecraft/resources/Identifier;)Z")
     private boolean academy$misakaMaximumRemove(Identifier id, Operation<Boolean> original) {
-        AttributeInstance self = (AttributeInstance) (Object) this;
+        AttributeInstance self = AttributeInstance.class.cast(this);
         if (!MisakaVitalState.beforeAttributeMutation(self)) return false;
         boolean success = false;
         try { boolean result = original.call(id); success = true; return result; }
@@ -60,7 +60,7 @@ public abstract class MixinMisakaMaximumAttribute {
 
     @WrapMethod(method = "replaceFrom")
     private void academy$misakaMaximumReplace(AttributeInstance source, Operation<Void> original) {
-        AttributeInstance self = (AttributeInstance) (Object) this;
+        AttributeInstance self = AttributeInstance.class.cast(this);
         if (!MisakaVitalState.beforeAttributeMutation(self)) return;
         boolean success = false;
         try { original.call(source); success = true; }
@@ -69,7 +69,7 @@ public abstract class MixinMisakaMaximumAttribute {
 
     @WrapMethod(method = "apply")
     private void academy$misakaMaximumLoad(AttributeInstance.Packed packed, Operation<Void> original) {
-        AttributeInstance self = (AttributeInstance) (Object) this;
+        AttributeInstance self = AttributeInstance.class.cast(this);
         if (!MisakaVitalState.beforeAttributeMutation(self)) return;
         boolean success = false;
         try { original.call(packed); success = true; }

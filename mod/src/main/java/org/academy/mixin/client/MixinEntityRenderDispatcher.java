@@ -84,19 +84,19 @@ public abstract class MixinEntityRenderDispatcher {
     @Inject(method = "submit", at = @At("HEAD"))
     private void academy$captureSurfaceEntity(EntityRenderState state,
                                               CameraRenderState camera, double x, double y, double z,
-                                              PoseStack pose, SubmitNodeCollector collector,
-                                              CallbackInfo ci) {
+                                              PoseStack pose, SubmitNodeCollector ignoredCollector,
+                                              CallbackInfo ignoredCi) {
         WorldSurfaceMasks.capture(state, camera, x, y, z, pose);
     }
 
     @Inject(method = "shouldRender", at = @At("HEAD"), cancellable = true)
     private <E extends Entity> void academy$hideGodViewPlayer(
             E entity,
-            Frustum culler,
-            double camX,
-            double camY,
-            double camZ,
-            float partialTick,
+            Frustum ignoredCuller,
+            double ignoredCamX,
+            double ignoredCamY,
+            double ignoredCamZ,
+            float ignoredPartialTick,
             CallbackInfoReturnable<Boolean> cir
     ) {
         if (EntityCutClient.hides(entity)

@@ -14,22 +14,22 @@ class SpacialExcisionFieldTest {
     @Test
     void originalThreeByThreeCrackDamageRangeIsSmallerThanTheAttractionRange() {
         assertTrue(SpacialExcision.Field.intersectsExpandedAabb(
-                START, END, bounds(5.0, 1.4, 0.0),
+                START, END, midpointBounds(1.4, 0.0),
                 SpacialExcision.Field.DAMAGE_HALF_EXTENT));
         assertFalse(SpacialExcision.Field.intersectsExpandedAabb(
-                START, END, bounds(5.0, 1.6, 0.0),
+                START, END, midpointBounds(1.6, 0.0),
                 SpacialExcision.Field.DAMAGE_HALF_EXTENT));
         assertTrue(SpacialExcision.Field.intersectsExpandedAabb(
-                START, END, bounds(5.0, 3.4, 0.0),
+                START, END, midpointBounds(3.4, 0.0),
                 SpacialExcision.Field.ATTRACTION_HALF_EXTENT));
         assertFalse(SpacialExcision.Field.intersectsExpandedAabb(
-                START, END, bounds(5.0, 3.6, 0.0),
+                START, END, midpointBounds(3.6, 0.0),
                 SpacialExcision.Field.ATTRACTION_HALF_EXTENT));
     }
 
     @Test
     void tickActionsRespectSpawnWindowAndPersistentCooldown() {
-        var inside = bounds(5.0, 1.4, 0.0);
+        var inside = midpointBounds(1.4, 0.0);
         assertTrue(SpacialExcision.Field.tickActions(
                 0, true, true, inside, START, END).spawnStrike());
         assertTrue(SpacialExcision.Field.tickActions(
@@ -45,19 +45,20 @@ class SpacialExcisionFieldTest {
     @Test
     void attractionRemainsFiniteBoundedAndStrongerNearTheCrack() {
         var near = SpacialExcision.Field.pulledVelocity(
-                Vec3.ZERO, bounds(5.0, 0.0, 0.5), START, END);
+                Vec3.ZERO, midpointBounds(0.0, 0.5), START, END);
         var far = SpacialExcision.Field.pulledVelocity(
-                Vec3.ZERO, bounds(5.0, 0.0, 3.0), START, END);
+                Vec3.ZERO, midpointBounds(0.0, 3.0), START, END);
 
         assertTrue(SpacialExcision.Field.isFinite(near));
         assertTrue(SpacialExcision.Field.isFinite(far));
         assertTrue(Math.abs(near.z) > Math.abs(far.z));
         assertTrue(near.length() <= SpacialExcision.Field.MAX_PULL_SPEED + EPSILON);
         assertEquals(Vec3.ZERO, SpacialExcision.Field.pulledVelocity(
-                Vec3.ZERO, bounds(5.0, 0.0, 3.6), START, END));
+                Vec3.ZERO, midpointBounds(0.0, 3.6), START, END));
     }
 
-    private static AABB bounds(double x, double y, double z) {
+    private static AABB midpointBounds(double y, double z) {
+        double x = 5.0;
         return new AABB(x - 0.05, y - 0.05, z - 0.05,
                 x + 0.05, y + 0.05, z + 0.05);
     }

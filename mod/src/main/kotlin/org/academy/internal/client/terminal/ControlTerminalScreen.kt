@@ -4,8 +4,10 @@ import net.minecraft.network.chat.Component
 import net.neoforged.neoforge.client.network.ClientPacketDistributor
 import org.academy.api.client.gui.drawable.ColorDrawable
 import org.academy.api.client.gui.drawable.StateListDrawable
+import org.academy.api.client.gui.event.OnClickListener
 import org.academy.api.client.gui.layout.Gravity
 import org.academy.api.client.gui.layout.Orientation
+import org.academy.api.client.gui.layout.SizeMode
 import org.academy.api.client.gui.screen.UiScreen
 import org.academy.api.client.gui.text.model.Ellipsize
 import org.academy.api.client.gui.widget.ButtonWidget
@@ -403,7 +405,7 @@ class ControlTerminalScreen(initial: State) : UiScreen(Component.translatable("i
 
     private fun button(value: String, selected: Boolean, run: () -> Unit) = ButtonWidget().apply {
         val caption = text(value).apply {
-            layoutParams = FrameLayoutWidget.LayoutParams().sizeMode(org.academy.api.client.gui.layout.SizeMode.MATCH_PARENT)
+            layoutParams = FrameLayoutWidget.LayoutParams().sizeMode(SizeMode.MATCH_PARENT)
                 .marginHorizontal(3f)
             gravity = Gravity.CENTER
         }
@@ -414,7 +416,7 @@ class ControlTerminalScreen(initial: State) : UiScreen(Component.translatable("i
             addState(Widget.HOVERED, ColorDrawable(0x50FFFFFF))
             addState(Widget.FOCUSED, ColorDrawable(0x50FFFFFF))
         }
-        onClickListener = org.academy.api.client.gui.event.OnClickListener { run() }
+        onClickListener = OnClickListener { run() }
     }
 
     private fun input(value: String, hint: String, limit: Int, x: Float, y: Float, w: Float, changed: (String) -> Unit) {

@@ -11,7 +11,8 @@ public final class EntityDeathService {
     private EntityDeathService() {}
 
     public static boolean completeLethalDamage(ServerLevel level, LivingEntity target, DamageSource source) {
-        return provider.completeLethalDamage(level, target, source);
+        return Objects.requireNonNull(provider, "EntityDeathService has not been initialized")
+                .completeLethalDamage(level, target, source);
     }
 
     public interface Provider {

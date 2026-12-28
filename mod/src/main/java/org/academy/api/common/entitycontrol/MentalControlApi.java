@@ -159,7 +159,7 @@ public final class MentalControlApi {
         return current == null ? 0L : current.resistanceRemainingTicks(subject);
     }
 
-    public static boolean hasMentalProtection(LivingEntity subject) {
+    public static boolean hasMentalProtection(@Nullable LivingEntity subject) {
         var current = backend;
         return subject != null && !MentalImmunity.isSuppressed(subject)
                 && ((current != null && current.isProtectedTarget(subject))

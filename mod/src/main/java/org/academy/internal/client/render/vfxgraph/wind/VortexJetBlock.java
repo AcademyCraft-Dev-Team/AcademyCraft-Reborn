@@ -16,7 +16,7 @@ final class VortexJetBlock {
     private VortexJetBlock() {
     }
 
-    static SimNode create(VfxBlock block, PortValueSource ports) {
+    static SimNode create(VfxBlock block, PortValueSource ignoredPorts) {
         var properties = block.properties();
         var side = BlockProps.getFloat(properties, "side", 1f) < 0f ? -1f : 1f;
         var root = BlockProps.getFloat(properties, "root_x", 0.18f);

@@ -33,7 +33,7 @@ public final class ElectricAttachmentEmitter {
         return List.copyOf(properties);
     }
 
-    public static SimNode shield(VfxBlock block, PortValueSource ports) {
+    public static SimNode shield(VfxBlock block, PortValueSource ignoredPorts) {
         var group = ArcGroups.next();
         float[] epoch = {Float.NaN};
         var path = new ArcCurve();
@@ -70,7 +70,7 @@ public final class ElectricAttachmentEmitter {
         };
     }
 
-    public static SimNode paths(VfxBlock block, PortValueSource ports) {
+    public static SimNode paths(VfxBlock block, PortValueSource ignoredPorts) {
         var group = ArcGroups.next();
         float[] epoch = {Float.NaN};
         return (buffer, ctx) -> {

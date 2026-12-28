@@ -7,7 +7,6 @@ import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.network.ServerGamePacketListenerImpl;
-import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.TamableAnimal;
 import net.minecraft.world.phys.Vec3;
@@ -26,6 +25,7 @@ import org.academy.api.common.ability.AbilityLevel;
 import org.academy.api.common.ability.DevCondition;
 import org.academy.api.common.ability.Skill;
 import org.academy.api.common.ability.SkillCastPoseId;
+import org.academy.api.common.ability.data.SkillData;
 import org.academy.api.common.damage.SkillDamageSource;
 import org.academy.api.common.gson.TypeHandler;
 import org.academy.api.server.ability.AbilityCastPresentation;
@@ -46,7 +46,7 @@ import org.academy.internal.common.ability.aeromanip.skills.lv4.VortexPull;
 import org.academy.internal.common.ability.aeromanip.targeting.AeromanipTargeting;
 import org.academy.internal.common.ability.proficiency.ProficiencyPolicy;
 import org.academy.internal.common.network.PacketTypes;
-import org.academy.internal.common.sounds.SoundEvents;
+import org.academy.internal.common.sounds.SkillSounds;
 import org.academy.internal.common.world.damagesource.DamageTypes;
 import org.academy.internal.server.ability.AbilitySystemServer;
 import org.academy.internal.server.damage.AbilityDamageService;
@@ -131,7 +131,7 @@ public final class VacuumDomain extends Skill {
         ToggleStatusHud.Companion.registerStateProvider(
                 Skills.VACUUM_DOMAIN.get(),
                 () -> AbilitySystemClient.getSkillData(Skills.VACUUM_DOMAIN.get())
-                        .map(data -> data.isEnabled())
+                        .map(SkillData::isEnabled)
                         .orElse(false));
     }
 
@@ -207,6 +207,10 @@ public final class VacuumDomain extends Skill {
 
         public static void stop(ServerPlayer player) {
             var domain = ACTIVE.remove(player);
+            if (domain != null) {
+                SkillSounds.VACUUM_DOMAIN_VACUUM.stop(player);
+                SkillSounds.VACUUM_DOMAIN_RETURN.play(player);
+            }
             if (domain != null) domain.query.close();
         }
         private static void disable(ServerPlayer player, VacuumDomain skill) {
@@ -314,21 +318,21 @@ public final class VacuumDomain extends Skill {
                 Server.disable(player, skill);
                 return;
             }
+            SkillSounds.VACUUM_DOMAIN_VACUUM.loop(player);
             if (opened) {
+                SkillSounds.VACUUM_DOMAIN_OPEN.play(player);
                 AbilityCastPresentation.triggerPose(player, SkillCastPoseId.AERO_DOME_HOLD, 10);
-                player.level().playSound(null, player.blockPosition(), SoundEvents.AIRFLOW_DOMAIN.get(),
-                        SoundSource.PLAYERS, 0.55f, 0.9f + player.getRandom().nextFloat() * 0.2f);
             }
             Server.applyDomain(player, skill.getEffectiveProficiencyMilestone(player));
         }
 
         @SubscribeEvent public static void logout(PlayerEvent.PlayerLoggedOutEvent event) {
-            if (event.getEntity() instanceof ServerPlayer player) Server.stop(player);
+            Server.stop(event.getEntity());
         }
         @SubscribeEvent public static void dimension(PlayerEvent.PlayerChangedDimensionEvent event) {
-            if (event.getEntity() instanceof ServerPlayer player) Server.stop(player);
+            Server.stop(event.getEntity());
         }
-        @SubscribeEvent public static void stopped(ServerStoppedEvent event) {
+        @SubscribeEvent public static void stopped(ServerStoppedEvent ignored) {
             Server.ACTIVE.values().forEach(domain -> domain.query.close()); Server.ACTIVE.clear();
         }
     }

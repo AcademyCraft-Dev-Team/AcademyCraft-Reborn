@@ -4,6 +4,7 @@ import net.minecraft.world.phys.Vec3;
 import org.academy.api.common.structure.LegacyMotionUnits;
 import org.academy.api.common.structure.StructurePhysicsControl;
 import org.academy.api.common.ability.program.ProgramPowerScale;
+import org.jspecify.annotations.Nullable;
 
 import java.util.List;
 
@@ -48,7 +49,7 @@ public final class JetStructureControl {
     }
 
     public static Vec3 combinedThrustForce(
-            List<Vec3> thrustDirections,
+            @Nullable List<Vec3> thrustDirections,
             double mass,
             float power,
             int milestone
@@ -89,7 +90,7 @@ public final class JetStructureControl {
     }
 
     public static ThrustGroup thrustGroup(
-            List<ThrustAnchor> anchors,
+            @Nullable List<ThrustAnchor> anchors,
             Vec3 centerOfMass,
             double mass,
             float power,

@@ -9,6 +9,7 @@ import net.minecraft.world.phys.Vec3;
 import org.academy.AcademyCraft;
 import org.academy.api.common.structure.*;
 import org.academy.api.common.structure.upgrade.StructureCaptureExtractions;
+import org.academy.nativebridge.physics.NativePhysicsException;
 import org.academy.nativebridge.physics.PhysicsBox;
 import org.academy.nativebridge.physics.PhysicsPose;
 import org.academy.nativebridge.physics.PhysicsQuaternion;
@@ -68,10 +69,11 @@ public final class SubLevelRuntime {
         this.universe = Objects.requireNonNull(universe, "universe");
         this.manifest = manifest;
         this.terrain = terrain;
-        if (host.getServer() != storage.level().getServer()) {
+        var storageLevel = storage.level();
+        if (host.getServer() != storageLevel.getServer()) {
             throw new IllegalArgumentException("Host and plot storage belong to different servers");
         }
-        if (host == storage.level()) {
+        if (host == storageLevel) {
             throw new IllegalArgumentException("A SubLevel host cannot be the plot dimension");
         }
         SubLevelCollisionRuntime.register(host, collision);
@@ -177,8 +179,9 @@ public final class SubLevelRuntime {
     }
 
     public void flushStorage() {
-        storage.level().save(null, true, false);
-        if (NativeStructureStorageErrors.failed(storage.level())) {
+        var storageLevel = storage.level();
+        storageLevel.save(null, true, false);
+        if (NativeStructureStorageErrors.failed(storageLevel)) {
             throw new IllegalStateException("SubLevel plot save failed");
         }
     }
@@ -307,11 +310,12 @@ public final class SubLevelRuntime {
         if (!host.getServer().isSameThread()) throw new IllegalStateException("SubLevel edits require the server thread");
         if (padding < 0 || padding > 1 || additions < 0 || additions > 2) return false;
         var managed = subLevels.get(id);
+        var storageLevel = storage.level();
         if (managed == null || !SubLevelServer.published(managed.subLevel) || restorationIsolation.containsKey(id)
                 || StructureCaptureCoordinator.isPending(host.getServer(), budgetReference(managed.subLevel))
-                || target.getY() < storage.level().getMinY() || target.getY() >= storage.level().getMaxY()) return false;
-        var bounds = SubLevelGrowth.include(managed.subLevel.localBounds(), target, padding, storage.level().getMinY(), storage.level().getMaxY());
-        if (!SubLevelGrowth.valid(bounds, storage.level().getMinY(), storage.level().getMaxY())) return false;
+                || target.getY() < storageLevel.getMinY() || target.getY() >= storageLevel.getMaxY()) return false;
+        var bounds = SubLevelGrowth.include(managed.subLevel.localBounds(), target, padding, storageLevel.getMinY(), storageLevel.getMaxY());
+        if (!SubLevelGrowth.valid(bounds, storageLevel.getMinY(), storageLevel.getMaxY())) return false;
         int count = 0;
         int limit = LiveStructureProvenance.metadata(host.getServer(), budgetReference(managed.subLevel)).isPresent()
                 ? StructureCaptureRequest.MAXIMUM_BLOCKS
@@ -667,7 +671,7 @@ public final class SubLevelRuntime {
                 terrainNeedsUpdate = false;
             }
         }
-        recordPhases(serverTick, work, StructureSimulationBudget.Phase.TERRAIN_SCAN,
+        recordPhases(work, StructureSimulationBudget.Phase.TERRAIN_SCAN,
                 System.nanoTime() - terrainStart, terrainUpdated ? 1 : 0);
         long physicsStart = System.nanoTime();
         var blocked = new LinkedHashSet<SubLevelId>();
@@ -743,7 +747,7 @@ public final class SubLevelRuntime {
         }
     }
 
-    private void recordPhases(long serverTick, List<StructureSimulationBudget.WorkItem> work,
+    private void recordPhases(List<StructureSimulationBudget.WorkItem> work,
                               StructureSimulationBudget.Phase phase, long elapsedNanos, long workUnits) {
         if (work.isEmpty()) return;
         long perStructure = Math.max(0L, elapsedNanos / work.size());
@@ -1045,8 +1049,13 @@ public final class SubLevelRuntime {
 
     private boolean addBody(SubLevelId id, PhysicsPose pose, List<PhysicsBox> boxes) {
         if (universe.activeCount() >= SubLevelPhysicsUniverse.MAX_ACTIVE) return false;
-        universe.add(id, pose, boxes);
-        return true;
+        try {
+            universe.add(id, pose, boxes);
+            return true;
+        } catch (NativePhysicsException failure) {
+            if (failure.status() == 3) return false;
+            throw failure;
+        }
     }
 
     private void remember(SubLevel subLevel) {

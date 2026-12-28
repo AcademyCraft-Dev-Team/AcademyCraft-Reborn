@@ -13,7 +13,7 @@ public abstract class MixinTemporalTrackingEmitter {
     @WrapMethod(method = "tick")
     private void academy$trackEmitter(Operation<Void> original) {
         if (TemporalReplayClient.active()) {
-            var entity = ((TrackingEmitter) (Object) this).entity;
+            var entity = TrackingEmitter.class.cast(this).entity;
             var track = TemporalReplayClient.track(entity);
             if (track != null && track.playing()) return;
             TemporalParticleHistory.emit(entity, () -> original.call());

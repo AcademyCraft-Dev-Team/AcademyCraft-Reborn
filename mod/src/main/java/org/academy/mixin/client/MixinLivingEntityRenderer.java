@@ -40,8 +40,8 @@ public abstract class MixinLivingEntityRenderer<S extends LivingEntityRenderStat
     private void academy$highlightAddonTarget(
             LivingEntity entity,
             S state,
-            float partialTick,
-            CallbackInfo ci
+            float ignoredPartialTick,
+            CallbackInfo ignoredCi
     ) {
         var addonOutline = ClientAddonHooks.entityOutlineColor(entity);
         if (addonOutline != null) state.outlineColor = addonOutline;

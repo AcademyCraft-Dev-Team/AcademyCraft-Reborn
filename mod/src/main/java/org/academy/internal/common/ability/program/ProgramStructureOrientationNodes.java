@@ -31,19 +31,21 @@ public final class ProgramStructureOrientationNodes {
     }
 
     public static ProgramNodeType<Boolean> groupRotateType(ProgramNodeScope scope) {
-        return new OrientationNodeType<>(MapCodec.unit(false).codec(), groupSchema("pose", ProgramValueTypes.STRUCTURE_POSE), scope);
+        return new OrientationNodeType<>(MapCodec.unit(false).codec(),
+                groupSchema(ProgramPortDefinition.optionalInput("pose", ProgramValueTypes.STRUCTURE_POSE)), scope);
     }
     public static ProgramNodeType<ResetConfiguration> groupResetType(ProgramNodeScope scope) {
-        return new OrientationNodeType<>(ResetConfiguration.CODEC, groupSchema(null, null), scope);
+        return new OrientationNodeType<>(ResetConfiguration.CODEC, groupSchema(null), scope);
     }
     public static ProgramNodeType<SpinConfiguration> groupSpinType(ProgramNodeScope scope) {
-        return new OrientationNodeType<>(SpinConfiguration.CODEC, groupSchema("axis", ProgramValueTypes.DIRECTION), scope);
+        return new OrientationNodeType<>(SpinConfiguration.CODEC,
+                groupSchema(ProgramPortDefinition.optionalInput("axis", ProgramValueTypes.DIRECTION)), scope);
     }
-    private static ProgramNodeSchema groupSchema(@Nullable String parameter, @Nullable ProgramValueType type) {
+    private static ProgramNodeSchema groupSchema(@Nullable ProgramPortDefinition parameter) {
         var inputs = new ArrayList<>(List.of(ProgramPortDefinition.requiredInput("flow", ProgramValueTypes.FLOW),
                 ProgramPortDefinition.optionalInput("structures", ProgramValueTypes.STRUCTURE_SET),
                 ProgramPortDefinition.optionalInput("structure", ProgramValueTypes.STRUCTURE_REFERENCE)));
-        if (parameter != null) inputs.add(ProgramPortDefinition.optionalInput(parameter, type));
+        if (parameter != null) inputs.add(parameter);
         return new ProgramNodeSchema(inputs, List.of(ProgramPortDefinition.output("structures", ProgramValueTypes.STRUCTURE_SET),
                 ProgramPortDefinition.output("result", ProgramValueTypes.STRUCTURE_OPERATION_RESULT),
                 ProgramPortDefinition.output("flow", ProgramValueTypes.FLOW)));

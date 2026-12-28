@@ -306,12 +306,12 @@ public final class TemporalEntityTracking {
 
     @SubscribeEvent
     public static void login(PlayerEvent.PlayerLoggedInEvent event) {
-        if (event.getEntity() instanceof ServerPlayer player) sendVisualFields(player);
+        sendVisualFields(event.getEntity());
     }
 
     @SubscribeEvent
     public static void changeDimension(PlayerEvent.PlayerChangedDimensionEvent event) {
-        if (event.getEntity() instanceof ServerPlayer player) sendVisualFields(player);
+        sendVisualFields(event.getEntity());
     }
 
     private static void sendVisualFields(ServerPlayer player) {

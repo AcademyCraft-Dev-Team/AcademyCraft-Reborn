@@ -20,15 +20,14 @@ public final class PrecisionEditorGeometry {
         var compactRight = panelW < 760;
         var leftW = (compactLeft || collapseLeft) ? 18 : panelW < 760 ? 96 : 112;
         var rightW = (compactRight || collapseRight) ? 18 : 128;
-        var leftX = panelX;
         var rightX = panelX + panelW - rightW;
-        var canvasX = leftX + leftW + 3;
+        var canvasX = panelX + leftW + 3;
         var canvasY = panelY + 22;
         var canvasW = Math.max(40, rightX - canvasX - 3);
         var canvasH = Math.max(40, panelH - 40);
         return new Layout(
                 panelX, panelY, panelW, panelH,
-                leftX, leftW, rightX, rightW,
+                panelX, leftW, rightX, rightW,
                 canvasX, canvasY, canvasW, canvasH,
                 compactLeft, compactRight
         );

@@ -12,6 +12,7 @@ import org.junit.jupiter.api.Test;
 
 import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
+import java.util.Objects;
 
 class VfxFireLayerTest {
     @Test
@@ -21,7 +22,7 @@ class VfxFireLayerTest {
         var ops = new VfxOperatorRegistry();
         VfxBlocks.registerAll(metadata, blocks);
         VfxOperators.registerAll(metadata, ops);
-        var stream = getClass().getResourceAsStream("/assets/academy/vfxgraph/demo_fire.json");
+        var stream = Objects.requireNonNull(getClass().getResourceAsStream("/assets/academy/vfxgraph/demo_fire.json"));
         var json = JsonParser.parseReader(new InputStreamReader(stream, StandardCharsets.UTF_8)).getAsJsonObject();
         var system = new JsonVfxGraphCodec(metadata).decode(json);
         var sim = new VfxSystemSimulator(system, blocks, ops, 42L, system.parameters());

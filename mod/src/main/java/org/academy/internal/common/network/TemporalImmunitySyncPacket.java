@@ -6,7 +6,6 @@ import net.minecraft.core.UUIDUtil;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.server.MinecraftServer;
-import net.minecraft.server.level.ServerPlayer;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.entity.player.PlayerEvent;
@@ -143,7 +142,7 @@ public final class TemporalImmunitySyncPacket
 
         @SubscribeEvent
         public static void onLogin(PlayerEvent.PlayerLoggedInEvent event) {
-            if (!(event.getEntity() instanceof ServerPlayer player)) return;
+            var player = event.getEntity();
             var server = player.level().getServer();
             var context = (MinecraftServerContext) server;
             if (!context.hasAcademyCraftServer()) return;

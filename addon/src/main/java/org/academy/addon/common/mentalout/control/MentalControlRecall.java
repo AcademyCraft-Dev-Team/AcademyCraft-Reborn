@@ -6,6 +6,7 @@ import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.phys.AABB;
+import org.jspecify.annotations.Nullable;
 
 import java.util.*;
 
@@ -19,7 +20,7 @@ public final class MentalControlRecall {
     private MentalControlRecall() {
     }
 
-    public static void suppressUntilExit(ServerPlayer controller, Mob subject) {
+    public static void suppressUntilExit(@Nullable ServerPlayer controller, @Nullable Mob subject) {
         if (controller == null || subject == null) return;
         suppressUntilExit(controller.getUUID(), subject.getUUID());
     }
@@ -29,7 +30,7 @@ public final class MentalControlRecall {
         SUPPRESSED_UNTIL_EXIT.computeIfAbsent(controllerId, _ -> new HashSet<>()).add(subjectId);
     }
 
-    public static void allow(ServerPlayer controller, Mob subject) {
+    public static void allow(@Nullable ServerPlayer controller, @Nullable Mob subject) {
         if (controller == null || subject == null) return;
         allow(controller.getUUID(), subject.getUUID());
     }
@@ -42,12 +43,12 @@ public final class MentalControlRecall {
         if (suppressed.isEmpty()) SUPPRESSED_UNTIL_EXIT.remove(controllerId);
     }
 
-    static boolean isSuppressed(UUID controllerId, UUID subjectId) {
+    static boolean isSuppressed(@Nullable UUID controllerId, @Nullable UUID subjectId) {
         if (controllerId == null || subjectId == null) return false;
         return SUPPRESSED_UNTIL_EXIT.getOrDefault(controllerId, Set.of()).contains(subjectId);
     }
 
-    public static void releaseController(UUID controllerId) {
+    public static void releaseController(@Nullable UUID controllerId) {
         if (controllerId != null) SUPPRESSED_UNTIL_EXIT.remove(controllerId);
     }
 

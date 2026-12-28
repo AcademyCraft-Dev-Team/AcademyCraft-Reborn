@@ -53,14 +53,14 @@ public abstract class MixinHealthDataItem implements HealthDataOwner, ShieldData
         }
         if (academy$healthOwner != null && (EntityExecutionService.isTerminal(academy$healthOwner)
                 || EntityDeathRuntime.isLethal(academy$healthOwner))) {
-            original.call(item, Float.valueOf(0));
+            original.call(item, 0.0f);
             return;
         }
         if (academy$healthOwner != null && MisakaVitalState.protects(academy$healthOwner)) {
             MisakaVitalState.writeHealthData(academy$healthOwner, requested, value -> VitalSuppressionService.commitHealthWrite(
                     academy$healthOwner, (float) value, bounded -> {
                 float settled = (float) bounded;
-                original.call(item, Float.valueOf(settled));
+                original.call(item, settled);
                 return item.getValue() instanceof Float actual && Float.compare(actual, settled) == 0;
             }));
             return;
@@ -77,7 +77,7 @@ public abstract class MixinHealthDataItem implements HealthDataOwner, ShieldData
             HealthLossGuards.commit(subject, VectorHealthLedger.guardHealth(subject, current), guarded,
                     protectedValue -> VitalSuppressionService.commitHealthWrite(subject, (float) protectedValue,
                             bounded -> VectorHealthLedger.commitGuardSubmission(subject, (float) bounded, settled -> {
-                                original.call(item, Float.valueOf((float) settled));
+                                original.call(item, (float) settled);
                                 return item.getValue() instanceof Float actual && Float.compare(actual, (float) settled) == 0;
                             })));
             return;
@@ -86,7 +86,7 @@ public abstract class MixinHealthDataItem implements HealthDataOwner, ShieldData
         HealthLossGuards.commit(academy$healthOwner, current, guarded, protectedValue -> VitalSuppressionService.commitHealthWrite(
                 academy$healthOwner, (float) protectedValue, bounded -> {
             var settled = (float) bounded;
-            original.call(item, Float.valueOf(settled));
+            original.call(item, settled);
             var accepted = item.getValue() instanceof Float actual && Float.compare(actual, settled) == 0;
             if (accepted) VectorHealthLedger.recordWrite(academy$healthOwner, settled);
             return accepted;

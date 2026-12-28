@@ -12,6 +12,6 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 public abstract class MixinServerLevelNativeStructureDrops {
     @Inject(method = "addFreshEntity", at = @At("HEAD"), cancellable = true)
     private void academy$captureNativeMiningItem(Entity entity, CallbackInfoReturnable<Boolean> callback) {
-        if (NativeStructureBreakDrops.tryCapture((ServerLevel) (Object) this, entity)) callback.setReturnValue(true);
+        if (NativeStructureBreakDrops.tryCapture(ServerLevel.class.cast(this), entity)) callback.setReturnValue(true);
     }
 }

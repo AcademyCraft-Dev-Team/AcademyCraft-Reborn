@@ -33,12 +33,12 @@ public final class ChunkMapViewClient {
         viewDirty = true;
     }
 
-    public void release(ResourceKey<Level> dimension) {
+    public void release(@Nullable ResourceKey<Level> dimension) {
         if (dimension == null) return;
         MisakaNetworkClient.send(new ChunkLeapPackets.ViewReleasePacket(dimension.identifier().toString()));
     }
 
-    public void tick(ResourceKey<Level> dimension, ChunkLeapRegion visible, boolean autoLoad) {
+    public void tick(@Nullable ResourceKey<Level> dimension, ChunkLeapRegion visible, boolean autoLoad) {
         if (dimension == null) return;
         if (lastDimension != null && !lastDimension.equals(dimension)) {
             release(lastDimension);
@@ -69,7 +69,7 @@ public final class ChunkMapViewClient {
 
     private static ChunkLeapRegion clamp(ResourceKey<Level> dimension, ChunkLeapRegion visible) {
         var radiusSide = ChunkLeapClientConfig.viewRadiusChunks() * 2;
-        var maxSide = Math.max(1, Math.min(MAX_REQUEST_SIDE, radiusSide));
+        var maxSide = Math.clamp(radiusSide, 1, MAX_REQUEST_SIDE);
         var width = Math.min(visible.width(), maxSide);
         var height = Math.min(visible.height(), maxSide);
         if ((long) width * height > MAX_REQUEST_CHUNKS) {

@@ -27,7 +27,7 @@ final class TemporalEquipmentFrame {
     }
 
     static @Nullable TemporalEquipmentFrame capture(LivingEntity entity, @Nullable TemporalEquipmentFrame previous) {
-        if (!available(entity)) return null;
+        if (unavailable(entity)) return null;
         int size = entity instanceof Player ? PLAYER_SLOTS : EQUIPMENT.length;
         int selected = selection(entity);
         var slots = previous == null ? new ItemStackTemplate[size] : previous.slots;
@@ -42,7 +42,7 @@ final class TemporalEquipmentFrame {
     }
 
     boolean restore(LivingEntity entity) {
-        if (!available(entity)) return false;
+        if (unavailable(entity)) return false;
         boolean rearranged = false;
         for (int i = 0; i < slots.length; i++) {
             if (!ItemStack.matches(read(entity, i), slots[i])) {
@@ -96,12 +96,12 @@ final class TemporalEquipmentFrame {
         return result;
     }
 
-    private static boolean available(LivingEntity entity) {
-        if (!((TemporalEquipmentSync) entity).academy$hasStandardEquipment()) return false;
-        if (!(entity instanceof Player)) return true;
-        return entity instanceof ServerPlayer player && player.getInventory().getClass() == Inventory.class
-                && player.containerMenu == player.inventoryMenu && player.inventoryMenu.getCarried().isEmpty()
-                && player.inventoryMenu.getCraftSlots().isEmpty();
+    private static boolean unavailable(LivingEntity entity) {
+        if (!((TemporalEquipmentSync) entity).academy$hasStandardEquipment()) return true;
+        if (!(entity instanceof Player)) return false;
+        return !(entity instanceof ServerPlayer player) || player.getInventory().getClass() != Inventory.class
+                || player.containerMenu != player.inventoryMenu || !player.inventoryMenu.getCarried().isEmpty()
+                || !player.inventoryMenu.getCraftSlots().isEmpty();
     }
 
     private static int selection(LivingEntity entity) {

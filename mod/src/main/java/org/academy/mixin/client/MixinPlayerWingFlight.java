@@ -12,7 +12,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 @Mixin(Player.class)
 public abstract class MixinPlayerWingFlight {
     @Inject(method = "travel", at = @At("HEAD"), cancellable = true)
-    private void academy$travelWithWings(Vec3 input, CallbackInfo ci) {
-        if ((Object) this instanceof LocalPlayer player && WingFlightClient.travel(player)) ci.cancel();
+    private void academy$travelWithWings(Vec3 ignoredInput, CallbackInfo ci) {
+        if (Player.class.cast(this) instanceof LocalPlayer player && WingFlightClient.travel(player)) ci.cancel();
     }
 }

@@ -6,6 +6,7 @@ import net.minecraft.resources.Identifier
 import net.neoforged.fml.loading.FMLPaths
 import org.academy.AcademyCraft
 import org.academy.api.client.gui.texture.ImageTextureProvider
+import org.academy.internal.common.music.SharedTrackEntry
 import org.academy.internal.common.music.provider.MusicIoExecutor
 import org.academy.api.client.resources.R
 import org.academy.internal.client.app.music.data.MusicInfo
@@ -45,7 +46,7 @@ object AlbumArtworkCache {
     /**
      * 共享播放（音乐室/点播）曲目封面的懒加载查找喵。
      */
-    fun textureFor(entry: org.academy.internal.common.music.SharedTrackEntry): Identifier {
+    fun textureFor(entry: SharedTrackEntry): Identifier {
         if (entry.provider() == "local" || entry.trackId().isBlank()) {
             return R.textures.gui.app.music.icon
         }

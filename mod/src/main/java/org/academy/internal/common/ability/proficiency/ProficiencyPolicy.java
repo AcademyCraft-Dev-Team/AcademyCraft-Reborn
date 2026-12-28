@@ -110,9 +110,8 @@ public final class ProficiencyPolicy {
 
         @SubscribeEvent
         public static void onLogin(PlayerEvent.PlayerLoggedInEvent event) {
-            if (event.getEntity() instanceof ServerPlayer player) {
-                MisakaNetworkServer.send(player, new SyncPacket(server(player)));
-            }
+            var player = event.getEntity();
+            MisakaNetworkServer.send(player, new SyncPacket(server(player)));
         }
     }
 

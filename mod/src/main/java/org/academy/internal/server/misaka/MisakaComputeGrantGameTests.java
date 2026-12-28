@@ -2,8 +2,12 @@ package org.academy.internal.server.misaka;
 
 import com.mojang.authlib.GameProfile;
 import com.mojang.serialization.MapCodec;
+import net.minecraft.core.Holder;
 import net.minecraft.core.registries.Registries;
-import net.minecraft.gametest.framework.*;
+import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.gametest.framework.GameTestInstance;
+import net.minecraft.gametest.framework.TestData;
+import net.minecraft.gametest.framework.TestEnvironmentDefinition;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.resources.Identifier;
@@ -11,6 +15,7 @@ import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Rotation;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
@@ -23,11 +28,7 @@ import org.academy.api.common.misaka.MisakaComputeDevices;
 import org.academy.api.common.misaka.MisakaComputePresence;
 import org.academy.api.common.misaka.MisakaComputeSpendMode;
 
-import java.util.ArrayList;
-import java.util.HashMap;
-import java.util.List;
-import java.util.Map;
-import java.util.UUID;
+import java.util.*;
 
 @EventBusSubscriber
 public final class MisakaComputeGrantGameTests {
@@ -46,7 +47,7 @@ public final class MisakaComputeGrantGameTests {
     private static void registerTests(RegisterGameTestsEvent event) {
         var environment = event.registerEnvironment(TYPE, new TestEnvironmentDefinition.AllOf(List.of()));
         event.registerTest(AcademyCraft.academy("misaka_compute_grants"), new Instance(new TestData<>(
-                environment, net.minecraft.world.level.Level.OVERWORLD, Identifier.withDefaultNamespace("empty"), 100, 0, true,
+                environment, Level.OVERWORLD, Identifier.withDefaultNamespace("empty"), 100, 0, true,
                 Rotation.NONE, false, 1, 1, false, 16)));
     }
 
@@ -65,7 +66,7 @@ public final class MisakaComputeGrantGameTests {
     public static final class Instance extends GameTestInstance {
         static final MapCodec<Instance> CODEC = TestData.CODEC.xmap(Instance::new, Instance::info);
 
-        public Instance(TestData<net.minecraft.core.Holder<TestEnvironmentDefinition<?>>> data) {
+        public Instance(TestData<Holder<TestEnvironmentDefinition<?>>> data) {
             super(data);
         }
 

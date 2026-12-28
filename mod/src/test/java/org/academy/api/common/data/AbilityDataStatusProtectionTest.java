@@ -3,8 +3,6 @@ package org.academy.api.common.data;
 import org.academy.AcademyCraft;
 import org.junit.jupiter.api.Test;
 
-import java.lang.reflect.Field;
-
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
 class AbilityDataStatusProtectionTest {

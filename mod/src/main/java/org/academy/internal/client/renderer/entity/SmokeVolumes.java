@@ -40,7 +40,7 @@ public final class SmokeVolumes {
     }
 
     @SubscribeEvent
-    public static void tick(ClientTickEvent.Post event) {
+    public static void tick(ClientTickEvent.Post ignored) {
         var minecraft = Minecraft.getInstance();
         if (minecraft.isPaused()) return;
         var iterator = LOCAL.entrySet().iterator();

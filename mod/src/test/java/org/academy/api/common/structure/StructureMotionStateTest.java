@@ -11,8 +11,8 @@ class StructureMotionStateTest {
 
     @Test
     void snapshotPreservesGridOriginSeparateFromCenterOfMassAndRuntimeVersions() {
-        var state = new StructureMotionState(POSE, new Vec3(1, 0, 0), new Vec3(0, 0, 2),
-                new Vec3(0.5, 0.25, 0), 3.5, false, 7, 2);
+        var state = state(new Vec3(1, 0, 0), new Vec3(0, 0, 2),
+                new Vec3(0.5, 0.25, 0), 3.5, 7, 2);
         assertEquals(POSE, state.pose());
         assertEquals(new Vec3(29_999_000.625, 80.25, -29_999_000.25),
                 state.pose().localToWorldPoint(state.localCenterOfMass()));

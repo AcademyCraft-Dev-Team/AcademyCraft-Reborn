@@ -10,7 +10,6 @@ import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.network.ServerGamePacketListenerImpl;
-import net.minecraft.sounds.SoundSource;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.effect.MobEffectInstance;
@@ -168,7 +167,7 @@ public final class DarkmatterDisassemble extends Skill {
         @SubscribePacket
         public static void handle(CastPacket packet) {
             var player = packet.getPacketListener().getPlayer();
-            if (!(player.level() instanceof ServerLevel level)) return;
+            var level = player.level();
             var hit = pick(level, player);
             if (hit == null) return;
             disassembleAt(player, hit.location(),
@@ -181,15 +180,15 @@ public final class DarkmatterDisassemble extends Skill {
         }
 
         public static boolean tryDestroyBlock(
-                ServerPlayer player,
-                BlockPos position,
-                Direction hitFace
+                @Nullable ServerPlayer player,
+                @Nullable BlockPos position,
+                @Nullable Direction hitFace
         ) {
-            if (player == null || position == null
-                    || !(player.level() instanceof ServerLevel level)) {
+            if (player == null || position == null) {
                 return false;
             }
-            var reach = AddonSkills.DARKMATTER_DISASSEMBLE.get().scaledRange(player, maximumRange(player));
+            var level = player.level();
+            var reach = AddonSkills.DARKMATTER_DISASSEMBLE.get().scaledRange(player, RANGE);
             if (Vec3.atCenterOf(position).distanceToSqr(player.getEyePosition())
                     > reach * reach
                     || !COMBAT.canDestroyBlocks(
@@ -230,7 +229,7 @@ public final class DarkmatterDisassemble extends Skill {
             return programBlockDestroyStatus(player, position, reachable, null);
         }
 
-        public static ProgramBlockDestroyStatus programBlockDestroyStatus(ServerPlayer player, BlockPos position,
+        public static ProgramBlockDestroyStatus programBlockDestroyStatus(@Nullable ServerPlayer player, @Nullable BlockPos position,
                 Predicate<Vec3> reachable, @Nullable Projection projection) {
             if (player == null || position == null) {
                 return ProgramBlockDestroyStatus.INVALID_TARGET;
@@ -286,14 +285,8 @@ public final class DarkmatterDisassemble extends Skill {
                 if (destroyed[0]) {
                     if (level == player.level()) moveNearbyDropsToPlayer(
                             level, player, Vec3.atCenterOf(position), 1.5);
-                    level.playSound(
-                            null,
-                            position,
-                            AddonSoundEvents.DARKMATTER_DISASSEMBLE.get(),
-                            SoundSource.PLAYERS,
-                            1.0f,
-                            0.9f
-                    );
+                    AddonSkillSounds.DARKMATTER_DISASSEMBLE_RAY.play(player);
+                    AddonSkillSounds.DARKMATTER_DISASSEMBLE_SPHERE.play(level, Vec3.atCenterOf(position));
                 }
             });
             if (executed && destroyed[0]) playDisassemblePose(player);
@@ -341,7 +334,7 @@ public final class DarkmatterDisassemble extends Skill {
             return DarkmatterTargeting.isAttackableBy(player, target);
         }
 
-        public static boolean tryAutomatedAttack(ServerPlayer player, LivingEntity target) {
+        public static boolean tryAutomatedAttack(ServerPlayer player, @Nullable LivingEntity target) {
             var reach = AddonSkills.DARKMATTER_DISASSEMBLE.get().scaledRange(player, RANGE);
             if (!(player.level() instanceof ServerLevel level)
                     || target == null || target.level() != level || !target.isAlive()
@@ -398,14 +391,8 @@ public final class DarkmatterDisassemble extends Skill {
                     if (player.level() == level) DarkmatterGraphEffects.disassemble(player, target, target.getBoundingBox().getCenter());
                     else DarkmatterGraphEffects.disassemble(target);
                 }
-                level.playSound(
-                        null,
-                        target.blockPosition(),
-                        AddonSoundEvents.DARKMATTER_DISASSEMBLE.get(),
-                        SoundSource.PLAYERS,
-                        1.0f,
-                        0.95f
-                );
+                AddonSkillSounds.DARKMATTER_DISASSEMBLE_RAY.play(player);
+                if (hurt) AddonSkillSounds.DARKMATTER_DISASSEMBLE_SPHERE.play(target);
                 playDisassemblePose(player);
             }) && attacked[0];
         }
@@ -441,10 +428,6 @@ public final class DarkmatterDisassemble extends Skill {
         private static boolean validProgramRange(double range) {
             return Double.isFinite(range) && range > 0.0
                     && range <= ServerDarkmatterProgramRuntime.MAX_ACTION_RANGE;
-        }
-
-        private static double maximumRange(ServerPlayer player) {
-            return RANGE;
         }
 
         static double maximumRange(float alpha, int milestone) {
@@ -528,12 +511,12 @@ public final class DarkmatterDisassemble extends Skill {
                 ServerPlayer player,
                 Vec3 impact,
                 @Nullable BlockPos requestedSeed,
-                Direction hitFace
+                @Nullable Direction hitFace
         ) {
-            if (player == null || impact == null
-                    || !(player.level() instanceof ServerLevel level)) {
+            if (player == null || impact == null) {
                 return false;
             }
+            var level = player.level();
             var reach = AddonSkills.DARKMATTER_DISASSEMBLE.get().scaledRange(player, RANGE);
             if (impact.distanceToSqr(player.getEyePosition()) > reach * reach) {
                 return false;
@@ -579,6 +562,7 @@ public final class DarkmatterDisassemble extends Skill {
                     if (wasAlive && !target.isAlive()) {
                         Darkmatter.resourceService().creditEarnedMatter(
                                 player, target.getMaxHealth() / 10.0f);
+                                AddonSkillSounds.DARKMATTER_DISASSEMBLE_RECOVER.pulse(player, player.position(), 6);
                     }
                     if (target.getHealth() < healthBefore || wasAlive && !target.isAlive()) {
                         DarkmatterGraphEffects.disassemble(player, target, impact);
@@ -615,8 +599,8 @@ public final class DarkmatterDisassemble extends Skill {
                         impact,
                         phase.gamma() > 0.0f ? 2.0 + phase.gamma() : 1.5
                 );
-                level.playSound(null, BlockPos.containing(impact), AddonSoundEvents.DARKMATTER_DISASSEMBLE.get(),
-                        SoundSource.PLAYERS, 1.0f, 0.9f);
+                AddonSkillSounds.DARKMATTER_DISASSEMBLE_RAY.play(player);
+                AddonSkillSounds.DARKMATTER_DISASSEMBLE_SPHERE.play(level, impact);
             });
             if (executed && applied[0]) playDisassemblePose(player);
             return executed && applied[0];
@@ -760,7 +744,7 @@ public final class DarkmatterDisassemble extends Skill {
             return List.copyOf(result);
         }
 
-        static List<Direction> prioritizedDirections(Direction hitFace) {
+        static List<Direction> prioritizedDirections(@Nullable Direction hitFace) {
             var face = hitFace == null ? Direction.UP : hitFace;
             var result = new ArrayList<Direction>(Direction.values().length);
             for (var direction : Direction.values()) {
@@ -817,7 +801,7 @@ public final class DarkmatterDisassemble extends Skill {
             UNBREAKABLE_OR_PROTECTED
         }
 
-        public static ItemStack createLootTool(RegistryAccess access, int fortune) {
+        public static ItemStack createLootTool(@Nullable RegistryAccess access, int fortune) {
             var tool = new ItemStack(
                     AddonItems.DARKMATTER_TOOL.get());
             if (access != null && fortune > 0) {

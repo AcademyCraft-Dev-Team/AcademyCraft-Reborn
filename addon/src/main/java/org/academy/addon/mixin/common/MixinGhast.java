@@ -9,7 +9,7 @@ import org.spongepowered.asm.mixin.Mixin;
 public abstract class MixinGhast implements DirectMobMovementAccess {
     @Override
     public void academy$moveDirectly(Vec3 destination, double speedModifier) {
-        var ghast = (Ghast) (Object) this;
+        var ghast = Ghast.class.cast(this);
         ghast.getMoveControl().setWantedPosition(
                 ghast.getX(), ghast.getY(), ghast.getZ(), 0.0);
         var delta = destination.subtract(ghast.position());
@@ -19,7 +19,7 @@ public abstract class MixinGhast implements DirectMobMovementAccess {
 
     @Override
     public void academy$stopDirectMovement() {
-        var ghast = (Ghast) (Object) this;
+        var ghast = Ghast.class.cast(this);
         ghast.getMoveControl().setWantedPosition(ghast.getX(), ghast.getY(), ghast.getZ(), 0.0);
         ghast.setDeltaMovement(ghast.getDeltaMovement().scale(0.2));
     }

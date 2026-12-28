@@ -11,10 +11,10 @@ import static org.junit.jupiter.api.Assertions.*;
 class NativeStructureDropLedgerTest {
     @Test
     void rejectedSecondOutputRetainsThirdAndNeverReplaysFirst() {
-        var ledger = new NativeStructureDropLedger<Object>(4);
+        var ledger = new NativeStructureDropLedger<>(4);
         var first = new Object(); var second = new Object(); var third = new Object();
         ledger.capture(first); ledger.capture(second); ledger.capture(third);
-        var attempted = new ArrayList<Object>();
+        var attempted = new ArrayList<>();
         assertThrows(IllegalStateException.class, () -> ledger.publish(value -> {
             attempted.add(value);
             return value != second;
@@ -28,7 +28,7 @@ class NativeStructureDropLedgerTest {
 
     @Test
     void throwingPublisherKeepsAmbiguousOutputSeparateFromUnattemptedOutput() {
-        var ledger = new NativeStructureDropLedger<Object>(3);
+        var ledger = new NativeStructureDropLedger<>(3);
         var first = new Object(); var second = new Object();
         ledger.capture(first); ledger.capture(second);
         assertThrows(IllegalArgumentException.class, () -> ledger.publish(value -> {
@@ -41,7 +41,7 @@ class NativeStructureDropLedgerTest {
 
     @Test
     void budgetFailureRetainsTheAlreadySplitTriggeringStack() {
-        var ledger = new NativeStructureDropLedger<Object>(1);
+        var ledger = new NativeStructureDropLedger<>(1);
         var first = new Object(); var overflow = new Object();
         ledger.capture(first);
         assertThrows(IllegalStateException.class, () -> ledger.capture(overflow));

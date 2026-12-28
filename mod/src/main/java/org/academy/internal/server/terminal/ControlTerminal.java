@@ -477,10 +477,9 @@ public final class ControlTerminal {
 
     @SubscribeEvent
     public static void logout(PlayerEvent.PlayerLoggedOutEvent event) {
-        if (event.getEntity() instanceof ServerPlayer player) {
-            var state = SERVERS.get(player.level().getServer());
-            if (state != null) state.players.remove(player.getUUID());
-        }
+        var player = event.getEntity();
+        var state = SERVERS.get(player.level().getServer());
+        if (state != null) state.players.remove(player.getUUID());
     }
 
     @SubscribeEvent

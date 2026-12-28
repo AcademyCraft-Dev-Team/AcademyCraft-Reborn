@@ -29,6 +29,7 @@ import org.academy.api.common.damage.SkillDamageSource;
 import org.academy.api.common.gametest.GameTestData;
 
 import java.util.List;
+import java.util.Objects;
 
 import static org.academy.AcademyServices.ABILITIES;
 import static org.academy.AcademyServices.ABILITY_TESTS;
@@ -63,7 +64,7 @@ public final class PainSuppressionGameTests {
         data.setAcademyMaxCp(1000);
         data.getCpData().setMaxCP(1000);
         data.getCpData().setAvailableCP(1000);
-        player.getAttribute(Attributes.MAX_HEALTH).setBaseValue(1000);
+        Objects.requireNonNull(player.getAttribute(Attributes.MAX_HEALTH)).setBaseValue(1000);
         player.setHealth(1000);
         PainSuppression.Server.setActive(player, true);
     }
@@ -86,7 +87,7 @@ public final class PainSuppressionGameTests {
         near(helper, 8, target.getAttributeValue(PlayerAttributes.TRUE_RESISTANCE), "Enabling grants 8 resistance immediately");
         PainSuppression.Server.sync(target);
         near(helper, 1000 - 40 * intensity(target), cp(target), "Maintenance must not accumulate");
-        target.getAttribute(PlayerAttributes.TRUE_RESISTANCE).setBaseValue(2);
+        Objects.requireNonNull(target.getAttribute(PlayerAttributes.TRUE_RESISTANCE)).setBaseValue(2);
         PainSuppression.Server.setActive(target, false);
         ABILITY_TESTS.check(helper, !ControlSovereignty.isSovereign(target), "Disabling releases control");
         near(helper, 2, target.getAttributeValue(PlayerAttributes.TRUE_RESISTANCE), "Disabling removes only this skill's modifier");
@@ -118,7 +119,7 @@ public final class PainSuppressionGameTests {
         independentHit(helper, target, () -> target.hurtServer(helper.getLevel(), source, 10), 2);
         independentHit(helper, target, () -> target.hurtServer(helper.getLevel(), source, 15), 3);
         independentHit(helper, target, () -> target.hurtServer(helper.getLevel(), source, 200), 40);
-        target.getAttribute(Attributes.MAX_ABSORPTION).setBaseValue(20);
+        Objects.requireNonNull(target.getAttribute(Attributes.MAX_ABSORPTION)).setBaseValue(20);
         target.setAbsorptionAmount(20);
         independentHit(helper, target, () -> target.hurtServer(helper.getLevel(), source, 5), 0);
         ABILITY_TESTS.check(helper, target.getAbsorptionAmount() < 20, "Absorption must actually intercept the hit");

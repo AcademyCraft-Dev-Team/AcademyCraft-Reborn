@@ -1,24 +1,30 @@
 package org.academy.internal.common.ability.aeromanip.program;
 
 import com.google.gson.JsonObject;
+import com.mojang.serialization.JsonOps;
 import net.minecraft.core.BlockPos;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.phys.Vec3;
 import org.academy.api.common.ability.aeromanip.JetStructureControl;
 import org.academy.api.common.ability.program.*;
-import org.academy.api.common.structure.StructureRef;
-import org.academy.api.common.ability.program.ProgramActionTransaction;
-import org.academy.api.common.ability.program.ProgramVmDiagnostic;
-import org.academy.api.common.ability.program.ProgramVmResult;
-import org.academy.internal.common.ability.program.migrate.ProgramGraphMigrations;
-import org.academy.internal.common.ability.program.registry.DeclaredProgramDefinitionFixture;
-import org.academy.internal.common.ability.program.registry.BaseAbilityProgramDefinition;
+import org.academy.api.common.ability.program.compile.CompiledProgram;
 import org.academy.api.common.ability.program.registry.CommonProgramNodeIds;
+import org.academy.api.common.structure.StructureRef;
+import org.academy.internal.common.ability.aeromanip.charge.AeromanipChargeTier;
+import org.academy.internal.common.ability.program.ProgramExecutionFrame;
+import org.academy.internal.common.ability.program.ProgramVm;
+import org.academy.internal.common.ability.program.migrate.ProgramGraphMigrations;
+import org.academy.internal.common.ability.program.registry.BaseAbilityProgramDefinition;
+import org.academy.internal.common.ability.program.registry.DeclaredProgramDefinitionFixture;
 import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.Test;
 
 import java.util.*;
 
+import static org.academy.internal.common.ability.program.editor.DeclaredProgramCatalogFixture.assertEntry;
+import static org.academy.internal.common.ability.program.editor.DeclaredProgramCatalogFixture.assertNode;
+import static org.academy.internal.common.ability.program.editor.DeclaredProgramCatalogFixture.assertSchema;
+import static org.academy.internal.common.ability.program.registry.DeclaredProgramDefinitionFixture.assertCompiled;
 import static org.junit.jupiter.api.Assertions.*;
 
 class AeromanipProgramStructureNodesTest {
@@ -48,17 +54,17 @@ class AeromanipProgramStructureNodesTest {
             assertNotNull(definition.executors().find(id), id.toString());
             assertNotNull(catalog.entry(id), id.toString());
             assertEquals(Set.of(AeromanipProgramCapabilities.STRUCTURE),
-                    AeromanipProgramNodeCatalog.INSTANCE.find(id).scope().requiredCapabilities(),
+                    assertNode(AeromanipProgramNodeCatalog.INSTANCE, id).scope().requiredCapabilities(),
                     id.toString());
         }
-        var extract = catalog.entry(AeromanipProgramNodeIds.STRUCTURE_EXTRACT)
+        var extract = assertEntry(catalog, AeromanipProgramNodeIds.STRUCTURE_EXTRACT)
                 .defaultConfiguration().getAsJsonObject();
         assertEquals(2, extract.get("radius").getAsInt());
         assertEquals(0, extract.get("budget").getAsInt());
-        var move = catalog.entry(AeromanipProgramNodeIds.STRUCTURE_MOVE)
+        var move = assertEntry(catalog, AeromanipProgramNodeIds.STRUCTURE_MOVE)
                 .defaultConfiguration().getAsJsonObject();
         assertEquals(1.0f, move.get("duration_seconds").getAsFloat());
-        var launch = catalog.entry(AeromanipProgramNodeIds.STRUCTURE_LAUNCH)
+        var launch = assertEntry(catalog, AeromanipProgramNodeIds.STRUCTURE_LAUNCH)
                 .defaultConfiguration().getAsJsonObject();
         assertEquals(1.0f, launch.get("power").getAsFloat());
         assertEquals(8.0f, launch.get("duration_seconds").getAsFloat());
@@ -69,8 +75,8 @@ class AeromanipProgramStructureNodesTest {
         invalidExtract.addProperty("radius", 2);
         invalidExtract.addProperty("budget", 300);
         assertNull(catalog.schema(AeromanipProgramNodeIds.STRUCTURE_EXTRACT, invalidExtract));
-        assertTrue(catalog.entry(AeromanipProgramNodeIds.STRUCTURE_ROTATE).visible());
-        assertTrue(catalog.entry(AeromanipProgramNodeIds.STRUCTURE_STATICIZE).visible());
+        assertTrue(assertEntry(catalog, AeromanipProgramNodeIds.STRUCTURE_ROTATE).visible());
+        assertTrue(assertEntry(catalog, AeromanipProgramNodeIds.STRUCTURE_STATICIZE).visible());
     }
 
     @Test
@@ -80,9 +86,9 @@ class AeromanipProgramStructureNodesTest {
         var legacy = AeromanipProgramNodeIds.LAUNCH_BLOCK_STRUCTURE;
         assertNotNull(definition.nodeLookup().find(legacy));
         assertNotNull(definition.executors().find(legacy));
-        assertEquals(1, definition.nodeLookup().find(legacy).schemaVersion(),
+        assertEquals(1, assertNode(definition.nodeLookup(), legacy).schemaVersion(),
                 "the legacy node must not be bumped to a new schema version");
-        var schema = definition.editorCatalog().schema(legacy, new JsonObject());
+        var schema = assertSchema(definition.editorCatalog(), legacy, new JsonObject());
         assertTrue(schema.input("block").orElseThrow().required());
         assertTrue(schema.input("direction").orElseThrow().required());
         assertTrue(schema.input("flow").orElseThrow().required());
@@ -94,7 +100,7 @@ class AeromanipProgramStructureNodesTest {
         configuration.addProperty("duration", 6);
         configuration.addProperty("restore_when_settled", false);
         var parsed = AeromanipProgramNodeCatalog.BlockStructureLaunchConfiguration.CODEC
-                .parse(com.mojang.serialization.JsonOps.INSTANCE, configuration)
+                .parse(JsonOps.INSTANCE, configuration)
                 .result().orElseThrow();
         assertEquals(1.5f, parsed.power());
         assertEquals(4, parsed.structureRadius());
@@ -125,13 +131,13 @@ class AeromanipProgramStructureNodesTest {
                 List.of(
                         node(0, BaseAbilityProgramDefinition.entryId(
                                 AeromanipProgramNodeCatalog.AEROMANIP), new JsonObject()),
-                        blockPositionNode(1, 10, 64, 10),
+                        node(1, CommonProgramNodeIds.BLOCK_POSITION_CONSTANT, blockPositionConfiguration()),
                         node(2, AeromanipProgramNodeIds.STRUCTURE_EXTRACT, extractConfiguration(4, 64)),
                         node(3, AeromanipProgramNodeIds.STRUCTURE_CONTROL, new JsonObject()),
-                        node(4, AeromanipProgramNodeIds.STRUCTURE_MOVE, moveConfiguration(1.0f)),
+                        node(4, AeromanipProgramNodeIds.STRUCTURE_MOVE, moveConfiguration()),
                         node(6, AeromanipProgramNodeIds.STRUCTURE_RELEASE, new JsonObject()),
                         node(7, AeromanipProgramNodeIds.STRUCTURE_RELEASE, new JsonObject()),
-                        worldPositionNode(8, 12.5, 70.0, 10.5)
+                        node(8, CommonProgramNodeIds.WORLD_POSITION_CONSTANT, worldPositionConfiguration())
                 ),
                 List.of(
                         edge(0, "flow", 2, "flow"),
@@ -147,14 +153,13 @@ class AeromanipProgramStructureNodesTest {
                         edge(3, "control", 7, "control")
                 )
         );
-        var compiled = DeclaredProgramDefinitionFixture.require(
+        var compiled = assertCompiled(DeclaredProgramDefinitionFixture.require(
                         AeromanipProgramNodeCatalog.AEROMANIP)
-                .compile(graph, Set.of(AeromanipProgramCapabilities.STRUCTURE));
-        assertTrue(compiled.valid(), () -> compiled.diagnostics().toString());
+                .compile(graph, Set.of(AeromanipProgramCapabilities.STRUCTURE)));
         var transaction = new ProgramActionTransaction();
 
         var result = executeToCompletion(
-                compiled.program(), 400L, runtime, transaction);
+                compiled, 400L, runtime, transaction);
 
         assertEquals(ProgramVmResult.Status.COMPLETED, result.status(),
                 () -> String.valueOf(result.diagnostic()));
@@ -178,10 +183,10 @@ class AeromanipProgramStructureNodesTest {
                 List.of(
                         node(0, BaseAbilityProgramDefinition.entryId(
                                 AeromanipProgramNodeCatalog.AEROMANIP), new JsonObject()),
-                        blockPositionNode(1, 10, 64, 10),
+                        node(1, CommonProgramNodeIds.BLOCK_POSITION_CONSTANT, blockPositionConfiguration()),
                         node(2, AeromanipProgramNodeIds.STRUCTURE_EXTRACT, extractConfiguration(2, 0)),
                         node(3, AeromanipProgramNodeIds.STRUCTURE_CONTROL, new JsonObject()),
-                        node(4, AeromanipProgramNodeIds.STRUCTURE_MOVE, moveConfiguration(1.0f)),
+                        node(4, AeromanipProgramNodeIds.STRUCTURE_MOVE, moveConfiguration()),
                         node(5, AeromanipProgramNodeIds.STRUCTURE_ROTATE, new JsonObject()),
                         node(8, AeromanipProgramNodeIds.STRUCTURE_RELEASE, new JsonObject())
                 ),
@@ -198,13 +203,12 @@ class AeromanipProgramStructureNodesTest {
                         edge(3, "control", 8, "control")
                 )
         );
-        var compiled = DeclaredProgramDefinitionFixture.require(
+        var compiled = assertCompiled(DeclaredProgramDefinitionFixture.require(
                         AeromanipProgramNodeCatalog.AEROMANIP)
-                .compile(graph, Set.of(AeromanipProgramCapabilities.STRUCTURE));
-        assertTrue(compiled.valid(), () -> compiled.diagnostics().toString());
+                .compile(graph, Set.of(AeromanipProgramCapabilities.STRUCTURE)));
 
         var result = executeToCompletion(
-                compiled.program(), 410L, runtime, new ProgramActionTransaction());
+                compiled, 410L, runtime, new ProgramActionTransaction());
 
         assertEquals(ProgramVmResult.Status.FAILED, result.status());
         assertEquals(5, result.nodeId());
@@ -228,12 +232,12 @@ class AeromanipProgramStructureNodesTest {
                 List.of(
                         node(0, BaseAbilityProgramDefinition.entryId(
                                 AeromanipProgramNodeCatalog.AEROMANIP), new JsonObject()),
-                        blockPositionNode(1, 10, 64, 10),
+                        node(1, CommonProgramNodeIds.BLOCK_POSITION_CONSTANT, blockPositionConfiguration()),
                         node(2, AeromanipProgramNodeIds.STRUCTURE_EXTRACT, extractConfiguration(2, 64)),
                         node(3, AeromanipProgramNodeIds.STRUCTURE_CONTROL, new JsonObject()),
-                        node(4, AeromanipProgramNodeIds.STRUCTURE_LAUNCH, launchConfiguration(2.0f, 8.0f)),
+                        node(4, AeromanipProgramNodeIds.STRUCTURE_LAUNCH, launchConfiguration()),
                         node(5, AeromanipProgramNodeIds.STRUCTURE_STATICIZE, new JsonObject()),
-                        directionNode(6, 0.0, 1.0, 0.0)
+                        directionNode(6)
                 ),
                 List.of(
                         edge(0, "flow", 2, "flow"),
@@ -247,13 +251,12 @@ class AeromanipProgramStructureNodesTest {
                         edge(2, "structure", 5, "structure")
                 )
         );
-        var compiled = DeclaredProgramDefinitionFixture.require(
+        var compiled = assertCompiled(DeclaredProgramDefinitionFixture.require(
                         AeromanipProgramNodeCatalog.AEROMANIP)
-                .compile(graph, Set.of(AeromanipProgramCapabilities.STRUCTURE));
-        assertTrue(compiled.valid(), () -> compiled.diagnostics().toString());
+                .compile(graph, Set.of(AeromanipProgramCapabilities.STRUCTURE)));
 
         var result = executeToCompletion(
-                compiled.program(), 500L, runtime, new ProgramActionTransaction());
+                compiled, 500L, runtime, new ProgramActionTransaction());
 
         assertEquals(ProgramVmResult.Status.FAILED, result.status());
         assertEquals(5, result.nodeId());
@@ -262,14 +265,14 @@ class AeromanipProgramStructureNodesTest {
         assertEquals(List.of(
                 "extract:BlockPos{x=10, y=64, z=10}:2:64",
                 "control:" + STRUCTURE,
-                "launch:" + STRUCTURE + ":0.0,1.0,0.0:2.0:8.0s:force=" + expectedLaunchForce(2.0f),
+                "launch:" + STRUCTURE + ":0.0,1.0,0.0:2.0:8.0s:force=" + expectedLaunchForce(),
                 "staticize:" + STRUCTURE + ":unavailable"
         ), runtime.applied);
         assertFalse(runtime.trajectoryDamageSettled,
                 "launch must not settle preset-trajectory damage");
         assertTrue(runtime.contentOwnerRetained,
                 "unavailable staticization must preserve the unique content owner");
-        assertEquals(expectedLaunchForce(2.0f), runtime.launchForce, 1.0e-9);
+        assertEquals(expectedLaunchForce(), runtime.launchForce, 1.0e-9);
     }
 
     @Test
@@ -279,12 +282,12 @@ class AeromanipProgramStructureNodesTest {
                 List.of(
                         node(0, BaseAbilityProgramDefinition.entryId(
                                 AeromanipProgramNodeCatalog.AEROMANIP), new JsonObject()),
-                        blockPositionNode(1, 10, 64, 10),
+                        node(1, CommonProgramNodeIds.BLOCK_POSITION_CONSTANT, blockPositionConfiguration()),
                         node(2, AeromanipProgramNodeIds.STRUCTURE_EXTRACT, extractConfiguration(2, 0)),
                         node(3, AeromanipProgramNodeIds.STRUCTURE_CONTROL, new JsonObject()),
-                        node(4, AeromanipProgramNodeIds.STRUCTURE_MOVE, moveConfiguration(1.0f)),
+                        node(4, AeromanipProgramNodeIds.STRUCTURE_MOVE, moveConfiguration()),
                         node(5, AeromanipProgramNodeIds.STRUCTURE_ROTATE, new JsonObject()),
-                        worldPositionNode(8, 12.5, 70.0, 10.5)
+                        node(8, CommonProgramNodeIds.WORLD_POSITION_CONSTANT, worldPositionConfiguration())
                 ),
                 List.of(
                         edge(0, "flow", 2, "flow"),
@@ -298,13 +301,12 @@ class AeromanipProgramStructureNodesTest {
                         edge(3, "control", 5, "control")
                 )
         );
-        var rotateCompiled = DeclaredProgramDefinitionFixture.require(
+        var rotateCompiled = assertCompiled(DeclaredProgramDefinitionFixture.require(
                         AeromanipProgramNodeCatalog.AEROMANIP)
-                .compile(rotateGraph, Set.of(AeromanipProgramCapabilities.STRUCTURE));
-        assertTrue(rotateCompiled.valid(), () -> rotateCompiled.diagnostics().toString());
+                .compile(rotateGraph, Set.of(AeromanipProgramCapabilities.STRUCTURE)));
 
         var rotated = executeToCompletion(
-                rotateCompiled.program(), 430L, runtime, new ProgramActionTransaction());
+                rotateCompiled, 430L, runtime, new ProgramActionTransaction());
 
         assertEquals(ProgramVmResult.Status.FAILED, rotated.status());
         assertEquals(5, rotated.nodeId());
@@ -322,7 +324,7 @@ class AeromanipProgramStructureNodesTest {
                 List.of(
                         node(0, BaseAbilityProgramDefinition.entryId(
                                 AeromanipProgramNodeCatalog.AEROMANIP), new JsonObject()),
-                        blockPositionNode(1, 10, 64, 10),
+                        node(1, CommonProgramNodeIds.BLOCK_POSITION_CONSTANT, blockPositionConfiguration()),
                         node(2, AeromanipProgramNodeIds.STRUCTURE_EXTRACT, extractConfiguration(2, 0)),
                         node(3, AeromanipProgramNodeIds.STRUCTURE_CONTROL, new JsonObject()),
                         node(6, AeromanipProgramNodeIds.STRUCTURE_RELEASE, new JsonObject()),
@@ -339,13 +341,12 @@ class AeromanipProgramStructureNodesTest {
                         edge(3, "control", 7, "control")
                 )
         );
-        var terminateCompiled = DeclaredProgramDefinitionFixture.require(
+        var terminateCompiled = assertCompiled(DeclaredProgramDefinitionFixture.require(
                         AeromanipProgramNodeCatalog.AEROMANIP)
-                .compile(terminateGraph, Set.of(AeromanipProgramCapabilities.STRUCTURE));
-        assertTrue(terminateCompiled.valid(), () -> terminateCompiled.diagnostics().toString());
+                .compile(terminateGraph, Set.of(AeromanipProgramCapabilities.STRUCTURE)));
 
         var terminated = executeToCompletion(
-                terminateCompiled.program(), 431L, runtime, new ProgramActionTransaction());
+                terminateCompiled, 431L, runtime, new ProgramActionTransaction());
 
         assertEquals(ProgramVmResult.Status.COMPLETED, terminated.status(),
                 () -> String.valueOf(terminated.diagnostic()));
@@ -378,10 +379,10 @@ class AeromanipProgramStructureNodesTest {
                         List.of(
                                 node(0, BaseAbilityProgramDefinition.entryId(
                                         AeromanipProgramNodeCatalog.AEROMANIP), new JsonObject()),
-                                blockPositionNode(1, 10, 64, 10),
+                                node(1, CommonProgramNodeIds.BLOCK_POSITION_CONSTANT, blockPositionConfiguration()),
                                 node(2, AeromanipProgramNodeIds.LAUNCH_BLOCK_STRUCTURE,
                                         legacyConfiguration),
-                                directionNode(3, 0.0, 1.0, 0.0)
+                                directionNode(3)
                         ),
                         List.of(
                                 edge(0, "flow", 2, "flow"),
@@ -394,13 +395,12 @@ class AeromanipProgramStructureNodesTest {
 
         var migrated = ProgramGraphMigrations.migrate(
                 legacyProgram, definition.nodeLookup()).program();
-        var compiled = definition.compile(migrated,
-                Set.of(AeromanipProgramCapabilities.STRUCTURE));
-        assertTrue(compiled.valid(), () -> compiled.diagnostics().toString());
+        var compiled = assertCompiled(definition.compile(migrated,
+                Set.of(AeromanipProgramCapabilities.STRUCTURE)));
 
         var runtime = new ScriptedRuntime();
         var result = executeToCompletion(
-                compiled.program(), 700L, runtime, new ProgramActionTransaction());
+                compiled, 700L, runtime, new ProgramActionTransaction());
 
         assertEquals(ProgramVmResult.Status.COMPLETED, result.status(),
                 () -> String.valueOf(result.diagnostic()));
@@ -421,7 +421,7 @@ class AeromanipProgramStructureNodesTest {
                 List.of(
                         node(0, BaseAbilityProgramDefinition.entryId(
                                 AeromanipProgramNodeCatalog.AEROMANIP), new JsonObject()),
-                        blockPositionNode(1, 10, 64, 10),
+                        node(1, CommonProgramNodeIds.BLOCK_POSITION_CONSTANT, blockPositionConfiguration()),
                         node(2, AeromanipProgramNodeIds.STRUCTURE_EXTRACT, extractConfiguration(2, 64)),
                         node(3, AeromanipProgramNodeIds.STRUCTURE_CONTROL, new JsonObject()),
                         node(5, AeromanipProgramNodeIds.STRUCTURE_STATICIZE, new JsonObject())
@@ -435,13 +435,12 @@ class AeromanipProgramStructureNodesTest {
                         edge(2, "structure", 5, "structure")
                 )
         );
-        var compiled = DeclaredProgramDefinitionFixture.require(
+        var compiled = assertCompiled(DeclaredProgramDefinitionFixture.require(
                         AeromanipProgramNodeCatalog.AEROMANIP)
-                .compile(graph, Set.of(AeromanipProgramCapabilities.STRUCTURE));
-        assertTrue(compiled.valid(), () -> compiled.diagnostics().toString());
+                .compile(graph, Set.of(AeromanipProgramCapabilities.STRUCTURE)));
 
         var result = executeToCompletion(
-                compiled.program(), 520L, runtime, new ProgramActionTransaction());
+                compiled, 520L, runtime, new ProgramActionTransaction());
 
         assertEquals(ProgramVmResult.Status.FAILED, result.status());
         assertEquals(5, result.nodeId());
@@ -466,7 +465,7 @@ class AeromanipProgramStructureNodesTest {
                 List.of(
                         node(0, BaseAbilityProgramDefinition.entryId(
                                 AeromanipProgramNodeCatalog.AEROMANIP), new JsonObject()),
-                        blockPositionNode(1, 10, 64, 10),
+                        node(1, CommonProgramNodeIds.BLOCK_POSITION_CONSTANT, blockPositionConfiguration()),
                         node(2, AeromanipProgramNodeIds.STRUCTURE_EXTRACT, extractConfiguration(2, 0))
                 ),
                 List.of(
@@ -474,13 +473,12 @@ class AeromanipProgramStructureNodesTest {
                         edge(1, "position", 2, "host")
                 )
         );
-        var compiled = DeclaredProgramDefinitionFixture.require(
+        var compiled = assertCompiled(DeclaredProgramDefinitionFixture.require(
                         AeromanipProgramNodeCatalog.AEROMANIP)
-                .compile(graph, Set.of(AeromanipProgramCapabilities.STRUCTURE));
-        assertTrue(compiled.valid(), () -> compiled.diagnostics().toString());
+                .compile(graph, Set.of(AeromanipProgramCapabilities.STRUCTURE)));
 
-        var session = new org.academy.internal.common.ability.program.ProgramVm.Session(compiled.program());
-        var frame = new org.academy.internal.common.ability.program.ProgramExecutionFrame(
+        var session = new ProgramVm.Session(compiled);
+        var frame = new ProgramExecutionFrame(
                 new ProgramActionTransaction(), runtime);
         var executors = DeclaredProgramDefinitionFixture.require(AeromanipProgramNodeCatalog.AEROMANIP).executors();
         var result = session.run(600L, 1000, executors, frame);
@@ -503,16 +501,16 @@ class AeromanipProgramStructureNodesTest {
                 MASS, POWER, 0).length();
     }
 
-    private static double expectedLaunchForce(float power) {
+    private static double expectedLaunchForce() {
         return JetStructureControl.limitedThrustForce(
-                new Vec3(0.0, 1.0, 0.0), Vec3.ZERO, MASS, power, 0).length();
+                new Vec3(0.0, 1.0, 0.0), Vec3.ZERO, MASS, 2.0f, 0).length();
     }
 
     private static ProgramVmResult executeToCompletion(
-            org.academy.api.common.ability.program.compile.CompiledProgram program, long start,
+            CompiledProgram program, long start,
             AeromanipProgramRuntime runtime, ProgramActionTransaction transaction) {
-        var session = new org.academy.internal.common.ability.program.ProgramVm.Session(program);
-        var frame = new org.academy.internal.common.ability.program.ProgramExecutionFrame(transaction, runtime);
+        var session = new ProgramVm.Session(program);
+        var frame = new ProgramExecutionFrame(transaction, runtime);
         var definition = DeclaredProgramDefinitionFixture.require(AeromanipProgramNodeCatalog.AEROMANIP);
         for (long tick = start; tick <= start + 2400; tick++) {
             var result = session.run(tick, 10000, definition.executors(), frame);
@@ -566,7 +564,7 @@ class AeromanipProgramStructureNodesTest {
                 @Nullable ProgramWorldPosition origin,
                 ProgramDirection direction,
                 float power,
-                org.academy.internal.common.ability.aeromanip.charge.AeromanipChargeTier chargeTier,
+                AeromanipChargeTier chargeTier,
                 float chargeCostMultiplier,
                 @Nullable ProgramDirection planeDirection,
                 AeromanipProgramNodeCatalog.BladePlaneMode planeMode
@@ -732,12 +730,12 @@ class AeromanipProgramStructureNodesTest {
         }
 
         @Override
-        public Optional<ProgramWorldPosition> positionOf(Object entityReference) {
+        public Optional<ProgramWorldPosition> positionOf(@Nullable Object entityReference) {
             return Optional.empty();
         }
 
         @Override
-        public Optional<ProgramDirection> lookDirectionOf(Object entityReference) {
+        public Optional<ProgramDirection> lookDirectionOf(@Nullable Object entityReference) {
             return Optional.empty();
         }
 
@@ -763,16 +761,16 @@ class AeromanipProgramStructureNodesTest {
         return configuration;
     }
 
-    private static JsonObject moveConfiguration(float durationSeconds) {
+    private static JsonObject moveConfiguration() {
         var configuration = new JsonObject();
-        configuration.addProperty("duration_seconds", durationSeconds);
+        configuration.addProperty("duration_seconds", 1.0f);
         return configuration;
     }
 
-    private static JsonObject launchConfiguration(float power, float durationSeconds) {
+    private static JsonObject launchConfiguration() {
         var configuration = new JsonObject();
-        configuration.addProperty("power", power);
-        configuration.addProperty("duration_seconds", durationSeconds);
+        configuration.addProperty("power", 2.0f);
+        configuration.addProperty("duration_seconds", 8.0f);
         configuration.addProperty("restore_when_settled", true);
         return configuration;
     }
@@ -795,29 +793,29 @@ class AeromanipProgramStructureNodesTest {
         return new ProgramGraph.Node(id, type, nodeType.schemaVersion(), configuration);
     }
 
-    private static ProgramGraph.Node worldPositionNode(int id, double x, double y, double z) {
+    private static JsonObject worldPositionConfiguration() {
         var configuration = new JsonObject();
         configuration.addProperty("dimension", "minecraft:overworld");
-        configuration.addProperty("x", x);
-        configuration.addProperty("y", y);
-        configuration.addProperty("z", z);
-        return node(id, CommonProgramNodeIds.WORLD_POSITION_CONSTANT, configuration);
+        configuration.addProperty("x", 12.5);
+        configuration.addProperty("y", 70.0);
+        configuration.addProperty("z", 10.5);
+        return configuration;
     }
 
-    private static ProgramGraph.Node blockPositionNode(int id, int x, int y, int z) {
+    private static JsonObject blockPositionConfiguration() {
         var configuration = new JsonObject();
         configuration.addProperty("dimension", "minecraft:overworld");
-        configuration.addProperty("x", x);
-        configuration.addProperty("y", y);
-        configuration.addProperty("z", z);
-        return node(id, CommonProgramNodeIds.BLOCK_POSITION_CONSTANT, configuration);
+        configuration.addProperty("x", 10);
+        configuration.addProperty("y", 64);
+        configuration.addProperty("z", 10);
+        return configuration;
     }
 
-    private static ProgramGraph.Node directionNode(int id, double x, double y, double z) {
+    private static ProgramGraph.Node directionNode(int id) {
         var configuration = new JsonObject();
-        configuration.addProperty("x", x);
-        configuration.addProperty("y", y);
-        configuration.addProperty("z", z);
+        configuration.addProperty("x", 0.0);
+        configuration.addProperty("y", 1.0);
+        configuration.addProperty("z", 0.0);
         return node(id, CommonProgramNodeIds.DIRECTION_CONSTANT, configuration);
     }
 

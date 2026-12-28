@@ -443,7 +443,7 @@ public final class NativeStructureManifest {
 
     private static boolean readFlag(CompoundTag tag, String key) throws IOException {
         requireType(tag, key, Tag.TAG_BYTE);
-        var value = tag.getByte(key).orElseThrow();
+        byte value = tag.getByte(key).orElseThrow();
         if (value != 0 && value != 1) throw new IOException("Invalid manifest flag: " + key);
         return value == 1;
     }

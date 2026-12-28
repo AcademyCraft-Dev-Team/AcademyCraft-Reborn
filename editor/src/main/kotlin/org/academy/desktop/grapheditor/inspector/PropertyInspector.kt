@@ -4,6 +4,8 @@ import imgui.ImGui
 import imgui.type.ImInt
 import imgui.type.ImString
 import org.academy.api.client.render.graph.model.GraphParameter
+import org.academy.api.client.render.graph.type.Curve
+import org.academy.api.client.render.graph.type.Gradient
 import org.academy.api.client.render.graph.type.Value
 import org.academy.api.client.render.graph.type.ValueType
 import org.academy.desktop.grapheditor.canvas.GraphEditorModel
@@ -149,19 +151,19 @@ class PropertyInspector(
                 ValueType.COLOR -> Value.color(1f, 1f, 1f, 1f)
                 ValueType.SAMPLER -> Value.sampler("minecraft:textures/block/stone.png")
                 ValueType.CURVE -> Value.curve(
-                    org.academy.api.client.render.graph.type.Curve(
+                    Curve(
                         listOf(
-                            org.academy.api.client.render.graph.type.Curve.Keyframe.linear(0f, 0f),
-                            org.academy.api.client.render.graph.type.Curve.Keyframe.linear(1f, 1f),
+                            Curve.Keyframe.linear(0f, 0f),
+                            Curve.Keyframe.linear(1f, 1f),
                         )
                     )
                 )
 
                 ValueType.GRADIENT -> Value.gradient(
-                    org.academy.api.client.render.graph.type.Gradient(
+                    Gradient(
                         listOf(
-                            org.academy.api.client.render.graph.type.Gradient.ColorStop(0f, 0f, 0f, 0f, 1f),
-                            org.academy.api.client.render.graph.type.Gradient.ColorStop(1f, 1f, 1f, 1f, 1f),
+                            Gradient.ColorStop(0f, 0f, 0f, 0f, 1f),
+                            Gradient.ColorStop(1f, 1f, 1f, 1f, 1f),
                         )
                     )
                 )

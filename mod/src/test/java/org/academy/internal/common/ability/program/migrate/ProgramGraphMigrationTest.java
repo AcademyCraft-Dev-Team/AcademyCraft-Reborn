@@ -2,41 +2,32 @@ package org.academy.internal.common.ability.program.migrate;
 
 import com.google.gson.JsonObject;
 import com.mojang.serialization.Codec;
+import com.mojang.serialization.MapCodec;
 import net.minecraft.resources.Identifier;
-import org.academy.api.common.ability.program.AbilityProgram;
-import org.academy.api.common.ability.program.ProgramBook;
-import org.academy.api.common.ability.program.ProgramEditorLayout;
-import org.academy.api.common.ability.program.ProgramGraph;
-import org.academy.api.common.ability.program.ProgramNodePurity;
-import org.academy.api.common.ability.program.ProgramNodeRole;
-import org.academy.api.common.ability.program.ProgramNodeSchema;
-import org.academy.api.common.ability.program.ProgramNodeScope;
-import org.academy.api.common.ability.program.ProgramNodeType;
-import org.academy.api.common.ability.program.ProgramValueTypes;
+import org.academy.api.common.ability.program.*;
+import org.academy.api.common.ability.program.compile.ProgramBookCodec;
+import org.academy.api.common.ability.program.registry.CommonProgramNodeIds;
+import org.academy.api.common.ability.program.registry.ProgramNodeLookup;
 import org.academy.internal.common.ability.accelerator.program.AcceleratorProgramNodeCatalog;
+import org.academy.internal.common.ability.aeromanip.program.AeromanipProgramCapabilities;
+import org.academy.internal.common.ability.aeromanip.program.AeromanipProgramGraphMigrations;
 import org.academy.internal.common.ability.aeromanip.program.AeromanipProgramNodeCatalog;
 import org.academy.internal.common.ability.aeromanip.program.AeromanipProgramNodeIds;
 import org.academy.internal.common.ability.electromaster.program.ElectromasterProgramGraphMigrations;
 import org.academy.internal.common.ability.electromaster.program.ElectromasterProgramNodeCatalog;
 import org.academy.internal.common.ability.electromaster.program.ElectromasterProgramNodeIds;
-import org.academy.api.common.ability.program.compile.ProgramBookCodec;
-import org.academy.internal.common.ability.program.registry.DeclaredProgramDefinitionFixture;
+import org.academy.internal.common.ability.program.registry.AbilityProgramDefinitions;
 import org.academy.internal.common.ability.program.registry.BaseAbilityProgramDefinition;
-import org.academy.api.common.ability.program.registry.CommonProgramNodeIds;
-import org.academy.api.common.ability.program.registry.ProgramNodeLookup;
+import org.academy.internal.common.ability.program.registry.DeclaredProgramDefinitionFixture;
 import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.Test;
 
 import java.util.List;
+import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertNotNull;
-import static org.junit.jupiter.api.Assertions.assertNull;
-import static org.junit.jupiter.api.Assertions.assertSame;
-import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.*;
 
 class ProgramGraphMigrationTest {
     @Test
@@ -48,10 +39,10 @@ class ProgramGraphMigrationTest {
                 AeromanipProgramNodeCatalog.AEROMANIP,
                 List.of(
                         node(0, entryId, entryId, new JsonObject()),
-                        blockPositionNode(1, 10, 64, 10),
+                        new ProgramGraph.Node(1, CommonProgramNodeIds.BLOCK_POSITION_CONSTANT, 1, blockPositionConfiguration()),
                         node(2, AeromanipProgramNodeIds.LAUNCH_BLOCK_STRUCTURE,
                                 definition.nodeLookup(), legacyConfiguration),
-                        directionNode(3, 0.0, 1.0, 0.0)
+                        new ProgramGraph.Node(3, CommonProgramNodeIds.DIRECTION_CONSTANT, 1, directionConfiguration())
                 ),
                 List.of(
                         edge(0, "flow", 2, "flow"),
@@ -91,20 +82,18 @@ class ProgramGraphMigrationTest {
         assertEquals(7, edges.size());
 
         var compiled = definition.compile(result.program(), Set.of(
-                org.academy.internal.common.ability.aeromanip.program
-                        .AeromanipProgramCapabilities.STRUCTURE));
+                AeromanipProgramCapabilities.STRUCTURE));
         assertTrue(compiled.valid(), () -> compiled.diagnostics().toString());
 
         var again = ProgramGraphMigrations.migrate(result.program(), definition.nodeLookup());
         assertFalse(again.changed(), "migration must be idempotent");
 
-        var live = org.academy.internal.common.ability.program.registry.AbilityProgramDefinitions
-                .require(AeromanipProgramNodeCatalog.AEROMANIP);
+        var live = AbilityProgramDefinitions.require(AeromanipProgramNodeCatalog.AEROMANIP);
         var migratedLive = ProgramGraphMigrations.migrate(program, live.nodeLookup());
         assertTrue(migratedLive.changed());
         assertTrue(migratedLive.diagnostics().isEmpty(), () -> migratedLive.diagnostics().toString());
         var compiledLive = live.compile(migratedLive.program(), Set.of(
-                org.academy.internal.common.ability.aeromanip.program.AeromanipProgramCapabilities.STRUCTURE));
+                AeromanipProgramCapabilities.STRUCTURE));
         assertTrue(compiledLive.valid(), () -> compiledLive.diagnostics().toString());
         assertFalse(ProgramGraphMigrations.migrate(migratedLive.program(), live.nodeLookup()).changed());
 
@@ -112,14 +101,14 @@ class ProgramGraphMigrationTest {
         assertTrue(repairedSplit.changed(), "repair programs already split by an older migration");
         assertEquals(result.program().graph().edges(), repairedSplit.program().graph().edges());
         var compiledRepaired = live.compile(repairedSplit.program(), Set.of(
-                org.academy.internal.common.ability.aeromanip.program.AeromanipProgramCapabilities.STRUCTURE));
+                AeromanipProgramCapabilities.STRUCTURE));
         assertTrue(compiledRepaired.valid(), () -> compiledRepaired.diagnostics().toString());
     }
 
     @Test
     void productionLaunchAlsoMigratesVectorAuthoredInputs() {
         var category = AeromanipProgramNodeCatalog.AEROMANIP;
-        var live = org.academy.internal.common.ability.program.registry.AbilityProgramDefinitions.require(category);
+        var live = AbilityProgramDefinitions.require(category);
         var entry = BaseAbilityProgramDefinition.entryId(category);
         var launch = AeromanipProgramNodeIds.LAUNCH_BLOCK_STRUCTURE;
         var program = program(category, List.of(
@@ -133,7 +122,7 @@ class ProgramGraphMigrationTest {
         assertTrue(migrated.diagnostics().isEmpty(), () -> migrated.diagnostics().toString());
         assertFalse(ProgramGraphMigrations.migrate(migrated.program(), live.nodeLookup()).changed());
         var compiled = live.compile(migrated.program(), Set.of(
-                org.academy.internal.common.ability.aeromanip.program.AeromanipProgramCapabilities.STRUCTURE));
+                AeromanipProgramCapabilities.STRUCTURE));
         assertTrue(compiled.valid(), () -> compiled.diagnostics().toString());
     }
 
@@ -153,10 +142,10 @@ class ProgramGraphMigrationTest {
                 AeromanipProgramNodeCatalog.AEROMANIP,
                 List.of(
                         node(0, entryId, entryId, new JsonObject()),
-                        blockPositionNode(1, 10, 64, 10),
+                        new ProgramGraph.Node(1, CommonProgramNodeIds.BLOCK_POSITION_CONSTANT, 1, blockPositionConfiguration()),
                         node(2, AeromanipProgramNodeIds.LAUNCH_BLOCK_STRUCTURE,
                                 definition.nodeLookup(), legacyLaunchConfiguration(1.0f, 2, 8, true)),
-                        directionNode(3, 0.0, 1.0, 0.0)
+                        new ProgramGraph.Node(3, CommonProgramNodeIds.DIRECTION_CONSTANT, 1, directionConfiguration())
                 ),
                 List.of(
                         edge(0, "flow", 2, "flow"),
@@ -168,15 +157,14 @@ class ProgramGraphMigrationTest {
 
         var decoded = ProgramBookCodec.decodeProgram(encoded);
         assertTrue(decoded.valid());
-        var migrated = ProgramGraphMigrations.migrate(decoded.program(), definition.nodeLookup());
+        var migrated = ProgramGraphMigrations.migrate(Objects.requireNonNull(decoded.program()), definition.nodeLookup());
         assertTrue(migrated.changed());
         assertEquals(ProgramBook.CURRENT_SCHEMA_VERSION, 1,
                 "the envelope version must stay compatible");
         assertNotNull(find(migrated.program().graph().nodes(),
                 AeromanipProgramNodeIds.STRUCTURE_LAUNCH));
         assertTrue(definition.compile(migrated.program(), Set.of(
-                        org.academy.internal.common.ability.aeromanip.program
-                                .AeromanipProgramCapabilities.STRUCTURE))
+                        AeromanipProgramCapabilities.STRUCTURE))
                 .valid());
     }
 
@@ -203,13 +191,11 @@ class ProgramGraphMigrationTest {
         assertEquals(ProgramGraphMigrator.Diagnostic.LEGACY_ACTION_NOT_MIGRATED,
                 result.diagnostics().getFirst().code());
         assertEquals(
-                org.academy.internal.common.ability.aeromanip.program
-                        .AeromanipProgramGraphMigrations.LEGACY_UNPARSEABLE_CONFIGURATION,
+                AeromanipProgramGraphMigrations.LEGACY_UNPARSEABLE_CONFIGURATION,
                 result.diagnostics().getFirst().detail());
         assertEquals(2, result.diagnostics().getFirst().nodeId());
         var compiled = definition.compile(result.program(), Set.of(
-                org.academy.internal.common.ability.aeromanip.program
-                        .AeromanipProgramCapabilities.STRUCTURE));
+                AeromanipProgramCapabilities.STRUCTURE));
         assertFalse(compiled.valid());
         assertFalse(compiled.diagnostics().isEmpty());
         assertTrue(compiled.diagnostics().stream().allMatch(diagnostic ->
@@ -294,7 +280,7 @@ class ProgramGraphMigrationTest {
     void registeredSchemaUpgradesRewriteOldNodeVersionsAndKeepUnmappedOnes() {
         var category = Identifier.parse("academy:test_migration");
         var nodeId = Identifier.parse("academy:test_migration/action/sample");
-        ProgramNodeLookup lookup = id -> id.equals(nodeId) ? testType(category, 2) : null;
+        ProgramNodeLookup lookup = id -> id.equals(nodeId) ? testType(category) : null;
         var migrator = ProgramGraphMigrator.builder()
                 .schemaUpgrade(nodeId, 1, configuration -> {
                     configuration.addProperty("migrated", true);
@@ -302,7 +288,7 @@ class ProgramGraphMigrationTest {
                 })
                 .build();
         var old = program(category, List.of(new ProgramGraph.Node(
-                0, nodeId, 1, configuration("value", 3))), List.of());
+                0, nodeId, 1, originalConfiguration())), List.of());
 
         var result = migrator.migrate(old, lookup);
 
@@ -319,7 +305,7 @@ class ProgramGraphMigrationTest {
                 unmapped.diagnostics().getFirst().code());
         assertEquals(0, unmapped.diagnostics().getFirst().nodeId());
 
-        var newer = new ProgramGraph.Node(0, nodeId, 3, configuration("value", 3));
+        var newer = new ProgramGraph.Node(0, nodeId, 3, originalConfiguration());
         var newerResult = migrator.migrate(
                 program(category, List.of(newer), List.of()), lookup);
         assertEquals(ProgramGraphMigrator.Diagnostic.UNSUPPORTED_NODE_SCHEMA,
@@ -334,10 +320,10 @@ class ProgramGraphMigrationTest {
                 AeromanipProgramNodeCatalog.AEROMANIP,
                 List.of(
                         node(0, entryId, entryId, new JsonObject()),
-                        blockPositionNode(1, 10, 64, 10),
+                        new ProgramGraph.Node(1, CommonProgramNodeIds.BLOCK_POSITION_CONSTANT, 1, blockPositionConfiguration()),
                         node(2, AeromanipProgramNodeIds.LAUNCH_BLOCK_STRUCTURE,
                                 definition.nodeLookup(), legacyLaunchConfiguration(1.5f, 4, 6, false)),
-                        directionNode(3, 0.0, 1.0, 0.0),
+                        new ProgramGraph.Node(3, CommonProgramNodeIds.DIRECTION_CONSTANT, 1, directionConfiguration()),
                         node(4, AeromanipProgramNodeIds.LAUNCH_BLOCK_STRUCTURE,
                                 definition.nodeLookup(), legacyLaunchConfiguration(1.0f, 99, 8, true))
                 ),
@@ -367,23 +353,23 @@ class ProgramGraphMigrationTest {
                 "the retained legacy node keeps its flow wiring");
     }
 
-    private static ProgramNodeType<JsonObject> testType(Identifier category, int schemaVersion) {
+    private static ProgramNodeType<JsonObject> testType(Identifier category) {
         return new ProgramNodeType<>() {
             @Override
             public Codec<JsonObject> configurationCodec() {
-                return com.mojang.serialization.MapCodec.unit(new JsonObject()).codec();
+                return MapCodec.unit(new JsonObject()).codec();
             }
 
             @Override
             public int schemaVersion() {
-                return schemaVersion;
+                return 2;
             }
 
             @Override
             public ProgramNodeSchema schema(JsonObject configuration) {
                 return new ProgramNodeSchema(
                         List.of(),
-                        List.of(org.academy.api.common.ability.program.ProgramPortDefinition.output(
+                        List.of(ProgramPortDefinition.output(
                                 "flow", ProgramValueTypes.FLOW)));
             }
 
@@ -415,9 +401,9 @@ class ProgramGraphMigrationTest {
         return configuration;
     }
 
-    private static JsonObject configuration(String key, int value) {
+    private static JsonObject originalConfiguration() {
         var configuration = new JsonObject();
-        configuration.addProperty(key, value);
+        configuration.addProperty("value", 3);
         return configuration;
     }
 
@@ -457,23 +443,21 @@ class ProgramGraphMigrationTest {
         return new ProgramGraph.Node(id, type, 1, configuration);
     }
 
-    private static ProgramGraph.Node blockPositionNode(int id, int x, int y, int z) {
+    private static JsonObject blockPositionConfiguration() {
         var configuration = new JsonObject();
         configuration.addProperty("dimension", "minecraft:overworld");
-        configuration.addProperty("x", x);
-        configuration.addProperty("y", y);
-        configuration.addProperty("z", z);
-        return new ProgramGraph.Node(
-                id, CommonProgramNodeIds.BLOCK_POSITION_CONSTANT, 1, configuration);
+        configuration.addProperty("x", 10);
+        configuration.addProperty("y", 64);
+        configuration.addProperty("z", 10);
+        return configuration;
     }
 
-    private static ProgramGraph.Node directionNode(int id, double x, double y, double z) {
+    private static JsonObject directionConfiguration() {
         var configuration = new JsonObject();
-        configuration.addProperty("x", x);
-        configuration.addProperty("y", y);
-        configuration.addProperty("z", z);
-        return new ProgramGraph.Node(
-                id, CommonProgramNodeIds.DIRECTION_CONSTANT, 1, configuration);
+        configuration.addProperty("x", 0.0);
+        configuration.addProperty("y", 1.0);
+        configuration.addProperty("z", 0.0);
+        return configuration;
     }
 
     private static ProgramGraph.Edge edge(

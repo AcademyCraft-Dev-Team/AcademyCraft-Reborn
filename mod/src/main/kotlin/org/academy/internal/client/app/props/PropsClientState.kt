@@ -27,7 +27,7 @@ object PropsClientState {
     }
 
     @SubscribeEvent
-    fun onClientTick(@Suppress("unused") event: ClientTickEvent.Post) {
+    fun onClientTick(event: ClientTickEvent.Post) {
         val client = Minecraft.getInstance()
         if (client.player == null || client.connection == null) return
         if (connection !== client.connection) {
@@ -39,7 +39,7 @@ object PropsClientState {
     }
 
     @SubscribeEvent
-    fun onLogout(@Suppress("unused") event: ClientPlayerNetworkEvent.LoggingOut) {
+    fun onLogout(event: ClientPlayerNetworkEvent.LoggingOut) {
         connection = null
         connectedTicks = 0
         lastRequestNanos = 0L

@@ -1,5 +1,7 @@
 package org.academy.desktop.grapheditor.document
 
+import com.google.gson.JsonObject
+import org.junit.jupiter.api.Assertions
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Test
@@ -40,11 +42,11 @@ class EditorMetadataCodecTest {
 
     @Test
     fun decodeEmptyJsonReturnsDefaults() {
-        val meta = EditorMetadataCodec.decode(com.google.gson.JsonObject())
+        val meta = EditorMetadataCodec.decode(JsonObject())
         assertTrue(meta.frames.isEmpty())
         assertTrue(meta.notes.isEmpty())
         assertEquals(1f, meta.cameraZoom)
     }
 
-    private fun assertTrue(value: Boolean) = org.junit.jupiter.api.Assertions.assertTrue(value)
+    private fun assertTrue(value: Boolean) = Assertions.assertTrue(value)
 }

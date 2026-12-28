@@ -136,10 +136,10 @@ public final class GlowEffect {
         Render.runBlitPass(output, Render.RenderPipelines.GAUSSIAN_BLUR, Render.Buffers.getInstance().getFSQuadVBNDC(), textures, uniforms, true);
     }
 
-    private void writeGlowUniforms(float radius, float intensity) {
+    private void writeGlowUniforms() {
         try (var memoryStack = MemoryStack.stackPush()) {
             var builder = Std140Builder.onStack(memoryStack, GlowUniforms.UBO_SIZE);
-            new GlowUniforms(radius, intensity).write(builder);
+            new GlowUniforms(1.0f, 1.0f).write(builder);
             var byteBuffer = builder.get();
             RenderSystem.getDevice().createCommandEncoder().writeToBuffer(glowUniformsBuffer.slice(), byteBuffer);
         }
@@ -300,7 +300,7 @@ public final class GlowEffect {
             resourcePool.release(descEighth, ping);
             ping = null;
 
-            writeGlowUniforms(1.0f, 1.0f);
+            writeGlowUniforms();
             var blendSamplers = List.of(
                     new TextureBinding("BlurTexture1", pongHalfView, sampler),
                     new TextureBinding("BlurTexture2", pongQuarterView, sampler),

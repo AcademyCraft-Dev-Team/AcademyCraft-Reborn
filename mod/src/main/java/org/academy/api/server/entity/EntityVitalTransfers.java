@@ -14,7 +14,8 @@ public final class EntityVitalTransfers {
     }
 
     public static Scope begin(LivingEntity subject, ServerLevel destination) {
-        return provider.begin(subject, destination);
+        return Objects.requireNonNull(provider, "EntityVitalTransfers has not been initialized")
+                .begin(subject, destination);
     }
 
     public interface Provider {

@@ -51,7 +51,7 @@ public final class WirelessForwardingMisakaNAT implements MisakaNAT {
         return Optional.of(resolveNetworkId(level, nodePos));
     }
 
-    public static UUID resolveNetworkIdRaw(ServerLevel level, BlockPos nodePos) {
+    public static UUID resolveNetworkIdRaw(@Nullable ServerLevel level, @Nullable BlockPos nodePos) {
         if (level == null || nodePos == null) {
             return new UUID(0L, 0L);
         }

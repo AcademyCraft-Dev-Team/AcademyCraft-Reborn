@@ -136,13 +136,14 @@ public final class MentalControlEvents {
 
     @SubscribeEvent
     public static void onPlayerClone(PlayerEvent.Clone event) {
-        if (!(event.getEntity() instanceof ServerPlayer player) || !event.isWasDeath()) return;
+        var player = event.getEntity();
+        if (!event.isWasDeath()) return;
         MentalResistanceManager.releaseEntity(player.getUUID());
     }
 
     @SubscribeEvent
     public static void onPlayerLogout(PlayerEvent.PlayerLoggedOutEvent event) {
-        if (!(event.getEntity() instanceof ServerPlayer player)) return;
+        var player = event.getEntity();
         ImpressionRidingManager.releaseEntity(player.getUUID());
         MentaloutRequestGuard.release(player.getUUID());
         MentalControlRecall.releaseController(player.getUUID());
@@ -159,7 +160,7 @@ public final class MentalControlEvents {
 
     @SubscribeEvent
     public static void onPlayerChangedDimension(PlayerEvent.PlayerChangedDimensionEvent event) {
-        if (!(event.getEntity() instanceof ServerPlayer player)) return;
+        var player = event.getEntity();
         ImpressionRidingManager.releaseEntity(player.getUUID());
         MentaloutControlContext.releaseMisidentificationTarget(player.getUUID());
         MentalControlRecall.releaseController(player.getUUID());

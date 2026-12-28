@@ -26,14 +26,11 @@ public final class DarkmatterProgramNodeCatalog implements ProgramNodeLookup {
     private DarkmatterProgramNodeCatalog() {
         var result = new HashMap<Identifier, ProgramNodeType<?>>();
         put(result, DarkmatterProgramNodeIds.CASTER, unitType(
-                querySchema(), ProgramNodeRole.QUERY, ProgramNodePurity.WORLD_QUERY,
-                categoryScope()));
+                querySchema()));
         put(result, DarkmatterProgramNodeIds.LOOK_TARGET, unitType(
-                querySchema(), ProgramNodeRole.QUERY, ProgramNodePurity.WORLD_QUERY,
-                categoryScope()));
+                querySchema()));
         put(result, DarkmatterProgramNodeIds.PHASE_STATE, unitType(
-                phaseStateSchema(), ProgramNodeRole.QUERY, ProgramNodePurity.WORLD_QUERY,
-                categoryScope()));
+                phaseStateSchema()));
         put(result, DarkmatterProgramNodeIds.DISASSEMBLE, powerType(
                 disassembleSchema(), DarkmatterProgramCapabilities.DISASSEMBLE));
         put(result, DarkmatterProgramNodeIds.DARKMATTER_CUT, powerType(
@@ -124,11 +121,11 @@ public final class DarkmatterProgramNodeCatalog implements ProgramNodeLookup {
     }
 
     private static ProgramNodeType<EmptyConfiguration> unitType(
-            ProgramNodeSchema schema,
-            ProgramNodeRole role,
-            ProgramNodePurity purity,
-            ProgramNodeScope scope
+            ProgramNodeSchema schema
     ) {
+        var role = ProgramNodeRole.QUERY;
+        var purity = ProgramNodePurity.WORLD_QUERY;
+        var scope = categoryScope();
         return new FixedNodeType<>(
                 MapCodec.unit(EmptyConfiguration.INSTANCE).codec(),
                 schema,

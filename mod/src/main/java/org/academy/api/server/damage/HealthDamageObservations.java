@@ -37,7 +37,7 @@ public final class HealthDamageObservations {
     }
 
     public static boolean dispatch(LivingEntity subject, DamageSource source, float intendedDamage, BooleanSupplier action) {
-        var reduced = provider.reduceSkill(subject, source, intendedDamage);
+        var reduced = provider().reduceSkill(subject, source, intendedDamage);
         if (reduced.isPresent()) return reduced.get();
         float before = healthBefore(subject);
         try (var ignored = begin(subject, source, intendedDamage)) {
@@ -53,7 +53,7 @@ public final class HealthDamageObservations {
     }
 
     public static Scope begin(LivingEntity subject, DamageSource source, float intendedDamage) {
-        if (subject.level().isClientSide() || provider.isHurtNotification(subject)) return () -> {};
+        if (subject.level().isClientSide() || provider().isHurtNotification(subject)) return () -> {};
         float before = healthBefore(subject);
         var scopes = ACTIVE.get();
         if (scopes == null) {
@@ -69,7 +69,7 @@ public final class HealthDamageObservations {
         }
         boolean ownsIntent = intent == null;
         if (ownsIntent) intent = new Intent(before, subject.getAbsorptionAmount(), intendedDamage,
-                provider.bypassesAbsorption(source),
+                provider().bypassesAbsorption(source),
                 vectorProtected(subject));
         else if (!Float.isFinite(intent.damage) && Float.isFinite(intendedDamage)) intent.damage = intendedDamage;
         var observation = new Observation(subject, source, before, intent);
@@ -89,7 +89,7 @@ public final class HealthDamageObservations {
                     if (observation.intent.deferredDeath && observation.intent.deathCompleted
                             && !observation.intent.deathDeclared) {
                         observation.intent.deathDeclared = true;
-                        provider.post(subject, source);
+                        provider().post(subject, source);
                     }
                     completeObservation(subject, source, observation.intent);
                 }
@@ -131,9 +131,9 @@ public final class HealthDamageObservations {
         if (observation == null) return false;
         commitIntendedDamage(subject, source);
         boolean owned = source instanceof SkillDamageSource
-                || provider.isAcademyDamage(source);
+                || provider().isAcademyDamage(source);
         if (observation.intent.lethal == null && (!owned || !(observation.intent.beforeHealth > 0)
-                || provider.effectiveHealth(subject) > 0)) return false;
+                || provider().effectiveHealth(subject) > 0)) return false;
         observation.intent.deferredDeath = true;
         return true;
     }
@@ -171,17 +171,17 @@ public final class HealthDamageObservations {
         if (intent.enforced && healthDamage > 0 && Float.isFinite(healthDamage)
                 && (intent.lethal == null || intent.deathCompleted)) {
             if (!intent.lifecycleCompleted) {
-                provider.completeProjectedDamage(
+                provider().completeProjectedDamage(
                         subject, source, intent.damage, healthDamage + absorptionDamage);
             } else {
-                provider.completeDamageFeedback(
+                provider().completeDamageFeedback(
                         subject, source, intent.deathCompleted);
             }
         }
         var completion = intent.completion;
         if (completion == null) return;
         boolean owned = source instanceof SkillDamageSource
-                || provider.isAcademyDamage(source);
+                || provider().isAcademyDamage(source);
         if ((intent.enforced || owned && (healthDamage > 0 || absorptionDamage > 0))
                 && Float.isFinite(healthDamage) && Float.isFinite(absorptionDamage)) {
             completion.setNewDamage(healthDamage + absorptionDamage);
@@ -189,7 +189,7 @@ public final class HealthDamageObservations {
             completion.setNewDamage(healthDamage);
         }
         intent.finishing = true;
-        provider.complete(
+        provider().complete(
                 subject, completion, intent.notifyTaken);
     }
 
@@ -215,7 +215,7 @@ public final class HealthDamageObservations {
     public static void recordVectorAdmission(LivingEntity subject, DamageSource source, float admitted) {
         var observation = observation(subject, source);
         if (observation == null || !Float.isFinite(admitted) || admitted < 0
-                || !provider.admitsVector()) return;
+                || !provider().admitsVector()) return;
         var intent = observation.intent;
         intent.vectorAdmission = Math.min(intent.vectorAdmission, admitted);
     }
@@ -231,7 +231,7 @@ public final class HealthDamageObservations {
     }
 
     private static boolean vectorProtected(LivingEntity subject) {
-        return provider.protectedInstance(subject);
+        return provider().protectedInstance(subject);
     }
 
     public static boolean deferLethalCompletion(LivingDamageIntentEvent event, LivingEntity actor,
@@ -244,7 +244,7 @@ public final class HealthDamageObservations {
                 || !(admittedDamage(subject, event.source(), event.damage()) >= event.damage())) return false;
         float healthDamage = event.damage() - (event.bypassAbsorption() ? 0
                 : Math.min(event.beforeAbsorption(), event.damage()));
-        float remaining = provider.effectiveHealth(subject);
+        float remaining = provider().effectiveHealth(subject);
         if (!(healthDamage >= event.beforeHealth()) || !Float.isFinite(remaining) || remaining > 0) return false;
         observation.intent.lethal = new LethalReceipt(actor, subject, event.source(), reason, level,
                 authorizationStillValid, observation.intent);
@@ -253,7 +253,7 @@ public final class HealthDamageObservations {
 
     public static void recordDeathCompleted(LivingEntity subject) {
         var scopes = ACTIVE.get();
-        if (scopes == null || !provider.admitsCompletion()) return;
+        if (scopes == null || !provider().admitsCompletion()) return;
         if (scopes != null) for (var observation : scopes) {
             if (observation.subject == subject) {
                 observation.intent.deathCompleted = true;
@@ -275,10 +275,10 @@ public final class HealthDamageObservations {
             intent.event = event;
             NeoForge.EVENT_BUS.post(event);
             intent.enforced = event.projectionApplied();
-            intent.settledHealth = provider.effectiveHealth(subject);
+            intent.settledHealth = provider().effectiveHealth(subject);
             intent.settledAbsorption = subject.getAbsorptionAmount();
         }
-        return intent.enforced ? provider.effectiveHealth(subject) : Float.NaN;
+        return intent.enforced ? provider().effectiveHealth(subject) : Float.NaN;
     }
 
     public static boolean projectTrueHealthIntent(LivingEntity subject, DamageSource source, float remaining) {
@@ -286,16 +286,16 @@ public final class HealthDamageObservations {
         if (observation == null) return false;
         var intent = observation.intent;
         if (!intent.formulaFinal || !intent.bypassAbsorption || intent.published
-                || !provider.admitsIntent()
+                || !provider().admitsIntent()
                 || !(remaining >= 0 && remaining < intent.beforeHealth)
                 || remaining < intent.beforeHealth - admittedDamage(subject, source, intent.damage)) return false;
 
         commitIntendedDamage(subject, source);
         if (intent.enforced || intent.event == null || !(intent.damage > 0)
-                || !provider.installIntent(subject, remaining)) return false;
+                || !provider().installIntent(subject, remaining)) return false;
         intent.event.markProjectionApplied();
         intent.enforced = true;
-        intent.settledHealth = provider.effectiveHealth(subject);
+        intent.settledHealth = provider().effectiveHealth(subject);
         return true;
     }
 
@@ -308,7 +308,7 @@ public final class HealthDamageObservations {
     }
 
     public static void recordCommittedHealth(LivingEntity subject, float health) {
-        if (!Float.isFinite(health) || health < 0 || provider.isHurtNotification(subject)) return;
+        if (!Float.isFinite(health) || health < 0 || provider().isHurtNotification(subject)) return;
         var scopes = ACTIVE.get();
         if (scopes == null) return;
         for (var observation : scopes) {
@@ -326,7 +326,7 @@ public final class HealthDamageObservations {
     }
 
     public static @Nullable DamageSource currentSource(LivingEntity subject) {
-        if (provider.isHurtNotification(subject)) return null;
+        if (provider().isHurtNotification(subject)) return null;
         var scopes = ACTIVE.get();
         if (scopes != null) for (var observation : scopes) {
             if (observation.subject == subject) return observation.source;
@@ -337,24 +337,24 @@ public final class HealthDamageObservations {
     private static float healthBefore(LivingEntity subject) {
         float protectedHealth = VitalSuppressionService.protectedHealth(subject);
         if (!Float.isNaN(protectedHealth)) return protectedHealth;
-        float effective = provider.effectiveHealth(subject);
+        float effective = provider().effectiveHealth(subject);
 
         if (effective == Float.POSITIVE_INFINITY) return effective;
-        if (provider.overridesHealth(subject)
-                || !"vanilla".equals(provider.describeTrueHealthLocator(subject))) return effective;
+        if (provider().overridesHealth(subject)
+                || !"vanilla".equals(provider().describeTrueHealthLocator(subject))) return effective;
         float stored = subject.getEntityData().get(LivingEntity.DATA_HEALTH_ID);
         return Float.isFinite(stored) && stored >= 0 ? Math.min(effective, stored) : effective;
     }
 
     public static float committedDamageHealth(LivingEntity subject, DamageSource source) {
-        if (provider.isHurtNotification(subject)) return Float.NaN;
+        if (provider().isHurtNotification(subject)) return Float.NaN;
         var scopes = ACTIVE.get();
         if (scopes == null) return Float.NaN;
         for (var observation : scopes) {
             if (observation.subject != subject) continue;
             if (observation.source != source) return Float.NaN;
             float observed = Float.isFinite(observation.intent.settledHealth)
-                    ? observation.intent.settledHealth : provider.effectiveHealth(subject);
+                    ? observation.intent.settledHealth : provider().effectiveHealth(subject);
             float committed = Float.isFinite(observed) ? Math.min(observation.committed, observed) : observation.committed;
             return Float.isFinite(observation.before) && Float.isFinite(committed)
                     && committed >= 0 && committed < observation.before ? committed : Float.NaN;
@@ -440,11 +440,11 @@ public final class HealthDamageObservations {
         public boolean stillValid() {
             if (!ready || !claimed || !level.getServer().isSameThread()) return false;
             if (level.getServer().getTickCount() != tick || target.level() != level
-                    || (actor.level() != level && !provider.permitsLethal(source, actor, target))
+                    || (actor.level() != level && !provider().permitsLethal(source, actor, target))
                     || target.isRemoved() || !target.getUUID().equals(targetId) || target.getId() != entityId
                     || level.getEntity(targetId) != target || level.getEntity(entityId) != target) return false;
             if (!(admittedDamage(target, source, intent.damage) >= intent.damage) || vectorProtected(target)) return false;
-            float remaining = provider.effectiveHealth(target);
+            float remaining = provider().effectiveHealth(target);
             return Float.isFinite(remaining) && remaining <= 0 && authorizationStillValid.getAsBoolean();
         }
     }
@@ -473,6 +473,10 @@ public final class HealthDamageObservations {
     }
 
     private static volatile @Nullable Provider provider;
+
+    private static Provider provider() {
+        return Objects.requireNonNull(provider, "HealthDamageObservations has not been initialized");
+    }
 
     public static synchronized void install(Provider implementation) {
         if (provider != null) throw new IllegalStateException("Damage observations already initialized");

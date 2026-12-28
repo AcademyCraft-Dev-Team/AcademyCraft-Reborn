@@ -5,12 +5,13 @@ import com.google.gson.JsonParser;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.contents.TranslatableContents;
 import net.minecraft.resources.Identifier;
+import org.academy.AcademyCraft;
 import org.academy.api.common.ability.program.ProgramPortDefinition;
 import org.academy.api.common.ability.program.ProgramValueTypes;
+import org.academy.api.common.ability.program.registry.CommonProgramNodeIds;
 import org.academy.internal.common.ability.program.ProgramFactorCatalog;
 import org.academy.internal.common.ability.program.editor.ProgramEditorNodeCatalog;
 import org.academy.internal.common.ability.program.registry.AbilityProgramDefinitions;
-import org.academy.api.common.ability.program.registry.CommonProgramNodeIds;
 import org.junit.jupiter.api.Test;
 
 import java.io.IOException;
@@ -20,6 +21,7 @@ import java.util.HashSet;
 import java.util.Locale;
 import java.util.Map;
 
+import static org.academy.internal.common.ability.program.editor.DeclaredProgramCatalogFixture.assertEntry;
 import static org.junit.jupiter.api.Assertions.*;
 
 class ProgramPortTextTest {
@@ -41,8 +43,8 @@ class ProgramPortTextTest {
 
     @Test
     void selectionUsesTheConfiguredMemberKindAndRetainsBothCornerPurposes() throws IOException {
-        var catalog = AbilityProgramDefinitions.require(org.academy.AcademyCraft.academy("accelerator")).editorCatalog();
-        var entry = catalog.entry(CommonProgramNodeIds.FACTOR_BOX_TARGETS);
+        var catalog = AbilityProgramDefinitions.require(AcademyCraft.academy("accelerator")).editorCatalog();
+        var entry = assertEntry(catalog, CommonProgramNodeIds.FACTOR_BOX_TARGETS);
         var configuration = entry.defaultConfiguration().getAsJsonObject();
         var zh = language("zh_cn");
         for (var kind : Map.of("block", "向量集合", "entity", "实体集合", "structure", "结构集合").entrySet()) {
@@ -56,21 +58,23 @@ class ProgramPortTextTest {
 
     @Test
     void chatAndStringOperationsNameOneTypeWhileFlowKeepsItsOwnLabel() throws IOException {
-        var catalog = AbilityProgramDefinitions.require(org.academy.AcademyCraft.academy("accelerator")).editorCatalog();
+        var catalog = AbilityProgramDefinitions.require(AcademyCraft.academy("accelerator")).editorCatalog();
         var zh = language("zh_cn");
         var en = language("en_us");
+        var chatRead = ProgramFactorCatalog.variant(CommonProgramNodeIds.CHAT_READ);
+        assertNotNull(chatRead);
         for (var id : new Identifier[]{CommonProgramNodeIds.CHAT_TEXT, CommonProgramNodeIds.CHAT_TRIGGER_MESSAGE,
-                ProgramFactorCatalog.variant(CommonProgramNodeIds.CHAT_READ)}) {
-            var entry = catalog.entry(id);
+                chatRead}) {
+            var entry = assertEntry(catalog, id);
             var labels = new ProgramPortText(entry, entry.defaultConfiguration());
             var label = labels.label("text", ProgramValueTypes.TEXT, id.equals(CommonProgramNodeIds.CHAT_TEXT));
             assertEquals("【消息内容】字符串", render(label, zh));
             assertEquals("[Message] String", render(label, en));
         }
-        var constant = catalog.entry(CommonProgramNodeIds.TEXT_CONSTANT);
+        var constant = assertEntry(catalog, CommonProgramNodeIds.TEXT_CONSTANT);
         assertEquals("【值】字符串", render(new ProgramPortText(constant, constant.defaultConfiguration())
                 .label("value", ProgramValueTypes.TEXT, false), zh));
-        var action = catalog.entry(CommonProgramNodeIds.CHAT_TEXT);
+        var action = assertEntry(catalog, CommonProgramNodeIds.CHAT_TEXT);
         assertEquals("流程", render(new ProgramPortText(action, action.defaultConfiguration())
                 .label("flow", ProgramValueTypes.FLOW, false), zh));
     }

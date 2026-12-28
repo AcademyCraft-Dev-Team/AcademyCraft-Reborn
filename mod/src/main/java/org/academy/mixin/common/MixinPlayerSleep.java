@@ -12,7 +12,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 public abstract class MixinPlayerSleep {
     @Inject(method = "isSleepingLongEnough", at = @At("HEAD"), cancellable = true)
     private void academy$onlySkipTimeAtNight(CallbackInfoReturnable<Boolean> cir) {
-        if ((Object) this instanceof ServerPlayer player
+        if (Player.class.cast(this) instanceof ServerPlayer player
                 && AbilityDeveloperSleep.isSleepingAtDeveloper(player)
                 && !AbilityDeveloperSleep.canSkipTime(player)) {
             cir.setReturnValue(false);

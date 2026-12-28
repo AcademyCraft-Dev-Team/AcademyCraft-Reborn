@@ -141,7 +141,7 @@ public final class ExtractionPlanner {
             return result(request, targetY, work, direct);
         }
         if (request.limits.maxRetreatDistance == 0.0) return result(request, targetY, work, direct);
-        if (!withinRetreat(request, start)) return result(request, targetY, work, direct);
+        if (exceedsRetreat(request, start)) return result(request, targetY, work, direct);
 
         var retreatStart = direct.blockage.map(Blockage::pathOrigin).orElse(start);
         double verticalLength = Math.abs(target.y - start.y);
@@ -155,7 +155,7 @@ public final class ExtractionPlanner {
             double radius = Math.min(ring * request.limits.retreatStep, request.limits.maxRetreatDistance);
             for (var direction : RETREAT_DIRECTIONS) {
                 var offset = direction.scale(radius);
-                if (!withinRetreat(request, target.add(offset))) continue;
+                if (exceedsRetreat(request, target.add(offset))) continue;
                 var path = path(start, retreatStart, retreatStart.add(offset), target.add(offset));
                 var candidate = work.evaluate(path);
                 if (successful(candidate.status) || terminal(candidate.status)) {
@@ -182,9 +182,9 @@ public final class ExtractionPlanner {
         return status == Status.BUDGET_EXHAUSTED || status == Status.STALE;
     }
 
-    private static boolean withinRetreat(Request request, Vec3 origin) {
+    private static boolean exceedsRetreat(Request request, Vec3 origin) {
         var anchor = request.geometry.sourcePose.worldOrigin();
-        return Math.hypot(origin.x - anchor.x, origin.z - anchor.z) <= request.limits.maxRetreatDistance;
+        return !(Math.hypot(origin.x - anchor.x, origin.z - anchor.z) <= request.limits.maxRetreatDistance);
     }
 
     private static List<Vec3> path(Vec3... points) {

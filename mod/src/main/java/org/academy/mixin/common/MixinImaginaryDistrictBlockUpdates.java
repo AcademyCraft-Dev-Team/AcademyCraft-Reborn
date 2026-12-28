@@ -15,7 +15,7 @@ import org.spongepowered.asm.mixin.Mixin;
 abstract class MixinImaginaryDistrictBlockUpdates {
     @WrapMethod(method = "send(Lnet/minecraft/network/protocol/Packet;Lio/netty/channel/ChannelFutureListener;)V")
     private void academy$send(Packet<?> packet, @Nullable ChannelFutureListener listener, Operation<Void> original) {
-        if ((Object) this instanceof ServerGamePacketListenerImpl game) {
+        if (ServerCommonPacketListenerImpl.class.cast(this) instanceof ServerGamePacketListenerImpl game) {
             packet = ImaginaryDistrictVisibility.filter(game.player, packet);
             if (packet != null) packet = ServerAddonHooks.observerPacket(game.player, packet);
         }

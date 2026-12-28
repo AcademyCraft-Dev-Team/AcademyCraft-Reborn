@@ -29,6 +29,7 @@ import org.academy.api.server.time.TemporalScope;
 import org.academy.api.server.time.TemporalTimeline;
 
 import java.util.List;
+import java.util.Objects;
 
 @EventBusSubscriber
 public final class TemporalTimelineCommandGameTests {
@@ -54,7 +55,7 @@ public final class TemporalTimelineCommandGameTests {
         var service = TemporalApi.get(server);
         var first = helper.absolutePos(new BlockPos(1, 2, 1));
         var second = first.offset(3, 0, 0);
-        var source = server.createCommandSourceStack().withLevel(level).withPosition(Vec3.atCenterOf(first))
+        var source = Objects.requireNonNull(server.createCommandSourceStack()).withLevel(level).withPosition(Vec3.atCenterOf(first))
                 .withPermission(PermissionSet.ALL_PERMISSIONS).withSuppressedOutput();
         var context = new ServerPlayerSuggestionContext(FakePlayerFactory.getMinecraft(level)) {
             @Override

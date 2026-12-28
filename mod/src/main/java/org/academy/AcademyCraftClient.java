@@ -56,6 +56,7 @@ import org.academy.api.client.render.post.GlowEffect;
 import org.academy.api.client.render.post.PostEffect;
 import org.academy.api.client.render.vfxgraph.runtime.VfxGraphManager;
 import org.academy.api.client.renderer.CylinderRenderer;
+import org.academy.api.client.resources.sounds.SkillSoundClient;
 import org.academy.api.client.sync.ClientSyncManager;
 import org.academy.api.client.vanilla.ResizeDisplayEvent;
 import org.academy.api.common.ability.AbilityDescriptionFormatter;
@@ -182,6 +183,7 @@ public final class AcademyCraftClient {
         MisakaPickupClient.init();
 
         AbilitySystemClient.init();
+        SkillSoundClient.init();
         SkillCastAnimationClient.init();
         HudManager.INSTANCE.initMain();
         AbilityProgramEditorClient.init();
@@ -240,7 +242,7 @@ public final class AcademyCraftClient {
     }
 
     @SubscribeEvent
-    public static void onClientStarted(ClientStartedEvent event) {
+    public static void onClientStarted(ClientStartedEvent ignored) {
         ImGuiUtilInternal.INSTANCE.bootstrap();
         ImGuiUtilApi.INSTANCE.init();
         initMain();
@@ -248,7 +250,7 @@ public final class AcademyCraftClient {
     }
 
     @SubscribeEvent
-    public static void onClientTick(ClientTickEvent.Post event) {
+    public static void onClientTick(ClientTickEvent.Post ignored) {
         InputSystem.tickMaintainedKeyBindings();
         AbilityControlTabletSpecialRenderer.tickHeldItems();
         ImagPhaseDowsingRodClient.tick();
@@ -493,7 +495,7 @@ public final class AcademyCraftClient {
     }
 
     @SubscribeEvent
-    public static void onClientPauseChange(ClientPauseChangeEvent.Post event) {
+    public static void onClientPauseChange(ClientPauseChangeEvent.Post ignored) {
         Config.INSTANCE.save();
     }
 
@@ -513,7 +515,8 @@ public final class AcademyCraftClient {
     }
 
     @SubscribeEvent
-    public static void onClientLoggingOut(ClientPlayerNetworkEvent.LoggingOut event) {
+    public static void onClientLoggingOut(ClientPlayerNetworkEvent.LoggingOut ignored) {
+        InputSystem.cancelPendingTaps();
         TemporalClientRuntime.reset();
     }
 

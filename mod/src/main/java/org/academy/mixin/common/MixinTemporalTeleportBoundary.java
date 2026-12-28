@@ -11,6 +11,6 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 public abstract class MixinTemporalTeleportBoundary {
     @Inject(method = "teleport", at = @At("HEAD"), cancellable = true)
     private void academy$protectTemporalTeleport(CallbackInfo ci) {
-        if (TemporalMutationProtection.shouldBlock(((ServerGamePacketListenerImpl) (Object) this).player)) ci.cancel();
+        if (TemporalMutationProtection.shouldBlock(ServerGamePacketListenerImpl.class.cast(this).player)) ci.cancel();
     }
 }

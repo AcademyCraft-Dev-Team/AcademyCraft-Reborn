@@ -14,14 +14,14 @@ public abstract class MixinClientLevelMentalPerception {
     @Inject(method = "doAddParticle", at = @At("HEAD"), cancellable = true)
     private void academy$suppressDistortedAmbientParticle(
             ParticleOptions options,
-            boolean force,
-            boolean decreased,
+            boolean ignoredForce,
+            boolean ignoredDecreased,
             double x,
             double y,
             double z,
-            double velocityX,
-            double velocityY,
-            double velocityZ,
+            double ignoredVelocityX,
+            double ignoredVelocityY,
+            double ignoredVelocityZ,
             CallbackInfo ci
     ) {
         var id = BuiltInRegistries.PARTICLE_TYPE.getKey(options.getType());

@@ -60,6 +60,7 @@ import org.academy.internal.common.ability.aeromanip.targeting.AeromanipTargetin
 import org.academy.internal.common.attachment.AttachmentTypes;
 import org.academy.internal.common.entitycontrol.EntityControlApi;
 import org.academy.internal.common.network.PacketTypes;
+import org.academy.internal.common.sounds.SkillSounds;
 import org.academy.internal.common.world.damagesource.CtaFriendlyFireWhitelist;
 import org.academy.internal.common.world.damagesource.DamageTypes;
 import org.academy.internal.common.world.damagesource.SkillDamageUtil;
@@ -193,7 +194,7 @@ public final class PlatinumWing extends Skill {
             }
 
             @SubscribeEvent
-            public static void onClientTick(ClientTickEvent.Post event) {
+            public static void onClientTick(ClientTickEvent.Post ignored) {
                 var level = Minecraft.getInstance().level;
                 if (level == null) {
                     for (var state : ACTIVE.values()) {
@@ -259,7 +260,7 @@ public final class PlatinumWing extends Skill {
                     if (level == null) return 1f;
                     var partialTick = minecraft.getDeltaTracker().getGameTimeDeltaPartialTick(false);
                     return Math.clamp(
-                            (float) ((level.getGameTime() + partialTick - startTick) / durationTicks),
+                            ((level.getGameTime() + partialTick - startTick) / durationTicks),
                             0f,
                             1f);
                 }
@@ -267,7 +268,7 @@ public final class PlatinumWing extends Skill {
         }
 
         @SubscribeEvent
-        public static void tick(ClientTickEvent.Post event) {
+        public static void tick(ClientTickEvent.Post ignored) {
             var mc = Minecraft.getInstance();
             var player = mc.player;
             if (player == null || !player.getData(AttachmentTypes.ACTIVATED_PLATINUM_WING.get()) || mc.isPaused()) {
@@ -337,7 +338,7 @@ public final class PlatinumWing extends Skill {
                 StormWing.Server.forceDeactivate(player);
                 BlackWing.Server.forceDeactivate(player);
                 WhiteWing.Server.forceDeactivate(player);
-                WingFlightSupport.playDeploySound(player);
+                SkillSounds.PLATINUM_WING_OPEN.play(player);
                 AbilityCastPresentation.triggerPose(player, SkillCastPoseId.VECTOR_WING_SURGE, 13);
             } else skill.toggle(player);
             WingFlightSupport.sync(player, AttachmentTypes.ACTIVATED_PLATINUM_WING.get(),
@@ -411,28 +412,8 @@ public final class PlatinumWing extends Skill {
                     () -> isActive(player) && player.distanceToSqr(living)
                             <= Math.pow(skill.scaledRange(player, EXECUTION_REACH), 2));
             if (execution != null) {
-                level.playSound(null, target, org.academy.internal.common.sounds.SoundEvents.WING_SLASH.get(),
-                        SoundSource.PLAYERS, 1.15f, 0.65f);
+                SkillSounds.PLATINUM_WING_EXECUTE.play(target);
                 AbilityCastPresentation.triggerPose(player, SkillCastPoseId.SLASH_SWEEP, 8);
-            }
-        }
-
-        private static void broadcastExecutionVisual(ServerPlayer player, UUID executionId, Entity target) {
-            var packet = new ExecutionVisualPacket(
-                    executionId,
-                    target.getId(),
-                    target.getX(),
-                    target.getY(),
-                    target.getZ(),
-                    target.getYRot(),
-                    target.getBbWidth(),
-                    target.getBbHeight(),
-                    Client.PlatinumExecutionVfxClient.DURATION_TICKS
-            );
-            for (var other : player.level().players()) {
-                if (other.distanceToSqr(player) <= 256.0 * 256.0) {
-                    MisakaNetworkServer.send(other, packet);
-                }
             }
         }
 
@@ -531,12 +512,12 @@ public final class PlatinumWing extends Skill {
         }
 
         @SubscribeEvent
-        public static void onServerTick(ServerTickEvent.Post event) {
+        public static void onServerTick(ServerTickEvent.Post ignored) {
             Server.onServerTick();
         }
 
         @SubscribeEvent
-        public static void onServerStopping(ServerStoppingEvent event) {
+        public static void onServerStopping(ServerStoppingEvent ignored) {
             Server.clearExecutionState();
         }
     }

@@ -34,23 +34,23 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 public abstract class MixinLocalPlayer extends AbstractClientPlayer implements ImagineBreakerHealthAccess, VectorHealthSnapshot.Receiver {
     @Override
     public VectorHealthSnapshot.@Nullable Session academy$vectorSession() {
-        var player = (LocalPlayer) (Object) this;
+        var player = LocalPlayer.class.cast(this);
         return (Object) player.connection instanceof VectorHealthSnapshot.Session session ? session : null;
     }
 
     @Inject(method = "aiStep", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/player/ClientInput;tick()V"))
-    private void academy$stepProbe(CallbackInfo ci) {
-        InputSovereignty.stepped((LocalPlayer) (Object) this);
+    private void academy$stepProbe(CallbackInfo ignoredCi) {
+        InputSovereignty.stepped(LocalPlayer.class.cast(this));
     }
 
     @Inject(method = "tick", at = @At("RETURN"))
-    private void academy$recoverTick(CallbackInfo ci) {
-        InputSovereignty.recover((LocalPlayer) (Object) this, this::academy$baseStep);
+    private void academy$recoverTick(CallbackInfo ignoredCi) {
+        InputSovereignty.recover(LocalPlayer.class.cast(this), this::academy$baseStep);
     }
 
     @Inject(method = "sendChanges", at = @At("HEAD"))
-    private void academy$recoverBeforeSend(CallbackInfo ci) {
-        InputSovereignty.recover((LocalPlayer) (Object) this, this::academy$baseStep);
+    private void academy$recoverBeforeSend(CallbackInfo ignoredCi) {
+        InputSovereignty.recover(LocalPlayer.class.cast(this), this::academy$baseStep);
     }
 
     @Unique
@@ -89,12 +89,12 @@ public abstract class MixinLocalPlayer extends AbstractClientPlayer implements I
 
     @Override
     public void imaginebreaker(float amount) {
-        VectorReflectionClientRuntime.imaginebreaker((LocalPlayer) (Object) this, amount);
+        VectorReflectionClientRuntime.imaginebreaker(LocalPlayer.class.cast(this), amount);
     }
 
     @Inject(method = "tick", at = @At("HEAD"))
-    private void academy$carrySubLevelSupportBeforeMovement(CallbackInfo ci) {
-        var player = (LocalPlayer) (Object) this;
+    private void academy$carrySubLevelSupportBeforeMovement(CallbackInfo ignoredCi) {
+        var player = LocalPlayer.class.cast(this);
         if (!TemporalClientRuntime.isPlayerSimulationPaused(player)) SubLevelClientState.carryLocalPlayer(player);
     }
 }

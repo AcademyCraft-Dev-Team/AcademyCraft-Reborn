@@ -27,7 +27,7 @@ public final class StructureImpactSweep {
                 + previous.rotationY() * current.rotationY() + previous.rotationZ() * current.rotationZ()
                 + previous.rotationW() * current.rotationW());
         distance += 2 * Math.acos(Math.min(1, rotationDot)) * radius;
-        int samples = Math.max(4, Math.min(128, (int) Math.ceil(distance / 0.1)));
+        int samples = Math.clamp((int) Math.ceil(distance / 0.1), 4, 128);
         for (int sample = 0; sample <= samples; sample++) {
             var pose = previous.lerp(current, (double) sample / samples);
             for (var box : localBoxes) {

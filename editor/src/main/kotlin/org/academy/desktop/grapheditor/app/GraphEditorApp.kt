@@ -2,6 +2,7 @@ package org.academy.desktop.grapheditor.app
 
 import com.google.gson.Gson
 import com.google.gson.GsonBuilder
+import com.google.gson.JsonArray
 import com.google.gson.JsonObject
 import com.mojang.blaze3d.pipeline.RenderTarget
 import imgui.ImGui
@@ -9,15 +10,21 @@ import imgui.flag.*
 import imgui.type.ImBoolean
 import imgui.type.ImInt
 import imgui.type.ImString
+import net.neoforged.neoforge.common.NeoForge
 import org.academy.api.client.gui.widget.FrameLayoutWidget
 import org.academy.api.client.gui.widget.WidgetContainer
+import org.academy.api.client.render.graph.model.Graph
+import org.academy.api.client.render.graph.model.GraphParameter
 import org.academy.api.client.render.graph.registry.SimpleNodeRegistry
 import org.academy.api.client.render.graph.serialize.GraphCodec
 import org.academy.api.client.render.graph.serialize.JsonGraphCodec
+import org.academy.api.client.render.graph.type.Value
 import org.academy.api.client.render.graph.type.ValueType
 import org.academy.api.client.render.shader.codegen.GlslNodeRegistry
 import org.academy.api.client.render.shader.nodes.ShaderNodes
+import org.academy.api.client.render.vfxgraph.model.VfxContextType
 import org.academy.api.client.render.vfxgraph.nodes.VfxBlockRegistry
+import org.academy.api.client.render.vfxgraph.nodes.VfxBlocks
 import org.academy.api.client.render.vfxgraph.nodes.VfxNodeRegistry
 import org.academy.api.client.render.vfxgraph.nodes.VfxNodes
 import org.academy.api.client.render.vfxgraph.operator.VfxOperatorRegistry
@@ -48,6 +55,10 @@ import org.academy.desktop.grapheditor.shortcut.ShortcutRegistry
 import org.academy.desktop.grapheditor.viewport.OrbitCamera
 import org.academy.desktop.grapheditor.viewport.ViewportPanel
 import org.academy.desktop.platform.*
+import org.academy.internal.client.render.vfxgraph.ParticleLayerCatalog
+import org.academy.internal.client.render.vfxgraph.arc.ArcSeries
+import org.academy.internal.client.render.vfxgraph.particle.ParticleSeries
+import org.academy.internal.client.render.vfxgraph.wind.WindSeries
 import java.nio.file.Files
 import java.nio.file.Path
 import imgui.internal.ImGui as ImGuiDock
@@ -114,12 +125,12 @@ class GraphEditorApp(private val environment: DesktopEnvironment) : EditorApp {
         }
         ShaderNodes.registerAll(registry, glslRegistry)
         VfxNodes.registerAll(registry, vfxRegistry)
-        net.neoforged.neoforge.common.NeoForge.EVENT_BUS.start()
-        net.neoforged.neoforge.common.NeoForge.EVENT_BUS.register(org.academy.internal.client.render.vfxgraph.ParticleLayerCatalog::class.java)
-        net.neoforged.neoforge.common.NeoForge.EVENT_BUS.register(org.academy.internal.client.render.vfxgraph.arc.ArcSeries::class.java)
-        net.neoforged.neoforge.common.NeoForge.EVENT_BUS.register(org.academy.internal.client.render.vfxgraph.wind.WindSeries::class.java)
-        net.neoforged.neoforge.common.NeoForge.EVENT_BUS.register(org.academy.internal.client.render.vfxgraph.particle.ParticleSeries::class.java)
-        org.academy.api.client.render.vfxgraph.nodes.VfxBlocks.registerAll(registry, blockRegistry)
+        NeoForge.EVENT_BUS.start()
+        NeoForge.EVENT_BUS.register(ParticleLayerCatalog::class.java)
+        NeoForge.EVENT_BUS.register(ArcSeries::class.java)
+        NeoForge.EVENT_BUS.register(WindSeries::class.java)
+        NeoForge.EVENT_BUS.register(ParticleSeries::class.java)
+        VfxBlocks.registerAll(registry, blockRegistry)
         VfxOperators.registerAll(registry, operatorRegistry)
         codec = JsonGraphCodec(registry)
         containerCodec = JsonVfxGraphCodec(registry)
@@ -564,7 +575,7 @@ class GraphEditorApp(private val environment: DesktopEnvironment) : EditorApp {
         if (mode == GraphMode.VFX) return
         val ctx = canvas.contextRequest
         canvas.clearContextRequest()
-        renderCanvasContext(ctx)
+        renderCanvasContext()
         renderNodeContext(ctx)
         renderEdgeContext(ctx)
         renderFrameContext(ctx)
@@ -578,10 +589,10 @@ class GraphEditorApp(private val environment: DesktopEnvironment) : EditorApp {
         val mouse = Pair(ImGui.getMousePosX(), ImGui.getMousePosY())
         if (ImGui.beginMenu("Add Context")) {
             for (type in listOf(
-                org.academy.api.client.render.vfxgraph.model.VfxContextType.SPAWN,
-                org.academy.api.client.render.vfxgraph.model.VfxContextType.INITIALIZE,
-                org.academy.api.client.render.vfxgraph.model.VfxContextType.UPDATE,
-                org.academy.api.client.render.vfxgraph.model.VfxContextType.OUTPUT,
+                VfxContextType.SPAWN,
+                VfxContextType.INITIALIZE,
+                VfxContextType.UPDATE,
+                VfxContextType.OUTPUT,
             )) {
                 if (ImGui.menuItem(type.name)) {
                     val gx = camera.screenToGraphX(mouse.first)
@@ -692,7 +703,7 @@ class GraphEditorApp(private val environment: DesktopEnvironment) : EditorApp {
 
     private fun displayName(typeId: String): String = registry.find(typeId)?.displayName() ?: typeId
 
-    private fun defaultPropertyString(value: org.academy.api.client.render.graph.type.Value): String =
+    private fun defaultPropertyString(value: Value): String =
         when (value.type()) {
             ValueType.FLOAT -> value.asFloat().toString()
             ValueType.INT -> value.asInt().toString()
@@ -735,7 +746,7 @@ class GraphEditorApp(private val environment: DesktopEnvironment) : EditorApp {
     }
 
 
-    private fun renderCanvasContext(ctx: NodeCanvas.ContextRequest?) {
+    private fun renderCanvasContext() {
         if (ImGui.beginPopup(NodeCanvas.POPUP_CANVAS)) {
             if (ImGui.menuItem("Paste")) canvas.pasteAtCursor()
             ImGui.separator()
@@ -982,7 +993,7 @@ class GraphEditorApp(private val environment: DesktopEnvironment) : EditorApp {
         val curve = model.parameters[index].defaultValue().asCurve()
         curveEditorTarget = paramId
         curveEditor.open(curve) { newCurve ->
-            applyParamValue(paramId) { p -> org.academy.api.client.render.graph.type.Value.curve(newCurve) }
+            applyParamValue(paramId) { p -> Value.curve(newCurve) }
         }
     }
 
@@ -992,20 +1003,20 @@ class GraphEditorApp(private val environment: DesktopEnvironment) : EditorApp {
         val gradient = model.parameters[index].defaultValue().asGradient()
         gradientEditorTarget = paramId
         gradientEditor.open(gradient) { newGradient ->
-            applyParamValue(paramId) { p -> org.academy.api.client.render.graph.type.Value.gradient(newGradient) }
+            applyParamValue(paramId) { p -> Value.gradient(newGradient) }
         }
     }
 
     private fun applyParamValue(
         paramId: String,
-        valueFactory: (org.academy.api.client.render.graph.model.GraphParameter) -> org.academy.api.client.render.graph.type.Value
+        valueFactory: (GraphParameter) -> Value
     ) {
         val index = model.parameters.indexOfFirst { it.id() == paramId }
         if (index < 0) return
         val p = model.parameters[index]
         model.replaceParameter(
             index,
-            org.academy.api.client.render.graph.model.GraphParameter(
+            GraphParameter(
                 p.id(),
                 p.name(),
                 p.type(),
@@ -1180,7 +1191,7 @@ class GraphEditorApp(private val environment: DesktopEnvironment) : EditorApp {
         addProperty("time", vfxPreview.time)
         addProperty("particleCount", vfxPreview.particleCount)
         vfxPreview.error?.let { addProperty("previewError", it) }
-        add("documents", com.google.gson.JsonArray().apply {
+        add("documents", JsonArray().apply {
             documents.list().forEach { doc ->
                 add(JsonObject().apply {
                     addProperty("name", doc.name)
@@ -1251,7 +1262,7 @@ class GraphEditorApp(private val environment: DesktopEnvironment) : EditorApp {
     private fun packagedGraphDir(): Path = modResources(environment.workingDir)
         .resolve("assets").resolve("academy").resolve("vfxgraph")
 
-    private fun detectMode(graph: org.academy.api.client.render.graph.model.Graph): GraphMode =
+    private fun detectMode(graph: Graph): GraphMode =
         if (graph.nodes().any { it.type().startsWith("vfx.") }) GraphMode.VFX else GraphMode.SHADER
 
     private fun workingDir(): Path = environment.workingDir.resolve("run").resolve("academy")
@@ -1280,9 +1291,9 @@ class GraphEditorApp(private val environment: DesktopEnvironment) : EditorApp {
         const val INSPECTOR_W = 300f
         const val NO_TITLE_MOVE_RESIZE = ImGuiWindowFlags.NoResize or ImGuiWindowFlags.NoMove or
                 ImGuiWindowFlags.NoCollapse or ImGuiWindowFlags.NoTitleBar or ImGuiWindowFlags.NoBringToFrontOnFocus
-        private val DOCK_HOST_FLAGS = ImGuiWindowFlags.NoDocking or ImGuiWindowFlags.NoTitleBar or
+        private const val DOCK_HOST_FLAGS = ImGuiWindowFlags.NoDocking or ImGuiWindowFlags.NoTitleBar or
                 ImGuiWindowFlags.NoCollapse or ImGuiWindowFlags.NoResize or ImGuiWindowFlags.NoMove or
                 ImGuiWindowFlags.NoBringToFrontOnFocus or ImGuiWindowFlags.NoNavFocus
-        private val CANVAS_FLAGS = ImGuiWindowFlags.NoScrollbar or ImGuiWindowFlags.NoScrollWithMouse
+        private const val CANVAS_FLAGS = ImGuiWindowFlags.NoScrollbar or ImGuiWindowFlags.NoScrollWithMouse
     }
 }

@@ -39,20 +39,20 @@ public final class SpellCastGeometry {
         if (request.origin() != null) {
             var originPos = BlockPos.containing(resolved.origin);
             if (!level.hasChunkAt(originPos)
-                    || (unbounded && !level.mayInteract((ServerPlayer) caster, originPos))) {
+                    || (unbounded && !level.mayInteract(caster, originPos))) {
                 throw new SpellGeometryException(INVALID_INPUT, "Origin chunk is not loaded");
             }
         }
         if (request.endpoint() != null) {
             var endpointPos = BlockPos.containing(request.endpoint());
             if (!level.hasChunkAt(endpointPos)
-                    || (unbounded && !level.mayInteract((ServerPlayer) caster, endpointPos))) {
+                    || (unbounded && !level.mayInteract(caster, endpointPos))) {
                 throw new SpellGeometryException(INVALID_INPUT, "Endpoint chunk is not loaded");
             }
         }
         if (unbounded && target != null) {
             var targetPos = target.blockPosition();
-            if (!level.hasChunkAt(targetPos) || !level.mayInteract((ServerPlayer) caster, targetPos)) {
+            if (!level.hasChunkAt(targetPos) || !level.mayInteract(caster, targetPos)) {
                 throw new SpellGeometryException(TARGET_UNREACHABLE, "Target chunk is not loaded");
             }
         }

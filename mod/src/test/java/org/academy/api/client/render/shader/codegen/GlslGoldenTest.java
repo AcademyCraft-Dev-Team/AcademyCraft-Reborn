@@ -21,6 +21,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -46,7 +47,7 @@ class GlslGoldenTest {
     }
 
     private GraphNode node(String typeId, String id, Map<String, String> props) {
-        return GraphFixtures.node(registry.find(typeId), id, props, 0f, 0f);
+        return GraphFixtures.node(Objects.requireNonNull(registry.find(typeId)), id, props, 0f, 0f);
     }
 
     private String generate(Graph graph) {

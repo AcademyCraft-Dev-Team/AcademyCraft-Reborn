@@ -22,12 +22,12 @@ import org.academy.api.common.damage.SkillDamageSource;
 import org.academy.api.common.gson.TypeHandler;
 import org.academy.api.server.ability.AbilityCastPresentation;
 import org.academy.api.server.ability.ServerContext;
-import org.academy.api.server.ability.program.ProgramSkillCasting;
 import org.academy.api.server.vanilla.MinecraftServerContext;
 import org.academy.internal.common.ability.AbilityCategories;
 import org.academy.internal.common.ability.SkillNames;
 import org.academy.internal.common.ability.Skills;
 import org.academy.internal.common.network.PacketTypes;
+import org.academy.internal.common.sounds.SkillSounds;
 import org.academy.internal.common.world.damagesource.DamageTypes;
 import org.academy.internal.server.ability.AbilitySystemServer;
 import org.academy.internal.server.ability.ElectromasterGraphEffects;
@@ -55,6 +55,7 @@ public class LightningNova extends Skill {
                 .of(AbilityCategories.ELECTROMASTER.get())
                 .damage()
                 .level(AbilityLevel.LEVEL2)
+                .programCast(Server::tryActivate)
                 .energyCost(10_000)
                 .cpCost(15)
                 .iterationTicks(10)
@@ -78,7 +79,6 @@ public class LightningNova extends Skill {
     @Override
     public void initServer(MinecraftServerContext context) {
         MisakaNetworkServer.NETWORK_MANAGER.register(Server.class);
-        ProgramSkillCasting.register(this, Server::tryActivate);
     }
 
     public static final class Client {
@@ -128,6 +128,7 @@ public class LightningNova extends Skill {
                     (ctx, actualCost) -> {
                         AbilitySystemServer.registerContext(new Context(player, ctx.milestone()));
                         AbilityCastPresentation.triggerPose(player, SkillCastPoseId.ELECTRO_NOVA_BURST, 11);
+                        SkillSounds.LIGHTNING_NOVA_OUT.play(player);
                     });
         }
     }
@@ -167,7 +168,7 @@ public class LightningNova extends Skill {
         }
 
         @SubscribeEvent
-        public void onTick(ServerTickEvent.Pre event) {
+        public void onTick(ServerTickEvent.Pre ignored) {
             ticks++;
             if (ended) return;
             if (player.hasDisconnected() || !player.isAlive() || level() != castLevel) {
@@ -175,6 +176,7 @@ public class LightningNova extends Skill {
                 return;
             }
             Skills.LIGHTNING_NOVA.get().reportActivity(player, false);
+            SkillSounds.LIGHTNING_NOVA_FIELD.loop(player);
 
             phaseTicks++;
             if (!echo && phaseTicks >= outwardDuration) {
@@ -183,6 +185,7 @@ public class LightningNova extends Skill {
                     return;
                 }
                 echo = true;
+                SkillSounds.LIGHTNING_NOVA_ECHO.play(player);
                 phaseTicks = 0;
                 nextVisualTick = ticks;
             } else if (echo && phaseTicks >= outwardDuration) {
@@ -219,6 +222,7 @@ public class LightningNova extends Skill {
                 var source = echo ? echoSource : outwardSource;
                 for (var target : targets) {
                     phaseHits.add(target.getUUID());
+                    SkillSounds.LIGHTNING_NOVA_HIT.pulse(player, target.position(), 3);
                     target.hurtServer(castLevel, source, damage * (echo ? 0.5f : 1.0f));
                 }
             }
@@ -233,6 +237,7 @@ public class LightningNova extends Skill {
         @Override
         protected void onUnregistered() {
             ended = true;
+            SkillSounds.LIGHTNING_NOVA_FIELD.stop(player);
             outwardHits.clear();
             echoHits.clear();
         }

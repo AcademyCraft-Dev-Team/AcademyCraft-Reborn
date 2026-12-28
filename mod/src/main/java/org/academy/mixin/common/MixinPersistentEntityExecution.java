@@ -12,7 +12,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 @Mixin(PersistentEntitySectionManager.class)
 public abstract class MixinPersistentEntityExecution {
     @Inject(method = "addEntityWithoutEvent", at = @At("HEAD"), cancellable = true)
-    private void academy$rejectExecutedIdentity(EntityAccess candidate, boolean existing,
+    private void academy$rejectExecutedIdentity(EntityAccess candidate, boolean ignoredExisting,
                                                CallbackInfoReturnable<Boolean> cir) {
         if (candidate instanceof Entity entity && EntityExecutionRuntime.rejectAdmission(entity)) {
             cir.setReturnValue(false);

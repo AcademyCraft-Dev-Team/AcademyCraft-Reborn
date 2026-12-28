@@ -1,5 +1,6 @@
 package org.academy.internal.common.music.provider;
 
+import org.jspecify.annotations.Nullable;
 import java.io.IOException;
 import java.util.List;
 import java.util.Locale;
@@ -18,7 +19,7 @@ public final class MusicProviders {
     private MusicProviders() {
     }
 
-    public static Optional<MusicProviderApi> byName(String name) {
+    public static Optional<MusicProviderApi> byName(@Nullable String name) {
         if (name == null) return Optional.empty();
         return Optional.ofNullable(PROVIDERS.get(name.toLowerCase(Locale.ROOT)));
     }

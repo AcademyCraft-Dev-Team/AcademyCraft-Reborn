@@ -1,5 +1,6 @@
 package org.academy.internal.client.gui.screen
 
+import net.minecraft.client.Minecraft
 import net.minecraft.network.chat.Component
 import org.academy.api.client.gui.command.FillRectDrawCommand
 import org.academy.api.client.gui.drawable.ColorDrawable
@@ -410,7 +411,7 @@ internal object MisakaPanelManageUi {
     }
 
     private fun isLocalPlayerName(name: String): Boolean {
-        val local = net.minecraft.client.Minecraft.getInstance().player ?: return false
+        val local = Minecraft.getInstance().player ?: return false
         return local.gameProfile.name().equals(name, ignoreCase = true)
     }
 

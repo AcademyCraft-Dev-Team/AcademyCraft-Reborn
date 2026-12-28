@@ -2,12 +2,26 @@ package org.academy.addon.common.mentalout.config;
 
 import com.google.gson.annotations.SerializedName;
 import net.minecraft.server.level.ServerPlayer;
+import org.academy.api.server.ability.AbilitySettings;
+import org.academy.api.server.ability.SkillTuning;
 import org.academy.api.server.vanilla.MinecraftServerContext;
 
 import static org.academy.AcademyServices.ABILITIES;
 
 public final class MentaloutConfig {
     private MentaloutConfig() {
+    }
+
+    public static SkillTuning.CategoryTuningSnapshot categoryTuning(
+            AbilitySettings config, SkillTuning.CategoryTuningSnapshot base
+    ) {
+        var mental = config.extension("mentalout", MentaloutSettings.class, MentaloutSettings::new);
+        return new SkillTuning.CategoryTuningSnapshot(
+                mental.mentalStuporCostPerTarget, mental.impressionManipulationCostPerTarget,
+                mental.commandPositioningCostPerTarget, mental.mentalTakeoverOccupation, mental.mentalIntrusionMaxDistance,
+                base.paralysisDamageEnabled(), base.paralysisMinimumDamage(), base.paralysisMaxHealthFraction(),
+                base.compressedAirCapacity(), base.compressedAirRecoveryPerTick()
+        );
     }
 
     public static boolean allowPlayerRoster(ServerPlayer player) {

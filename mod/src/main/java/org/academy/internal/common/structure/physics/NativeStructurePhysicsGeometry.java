@@ -100,9 +100,9 @@ public final class NativeStructurePhysicsGeometry {
     }
 
     static List<PhysicsBox> mergeFullBlocks(List<PhysicsBox> boxes) {
-        var remaining = new TreeSet<BlockPos>(Comparator
+        var remaining = new TreeSet<>(Comparator
                 .comparingInt((BlockPos pos) -> pos.getY())
-                .thenComparingInt(pos -> pos.getX()).thenComparingInt(pos -> pos.getZ()));
+                .thenComparingInt(BlockPos::getX).thenComparingInt(BlockPos::getZ));
         var others = new ArrayList<PhysicsBox>();
         for (var box : boxes) {
             if (isFullBlock(box)) {
@@ -151,14 +151,14 @@ public final class NativeStructurePhysicsGeometry {
         var half = box.halfExtents();
         var center = box.center();
         if (!box.rotation().equals(PhysicsQuaternion.IDENTITY)
-                || !near(half.x(), 0.5) || !near(half.y(), 0.5) || !near(half.z(), 0.5)) return false;
-        return near(center.x() - Math.floor(center.x()), 0.5)
-                && near(center.y() - Math.floor(center.y()), 0.5)
-                && near(center.z() - Math.floor(center.z()), 0.5);
+                || !near(half.x()) || !near(half.y()) || !near(half.z())) return false;
+        return near(center.x() - Math.floor(center.x()))
+                && near(center.y() - Math.floor(center.y()))
+                && near(center.z() - Math.floor(center.z()));
     }
 
-    private static boolean near(double value, double expected) {
-        return Math.abs(value - expected) <= 1.0E-9;
+    private static boolean near(double value) {
+        return Math.abs(value - 0.5) <= 1.0E-9;
     }
 
     public static Snapshot captureTerrain(ServerLevel host, AABB worldBounds, PhysicsVector origin, int maxBoxes) {
@@ -233,7 +233,7 @@ public final class NativeStructurePhysicsGeometry {
     }
 
     static void requireTerrainBudget(int boxes, int reads, int maxBoxes) {
-        if (maxBoxes < 0 || maxBoxes > NativePhysicsWorld.MAX_BOXES || boxes < 0 || boxes > maxBoxes
+        if (maxBoxes > NativePhysicsWorld.MAX_BOXES || boxes < 0 || boxes > maxBoxes
                 || reads < 0 || reads > MAX_READS) {
             throw denied(Failure.LIMIT_EXCEEDED, "Combined terrain exceeds the collision or read budget");
         }

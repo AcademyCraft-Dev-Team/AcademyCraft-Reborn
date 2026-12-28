@@ -61,7 +61,7 @@ public final class StructurePathDamage {
             Objects.requireNonNull(drops, "drops");
             Objects.requireNonNull(targets, "targets");
             Objects.requireNonNull(sweep, "sweep");
-            if (!finite(start) || !finite(end) || start.distanceToSqr(end) > 2048.0 * 2048.0
+            if (isNonFinite(start) || isNonFinite(end) || start.distanceToSqr(end) > 2048.0 * 2048.0
                     || !Float.isFinite(radius) || radius < 0 || radius > 32) {
                 throw new IllegalArgumentException("Invalid bounded damage path");
             }
@@ -121,7 +121,7 @@ public final class StructurePathDamage {
         }
     }
 
-    private static boolean finite(Vec3 point) {
-        return Double.isFinite(point.x) && Double.isFinite(point.y) && Double.isFinite(point.z);
+    private static boolean isNonFinite(Vec3 point) {
+        return !Double.isFinite(point.x) || !Double.isFinite(point.y) || !Double.isFinite(point.z);
     }
 }

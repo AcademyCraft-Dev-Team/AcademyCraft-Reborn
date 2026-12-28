@@ -3,7 +3,6 @@ package org.academy.internal.client.renderer.blockentity;
 import com.geckolib.constant.dataticket.DataTicket;
 import com.geckolib.model.DefaultedBlockGeoModel;
 import com.geckolib.renderer.GeoBlockRenderer;
-import com.geckolib.renderer.base.GeoRenderState;
 import com.mojang.blaze3d.vertex.PoseStack;
 import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.client.renderer.blockentity.BlockEntityRendererProvider;
@@ -34,7 +33,7 @@ public final class HibernationPodRenderer
             ModelFeatureRenderer.@Nullable CrumblingOverlay crumblingOverlay
     ) {
         super.extractRenderState(blockEntity, renderState, partialTick, cameraPos, crumblingOverlay);
-        asGeo(renderState).addGeckolibData(IS_MAIN, blockEntity.isMain());
+        renderState.addGeckolibData(IS_MAIN, blockEntity.isMain());
     }
 
     @Override
@@ -44,7 +43,7 @@ public final class HibernationPodRenderer
             SubmitNodeCollector renderTasks,
             CameraRenderState cameraRenderState
     ) {
-        if (!Boolean.TRUE.equals(asGeo(renderState).getOrDefaultGeckolibData(IS_MAIN, false))) {
+        if (!Boolean.TRUE.equals(renderState.getOrDefaultGeckolibData(IS_MAIN, false))) {
             return;
         }
         poseStack.pushPose();
@@ -57,9 +56,5 @@ public final class HibernationPodRenderer
     @Override
     public AABB getRenderBoundingBox(HibernationPodBlockEntity blockEntity) {
         return blockEntity.getRenderBoundingBox();
-    }
-
-    private static GeoRenderState asGeo(BlockEntityRenderState state) {
-        return (GeoRenderState) (Object) state;
     }
 }

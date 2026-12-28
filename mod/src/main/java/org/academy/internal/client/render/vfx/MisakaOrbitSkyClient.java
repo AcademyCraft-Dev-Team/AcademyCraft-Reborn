@@ -85,14 +85,14 @@ public final class MisakaOrbitSkyClient {
         return new OrbitMark(key, tower.getOrbitAngleSeed(), tower.isOrbitHyper(), orbitY, false, 0f, 0f, 0f);
     }
 
-    public static void remove(BlockPos mainPos) {
+    public static void remove(@Nullable BlockPos mainPos) {
         if (mainPos != null) {
             ORBITS.remove(mainPos.immutable());
         }
     }
 
     @SubscribeEvent
-    public static void onLogout(ClientPlayerNetworkEvent.LoggingOut event) {
+    public static void onLogout(ClientPlayerNetworkEvent.LoggingOut ignored) {
         ORBITS.clear();
         itemCacheReady = false;
         itemCacheLevel = null;
@@ -100,7 +100,7 @@ public final class MisakaOrbitSkyClient {
     }
 
     @SubscribeEvent
-    public static void onClientTick(ClientTickEvent.Post event) {
+    public static void onClientTick(ClientTickEvent.Post ignored) {
         if (ORBITS.isEmpty()) {
             return;
         }

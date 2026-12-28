@@ -18,7 +18,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 public abstract class MixinNativeStructureBoundary {
     @Unique
     private boolean academy$isOutsideStructureSpace(BlockPos position) {
-        var level = (Level) (Object) this;
+        var level = Level.class.cast(this);
         return NativeStructureDimensions.isStorageLevel(level.dimension())
                 && !NativeStructureDimensions.isPlotLevel(level.dimension())
                 && (!NativeStructureDimensions.contains(position) || level.isOutsideBuildHeight(position));
@@ -26,8 +26,8 @@ public abstract class MixinNativeStructureBoundary {
 
     @Inject(method = "setBlock(Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/block/state/BlockState;II)Z",
             at = @At("HEAD"), cancellable = true)
-    private void academy$rejectOutsideStructureWrite(BlockPos position, BlockState state,
-                                                       int flags, int updateLimit,
+    private void academy$rejectOutsideStructureWrite(BlockPos position, BlockState ignoredState,
+                                                       int ignoredFlags, int ignoredUpdateLimit,
                                                        CallbackInfoReturnable<Boolean> callback) {
         if (academy$isOutsideStructureSpace(position)) callback.setReturnValue(false);
     }

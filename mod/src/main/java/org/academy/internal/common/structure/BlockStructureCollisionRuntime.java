@@ -22,7 +22,7 @@ public final class BlockStructureCollisionRuntime {
     private BlockStructureCollisionRuntime() {
     }
 
-    public static boolean isIgnored(BlockStructureCollision collision) {
+    public static boolean isIgnored(@Nullable BlockStructureCollision collision) {
         return collision != null && IGNORED.get() == collision;
     }
 
@@ -39,7 +39,7 @@ public final class BlockStructureCollisionRuntime {
         ).update(entity, entity.getBoundingBox());
     }
 
-    public static synchronized void unregister(Entity entity) {
+    public static synchronized void unregister(@Nullable Entity entity) {
         if (entity == null) return;
         var level = entity.level();
         var index = LEVEL_INDEXES.get(level);
@@ -48,7 +48,7 @@ public final class BlockStructureCollisionRuntime {
         if (index.isEmpty()) LEVEL_INDEXES.remove(level);
     }
 
-    public static synchronized List<Entity> query(Level level, AABB bounds) {
+    public static synchronized List<Entity> query(@Nullable Level level, @Nullable AABB bounds) {
         if (level == null || bounds == null) return List.of();
         var index = LEVEL_INDEXES.get(level);
         if (index == null) return List.of();

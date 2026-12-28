@@ -15,7 +15,7 @@ public final class ProtectedHealthCache {
             float observedHealth,
             float currentMaxHealth
     ) {
-        var observed = finiteNonNegative(observedHealth, 0.0f);
+        var observed = finiteNonNegative(observedHealth);
         var hasCurrentMaximum = Float.isFinite(currentMaxHealth);
         var currentMaximum = hasCurrentMaximum
                 ? Math.max(0.0f, currentMaxHealth)
@@ -81,8 +81,8 @@ public final class ProtectedHealthCache {
         return health >= maximum - tolerance;
     }
 
-    private static float finiteNonNegative(float value, float fallback) {
-        return Float.isFinite(value) ? Math.max(0.0f, value) : fallback;
+    private static float finiteNonNegative(float value) {
+        return Float.isFinite(value) ? Math.max(0.0f, value) : 0.0f;
     }
 
     private static long pack(float health, float maxHealth) {

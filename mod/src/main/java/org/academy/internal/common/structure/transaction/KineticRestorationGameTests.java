@@ -15,6 +15,7 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.Rotation;
 import net.minecraft.world.level.block.entity.ChestBlockEntity;
@@ -32,8 +33,10 @@ import org.academy.api.common.structure.StructureTransactions;
 import org.academy.internal.common.structure.StructureBackendRouter;
 import org.academy.internal.common.structure.upgrade.lifecycle.LiveStructureProvenance;
 import org.academy.internal.common.structure.upgrade.lifecycle.SkillStructureRestoration;
+import org.jspecify.annotations.Nullable;
 
 import java.util.List;
+import java.util.Objects;
 import java.util.UUID;
 
 @EventBusSubscriber
@@ -54,7 +57,7 @@ public final class KineticRestorationGameTests extends GameTestInstance {
     @SubscribeEvent
     private static void registerTests(RegisterGameTestsEvent event) {
         var environment = event.registerEnvironment(TYPE, new TestEnvironmentDefinition.AllOf(List.of()));
-        event.registerTest(TYPE, new KineticRestorationGameTests(new TestData<>(environment, net.minecraft.world.level.Level.OVERWORLD, Identifier.withDefaultNamespace("empty"),
+        event.registerTest(TYPE, new KineticRestorationGameTests(new TestData<>(environment, Level.OVERWORLD, Identifier.withDefaultNamespace("empty"),
                 2400, 0, true, Rotation.NONE, false, 1, 1, false, 16)));
     }
 
@@ -99,8 +102,8 @@ public final class KineticRestorationGameTests extends GameTestInstance {
         private final ServerLevel level;
         private final int chunk;
         private final BlockPos center;
-        private UUID transaction;
-        private StructureRef reference;
+        private @Nullable UUID transaction;
+        private @Nullable StructureRef reference;
 
         private Scenario(GameTestHelper helper, int chunk) {
             this.helper = helper;
@@ -119,13 +122,13 @@ public final class KineticRestorationGameTests extends GameTestInstance {
 
         private void unloaded() {
             helper.assertTrue(level.getChunkSource().getChunkNow(chunk, chunk) == null,
-                    "Host chunk still loaded: " + SkillStructureRestoration.detail(level.getServer(), reference));
+                    "Host chunk still loaded: " + SkillStructureRestoration.detail(level.getServer(), Objects.requireNonNull(reference)));
         }
 
         private void returnToChunk() {
             unloaded();
             AcademyCraft.LOGGER.info("Returning to unloaded chunk {}: {}", chunk,
-                    SkillStructureRestoration.detail(level.getServer(), reference));
+                    SkillStructureRestoration.detail(level.getServer(), Objects.requireNonNull(reference)));
             load();
         }
 
@@ -136,7 +139,7 @@ public final class KineticRestorationGameTests extends GameTestInstance {
             var seed = center.above(2);
             level.setBlock(seed, Blocks.IRON_BLOCK.defaultBlockState(), 2);
             level.setBlock(seed.east(), Blocks.CHEST.defaultBlockState(), 2);
-            var chest = (ChestBlockEntity) level.getBlockEntity(seed.east());
+            var chest = (ChestBlockEntity) Objects.requireNonNull(level.getBlockEntity(seed.east()));
             chest.setItem(0, new ItemStack(Items.DIAMOND, 19));
             var request = new StructureCaptureRequest(List.of(seed, seed.east()), 8, 8, StructureCaptureRequest.ALLOW, true)
                     .withSkillCreation(UUID.randomUUID(), AcademyCraft.academy("kinetic_throw"));
@@ -146,7 +149,7 @@ public final class KineticRestorationGameTests extends GameTestInstance {
         }
 
         private void captured() {
-            var result = StructureTransactions.poll(level.getServer(), transaction).orElseThrow();
+            var result = StructureTransactions.poll(level.getServer(), Objects.requireNonNull(transaction)).orElseThrow();
             helper.assertTrue(!result.pending(), "Capture pending");
             if (!result.succeeded()) throw new IllegalStateException("Capture failed: " + result);
             reference = result.structure().orElseThrow();
@@ -156,20 +159,23 @@ public final class KineticRestorationGameTests extends GameTestInstance {
         private void launch() {
             var seed = center.above(2);
             helper.assertTrue(level.isEmptyBlock(seed) && level.isEmptyBlock(seed.east()), "Source not cleared");
-            helper.assertTrue(LiveStructureProvenance.metadata(level.getServer(), reference).isPresent(), "Missing skill mark");
-            helper.assertTrue(StructureBackendRouter.launch(level, reference, new Vec3(1, 0, 0), 3), "Launch rejected");
-            AcademyCraft.LOGGER.info("Kinetic restoration launched {} at {}", reference, center);
+            var structure = Objects.requireNonNull(reference);
+            helper.assertTrue(LiveStructureProvenance.metadata(level.getServer(), structure).isPresent(), "Missing skill mark");
+            helper.assertTrue(StructureBackendRouter.launch(level, structure, new Vec3(1, 0, 0), 3), "Launch rejected");
+            AcademyCraft.LOGGER.info("Kinetic restoration launched {} at {}", structure, center);
         }
 
         private void restored() {
             var server = level.getServer();
-            helper.assertTrue(LiveStructureProvenance.metadata(server, reference).isEmpty(),
-                    "Still waiting for " + reference.backend() + ": " + SkillStructureRestoration.detail(server, reference));
+            var structure = Objects.requireNonNull(reference);
+            helper.assertTrue(LiveStructureProvenance.metadata(server, structure).isEmpty(),
+                    "Still waiting for " + structure.backend() + ": " + SkillStructureRestoration.detail(server, structure));
         }
 
         private void verify() {
             var server = level.getServer();
-            helper.assertTrue(LiveStructureProvenance.liveReference(server, reference).isEmpty(), "Physical body survived");
+            var structure = Objects.requireNonNull(reference);
+            helper.assertTrue(LiveStructureProvenance.liveReference(server, structure).isEmpty(), "Physical body survived");
             int iron = 0;
             int chests = 0;
             for (var pos : BlockPos.betweenClosed(center.offset(-7, 0, -7), center.offset(8, 5, 8))) {
@@ -182,7 +188,7 @@ public final class KineticRestorationGameTests extends GameTestInstance {
             helper.assertTrue(iron == 1 && chests == 1, "Wrong restored counts: " + iron + " iron, " + chests + " chests");
             helper.assertTrue(level.getEntitiesOfClass(ItemEntity.class, new AABB(center).inflate(9)).isEmpty(),
                     "Restoration leaked item drops");
-            AcademyCraft.LOGGER.info("Kinetic restoration verified {} at {}: {}", reference.backend(), center,
+            AcademyCraft.LOGGER.info("Kinetic restoration verified {} at {}: {}", structure.backend(), center,
                     SkillStructureRestoration.statistics(server));
         }
     }

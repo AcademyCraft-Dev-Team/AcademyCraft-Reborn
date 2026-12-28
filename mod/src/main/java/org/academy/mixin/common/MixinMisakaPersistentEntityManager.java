@@ -30,12 +30,12 @@ public abstract class MixinMisakaPersistentEntityManager<T extends EntityAccess>
     @Shadow private boolean addEntityWithoutEvent(T entity, boolean loaded) { throw new AssertionError(); }
 
     @Inject(method = "<init>", at = @At("RETURN"))
-    private void academy$guardMisakaKnownUuids(CallbackInfo ci) {
+    private void academy$guardMisakaKnownUuids(CallbackInfo ignoredCi) {
         knownUuids = MisakaGuardedCollections.set(knownUuids, MisakaLifecycleGuard::allowUuidRemoval);
     }
 
     @Inject(method = "addEntityWithoutEvent", at = @At("HEAD"), cancellable = true)
-    private void academy$requireMisakaIdentityBeforeAdmission(T entity, boolean loaded, CallbackInfoReturnable<Boolean> cir) {
+    private void academy$requireMisakaIdentityBeforeAdmission(T entity, boolean ignoredLoaded, CallbackInfoReturnable<Boolean> cir) {
         if (!MisakaLifecycleGuard.allowAdmission(this, entity)) cir.setReturnValue(false);
     }
 

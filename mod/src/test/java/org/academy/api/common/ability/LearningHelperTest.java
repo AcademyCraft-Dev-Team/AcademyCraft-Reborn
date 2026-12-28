@@ -42,7 +42,7 @@ class LearningHelperTest {
     @Test
     void abilityExperienceRequirementKeepsTheOneThousandBaseAndLevelFourFactor() {
         var category = new TestCategory("requirements");
-        new LeveledTestSkill(category, AbilityLevel.LEVEL4);
+        new LevelFourTestSkill(category);
 
         assertEquals(1333.0f, LearningHelper.getAbilityExpRequirement(category, 4));
         assertEquals(666.0f, LearningHelper.getAbilityExpRequirement(category, 3));
@@ -60,9 +60,9 @@ class LearningHelperTest {
         }
     }
 
-    private static final class LeveledTestSkill extends Skill {
-        private LeveledTestSkill(AbilityCategory category, AbilityLevel level) {
-            super(Builder.of(category).level(level));
+    private static final class LevelFourTestSkill extends Skill {
+        private LevelFourTestSkill(AbilityCategory category) {
+            super(Builder.of(category).level(AbilityLevel.LEVEL4));
         }
     }
 

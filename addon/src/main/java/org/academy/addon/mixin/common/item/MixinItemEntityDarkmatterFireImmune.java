@@ -12,7 +12,7 @@ public abstract class MixinItemEntityDarkmatterFireImmune {
     @Inject(method = "fireImmune", at = @At("RETURN"), cancellable = true)
     private void academy$darkmatterItemsIgnoreFire(CallbackInfoReturnable<Boolean> cir) {
         if (cir.getReturnValueZ()) return;
-        var stack = ((ItemEntity) (Object) this).getItem();
+        var stack = ItemEntity.class.cast(this).getItem();
         if (DarkmatterItemUtil.hasFamilyEnchantment(stack)) cir.setReturnValue(true);
     }
 }

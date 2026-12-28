@@ -6,10 +6,7 @@ import org.academy.api.common.structure.StructureRef;
 import org.junit.jupiter.api.Test;
 
 import java.math.BigInteger;
-import java.util.ArrayList;
-import java.util.List;
-import java.util.Map;
-import java.util.UUID;
+import java.util.*;
 import java.util.concurrent.atomic.AtomicInteger;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -24,7 +21,7 @@ class ProgramValueSnapshotsTest {
         var position = new ProgramWorldPosition(OVERWORLD, 1.5, 64, 2.5);
         var block = new ProgramBlockPosition(OVERWORLD, 1, 64, 2);
         var direction = new ProgramDirection(0, 1, 0);
-        var values = Map.<ProgramValueType, Object>ofEntries(
+        Map<ProgramValueType, Object> values = Map.ofEntries(
                 Map.entry(ProgramValueTypes.BOOLEAN, true),
                 Map.entry(ProgramValueTypes.INTEGER, 4),
                 Map.entry(ProgramValueTypes.BIG_INTEGER, BigInteger.TEN),
@@ -49,7 +46,7 @@ class ProgramValueSnapshotsTest {
                 Map.entry(ProgramValueTypes.LIVING_ENTITY_SET, List.of(identity))
         );
         assertEquals(22, ProgramValueSnapshots.supportedTypes().size());
-        assertEquals(values.keySet(), java.util.Set.copyOf(ProgramValueSnapshots.supportedTypes()));
+        assertEquals(values.keySet(), Set.copyOf(ProgramValueSnapshots.supportedTypes()));
         values.forEach((type, raw) -> {
             var snapshot = ProgramValueSnapshots.snapshot(new ProgramValue<>(type, raw));
             assertEquals(type, snapshot.type());

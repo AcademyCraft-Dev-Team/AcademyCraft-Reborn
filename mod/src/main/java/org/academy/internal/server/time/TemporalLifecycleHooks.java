@@ -9,7 +9,6 @@ import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.phys.Vec3;
-import org.academy.api.server.vanilla.MinecraftServerContext;
 import org.academy.internal.common.authority.CallerAuthority;
 import org.jspecify.annotations.Nullable;
 
@@ -23,8 +22,8 @@ public final class TemporalLifecycleHooks {
 
     private static @Nullable TemporalReplaySession recording(ServerLevel level, Entity entity) {
         var server = level.getServer();
-        if (!server.isSameThread() || !((MinecraftServerContext) server).hasAcademyCraftServer()) return null;
-        var runtime = (TemporalRuntime) ((MinecraftServerContext) server).getAcademyCraftServer().getTemporalService();
+        if (!server.isSameThread() || !server.hasAcademyCraftServer()) return null;
+        var runtime = (TemporalRuntime) server.getAcademyCraftServer().getTemporalService();
         return runtime.recording(level, entity);
     }
 

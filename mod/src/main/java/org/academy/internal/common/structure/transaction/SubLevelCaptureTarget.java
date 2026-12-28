@@ -62,8 +62,9 @@ public final class SubLevelCaptureTarget implements CaptureTarget {
         var body = runtime == null ? null : runtime.get(new SubLevelId(target.id())).orElse(null);
         if (body == null || !runtime.storage().loadedEntities(body.plot()).map(List::isEmpty).orElse(false)) return Optional.empty();
         var bounds = body.localBounds();
+        var storageLevel = runtime.storage().level();
         if (!SubLevelGrowth.valid(bounds,
-                runtime.storage().level().getMinY(), runtime.storage().level().getMaxY())) return Optional.empty();
+                storageLevel.getMinY(), storageLevel.getMaxY())) return Optional.empty();
         var cells = new ArrayList<RestorationCell>();
         for (var position : BlockPos.betweenClosed((int) Math.floor(bounds.minX), (int) Math.floor(bounds.minY),
                 (int) Math.floor(bounds.minZ), (int) Math.ceil(bounds.maxX) - 1,
@@ -71,10 +72,10 @@ public final class SubLevelCaptureTarget implements CaptureTarget {
             var state = runtime.storage().blockState(body.plot(), position);
             if (state.isAir()) continue;
             var world = runtime.storage().worldPosition(body.plot(), position);
-            if (StructureCellPayload.rejection(runtime.storage().level(), world, state,
+            if (StructureCellPayload.rejection(storageLevel, world, state,
                     runtime.storage().blockEntity(body.plot(), position)) != null
                     || cells.size() >= StructureTransactionJournal.MAX_CELLS) return Optional.empty();
-            cells.add(new RestorationCell(position, StructureCellPayload.read(runtime.storage().level(), world)));
+            cells.add(new RestorationCell(position, StructureCellPayload.read(storageLevel, world)));
         }
         return cells.isEmpty() ? Optional.empty() : Optional.of(List.copyOf(cells));
     }
@@ -129,17 +130,19 @@ public final class SubLevelCaptureTarget implements CaptureTarget {
                 cells.put(local, StructureCellPayload.decode(runtime.host(), image));
             }
 
+            var storageLevel = runtime.storage().level();
             for (var cell : cells.entrySet()) {
-                var current = StructureCellPayload.read(runtime.storage().level(), runtime.storage().worldPosition(body.plot(), cell.getKey()));
+                var current = StructureCellPayload.read(storageLevel, runtime.storage().worldPosition(body.plot(), cell.getKey()));
                 if (!current.state().isAir() && !current.equals(cell.getValue())) return false;
             }
             for (var cell : cells.entrySet()) {
                 var position = runtime.storage().worldPosition(body.plot(), cell.getKey());
                 var area = new BoundingBox(position);
-                runtime.storage().level().getBlockTicks().clearArea(area);
-                runtime.storage().level().getFluidTicks().clearArea(area);
+                storageLevel.getBlockTicks().clearArea(area);
+                storageLevel.getFluidTicks().clearArea(area);
                 if (!runtime.storage().blockState(body.plot(), cell.getKey()).isAir())
-                    StructureCellPayload.write(runtime.storage().level(), position, new StructureBlockData(Blocks.AIR.defaultBlockState()), SubLevelCaptureService.TRANSACTION_FLAGS);
+                    StructureCellPayload.write(storageLevel, position, new StructureBlockData(Blocks.AIR.defaultBlockState()),
+                            SubLevelCaptureService.TRANSACTION_FLAGS);
             }
             if (!runtime.flushPlotChunks(id)) return false;
             return runtime.remove(id);
@@ -168,7 +171,7 @@ public final class SubLevelCaptureTarget implements CaptureTarget {
     public Optional<BlockState> readCell(StructureRef target, BlockPos localOffset) {
         var runtime = runtime(target);
         var subLevel = runtime == null ? null : runtime.get(new SubLevelId(target.id())).orElse(null);
-        if (subLevel == null || !ready(target) || !inside(subLevel, localOffset)) return Optional.empty();
+        if (subLevel == null || !ready(target) || outside(subLevel, localOffset)) return Optional.empty();
         return Optional.of(runtime.storage().blockState(subLevel.plot(), localOffset));
     }
 
@@ -182,7 +185,7 @@ public final class SubLevelCaptureTarget implements CaptureTarget {
         var runtime = runtime(target);
         var subLevel = runtime == null ? null : runtime.get(new SubLevelId(target.id())).orElse(null);
         if (subLevel == null || !ready(target)) return StructureWriteResult.NOT_READY;
-        if (!inside(subLevel, local)) return StructureWriteResult.OUT_OF_BOUNDS;
+        if (outside(subLevel, local)) return StructureWriteResult.OUT_OF_BOUNDS;
         var storage = runtime.storage();
         if (!storage.blockState(subLevel.plot(), local).equals(expected)
                 || storage.blockEntity(subLevel.plot(), local) != null) return StructureWriteResult.CONFLICT;
@@ -204,7 +207,7 @@ public final class SubLevelCaptureTarget implements CaptureTarget {
     public Optional<StructureBlockData> readData(StructureRef target, BlockPos local) {
         var runtime = runtime(target);
         var body = runtime == null ? null : runtime.get(new SubLevelId(target.id())).orElse(null);
-        return body == null || !inside(body, local) ? Optional.empty()
+        return body == null || outside(body, local) ? Optional.empty()
                 : Optional.of(StructureCellPayload.read(runtime.storage().level(), runtime.storage().worldPosition(body.plot(), local)));
     }
 
@@ -213,7 +216,7 @@ public final class SubLevelCaptureTarget implements CaptureTarget {
         var runtime = runtime(target);
         var body = runtime == null ? null : runtime.get(new SubLevelId(target.id())).orElse(null);
         if (body == null || !ready(target)) return StructureWriteResult.NOT_READY;
-        if (!inside(body, local)) return StructureWriteResult.OUT_OF_BOUNDS;
+        if (outside(body, local)) return StructureWriteResult.OUT_OF_BOUNDS;
         if (!runtime.storage().blockState(body.plot(), local).isAir()) return StructureWriteResult.CONFLICT;
         StructureCellPayload.write(runtime.storage().level(), runtime.storage().worldPosition(body.plot(), local), data, SubLevelCaptureService.TRANSACTION_FLAGS);
         return StructureWriteResult.APPLIED;
@@ -223,7 +226,7 @@ public final class SubLevelCaptureTarget implements CaptureTarget {
     public StructureWriteResult clearData(StructureRef target, BlockPos local, StructureBlockData expected) {
         var runtime = runtime(target);
         var body = runtime == null ? null : runtime.get(new SubLevelId(target.id())).orElse(null);
-        if (body == null || !inside(body, local)) return StructureWriteResult.CONFLICT;
+        if (body == null || outside(body, local)) return StructureWriteResult.CONFLICT;
         var plot = body.plot();
         var storage = runtime.storage();
         var pos = storage.worldPosition(plot, local);
@@ -275,8 +278,9 @@ public final class SubLevelCaptureTarget implements CaptureTarget {
     }
 
     private static boolean fullHostSave(SubLevelRuntime runtime) {
-        runtime.host().save(null, true, false);
-        return !NativeStructureStorageErrors.failed(runtime.host());
+        var host = runtime.host();
+        host.save(null, true, false);
+        return !NativeStructureStorageErrors.failed(host);
     }
 
     @Override
@@ -339,7 +343,7 @@ public final class SubLevelCaptureTarget implements CaptureTarget {
         return new SubLevelStructureHandle(value, runtime.storage(), runtime.host().dimension().identifier());
     }
 
-    private static boolean inside(SubLevel value, BlockPos local) {
-        return value.localBounds().contains(local.getX() + 0.5, local.getY() + 0.5, local.getZ() + 0.5);
+    private static boolean outside(SubLevel value, BlockPos local) {
+        return !value.localBounds().contains(local.getX() + 0.5, local.getY() + 0.5, local.getZ() + 0.5);
     }
 }

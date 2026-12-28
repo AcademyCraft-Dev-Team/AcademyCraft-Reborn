@@ -1,6 +1,7 @@
 package org.academy.desktop.grapheditor.preview
 
 import com.mojang.blaze3d.pipeline.RenderTarget
+import org.academy.api.client.render.graph.model.GraphNode
 import org.academy.api.client.render.vfxgraph.nodes.VfxBlockRegistry
 import org.academy.api.client.render.vfxgraph.nodes.VfxNodeRegistry
 import org.academy.api.client.render.vfxgraph.operator.VfxOperatorRegistry
@@ -98,7 +99,7 @@ class VfxPreview(
             for (block in ctx.blocks.values) {
                 if (block.typeId.startsWith("vfx.block.output_")) {
                     out += RenderSpec.fromOutputNode(
-                        org.academy.api.client.render.graph.model.GraphNode(
+                        GraphNode(
                             block.id, block.typeId, block.properties.toMap(), containerModel.portsFor(block.id), 0f, 0f
                         )
                     )

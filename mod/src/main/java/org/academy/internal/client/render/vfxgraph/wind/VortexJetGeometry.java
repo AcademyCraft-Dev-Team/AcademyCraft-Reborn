@@ -29,10 +29,9 @@ public final class VortexJetGeometry {
         var ty = rise * (0.55f + 0.9f * u)
                 + 0.48f * (float) Math.sin(u * 13f - bendPhase)
                 + 6.24f * u * (float) Math.cos(u * 13f - bendPhase);
-        var tx = length;
-        var inverse = 1f / (float) Math.sqrt(tx * tx + ty * ty);
+        var inverse = 1f / (float) Math.sqrt(length * length + ty * ty);
         var nx = -ty * inverse;
-        var ny = tx * inverse;
+        var ny = length * inverse;
         var curl = (float) Math.cos(angle) * orbit;
         return destination.set(
                 length * u + nx * curl,

@@ -11,6 +11,7 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class WirelessManagerTest {
@@ -24,7 +25,7 @@ class WirelessManagerTest {
 
     @Test
     void routesNewlyReceivedEnergyToConsumersInTheSameTick() {
-        var node = new TestNode(0, 1_000, 100);
+        var node = new TestNode(0);
         var source = new TestUser(500, 500, true, false);
         var target = new TestUser(0, 500, false, true);
 
@@ -37,7 +38,7 @@ class WirelessManagerTest {
 
     @Test
     void consumerEnergyIsNeverPulledBackIntoTheNode() {
-        var node = new TestNode(0, 1_000, 100);
+        var node = new TestNode(0);
         var storage = new TestUser(1_000, 1_000, true, true);
 
         for (var tick = 0; tick < 20; tick++) {
@@ -50,7 +51,7 @@ class WirelessManagerTest {
 
     @Test
     void redistributesBandwidthLeftOverBySmallTargets() {
-        var node = new TestNode(100, 1_000, 100);
+        var node = new TestNode(100);
         var smallTarget = new TestUser(0, 10, false, true);
         var largeTarget = new TestUser(0, 1_000, false, true);
 
@@ -73,10 +74,16 @@ class WirelessManagerTest {
         assertTrue(data.connectUserToNode(firstNode, user));
         assertTrue(data.connectUserToNode(secondNode, user));
 
-        assertTrue(data.getNodeConfig(firstNode).connectedUsers.isEmpty());
-        assertTrue(data.getNodeConfig(secondNode).connectedUsers.containsKey(user));
+        var firstConfig = data.getNodeConfig(firstNode);
+        assertNotNull(firstConfig);
+        assertTrue(firstConfig.connectedUsers.isEmpty());
+        var secondConfig = data.getNodeConfig(secondNode);
+        assertNotNull(secondConfig);
+        assertTrue(secondConfig.connectedUsers.containsKey(user));
         assertTrue(data.disconnectUserFromAllNodes(user));
-        assertTrue(data.getNodeConfig(secondNode).connectedUsers.isEmpty());
+        var disconnected = data.getNodeConfig(secondNode);
+        assertNotNull(disconnected);
+        assertTrue(disconnected.connectedUsers.isEmpty());
     }
 
     private static final class TestNode implements WirelessNode {
@@ -84,10 +91,10 @@ class WirelessManagerTest {
         private final int transferRate;
         private int energy;
 
-        private TestNode(int energy, int maxEnergy, int transferRate) {
+        private TestNode(int energy) {
             this.energy = energy;
-            this.maxEnergy = maxEnergy;
-            this.transferRate = transferRate;
+            this.maxEnergy = 1_000;
+            this.transferRate = 100;
         }
 
         @Override

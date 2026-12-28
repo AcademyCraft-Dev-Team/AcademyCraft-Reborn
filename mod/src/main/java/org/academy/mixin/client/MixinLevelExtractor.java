@@ -18,11 +18,11 @@ public abstract class MixinLevelExtractor {
     private void academy$keepWingFlyerVisibleWhileChunksCompile(
             Entity entity,
             Frustum frustum,
-            double camX,
-            double camY,
-            double camZ,
-            float partialTicks,
-            long chunkFadeDuration,
+            double ignoredCamX,
+            double ignoredCamY,
+            double ignoredCamZ,
+            float ignoredPartialTicks,
+            long ignoredChunkFadeDuration,
             CallbackInfoReturnable<Boolean> cir
     ) {
         if (entity instanceof LivingEntity living

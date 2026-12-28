@@ -19,6 +19,7 @@ import net.minecraft.commands.arguments.StringArgument;
 import net.minecraft.commands.suggestions.SuggestLiteralString;
 import net.minecraft.commands.suggestions.SuggestionContext;
 import net.minecraft.commands.suggestions.SuggestionProviders;
+import net.minecraft.core.Holder;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerPlayer;
@@ -366,7 +367,7 @@ public final class AcademyCraftCommand {
             return 0;
         }
 
-        var skill = Registries.SKILLS.get(skillIdentifier).map(reference -> reference.value()).orElse(null);
+        var skill = Registries.SKILLS.get(skillIdentifier).map(Holder.Reference::value).orElse(null);
         if (skill == null || !abilitySystemServer.setPlayerSkillProficiency(playerUuid, skill, amount)) {
             context.getSource().sendFailure(Component.literal("Unable to set proficiency for '" + skillIdentifier + "'."));
             return 0;
@@ -389,7 +390,7 @@ public final class AcademyCraftCommand {
         for (var skillKey : learnedSkills) {
             var identifier = Identifier.tryParse(skillKey);
             if (identifier == null) continue;
-            var skill = Registries.SKILLS.get(identifier).map(reference -> reference.value()).orElse(null);
+            var skill = Registries.SKILLS.get(identifier).map(Holder.Reference::value).orElse(null);
             if (skill != null && abilitySystemServer.setPlayerSkillProficiency(
                     playerUuid, skill, SkillData.MAX_PROFICIENCY)) {
                 updated++;
@@ -681,9 +682,9 @@ public final class AcademyCraftCommand {
                             .executes(ctx -> start(ctx, 1))
                             .then(Commands.argument("interval_ms", IntegerArgument.integer(1, 1000))
                                     .executes(ctx -> start(ctx, IntegerArgument.getInteger(ctx, "interval_ms")))))
-                    .then(Commands.literal("stop").executes(ctx -> stop(ctx)))
-                    .then(Commands.literal("reset").executes(ctx -> reset(ctx)))
-                    .then(Commands.literal("status").executes(ctx -> status(ctx)))
+                    .then(Commands.literal("stop").executes(ProfileCommands::stop))
+                    .then(Commands.literal("reset").executes(ProfileCommands::reset))
+                    .then(Commands.literal("status").executes(ProfileCommands::status))
                     .then(Commands.literal("zones")
                             .executes(ctx -> zones(ctx, null, 8))
                             .then(Commands.argument("thread", StringArgument.word())
@@ -697,8 +698,8 @@ public final class AcademyCraftCommand {
                             .executes(ctx -> sampler(ctx, 30))
                             .then(Commands.argument("top", IntegerArgument.integer(1, 200))
                                     .executes(ctx -> sampler(ctx, IntegerArgument.getInteger(ctx, "top")))))
-                    .then(Commands.literal("snapshot").executes(ctx -> snapshot(ctx)))
-                    .then(Commands.literal("dump").executes(ctx -> dump(ctx)));
+                    .then(Commands.literal("snapshot").executes(ProfileCommands::snapshot))
+                    .then(Commands.literal("dump").executes(ProfileCommands::dump));
         }
 
         private static int start(CommandContext<CommandSourceStack> ctx, int intervalMs) {

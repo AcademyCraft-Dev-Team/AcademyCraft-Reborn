@@ -8,7 +8,7 @@ final class InitBlocks {
     private InitBlocks() {
     }
 
-    static SimNode position(VfxBlock block, PortValueSource ports) {
+    static SimNode position(VfxBlock block, PortValueSource ignoredPorts) {
         var properties = block.properties();
         var shape = BlockProps.buildShape(properties);
         var positionParam = BlockProps.getString(properties, "position_param", "");
@@ -87,22 +87,22 @@ final class InitBlocks {
         });
     }
 
-    static SimNode rotation(VfxBlock block, PortValueSource ports) {
+    static SimNode rotation(VfxBlock block, PortValueSource ignoredPorts) {
         var rotation = BlockProps.getFloat(block.properties(), "rotation", 0f);
         return (buf, ctx) -> ctx.forEachIncoming(i -> buf.setRotation(i, rotation));
     }
 
-    static SimNode lifetime(VfxBlock block, PortValueSource ports) {
+    static SimNode lifetime(VfxBlock block, PortValueSource ignoredPorts) {
         var lifetime = BlockProps.getFloat(block.properties(), "lifetime", 1f);
         return (buf, ctx) -> ctx.forEachIncoming(i -> buf.setLifetime(i, lifetime));
     }
 
-    static SimNode mass(VfxBlock block, PortValueSource ports) {
+    static SimNode mass(VfxBlock block, PortValueSource ignoredPorts) {
         var mass = BlockProps.getFloat(block.properties(), "mass", 1f);
         return (buf, ctx) -> ctx.forEachIncoming(i -> buf.setMass(i, mass));
     }
 
-    static SimNode randomize(VfxBlock block, PortValueSource ports) {
+    static SimNode randomize(VfxBlock block, PortValueSource ignoredPorts) {
         var properties = block.properties();
         var posAmp = BlockProps.getFloat(properties, "pos", 0.1f);
         var velAmp = BlockProps.getFloat(properties, "vel", 0.1f);

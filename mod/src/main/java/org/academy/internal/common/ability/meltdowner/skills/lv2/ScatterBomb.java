@@ -11,7 +11,6 @@ import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.network.ServerGamePacketListenerImpl;
-import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.phys.AABB;
 import net.neoforged.bus.api.SubscribeEvent;
@@ -38,7 +37,7 @@ import org.academy.internal.common.ability.meltdowner.skills.lv1.RadiationIntens
 import org.academy.internal.common.ability.meltdowner.skills.lv1.SingleHighSpeedElectronBeam;
 import org.academy.internal.common.ability.meltdowner.targeting.MeltdownerTargeting;
 import org.academy.internal.common.network.PacketTypes;
-import org.academy.internal.common.sounds.SoundEvents;
+import org.academy.internal.common.sounds.SkillSounds;
 import org.academy.internal.common.world.damagesource.DestroyBlocksSetting;
 import org.academy.internal.common.world.entity.EntityTypes;
 import org.academy.internal.common.world.entity.skill.HighSpeedElectronBeam;
@@ -148,16 +147,6 @@ public final class ScatterBomb extends Skill {
             heldInputType = context.type();
             heldInput = context.input();
             MisakaNetworkClient.send(new ShootPacket(-1));
-            player.level().playLocalSound(
-                    player.getX(),
-                    player.getY(),
-                    player.getZ(),
-                    SoundEvents.SCATTER_BOMB_CHARGE.get(),
-                    SoundSource.PLAYERS,
-                    1.0f,
-                    1.0f,
-                    false
-            );
         }
 
         private static void end() {
@@ -169,7 +158,7 @@ public final class ScatterBomb extends Skill {
         }
 
         @SubscribeEvent
-        public static void tick(ClientTickEvent.Post event) {
+        public static void tick(ClientTickEvent.Post ignored) {
             if (!charging) return;
             var player = Minecraft.getInstance().player;
             if (player == null || !AbilitySystemClient.canUseSkill(Skills.SCATTER_BOMB.get())) {
@@ -228,6 +217,7 @@ public final class ScatterBomb extends Skill {
             if (!Skills.SCATTER_BOMB.get().isEnabled(player) || CHARGING.containsKey(player.getUUID())) return;
             var milestone = Skills.SCATTER_BOMB.get().getEffectiveProficiencyMilestone(player);
             CHARGING.put(player.getUUID(), new ChargeState(player.level(), milestone));
+            SkillSounds.SCATTER_BOMB_CHARGE.start(player);
             AbilityCastPresentation.beginChargePose(player, SkillCastPoseId.MELT_CANNON_CHARGE,
                     ScatterBomb.class, 0f);
         }
@@ -236,6 +226,9 @@ public final class ScatterBomb extends Skill {
             var state = CHARGING.remove(player.getUUID());
             if (state == null) return;
             AbilityCastPresentation.endChargePose(player, SkillCastPoseId.MELT_CANNON_CHARGE, ScatterBomb.class);
+            SkillSounds.SCATTER_BOMB_CHARGE.stop(player);
+            SkillSounds.SCATTER_BOMB_HOLD.stop(player);
+            SkillSounds.SCATTER_BOMB_CANCEL.play(player);
             state.cleanup();
         }
 
@@ -248,6 +241,8 @@ public final class ScatterBomb extends Skill {
             }
 
             CHARGING.remove(player.getUUID(), state);
+            SkillSounds.SCATTER_BOMB_CHARGE.stop(player);
+            SkillSounds.SCATTER_BOMB_HOLD.stop(player);
             var skill = Skills.SCATTER_BOMB.get();
             try {
                 fire(player, state, skill);
@@ -260,8 +255,7 @@ public final class ScatterBomb extends Skill {
         private static void fire(ServerPlayer player, ChargeState state, ScatterBomb skill) {
             skill.executeActive(player, (ctx, _) -> {
                 var level = player.level();
-                level.playSound(null, player, SoundEvents.SINGLE_HIGH_SPEED_ELECTRON_BEAM.get(),
-                        SoundSource.PLAYERS, 1.0f, 1.0f);
+                SkillSounds.SCATTER_BOMB_SHOOT.play(player);
                 var damageMultiplier = ctx.system().getPlayerDamageMultiplier(player.getUUID());
                 var radiationEnabled = Skills.RADIATION_INTENSIFY.get().isEnabled(player);
                 state.ensureAllBeams(player);
@@ -279,6 +273,7 @@ public final class ScatterBomb extends Skill {
                     if (ctx.milestone() >= 3) state.retargetMarked(player, beam);
                     beam.currentChargerTicks = beam.getAttackDelayTicks();
                     beam.setHeldCharge(false);
+                    beam.setBetaTrailOnFire(true);
                 }
                 AbilityCastPresentation.releaseChargePose(player, SkillCastPoseId.MELT_CANNON_CHARGE,
                         ScatterBomb.class, SkillCastPoseId.MELT_PALM_BEAM, 11);
@@ -311,6 +306,7 @@ public final class ScatterBomb extends Skill {
             var interval = state.milestone >= 2 ? SPAWN_INTERVAL_TICKS * 0.8 : SPAWN_INTERVAL_TICKS;
             var desired = Math.min(maximum, 1 + (int) Math.floor(state.ticks / interval));
             state.ensureBeamCount(player, desired);
+            if (state.ticks >= state.minimumChargeTicks()) SkillSounds.SCATTER_BOMB_HOLD.loop(player);
             state.follow(player);
         }
 
@@ -348,7 +344,7 @@ public final class ScatterBomb extends Skill {
                     beam.setBeamLength(Skills.SCATTER_BOMB.get().scaledRange(player, BEAM_LENGTH));
                     beams.add(beam);
                     position(player, beam, beams.size() - 1);
-                    level.addFreshEntity(beam);
+                    if (level.addFreshEntity(beam)) SkillSounds.SCATTER_BOMB_NODE.play(beam);
                 }
             }
 
@@ -404,7 +400,7 @@ public final class ScatterBomb extends Skill {
 
         @SubscribeEvent
         public static void onLogout(PlayerEvent.PlayerLoggedOutEvent event) {
-            if (event.getEntity() instanceof ServerPlayer player) Server.cancel(player);
+            Server.cancel(event.getEntity());
         }
     }
 

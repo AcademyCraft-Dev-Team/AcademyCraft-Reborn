@@ -7,7 +7,6 @@ import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.network.ServerGamePacketListenerImpl;
-import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.entity.LivingEntity;
 import net.neoforged.bus.api.EventPriority;
 import net.neoforged.bus.api.SubscribeEvent;
@@ -41,10 +40,10 @@ import org.academy.api.common.damage.SkillDamageSource;
 import org.academy.api.common.effect.CutPlane;
 import org.academy.api.common.gson.TypeHandler;
 import org.academy.api.server.ability.AbilityCastPresentation;
-import org.academy.api.server.ability.AbilitySoundFeedback;
 import org.academy.api.server.ability.SkillFlightController;
 import org.academy.api.server.effect.EntityCutEffects;
 import org.academy.api.server.vanilla.MinecraftServerContext;
+import org.jspecify.annotations.Nullable;
 import org.misaka.MisakaNetworkClient;
 import org.misaka.MisakaNetworkServer;
 import org.misaka.api.common.network.ThreadType;
@@ -198,9 +197,6 @@ public final class DarkmatterSixWings extends Skill {
             if (!wasEnabled && skill.isEnabled(player)) {
                 AbilityCastPresentation.triggerPose(player, SkillCastPoseId.WINGS_SPREAD, 13);
             }
-            if (skill.isEnabled(player) != wasEnabled) {
-                AbilitySoundFeedback.play(player, AddonSoundEvents.DARKMATTER_WINGS.get(), SoundSource.PLAYERS, 1.0f, 1.0f);
-            }
             sync(player);
             Darkmatter.resourceService().requestSync(player);
         }
@@ -210,7 +206,7 @@ public final class DarkmatterSixWings extends Skill {
                     && player.getData(AddonAttachmentTypes.DARKMATTER_SIX_WINGS.get());
         }
 
-        public static float adjustCategoryCost(ServerPlayer player, Skill skill,
+        public static float adjustCategoryCost(@Nullable ServerPlayer player, @Nullable Skill skill,
                                                float baseCost, float adjustedCost) {
             if (player == null || skill == null || !Float.isFinite(baseCost)
                     || !Float.isFinite(adjustedCost) || baseCost < 0.0f || adjustedCost < 0.0f
@@ -274,6 +270,7 @@ public final class DarkmatterSixWings extends Skill {
             ControlSovereignty.maintain(player, AddonSkills.DARKMATTER_SIX_WINGS.get().getKey(), active);
             var type = AddonAttachmentTypes.DARKMATTER_SIX_WINGS.get();
             if (player.getData(type) != active) {
+                (active ? AddonSkillSounds.DARKMATTER_SIX_WINGS_OPEN : AddonSkillSounds.DARKMATTER_SIX_WINGS_FOLD).play(player);
                 player.setData(type, active);
                 player.syncData(type);
             }
@@ -295,6 +292,11 @@ public final class DarkmatterSixWings extends Skill {
                 FLIGHT_TRACKERS.remove(player);
             }
             var flightState = AddonAttachmentTypes.SIX_WING_FLIGHT.get();
+            if (pose != SixWingFlightState.GROUND) {
+                    AddonSkillSounds.DARKMATTER_SIX_WINGS_FLY.loop(player);
+                } else if (player.getData(flightState) != SixWingFlightState.GROUND) {
+                    AddonSkillSounds.DARKMATTER_SIX_WINGS_FLY.stop(player);
+                }
             if (player.getData(flightState) != pose) {
                 player.setData(flightState, pose);
                 player.syncData(flightState);
@@ -361,8 +363,7 @@ public final class DarkmatterSixWings extends Skill {
                     () -> DarkmatterTargeting.hurt(level, target, source, 1.0f + alpha))) {
                 DarkmatterGraphEffects.lightContact(target);
                 AbilityCastPresentation.triggerPose(player, SkillCastPoseId.WINGS_SPREAD, 6, 0.0f, false);
-                AbilitySoundFeedback.playThrottled(player, "academy:darkmatter_wing_strike", 8,
-                        AddonSoundEvents.DARKMATTER_WINGS.get(), SoundSource.PLAYERS, 1.0f, 1.15f);
+                AddonSkillSounds.DARKMATTER_INTERFERENCE_EDGE.pulse(player, target.position(), 8);
             }
         }
 

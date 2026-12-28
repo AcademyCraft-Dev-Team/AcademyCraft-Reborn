@@ -30,13 +30,12 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class ArcBoltReshuffleTest {
     private VfxBlockRegistry blocks;
     private VfxOperatorRegistry ops;
-    private SimpleNodeRegistry metadata;
 
     @BeforeEach
     void setUp() {
         blocks = new VfxBlockRegistry();
         ops = new VfxOperatorRegistry();
-        metadata = new SimpleNodeRegistry();
+        var metadata = new SimpleNodeRegistry();
         VfxSeriesTestRegistration.registerAll(metadata, blocks);
         VfxOperators.registerAll(metadata, ops);
     }

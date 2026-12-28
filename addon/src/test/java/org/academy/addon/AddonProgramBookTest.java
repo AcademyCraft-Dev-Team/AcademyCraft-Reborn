@@ -5,6 +5,7 @@ import org.academy.addon.common.mentalout.skills.lv5.PrecisionOperation;
 import org.academy.api.common.ability.program.precision.PrecisionGraph;
 import org.academy.api.common.ability.program.registry.PrecisionProgramNodeCatalog;
 import org.academy.api.common.ability.program.registry.PrecisionProgramNodeIds;
+import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 
 import java.util.List;
@@ -13,7 +14,7 @@ import java.util.UUID;
 import static org.junit.jupiter.api.Assertions.*;
 
 class AddonProgramBookTest {
-    @org.junit.jupiter.api.BeforeAll
+    @BeforeAll
     static void registerPrograms() {
         AddonPrograms.setup();
     }
@@ -31,6 +32,7 @@ class AddonProgramBookTest {
         assertEquals(data.revision(), migrated.book().revision());
         assertTrue(migrated.book().slot(0).empty());
         var program = migrated.book().slot(1).program();
+        assertNotNull(program);
         assertEquals(PrecisionProgramNodeCatalog.CONTROL, program.category());
         assertTrue(program.graph().nodes().stream().anyMatch(node ->
                 node.type().equals(PrecisionProgramNodeIds.ON_CAST)));
@@ -44,12 +46,9 @@ class AddonProgramBookTest {
         var firstOwner = UUID.fromString("71c69c7a-6524-4f2f-9a41-d716280f4d3a");
         var otherOwner = UUID.fromString("cb291e61-847d-458b-9765-30c05ccb0a44");
 
-        var first = PrecisionProgramBookMigrator.migrate(firstOwner, data)
-                .book().slot(0).program().id();
-        var repeated = PrecisionProgramBookMigrator.migrate(firstOwner, data)
-                .book().slot(0).program().id();
-        var other = PrecisionProgramBookMigrator.migrate(otherOwner, data)
-                .book().slot(0).program().id();
+        var first = migratedProgramId(firstOwner, data);
+        var repeated = migratedProgramId(firstOwner, data);
+        var other = migratedProgramId(otherOwner, data);
 
         assertEquals(first, repeated);
         assertNotEquals(first, other);
@@ -63,12 +62,16 @@ class AddonProgramBookTest {
         var firstOwner = UUID.fromString("a7227268-f8c0-4e33-8830-bae262352796");
         var otherOwner = UUID.fromString("8e797611-d098-4862-8e26-e3933cb2ca00");
 
-        var first = PrecisionProgramBookMigrator.migrate(firstOwner, data)
-                .book().slot(0).program().id();
-        var other = PrecisionProgramBookMigrator.migrate(otherOwner, copy)
-                .book().slot(0).program().id();
+        var first = migratedProgramId(firstOwner, data);
+        var other = migratedProgramId(otherOwner, copy);
 
         assertNotEquals(first, other);
+    }
+
+    private static UUID migratedProgramId(UUID owner, PrecisionOperation.Data data) {
+        var program = PrecisionProgramBookMigrator.migrate(owner, data).book().slot(0).program();
+        assertNotNull(program);
+        return program.id();
     }
 
     private static PrecisionGraph precisionGraph() {

@@ -33,6 +33,7 @@ import org.academy.internal.common.ability.meltdowner.skills.lv5.ZeroDimensionPo
 import org.academy.internal.common.ability.meltdowner.targeting.MeltdownerTargeting;
 import org.academy.internal.common.ability.program.ProgramProjection;
 import org.academy.internal.common.ability.spatial.SpatialTransferRuntime;
+import org.academy.internal.common.sounds.SkillSounds;
 import org.academy.internal.common.structure.space.NativeStructureDimensions;
 import org.academy.internal.server.ability.AbilitySystemServer;
 import org.jspecify.annotations.Nullable;
@@ -57,7 +58,7 @@ public final class ZeroDimensionTransferServer {
         var saved = player.getPersistentData().getString(PROFILE).orElse("");
         if (!saved.isEmpty() && saved.length() <= 16384) {
             try {
-                var result = JSON.fromJson(saved, Profile.class);
+                var result = JSON.<@Nullable Profile>fromJson(saved, Profile.class);
                 if (result != null) return result;
             } catch (RuntimeException invalid) { AcademyCraft.LOGGER.warn("Invalid zero dimension profile for {}", player.getUUID()); }
         }
@@ -211,6 +212,7 @@ public final class ZeroDimensionTransferServer {
                     if (previousStatus[0] != handle.status()) {
                         ZeroDimensionTransferVisuals.emit(player, handle);
                         if (handle.status() == SpatialTransferOperations.Status.TRANSFERRED) {
+                            SkillSounds.ZERO_DIMENSION_POINT_MOVE.play(player);
                             AbilityCastPresentation.triggerPose(player, SkillCastPoseId.MELT_ZERO_POINT_CUT, 12, 0f, false);
                             system.addPlayerSkillProficiency(player.getUUID(), skill, ProficiencyEvent.TRIGGER);
                         }
@@ -335,7 +337,7 @@ public final class ZeroDimensionTransferServer {
     }
 
     @SubscribeEvent public static void logout(PlayerEvent.PlayerLoggedOutEvent event) {
-        if (!(event.getEntity() instanceof ServerPlayer player)) return;
+        var player = event.getEntity();
         var active = SpatialTransferOperations.current(player);
         if (active != null) active.cancel();
         var profile = profile(player);
@@ -343,14 +345,14 @@ public final class ZeroDimensionTransferServer {
     }
 
     @SubscribeEvent public static void login(PlayerEvent.PlayerLoggedInEvent event) {
-        if (event.getEntity() instanceof ServerPlayer player) {
-            var profile = profile(player);
-            save(player, new Profile(profile.settings().mode(Mode.CUT), profile.marks(), profile.consent()));
-        }
+        var player = event.getEntity();
+        var profile = profile(player);
+        save(player, new Profile(profile.settings().mode(Mode.CUT), profile.marks(), profile.consent()));
     }
 
     @SubscribeEvent public static void clonePlayer(PlayerEvent.Clone event) {
-        if (!(event.getOriginal() instanceof ServerPlayer old) || !(event.getEntity() instanceof ServerPlayer replacement)) return;
+        if (!(event.getOriginal() instanceof ServerPlayer old)) return;
+        var replacement = event.getEntity();
         var saved = old.getPersistentData().getString(PROFILE).orElse("");
         if (!saved.isEmpty()) replacement.getPersistentData().putString(PROFILE, saved);
         var active = SpatialTransferOperations.current(old);

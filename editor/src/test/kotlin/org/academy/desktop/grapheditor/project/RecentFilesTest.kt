@@ -10,7 +10,7 @@ class RecentFilesTest {
 
     @Test
     fun addInsertsNewestFirst() {
-        val file = tempFile("recent.json")
+        val file = temporaryRecentFile()
         val recent = RecentFiles(file, 4)
         recent.add(Path.of("/a/g.json"))
         recent.add(Path.of("/b/g.json"))
@@ -20,7 +20,7 @@ class RecentFilesTest {
 
     @Test
     fun reAddMovesToFront() {
-        val file = tempFile("recent.json")
+        val file = temporaryRecentFile()
         val recent = RecentFiles(file, 4)
         recent.add(Path.of("/a/g.json"))
         recent.add(Path.of("/b/g.json"))
@@ -30,7 +30,7 @@ class RecentFilesTest {
 
     @Test
     fun trimsOldestBeyondMax() {
-        val file = tempFile("recent.json")
+        val file = temporaryRecentFile()
         val recent = RecentFiles(file, 3)
         recent.add(Path.of("/a/g.json"))
         recent.add(Path.of("/b/g.json"))
@@ -41,7 +41,7 @@ class RecentFilesTest {
 
     @Test
     fun persistsAcrossInstances() {
-        val file = tempFile("recent.json")
+        val file = temporaryRecentFile()
         val first = RecentFiles(file, 4)
         first.add(Path.of("/a/g.json"))
         first.add(Path.of("/b/g.json"))
@@ -53,7 +53,7 @@ class RecentFilesTest {
 
     @Test
     fun removeAndClear() {
-        val file = tempFile("recent.json")
+        val file = temporaryRecentFile()
         val recent = RecentFiles(file, 4)
         recent.add(Path.of("/a/g.json"))
         recent.add(Path.of("/b/g.json"))
@@ -63,9 +63,9 @@ class RecentFilesTest {
         assertTrue(recent.recent().isEmpty())
     }
 
-    private fun tempFile(name: String): Path {
+    private fun temporaryRecentFile(): Path {
         val dir = Files.createTempDirectory("recent-test")
-        return dir.resolve(name)
+        return dir.resolve("recent.json")
     }
 
     private fun key(path: String): String = Path.of(path).toAbsolutePath().normalize().toString()

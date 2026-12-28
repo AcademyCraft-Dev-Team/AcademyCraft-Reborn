@@ -11,7 +11,7 @@ final class ArcTornadoBlock {
     private ArcTornadoBlock() {
     }
 
-    static SimNode create(VfxBlock block, PortValueSource ports) {
+    static SimNode create(VfxBlock block, PortValueSource ignoredPorts) {
         var properties = block.properties();
         var expandParam = BlockProps.getString(properties, "expand_param", "expand_rate");
         var chargeParam = BlockProps.getString(properties, "charge_param", "charge_progress");
@@ -72,7 +72,7 @@ final class ArcTornadoBlock {
             var liveWidth = width * BlockSim.lerp(0.72f, 1.18f, expansion) * (1f + collapse * 0.18f);
 
             for (var ring = 0; ring < ringCount; ring++) {
-                var u = ringCount == 1 ? 0f : (float) ring / (ringCount - 1);
+                var u = (float) ring / (ringCount - 1);
                 var layerJitter = BlockSim.stableWave(ring, 1.71f) * height / Math.max(2f, ringCount) * 0.42f;
                 var ringRadius = BlockSim.lerp(bottomRadius, radius, (float) Math.pow(u, 0.62));
                 var ringY = Math.max(0f, Math.min(height, u * height + layerJitter));

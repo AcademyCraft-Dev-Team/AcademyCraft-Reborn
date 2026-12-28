@@ -140,7 +140,7 @@ public final class PrecisionOperation {
             return slots.get(Math.clamp(slot, 0, 3));
         }
 
-        public void replaceSlot(int slot, PrecisionGraph graph) {
+        public void replaceSlot(int slot, @Nullable PrecisionGraph graph) {
             var validation = graph == null ? PrecisionGraph.EMPTY.validate() : graph.validate();
             if (!validation.valid()) throw new IllegalArgumentException(validation.diagnostic().name());
             var legacy = legacySnapshot();

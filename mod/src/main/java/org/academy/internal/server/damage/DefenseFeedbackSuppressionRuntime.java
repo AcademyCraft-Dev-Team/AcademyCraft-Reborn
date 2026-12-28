@@ -1,6 +1,7 @@
 package org.academy.internal.server.damage;
 
 import net.minecraft.world.entity.LivingEntity;
+import org.jspecify.annotations.Nullable;
 
 import java.util.WeakHashMap;
 
@@ -13,7 +14,7 @@ public final class DefenseFeedbackSuppressionRuntime {
     private DefenseFeedbackSuppressionRuntime() {
     }
 
-    public static void suppress(LivingEntity subject, int ticks) {
+    public static void suppress(@Nullable LivingEntity subject, int ticks) {
         if (subject == null || subject.level().isClientSide()) return;
         var until = subject.level().getGameTime() + Math.max(1, ticks);
         synchronized (SUPPRESSED_UNTIL) {
@@ -21,7 +22,7 @@ public final class DefenseFeedbackSuppressionRuntime {
         }
     }
 
-    public static boolean isSuppressed(LivingEntity subject) {
+    public static boolean isSuppressed(@Nullable LivingEntity subject) {
         if (subject == null) return false;
         synchronized (SUPPRESSED_UNTIL) {
             var until = SUPPRESSED_UNTIL.get(subject);
@@ -34,7 +35,7 @@ public final class DefenseFeedbackSuppressionRuntime {
         }
     }
 
-    public static void clear(LivingEntity subject) {
+    public static void clear(@Nullable LivingEntity subject) {
         if (subject == null) return;
         synchronized (SUPPRESSED_UNTIL) {
             SUPPRESSED_UNTIL.remove(subject);

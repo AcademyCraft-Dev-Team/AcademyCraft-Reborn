@@ -26,15 +26,16 @@ import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.RegisterGameTestsEvent;
 import net.neoforged.neoforge.registries.RegisterEvent;
 import org.academy.AcademyCraft;
+import org.academy.api.common.gametest.GameTestData;
 import org.academy.internal.common.ability.AbilityCategories;
 import org.academy.internal.common.ability.Skills;
 import org.academy.internal.common.ability.meltdowner.skills.lv5.Disintegrate;
-import org.academy.api.common.gametest.GameTestData;
 import org.academy.internal.common.world.damagesource.DamageTypes;
 import org.academy.internal.common.world.entity.skill.HighSpeedElectronBeam;
 import org.academy.internal.server.ability.AbilitySystemServer;
 
 import java.util.List;
+import java.util.Objects;
 import java.util.UUID;
 
 /**
@@ -83,7 +84,7 @@ public final class MaxHealthDamageGameTests {
                     "Test caster must have Disintegrate enabled before launching its beam");
             var target = helper.spawn(EntityTypes.COW, 3, 2, 5);
             target.setNoAi(true);
-            target.getAttribute(Attributes.MAX_HEALTH).setBaseValue(1000.0);
+            Objects.requireNonNull(target.getAttribute(Attributes.MAX_HEALTH)).setBaseValue(1000.0);
             target.setHealth(1000.0f);
             var origin = helper.absoluteVec(new Vec3(3.5, 2.5, 1.5));
             player.snapTo(origin.x, origin.y, origin.z - 2, 0, 0);

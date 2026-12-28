@@ -46,6 +46,7 @@ import org.academy.internal.server.entity.CommittedDeathNotifications;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Objects;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Consumer;
 
@@ -78,7 +79,7 @@ public final class TrueHealthOffsetGameTests {
                 new DamageSource(types.getOrThrow(DamageTypes.DM_DAMAGE)), Skills.ARC_GENERATE.get()));
 
         var locked = new LockedCow(level);
-        locked.getAttribute(Attributes.MAX_HEALTH).setBaseValue(100);
+        Objects.requireNonNull(locked.getAttribute(Attributes.MAX_HEALTH)).setBaseValue(100);
         locked.setHealth(100);
         locked.locked = true;
         locked.setNoAi(true);
@@ -97,7 +98,7 @@ public final class TrueHealthOffsetGameTests {
 
         var ordinary = helper.spawn(EntityTypes.COW, 5, 2, 3);
         ordinary.setNoAi(true);
-        ordinary.getAttribute(Attributes.MAX_HEALTH).setBaseValue(100);
+        Objects.requireNonNull(ordinary.getAttribute(Attributes.MAX_HEALTH)).setBaseValue(100);
         ordinary.setHealth(100);
         helper.assertTrue(SkillDamageUtil.applyVerifiedTrueHealth(ordinary, cta, 30), "Normal CTA must commit");
         close(helper, 70, ordinary.getHealth(), "Successful write is not subtracted twice");
@@ -111,7 +112,7 @@ public final class TrueHealthOffsetGameTests {
 
         var saved = locked.getPersistentData().copy();
         var restored = new LockedCow(level);
-        restored.getAttribute(Attributes.MAX_HEALTH).setBaseValue(100);
+        Objects.requireNonNull(restored.getAttribute(Attributes.MAX_HEALTH)).setBaseValue(100);
         restored.setHealth(100);
         restored.locked = true;
         restored.setNoAi(true);
@@ -162,9 +163,9 @@ public final class TrueHealthOffsetGameTests {
             NeoForge.EVENT_BUS.unregister(cancelNotification);
         }
 
-        var previousHit = ((HealthOffsetAccess) (Object) locked).academy$getHealthOffset().lastHit;
+        var previousHit = Objects.requireNonNull(((HealthOffsetAccess) (Object) locked).academy$getHealthOffset()).lastHit;
         helper.assertTrue(!SkillDamageUtil.applyVerifiedTrueHealth(locked, cta, 0), "Zero damage is rejected");
-        helper.assertTrue(((HealthOffsetAccess) (Object) locked).academy$getHealthOffset().lastHit == previousHit,
+        helper.assertTrue(Objects.requireNonNull(((HealthOffsetAccess) (Object) locked).academy$getHealthOffset()).lastHit == previousHit,
                 "Invalid damage cannot refresh the deadline");
 
         Consumer<LivingHealEvent> cancelHeal =
@@ -189,7 +190,7 @@ public final class TrueHealthOffsetGameTests {
             public void setHealth(float value) {
             }
         };
-        opaque.getAttribute(Attributes.MAX_HEALTH).setBaseValue(100);
+        Objects.requireNonNull(opaque.getAttribute(Attributes.MAX_HEALTH)).setBaseValue(100);
         try {
             close(helper, 100, EntityControlApi.getTrueHealth(opaque), "Initial combat health");
             for (var hit = 1; hit <= 2; hit++) {

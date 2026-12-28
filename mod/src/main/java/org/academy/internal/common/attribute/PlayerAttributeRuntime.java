@@ -260,10 +260,6 @@ public final class PlayerAttributeRuntime {
         return Math.max(0.0, player.getAttributeValue(attribute));
     }
 
-    private static double nonNegative(double value) {
-        return Double.isFinite(value) ? Math.max(0.0, value) : 0.0;
-    }
-
     private static void syncModifier(@Nullable AttributeInstance attribute, Identifier id, double amount,
                                      AttributeModifier.Operation operation, boolean permanent) {
         if (attribute == null) return;

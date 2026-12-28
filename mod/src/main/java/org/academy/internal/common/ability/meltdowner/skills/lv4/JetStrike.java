@@ -8,7 +8,6 @@ import net.minecraft.network.protocol.game.ClientboundSetEntityMotionPacket;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.network.ServerGamePacketListenerImpl;
-import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.bus.api.SubscribeEvent;
@@ -35,7 +34,7 @@ import org.academy.internal.common.ability.meltdowner.beam.MeltdownerBeamDamage;
 import org.academy.internal.common.ability.meltdowner.skills.lv3.LightShield;
 import org.academy.internal.common.ability.meltdowner.targeting.MeltdownerTargeting;
 import org.academy.internal.common.network.PacketTypes;
-import org.academy.internal.common.sounds.SoundEvents;
+import org.academy.internal.common.sounds.SkillSounds;
 import org.academy.internal.common.world.entity.EntityTypes;
 import org.academy.internal.common.world.entity.skill.HighSpeedElectronBeam;
 import org.academy.internal.server.ability.AbilitySystemServer;
@@ -174,6 +173,7 @@ public final class JetStrike extends Skill {
                 player.setDeltaMovement(velocity.x, velocity.y + 0.15, velocity.z);
                 player.connection.send(new ClientboundSetEntityMotionPacket(player));
                 AbilityCastPresentation.triggerPose(player, SkillCastPoseId.MELT_JET_DASH, 9);
+                SkillSounds.JET_STRIKE_LAND.play(level, player.position().add(delta));
             }
 
             var skill = Skills.JET_STRIKE.get();
@@ -231,14 +231,7 @@ public final class JetStrike extends Skill {
             beam.setXRot((float) Math.toDegrees(-Math.asin(
                     Math.clamp(beamDirection.y, -1.0, 1.0))));
             if (level.addFreshEntity(beam)) {
-                level.playSound(
-                        null,
-                        player,
-                        SoundEvents.SINGLE_HIGH_SPEED_ELECTRON_BEAM.get(),
-                        SoundSource.PLAYERS,
-                        1.0f,
-                        1.0f
-                );
+                SkillSounds.JET_STRIKE_BOOST.play(player);
             }
         }
 
@@ -277,7 +270,7 @@ public final class JetStrike extends Skill {
         }
 
         @SubscribeEvent
-        public void onTick(ServerTickEvent.Pre event) {
+        public void onTick(ServerTickEvent.Pre ignored) {
             if (player.level() != initialLevel || player.hasDisconnected() || !player.isAlive() || ticks-- <= 0) {
                 unregister();
                 return;

@@ -171,7 +171,7 @@ public final class DestroyBlocksSetting {
 
         @SubscribeEvent
         public static void onPlayerLoggedIn(PlayerEvent.PlayerLoggedInEvent event) {
-            if (!(event.getEntity() instanceof ServerPlayer player)) return;
+            var player = event.getEntity();
             var legacyData = player.getPersistentData();
             if (legacyData.contains(TAG_KEY_DESTROY_BLOCKS)) {
                 setDestroyBlocksEnabled(

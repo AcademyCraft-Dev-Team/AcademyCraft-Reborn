@@ -15,9 +15,9 @@ import java.util.List;
 public abstract class MixinMisakaPacketBundleIngress {
     @Inject(method = "decode(Lio/netty/channel/ChannelHandlerContext;Lnet/minecraft/network/protocol/Packet;Ljava/util/List;)V",
             at = @At("RETURN"))
-    private void academy$recordReceivedLifecycle(ChannelHandlerContext context, Packet<?> input, List<Object> output, CallbackInfo ci) {
+    private void academy$recordReceivedLifecycle(ChannelHandlerContext context, Packet<?> ignoredInput, List<Object> output, CallbackInfo ignoredCi) {
         if (output.size() == 1 && output.getFirst() instanceof Packet<?> packet) {
-            MisakaClientLifecycleGuard.received((PacketBundlePacker) (Object) this, context, packet);
+            MisakaClientLifecycleGuard.received(PacketBundlePacker.class.cast(this), context, packet);
         }
     }
 }

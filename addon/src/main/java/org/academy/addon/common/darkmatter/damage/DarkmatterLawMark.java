@@ -3,12 +3,14 @@ package org.academy.addon.common.darkmatter.damage;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.LivingEntity;
 import org.academy.addon.common.darkmatter.targeting.DarkmatterTargeting;
+import org.academy.addon.registry.AddonSkillSounds;
 import org.academy.addon.registry.AddonSkills;
 import org.academy.api.common.ability.effect.TimedSkillEffectRuntime;
 import org.academy.api.common.damage.DamageComposition;
 import org.academy.api.common.damage.LawDetonationDamageSource;
 import org.academy.api.common.damage.SkillDamageSource;
 import org.academy.api.server.ability.CoordinatedEmpowermentQuery;
+import org.jspecify.annotations.Nullable;
 
 import static org.academy.AcademyServices.COMBAT;
 
@@ -22,7 +24,7 @@ public final class DarkmatterLawMark {
         apply((LivingEntity) owner, target, betaPower, durationTicks);
     }
 
-    public static void apply(LivingEntity owner, LivingEntity target, float betaPower, int durationTicks) {
+    public static void apply(@Nullable LivingEntity owner, @Nullable LivingEntity target, float betaPower, int durationTicks) {
         if (owner == null || target == null || !(betaPower > 0.0f) || durationTicks <= 0) return;
         boolean coordinated = owner instanceof ServerPlayer player
                 && CoordinatedEmpowermentQuery.isCoordinated(player);
@@ -35,9 +37,9 @@ public final class DarkmatterLawMark {
                 Math.max(0.0f, coordinated ? betaPower * 2.0f : betaPower));
     }
 
-    public static float detonate(ServerPlayer owner, LivingEntity target) {
+    public static float detonate(@Nullable ServerPlayer owner, @Nullable LivingEntity target) {
         if (owner == null || target == null) return 0.0f;
-        return TimedSkillEffectRuntime.consume(
+        float damage = TimedSkillEffectRuntime.consume(
                         owner.getUUID(),
                         target.getUUID(),
                         AddonSkills.DARKMATTER_CUT.get(),
@@ -45,6 +47,8 @@ public final class DarkmatterLawMark {
                         target.level().getGameTime())
                 .map(entry -> 1.0f + 0.8f * entry.value())
                 .orElse(0.0f);
+                if (damage > 0.0f) AddonSkillSounds.DARKMATTER_CUT_BURST.pulse(owner, target.position(), 4);
+                return damage;
     }
 
     public static boolean damageDetonation(LivingEntity target,
@@ -86,7 +90,7 @@ public final class DarkmatterLawMark {
         return applied;
     }
 
-    public static boolean isMarkedBy(ServerPlayer owner, LivingEntity target) {
+    public static boolean isMarkedBy(@Nullable ServerPlayer owner, @Nullable LivingEntity target) {
         return owner != null && target != null && TimedSkillEffectRuntime.get(
                 owner.getUUID(),
                 target.getUUID(),

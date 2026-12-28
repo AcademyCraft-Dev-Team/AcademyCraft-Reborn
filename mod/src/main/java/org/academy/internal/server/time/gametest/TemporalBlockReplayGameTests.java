@@ -4,7 +4,10 @@ import com.mojang.serialization.MapCodec;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
 import net.minecraft.core.registries.Registries;
-import net.minecraft.gametest.framework.*;
+import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.gametest.framework.GameTestInstance;
+import net.minecraft.gametest.framework.TestData;
+import net.minecraft.gametest.framework.TestEnvironmentDefinition;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.resources.Identifier;
@@ -18,6 +21,7 @@ import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.Rotation;
 import net.minecraft.world.level.block.entity.ChestBlockEntity;
 import net.minecraft.world.level.block.entity.SignBlockEntity;
+import net.minecraft.world.level.block.entity.SignTextSlot;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.bus.api.SubscribeEvent;
@@ -25,6 +29,7 @@ import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.RegisterGameTestsEvent;
 import net.neoforged.neoforge.registries.RegisterEvent;
 import org.academy.AcademyCraft;
+import org.academy.api.common.gametest.GameTestData;
 import org.academy.api.server.time.*;
 
 import java.util.List;
@@ -51,7 +56,7 @@ public final class TemporalBlockReplayGameTests {
     @SubscribeEvent public static void registerTests(RegisterGameTestsEvent event) {
         var environment = event.registerEnvironment(AcademyCraft.academy("time/block_replay"),
                 new TestEnvironmentDefinition.AllOf(List.of()));
-        var data = org.academy.api.common.gametest.GameTestData.of(environment, Identifier.withDefaultNamespace("empty"),
+        var data = GameTestData.of(environment, Identifier.withDefaultNamespace("empty"),
                 40, 0, true, Rotation.NONE, false, 1, 1, false, 16);
         event.registerTest(AcademyCraft.academy("time_block_replay"), new Instance(data));
     }
@@ -82,7 +87,7 @@ public final class TemporalBlockReplayGameTests {
         helper.setBlock(DISPLAY.below(), Blocks.STONE);
         helper.setBlock(DISPLAY, Blocks.OAK_SIGN);
         var sign = helper.getBlockEntity(DISPLAY, SignBlockEntity.class);
-        var front = net.minecraft.world.level.block.entity.SignTextSlot.FRONT;
+        var front = SignTextSlot.FRONT;
         sign.setText(sign.getText(front).asMutable().setLine(0, Component.literal("recorded")).asImmutable(), front);
         helper.setBlock(CONTAINER, Blocks.AIR);
         helper.setBlock(EXTERNAL, Blocks.STONE);

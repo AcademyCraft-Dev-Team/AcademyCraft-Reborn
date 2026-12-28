@@ -29,7 +29,7 @@ import java.nio.file.Files
 import java.nio.file.Path
 
 /** Deterministic GPU review through the VFXGraph editor simulator, renderer and bloom. */
-private class IronSandCaptureApp(private val root: Path, private val environment: DesktopEnvironment) : EditorApp {
+private class IronSandCaptureApp(private val root: Path) : EditorApp {
     override var title = "Iron Sand / VFXGraph review"
     private val metadata = SimpleNodeRegistry()
     private val blocks = VfxBlockRegistry()
@@ -128,5 +128,5 @@ fun main(args: Array<String>) {
     val root = args.firstOrNull { it.startsWith("--project-root=") }?.substringAfter('=')?.let(Path::of)
         ?: Path.of("").toAbsolutePath()
     val environment = DesktopEnvironment(root, 1280, 720, 1f)
-    DesktopApplication.run(IronSandCaptureApp(root, environment), environment)
+    DesktopApplication.run(IronSandCaptureApp(root), environment)
 }

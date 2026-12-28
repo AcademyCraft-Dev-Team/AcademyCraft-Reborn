@@ -16,6 +16,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicBoolean;
@@ -91,9 +92,9 @@ class StructureTransactionJournalTest {
         Files.move(source, target, StandardCopyOption.REPLACE_EXISTING);
     }
 
-    private static long countFiles(Path directory, String suffix) throws IOException {
+    private static long countTempFiles(Path directory) throws IOException {
         try (var files = Files.list(directory)) {
-            return files.filter(file -> file.getFileName().toString().endsWith(suffix)).count();
+            return files.filter(file -> file.getFileName().toString().endsWith(".tmp")).count();
         }
     }
 
@@ -140,7 +141,9 @@ class StructureTransactionJournalTest {
         assertEquals(new BlockPos(1, 2, 3), decoded.origin());
         assertEquals(2, decoded.cells().size());
         assertEquals("minecraft:stone", decoded.cells().getFirst().payload().getString("state").orElseThrow());
-        assertEquals("rollback_blocked", decoded.failureEvidence().getString("reason").orElseThrow());
+        var decodedEvidence = decoded.failureEvidence();
+        assertNotNull(decodedEvidence);
+        assertEquals("rollback_blocked", decodedEvidence.getString("reason").orElseThrow());
     }
 
     @Test
@@ -314,7 +317,7 @@ class StructureTransactionJournalTest {
         assertEquals(0, fallbacks.get());
         assertEquals(allocated.targetStructure(), new StructureTransactionJournal(directory).find(id)
                 .orElseThrow().targetStructure());
-        assertEquals(0, countFiles(directory, ".tmp"));
+        assertEquals(0, countTempFiles(directory));
     }
 
     @Test
@@ -341,7 +344,7 @@ class StructureTransactionJournalTest {
         assertEquals(1, fallbacks.get());
         assertEquals(allocated.targetStructure(), new StructureTransactionJournal(directory).find(id)
                 .orElseThrow().targetStructure());
-        assertEquals(0, countFiles(directory, ".tmp"));
+        assertEquals(0, countTempFiles(directory));
     }
 
     @Test
@@ -358,7 +361,7 @@ class StructureTransactionJournalTest {
         journal.persist(prepared(id, List.of(cell(0, 0, 0, "minecraft:dirt"))));
         assertEquals(1, atomicAttempts.get());
         assertTrue(new StructureTransactionJournal(directory).exists(id));
-        assertEquals(0, countFiles(directory, ".tmp"));
+        assertEquals(0, countTempFiles(directory));
     }
 
     @Test
@@ -378,8 +381,8 @@ class StructureTransactionJournalTest {
         var allocated = prepared(id, List.of(cell(0, 0, 0, "minecraft:dirt"))).withTarget(UUID.randomUUID());
         var failure = assertThrows(IOException.class, () -> journal.persist(allocated));
         assertFalse(Files.exists(directory.resolve(id + ".dat")));
-        assertEquals(1, countFiles(directory, ".tmp"));
-        assertTrue(List.of(failure.getSuppressed()).stream()
+        assertEquals(1, countTempFiles(directory));
+        assertTrue(Arrays.stream(failure.getSuppressed())
                 .anyMatch(suppressed -> suppressed.getMessage().contains(".tmp")));
     }
 

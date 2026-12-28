@@ -13,8 +13,8 @@ import net.minecraft.world.entity.LinearInterpolationHandler;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec3;
-import org.academy.internal.common.ability.electromaster.skills.lv3.magneticweapon.MagneticWeapon;
 import org.academy.api.common.world.entity.RenderOnlyEntity;
+import org.academy.internal.common.ability.electromaster.skills.lv3.magneticweapon.MagneticWeapon;
 import org.jspecify.annotations.Nullable;
 
 public final class MagneticWeaponBlade extends RenderOnlyEntity {
@@ -59,7 +59,6 @@ public final class MagneticWeaponBlade extends RenderOnlyEntity {
     private MagneticWeaponBladeMotion.@Nullable Sweep sweep;
     private int strikeTicks;
     private int returnTicks;
-    private @Nullable Vec3 chargeTarget;
 
     private int clientSequence = Integer.MIN_VALUE;
     private MagneticWeaponBladeMotion.@Nullable BladePath clientPath;
@@ -131,11 +130,10 @@ public final class MagneticWeaponBlade extends RenderOnlyEntity {
     }
 
     public void startAttack(int targetId, int attackSequence) {
-        chargeTarget = null;
         entityData.set(RETURN_TARGET, new byte[0]);
         var random = getRandom();
         var sweep = new MagneticWeaponBladeMotion.Sweep(
-                random.nextBoolean() ? 1.0f : -1.0f,
+                (attackSequence & 1) == 0 ? 1.0f : -1.0f,
                 (random.nextFloat() * 2.0f - 1.0f) * MagneticWeaponBladeMotion.MAX_SWEEP_DIAGONAL,
                 MagneticWeaponBladeMotion.MIN_SWEEP_SWING + random.nextFloat()
                         * (MagneticWeaponBladeMotion.MAX_SWEEP_SWING - MagneticWeaponBladeMotion.MIN_SWEEP_SWING));
@@ -150,7 +148,7 @@ public final class MagneticWeaponBlade extends RenderOnlyEntity {
         var idle = owner instanceof ServerPlayer player ? idlePosition(player)
                 : MagneticWeaponBladeMotion.idlePosition(strikeOrigin, getYRot(), tickCount);
 
-        var timing = MagneticWeaponBladeMotion.Timing.forDistance(strikeOrigin.distanceTo(targetPosition));
+        var timing = MagneticWeaponBladeMotion.ATTACK_TIMING;
         var strikeRoute = MagneticWeapon.Server.Routing.route(level(), strikeOrigin, targetPosition, owner,
                 MagneticWeaponBladeMotion.Phase.STRIKE, sweep);
         var returnRoute = MagneticWeapon.Server.Routing.route(level(), targetPosition, idle, owner,
@@ -171,17 +169,10 @@ public final class MagneticWeaponBlade extends RenderOnlyEntity {
         entityData.set(RETURN_TICKS, returnTicks);
         entityData.set(TARGET_ID, targetId);
         entityData.set(ATTACK_SEQUENCE, attackSequence);
-        entityData.set(ATTACK_ELAPSED, 0);
-    }
-
-    public void beginCharge(Vec3 target) {
-        chargeTarget = target;
-        entityData.set(RETURN_TARGET, packVec3(target));
-        if (path != null) path.moveReturnEnd(target);
+        entityData.set(ATTACK_ELAPSED, 1);
     }
 
     public void finishAttack() {
-        chargeTarget = null;
         entityData.set(RETURN_TARGET, new byte[0]);
         entityData.set(TARGET_ID, -1);
         entityData.set(ATTACK_ELAPSED, -1);
@@ -213,10 +204,6 @@ public final class MagneticWeaponBlade extends RenderOnlyEntity {
 
     public int getAttackSequence() {
         return entityData.get(ATTACK_SEQUENCE);
-    }
-
-    public MagneticWeaponBladeMotion.Sweep sweep() {
-        return sweep != null ? sweep : MagneticWeaponBladeMotion.Sweep.NONE;
     }
 
     @Override
@@ -264,14 +251,12 @@ public final class MagneticWeaponBlade extends RenderOnlyEntity {
                 path.moveImpact(target.getBoundingBox().getCenter());
             }
         } else {
-            path.moveReturnEnd(chargeTarget != null ? chargeTarget : idlePosition(owner));
+            path.moveReturnEnd(idlePosition(owner));
         }
         path.refreshMarks();
 
         var progress = MagneticWeaponBladeMotion.progressAt(elapsed, timing, path);
-        var sampled = MagneticWeaponBladeMotion.sample(path, sweep, progress);
-        var settle = Math.clamp((elapsed - timing.totalTicks()) / MagneticWeaponBladeMotion.RETURN_GRACE_TICKS, 0.0, 1.0);
-        var transform = BladeTransform.lerp(sampled, MagneticWeaponBladeMotion.idleTransform(idlePosition(owner)), settle);
+        var transform = MagneticWeaponBladeMotion.sample(path, sweep, progress);
         setPos(transform.position());
         setYRot(transform.yaw());
         setXRot(transform.pitch());
@@ -420,20 +405,6 @@ public final class MagneticWeaponBlade extends RenderOnlyEntity {
         }
         return MagneticWeaponBladeMotion.idleTransform(
                 MagneticWeaponBladeMotion.idlePosition(position(), getYRot(), tickCount + partialTick));
-    }
-
-    private static byte[] packVec3(Vec3 value) {
-        var buffer = new FriendlyByteBuf(Unpooled.buffer());
-        try {
-            buffer.writeDouble(value.x);
-            buffer.writeDouble(value.y);
-            buffer.writeDouble(value.z);
-            var bytes = new byte[buffer.readableBytes()];
-            buffer.readBytes(bytes);
-            return bytes;
-        } finally {
-            buffer.release();
-        }
     }
 
     private static @Nullable Vec3 unpackVec3(byte @Nullable [] bytes) {

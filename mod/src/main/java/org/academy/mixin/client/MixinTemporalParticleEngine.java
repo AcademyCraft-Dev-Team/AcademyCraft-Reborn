@@ -11,8 +11,8 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 @Mixin(ParticleEngine.class)
 public abstract class MixinTemporalParticleEngine {
     @Inject(method = "tick", at = @At("HEAD"))
-    private void academy$restoreParticleHistory(CallbackInfo ci) {
-        TemporalParticleHistory.beginTick((ParticleEngine) (Object) this);
+    private void academy$restoreParticleHistory(CallbackInfo ignoredCi) {
+        TemporalParticleHistory.beginTick(ParticleEngine.class.cast(this));
     }
 
     @Inject(method = "add", at = @At("HEAD"), cancellable = true)
@@ -21,7 +21,7 @@ public abstract class MixinTemporalParticleEngine {
     }
 
     @Inject(method = "clearParticles", at = @At("HEAD"))
-    private void academy$clearParticleHistory(CallbackInfo ci) {
+    private void academy$clearParticleHistory(CallbackInfo ignoredCi) {
         TemporalParticleHistory.clear();
     }
 }

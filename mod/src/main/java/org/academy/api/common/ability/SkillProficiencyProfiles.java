@@ -86,18 +86,18 @@ public final class SkillProficiencyProfiles {
     private static Map<String, SkillProficiencyProfile> createProfiles() {
         var profiles = new HashMap<String, SkillProficiencyProfile>();
 
-        put(profiles, continuous(0.9f), "magnet_manipulation", "current_recharge",
+        put(profiles, continuous(), "magnet_manipulation", "current_recharge",
                 "mining_beam", "light_shield", "particle_wave_cannon");
         put(profiles, costs(Map.of(MAINTENANCE, 0.9f, CONTINUOUS, 0.9f, DYNAMIC, 0.9f)),
                 "atmosphere_shield");
-        put(profiles, maintenance(0.9f),
+        put(profiles, maintenance(),
                 "kinetic_energy_applied", "black_wing", "white_wing", "platinum_wing",
                 "crossing_the_abyss", "storm_wing", "mine_detect", "magnetic_weapon",
                 "current_symbiosis", "bioelectric_operation", "electrical_contact",
                 "cloudroom", "spatial_synergy");
         put(profiles, costs(Map.of(MAINTENANCE, 0.9f, DYNAMIC, 0.9f)), "iron_sand_arsenal");
-        put(profiles, continuous(0.9f), "adiabatic_compression");
-        put(profiles, cast(0.9f), "laminar_cutter", "vortex_pull",
+        put(profiles, continuous(), "adiabatic_compression");
+        put(profiles, cast(), "laminar_cutter", "vortex_pull",
                 "vector_blast", "vector_accel", "kinetic_throw", "dir_strike", "bloodflow_reverse", "plasma_generation",
                 "arc_generate", "thunder_lance", "railgun", "ball_lightning", "lightning_nova",
                 "lightning_storm", "thunderclap", "single_high_speed_electron_beam", "scatter_bomb",
@@ -116,16 +116,16 @@ public final class SkillProficiencyProfiles {
         return profiles;
     }
 
-    private static SkillProficiencyProfile cast(float at1000) {
-        return costs(Map.of(CAST, at1000));
+    private static SkillProficiencyProfile cast() {
+        return costs(Map.of(CAST, 0.9f));
     }
 
-    private static SkillProficiencyProfile continuous(float at1000) {
-        return costs(Map.of(CONTINUOUS, at1000));
+    private static SkillProficiencyProfile continuous() {
+        return costs(Map.of(CONTINUOUS, 0.9f));
     }
 
-    private static SkillProficiencyProfile maintenance(float at1000) {
-        return costs(Map.of(MAINTENANCE, at1000));
+    private static SkillProficiencyProfile maintenance() {
+        return costs(Map.of(MAINTENANCE, 0.9f));
     }
 
     private static SkillProficiencyProfile costs(Map<SkillProficiencyProfile.CostKind, Float> values) {

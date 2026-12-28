@@ -8,7 +8,6 @@ import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.network.ServerGamePacketListenerImpl;
-import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.phys.Vec3;
 import org.academy.AcademyCraft;
@@ -31,7 +30,6 @@ import org.academy.api.common.ability.*;
 import org.academy.api.common.entitycontrol.*;
 import org.academy.api.common.gson.TypeHandler;
 import org.academy.api.server.ability.AbilityCastPresentation;
-import org.academy.api.server.ability.AbilitySoundFeedback;
 import org.academy.api.server.vanilla.MinecraftServerContext;
 import org.jspecify.annotations.Nullable;
 import org.misaka.MisakaNetworkClient;
@@ -334,13 +332,14 @@ public final class CommandPositioning extends Skill {
                 return;
             }
             if (applied[0] > 0) {
-                AbilitySoundFeedback.play(player, AddonSoundEvents.MENTAL_REMOTE_CLICK.get(), SoundSource.PLAYERS, 1.0f, 1.08f);
+                AddonSkillSounds.COMMAND_POSITIONING_KEY.play(player);
+                (destination instanceof ControlDestination.Entity ? AddonSkillSounds.COMMAND_POSITIONING_FOLLOW : AddonSkillSounds.COMMAND_POSITIONING_MOVE).play(player);
                 AbilityCastPresentation.triggerPose(player, SkillCastPoseId.MENTAL_REMOTE_CLICK, 10);
                 MentaloutVisualEffects.remotePulse(player);
                 if (destination instanceof ControlDestination.Position point) {
                     MentaloutVisualEffects.commandPing(player, point.value());
-                } else if (destination instanceof ControlDestination.Entity entity
-                        && player.level().getEntity(entity.uuid()) instanceof LivingEntity target) {
+                } else if (destination instanceof ControlDestination.Entity(var entityId)
+                        && player.level().getEntity(entityId) instanceof LivingEntity target) {
                     MentaloutVisualEffects.commandPing(player, target.position());
                 }
             }

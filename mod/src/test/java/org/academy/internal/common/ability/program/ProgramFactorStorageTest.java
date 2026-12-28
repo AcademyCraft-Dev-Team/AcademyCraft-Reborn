@@ -1,23 +1,19 @@
 package org.academy.internal.common.ability.program;
 
-import org.academy.api.common.ability.program.ProgramSharedVariables;
 import net.minecraft.resources.Identifier;
-import org.academy.api.common.ability.program.ProgramFactor;
-import org.academy.api.common.ability.program.ProgramFactorStorage;
-import org.academy.api.common.ability.program.ProgramStructureReference;
-import org.academy.api.common.ability.program.ProgramValue;
-import org.academy.api.common.ability.program.ProgramValueTypes;
-import org.academy.api.common.ability.program.ProgramVector;
+import org.academy.api.common.ability.program.*;
 import org.academy.api.common.structure.StructureRef;
 import org.junit.jupiter.api.Test;
 
+import java.util.Collections;
 import java.util.List;
 import java.util.UUID;
+import java.util.stream.IntStream;
 
 import static org.junit.jupiter.api.Assertions.*;
 
 class ProgramFactorStorageTest {
-    private static final ProgramFactor.Text TEXT = new ProgramFactor.Text("a [test] \n \u4e2d");
+    private static final ProgramFactor.Text TEXT = new ProgramFactor.Text("a [test] \n 中");
     private static final ProgramFactor.Numeric NUMBER = new ProgramFactor.Numeric(-1.25);
     private static final ProgramFactor.Entity ENTITY = new ProgramFactor.Entity(new UUID(1, 2));
 
@@ -35,7 +31,10 @@ class ProgramFactorStorageTest {
         }
         var mixed = new ProgramFactor.Collection(values);
         assertEquals(mixed, ProgramFactorStorage.decode(ProgramFactorStorage.encode(mixed)));
-        assertNotEquals(ProgramFactor.Empty.INSTANCE, new ProgramFactor.Collection(List.of()));
+        var empty = new ProgramFactor.Collection(List.of());
+        var decoded = ProgramFactorStorage.decode(ProgramFactorStorage.encode(empty));
+        assertNotEquals(ProgramFactor.Empty.INSTANCE, decoded);
+        assertEquals(empty, decoded);
     }
 
     @Test
@@ -55,8 +54,8 @@ class ProgramFactorStorageTest {
 
     @Test
     void generalSelectionsCanBeIndexedAndCombinedButCannotExceed1024Targets() {
-        var positions = java.util.stream.IntStream.range(0, 1024)
-                .<ProgramFactor>mapToObj(i -> new ProgramFactor.Vector(new ProgramVector(i % 32, 0, i / 32)))
+        var positions = IntStream.range(0, 1024)
+                .<ProgramFactor>mapToObj(i -> new ProgramFactor.Vector(new ProgramVector(i % 32, 0, Math.floorDiv(i, 32))))
                 .toList();
         var selection = new ProgramFactor.Collection(positions);
         assertEquals(positions.getLast(), selection.at(new ProgramFactor.Numeric(1024)));
@@ -70,8 +69,8 @@ class ProgramFactorStorageTest {
     @Test
     void largeBlockSelectionsSupportFilteringAndIndexingWithoutExpandingOtherBudgets() {
         int max = ProgramFactor.Collection.MAX_BLOCK_POSITIONS;
-        var centers = java.util.stream.IntStream.range(0, max + 1).<ProgramFactor>mapToObj(i ->
-                new ProgramFactor.Vector(new ProgramVector(i % 128 - 63.5, -2.5, i / 128 + .5))).toList();
+        var centers = IntStream.range(0, max + 1).<ProgramFactor>mapToObj(i ->
+                new ProgramFactor.Vector(new ProgramVector(i % 128 - 63.5, -2.5, Math.floorDiv(i, 128) + .5))).toList();
         var full = new ProgramFactor.Collection(centers.subList(0, max));
         assertEquals(centers.get(max - 1), full.at(new ProgramFactor.Numeric(max)));
         assertEquals(ProgramFactor.Empty.INSTANCE, full.at(new ProgramFactor.Numeric(max + 1)));
@@ -87,14 +86,14 @@ class ProgramFactorStorageTest {
     @Test
     void expandedBlockBudgetAppliesOnlyAtTheTopLevel() {
         int limit = ProgramFactor.Collection.MAX_MEMBERS;
-        var centers = java.util.stream.IntStream.rangeClosed(0, limit).<ProgramFactor>mapToObj(i ->
+        var centers = IntStream.rangeClosed(0, limit).<ProgramFactor>mapToObj(i ->
                 new ProgramFactor.Vector(new ProgramVector(i + .5, .5, .5))).toList();
         var small = new ProgramFactor.Collection(centers.subList(0, limit));
         var large = new ProgramFactor.Collection(centers);
         assertEquals(List.of(small), new ProgramFactor.Collection(List.of(small)).values());
         assertThrows(IllegalArgumentException.class, () -> new ProgramFactor.Collection(List.of(large)));
         assertThrows(IllegalArgumentException.class, () -> new ProgramFactor.Collection(
-                java.util.Collections.nCopies(ProgramFactor.Collection.MAX_BLOCK_POSITIONS, large)));
+                Collections.nCopies(ProgramFactor.Collection.MAX_BLOCK_POSITIONS, large)));
     }
 
     @Test

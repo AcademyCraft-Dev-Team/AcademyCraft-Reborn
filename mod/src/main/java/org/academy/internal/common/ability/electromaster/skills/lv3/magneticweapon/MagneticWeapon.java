@@ -9,7 +9,6 @@ import net.minecraft.server.level.ParticleStatus;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.network.ServerGamePacketListenerImpl;
-import net.minecraft.sounds.SoundSource;
 import net.minecraft.tags.ItemTags;
 import net.minecraft.util.Mth;
 import net.minecraft.world.InteractionHand;
@@ -50,7 +49,7 @@ import org.academy.internal.common.ability.SkillNames;
 import org.academy.internal.common.ability.Skills;
 import org.academy.internal.common.attachment.AttachmentTypes;
 import org.academy.internal.common.network.PacketTypes;
-import org.academy.internal.common.sounds.SoundEvents;
+import org.academy.internal.common.sounds.SkillSounds;
 import org.academy.internal.common.world.damagesource.PvpSetting;
 import org.academy.internal.common.world.entity.EntityTypes;
 import org.academy.internal.common.world.entity.skill.BladeGeometry;
@@ -106,7 +105,15 @@ public class MagneticWeapon extends Skill {
     }
 
     public static boolean isSupportedWeapon(ItemStack stack) {
-        return !stack.isEmpty() && stack.is(ItemTags.SWORDS);
+        return !stack.isEmpty() && (stack.is(ItemTags.SWORDS)
+                || stack.is(ItemTags.AXES)
+                || stack.is(ItemTags.SPEARS)
+                || stack.is(ItemTags.TRIDENT_ENCHANTABLE)
+                || stack.is(ItemTags.MACE_ENCHANTABLE));
+    }
+
+    static float maceFallDistance(double attackDistance) {
+        return Double.isFinite(attackDistance) ? (float) Math.max(0.0, attackDistance) : 0.0f;
     }
 
     @EventBusSubscriber(Dist.CLIENT)
@@ -460,14 +467,6 @@ public class MagneticWeapon extends Skill {
                 return playerOnly != null ? playerOnly : List.of(start, end);
             }
 
-            public static boolean hasRoute(Level level, Vec3 start, Vec3 end, @Nullable Entity owner,
-                                           Phase phase, Sweep sweep) {
-                var straight = start.distanceTo(end);
-                if (straight < 1.0E-4) return true;
-                var avoiding = trace(level, start, end, owner, true, phase, sweep);
-                return avoiding != null && length(avoiding) <= straight * MAX_DETOUR_RATIO;
-            }
-
             private static double length(List<Vec3> points) {
                 var total = 0.0;
                 for (var index = 1; index < points.size(); index++) {
@@ -694,6 +693,7 @@ public class MagneticWeapon extends Skill {
             CONTEXT_MAP.put(player, context);
             AbilitySystemServer.registerContext(context);
             AbilityCastPresentation.triggerPose(player, SkillCastPoseId.ELECTRO_MAGNET_CHANNEL, 10);
+            SkillSounds.MAGNETIC_WEAPON_DRAW.play(player);
         }
 
         private static int findFirstHotbarWeaponSlot(ServerPlayer player) {
@@ -709,9 +709,6 @@ public class MagneticWeapon extends Skill {
         }
 
         public static final class Context extends ServerContext {
-            private static final int MAX_ROUTE_CANDIDATES = 3;
-            private static final double CHAIN_CHARGE_DISTANCE = 3.5;
-
             private final MagneticWeaponBlade blade;
             private int weaponSlot;
             private int attackCooldown;
@@ -731,12 +728,6 @@ public class MagneticWeapon extends Skill {
                 syncData();
             }
 
-            private boolean hasRoute(LivingEntity target) {
-                return Routing.hasRoute(
-                        player.level(), blade.position(), target.getBoundingBox().getCenter(), player,
-                        MagneticWeaponBladeMotion.Phase.STRIKE, blade.sweep());
-            }
-
             private static boolean isEnemy(ServerPlayer player, LivingEntity entity) {
                 if (entity == player || !entity.isAlive() || TeamRelations.areAllied(player, entity)) return false;
                 if (PvpSetting.shouldPrevent(player, entity)) return false;
@@ -748,22 +739,9 @@ public class MagneticWeapon extends Skill {
                         || entity instanceof Mob mob && mob.getTarget() == player;
             }
 
-            private static void playArcSound(ServerLevel level, Vec3 position,
-                                             float volume, float pitch) {
-                level.playSound(
-                        null,
-                        position.x,
-                        position.y,
-                        position.z,
-                        SoundEvents.ARC_WEAK.get(),
-                        SoundSource.PLAYERS,
-                        volume,
-                        pitch
-                );
-            }
 
             @SubscribeEvent
-            public void onTick(ServerTickEvent.Pre event) {
+            public void onTick(ServerTickEvent.Pre ignored) {
                 var skill = Skills.MAGNETIC_WEAPON.get();
                 if (!skill.isEnabled(player)
                         || !player.isAlive()
@@ -781,7 +759,8 @@ public class MagneticWeapon extends Skill {
                 }
 
                 if (attackCooldown > 0) attackCooldown--;
-                if (pendingAttack != null && player.level() instanceof ServerLevel level) {
+                if (pendingAttack != null) {
+                    var level = player.level();
                     advanceAttack(level, system);
                 }
 
@@ -800,45 +779,22 @@ public class MagneticWeapon extends Skill {
 
                 var stack = player.getInventory().getItem(weaponSlot);
 
-                if (pendingAttack == null && attackCooldown <= 0
-                        && player.level() instanceof ServerLevel level) {
+                if (pendingAttack == null && attackCooldown <= 0) {
+                    var level = player.level();
                     var milestone = skill.getEffectiveProficiencyMilestone(player);
                     if (milestone >= 3 && player.tickCount % 20 == 0 && interceptProjectile(level, stack)) {
                         syncData();
                         return;
                     }
-                    var target = selectTarget(level);
+                    var radius = skill.scaledRange(player, milestone >= 2 ? 20.0f : RADIUS);
+                    var target = level.getEntitiesOfClass(
+                            LivingEntity.class,
+                            player.getBoundingBox().inflate(radius),
+                            entity -> isEnemy(player, entity) && player.hasLineOfSight(entity)
+                    ).stream().min(Comparator.comparingDouble(player::distanceToSqr)).orElse(null);
                     if (target != null) startAttack(target, stack);
                 }
                 syncData();
-            }
-
-            private @Nullable LivingEntity selectTarget(ServerLevel level) {
-                var skill = Skills.MAGNETIC_WEAPON.get();
-                var milestone = skill.getEffectiveProficiencyMilestone(player);
-                var radius = skill.scaledRange(player, milestone >= 2 ? 20.0f : RADIUS);
-                var candidates = level.getEntitiesOfClass(
-                        LivingEntity.class,
-                        player.getBoundingBox().inflate(radius),
-                        entity -> isEnemy(player, entity)
-                );
-                return candidates.stream()
-                        .filter(player::hasLineOfSight)
-                        .min(Comparator.comparingDouble(player::distanceToSqr))
-                        .or(() -> candidates.stream()
-                                .sorted(Comparator.comparingDouble(player::distanceToSqr))
-                                .limit(MAX_ROUTE_CANDIDATES)
-                                .filter(this::hasRoute)
-                                .findFirst())
-                        .orElse(null);
-            }
-
-            private Vec3 chargePoint(LivingEntity target) {
-                var center = target.getBoundingBox().getCenter();
-                var away = MagneticWeaponBlade.idlePosition(player).subtract(center);
-                return away.lengthSqr() < 1.0E-6
-                        ? center
-                        : center.add(away.normalize().scale(CHAIN_CHARGE_DISTANCE));
             }
 
             private void startAttack(LivingEntity target, ItemStack stack) {
@@ -874,12 +830,8 @@ public class MagneticWeapon extends Skill {
 
                 var elapsed = pending.timeline.advance();
                 if (pending.timeline.isFinished()) {
-                    var next = selectTarget(level);
-                    if (next != null) {
-                        startAttack(next, player.getInventory().getItem(weaponSlot));
-                        return;
-                    }
                     blade.finishAttack();
+                    SkillSounds.MAGNETIC_WEAPON_RETURN.play(blade);
                     pendingAttack = null;
                     return;
                 }
@@ -889,13 +841,11 @@ public class MagneticWeapon extends Skill {
                         && boundWeaponChanged(pending)) {
                     pending.timeline.cancel();
                 }
-                if (elapsed == 1) {
-                    playArcSound(level, blade.position(), 0.35f, 1.3f);
+                if (elapsed == MagneticWeaponBladeMotion.PREP_TICKS + 1) {
+                    SkillSounds.MAGNETIC_WEAPON_THROW.play(blade);
                 }
                 if (elapsed == pending.timeline.impactElapsed()) {
                     resolveImpact(level, system, pending);
-                    var next = selectTarget(level);
-                    if (next != null) blade.beginCharge(chargePoint(next));
                 }
             }
 
@@ -911,12 +861,16 @@ public class MagneticWeapon extends Skill {
                 var entity = level.getEntity(pending.targetId);
                 if (!(entity instanceof LivingEntity target)
                         || target.level() != level
-                        || !isEnemy(player, target)) {
+                        || !isEnemy(player, target)
+                        || !player.hasLineOfSight(target)) {
                     return;
                 }
 
+                var weapon = player.getInventory().getItem(pending.weaponSlot);
+                var syntheticFallDistance = weapon.is(ItemTags.MACE_ENCHANTABLE)
+                        ? maceFallDistance(player.distanceTo(target)) : -1.0f;
                 try (var _ = MagneticWeaponPlayerState.open(
-                        player, pending.weaponSlot, -1.0f);
+                        player, pending.weaponSlot, syntheticFallDistance);
                      var _ = MagneticWeaponAttackContext.open(
                              player,
                              target,
@@ -928,7 +882,7 @@ public class MagneticWeapon extends Skill {
                         weaponAfterAttack.onEntitySwing(player, InteractionHand.MAIN_HAND);
                     }
                 }
-                playArcSound(level, target.getBoundingBox().getCenter(), 0.55f, 0.95f);
+                SkillSounds.MAGNETIC_WEAPON_HIT.play(target);
             }
 
             private void syncData() {

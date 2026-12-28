@@ -244,7 +244,7 @@ public final class PvpSetting {
         }
 
         @SubscribeEvent
-        public static void onLogout(ClientPlayerNetworkEvent.LoggingOut event) {
+        public static void onLogout(ClientPlayerNetworkEvent.LoggingOut ignored) {
             resetClientState();
         }
     }
@@ -256,9 +256,7 @@ public final class PvpSetting {
 
         @SubscribeEvent
         public static void onPlayerLoggedIn(PlayerEvent.PlayerLoggedInEvent event) {
-            if (event.getEntity() instanceof ServerPlayer player) {
-                syncState(player);
-            }
+            syncState(event.getEntity());
         }
 
         @SubscribeEvent

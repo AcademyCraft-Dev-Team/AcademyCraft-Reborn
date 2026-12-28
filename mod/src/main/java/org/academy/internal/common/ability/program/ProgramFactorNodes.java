@@ -488,9 +488,9 @@ public final class ProgramFactorNodes {
                 case ENTITY, LIVING -> {
                     var node = ProgramFactorCatalog.source(context.nodeType());
                     var actor = player(context);
-                    if (factor instanceof ProgramFactor.Entity ref && node.getNamespace().equals(AcademyCraft.MOD_ID)
+                    if (factor instanceof ProgramFactor.Entity(var entityId) && node.getNamespace().equals(AcademyCraft.MOD_ID)
                             && projectedAction(node.getPath())) {
-                        var candidate = findEntity(actor, ref.id());
+                        var candidate = findEntity(actor, entityId);
                         if (candidate != null && ProgramSpacePolicy.canProject(actor)
                                 && (candidate.level() != actor.level() || !ProgramReach.action(actor).contains(candidate.position()))
                                 && candidate.level() instanceof ServerLevel targetLevel) {

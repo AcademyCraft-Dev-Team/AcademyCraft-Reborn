@@ -172,7 +172,7 @@ public final class ProgramGraphValidator {
                 ));
                 continue;
             }
-            var inputCount = inputConnections.merge(edge.to(), 1, Integer::sum);
+            int inputCount = inputConnections.merge(edge.to(), 1, Integer::sum);
             var outputCount = outputConnections.merge(edge.from(), 1, Integer::sum);
             if (inputCount > input.maxConnections() || outputCount > output.maxConnections()) {
                 diagnostics.add(new ProgramDiagnostic(

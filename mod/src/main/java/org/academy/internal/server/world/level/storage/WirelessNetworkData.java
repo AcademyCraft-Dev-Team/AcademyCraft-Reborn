@@ -103,7 +103,7 @@ public final class WirelessNetworkData extends SavedData {
         return upstreamNodes.getOrDefault(node, List.of());
     }
 
-    public static String displayName(ServerLevel level, @Nullable BlockPos pos, boolean fallbackOverworld) {
+    public static String displayName(@Nullable ServerLevel level, @Nullable BlockPos pos, boolean fallbackOverworld) {
         if (level == null || pos == null) {
             return "";
         }

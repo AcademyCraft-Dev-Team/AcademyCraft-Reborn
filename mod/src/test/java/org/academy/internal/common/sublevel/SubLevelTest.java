@@ -3,6 +3,7 @@ package org.academy.internal.common.sublevel;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import org.academy.api.common.structure.StructurePose;
+import org.joml.Quaterniond;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -23,7 +24,7 @@ class SubLevelTest {
                 new AABB(0, 0, 0, 2, 1, 1), StructurePose.identity(Vec3.ZERO));
         var id = subLevel.id(); var plot = subLevel.plot();
         subLevel.geometryChanged();
-        var destination = new StructurePose(new Vec3(64, 20, -32), new org.joml.Quaterniond().rotationY(.7));
+        var destination = new StructurePose(new Vec3(64, 20, -32), new Quaterniond().rotationY(.7));
         subLevel.teleportPose(destination);
         assertEquals(destination, subLevel.pose());
         assertEquals(destination, subLevel.previousPose());

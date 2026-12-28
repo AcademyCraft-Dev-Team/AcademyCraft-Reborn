@@ -13,12 +13,15 @@ import net.minecraft.resources.Identifier
 import org.academy.api.client.render.Render
 import org.academy.api.client.render.graph.compile.DefaultGraphCompiler
 import org.academy.api.client.render.graph.registry.NodeRegistry
+import org.academy.api.client.render.graph.subgraph.SubGraphFlattener
+import org.academy.api.client.render.graph.subgraph.SubGraphRegistry
 import org.academy.api.client.render.shader.codegen.GlslGenerator
 import org.academy.api.client.render.shader.codegen.GlslNodeRegistry
 import org.academy.api.client.render.shader.pipeline.GraphMaterial
 import org.academy.api.client.render.shader.pipeline.ShaderGraphPipeline
 import org.academy.api.client.render.shader.pipeline.ShaderGraphResult
 import org.academy.desktop.grapheditor.canvas.GraphEditorModel
+import org.academy.desktop.grapheditor.canvas.GraphEditorModelRef
 import org.joml.Vector4f
 import org.lwjgl.system.MemoryStack
 import java.nio.ByteBuffer
@@ -31,7 +34,7 @@ import java.util.*
  * 逐槽位加载真实资产纹理；未指定/加载失败的标识绑兜底品红贴图。
  */
 class ShaderPreview(
-    private val modelRef: org.academy.desktop.grapheditor.canvas.GraphEditorModelRef,
+    private val modelRef: GraphEditorModelRef,
     private val registry: NodeRegistry,
     private val glslRegistry: GlslNodeRegistry,
     private val loadTexture: (Identifier) -> GpuTextureView,
@@ -50,7 +53,7 @@ class ShaderPreview(
     private val startNanos = System.nanoTime()
 
     /** 子图注册表（M12-05）；为空则不展开子图节点。 */
-    var subGraphs: org.academy.api.client.render.graph.subgraph.SubGraphRegistry? = null
+    var subGraphs: SubGraphRegistry? = null
 
     var error: String? = null
         private set
@@ -74,7 +77,7 @@ class ShaderPreview(
         uniformBuffer = null
         try {
             val graph =
-                org.academy.api.client.render.graph.subgraph.SubGraphFlattener.flatten(model.toGraph(), subGraphs)
+                SubGraphFlattener.flatten(model.toGraph(), subGraphs)
             // 空图（新建空白文档）不算错误：无输出可预览，但不弹错误条
             if (graph.nodes().isEmpty()) {
                 lastModel = model

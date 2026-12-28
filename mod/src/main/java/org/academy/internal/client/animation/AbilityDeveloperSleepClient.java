@@ -33,6 +33,7 @@ public final class AbilityDeveloperSleepClient {
 
         renderState.pose = Pose.SLEEPING;
         renderState.bedOrientation = podPose.facing().getOpposite();
+        renderState.eyeHeight = avatar.getEyeHeight(Pose.STANDING);
         renderState.walkAnimationPos = 0.0f;
         renderState.walkAnimationSpeed = 0.0f;
     }
@@ -61,6 +62,7 @@ public final class AbilityDeveloperSleepClient {
         rotation(podPose).transform(rotatedOffset);
         return new CameraAdjustment(
                 podPose.hinge().add(rotatedOffset.x, rotatedOffset.y, rotatedOffset.z),
+                camera.isDetached() ? camera.yRot() : podPose.facing().getOpposite().toYRot() - 180.0f,
                 podPose.angleDegrees()
         );
     }
@@ -118,6 +120,6 @@ public final class AbilityDeveloperSleepClient {
         }
     }
 
-    public record CameraAdjustment(Vec3 position, float pitchOffset) {
+    public record CameraAdjustment(Vec3 position, float yaw, float pitchOffset) {
     }
 }

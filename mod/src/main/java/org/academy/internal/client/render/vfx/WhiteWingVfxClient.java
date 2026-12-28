@@ -51,7 +51,7 @@ public final class WhiteWingVfxClient {
         float poseTime;
         float framePhase;
         Vec3 impactPoint = Vec3.ZERO;
-        Vec3 actionOrigin = Vec3.ZERO;
+        Vec3 actionOrigin;
         Vec3 actorPosition = Vec3.ZERO;
         int points = 16, primaries = 10, secondaries = 8, coverts = 6;
         Visual(WhiteWingStatePacket.State state) { this.state = state; actionOrigin = state.start(); }
@@ -82,9 +82,10 @@ public final class WhiteWingVfxClient {
         var visual = VISUALS.get(state.entityId());
         if (visual != null) {
             var old = visual.state;
-            if (old.uuid().equals(state.uuid()) && (state.epoch() < old.epoch()
+            boolean sameEntity = old.uuid().equals(state.uuid());
+            if (sameEntity && (state.epoch() < old.epoch()
                     || state.epoch() == old.epoch() && state.sequence() <= old.sequence())) return;
-            if (!old.uuid().equals(state.uuid())) { visual.stop(); VISUALS.remove(state.entityId()); visual = null; }
+            if (!sameEntity) { visual.stop(); VISUALS.remove(state.entityId()); visual = null; }
         }
         boolean created = visual == null;
         if (created) {

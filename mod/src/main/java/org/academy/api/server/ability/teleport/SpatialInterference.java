@@ -5,6 +5,7 @@ import net.minecraft.world.entity.Entity;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.entity.EntityTeleportEvent;
+import org.jspecify.annotations.Nullable;
 
 import java.util.Map;
 import java.util.WeakHashMap;
@@ -29,7 +30,7 @@ public final class SpatialInterference {
         };
     }
 
-    public static boolean blocksTeleport(Entity entity) {
+    public static boolean blocksTeleport(@Nullable Entity entity) {
         if (entity == null || entity.level().isClientSide()) return false;
         var expires = EXPIRATIONS.get(entity);
         if (expires == null) return false;

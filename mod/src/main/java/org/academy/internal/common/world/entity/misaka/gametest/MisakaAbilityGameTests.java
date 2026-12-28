@@ -1,9 +1,13 @@
 package org.academy.internal.common.world.entity.misaka.gametest;
 
 import com.mojang.serialization.MapCodec;
+import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
 import net.minecraft.core.registries.Registries;
-import net.minecraft.gametest.framework.*;
+import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.gametest.framework.GameTestInstance;
+import net.minecraft.gametest.framework.TestData;
+import net.minecraft.gametest.framework.TestEnvironmentDefinition;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.resources.Identifier;
@@ -11,20 +15,34 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.animal.golem.IronGolem;
+import net.minecraft.world.level.ChunkPos;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.Rotation;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.event.RegisterGameTestsEvent;
 import net.neoforged.neoforge.registries.RegisterEvent;
 import org.academy.AcademyCraft;
 import org.academy.api.common.gametest.GameTestData;
-import org.academy.api.server.ability.*;
+import org.academy.api.server.ability.AbilityCastRequest;
+import org.academy.api.server.ability.AbilityCastResult;
+import org.academy.api.server.ability.EntityAbilityCastEvent;
+import org.academy.api.server.ability.EntityAbilityService;
 import org.academy.internal.common.ability.Skills;
 import org.academy.internal.common.world.entity.EntityTypes;
-import org.academy.internal.common.world.entity.misaka.*;
+import org.academy.internal.common.world.entity.misaka.MisakaPersonality;
+import org.academy.internal.common.world.entity.misaka.MisakaSisterEntity;
+import org.academy.internal.common.world.entity.misaka.MisakaSisterRosterSync;
+import org.academy.internal.common.world.entity.misaka.WanderStyle;
 import org.academy.internal.server.ability.EntityAbilityRuntime;
-import java.util.*;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Objects;
+import java.util.function.Consumer;
 
 @EventBusSubscriber
 public final class MisakaAbilityGameTests {
@@ -38,7 +56,7 @@ public final class MisakaAbilityGameTests {
         var environment = event.registerEnvironment(AcademyCraft.academy("misaka/abilities"),
                 new TestEnvironmentDefinition.AllOf(List.of()));
         event.registerTest(AcademyCraft.academy("misaka_abilities"), new AbilityTest(new TestData<>(
-                environment, net.minecraft.world.level.Level.OVERWORLD, Identifier.withDefaultNamespace("empty"), 160, 0, true, Rotation.NONE, false, 1, 1, false, 32)));
+                environment, Level.OVERWORLD, Identifier.withDefaultNamespace("empty"), 160, 0, true, Rotation.NONE, false, 1, 1, false, 32)));
     }
 
     public static void verifyApi(ServerLevel level, Vec3 position) {
@@ -48,12 +66,12 @@ public final class MisakaAbilityGameTests {
         try {
             EntityAbilityService.assign(actor, EntityAbilityRuntime.sisterProfile());
             var arc = Skills.ARC_GENERATE.get().getKey();
-            java.util.function.Consumer<EntityAbilityCastEvent> cancel = event -> { if (event.actor() == actor) event.setCanceled(true); };
-            net.neoforged.neoforge.common.NeoForge.EVENT_BUS.addListener(cancel);
+            Consumer<EntityAbilityCastEvent> cancel = event -> { if (event.actor() == actor) event.setCanceled(true); };
+            NeoForge.EVENT_BUS.addListener(cancel);
             try {
                 require(EntityAbilityService.tryCast(actor, AbilityCastRequest.autonomous(arc, target)) == AbilityCastResult.CANCELED, "Cast hook cancels");
                 require(EntityAbilityService.snapshot(actor).availableCp() == 100, "Canceled casts cost no CP");
-            } finally { net.neoforged.neoforge.common.NeoForge.EVENT_BUS.unregister(cancel); }
+            } finally { NeoForge.EVENT_BUS.unregister(cancel); }
             float health = target.getHealth();
             require(EntityAbilityService.tryCast(actor, AbilityCastRequest.autonomous(arc, target)) == AbilityCastResult.ACCEPTED, "Other living entity casts arc");
             require(target.getHealth() < health, "Arc deals damage");
@@ -114,19 +132,19 @@ public final class MisakaAbilityGameTests {
         } finally { actor.discard(); target.discard(); }
     }
 
-    public record Scenario(MisakaSisterEntity sister, Mob aggressor, float health, List<net.minecraft.world.level.ChunkPos> forcedChunks) {}
+    public record Scenario(MisakaSisterEntity sister, Mob aggressor, float health, List<ChunkPos> forcedChunks) {}
     public static List<Scenario> spawnRetaliation(ServerLevel level, Vec3 origin) {
         var scenarios = new ArrayList<Scenario>();
-        var base = net.minecraft.core.BlockPos.containing(origin);
+        var base = BlockPos.containing(origin);
         for (int x = -12; x <= 36; x++) for (int z = -12; z <= 12; z++) {
-            level.setBlockAndUpdate(base.offset(x, -1, z), net.minecraft.world.level.block.Blocks.STONE.defaultBlockState());
+            level.setBlockAndUpdate(base.offset(x, -1, z), Blocks.STONE.defaultBlockState());
         }
         for (var personality : MisakaPersonality.values()) {
-            var position = origin.add((personality.ordinal() % 2) * 9 - 6, 0, (personality.ordinal() / 2) * 10 - 5);
-            var center = new net.minecraft.world.level.ChunkPos((int) Math.floor(position.x) >> 4, (int) Math.floor(position.z) >> 4);
-            var forced = new ArrayList<net.minecraft.world.level.ChunkPos>();
+            var position = origin.add((personality.ordinal() % 2) * 9 - 6, 0, Math.floorDiv(personality.ordinal(), 2) * 10 - 5);
+            var center = new ChunkPos((int) Math.floor(position.x) >> 4, (int) Math.floor(position.z) >> 4);
+            var forced = new ArrayList<ChunkPos>();
             for (int x = -1; x <= 1; x++) for (int z = -1; z <= 1; z++) {
-                var chunk = new net.minecraft.world.level.ChunkPos(center.x() + x, center.z() + z);
+                var chunk = new ChunkPos(center.x() + x, center.z() + z);
                 if (GameTestData.forceTickingChunk(level, chunk)) {
                     forced.add(chunk);
                 }
@@ -156,7 +174,7 @@ public final class MisakaAbilityGameTests {
         } }
     }
     public static MisakaSisterEntity sister(ServerLevel level, Vec3 position, MisakaPersonality personality) {
-        var sister = EntityTypes.MISAKA_SISTER.get().create(level, EntitySpawnReason.COMMAND);
+        var sister = Objects.requireNonNull(EntityTypes.MISAKA_SISTER.get().create(level, EntitySpawnReason.COMMAND));
         sister.snapTo(position.x, position.y, position.z, 0, 0);
         level.addFreshEntity(sister);
         var record = sister.rosterRecord().orElseThrow();
@@ -168,7 +186,7 @@ public final class MisakaAbilityGameTests {
         return sister;
     }
     private static IronGolem golem(ServerLevel level, Vec3 position) {
-        var golem = net.minecraft.world.entity.EntityTypes.IRON_GOLEM.create(level, EntitySpawnReason.COMMAND);
+        var golem = Objects.requireNonNull(net.minecraft.world.entity.EntityTypes.IRON_GOLEM.create(level, EntitySpawnReason.COMMAND));
         golem.snapTo(position.x, position.y, position.z, 0, 0);
         golem.setNoAi(true);
         level.addFreshEntity(golem);

@@ -151,7 +151,7 @@ public final class TranslationSweep {
 
     static Vec3 vector(Vec3 value) {
         Objects.requireNonNull(value, "vector");
-        if (!coordinate(value.x) || !coordinate(value.y) || !coordinate(value.z)) {
+        if (invalidCoordinate(value.x) || invalidCoordinate(value.y) || invalidCoordinate(value.z)) {
             throw new IllegalArgumentException("Planning vectors must be finite and within world bounds");
         }
         return value;
@@ -166,8 +166,8 @@ public final class TranslationSweep {
         }
     }
 
-    private static boolean coordinate(double value) {
-        return Double.isFinite(value) && Math.abs(value) <= MAX_COORDINATE;
+    private static boolean invalidCoordinate(double value) {
+        return !Double.isFinite(value) || Math.abs(value) > MAX_COORDINATE;
     }
 
     private static final class Range {

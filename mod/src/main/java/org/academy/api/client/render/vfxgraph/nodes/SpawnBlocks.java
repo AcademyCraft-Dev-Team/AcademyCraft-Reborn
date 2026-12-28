@@ -37,7 +37,7 @@ final class SpawnBlocks {
         };
     }
 
-    static SimNode burst(VfxBlock block, PortValueSource ports) {
+    static SimNode burst(VfxBlock block, PortValueSource ignoredPorts) {
         var properties = block.properties();
         var count = BlockProps.getInt(properties, "count", 10);
         var lifetime = BlockProps.getFloat(properties, "lifetime", 1f);
@@ -64,7 +64,7 @@ final class SpawnBlocks {
         };
     }
 
-    static SimNode periodic(VfxBlock block, PortValueSource ports) {
+    static SimNode periodic(VfxBlock block, PortValueSource ignoredPorts) {
         var properties = block.properties();
         var count = BlockProps.getInt(properties, "count", 5);
         var interval = BlockProps.getFloat(properties, "interval", 1f);
@@ -93,7 +93,7 @@ final class SpawnBlocks {
         };
     }
 
-    static SimNode distance(VfxBlock block, PortValueSource ports) {
+    static SimNode distance(VfxBlock block, PortValueSource ignoredPorts) {
         var properties = block.properties();
         var rate = BlockProps.getFloat(properties, "rate", 5f);
         var speed = BlockProps.getFloat(properties, "speed", 1f);

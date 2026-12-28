@@ -61,7 +61,7 @@ public final class AbilityDeveloperBlockEntity extends MultiBlockEntity implemen
             var targetStartSeconds = Math.clamp(totalDuration - elapsedSeconds, 0.0f, totalDuration);
             var targetElapsedTicks = (long) (targetStartSeconds * 20.0f);
             var adjustedStartTick = ticks - targetElapsedTicks;
-            targetAnimationState.start((int) Math.clamp(adjustedStartTick, Integer.MIN_VALUE, Integer.MAX_VALUE));
+            targetAnimationState.start(Math.clamp(adjustedStartTick, Integer.MIN_VALUE, Integer.MAX_VALUE));
         } else {
             targetAnimationState.start(ticks);
         }
@@ -97,7 +97,7 @@ public final class AbilityDeveloperBlockEntity extends MultiBlockEntity implemen
             var targetStartSeconds = Math.clamp(totalDuration - elapsedSeconds, 0.0f, totalDuration);
             var targetElapsedTicks = (long) (targetStartSeconds * 20.0f);
             var adjustedStartTick = ticks - targetElapsedTicks;
-            targetAnimationState.start((int) Math.clamp(adjustedStartTick, Integer.MIN_VALUE, Integer.MAX_VALUE));
+            targetAnimationState.start(Math.clamp(adjustedStartTick, Integer.MIN_VALUE, Integer.MAX_VALUE));
         } else {
             targetAnimationState.start(ticks);
         }
@@ -172,7 +172,7 @@ public final class AbilityDeveloperBlockEntity extends MultiBlockEntity implemen
         var energyStoredDouble = getEnergyStored();
         var maxCanReceive = Math.max(0, maxEnergyCanStore - energyStoredDouble);
         var energyToReceive = Math.min(maxReceive, maxCanReceive);
-        if (energyToReceive <= 0) return 0;
+        if (energyToReceive == 0) return 0;
         if (!simulate) setEnergyStored(getEnergyStored() + energyToReceive);
         return energyToReceive;
     }

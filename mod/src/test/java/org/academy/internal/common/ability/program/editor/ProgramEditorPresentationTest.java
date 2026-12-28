@@ -1,14 +1,16 @@
 package org.academy.internal.common.ability.program.editor;
 
-import org.academy.api.common.ability.program.ProgramCatalogs;
 import com.google.gson.JsonObject;
 import net.minecraft.resources.Identifier;
+import org.academy.AcademyCraft;
 import org.academy.api.common.ability.program.AbilityProgram;
+import org.academy.api.common.ability.program.ProgramCatalogs;
 import org.academy.api.common.ability.program.ProgramEditorLayout;
 import org.academy.api.common.ability.program.ProgramGraph;
 import org.academy.api.common.ability.program.compile.ProgramBookCodec;
-import org.academy.internal.common.ability.program.registry.AbilityProgramDefinitions;
 import org.academy.api.common.ability.program.registry.CommonProgramNodeIds;
+import org.academy.internal.common.ability.program.registry.AbilityProgramDefinitions;
+import org.academy.internal.common.ability.program.registry.BaseAbilityProgramDefinition;
 import org.junit.jupiter.api.Test;
 
 import java.util.List;
@@ -21,12 +23,12 @@ class ProgramEditorPresentationTest {
 
     @Test
     void hiddenCompatibilityNodesStillLoadEditRoundTripAndCompile() {
-        var definition = AbilityProgramDefinitions.require(org.academy.AcademyCraft.academy("accelerator"));
+        var definition = AbilityProgramDefinitions.require(AcademyCraft.academy("accelerator"));
         var document = new ProgramEditorDocument(new AbilityProgram(
                 AbilityProgram.CURRENT_SCHEMA_VERSION, UUID.randomUUID(), "Compatibility presentation",
-                org.academy.AcademyCraft.academy("accelerator"), ProgramGraph.EMPTY, ProgramEditorLayout.EMPTY),
+                AcademyCraft.academy("accelerator"), ProgramGraph.EMPTY, ProgramEditorLayout.EMPTY),
                 definition, Set.of());
-        for (var type : List.of(org.academy.internal.common.ability.program.registry.BaseAbilityProgramDefinition.entryId(org.academy.AcademyCraft.academy("accelerator")), CommonProgramNodeIds.INTEGER_CONSTANT,
+        for (var type : List.of(BaseAbilityProgramDefinition.entryId(AcademyCraft.academy("accelerator")), CommonProgramNodeIds.INTEGER_CONSTANT,
                 CommonProgramNodeIds.INTEGER_LESS, CommonProgramNodeIds.BRANCH)) {
             document = document.addNode(type, 0, 0).orElseThrow();
         }
@@ -58,11 +60,11 @@ class ProgramEditorPresentationTest {
 
     @Test
     void presentationKeysAreIndependentOfVisibilityAndLookup() {
-        var entry = AbilityProgramDefinitions.require(org.academy.AcademyCraft.academy("accelerator")).editorCatalog().entry(CommonProgramNodeIds.INTEGER_ADD);
+        var entry = AbilityProgramDefinitions.require(AcademyCraft.academy("accelerator")).editorCatalog().entry(CommonProgramNodeIds.INTEGER_ADD);
         assertNotNull(entry);
         assertNotNull(entry.presentationStatus().titleTranslationKey());
         assertNotNull(entry.presentationStatus().descriptionTranslationKey());
-        var visible = copyWithId(entry, Identifier.parse("test:program/custom_value"), true);
+        var visible = visibleCopyWithId(entry, Identifier.parse("test:program/custom_value"));
         assertEquals(ProgramCatalogs.PresentationStatus.AVAILABLE, visible.presentationStatus());
         assertNull(visible.presentationStatus().titleTranslationKey());
         assertNull(visible.presentationStatus().descriptionTranslationKey());
@@ -71,10 +73,11 @@ class ProgramEditorPresentationTest {
         assertEquals(entry.defaultSchema(), visible.defaultSchema());
     }
 
-    private static ProgramEditorNodeCatalog.Entry copyWithId(ProgramEditorNodeCatalog.Entry entry,
-                                                            Identifier id, boolean visible) {
+    private static ProgramEditorNodeCatalog.Entry visibleCopyWithId(
+            ProgramEditorNodeCatalog.Entry entry, Identifier id
+    ) {
         return new ProgramEditorNodeCatalog.Entry(id, entry.type(), entry.defaultConfiguration(), entry.defaultSchema(),
-                entry.group(), entry.displayName(), entry.translationKey(), entry.portTranslationPrefix(), visible, entry.metadata());
+                entry.group(), entry.displayName(), entry.translationKey(), entry.portTranslationPrefix(), true, entry.metadata());
     }
 
     private static ProgramGraph.Endpoint endpoint(int nodeId, String port) {

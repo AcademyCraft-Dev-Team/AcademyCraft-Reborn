@@ -29,6 +29,7 @@ import org.academy.api.client.gui.layout.Orientation
 import org.academy.api.client.gui.layout.SizeMode
 import org.academy.api.client.gui.widget.*
 import org.academy.api.client.resources.R
+import org.academy.api.client.gui.event.KeyEvent as GuiKeyEvent
 
 abstract class ContainerUiScreen<T : AbstractContainerMenu> protected constructor(
     menu: T,
@@ -308,7 +309,7 @@ abstract class ContainerUiScreen<T : AbstractContainerMenu> protected constructo
             return true
         }
 
-        val event = org.academy.api.client.gui.event.KeyEvent(
+        val event = GuiKeyEvent(
             EventType.KEY_PRESSED, e.key(), e.keycode(), e.modifiers()
         )
         root.dispatchEvent(event)

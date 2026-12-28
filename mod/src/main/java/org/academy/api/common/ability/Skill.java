@@ -24,6 +24,7 @@ import org.academy.api.common.registries.AcademyKeys;
 import org.academy.api.common.registries.Registries;
 import org.academy.api.common.util.L10nUtil;
 import org.academy.api.server.ability.SkillTuning;
+import org.academy.api.server.ability.program.ProgramSkillCasting;
 import org.academy.api.server.vanilla.MinecraftServerContext;
 import org.jetbrains.annotations.ApiStatus;
 import org.jspecify.annotations.Nullable;
@@ -32,6 +33,7 @@ import java.net.URL;
 import java.security.ProtectionDomain;
 import java.util.*;
 import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.function.Predicate;
 
 public abstract class Skill {
     public static final int NO_STACK_LIMIT = -1;
@@ -81,6 +83,8 @@ public abstract class Skill {
      * stay intact so existing player data still loads and the skill can ship later unchanged.
      */
     private final boolean hidden;
+    private final boolean allowsHiddenDependencies;
+    private final @Nullable Predicate<ServerPlayer> programCast;
     private final float cpCost;
     private final SkillProficiencyProfile proficiencyProfile;
     private final boolean explicitProficiencyProfile;
@@ -111,6 +115,8 @@ public abstract class Skill {
         outputAdjustableDamage = builder.outputAdjustableDamage;
         initiallyEnabled = builder.initiallyEnabled;
         hidden = builder.hidden;
+        allowsHiddenDependencies = builder.allowsHiddenDependencies;
+        programCast = builder.programCast;
         cpCost = builder.cpCost;
         proficiencyProfile = builder.proficiencyProfile;
         explicitProficiencyProfile = builder.explicitProficiencyProfile;
@@ -579,6 +585,7 @@ public abstract class Skill {
         else SkillDataSerializer.registerStateType(stateType);
         dependencies = Collections.unmodifiableSet(linked);
         if (scope == SkillScope.CATEGORY) owner.addSkill(this);
+        if (programCast != null) ProgramSkillCasting.register(this, programCast);
         resolved = true;
     }
 
@@ -588,6 +595,10 @@ public abstract class Skill {
 
     public boolean isHidden() {
         return hidden;
+    }
+
+    public boolean allowsHiddenDependencies() {
+        return allowsHiddenDependencies;
     }
 
     public int getEnergyCostToLearn() {
@@ -830,6 +841,8 @@ public abstract class Skill {
         private boolean outputAdjustableDamage = false;
         private boolean initiallyEnabled = true;
         private boolean hidden = false;
+        private boolean allowsHiddenDependencies;
+        private @Nullable Predicate<ServerPlayer> programCast;
         private float cpCost = 0;
         private SkillProficiencyProfile proficiencyProfile = SkillProficiencyProfile.NONE;
         private boolean explicitProficiencyProfile = false;
@@ -880,6 +893,16 @@ public abstract class Skill {
 
         public Builder initiallyDisabled() {
             initiallyEnabled = false;
+            return this;
+        }
+
+        public Builder programCast(Predicate<ServerPlayer> cast) {
+            programCast = Objects.requireNonNull(cast);
+            return this;
+        }
+
+        public Builder allowHiddenDependencies() {
+            allowsHiddenDependencies = true;
             return this;
         }
 

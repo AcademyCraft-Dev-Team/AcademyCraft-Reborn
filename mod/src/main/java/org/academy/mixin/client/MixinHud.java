@@ -42,7 +42,7 @@ public abstract class MixinHud {
     }
 
     @Inject(method = "extractCrosshair", at = @At("HEAD"), cancellable = true)
-    private void extractCrosshair(GuiGraphicsExtractor graphics, CallbackInfo ci) {
+    private void extractCrosshair(GuiGraphicsExtractor ignoredGraphics, CallbackInfo ci) {
         if (TerminalHud.Companion.isActive()) ci.cancel();
     }
 }

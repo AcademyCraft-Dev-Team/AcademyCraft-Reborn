@@ -4,6 +4,7 @@ import org.academy.api.server.ability.AbilityExecutionHandle;
 import org.academy.api.server.ability.external.ExternalAbilityExecution;
 import org.junit.jupiter.api.Test;
 
+import java.util.List;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.concurrent.atomic.AtomicReference;
@@ -72,7 +73,7 @@ class ExternalAbilityLeaseTest {
     }
 
     @Test void nativeFailureAndCancellationKeepTheirTerminalStateAndProgress() {
-        for (var terminal : java.util.List.of(ExternalAbilityExecution.State.FAILED, ExternalAbilityExecution.State.CANCELLED)) {
+        for (var terminal : List.of(ExternalAbilityExecution.State.FAILED, ExternalAbilityExecution.State.CANCELLED)) {
             var stops = new AtomicInteger();
             var lease = new ExternalAbilityLease(() -> 0, () -> {}, () -> "", new ExternalAbilityExecution() {
                 @Override public State state() { return terminal; }

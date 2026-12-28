@@ -120,8 +120,9 @@ public final class TemporalReplayClient {
                 if (byId.size() >= TemporalTimeline.MAX_TIMELINES_PER_DIMENSION) return;
                 track = new Track(state);
                 byId.put(state.id(), track);
-                if (track.spatial()) indexAreas();
-                else subjects.put(state.subject(), track);
+                var subject = state.subject();
+                if (subject == null) indexAreas();
+                else subjects.put(subject, track);
                 return;
             }
             boolean branch = track.playing() && state.mode() == TemporalTimeline.Mode.RECORDING;
@@ -178,7 +179,7 @@ public final class TemporalReplayClient {
         }
 
         public double time(float partialTick) {
-            return Mth.lerp((double) Math.clamp(partialTick, 0, 1), start, state.time());
+            return Mth.lerp(Math.clamp(partialTick, 0, 1), start, state.time());
         }
     }
 

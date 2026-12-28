@@ -7,7 +7,7 @@ final class UpdateNodes {
     private UpdateNodes() {
     }
 
-    static SimNode velocity(GraphNode node) {
+    static SimNode velocity(GraphNode ignoredNode) {
         return (buf, ctx) -> {
             var dt = ctx.dt();
             for (var i = 0; i < buf.count(); i++) {
@@ -84,7 +84,6 @@ final class UpdateNodes {
                 var len = (float) Math.sqrt(vx * vx + vy * vy + vz * vz);
                 if (len < 1e-5f) continue;
                 vx /= len;
-                vy /= len;
                 vz /= len;
                 var tx = vz;
                 var ty = 0f;
@@ -151,7 +150,7 @@ final class UpdateNodes {
         };
     }
 
-    static SimNode age(GraphNode node) {
+    static SimNode age(GraphNode ignoredNode) {
         return (buf, ctx) -> {
             var dt = ctx.dt();
             var i = 0;
@@ -167,7 +166,7 @@ final class UpdateNodes {
         };
     }
 
-    static SimNode fade(GraphNode node) {
+    static SimNode fade(GraphNode ignoredNode) {
         return (buf, ctx) -> {
             for (var i = 0; i < buf.count(); i++) {
                 var t = Math.min(1f, buf.age(i) / buf.lifetime(i));

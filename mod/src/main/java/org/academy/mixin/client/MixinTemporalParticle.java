@@ -31,20 +31,20 @@ public abstract class MixinTemporalParticle implements TemporalSpatialPresentati
 
     @Override
     public TemporalReplayClient.@Nullable Track academy$particleTrack() {
-        var particle = (Particle) (Object) this;
+        var particle = Particle.class.cast(this);
         return TemporalParticleHistory.track(particle.level, academy$emitter, particle.x, particle.y, particle.z);
     }
 
     @Override
     public Sample academy$captureParticle() {
-        var particle = (Particle) (Object) this;
+        var particle = Particle.class.cast(this);
         return new Sample(particle.x, particle.y, particle.z, particle.xd, particle.yd, particle.zd, particle.age, particle.lifetime, particle.onGround, particle.stoppedByCollision,
                 this instanceof QuadAccess quad ? quad.academy$captureAppearance() : null);
     }
 
     @Override
     public void academy$restoreParticle(Sample sample, boolean interpolate) {
-        var particle = (Particle) (Object) this;
+        var particle = Particle.class.cast(this);
         particle.xo = interpolate ? particle.x : sample.x();
         particle.yo = interpolate ? particle.y : sample.y();
         particle.zo = interpolate ? particle.z : sample.z();
@@ -64,7 +64,7 @@ public abstract class MixinTemporalParticle implements TemporalSpatialPresentati
 
     @Override
     public int academy$particleTicks() {
-        var particle = (Particle) (Object) this;
+        var particle = Particle.class.cast(this);
         academy$scale = TemporalSpatialPresentation.particleScale(particle.level, academy$emitter, particle.x, particle.y, particle.z);
         if (academy$scale == 1.0D) {
             academy$credit = null;
@@ -80,7 +80,7 @@ public abstract class MixinTemporalParticle implements TemporalSpatialPresentati
 
     @Override
     public float academy$particlePhase(float partialTick) {
-        var particle = (Particle) (Object) this;
+        var particle = Particle.class.cast(this);
         if (TemporalReplayClient.active()) {
             var track = academy$particleTrack();
             if (track != null && track.playing()) return TemporalParticleHistory.phase(track, partialTick);
