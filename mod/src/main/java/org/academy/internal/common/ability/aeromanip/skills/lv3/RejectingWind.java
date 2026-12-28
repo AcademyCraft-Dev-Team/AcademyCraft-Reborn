@@ -3,7 +3,6 @@ package org.academy.internal.common.ability.aeromanip.skills.lv3;
 import com.mojang.blaze3d.platform.InputConstants;
 import io.netty.buffer.ByteBuf;
 import net.minecraft.network.codec.StreamCodec;
-import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.network.ServerGamePacketListenerImpl;
 import net.minecraft.world.effect.MobEffectInstance;
@@ -62,6 +61,7 @@ public final class RejectingWind extends Skill {
         super(Builder.of(AbilityCategories.AEROMANIP.get())
                 .damage()
                 .level(AbilityLevel.LEVEL3)
+                .programCast(Server::tryAutomatedAttack)
                 .energyCost(30_000)
                 .iterationTicks(10)
                 .maxStacks(4)
@@ -241,7 +241,7 @@ public final class RejectingWind extends Skill {
         }
 
         private static void cast(ServerPlayer player, RejectingWind skill, AeromanipChargeTier tier) {
-            if (!(player.serverLevel() instanceof ServerLevel level)) return;
+            var level = player.serverLevel();
             AbilityCastPresentation.triggerPose(player, SkillCastPoseId.AERO_PALM_PUSH, 11);
             var milestone = skill.getEffectiveProficiencyMilestone(player);
             var radius = BASE_RADIUS * (milestone >= 1 ? 1.25 : 1.0)
@@ -327,9 +327,9 @@ public final class RejectingWind extends Skill {
             }
 
             @SubscribeEvent
-            public void onTick(ServerTickEvent.Pre event) {
+            public void onTick(ServerTickEvent.Pre ignored) {
                 if (ended || ++age >= duration || !target.isAlive()
-                        || target.level() != player.serverLevel() || player.hasDisconnected()) {
+                        || target.level() != level() || player.hasDisconnected()) {
                     end();
                     return;
                 }

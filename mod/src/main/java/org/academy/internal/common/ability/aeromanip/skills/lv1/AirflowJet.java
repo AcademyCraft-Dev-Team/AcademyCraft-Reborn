@@ -12,7 +12,6 @@ import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.projectile.ProjectileUtil;
 import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.phys.AABB;
-import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
@@ -31,6 +30,7 @@ import org.academy.api.common.damage.SkillDamageSource;
 import org.academy.api.common.gson.TypeHandler;
 import org.academy.api.common.structure.BlockStructure;
 import org.academy.api.server.ability.AbilityCastPresentation;
+import org.academy.api.server.ability.WorldBlockTargets;
 import org.academy.api.server.vanilla.MinecraftServerContext;
 import org.academy.internal.client.ability.aeromanip.AeromanipChargeHud;
 import org.academy.internal.common.ability.AbilityCategories;
@@ -111,12 +111,12 @@ public final class AirflowJet extends Skill {
 
     private static boolean isFullySubmerged(ServerPlayer player) {
         var eyePos = BlockPos.containing(player.getX(), player.getEyeY(), player.getZ());
-        var eyeFluid = player.serverLevel().getFluidState(eyePos);
+        var eyeFluid = player.level().getFluidState(eyePos);
         if (eyeFluid.isEmpty()
                 || player.getEyeY() >= eyePos.getY() + eyeFluid.getHeight(player.serverLevel(), eyePos)) {
             return false;
         }
-        return !player.serverLevel().getFluidState(player.blockPosition()).isEmpty();
+        return !player.level().getFluidState(player.blockPosition()).isEmpty();
     }
 
     @Override
@@ -252,7 +252,7 @@ public final class AirflowJet extends Skill {
             MACE_MOMENTUM.remove(player);
         }
 
-        static double accumulateMaceMomentum(double current, double fallDistance, Vec3 velocity) {
+        static double accumulateMaceMomentum(double current, double fallDistance, @Nullable Vec3 velocity) {
             var baseline = Math.max(0.0, Math.max(current, fallDistance));
             if (velocity == null) return baseline;
             var speed = velocity.length();
@@ -376,7 +376,7 @@ public final class AirflowJet extends Skill {
         private static void castInstant(ServerPlayer player, AirflowJet skill) {
             var target = rayTarget(player);
             if (target instanceof PaperAirplane airplane && airplane.boost(player, player.getLookAngle())) {
-                player.serverLevel().playSound(null, airplane.blockPosition(), SoundEvents.AIRFLOW_JET.get(),
+                player.level().playSound(null, airplane.blockPosition(), SoundEvents.AIRFLOW_JET.get(),
                         SoundSource.PLAYERS, 0.75f, 1.55f);
                 AeromanipVfx.stream(player.serverLevel(), airplane.position(),
                         player.getLookAngle(), 2.0);
@@ -402,7 +402,7 @@ public final class AirflowJet extends Skill {
             var look = player.getLookAngle().normalize();
             AeromanipVfx.stream(player.serverLevel(), eye.add(look.scale(0.35)), look,
                     INSTANT_RANGE * AeromanipConfig.rangeMultiplier(player, SkillNames.AIRFLOW_JET));
-            player.serverLevel().playSound(null, player.blockPosition(), SoundEvents.AIRFLOW_JET.get(),
+            player.level().playSound(null, player.blockPosition(), SoundEvents.AIRFLOW_JET.get(),
                     SoundSource.PLAYERS, 0.65f, 1.25f);
         }
 
@@ -412,9 +412,7 @@ public final class AirflowJet extends Skill {
             if (look.lengthSqr() <= 1.0e-8) return null;
             var end = eye.add(look.normalize().scale(INSTANT_RANGE
                     * AeromanipConfig.rangeMultiplier(player, SkillNames.AIRFLOW_JET)));
-            var blockHit = player.serverLevel().clip(new ClipContext(
-                    eye, end, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, player));
-            var rayEnd = blockHit.getType() == HitResult.Type.MISS ? end : blockHit.getLocation();
+            var rayEnd = WorldBlockTargets.clip(player, eye, end, ClipContext.Block.COLLIDER).position();
             var entityHit = ProjectileUtil.getEntityHitResult(
                     player.serverLevel(), player, eye, rayEnd,
                     new AABB(eye, rayEnd).inflate(0.8),

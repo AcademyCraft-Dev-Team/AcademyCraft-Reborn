@@ -4,6 +4,7 @@ import org.academy.api.client.render.gpu.FilterMode
 import net.minecraft.client.Minecraft
 import net.minecraft.resources.ResourceLocation
 import org.academy.api.client.app.App
+import org.academy.api.client.gui.drawable.ColorDrawable
 import org.academy.api.client.gui.layout.Gravity
 import org.academy.api.client.gui.layout.Orientation
 import org.academy.api.client.gui.layout.SizeMode
@@ -158,7 +159,7 @@ object PropsApp : App {
                         gravity = Gravity.CENTER
                     })
                     addChild("input", TextInputWidget(16).apply {
-                        background = org.academy.api.client.gui.drawable.ColorDrawable(0x28000000)
+                        background = ColorDrawable(0x28000000)
                         layoutParams = LinearLayoutWidget.LayoutParams()
                             .weight(1f)
                             .heightMode(SizeMode.MATCH_PARENT)
@@ -205,7 +206,7 @@ object PropsApp : App {
 
         private fun createFactorRow(factor: AbilityFactor): FrameLayoutWidget = FrameLayoutWidget().apply {
             layoutParams = LinearLayoutWidget.LayoutParams().weight(1f).widthMode(SizeMode.MATCH_PARENT)
-            background = org.academy.api.client.gui.drawable.ColorDrawable(0x28000000)
+            background = ColorDrawable(0x28000000)
             addChild("line", LinearLayoutWidget().apply {
                 orientation = Orientation.HORIZONTAL
                 spacing = 2f

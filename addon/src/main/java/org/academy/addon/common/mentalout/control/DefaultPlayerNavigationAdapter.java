@@ -260,7 +260,7 @@ public final class DefaultPlayerNavigationAdapter implements PlayerNavigationAda
             }
             if (search == null && pathIndex >= path.size()) resetSearch(goal);
             if (search != null) {
-                advanceSearch();
+                advanceSearch(search);
                 if (failure != null || search != null) return;
             }
             if (detectStall(goal)) return;
@@ -304,20 +304,20 @@ public final class DefaultPlayerNavigationAdapter implements PlayerNavigationAda
             return true;
         }
 
-        private void advanceSearch() {
+        private void advanceSearch(Search activeSearch) {
             var budget = PlayerNavigationRuntime.claimExpansionBudget(
                     subject.level().getGameTime(), MAX_EXPANSIONS_PER_TICK);
             if (budget <= 0) return;
-            var result = search.expand(budget);
+            var result = activeSearch.expand(budget);
             if (result == SearchResult.RUNNING) return;
             if (result == SearchResult.FOUND) {
-                path = search.buildPath();
+                path = activeSearch.buildPath();
                 pathIndex = 0;
                 search = null;
                 unreachableAttempts = 0;
                 return;
             }
-            var reason = search.budgetExhausted
+            var reason = activeSearch.budgetExhausted
                     ? ControlFailureReason.PLANNING_BUDGET_EXHAUSTED
                     : ControlFailureReason.UNREACHABLE_DESTINATION;
             search = null;
@@ -484,7 +484,7 @@ public final class DefaultPlayerNavigationAdapter implements PlayerNavigationAda
                 case ControlDestination.Position position -> position.value();
                 case ControlDestination.Entity entity -> {
                     var target = MentalControlRuntime.findLivingEntity(
-                            Objects.requireNonNull(subject.level().getServer()), entity.uuid());
+                            subject.serverLevel().getServer(), entity.uuid());
                     yield target == null || target.level() != subject.level() ? null : target.position();
                 }
             };

@@ -1,17 +1,17 @@
 package org.academy.internal.server.ability.gametest;
 
-import net.neoforged.neoforge.gametest.GameTestHolder;
-import net.minecraft.gametest.framework.TestFunction;
-import net.minecraft.gametest.framework.GameTestGenerator;
 import com.mojang.authlib.GameProfile;
 import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.core.registries.Registries;
+import net.minecraft.gametest.framework.GameTestGenerator;
 import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.gametest.framework.TestFunction;
 import net.minecraft.network.Connection;
 import net.minecraft.network.protocol.PacketFlow;
-import net.minecraft.resources.ResourceLocation;
 import net.minecraft.resources.ResourceKey;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.network.CommonListenerCookie;
 import net.minecraft.stats.Stats;
@@ -21,6 +21,7 @@ import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.ExperienceOrb;
 import net.minecraft.world.entity.ai.attributes.AttributeModifier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
+import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.enchantment.Enchantments;
@@ -28,20 +29,23 @@ import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.Rotation;
+import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.level.levelgen.structure.StructureStart;
 import net.minecraft.world.level.levelgen.structure.pieces.PiecesContainer;
 import net.minecraft.world.level.levelgen.structure.structures.BuriedTreasurePieces;
+import net.minecraft.world.phys.AABB;
 import net.neoforged.neoforge.event.enchanting.EnchantedEntityLootEvent;
+import net.neoforged.neoforge.gametest.GameTestHolder;
 import org.academy.AcademyCraft;
-import org.academy.internal.common.ability.teleport.area.AreaTeleportState;
-import org.academy.internal.common.ability.teleport.skills.lv4.area.AreaTeleportStart;
-import org.academy.internal.common.world.level.block.AbilityDeveloperSleep;
 import org.academy.api.common.attribute.PlayerAttributes;
 import org.academy.api.common.attribute.PropsMath;
+import org.academy.api.common.gametest.GameTestData;
+import org.academy.internal.common.ability.teleport.area.AreaTeleportState;
+import org.academy.internal.common.ability.teleport.skills.lv4.area.AreaTeleportStart;
 import org.academy.internal.common.attribute.BlockLootPlayerContext;
 import org.academy.internal.common.attribute.PlayerAttributeRuntime;
-import org.academy.api.common.gametest.GameTestData;
 import org.academy.internal.common.world.damagesource.DamageTypes;
+import org.academy.internal.common.world.level.block.AbilityDeveloperSleep;
 import org.academy.internal.common.world.level.block.MultiBlock;
 import org.academy.internal.common.world.level.block.entity.AbilityDeveloperBlockEntity;
 import org.academy.internal.common.world.level.block.entity.OmniCraftingTableBlockEntity;
@@ -111,10 +115,10 @@ public final class PropsGameTests {
         var level = helper.getLevel();
         var pos = helper.absolutePos(new BlockPos(3, 3, 4));
         var dest = pos.east(6);
-        var facing = net.minecraft.core.Direction.NORTH;
+        var facing = Direction.NORTH;
         var block = org.academy.internal.common.world.level.block.Blocks.ABILITY_DEVELOPER.get();
         var state = block.defaultBlockState().setValue(MultiBlock.TYPE, MultiBlock.MultiBlockType.MAIN)
-                .setValue(net.minecraft.world.level.block.state.properties.BlockStateProperties.HORIZONTAL_FACING, facing);
+                .setValue(BlockStateProperties.HORIZONTAL_FACING, facing);
         level.setBlock(pos, state, 2);
         block.setPlacedBy(level, pos, state, player, ItemStack.EMPTY);
         var source = new AreaTeleportState.Region(level.dimension(), pos, pos.offset(0, 2, 2));
@@ -128,7 +132,7 @@ public final class PropsGameTests {
                 && subjects.stream().allMatch(part -> block.getMainBlockEntity(level, part) == main),
                 "A transferred developer part lost its main");
         level.setBlockAndUpdate(dest.south().east().below(), Blocks.STONE.defaultBlockState());
-        AbilityDeveloperSleep.startSleeping(player, main);
+        AbilityDeveloperSleep.startSleeping(player, Objects.requireNonNull(main));
         helper.assertTrue(AbilityDeveloperSleep.isSleepingAtDeveloper(player), "Cannot enter transferred developer");
         player.stopSleepInBed(true, true);
         helper.assertTrue(!player.isSleeping() && level.noCollision(player, player.getBoundingBox()),
@@ -136,9 +140,9 @@ public final class PropsGameTests {
         level.destroyBlock(subjects.getFirst(), true, player);
         helper.assertTrue(level.isEmptyBlock(dest) && subjects.stream().allMatch(level::isEmptyBlock),
                 "Breaking a subject left a duplicate developer");
-        var drops = level.getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class,
-                new net.minecraft.world.phys.AABB(dest).inflate(4));
-        helper.assertTrue(drops.stream().map(net.minecraft.world.entity.item.ItemEntity::getItem)
+        var drops = level.getEntitiesOfClass(ItemEntity.class,
+                new AABB(dest).inflate(4));
+        helper.assertTrue(drops.stream().map(ItemEntity::getItem)
                 .filter(item -> item.is(block.asItem())).mapToInt(ItemStack::getCount).sum() == 1,
                 "Expected exactly one developer drop");
     }
@@ -315,7 +319,8 @@ public final class PropsGameTests {
         for (var value : new int[]{1, 17, 2477}) {
             var before = data.total();
             var accumulatedExperience = data.getPerceptionExperienceRemainder() + value;
-            var expectedReward = accumulatedExperience / 10 * 0.1;
+            var rewardUnits = accumulatedExperience / 10;
+            var expectedReward = rewardUnits * 0.1;
             var expectedRemainder = accumulatedExperience % 10;
             player.takeXpDelay = 0;
             var orb = new ExperienceOrb(helper.getLevel(), 0.0, 5.0, 0.0, value);

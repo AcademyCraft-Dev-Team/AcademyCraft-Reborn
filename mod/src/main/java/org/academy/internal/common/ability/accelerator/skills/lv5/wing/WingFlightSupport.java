@@ -10,6 +10,7 @@ import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.attachment.AttachmentType;
 import org.academy.api.common.ability.Skill;
 import org.academy.api.common.ability.WingPose;
+import org.academy.api.common.ability.data.SkillData;
 import org.academy.api.common.ability.effect.TimedSkillEffectRuntime;
 import org.academy.api.common.damage.DamageComposition;
 import org.academy.api.common.damage.SkillDamageSource;
@@ -25,6 +26,7 @@ import org.academy.internal.common.entitycontrol.EntityControlApi;
 import org.academy.internal.common.sounds.SkillSounds;
 import org.academy.internal.common.world.damagesource.*;
 import org.academy.internal.server.ability.AbilitySystemServer;
+import org.jspecify.annotations.Nullable;
 import org.misaka.MisakaNetworkServer;
 
 import java.util.function.Predicate;
@@ -62,7 +64,7 @@ public final class WingFlightSupport {
                 active = false;
             }
         }
-        if (!active && skill.getRuntimeData(player).map(data -> data.isEnabled()).orElse(false)) {
+        if (!active && skill.getRuntimeData(player).map(SkillData::isEnabled).orElse(false)) {
             forceDeactivateSkill(player, skill);
         }
         sync(player, attachment, active);
@@ -213,7 +215,7 @@ public final class WingFlightSupport {
         if (!skill.hasProficiencyMilestone(player, 2) || player.tickCount % 20 != 0) return;
         var look = player.getLookAngle();
         var center = player.getBoundingBox().getCenter();
-        var projectile = player.serverLevel().getEntitiesOfClass(
+        var projectile = player.level().getEntitiesOfClass(
                 Projectile.class,
                 player.getBoundingBox().inflate(6.0),
                 candidate -> candidate.isAlive()
@@ -265,7 +267,7 @@ public final class WingFlightSupport {
         }
     }
 
-    static boolean isInFan(Vec3 origin, Vec3 forward, Vec3 target, double range, double cosThreshold) {
+    static boolean isInFan(Vec3 origin, Vec3 forward, @Nullable Vec3 target, double range, double cosThreshold) {
         if (origin == null || forward == null || target == null || range <= 0) return false;
         return target.distanceToSqr(origin) > 1.0E-6
                 && ViewTargetScanner.matches(

@@ -1,5 +1,6 @@
 package org.academy.internal.client.gui.screen
 
+import org.academy.api.client.gui.text.model.Ellipsize
 import org.academy.api.client.gui.texture.IdentifierTextureSource
 import net.minecraft.network.chat.Component
 import org.academy.api.client.gui.drawable.ColorDrawable
@@ -173,7 +174,7 @@ class MisakaNetworkPanelScreen(
             text = listOf(Component.translatable("screen.academy.misaka_net_manage").string, packet.networkLabel())
                 .filter { it.isNotBlank() }.joinToString("  ")
             tooltipText = text
-            ellipsize = org.academy.api.client.gui.text.model.Ellipsize.END
+            ellipsize = Ellipsize.END
         }
         manageTotalCount = packet.totalCount()
         manageTotalMsk = packet.totalMskPerSecond()

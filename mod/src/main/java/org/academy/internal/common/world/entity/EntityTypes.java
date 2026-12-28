@@ -25,8 +25,8 @@ public class EntityTypes {
     public static final DeferredRegister<EntityType<?>> ENTITY_TYPES = DeferredRegister.create(Registries.ENTITY_TYPE, MOD_ID);
 
     private static <T extends Entity> DeferredHolder<EntityType<?>, EntityType<T>> registerEntityType(
-            String name, EntityType.EntityFactory<T> factory, MobCategory category) {
-        return registerEntityType(name, factory, category, UnaryOperator.identity());
+            String name, EntityType.EntityFactory<T> factory) {
+        return registerEntityType(name, factory, MobCategory.MISC, UnaryOperator.identity());
     }
 
     private static <T extends Entity> DeferredHolder<EntityType<?>, EntityType<T>> registerEntityType(
@@ -62,7 +62,7 @@ public class EntityTypes {
             );
     public static final DeferredHolder<EntityType<?>, EntityType<RailgunRay>> RAILGUN_RAY =
             registerEntityType(
-                    "railgun_ray", RailgunRay::new, MobCategory.MISC
+                    "railgun_ray", RailgunRay::new
             );
     public static final DeferredHolder<EntityType<?>, EntityType<Plasma>> PLASMA =
             registerEntityType(
@@ -71,7 +71,7 @@ public class EntityTypes {
             );
     public static final DeferredHolder<EntityType<?>, EntityType<Arc>> ARC =
             registerEntityType(
-                    "arc", Arc::new, MobCategory.MISC
+                    "arc", Arc::new
             );
     public static final DeferredHolder<EntityType<?>, EntityType<HighSpeedElectronBeam>> HIGH_SPEED_ELECTRON_BEAM =
             registerEntityType(
@@ -85,11 +85,11 @@ public class EntityTypes {
             );
     public static final DeferredHolder<EntityType<?>, EntityType<LightOrb>> LIGHT_ORB =
             registerEntityType(
-                    "light_orb", LightOrb::new, MobCategory.MISC
+                    "light_orb", LightOrb::new
             );
     public static final DeferredHolder<EntityType<?>, EntityType<GlowCircle>> GLOW_CIRCLE =
             registerEntityType(
-                    "glow_circle", GlowCircle::new, MobCategory.MISC
+                    "glow_circle", GlowCircle::new
             );
     public static final DeferredHolder<EntityType<?>, EntityType<KineticShockwave>> KINETIC_SHOCKWAVE =
             registerEntityType(
@@ -98,10 +98,10 @@ public class EntityTypes {
             );
     public static final DeferredHolder<EntityType<?>, EntityType<Smoke>> SMOKE =
             registerEntityType(
-                    "smoke", Smoke::new, MobCategory.MISC);
+                    "smoke", Smoke::new);
     public static final DeferredHolder<EntityType<?>, EntityType<CleaningRobot>> CLEANING_ROBOT =
             registerEntityType(
-                    "cleaning_robot", CleaningRobot::new, MobCategory.MISC
+                    "cleaning_robot", CleaningRobot::new
             );
     public static final DeferredHolder<EntityType<?>, EntityType<BlockStructureEntity>> BLOCK_STRUCTURE =
             registerEntityType(

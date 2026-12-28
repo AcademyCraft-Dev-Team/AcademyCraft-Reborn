@@ -1,6 +1,7 @@
 package org.academy.api.common.ability.program;
 
 import net.minecraft.resources.ResourceLocation;
+import org.jspecify.annotations.Nullable;
 
 import java.math.BigDecimal;
 import java.math.BigInteger;
@@ -45,7 +46,7 @@ public final class ProgramValueSnapshots {
         return SUPPORTED_TYPES;
     }
 
-    public static boolean supports(ProgramValueType type) {
+    public static boolean supports(@Nullable ProgramValueType type) {
         return type != null && TYPES_BY_ID.containsKey(type.id());
     }
 

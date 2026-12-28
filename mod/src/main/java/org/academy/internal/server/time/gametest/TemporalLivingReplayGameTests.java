@@ -20,7 +20,9 @@ import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Rotation;
 import org.academy.AcademyCraft;
 import org.academy.api.server.time.*;
+import org.jspecify.annotations.Nullable;
 
+import java.util.Objects;
 import java.util.Set;
 
 @GameTestHolder("academy")
@@ -54,7 +56,7 @@ public final class TemporalLivingReplayGameTests {
         private final Mob immune;
         private final TemporalService service;
         private final TemporalImmunityLease immunity;
-        private TemporalImmunityLease gap;
+        private @Nullable TemporalImmunityLease gap;
         private int gapTick;
         private final Inventory inventory;
         private final ItemStack plain = new ItemStack(Items.APPLE, 3);
@@ -62,7 +64,7 @@ public final class TemporalLivingReplayGameTests {
         private final ItemStack helmet = new ItemStack(Items.IRON_HELMET);
         private final ItemStack main = new ItemStack(Items.CARROT);
         private final ItemStack off = new ItemStack(Items.STICK);
-        private TemporalTimeline timeline;
+        private @Nullable TemporalTimeline timeline;
         private double speed;
 
         private Session(GameTestHelper helper) {
@@ -105,15 +107,19 @@ public final class TemporalLivingReplayGameTests {
                     .thenExecuteAfter(2, this::verifyMotionOnly)
                     .thenExecuteAfter(1, () -> gap = service.acquireTimeStopImmunity(target))
                     .thenExecuteAfter(1, () -> {
-                        gapTick = timeline.availableTicks();
-                        gap.close();
+                        gapTick = Objects.requireNonNull(timeline).availableTicks();
+                        Objects.requireNonNull(gap).close();
                         target.setHealth(3);
                     })
-                    .thenExecuteAfter(2, () -> timeline.rewind(timeline.availableTicks() - gapTick, 1))
+                    .thenExecuteAfter(2, () -> {
+                        var active = Objects.requireNonNull(timeline);
+                        active.rewind(active.availableTicks() - gapTick, 1);
+                    })
                     .thenExecuteAfter(3, () -> {
-                        helper.assertTrue(timeline.mode() == TemporalTimeline.Mode.PAUSED
-                                && timeline.availableTicks() == gapTick, "Missed the immunity boundary");
-                        timeline.resume();
+                        var active = Objects.requireNonNull(timeline);
+                        helper.assertTrue(active.mode() == TemporalTimeline.Mode.PAUSED
+                                && active.availableTicks() == gapTick, "Missed the immunity boundary");
+                        active.resume();
                     })
                     .thenExecuteAfter(1, this::rewind)
                     .thenExecuteAfter(3, this::verifyGap)
@@ -138,19 +144,20 @@ public final class TemporalLivingReplayGameTests {
         }
 
         private void rewind() {
-            helper.assertTrue(timeline.rewind(16, 4) > 0, "Timeline did not record an interval");
+            helper.assertTrue(Objects.requireNonNull(timeline).rewind(16, 4) > 0, "Timeline did not record an interval");
         }
 
         private void verifyActors() {
-            helper.assertTrue(timeline.mode() == TemporalTimeline.Mode.PAUSED && timeline.skippedChanges() == 0,
-                    "Clean replay rejected changes: " + timeline.skippedChanges());
+            var active = Objects.requireNonNull(timeline);
+            helper.assertTrue(active.mode() == TemporalTimeline.Mode.PAUSED && active.skippedChanges() == 0,
+                    "Clean replay rejected changes: " + active.skippedChanges());
             helper.assertTrue(target.getHealth() == 8 && target.getRemainingFireTicks() == 6
                     && target.getAirSupply() == 189 && target.getTicksFrozen() == 7, "Missing recorded vital state");
             var effect = target.getEffect(MobEffects.MOVEMENT_SPEED);
             helper.assertTrue(effect != null && effect.getDuration() == 4 && effect.getAmplifier() == 1
                     && !target.hasEffect(MobEffects.GLOWING) && target.getAttributeValue(Attributes.MOVEMENT_SPEED) == speed,
                     "Effect duration, amplifier or attribute was not restored");
-            var hidden = effect.hiddenEffect;
+            var hidden = Objects.requireNonNull(effect).hiddenEffect;
             helper.assertTrue(hidden != null && hidden.getDuration() == 80, "Lost the previous effect layer");
             helper.assertTrue(target.getMainHandItem() == main && target.getOffhandItem() == off,
                     "Equipment replay did not move the actual hand stacks");
@@ -158,7 +165,7 @@ public final class TemporalLivingReplayGameTests {
                     && inventory.getItem(11).isEmpty() && player.getItemBySlot(EquipmentSlot.HEAD) == helmet
                     && inventory.selected == 2, "Missing player inventory, armor or selection");
             helper.assertTrue(immune.getHealth() == 2, "Time-stop immunity failed for living state");
-            timeline.close();
+            active.close();
             timeline = service.record(TemporalScope.entities(Set.of(player.getUUID())), 16, TemporalTimeline.Profile.WORLD);
             inventory.setItem(9, named);
             inventory.setItem(10, plain);
@@ -167,11 +174,12 @@ public final class TemporalLivingReplayGameTests {
         }
 
         private void verifyComponents() {
-            helper.assertTrue(timeline.skippedChanges() > 0 && inventory.getItem(9) == named
+            var active = Objects.requireNonNull(timeline);
+            helper.assertTrue(active.skippedChanges() > 0 && inventory.getItem(9) == named
                     && inventory.getItem(10) == plain && named.getHoverName().getString().equals("After"),
                     "A component conflict did not reject the entire rearrangement");
             helper.assertTrue(player.getHealth() == player.getMaxHealth(), "An inventory conflict blocked health replay");
-            timeline.close();
+            active.close();
             timeline = service.record(TemporalScope.entities(Set.of(player.getUUID())), 16, TemporalTimeline.Profile.WORLD);
             inventory.setItem(9, plain);
             inventory.setItem(10, named);
@@ -179,27 +187,29 @@ public final class TemporalLivingReplayGameTests {
         }
 
         private void verifyCursor() {
-            helper.assertTrue(timeline.skippedChanges() > 0 && inventory.getItem(9) == plain
+            var active = Objects.requireNonNull(timeline);
+            helper.assertTrue(active.skippedChanges() > 0 && inventory.getItem(9) == plain
                     && inventory.getItem(10) == named && player.inventoryMenu.getCarried().is(Items.PAPER),
                     "Rewound an active cursor transaction");
             player.inventoryMenu.setCarried(ItemStack.EMPTY);
-            timeline.close();
+            active.close();
             target.setRemainingFireTicks(0);
             timeline = service.record(TemporalScope.entities(Set.of(target.getUUID())), 16);
             target.setHealth(4);
         }
 
         private void verifyMotionOnly() {
-            helper.assertTrue(target.getHealth() == 4 && timeline.profile() == TemporalTimeline.Profile.MOTION,
+            var active = Objects.requireNonNull(timeline);
+            helper.assertTrue(target.getHealth() == 4 && active.profile() == TemporalTimeline.Profile.MOTION,
                     "Default playback rewrote living state");
-            timeline.close();
+            active.close();
             target.setHealth(9);
             timeline = service.record(TemporalScope.entities(Set.of(target.getUUID())), 16, TemporalTimeline.Profile.WORLD);
         }
 
         private void verifyGap() {
             try {
-                helper.assertTrue(timeline.availableTicks() == 0 && target.getHealth() == 3,
+                helper.assertTrue(Objects.requireNonNull(timeline).availableTicks() == 0 && target.getHealth() == 3,
                         "Resuming at an immunity gap reconnected the pre-immunity state");
                 AcademyCraft.LOGGER.info("TEMPORAL_LIVING_REPLAY_GAME_TEST_PASSED");
             } finally {

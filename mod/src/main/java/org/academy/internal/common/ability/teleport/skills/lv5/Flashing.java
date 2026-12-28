@@ -178,7 +178,7 @@ public final class Flashing extends Skill {
         }
 
         @SubscribeEvent
-        public static void onClientTick(ClientTickEvent.Post event) {
+        public static void onClientTick(ClientTickEvent.Post ignored) {
             var minecraft = Minecraft.getInstance();
             if (minecraft.player == null || minecraft.screen != null
                     || !AbilitySystemClient.canUseSkill(Skills.FLASHING.get())) {
@@ -276,7 +276,7 @@ public final class Flashing extends Skill {
             if (!skill.isEnabled(player)) {
                 LAST_DASH.remove(player.getUUID());
                 DASH_QUEUES.remove(player.getUUID());
-                cancelPendingDashInvulnerability(player.getUUID(), player.serverLevel().getGameTime());
+                cancelPendingDashInvulnerability(player.getUUID(), player.level().getGameTime());
             }
         }
 
@@ -336,13 +336,13 @@ public final class Flashing extends Skill {
         }
 
         public static boolean isDashInvulnerable(ServerPlayer player) {
-            return isDashInvulnerable(player.getUUID(), player.serverLevel().getGameTime());
+            return isDashInvulnerable(player.getUUID(), player.level().getGameTime());
         }
 
         public static boolean blocksNegativeHealthWrite(ServerPlayer player, float requestedHealth) {
             return blocksNegativeHealthWrite(
                     player.getUUID(),
-                    player.serverLevel().getGameTime(),
+                    player.level().getGameTime(),
                     player.getHealth(),
                     requestedHealth
             );
@@ -475,7 +475,7 @@ public final class Flashing extends Skill {
             if (player == null) return;
             PlayerAttributeRuntime.syncTrueResistanceModifier(
                     player, DASH_RESISTANCE_ID, DASH_TRUE_RESISTANCE,
-                    isDashInvulnerable(player.getUUID(), player.serverLevel().getGameTime()));
+                    isDashInvulnerable(player.getUUID(), player.level().getGameTime()));
         }
 
         static void beginDashInvulnerability(UUID playerId) {
@@ -579,14 +579,14 @@ public final class Flashing extends Skill {
         @SubscribeEvent
         public static void onPlayerTickPre(PlayerTickEvent.Pre event) {
             if (event.getEntity() instanceof ServerPlayer player) {
-                Server.clearExpiredDashInvulnerability(player.getUUID(), player.serverLevel().getGameTime());
+                Server.clearExpiredDashInvulnerability(player.getUUID(), player.level().getGameTime());
             }
         }
 
         @SubscribeEvent
         public static void onPlayerTick(PlayerTickEvent.Post event) {
             if (!(event.getEntity() instanceof ServerPlayer player)) return;
-            Server.clearExpiredDashInvulnerability(player.getUUID(), player.serverLevel().getGameTime());
+            Server.clearExpiredDashInvulnerability(player.getUUID(), player.level().getGameTime());
             var skill = Skills.FLASHING.get();
             if (!skill.isEnabled(player)) {
                 ControlSovereignty.maintain(player, skill.getKey(), false);
@@ -605,7 +605,7 @@ public final class Flashing extends Skill {
                 Server.DASH_QUEUES.remove(player.getUUID());
                 Server.cancelPendingDashInvulnerability(
                         player.getUUID(),
-                        player.serverLevel().getGameTime()
+                        player.level().getGameTime()
                 );
             }
             ControlSovereignty.maintain(player, skill.getKey(), skill.isEnabled(player));

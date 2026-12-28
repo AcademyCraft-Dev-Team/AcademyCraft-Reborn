@@ -5,12 +5,10 @@ import org.academy.api.common.structure.StructurePipeline;
 import org.academy.api.common.structure.StructureRef;
 import org.junit.jupiter.api.Test;
 
-import java.util.ArrayList;
-import java.util.List;
-import java.util.Set;
-import java.util.UUID;
+import java.util.*;
 
-import static org.junit.jupiter.api.Assertions.*;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 
 class PipelineTerrainPublisherTest {
     private static final StructureRef REF = new StructureRef(UUID.randomUUID(),
@@ -24,8 +22,8 @@ class PipelineTerrainPublisherTest {
                 new StructurePipeline.Epoch(REF, EPOCH.runtimeId(), revision), List.of(), 0, complete);
     }
 
-    private static StructurePipeline.TerrainSection section(long key, long revision, boolean complete) {
-        return new StructurePipeline.TerrainSection(key, revision, geometry(EPOCH.revision(), complete));
+    private static StructurePipeline.TerrainSection initialSection(long key, boolean complete) {
+        return new StructurePipeline.TerrainSection(key, 1L, geometry(EPOCH.revision(), complete));
     }
 
     private static StructurePipeline.TerrainPublication publication(long revision, long coverage,
@@ -36,7 +34,7 @@ class PipelineTerrainPublisherTest {
     }
 
     private static PipelineTerrainPublisher.PublicationState previous(long revision, long coverage,
-                                                                     java.util.Map<Long, Long> sections,
+                                                                     Map<Long, Long> sections,
                                                                      Set<Long> required) {
         return new PipelineTerrainPublisher.PublicationState(REF, revision, coverage, sections, required);
     }
@@ -44,7 +42,7 @@ class PipelineTerrainPublisherTest {
     @Test
     void completeRequiredCoverageIsAppliedAtomically() {
         var receipt = PipelineTerrainPublisher.evaluate(
-                publication(1, 4, List.of(section(1, 1, true), section(2, 1, true)), List.of(1L, 2L)), null);
+                publication(1, 4, List.of(initialSection(1, true), initialSection(2, true)), List.of(1L, 2L)), null);
         assertEquals(StructurePipeline.PublicationStatus.APPLIED, receipt.status());
         assertEquals(4, receipt.appliedGeneration());
     }
@@ -52,7 +50,7 @@ class PipelineTerrainPublisherTest {
     @Test
     void missingRequiredSectionIsIncomplete() {
         var receipt = PipelineTerrainPublisher.evaluate(
-                publication(1, 4, List.of(section(1, 1, true)), List.of(1L, 2L)), null);
+                publication(1, 4, List.of(initialSection(1, true)), List.of(1L, 2L)), null);
         assertEquals(StructurePipeline.PublicationStatus.INCOMPLETE, receipt.status());
         assertEquals("missing_required_section", receipt.detail());
     }
@@ -60,14 +58,14 @@ class PipelineTerrainPublisherTest {
     @Test
     void olderRevisionOrCoverageIsStale() {
         var staleRevision = PipelineTerrainPublisher.evaluate(
-                publication(1, 4, List.of(section(1, 1, true)), List.of(1L)),
-                previous(2, 3, java.util.Map.of(1L, 1L), Set.of(1L)));
+                publication(1, 4, List.of(initialSection(1, true)), List.of(1L)),
+                previous(2, 3, Map.of(1L, 1L), Set.of(1L)));
         assertEquals(StructurePipeline.PublicationStatus.STALE, staleRevision.status());
         assertEquals("older_revision", staleRevision.detail());
 
         var staleCoverage = PipelineTerrainPublisher.evaluate(
-                publication(1, 3, List.of(section(1, 1, true)), List.of(1L)),
-                previous(1, 4, java.util.Map.of(1L, 1L), Set.of(1L)));
+                publication(1, 3, List.of(initialSection(1, true)), List.of(1L)),
+                previous(1, 4, Map.of(1L, 1L), Set.of(1L)));
         assertEquals(StructurePipeline.PublicationStatus.STALE, staleCoverage.status());
         assertEquals("older_coverage", staleCoverage.detail());
     }
@@ -77,15 +75,15 @@ class PipelineTerrainPublisherTest {
         var matchingEpochSection = new StructurePipeline.TerrainSection(1, 4, geometry(2, true));
         var olderSection = PipelineTerrainPublisher.evaluate(
                 publication(2, 5, List.of(matchingEpochSection), List.of(1L)),
-                previous(2, 4, java.util.Map.of(1L, 5L), Set.of(1L)));
+                previous(2, 4, Map.of(1L, 5L), Set.of(1L)));
         assertEquals(StructurePipeline.PublicationStatus.STALE, olderSection.status());
         assertEquals("older_section_revision", olderSection.detail());
 
         var otherRef = new StructureRef(UUID.randomUUID(), REF.dimension(), REF.backend(), 1);
         var otherEpoch = new StructurePipeline.Epoch(otherRef, EPOCH.runtimeId(), 3);
         var mismatch = PipelineTerrainPublisher.evaluate(
-                new StructurePipeline.TerrainPublication(otherEpoch, 5, List.of(section(1, 1, true)), List.of(1L)),
-                previous(3, 4, java.util.Map.of(1L, 1L), Set.of(1L)));
+                new StructurePipeline.TerrainPublication(otherEpoch, 5, List.of(initialSection(1, true)), List.of(1L)),
+                previous(3, 4, Map.of(1L, 1L), Set.of(1L)));
         assertEquals(StructurePipeline.PublicationStatus.STALE, mismatch.status());
         assertEquals("reference_mismatch", mismatch.detail());
     }
@@ -93,7 +91,7 @@ class PipelineTerrainPublisherTest {
     @Test
     void incompleteGeometryAndMismatchedEpochAreRejected() {
         var incomplete = PipelineTerrainPublisher.evaluate(
-                publication(1, 4, List.of(section(1, 1, false)), List.of(1L)), null);
+                publication(1, 4, List.of(initialSection(1, false)), List.of(1L)), null);
         assertEquals(StructurePipeline.PublicationStatus.INCOMPLETE, incomplete.status());
 
         var mismatch = new StructurePipeline.TerrainPublication(EPOCH, 4,
@@ -106,12 +104,12 @@ class PipelineTerrainPublisherTest {
     @Test
     void duplicateSectionsAndSectionBudgetAreIncomplete() {
         var duplicate = PipelineTerrainPublisher.evaluate(
-                publication(1, 4, List.of(section(1, 1, true), section(1, 1, true)), List.of(1L)), null);
+                publication(1, 4, List.of(initialSection(1, true), initialSection(1, true)), List.of(1L)), null);
         assertEquals(StructurePipeline.PublicationStatus.INCOMPLETE, duplicate.status());
 
         var sections = new ArrayList<StructurePipeline.TerrainSection>();
         for (long key = 0; key <= PipelineTerrainPublisher.MAX_PUBLICATION_SECTIONS; key++) {
-            sections.add(section(key, 1, true));
+            sections.add(initialSection(key, true));
         }
         var oversized = PipelineTerrainPublisher.evaluate(publication(1, 4, sections, List.of(1L)), null);
         assertEquals(StructurePipeline.PublicationStatus.INCOMPLETE, oversized.status());
@@ -127,8 +125,8 @@ class PipelineTerrainPublisherTest {
     @Test
     void invalidPublicationStateIsRejected() {
         assertThrows(IllegalArgumentException.class,
-                () -> previous(-1, 0, java.util.Map.of(), Set.of()));
+                () -> previous(-1, 0, Map.of(), Set.of()));
         assertThrows(IllegalArgumentException.class,
-                () -> new PipelineTerrainPublisher.PublicationState(null, 0, 0, java.util.Map.of(), Set.of()));
+                () -> new PipelineTerrainPublisher.PublicationState(null, 0, 0, Map.of(), Set.of()));
     }
 }

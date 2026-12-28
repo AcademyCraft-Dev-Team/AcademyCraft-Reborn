@@ -27,7 +27,7 @@ public abstract class MixinLevelTemporalScaling {
     private void academy$dispatchScaledBlockEntityTicks(
             TickingBlockEntity ticker
     ) {
-        var level = (Level) (Object) this;
+        var level = Level.class.cast(this);
         if (!(level instanceof ServerLevel serverLevel)) {
             if (level instanceof ClientBlockEntityTicks clientTicks) {
                 clientTicks.academy$tickBlockEntityAtTemporalScale(ticker);

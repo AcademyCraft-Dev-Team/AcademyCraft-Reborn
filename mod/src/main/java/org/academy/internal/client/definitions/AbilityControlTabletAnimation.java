@@ -8,33 +8,33 @@ import net.minecraft.client.animation.KeyframeAnimations;
 public final class AbilityControlTabletAnimation {
     public static final AnimationDefinition OPEN = AnimationDefinition.Builder.withLength(0.4583F)
             .addAnimation("all", rotation(
-                    rotationKeyframe(0.0F, 0.0F, 0.0F, 0.0F),
-                    rotationKeyframe(0.0833F, 0.0F, 0.0F, -40.0F),
-                    rotationKeyframe(0.2917F, 0.0F, 0.0F, -37.5F),
-                    rotationKeyframe(0.375F, 0.0F, 0.0F, 0.0F)
+                    rotationKeyframe(0.0F, 0.0F),
+                    rotationKeyframe(0.0833F, -40.0F),
+                    rotationKeyframe(0.2917F, -37.5F),
+                    rotationKeyframe(0.375F, 0.0F)
             ))
             .addAnimation("all", position(
-                    positionKeyframe(0.0F, -1.0F, 0.0F, 0.0F),
-                    positionKeyframe(0.1667F, -0.83F, 2.32F, 0.0F),
-                    positionKeyframe(0.25F, -0.83F, 2.32F, 0.0F),
-                    positionKeyframe(0.2917F, -0.46F, -0.23F, 0.0F),
-                    positionKeyframe(0.3333F, -0.23F, -0.14F, 0.0F),
-                    positionKeyframe(0.375F, 0.0F, 0.0F, 0.0F)
+                    positionKeyframe(0.0F, -1.0F, 0.0F),
+                    positionKeyframe(0.1667F, -0.83F, 2.32F),
+                    positionKeyframe(0.25F, -0.83F, 2.32F),
+                    positionKeyframe(0.2917F, -0.46F, -0.23F),
+                    positionKeyframe(0.3333F, -0.23F, -0.14F),
+                    positionKeyframe(0.375F, 0.0F, 0.0F)
             ))
             .addAnimation("f1", rotation(
-                    rotationKeyframe(0.0F, 0.0F, 0.0F, 45.0F),
-                    rotationKeyframe(0.25F, 0.0F, 0.0F, 45.0F),
-                    rotationKeyframe(0.4167F, 0.0F, 0.0F, 0.0F)
+                    rotationKeyframe(0.0F, 45.0F),
+                    rotationKeyframe(0.25F, 45.0F),
+                    rotationKeyframe(0.4167F, 0.0F)
             ))
             .addAnimation("f2", rotation(
-                    rotationKeyframe(0.0F, 0.0F, 0.0F, -45.0F),
-                    rotationKeyframe(0.3333F, 0.0F, 0.0F, -45.0F),
-                    rotationKeyframe(0.4583F, 0.0F, 0.0F, 0.0F)
+                    rotationKeyframe(0.0F, -45.0F),
+                    rotationKeyframe(0.3333F, -45.0F),
+                    rotationKeyframe(0.4583F, 0.0F)
             ))
             .addAnimation("screen", scale(
-                    scaleKeyframe(0.0F, 0.0F, 0.0F, 1.0F),
-                    scaleKeyframe(0.375F, 0.0F, 0.0F, 1.0F),
-                    scaleKeyframe(0.4167F, 1.0F, 1.0F, 1.0F)
+                    scaleKeyframe(0.0F, 0.0F, 0.0F),
+                    scaleKeyframe(0.375F, 0.0F, 0.0F),
+                    scaleKeyframe(0.4167F, 1.0F, 1.0F)
             ))
             .build();
 
@@ -50,16 +50,16 @@ public final class AbilityControlTabletAnimation {
         return new AnimationChannel(AnimationChannel.Targets.SCALE, keyframes);
     }
 
-    private static Keyframe rotationKeyframe(float time, float x, float y, float z) {
-        return new Keyframe(time, KeyframeAnimations.degreeVec(x, y, z), AnimationChannel.Interpolations.LINEAR);
+    private static Keyframe rotationKeyframe(float time, float z) {
+        return new Keyframe(time, KeyframeAnimations.degreeVec(0.0F, 0.0F, z), AnimationChannel.Interpolations.LINEAR);
     }
 
-    private static Keyframe positionKeyframe(float time, float x, float y, float z) {
-        return new Keyframe(time, KeyframeAnimations.posVec(x, y, z), AnimationChannel.Interpolations.LINEAR);
+    private static Keyframe positionKeyframe(float time, float x, float y) {
+        return new Keyframe(time, KeyframeAnimations.posVec(x, y, 0.0F), AnimationChannel.Interpolations.LINEAR);
     }
 
-    private static Keyframe scaleKeyframe(float time, float x, float y, float z) {
-        return new Keyframe(time, KeyframeAnimations.scaleVec(x, y, z), AnimationChannel.Interpolations.LINEAR);
+    private static Keyframe scaleKeyframe(float time, float x, float y) {
+        return new Keyframe(time, KeyframeAnimations.scaleVec(x, y, 1.0F), AnimationChannel.Interpolations.LINEAR);
     }
 
     private AbilityControlTabletAnimation() {

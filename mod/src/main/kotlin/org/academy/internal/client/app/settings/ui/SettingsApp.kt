@@ -595,7 +595,7 @@ object SettingsApp : App {
         private fun createCaptureLayer(): FrameLayoutWidget {
             return object : FrameLayoutWidget() {
                 init {
-                    sidePinButton.layoutParams = FrameLayoutWidget.LayoutParams()
+                    sidePinButton.layoutParams = LayoutParams()
                         .size(38f, 12f)
                         .gravity(Gravity.TOP_RIGHT)
                         .margin(0f, 2f, 2f, 0f)

@@ -18,7 +18,7 @@ public abstract class MixinTemporalMovingBorder {
     @Unique private long academy$offset;
 
     @Inject(method = "<init>", at = @At("RETURN"))
-    private void academy$startLerp(WorldBorder border, double from, double to, long duration, CallbackInfo ci) {
+    private void academy$startLerp(WorldBorder border, double ignoredFrom, double ignoredTo, long ignoredDuration, CallbackInfo ignoredCi) {
         academy$clock = (TemporalDimensionClock.Border) border;
         academy$offset = lerpBegin - academy$clock.academy$borderTime();
     }

@@ -40,6 +40,7 @@ import org.academy.api.common.damage.SkillDamageSource;
 import org.academy.api.common.gson.TypeHandler;
 import org.academy.api.server.ability.AbilityCastPresentation;
 import org.academy.api.server.ability.ServerContext;
+import org.academy.api.server.ability.meltdowner.MeltdownerProjectileEffects;
 import org.academy.api.server.vanilla.MinecraftServerContext;
 import org.academy.internal.common.ability.AbilityCategories;
 import org.academy.internal.common.ability.SkillNames;
@@ -53,7 +54,6 @@ import org.academy.internal.common.sounds.SkillSounds;
 import org.academy.internal.common.sounds.SoundEvents;
 import org.academy.internal.server.ability.AbilitySystemServer;
 import org.academy.internal.server.team.TeamRelations;
-import org.jspecify.annotations.Nullable;
 import org.misaka.MisakaNetworkClient;
 import org.misaka.MisakaNetworkServer;
 import org.misaka.api.common.network.ThreadType;
@@ -278,9 +278,9 @@ public final class LightShield extends Skill {
         }
 
         @SubscribeEvent
-        public void onTick(ServerTickEvent.Pre event) {
+        public void onTick(ServerTickEvent.Pre ignored) {
             var skill = Skills.LIGHT_SHIELD.get();
-            if (player.serverLevel() != initialLevel
+            if (level() != initialLevel
                     || !skill.isEnabled(player)
                     || !player.isAlive()
                     || player.hasDisconnected()) {
@@ -318,14 +318,14 @@ public final class LightShield extends Skill {
             for (var projectile : initialLevel.getEntitiesOfClass(
                     Projectile.class,
                     player.getBoundingBox().inflate(4.0),
-                    projectile -> projectile.isAlive() && projectile.getOwner() != player
+                    projectile -> MeltdownerProjectileEffects.canDissolve(player, projectile)
             )) {
                 var delta = projectile.position().subtract(origin);
                 var forwardDistance = delta.dot(forward);
                 var sideDistance = Math.abs(delta.dot(right));
                 if (forwardDistance >= 0.0 && forwardDistance <= 3.0
                         && sideDistance <= 1.0 && Math.abs(delta.y) <= 1.5) {
-                    projectile.discard();
+                    if (!MeltdownerProjectileEffects.dissolve(player, projectile, false)) continue;
                     SkillSounds.LIGHT_SHIELD_DEFLECT.pulse(player, projectile.position(), 3);
                     if (refundedThisSecond < 10) {
                         var refund = Math.min(2, 10 - refundedThisSecond);

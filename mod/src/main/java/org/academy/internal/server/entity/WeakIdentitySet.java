@@ -33,8 +33,9 @@ final class WeakIdentitySet<T> {
             for (var entry = buckets.get(removed.hash); entry != null; entry = entry.next) {
                 if (entry == removed) {
                     if (previous == null) {
-                        if (entry.next == null) buckets.remove(removed.hash);
-                        else buckets.put(removed.hash, entry.next);
+                        var next = entry.next;
+                        if (next == null) buckets.remove(removed.hash);
+                        else buckets.put(removed.hash, next);
                     } else previous.next = entry.next;
                     break;
                 }

@@ -34,7 +34,9 @@ class TemporalGraphFrameTest {
         particles.strips().add(3, "feathers", 1, 1, 1, 1);
         active.setIgnoreSceneDepth(true);
         particles.pushTrail(index, 7, 8, 9);
-        var arc = graph.arcBuffer().add();
+        var arcs = graph.arcBuffer();
+        assertNotNull(arcs);
+        var arc = arcs.add();
         arc.addPoint(1, 2, 3, 4, 5, 6);
         arc.addPoint(2, 3, 4, 5, 6, 7);
         arc.setPa(1, .8f);
@@ -53,8 +55,8 @@ class TemporalGraphFrameTest {
         particles.kill(index);
         particles.strips().clear();
         particles.setPosition(particles.spawn(), -1, -2, -3);
-        graph.arcBuffer().clear();
-        graph.arcBuffer().add().addPoint(-1, -2, -3, 0, 0);
+        arcs.clear();
+        arcs.add().addPoint(-1, -2, -3, 0, 0);
 
         assertEquals(new Vector3f(1, 2, 3), frame.transform().position());
         assertEquals(new Vector3f(2, 2, 3), frame.center());
@@ -70,7 +72,9 @@ class TemporalGraphFrameTest {
         assertEquals(3, frame.curveStrips().pointCount());
         assertEquals("feathers", frame.curveStrips().strip(0).layer());
         assertEquals(9, frame.particles().trailZ(0, 0));
-        var savedArc = frame.arcs().arc(0);
+        var savedArcs = frame.arcs();
+        assertNotNull(savedArcs);
+        var savedArc = savedArcs.arc(0);
         assertEquals(2, savedArc.size());
         assertEquals(.8f, savedArc.pa(1));
         assertEquals("beam", savedArc.layer());

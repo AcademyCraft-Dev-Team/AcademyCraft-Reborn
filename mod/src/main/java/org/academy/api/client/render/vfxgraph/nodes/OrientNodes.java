@@ -7,7 +7,7 @@ final class OrientNodes {
     private OrientNodes() {
     }
 
-    static SimNode faceCamera(GraphNode node) {
+    static SimNode faceCamera(GraphNode ignoredNode) {
         return (buf, ctx) -> {
             for (var i = 0; i < buf.count(); i++) {
                 buf.setRotation(i, 0f);

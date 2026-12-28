@@ -69,9 +69,8 @@ public final class SetMisakaWanderAnchorPacket
                 return;
             }
             ChunkPos anchor = new ChunkPos(session.player().blockPosition());
-            MisakaSisterRoster.get(session.level().getServer()).modify(session.record().misakaUuid, sisterRecord -> {
-                sisterRecord.wanderAnchorChunk = anchor;
-            });
+            MisakaSisterRoster.get(session.level().getServer()).modify(session.record().misakaUuid, sisterRecord ->
+                    sisterRecord.wanderAnchorChunk = anchor);
             MisakaPanelSupport.sendPanel(session.player(), session.sister());
         }
     }

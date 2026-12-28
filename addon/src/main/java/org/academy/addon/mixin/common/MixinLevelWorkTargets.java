@@ -13,8 +13,8 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 @Mixin(Level.class)
 public abstract class MixinLevelWorkTargets {
     @Inject(method = "setBlock(Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/block/state/BlockState;II)Z", at = @At("RETURN"))
-    private void academy$invalidateWorkTargets(BlockPos pos, BlockState state, int flags, int recursion,
+    private void academy$invalidateWorkTargets(BlockPos pos, BlockState ignoredState, int ignoredFlags, int ignoredRecursion,
                                                CallbackInfoReturnable<Boolean> callback) {
-        if (callback.getReturnValueZ() && (Object) this instanceof ServerLevel level) GroupControlRuntime.blockChanged(level, pos);
+        if (callback.getReturnValueZ() && Level.class.cast(this) instanceof ServerLevel level) GroupControlRuntime.blockChanged(level, pos);
     }
 }

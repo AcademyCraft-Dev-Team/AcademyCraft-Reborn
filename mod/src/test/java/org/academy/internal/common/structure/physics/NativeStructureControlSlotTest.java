@@ -1,6 +1,5 @@
 package org.academy.internal.common.structure.physics;
 
-import org.academy.nativebridge.physics.*;
 import net.minecraft.world.phys.Vec3;
 import org.academy.api.common.structure.StructurePhysicsControl;
 import org.academy.api.common.structure.StructurePhysicsLease;

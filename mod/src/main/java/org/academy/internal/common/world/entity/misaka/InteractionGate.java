@@ -81,8 +81,8 @@ public final class InteractionGate {
 
     public static void scheduleAfterInteract(
             @Nullable MinecraftServer server,
-            MisakaSisterRecord record,
-            String name
+            @Nullable MisakaSisterRecord record,
+            @Nullable String name
     ) {
         if (server == null || record == null || name == null || name.isEmpty()) {
             return;

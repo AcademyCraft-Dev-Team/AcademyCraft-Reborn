@@ -1,4 +1,5 @@
 package org.academy.internal.common.music;
+import org.jspecify.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -13,7 +14,7 @@ public final class SkipVoteSession {
     private final long startedAtGameTime;
     private final long windowTicks;
 
-    public SkipVoteSession(long gameTime, long windowTicks, UUID firstVoter, String voterName) {
+    public SkipVoteSession(long gameTime, long windowTicks, UUID firstVoter, @Nullable String voterName) {
         this.startedAtGameTime = gameTime;
         this.windowTicks = windowTicks;
         votes.put(firstVoter, voterName == null ? "" : voterName);
@@ -22,7 +23,7 @@ public final class SkipVoteSession {
     /**
      * @return true 表示这是新的一票；false 表示已投过
      */
-    public boolean addVote(UUID uuid, String voterName) {
+    public boolean addVote(UUID uuid, @Nullable String voterName) {
         if (votes.containsKey(uuid)) return false;
         votes.put(uuid, voterName == null ? "" : voterName);
         return true;

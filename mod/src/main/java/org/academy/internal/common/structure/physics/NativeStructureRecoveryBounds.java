@@ -1,6 +1,5 @@
 package org.academy.internal.common.structure.physics;
 
-import org.academy.nativebridge.physics.*;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.phys.AABB;
 import org.academy.api.common.structure.StructurePhysics;
@@ -27,7 +26,7 @@ final class NativeStructureRecoveryBounds {
         Objects.requireNonNull(limits);
         AABB required = null;
         for (var box : occupied) {
-            if (!finite(box) || !contains(limits, box)) {
+            if (isNonFinite(box) || exceedsBounds(limits, box)) {
                 throw new IllegalArgumentException("Recovered geometry lies outside the host");
             }
             required = required == null ? box : required.minmax(box);
@@ -60,14 +59,14 @@ final class NativeStructureRecoveryBounds {
         if (required != null) {
             candidates.add(fit(previous, required, limits));
 
-            var padding = Math.min(1.0, Math.max(0.0, (StructurePhysics.MAX_REGION_AXIS
-                    - Math.max(required.getXsize(), Math.max(required.getYsize(), required.getZsize()))) / 2));
+            var padding = Math.clamp((StructurePhysics.MAX_REGION_AXIS
+                    - Math.max(required.getXsize(), Math.max(required.getYsize(), required.getZsize()))) / 2, 0.0, 1.0);
             candidates.add(fit(required.inflate(padding), required, limits));
             candidates.add(required);
         }
         for (var candidate : candidates) {
-            if (candidate == null || !finite(candidate) || !contains(limits, candidate)
-                    || required != null && !contains(candidate, required)) continue;
+            if (candidate == null || isNonFinite(candidate) || exceedsBounds(limits, candidate)
+                    || required != null && exceedsBounds(candidate, required)) continue;
             var layout = new ArrayList<NativeStructurePhysicsRegionLayout.Region>();
             for (var reservation : reservations) {
                 if (!reservation.id().equals(id)) layout.add(reservation);
@@ -111,13 +110,13 @@ final class NativeStructureRecoveryBounds {
         return new AABB(minX, minY, minZ, minX + x, minY + y, minZ + z);
     }
 
-    private static boolean finite(AABB box) {
-        return Double.isFinite(box.minX) && Double.isFinite(box.minY) && Double.isFinite(box.minZ)
-                && Double.isFinite(box.maxX) && Double.isFinite(box.maxY) && Double.isFinite(box.maxZ);
+    private static boolean isNonFinite(AABB box) {
+        return !Double.isFinite(box.minX) || !Double.isFinite(box.minY) || !Double.isFinite(box.minZ)
+                || !Double.isFinite(box.maxX) || !Double.isFinite(box.maxY) || !Double.isFinite(box.maxZ);
     }
 
-    private static boolean contains(AABB outer, AABB inner) {
-        return outer.minX <= inner.minX && outer.minY <= inner.minY && outer.minZ <= inner.minZ
-                && outer.maxX >= inner.maxX && outer.maxY >= inner.maxY && outer.maxZ >= inner.maxZ;
+    private static boolean exceedsBounds(AABB outer, AABB inner) {
+        return !(outer.minX <= inner.minX && outer.minY <= inner.minY && outer.minZ <= inner.minZ
+                && outer.maxX >= inner.maxX && outer.maxY >= inner.maxY && outer.maxZ >= inner.maxZ);
     }
 }

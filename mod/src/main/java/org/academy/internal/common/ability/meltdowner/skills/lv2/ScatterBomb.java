@@ -159,7 +159,7 @@ public final class ScatterBomb extends Skill {
         }
 
         @SubscribeEvent
-        public static void tick(ClientTickEvent.Post event) {
+        public static void tick(ClientTickEvent.Post ignored) {
             if (!charging) return;
             var player = Minecraft.getInstance().player;
             if (player == null || !AbilitySystemClient.canUseSkill(Skills.SCATTER_BOMB.get())) {
@@ -236,7 +236,7 @@ public final class ScatterBomb extends Skill {
         private static void release(ServerPlayer player) {
             var state = CHARGING.get(player.getUUID());
             if (state == null) return;
-            if (state.ticks < state.minimumChargeTicks() || state.level != player.serverLevel()) {
+            if (state.ticks < state.minimumChargeTicks() || state.level != player.level()) {
                 cancel(player);
                 return;
             }
@@ -274,6 +274,7 @@ public final class ScatterBomb extends Skill {
                     if (ctx.milestone() >= 3) state.retargetMarked(player, beam);
                     beam.currentChargerTicks = beam.getAttackDelayTicks();
                     beam.setHeldCharge(false);
+                    beam.setBetaTrailOnFire(true);
                 }
                 AbilityCastPresentation.releaseChargePose(player, SkillCastPoseId.MELT_CANNON_CHARGE,
                         ScatterBomb.class, SkillCastPoseId.MELT_PALM_BEAM, 11);
@@ -285,7 +286,7 @@ public final class ScatterBomb extends Skill {
             if (state == null) return;
             if (!player.isAlive() || player.hasDisconnected()
                     || !Skills.SCATTER_BOMB.get().isEnabled(player)
-                    || state.level != player.serverLevel()) {
+                    || state.level != player.level()) {
                 cancel(player);
                 return;
             }

@@ -135,7 +135,7 @@ public final class ProgramProjectionNodes {
         var actor = caster(context);
         var handles = handles(context);
         var point = handles.find((ProgramFactor) inputs.requireCompatible("value", FACTOR).value());
-        var radius = inputs.first("radius").map(input -> ((Number) input.value()).doubleValue()).orElse(8.0);
+        double radius = inputs.first("radius").map(input -> ((Number) input.value()).doubleValue()).orElse(8.0);
         if (!Double.isFinite(radius) || radius <= 0
                 || (!ProgramSpacePolicy.canProject(actor) && radius > ProgramFactorSpatialNodes.queryLimit(actor))) {
             throw new ProgramActionFailure(ProgramVmDiagnostic.QUERY_RADIUS_INVALID, "radius");

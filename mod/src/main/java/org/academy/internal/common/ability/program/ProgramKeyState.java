@@ -24,7 +24,7 @@ public final class ProgramKeyState {
     private ProgramKeyState() {}
 
     static void accept(ServerPlayer player, byte[] keys) {
-        var tick = player.serverLevel().getGameTime();
+        var tick = player.level().getGameTime();
         var old = STATES.get(player);
         if (old != null && old.tick() == tick) return;
         STATES.put(player, new Snapshot(BitSet.valueOf(keys), tick));
@@ -33,7 +33,7 @@ public final class ProgramKeyState {
     public static boolean down(ServerPlayer player, String requested) {
         var snapshot = STATES.get(player);
         if (snapshot == null) return false;
-        var elapsed = player.serverLevel().getGameTime() - snapshot.tick();
+        var elapsed = player.level().getGameTime() - snapshot.tick();
         if (elapsed < 0 || elapsed > EXPIRY_TICKS) return false;
         var text = requested.strip().toLowerCase(Locale.ROOT);
         if (text.startsWith("key.keyboard.")) text = text.substring("key.keyboard.".length());
@@ -69,10 +69,10 @@ public final class ProgramKeyState {
             case "backspace" -> 259;
             case "insert" -> 260;
             case "delete" -> 261;
-            case "right", "\u2192" -> 262;
-            case "left", "\u2190" -> 263;
-            case "down", "\u2193" -> 264;
-            case "up", "\u2191" -> 265;
+            case "right", "→" -> 262;
+            case "left", "←" -> 263;
+            case "down", "↓" -> 264;
+            case "up", "↑" -> 265;
             case "page.up", "pageup" -> 266;
             case "page.down", "pagedown" -> 267;
             case "home" -> 268;

@@ -7,6 +7,7 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.neoforged.neoforge.entity.PartEntity;
 import org.academy.AcademyCraft;
+import org.jspecify.annotations.Nullable;
 
 import java.util.Map;
 import java.util.Optional;
@@ -42,7 +43,7 @@ public final class AnalyzedShieldPools {
 
     private AnalyzedShieldPools() {}
 
-    public static Optional<EntityDataAccessor<Float>> accessor(Entity subject) {
+    public static Optional<EntityDataAccessor<Float>> accessor(@Nullable Entity subject) {
         return subject == null || subject instanceof LivingEntity ? Optional.empty() : Optional.ofNullable(STORAGE.get(subject.getClass()));
     }
 
@@ -54,7 +55,7 @@ public final class AnalyzedShieldPools {
 
     public static Object projectRead(Entity subject, EntityDataAccessor<?> accessor, Object observed) {
         if (!(observed instanceof Float stored) || subject.level().isClientSide()
-                || !accessor(subject).filter(found -> found.id() == accessor.id()).isPresent()) return observed;
+                || accessor(subject).filter(found -> found.id() == accessor.id()).isEmpty()) return observed;
         float projected = ShieldSuppressionService.projected(subject, POOL, stored);
         return Float.isFinite(projected) ? projected : observed;
     }

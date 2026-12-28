@@ -489,7 +489,7 @@ public final class MisakaClientLifecycleGuard {
             if ((operation == MisakaLifecycleGuard.IndexOperation.SECTION || operation == MisakaLifecycleGuard.IndexOperation.TICK)
                     && nativeMove(entity)) return true;
             return operation == MisakaLifecycleGuard.IndexOperation.TICK && scope != null && scope.forgottenChunk != null
-                    && entity.level() == world && entity.chunkPosition().equals(scope.forgottenChunk)
+                    && entity.level() == world && scope.forgottenChunk.equals(entity.chunkPosition())
                     && clientPath("handleForgetLevelChunk");
         }
 
@@ -497,8 +497,7 @@ public final class MisakaClientLifecycleGuard {
         public boolean isRemoved(Entity entity, boolean vanilla) {
             if (RETIRED.contains(entity)) return true;
             Scope scope = SCOPE.get();
-            if (scope != null && scope.removed != null && scope.removed.entity == entity && scope.removalCommitted) return true;
-            return false;
+            return scope != null && scope.removed != null && scope.removed.entity == entity && scope.removalCommitted;
         }
 
         @Override

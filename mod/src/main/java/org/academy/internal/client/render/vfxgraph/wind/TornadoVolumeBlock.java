@@ -11,7 +11,7 @@ final class TornadoVolumeBlock {
     private TornadoVolumeBlock() {
     }
 
-    static SimNode create(VfxBlock block, PortValueSource ports) {
+    static SimNode create(VfxBlock block, PortValueSource ignoredPorts) {
         var properties = block.properties();
         var expandParam = BlockProps.getString(properties, "expand_param", "expand_rate");
         var chargeParam = BlockProps.getString(properties, "charge_param", "charge_progress");

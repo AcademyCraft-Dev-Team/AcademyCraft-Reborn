@@ -74,7 +74,7 @@ public final class ChunkSwapGameTests {
     private static void registerTests(GameTestData.Suite event) {
         var environment = event.registerEnvironment(AcademyCraft.academy("chunk_swap"));
         event.registerTest(AcademyCraft.academy("chunk_swap_restores_world"),
-                new SwapTest(data(environment), SwapScenario.ROUND_TRIP));
+                new SwapTest(data(environment)));
         event.registerTest(AcademyCraft.academy("chunk_leap_developer"),
                 new SwapTest(data(environment), SwapScenario.DEVELOPER));
         event.registerTest(AcademyCraft.academy("chunk_swap_section_byte_round_trip"),

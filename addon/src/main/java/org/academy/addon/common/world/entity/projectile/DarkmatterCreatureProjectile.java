@@ -112,7 +112,7 @@ public final class DarkmatterCreatureProjectile extends AbstractArrow implements
             }
         }
         super.tick();
-        if (level() instanceof ServerLevel server && tickCount >= maximumLifetime) discard();
+        if (level() instanceof ServerLevel && tickCount >= maximumLifetime) discard();
     }
 
     @Override

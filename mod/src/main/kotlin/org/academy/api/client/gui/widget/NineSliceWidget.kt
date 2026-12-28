@@ -1,5 +1,7 @@
 package org.academy.api.client.gui.widget
 
+import org.academy.api.client.render.gpu.GpuSampler
+import org.academy.api.client.render.gpu.GpuTextureView
 import org.academy.api.client.render.gpu.Graphics
 import org.academy.api.client.render.gpu.FilterMode
 import net.minecraft.resources.ResourceLocation
@@ -145,8 +147,8 @@ open class NineSliceWidget(
 
     private fun submitPatch(
         context: Canvas,
-        textureView: org.academy.api.client.render.gpu.GpuTextureView,
-        sampler: org.academy.api.client.render.gpu.GpuSampler,
+        textureView: GpuTextureView,
+        sampler: GpuSampler,
         alpha: Float,
         x: Float, y: Float, w: Float, h: Float,
         u0: Float, v0: Float, u1: Float, v1: Float

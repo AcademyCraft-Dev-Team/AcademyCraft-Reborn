@@ -1,5 +1,6 @@
 package org.academy.internal.common.ability.aeromanip.skills.lv3;
 
+import org.jspecify.annotations.Nullable;
 import org.lwjgl.glfw.GLFW;
 import com.mojang.blaze3d.platform.InputConstants;
 import io.netty.buffer.ByteBuf;
@@ -78,7 +79,7 @@ public final class TailwindField extends Skill {
         };
     }
 
-    static Vec3 flowDirection(Mode mode, Vec3 center, Vec3 facing, Vec3 target) {
+    static Vec3 flowDirection(Mode mode, @Nullable Vec3 center, @Nullable Vec3 facing, @Nullable Vec3 target) {
         if (mode == Mode.FOLLOW_RADIAL) {
             if (center == null || target == null) return Vec3.ZERO;
             var radial = target.subtract(center);
@@ -259,7 +260,7 @@ public final class TailwindField extends Skill {
                     * AeromanipConfig.durationMultiplier(player, SkillNames.TAILWIND_FIELD)));
             var facing = player.getLookAngle().normalize();
             var field = new AirflowField(
-                    UUID.randomUUID(), player.getUUID(), player.serverLevel().dimension(),
+                    UUID.randomUUID(), player.getUUID(), player.level().dimension(),
                     AirflowField.Type.TAILWIND, AirflowField.Shape.SPHERE,
                     player.getBoundingBox().getCenter(), facing,
                     radius, 0.0, milestone >= 3 ? 0.26f : 0.22f,
@@ -289,7 +290,7 @@ public final class TailwindField extends Skill {
             var cap = ProficiencyPolicy.server(owner).maxBonusEntitiesPerTick();
             EntityMotionGuard.runWithMotionSource(owner, () -> {
                 var localHandled = 0;
-                for (var target : owner.serverLevel().getEntities(owner, box, Entity::isAlive)) {
+                for (var target : owner.level().getEntities(owner, box, Entity::isAlive)) {
                     if (localHandled++ >= cap) break;
                     if (target.getBoundingBox().getCenter().distanceToSqr(center)
                             > Math.pow(field.radius() + target.getBbWidth() * 0.5, 2.0)) continue;

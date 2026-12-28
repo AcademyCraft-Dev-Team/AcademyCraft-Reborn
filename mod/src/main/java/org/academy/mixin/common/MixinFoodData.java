@@ -18,7 +18,7 @@ public abstract class MixinFoodData {
     private boolean academy$naturalRegenerationHealed;
 
     @Inject(method = "tick", at = @At("HEAD"))
-    private void academy$resetNaturalRegenerationResult(Player player, CallbackInfo ci) {
+    private void academy$resetNaturalRegenerationResult(Player ignoredPlayer, CallbackInfo ignoredCi) {
         academy$naturalRegenerationHealed = false;
     }
 
@@ -51,7 +51,7 @@ public abstract class MixinFoodData {
     }
 
     @Inject(method = "tick", at = @At("RETURN"))
-    private void academy$clearNaturalRegenerationResult(Player player, CallbackInfo ci) {
+    private void academy$clearNaturalRegenerationResult(Player ignoredPlayer, CallbackInfo ignoredCi) {
         academy$naturalRegenerationHealed = false;
     }
 

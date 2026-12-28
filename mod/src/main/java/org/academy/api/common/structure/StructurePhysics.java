@@ -81,13 +81,13 @@ public final class StructurePhysics {
         Objects.requireNonNull(bounds, "bounds");
         if (!Double.isFinite(bounds.minX) || !Double.isFinite(bounds.minY) || !Double.isFinite(bounds.minZ)
                 || !Double.isFinite(bounds.maxX) || !Double.isFinite(bounds.maxY) || !Double.isFinite(bounds.maxZ)
-                || !validLength(bounds.maxX - bounds.minX) || !validLength(bounds.maxY - bounds.minY)
-                || !validLength(bounds.maxZ - bounds.minZ)) {
+                || invalidLength(bounds.maxX - bounds.minX) || invalidLength(bounds.maxY - bounds.minY)
+                || invalidLength(bounds.maxZ - bounds.minZ)) {
             throw new IllegalArgumentException("Physics region axes must be finite, positive and at most 24 blocks");
         }
     }
 
-    private static boolean validLength(double length) {
-        return Double.isFinite(length) && length > 0 && length <= MAX_REGION_AXIS;
+    private static boolean invalidLength(double length) {
+        return !Double.isFinite(length) || length <= 0 || length > MAX_REGION_AXIS;
     }
 }

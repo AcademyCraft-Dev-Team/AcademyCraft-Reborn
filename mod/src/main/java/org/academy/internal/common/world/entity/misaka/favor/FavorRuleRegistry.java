@@ -123,7 +123,7 @@ public final class FavorRuleRegistry {
     }
 
     private static void propagateWitnessDeaths(ServerLevel level, @Nullable LivingEntity killer, LivingEntity victim) {
-        if (killer == null || !(killer instanceof Player player)) {
+        if (!(killer instanceof Player player)) {
             return;
         }
         int delta;

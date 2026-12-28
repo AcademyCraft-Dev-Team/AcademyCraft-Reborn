@@ -155,7 +155,7 @@ public final class MusicJukeboxPackets {
                 boolean enabled,
                 int mode,
                 @Nullable PlaybackTimeline timeline,
-                QueueSnapshot queue,
+                @Nullable QueueSnapshot queue,
                 boolean voteActive,
                 int voteCount,
                 int voteThreshold,

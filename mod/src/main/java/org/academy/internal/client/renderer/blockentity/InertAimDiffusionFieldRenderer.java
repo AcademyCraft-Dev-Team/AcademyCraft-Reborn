@@ -9,7 +9,6 @@ import net.minecraft.client.Minecraft;
 import org.academy.api.client.render.state.SubmitNodeCollector;
 import org.academy.api.client.render.state.BlockEntityRenderer;
 import org.academy.api.client.render.state.BlockEntityRenderState;
-import org.academy.api.client.render.state.BlockEntityRenderState;
 import org.academy.api.client.render.state.CameraRenderState;
 import net.minecraft.world.phys.Vec3;
 import org.academy.internal.common.world.level.block.ImaginaryDistrictPhase;

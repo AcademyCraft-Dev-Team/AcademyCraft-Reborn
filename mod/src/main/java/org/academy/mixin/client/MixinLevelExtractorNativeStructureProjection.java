@@ -13,7 +13,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 @Mixin(EntityRenderDispatcher.class)
 public abstract class MixinLevelExtractorNativeStructureProjection {
     @Inject(method = "shouldRender", at = @At("HEAD"), cancellable = true)
-    private void academy$cullProjectionBounds(Entity entity, Frustum frustum, double x, double y, double z,
+    private void academy$cullProjectionBounds(Entity entity, Frustum ignoredFrustum, double ignoredX, double ignoredY, double ignoredZ,
                                               CallbackInfoReturnable<Boolean> callback) {
         if (entity instanceof NativeStructureProjectionEntity projection
                 && (entity.level() != Minecraft.getInstance().level || entity.isRemoved() || projection.view().isEmpty())) {

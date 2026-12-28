@@ -16,6 +16,7 @@ import org.academy.addon.client.animation.SixWingMotion;
 import org.academy.addon.common.darkmatter.skills.lv5.SixWingFlightState;
 import org.academy.addon.registry.AddonAttachmentTypes;
 import org.academy.api.client.animation.WingFlightAnimationTimeline;
+import org.academy.api.client.render.vfxgraph.shape.HumanoidSurfacePose;
 import org.jspecify.annotations.Nullable;
 import software.bernie.geckolib.cache.GeckoLibCache;
 import software.bernie.geckolib.cache.object.BakedGeoModel;
@@ -87,7 +88,7 @@ public final class DarkmatterSixWingLayer extends RenderLayer<AbstractClientPlay
             baked = model;
         }
         poses.pushPose();
-        getParentModel().body.translateAndRotate(poses);
+        HumanoidSurfacePose.applyChestPose(getParentModel().body, poses);
         poses.translate(0, 4f/16, 2.5f/16);
         poses.scale(-1, -1, 1);
         poses.translate(0, -6f/16, 0);

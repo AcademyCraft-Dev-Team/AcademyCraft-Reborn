@@ -49,7 +49,7 @@ public final class DamageTypes {
         return ACADEMY_DAMAGE_TYPES.contains(type);
     }
 
-    public static boolean isAcademyDamage(DamageSource source) {
+    public static boolean isAcademyDamage(@Nullable DamageSource source) {
         return source != null && (ACADEMY_DAMAGE_TYPES.stream().anyMatch(source::is) || AbilityDamageProfiles.find(source).isPresent());
     }
 
@@ -61,9 +61,9 @@ public final class DamageTypes {
                 || AbilityDamageProfiles.uses(source, DamageSettlement.TRUE_HEALTH);
     }
 
-    public static boolean bypassesAbsorption(DamageSource source) {
+    public static boolean bypassesAbsorption(@Nullable DamageSource source) {
         return source != null && (source.is(SPACE_DAMAGE) || source.is(MENTAL_DAMAGE)
-                || AbilityDamageProfiles.find(source).map(profile -> profile.bypassAbsorption()).orElse(false));
+                || AbilityDamageProfiles.find(source).map(AbilityDamageProfile::bypassAbsorption).orElse(false));
     }
 
     public static boolean usesDirectActuallyHurt(ResourceKey<DamageType> type) {
@@ -73,7 +73,7 @@ public final class DamageTypes {
 
     public static final class FullLaminarCut extends SkillDamageSource {
         public FullLaminarCut(ServerPlayer player, Skill skill) {
-            super(player.serverLevel().registryAccess().lookupOrThrow(Registries.DAMAGE_TYPE).getOrThrow(LAMINAR_CUT),
+            super(player.level().registryAccess().lookupOrThrow(Registries.DAMAGE_TYPE).getOrThrow(LAMINAR_CUT),
                     player, player, skill);
         }
 
@@ -105,7 +105,7 @@ public final class DamageTypes {
                 || AbilityDamageProfiles.uses(source, DamageSettlement.TRUE_HEALTH);
     }
 
-    public static boolean isImmunePlayer(Player player, DamageSource source) {
+    public static boolean isImmunePlayer(@Nullable Player player, DamageSource source) {
         return player != null && isAcademyDamage(source) && (player.isCreative() || player.isSpectator());
     }
 

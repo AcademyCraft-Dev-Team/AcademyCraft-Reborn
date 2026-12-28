@@ -26,7 +26,7 @@ class BlurDrawOrderTest {
         cover.addChild("above_fill", aboveFill)
         root.addChild("cover", cover)
 
-        root.measureAndLayout(200f, 200f)
+        root.measureAndLayoutFixture()
 
         val context = Canvas()
         root.render(context)
@@ -60,7 +60,7 @@ class BlurDrawOrderTest {
         b.addChild("g", g)
         root.addChild("b", b)
 
-        root.measureAndLayout(200f, 200f)
+        root.measureAndLayoutFixture()
 
         val context = Canvas()
         root.render(context)
@@ -80,7 +80,7 @@ class BlurDrawOrderTest {
         val cover = FrameLayoutWidget()
         cover.addChild("bg_blur", BlurPanelWidget(8f))
         root.addChild("cover", cover)
-        root.measureAndLayout(200f, 200f)
+        root.measureAndLayoutFixture()
 
         // 第一次渲染建立子缓存
         val ctx1 = Canvas()
@@ -99,11 +99,12 @@ class BlurDrawOrderTest {
         assertTrue(ctx3.blurRegions.size == 1, "blur region lost on fully cached frame")
     }
 
-    private fun FrameLayoutWidget.measureAndLayout(width: Float, height: Float) {
+    private fun FrameLayoutWidget.measureAndLayoutFixture() {
+        val size = 200f
         measure(
-            MeasureSpec(MeasureSpec.Mode.EXACTLY, width),
-            MeasureSpec(MeasureSpec.Mode.EXACTLY, height)
+            MeasureSpec(MeasureSpec.Mode.EXACTLY, size),
+            MeasureSpec(MeasureSpec.Mode.EXACTLY, size)
         )
-        layout(0f, 0f, width, height)
+        layout(0f, 0f, size, size)
     }
 }

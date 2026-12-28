@@ -19,12 +19,12 @@ final class ImaginaryDistrictFragments {
         var chunk = level.getChunkSource().getChunkNow(
                 SectionPos.blockToSectionCoord(pos.getX()), SectionPos.blockToSectionCoord(pos.getZ()));
         if (chunk == null) return null;
-        var fragment = chunk.getExistingDataOrNull(AttachmentTypes.IMAGINARY_DISTRICT_FRAGMENT.get());
-        return fragment == null ? null : fragment.orElse(null);
+        return chunk.getExistingData(AttachmentTypes.IMAGINARY_DISTRICT_FRAGMENT.get())
+                .flatMap(fragment -> fragment).orElse(null);
     }
 
     static @Nullable BlockPos findLoaded(ServerPlayer player, double radius) {
-        if (!player.serverLevel().dimension().equals(Level.OVERWORLD)) return null;
+        if (!player.level().dimension().equals(Level.OVERWORLD)) return null;
         var center = player.chunkPosition();
         int chunkRadius = (int) Math.ceil(radius / 16);
         double nearestDistance = radius * radius;

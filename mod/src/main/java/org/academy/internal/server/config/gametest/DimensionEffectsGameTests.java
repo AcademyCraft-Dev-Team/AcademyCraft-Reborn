@@ -1,6 +1,7 @@
 package org.academy.internal.server.config.gametest;
 
 import java.util.Collection;
+import net.minecraft.gametest.framework.GameTestAssertException;
 import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.minecraft.gametest.framework.TestFunction;
 import net.minecraft.gametest.framework.GameTestGenerator;
@@ -108,13 +109,17 @@ public final class DimensionEffectsGameTests {
             config.pvp.blacklist = Set.of(Level.NETHER.location().toString());
             config.blockDestruction.blacklist = Set.of(Level.NETHER.location().toString());
             var nether = level.getServer().getLevel(Level.NETHER);
-            helper.assertTrue(nether != null, "Nether level must be present");
+            if (nether == null) {
+                throw new GameTestAssertException("Nether level must be present");
+            }
             helper.assertTrue(AbilityEffectPolicy.blockDestruction(nether) == AbilityEffectPolicy.Decision.DENY,
                     "Simultaneous white and black lists must distinguish levels on the same server");
             helper.assertTrue(AbilityEffectPolicy.blockDestruction(level) == AbilityEffectPolicy.Decision.ALLOW,
                     "Adding a blacklist must not suppress other whitelisted dimensions");
             var endLevel = level.getServer().getLevel(Level.END);
-            helper.assertTrue(endLevel != null, "End level must be present");
+            if (endLevel == null) {
+                throw new GameTestAssertException("End level must be present");
+            }
             helper.assertTrue(AbilityEffectPolicy.pvp(endLevel) == AbilityEffectPolicy.Decision.DEFAULT
                             && AbilityEffectPolicy.blockDestruction(endLevel) == AbilityEffectPolicy.Decision.DEFAULT,
                     "Dimensions outside both lists must remain player-controlled");

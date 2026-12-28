@@ -2,6 +2,7 @@ package org.academy.hack.coremod.transform;
 
 import com.llamalad7.mixinextras.injector.wrapmethod.WrapMethodStage;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
+import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.Test;
 import org.objectweb.asm.*;
 import org.objectweb.asm.tree.*;
@@ -9,6 +10,7 @@ import org.objectweb.asm.tree.*;
 import java.util.ArrayList;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Objects;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -144,7 +146,7 @@ class VectorMixinSharedIntegrityTest {
 
     private static ClassNode sample() throws Exception {
         var result = new ClassNode();
-        try (var stream = Sample.class.getResourceAsStream("VectorMixinSharedIntegrityTest$Sample.class")) {
+        try (var stream = Objects.requireNonNull(Sample.class.getResourceAsStream("VectorMixinSharedIntegrityTest$Sample.class"))) {
             new ClassReader(stream).accept(result, 0);
         }
         result.nestHostClass = null;
@@ -193,7 +195,7 @@ class VectorMixinSharedIntegrityTest {
 
     public static class Sample {
         public static int count;
-        public static boolean gate(Object source) { return source != null; }
+        public static boolean gate(@Nullable Object source) { return source != null; }
         public static int compute(Object source, int value) { return value + 5; }
         public static int ungated(int value) { return value + 5; }
     }

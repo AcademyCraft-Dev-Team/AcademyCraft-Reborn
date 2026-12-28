@@ -3,7 +3,6 @@ package org.academy.internal.common.ability.electromaster.skills.lv4;
 import io.netty.buffer.ByteBuf;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.resources.ResourceLocation;
-import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.network.ServerGamePacketListenerImpl;
 import net.minecraft.util.Mth;
@@ -42,7 +41,6 @@ import org.academy.internal.server.ability.AbilitySystemServer;
 import org.academy.internal.server.ability.ElectromasterGraphEffects;
 import org.academy.internal.server.team.TeamRelations;
 import org.jspecify.annotations.Nullable;
-import org.misaka.MisakaNetworkClient;
 import org.misaka.MisakaNetworkServer;
 import org.misaka.api.common.network.ThreadType;
 import org.misaka.api.common.network.annotation.PacketTarget;
@@ -51,7 +49,6 @@ import org.misaka.api.common.network.packet.Packet;
 import org.misaka.api.common.network.packet.PacketType;
 
 import java.util.List;
-import java.util.Locale;
 
 public final class ElectromagneticShield extends Skill {
     static final float BASE_CAPACITY = 100.0f;
@@ -125,20 +122,6 @@ public final class ElectromagneticShield extends Skill {
         public static Config CONFIG = new Config();
 
         private Client() {
-        }
-
-        private static void toggle() {
-            if (!AbilitySystemClient.beginToggleRequest(Skills.ELECTROMAGNETIC_SHIELD.get())) return;
-            MisakaNetworkClient.send(TogglePacket.INSTANCE);
-        }
-
-        private static String statusText() {
-            var data = AbilitySystemClient.getSkillData(
-                    Skills.ELECTROMAGNETIC_SHIELD.get(), ElectromagneticShieldData.class);
-            if (data.isEmpty()) return "0 / 0";
-            var shield = data.get();
-            var remaining = Math.max(0.0f, shield.getCapacity() - shield.getAbsorbedDamage());
-            return String.format(Locale.ROOT, "%.0f / %.0f", remaining, shield.getCapacity());
         }
 
         public static final class Config extends KeyBindingConfig {
@@ -266,7 +249,8 @@ public final class ElectromagneticShield extends Skill {
             );
             if (!active) return;
 
-            if (player.tickCount % 5 == 0 && player.serverLevel() instanceof ServerLevel level) {
+            if (player.tickCount % 5 == 0) {
+                var level = player.serverLevel();
                 ElectromasterGraphEffects.spawnShield(level, player.position(), player.getId(), player.tickCount);
             }
 
@@ -294,7 +278,7 @@ public final class ElectromagneticShield extends Skill {
                 return;
             }
 
-            if (player.serverLevel().getGameTime() % COOLING_INTERVAL_TICKS != 0) return;
+            if (player.level().getGameTime() % COOLING_INTERVAL_TICKS != 0) return;
             var data = skill.<ElectromagneticShieldData>getRuntimeData(player).orElse(null);
             if (data == null || data.getAbsorbedDamage() <= 0) return;
 
@@ -308,14 +292,14 @@ public final class ElectromagneticShield extends Skill {
 
         private static void triggerOverloadPulse(ServerPlayer player, @Nullable Entity attacker) {
             var skill = Skills.ELECTROMAGNETIC_SHIELD.get();
-            var now = player.serverLevel().getGameTime();
+            var now = player.level().getGameTime();
             if (TimedSkillEffectRuntime.get(player.getUUID(), player.getUUID(), skill,
                     "overload_pulse", now).isPresent()) return;
             TimedSkillEffectRuntime.put(player, player.getUUID(), skill, "overload_pulse", 200, 1.0f);
             var handled = 0;
             var cap = ProficiencyPolicy.server(player).maxBonusEntitiesPerTick();
             var pulseRadius = skill.scaledRange(player, 4.0f);
-            for (var target : player.serverLevel().getEntitiesOfClass(LivingEntity.class,
+            for (var target : player.level().getEntitiesOfClass(LivingEntity.class,
                     player.getBoundingBox().inflate(pulseRadius),
                     target -> target != player && target.isAlive() && !TeamRelations.areAllied(player, target)
                             && !PvpSetting.shouldPrevent(player, target))) {

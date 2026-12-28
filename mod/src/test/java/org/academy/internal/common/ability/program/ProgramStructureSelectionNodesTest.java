@@ -8,10 +8,15 @@ import org.academy.api.common.ability.program.*;
 import org.academy.api.common.structure.StructureRef;
 import org.academy.api.common.ability.program.compile.ProgramBookCodec;
 import org.academy.internal.common.ability.program.registry.*;
+import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.Test;
 
 import java.util.*;
 
+import static org.academy.internal.common.ability.program.editor.DeclaredProgramCatalogFixture.assertEntry;
+import static org.academy.internal.common.ability.program.editor.DeclaredProgramCatalogFixture.assertNode;
+import static org.academy.internal.common.ability.program.editor.DeclaredProgramCatalogFixture.assertSchema;
+import static org.academy.internal.common.ability.program.registry.DeclaredProgramDefinitionFixture.assertCompiled;
 import static org.junit.jupiter.api.Assertions.*;
 
 class ProgramStructureSelectionNodesTest {
@@ -89,10 +94,12 @@ class ProgramStructureSelectionNodesTest {
                     edge(6, "index", 8, "value")));
             var program = new AbilityProgram(1, UUID.randomUUID(), "structure selection", definition.category(), graph, ProgramEditorLayout.EMPTY);
             var decoded = ProgramBookCodec.decodeProgram(ProgramBookCodec.encodeProgram(program));
-            assertTrue(decoded.valid()); assertEquals(program, decoded.program());
-            var compiled = definition.compile(decoded.program().graph(), Set.of());
-            assertTrue(compiled.valid(), () -> compiled.diagnostics().toString());
-            var session = new ProgramVm.Session(compiled.program());
+            assertTrue(decoded.valid());
+            var restored = decoded.program();
+            assertNotNull(restored);
+            assertEquals(program, restored);
+            var compiled = assertCompiled(definition.compile(restored.graph(), Set.of()));
+            var session = new ProgramVm.Session(compiled);
             var result = session.run(0, 1000, definition.executors(), (ForwardingProgramTargetResolver) Resolver::new);
             assertEquals(ProgramVmResult.Status.COMPLETED, result.status(), result::toString);
             assertEquals(List.of(NEAR, FAR), session.variables().get("targets").value());
@@ -100,18 +107,19 @@ class ProgramStructureSelectionNodesTest {
             assertEquals(2, session.variables().get("count").value());
             for (var id : List.of(CommonProgramNodeIds.STRUCTURES_AROUND, CommonProgramNodeIds.NEAREST_STRUCTURE,
                     CommonProgramNodeIds.NEAREST_STRUCTURE_TO_POSITION, CommonProgramNodeIds.FILTER_STRUCTURE_DISTANCE, DOMAIN.id("foreach"))) {
-                assertTrue(definition.editorCatalog().entry(id).visible());
+                assertTrue(assertEntry(definition.editorCatalog(), id).visible());
             }
             var control = ResourceLocation.parse("academy:program/" + category + "/action/structure/control");
-            assertEquals(ProgramValueTypes.STRUCTURE_REFERENCE, definition.editorCatalog().schema(control, new JsonObject())
+            assertEquals(ProgramValueTypes.STRUCTURE_REFERENCE, assertSchema(definition.editorCatalog(), control, new JsonObject())
                     .input("structure").orElseThrow().type());
         }
     }
 
-    private static ProgramNodeStep execute(ResourceLocation id, ProgramInputView inputs, Object resolver) {
-        var type = CommonProgramNodeCatalog.INSTANCE.find(id);
+    private static ProgramNodeStep execute(ResourceLocation id, ProgramInputView inputs, @Nullable Object resolver) {
+        var type = assertNode(CommonProgramNodeCatalog.INSTANCE, id);
         var configuration = type.configurationCodec().parse(JsonOps.INSTANCE, new JsonObject()).getOrThrow();
         @SuppressWarnings("unchecked") var executor = (ProgramNodeExecutor<Object>) CommonProgramExecutors.INSTANCE.find(id);
+        assertNotNull(executor, id.toString());
         return executor.execute(new ProgramVmContext(0, new HashMap<>(), new HashMap<>(), resolver), configuration, inputs);
     }
     private static ProgramInputView inputs(Object... entries) {
@@ -142,8 +150,8 @@ class ProgramStructureSelectionNodesTest {
         @Override public OptionalDouble structureDistanceTo(ProgramStructureReference target, ProgramWorldPosition point) {
             return distances.containsKey(target) ? OptionalDouble.of(distances.get(target)) : OptionalDouble.empty();
         }
-        @Override public Optional<ProgramWorldPosition> positionOf(Object target) { return Optional.empty(); }
-        @Override public Optional<ProgramDirection> lookDirectionOf(Object target) { return Optional.empty(); }
+        @Override public Optional<ProgramWorldPosition> positionOf(@Nullable Object target) { return Optional.empty(); }
+        @Override public Optional<ProgramDirection> lookDirectionOf(@Nullable Object target) { return Optional.empty(); }
         @Override public List<?> entitiesAround(ProgramWorldPosition center, double radius) { return List.of(); }
         @Override public Optional<ProgramBlockPosition> raycastBlock(ProgramWorldPosition origin, ProgramDirection direction, double range) { return Optional.empty(); }
     }

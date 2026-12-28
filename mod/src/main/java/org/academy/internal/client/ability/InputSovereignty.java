@@ -28,7 +28,7 @@ public final class InputSovereignty {
     private InputSovereignty() {}
 
     @SubscribeEvent(priority = EventPriority.HIGHEST)
-    public static void begin(ClientTickEvent.Pre event) {
+    public static void begin(ClientTickEvent.Pre ignored) {
         base = body = step = compensated = false;
     }
 

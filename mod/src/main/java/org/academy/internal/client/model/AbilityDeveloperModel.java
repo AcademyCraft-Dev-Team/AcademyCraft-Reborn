@@ -16,7 +16,7 @@ import org.academy.internal.client.renderer.blockentity.state.AbilityDeveloperRe
 /**
  * @author MapleBadd
  */
-@SuppressWarnings({"FieldCanBeLocal", "unused"})
+@SuppressWarnings("unused")
 public class AbilityDeveloperModel extends Model<AbilityDeveloperRenderState> {
     public static final AbilityDeveloperModel MODEL = new AbilityDeveloperModel(createBodyLayer().bakeRoot());
     private final KeyframeAnimation opening;

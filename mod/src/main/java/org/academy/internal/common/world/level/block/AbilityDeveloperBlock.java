@@ -4,6 +4,7 @@ import net.minecraft.world.ItemInteractionResult;
 import com.mojang.serialization.MapCodec;
 import io.netty.buffer.Unpooled;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.core.Vec3i;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.server.level.ServerLevel;
@@ -16,6 +17,7 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.context.BlockPlaceContext;
 import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.LevelReader;
 import net.minecraft.world.level.block.RenderShape;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.entity.BlockEntityTicker;
@@ -139,7 +141,19 @@ public final class AbilityDeveloperBlock extends MultiBlock {
         return super.getCollisionShape(state, level, pos, context);
     }
 
-    // 26.3: the isBed/setBedOccupied/getBedDirection block hooks were removed from the API.
+    @Override
+    public boolean isBed(BlockState state, BlockGetter level, BlockPos pos, LivingEntity sleeper) {
+        return true;
+    }
+
+    @Override
+    public void setBedOccupied(BlockState state, Level level, BlockPos pos, LivingEntity sleeper, boolean occupied) {
+    }
+
+    @Override
+    public Direction getBedDirection(BlockState state, LevelReader level, BlockPos pos) {
+        return state.getValue(BlockStateProperties.HORIZONTAL_FACING).getOpposite();
+    }
 
     public static void openScreen(ServerPlayer player, DevelopmentSource source) {
         var payloadBuffer = new FriendlyByteBuf(Unpooled.buffer());

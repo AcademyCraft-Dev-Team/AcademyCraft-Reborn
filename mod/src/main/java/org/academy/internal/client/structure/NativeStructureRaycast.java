@@ -58,7 +58,7 @@ public final class NativeStructureRaycast {
     public static Optional<Hit> raycast(NativeStructureProjectionEntity projection,
                                       Vec3 worldStart, Vec3 worldEnd, float partialTick) {
         if (projection.isClientOnly() || projection.isRemoved() || projection.view().isEmpty()
-                || !finite(worldStart) || !finite(worldEnd)
+                || isInvalidVector(worldStart) || isInvalidVector(worldEnd)
                 || worldStart.distanceToSqr(worldEnd) > MAX_REACH * MAX_REACH) return Optional.empty();
         var pose = projection.renderPose(partialTick);
         var localStart = pose.worldToLocalPoint(worldStart);
@@ -75,8 +75,8 @@ public final class NativeStructureRaycast {
                 worldStart.distanceToSqr(worldPoint), localHit.isInside()));
     }
 
-    private static boolean finite(Vec3 point) {
-        return point != null && Double.isFinite(point.x) && Double.isFinite(point.y) && Double.isFinite(point.z);
+    private static boolean isInvalidVector(Vec3 point) {
+        return point == null || !Double.isFinite(point.x) || !Double.isFinite(point.y) || !Double.isFinite(point.z);
     }
 
     public record Hit(

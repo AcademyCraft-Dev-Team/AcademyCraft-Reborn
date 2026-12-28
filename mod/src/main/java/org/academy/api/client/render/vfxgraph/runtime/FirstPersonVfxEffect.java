@@ -1,11 +1,10 @@
 package org.academy.api.client.render.vfxgraph.runtime;
 
-import org.academy.api.client.render.gpu.Graphics;
-import com.mojang.blaze3d.systems.RenderSystem;
-import org.academy.api.client.render.gpu.GpuTextureView;
 import net.minecraft.client.Minecraft;
-import org.academy.api.client.render.state.CameraRenderState;
 import net.minecraft.resources.ResourceLocation;
+import org.academy.api.client.render.gpu.GpuTextureView;
+import org.academy.api.client.render.gpu.Graphics;
+import org.academy.api.client.render.state.CameraRenderState;
 import org.academy.api.client.render.vfxgraph.render.GraphCamera;
 import org.academy.api.client.render.vfxgraph.render.VfxGraphRenderer;
 import org.academy.api.client.render.vfxgraph.shape.SurfaceSampler;

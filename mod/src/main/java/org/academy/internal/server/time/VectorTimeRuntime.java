@@ -106,7 +106,7 @@ public final class VectorTimeRuntime {
         }
         var session = new Rate(actor, target, scale,
                 duration(ticks, target instanceof Player && target != actor, scale == 0), preview);
-        if (!inRange(actor, target, session.binding) || !session.allowed()) {
+        if (outOfRange(actor, target, session.binding) || !session.allowed()) {
             throw new IllegalArgumentException("Target cannot receive this rate");
         }
         return session;
@@ -204,7 +204,7 @@ public final class VectorTimeRuntime {
 
     public static VectorTimeEffects.Recording record(AbilityActorContext context, LivingEntity target, boolean redirect) {
         var actor = actor(context);
-        if (target == null || !inRange(actor, target, PrecisionTarget.current(actor))) {
+        if (target == null || outOfRange(actor, target, PrecisionTarget.current(actor))) {
             throw new IllegalArgumentException("Out of recording range");
         }
         var session = new VectorMotionRecording(actor, target, redirect);
@@ -212,9 +212,9 @@ public final class VectorTimeRuntime {
         return session;
     }
 
-    private static boolean inRange(LivingEntity actor, Entity target, @Nullable PrecisionTarget binding) {
-        return binding == null ? actor.level() == target.level() && actor.distanceToSqr(target) <= 24 * 24
-                : binding.entity() == target && binding.valid();
+    private static boolean outOfRange(LivingEntity actor, Entity target, @Nullable PrecisionTarget binding) {
+        return !(binding == null ? actor.level() == target.level() && actor.distanceToSqr(target) <= 24 * 24
+                : binding.entity() == target && binding.valid());
     }
 
     private static LivingEntity actor(AbilityActorContext context) {

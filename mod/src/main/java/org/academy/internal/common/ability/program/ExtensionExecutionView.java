@@ -35,7 +35,7 @@ final class ExtensionExecutionView implements ProgramExecutionContext {
         if (!active || !(targetResolver().map(ProgramTargetResolver::caster).orElse(null)
                 instanceof ServerPlayer player)) return Optional.empty();
         var projection = ProgramProjection.handles(vm).find(handle);
-        if (projection == null || projection.level() != player.serverLevel() || !projection.available(player, false)) {
+        if (projection == null || projection.level() != player.level() || !projection.available(player, false)) {
             return Optional.empty();
         }
         return Optional.of(handle.entity().isPresent() ? new ProgramFactor.Entity(handle.entity().get())

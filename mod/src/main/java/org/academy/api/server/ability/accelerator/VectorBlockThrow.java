@@ -142,7 +142,7 @@ public final class VectorBlockThrow implements AutoCloseable {
 
     public State tick() {
         if (state != State.FLYING) return state;
-        if (player.serverLevel() != level || !player.isAlive() || player.hasDisconnected() || !player.mayBuild()) {
+        if (player.level() != level || !player.isAlive() || player.hasDisconnected() || !player.mayBuild()) {
             close();
             return state;
         }
@@ -213,7 +213,7 @@ public final class VectorBlockThrow implements AutoCloseable {
     }
 
     private static boolean canBreak(ServerPlayer player, BlockPos pos) {
-        return mayBreak(player) && player.serverLevel().getBlockState(pos).getDestroySpeed(player.serverLevel(), pos) >= 0;
+        return mayBreak(player) && player.level().getBlockState(pos).getDestroySpeed(player.serverLevel(), pos) >= 0;
     }
 
     private void place(BlockPos pos, boolean replace) {
@@ -263,7 +263,7 @@ public final class VectorBlockThrow implements AutoCloseable {
         state = State.FAILED;
         if ((!retired && !body.retire()) || !consumed) return;
         var remainder = reserved.copy();
-        if (player.serverLevel() == level && player.isAlive() && !player.hasDisconnected()) player.getInventory().add(remainder);
+        if (player.level() == level && player.isAlive() && !player.hasDisconnected()) player.getInventory().add(remainder);
         if (!remainder.isEmpty()) Block.popResource(level, BlockPos.containing(center), remainder);
     }
 

@@ -9,6 +9,7 @@ import net.minecraft.server.MinecraftServer;
 import net.minecraft.world.level.saveddata.SavedData;
 import org.academy.api.common.data.SavedDataType;
 import org.academy.AcademyCraft;
+import org.jspecify.annotations.Nullable;
 
 import java.util.HashMap;
 import java.util.Map;
@@ -65,12 +66,12 @@ public final class PvpCooldownData extends SavedData {
         return SAVED_DATA_TYPE.get(server.overworld().getDataStorage());
     }
 
-    public int remainingTicks(UUID playerId) {
+    public int remainingTicks(@Nullable UUID playerId) {
         if (playerId == null) return 0;
         return Math.max(0, remainingTicks.getOrDefault(playerId, 0));
     }
 
-    public void startOrRefresh(UUID playerId, int durationTicks) {
+    public void startOrRefresh(@Nullable UUID playerId, int durationTicks) {
         if (playerId == null || durationTicks <= 0) return;
         if (remainingTicks.getOrDefault(playerId, 0) == durationTicks) return;
         remainingTicks.put(playerId, durationTicks);
@@ -80,7 +81,7 @@ public final class PvpCooldownData extends SavedData {
     /**
      * Advances one online tick for exactly one UUID; offline UUIDs are deliberately untouched.
      */
-    public void tickOnline(UUID playerId) {
+    public void tickOnline(@Nullable UUID playerId) {
         if (playerId == null) return;
         var remaining = remainingTicks.get(playerId);
         if (remaining == null) return;

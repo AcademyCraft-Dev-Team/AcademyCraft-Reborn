@@ -237,12 +237,17 @@ public final class AcademyCraftServer {
         return abilityConfig;
     }
 
+    @SubscribeEvent(priority = EventPriority.HIGH)
+    public static void tickAbilityPrograms(ServerTickEvent.Post event) {
+        var server = event.getServer();
+        SurvivalDefenseRuntime.tickAll(server);
+        ServerProgramScheduler.tick(server);
+    }
+
     @SubscribeEvent
     public static void onServerTick(ServerTickEvent.Post event) {
         var server = event.getServer();
         var instance = server.getAcademyCraftServer();
-        SurvivalDefenseRuntime.tickAll(server);
-        ServerProgramScheduler.tick(server);
         MusicRoomManager.tick(server);
         ServerJukeboxManager.tick(server);
         instance.saveWorldDataOnTick(server.getTickCount());

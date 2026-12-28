@@ -33,15 +33,15 @@ public final class ProgramBookCodec {
                 List.of(new ProgramBook.Slot(program)), packages), true);
     }
 
-    public static boolean isPackageEdit(byte[] payload) {
+    public static boolean isPackageEdit(byte @Nullable [] payload) {
         return payload != null && payload.length > 0 && payload[0] == PACKAGE_VERSION;
     }
 
-    public static DecodeResult decodePackageLibrary(byte[] encoded) {
+    public static DecodeResult decodePackageLibrary(byte @Nullable [] encoded) {
         if (!isPackageEdit(encoded)) return malformed();
         var decoded = decode(encoded);
-        if (!decoded.valid()) return decoded;
-        var book = decoded.book();
+        var book = decoded.bookIfValid();
+        if (book == null) return decoded;
         return book.schemaVersion() == ProgramBook.CURRENT_SCHEMA_VERSION && book.slots().size() == 1
                 && book.slot(0).empty() ? decoded : malformed();
     }
@@ -99,7 +99,7 @@ public final class ProgramBookCodec {
         return encoded;
     }
 
-    public static DecodeResult decode(byte[] encoded) {
+    public static DecodeResult decode(byte @Nullable [] encoded) {
         if (encoded == null || encoded.length == 0) return malformed();
         if (encoded.length > MAX_BOOK_ENCODED_BYTES) {
             return new DecodeResult(null, Diagnostic.TOO_LARGE);
@@ -138,18 +138,19 @@ public final class ProgramBookCodec {
         }
     }
 
-    public static ProgramDecodeResult decodeProgram(byte[] encoded) {
+    public static ProgramDecodeResult decodeProgram(byte @Nullable [] encoded) {
         if (encoded != null && encoded.length > MAX_PROGRAM_ENCODED_BYTES) {
             return new ProgramDecodeResult(null, Diagnostic.TOO_LARGE);
         }
         var decoded = decode(encoded);
-        if (!decoded.valid()) {
+        var book = decoded.bookIfValid();
+        if (book == null) {
             return new ProgramDecodeResult(null, decoded.diagnostic);
         }
-        if (decoded.book.slots().size() != 1 || !decoded.book.packages().isEmpty()) {
+        if (book.slots().size() != 1 || !book.packages().isEmpty()) {
             return new ProgramDecodeResult(null, Diagnostic.MALFORMED);
         }
-        return new ProgramDecodeResult(decoded.book.slot(0).program(), Diagnostic.OK);
+        return new ProgramDecodeResult(book.slot(0).program(), Diagnostic.OK);
     }
 
     private static void writePorts(DataOutputStream data, List<ProgramPackage.Port> ports) throws IOException {
@@ -315,8 +316,12 @@ public final class ProgramBookCodec {
     }
 
     public record DecodeResult(@Nullable ProgramBook book, Diagnostic diagnostic) {
+        private @Nullable ProgramBook bookIfValid() {
+            return diagnostic == Diagnostic.OK ? book : null;
+        }
+
         public boolean valid() {
-            return diagnostic == Diagnostic.OK && book != null;
+            return bookIfValid() != null;
         }
     }
 

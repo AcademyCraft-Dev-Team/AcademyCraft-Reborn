@@ -1,6 +1,5 @@
 package org.academy.internal.server.misaka;
 
-import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import org.academy.api.common.misaka.MisakaNAT;
 import org.academy.internal.common.misaka.MisakaNetworkPermission;
@@ -21,7 +20,7 @@ public final class MisakaNetManageSupport {
     private MisakaNetManageSupport() {
     }
 
-    public static boolean canManage(ServerPlayer player, @Nullable MisakaSisterRecord record) {
+    public static boolean canManage(@Nullable ServerPlayer player, @Nullable MisakaSisterRecord record) {
         if (record == null || player == null || record.networkNodePos == null) {
             return false;
         }
@@ -49,7 +48,7 @@ public final class MisakaNetManageSupport {
 
     public static @Nullable MisakaNetManageDataPacket buildManagePage(
             ServerPlayer player,
-            UUID misakaUuid,
+            @Nullable UUID misakaUuid,
             int pageIndex
     ) {
         var server = player.serverLevel().getServer();
@@ -62,7 +61,7 @@ public final class MisakaNetManageSupport {
         }
 
         PerceptionService.tryIntegrateIfEligible(server, record);
-        var level = (ServerLevel) player.serverLevel();
+        var level = player.serverLevel();
         MisakaComputeIndex.get(server).rebuildIfDirty(server);
         var overworld = server.overworld();
         var networkId = MisakaNAT.get().resolveNetworkId(overworld, record.networkNodePos);
@@ -153,7 +152,7 @@ public final class MisakaNetManageSupport {
         );
     }
 
-    public static boolean setAllocations(ServerPlayer player, UUID misakaUuid, Map<UUID, Integer> percents) {
+    public static boolean setAllocations(ServerPlayer player, @Nullable UUID misakaUuid, Map<UUID, Integer> percents) {
         var server = player.serverLevel().getServer();
         if (server == null || misakaUuid == null) {
             return false;
@@ -185,8 +184,8 @@ public final class MisakaNetManageSupport {
 
     public static boolean disconnectSister(
             ServerPlayer actor,
-            UUID consoleMisakaUuid,
-            UUID targetMisakaUuid
+            @Nullable UUID consoleMisakaUuid,
+            @Nullable UUID targetMisakaUuid
     ) {
         if (actor == null || consoleMisakaUuid == null || targetMisakaUuid == null) {
             return false;
@@ -219,8 +218,8 @@ public final class MisakaNetManageSupport {
 
     public static boolean setMemberPermission(
             ServerPlayer actor,
-            UUID misakaUuid,
-            String targetPlayerName,
+            @Nullable UUID misakaUuid,
+            @Nullable String targetPlayerName,
             MisakaNetworkPermission permission,
             boolean grant
     ) {

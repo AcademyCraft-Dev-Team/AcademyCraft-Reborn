@@ -36,7 +36,7 @@ public final class OrientationTargets {
         var vector = new Vec3(error.x * sign, error.y * sign, error.z * sign);
         double sin = magnitude(vector);
         if (sin == 0.0) return Vec3.ZERO;
-        double angle = 2.0 * Math.atan2(sin, Math.max(0.0, Math.min(1.0, error.w * sign)));
+        double angle = 2.0 * Math.atan2(sin, Math.clamp(error.w * sign, 0.0, 1.0));
         return vector.scale(angle / sin);
     }
 

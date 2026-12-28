@@ -40,7 +40,7 @@ public final class WingFlightRuntime {
 
     private static Session session(ServerPlayer player, Skill skill) {
         var session = SESSIONS.get(player);
-        if (session == null || session.skill != skill || session.level != player.serverLevel()) {
+        if (session == null || session.skill != skill || session.level != player.level()) {
             session = new Session(player, skill);
             SESSIONS.put(player, session);
         }
@@ -84,7 +84,7 @@ public final class WingFlightRuntime {
     }
 
     @SubscribeEvent
-    public static void onServerStopped(ServerStoppedEvent event) {
+    public static void onServerStopped(ServerStoppedEvent ignored) {
         SESSIONS.clear();
     }
 }

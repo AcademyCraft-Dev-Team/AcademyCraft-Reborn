@@ -5,6 +5,7 @@ import net.neoforged.neoforge.common.NeoForge;
 import org.academy.api.common.ability.LearningHelper;
 import org.academy.api.common.ability.Skill;
 import org.academy.api.common.ability.SkillSystems;
+import org.academy.api.common.ability.data.SkillData;
 import org.academy.api.common.ability.event.SkillExecutionPreEvent;
 
 /**
@@ -18,7 +19,7 @@ public final class SkillAvailability {
         return skill.isAccessible(subject) && SkillTuning.isSkillEnabled(subject, skill)
                 && LearningHelper.isSkillAvailableForCategory(SkillSystems.of(subject)
                 .getPlayerAbilityCategory(subject.getUUID()), skill)
-                && skill.getRuntimeData(subject).map(data -> data.isEnabled()).orElse(false);
+                && skill.getRuntimeData(subject).map(SkillData::isEnabled).orElse(false);
     }
 
     /**

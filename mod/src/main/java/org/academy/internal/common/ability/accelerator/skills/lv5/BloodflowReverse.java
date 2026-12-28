@@ -384,7 +384,7 @@ public class BloodflowReverse extends Skill {
             data.putInt(EFFECT_KEY, stacks);
         }
 
-        public static float adjustHealing(LivingEntity entity, float amount) {
+        public static float adjustHealing(@Nullable LivingEntity entity, float amount) {
             if (entity == null || !(amount > 0.0f) || entity.level().isClientSide()) return amount;
             var reduction = TimedSkillEffectRuntime.maxValueForTarget(
                     entity.getUUID(),

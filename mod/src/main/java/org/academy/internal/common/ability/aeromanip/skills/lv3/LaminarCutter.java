@@ -212,7 +212,7 @@ public final class LaminarCutter extends Skill {
         }
 
         public static boolean tryProgramCast(
-                ServerPlayer player,
+                @Nullable ServerPlayer player,
                 Vec3 direction,
                 float maximumRange,
                 float damageScale,
@@ -224,7 +224,7 @@ public final class LaminarCutter extends Skill {
         }
 
         public static boolean tryProgramCast(
-                ServerPlayer player,
+                @Nullable ServerPlayer player,
                 Vec3 direction,
                 float maximumRange,
                 float damageScale,
@@ -317,7 +317,7 @@ public final class LaminarCutter extends Skill {
             return tier == AeromanipChargeTier.INSTANT ? 0.55 : 1.25;
         }
 
-        public static Vec3 bladeRight(Vec3 direction) {
+        public static Vec3 bladeRight(@Nullable Vec3 direction) {
             if (direction == null || !Double.isFinite(direction.x)
                     || !Double.isFinite(direction.y) || !Double.isFinite(direction.z)) {
                 return new Vec3(1.0, 0.0, 0.0);
@@ -433,7 +433,7 @@ public final class LaminarCutter extends Skill {
                     bladePlaneDirection, airCostMultiplier, null);
         }
 
-        public static boolean tryProgramCast(ServerPlayer player, Vec3 origin, Vec3 direction, float maximumRange,
+        public static boolean tryProgramCast(@Nullable ServerPlayer player, Vec3 origin, Vec3 direction, float maximumRange,
                 float damageScale, float baseCost, AeromanipChargeTier tier, @Nullable Vec3 bladePlaneDirection,
                 float airCostMultiplier, @Nullable ProgramProjection projection) {
             if (player == null || origin == null || direction == null
@@ -554,10 +554,10 @@ public final class LaminarCutter extends Skill {
                     if (force > 0.0) {
                         EntityMotionGuard.runWithMotionSource(player, () ->
                                 AeromanipTargeting.addClampedVelocity(
-                                        target, direction.scale(knockback(tier) * force)));
+                                        target, direction.scale(knockback(tier) * force), cutPlane));
                     }
                     if (tier == AeromanipChargeTier.FULL) {
-                        damageEquipment(target, 80);
+                        damageEquipment(target);
                         if (context.milestone() >= 2) disarm(player, target);
                     }
                     if (context.milestone() >= 3) applyFracture(player, target);
@@ -617,24 +617,6 @@ public final class LaminarCutter extends Skill {
             var area = new BladeArea(bladeRight, bladeNormal, halfWidth);
             return area.searchBounds(start, normalized, range).intersects(targetBounds)
                     && ViewTargetScanner.matches(start, normalized, range, area, targetBounds);
-        }
-
-        private static boolean intersectsBlade(LivingEntity target, Vec3 start, Vec3 direction,
-                                               Vec3 bladeRight, Vec3 bladeNormal, double range) {
-            return intersectsBlade(target, start, direction, bladeRight, bladeNormal, range,
-                    BLADE_HALF_WIDTH);
-        }
-
-        private static boolean intersectsBlade(LivingEntity target, Vec3 start, Vec3 direction,
-                                               Vec3 bladeRight, Vec3 bladeNormal, double range,
-                                               double halfWidth) {
-            return ViewTargetScanner.matches(
-                    start,
-                    direction,
-                    range,
-                    new BladeArea(bladeRight, bladeNormal, halfWidth),
-                    target.getBoundingBox()
-            );
         }
 
         private record BladeArea(
@@ -708,8 +690,8 @@ public final class LaminarCutter extends Skill {
                     && LevelUtil.canBreakBlock(state, view, pos, miningLevel);
         }
 
-        private static void damageEquipment(LivingEntity target, int amount) {
-            AbilityHitEffects.damageEquipment(target, amount, true);
+        private static void damageEquipment(LivingEntity target) {
+            AbilityHitEffects.damageEquipment(target, 80, true);
         }
 
         private static void disarm(ServerPlayer owner, LivingEntity target) {
@@ -737,7 +719,7 @@ public final class LaminarCutter extends Skill {
             TimedSkillEffectRuntime.put(owner, target.getUUID(), skill, "fracture", 100, (float) -amount);
             TimedSkillEffectRuntime.schedule(owner, 100, () -> {
                 if (TimedSkillEffectRuntime.get(owner.getUUID(), target.getUUID(), skill,
-                        "fracture", owner.serverLevel().getGameTime()).isEmpty()) {
+                        "fracture", owner.level().getGameTime()).isEmpty()) {
                     var targetArmor = target.getAttribute(Attributes.ARMOR);
                     if (targetArmor != null) targetArmor.removeModifier(LAMINAR_FRACTURE_ID);
                 }

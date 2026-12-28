@@ -52,18 +52,16 @@ public final class VacuumVisualClient {
         if (level != Minecraft.getInstance().level) { clear(); level = Minecraft.getInstance().level; }
     }
     private static void clear() { ACTIVE.values().forEach(value -> value.effect.stop()); ACTIVE.clear(); }
-    @SubscribeEvent public static void tick(ClientTickEvent.Post event) {
+    @SubscribeEvent public static void tick(ClientTickEvent.Post ignored) {
         world(); ticks++;
         ACTIVE.values().removeIf(value -> {
             if (value.expires > ticks) return false;
             value.effect.stop(); return true;
         });
     }
-    @SubscribeEvent public static void logout(ClientPlayerNetworkEvent.LoggingOut event) { clear(); level = null; }
+    @SubscribeEvent public static void logout(ClientPlayerNetworkEvent.LoggingOut ignored) { clear(); level = null; }
     @SubscribeEvent
     public static void resources(RegisterClientReloadListenersEvent event) {
-        event.registerReloadListener((ResourceManagerReloadListener) resources -> {
-            clear();
-        });
+        event.registerReloadListener((ResourceManagerReloadListener) resources -> clear());
     }
 }

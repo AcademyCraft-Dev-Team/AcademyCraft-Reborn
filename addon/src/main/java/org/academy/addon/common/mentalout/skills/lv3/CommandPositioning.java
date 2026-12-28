@@ -1,10 +1,8 @@
 package org.academy.addon.common.mentalout.skills.lv3;
 
-import org.academy.api.common.network.AcademyStreamCodecs;
 import com.mojang.blaze3d.platform.InputConstants;
 import io.netty.buffer.ByteBuf;
 import net.minecraft.network.chat.Component;
-import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
@@ -30,6 +28,7 @@ import org.academy.api.client.util.ClientUtil;
 import org.academy.api.common.ability.*;
 import org.academy.api.common.entitycontrol.*;
 import org.academy.api.common.gson.TypeHandler;
+import org.academy.api.common.network.AcademyStreamCodecs;
 import org.academy.api.server.ability.AbilityCastPresentation;
 import org.academy.api.server.vanilla.MinecraftServerContext;
 import org.jspecify.annotations.Nullable;
@@ -339,8 +338,8 @@ public final class CommandPositioning extends Skill {
                 MentaloutVisualEffects.remotePulse(player);
                 if (destination instanceof ControlDestination.Position point) {
                     MentaloutVisualEffects.commandPing(player, point.value());
-                } else if (destination instanceof ControlDestination.Entity entity
-                        && player.serverLevel().getEntity(entity.uuid()) instanceof LivingEntity target) {
+                } else if (destination instanceof ControlDestination.Entity(var entityId)
+                        && player.serverLevel().getEntity(entityId) instanceof LivingEntity target) {
                     MentaloutVisualEffects.commandPing(player, target.position());
                 }
             }

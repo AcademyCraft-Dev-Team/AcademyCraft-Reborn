@@ -50,7 +50,7 @@ public final class HighSpeedJetThrust {
         targets.forEach((target, pending) -> {
             var thrust = pending.thrust;
             if (!target.isAlive() || target.level() != level
-                    || (pending.projection == null ? pending.owner.serverLevel() != level : !pending.projection.validOrigin(pending.owner))
+                    || (pending.projection == null ? pending.owner.level() != level : !pending.projection.validOrigin(pending.owner))
                     || thrust.delta.lengthSqr() <= 1.0e-8) return;
             EntityMotionGuard.runWithMotionSource(pending.owner, () -> {
                 var limit = thrust.speedLimit();
@@ -64,7 +64,7 @@ public final class HighSpeedJetThrust {
     }
 
     @SubscribeEvent
-    public static void onServerStopped(ServerStoppedEvent event) {
+    public static void onServerStopped(ServerStoppedEvent ignored) {
         PENDING.clear();
     }
 

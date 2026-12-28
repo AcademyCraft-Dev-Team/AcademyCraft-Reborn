@@ -51,8 +51,8 @@ public final class AcceleratorVisualPacket extends Packet<ClientPacketListener, 
         this.dimension = Objects.requireNonNull(dimension, "dimension");
         this.kind = Objects.requireNonNull(kind, "kind");
         if (actorEntityId < -1 || targetEntityId < -1) throw new IllegalArgumentException("Invalid visual entity ID");
-        if (origin == null || !validCoordinate(origin.x) || !validCoordinate(origin.y)
-                || !validCoordinate(origin.z)) throw new IllegalArgumentException("Invalid visual origin");
+        if (origin == null || invalidCoordinate(origin.x) || invalidCoordinate(origin.y)
+                || invalidCoordinate(origin.z)) throw new IllegalArgumentException("Invalid visual origin");
         if (!finite(direction) || !Float.isFinite(scale)) {
             throw new IllegalArgumentException("Non-finite Accelerator visual state");
         }
@@ -66,8 +66,8 @@ public final class AcceleratorVisualPacket extends Packet<ClientPacketListener, 
         this.durationTicks = Math.clamp(durationTicks, 1, 120);
     }
 
-    private static boolean validCoordinate(double value) {
-        return Double.isFinite(value) && Math.abs(value) <= 30_000_000.0;
+    private static boolean invalidCoordinate(double value) {
+        return !Double.isFinite(value) || Math.abs(value) > 30_000_000.0;
     }
 
     private static boolean finite(Vec3 vector) {

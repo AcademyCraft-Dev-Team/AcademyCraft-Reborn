@@ -1,14 +1,12 @@
 package org.academy.api.client.render.vfxgraph.curve;
 import org.academy.VfxSeriesTestRegistration;
-import org.academy.internal.client.render.vfxgraph.arc.ArcTestSupport;
-import org.academy.internal.client.render.vfxgraph.arc.SurfaceConstraint;
-
 import org.academy.api.client.render.graph.registry.SimpleNodeRegistry;
 import org.academy.api.client.render.vfxgraph.model.*;
 import org.academy.api.client.render.vfxgraph.nodes.VfxBlockRegistry;
 import org.academy.api.client.render.vfxgraph.operator.VfxOperatorRegistry;
 import org.academy.api.client.render.vfxgraph.operator.VfxOperators;
 import org.academy.api.client.render.vfxgraph.sim.VfxSystemSimulator;
+import org.academy.internal.client.render.vfxgraph.arc.ArcTestSupport;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
@@ -24,13 +22,12 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class SurfaceArcBlockTest {
     private VfxBlockRegistry blocks;
     private VfxOperatorRegistry ops;
-    private SimpleNodeRegistry metadata;
 
     @BeforeEach
     void setUp() {
         blocks = new VfxBlockRegistry();
         ops = new VfxOperatorRegistry();
-        metadata = new SimpleNodeRegistry();
+        var metadata = new SimpleNodeRegistry();
         VfxSeriesTestRegistration.registerAll(metadata, blocks);
         VfxOperators.registerAll(metadata, ops);
     }

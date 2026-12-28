@@ -12,7 +12,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 @Mixin(KeyMapping.class)
 public abstract class MixinKeyMapping {
     @Inject(method = "click", at = @At("HEAD"))
-    private static void academy$observeAttackClick(InputConstants.Key key, CallbackInfo ci) {
+    private static void academy$observeAttackClick(InputConstants.Key key, CallbackInfo ignoredCi) {
         TemporalClientRuntime.runInputFallback(() -> AbilityAttackInput.keyClicked(key));
     }
 }

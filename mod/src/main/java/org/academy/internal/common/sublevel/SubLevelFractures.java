@@ -15,6 +15,7 @@ import net.minecraft.world.phys.Vec3;
 import org.academy.AcademyCraft;
 import org.academy.api.common.structure.StructureBlockData;
 import org.academy.api.common.structure.StructureRef;
+import org.academy.internal.common.structure.space.NativeStructureView;
 import org.academy.nativebridge.physics.PhysicsVector;
 import org.academy.internal.common.structure.transaction.StructureCellPayload;
 import org.academy.internal.common.structure.transaction.StructureTransactionJournal;
@@ -74,11 +75,12 @@ public final class SubLevelFractures {
 
     public static boolean splitDisconnected(SubLevelRuntime runtime, SubLevelId id) {
         var source = runtime.get(id).orElse(null);
+        var host = runtime.host();
         if (source == null || source.state() != SubLevelState.ACTIVE && source.state() != SubLevelState.SLEEPING
-                || pending(runtime.host(), id)) return false;
-        if (!LiveStructureProvenance.healthy(runtime.host().getServer())) return false;
+                || pending(host, id)) return false;
+        if (!LiveStructureProvenance.healthy(host.getServer())) return false;
         var view = runtime.view(id);
-        var components = SubLevelConnectedComponents.find(view.cells().stream().map(cell -> cell.position()).toList());
+        var components = SubLevelConnectedComponents.find(view.cells().stream().map(NativeStructureView.Cell::position).toList());
         if (components.size() < 2) return false;
         var storage = runtime.storage();
         var entities = storage.loadedEntities(source.plot());
@@ -86,21 +88,22 @@ public final class SubLevelFractures {
         var motion = runtime.universe().motion(id).orElse(null);
         if (motion == null) return false;
         var images = new ArrayList<StructureTransactionJournal.Cell>();
+        var storageLevel = storage.level();
         for (var component : components) {
             boolean collidable = component.stream().anyMatch(position -> {
                 var world = storage.worldPosition(source.plot(), position);
-                return !storage.level().getBlockState(world).getCollisionShape(storage.level(), world).isEmpty();
+                return !storageLevel.getBlockState(world).getCollisionShape(storageLevel, world).isEmpty();
             });
 
             if (!collidable) return false;
             var child = SubLevelId.random();
-            if (!StructureCellPayload.completePairs(storage.level(), component.stream()
+            if (!StructureCellPayload.completePairs(storageLevel, component.stream()
                     .map(pos -> storage.worldPosition(source.plot(), pos)).toList())) return false;
             for (var position : component) {
                 var world = storage.worldPosition(source.plot(), position);
-                var state = storage.level().getBlockState(world);
-                if (StructureCellPayload.rejection(storage.level(), world, state, storage.level().getBlockEntity(world)) != null) return false;
-                var payload = StructureCellPayload.encode(storage.level(), StructureCellPayload.read(storage.level(), world));
+                var state = storageLevel.getBlockState(world);
+                if (StructureCellPayload.rejection(storageLevel, world, state, storageLevel.getBlockEntity(world)) != null) return false;
+                var payload = StructureCellPayload.encode(storageLevel, StructureCellPayload.read(storageLevel, world));
                 payload.putString("child", child.value().toString());
                 images.add(new StructureTransactionJournal.Cell(position, payload));
             }
@@ -115,9 +118,9 @@ public final class SubLevelFractures {
         images.set(0, new StructureTransactionJournal.Cell(images.getFirst().position(), metadata));
         if (!runtime.flushPlotChunks(id)) return false;
         var record = new StructureTransactionJournal.Record(UUID.randomUUID(), BACKEND,
-                runtime.host().dimension().location(), BlockPos.ZERO, StructureTransactionJournal.Stage.TARGET_ALLOCATED,
+                host.dimension().location(), BlockPos.ZERO, StructureTransactionJournal.Stage.TARGET_ALLOCATED,
                 id.value(), envelope(images), null);
-        var journal = journal(runtime.host().getServer());
+        var journal = journal(host.getServer());
         try {
             persist(runtime, journal, record);
             runtime.isolateRestoration(id);
@@ -125,7 +128,7 @@ public final class SubLevelFractures {
                 var bounds = bounds(group.getValue());
                 var child = runtime.createStaged(group.getKey(), bounds, source.pose()).orElseThrow();
                 if (!storage.ensureBounds(child.plot(), bounds)) throw new IllegalStateException("Fragment plot unavailable");
-                for (var cell : group.getValue()) StructureCellPayload.write(storage.level(),
+                for (var cell : group.getValue()) StructureCellPayload.write(storageLevel,
                         storage.worldPosition(child.plot(), cell.position()), image(runtime, cell), SubLevelCaptureService.TRANSACTION_FLAGS);
                 if (!runtime.flushPlotChunks(child.id())) throw new IllegalStateException("Fragment save failed");
             }
@@ -143,17 +146,18 @@ public final class SubLevelFractures {
             runtime.isolateRestoration(id);
             for (var child : groups(record).keySet()) runtime.isolateRestoration(child);
             recover(runtime);
-            return pending(runtime.host(), id) || runtime.get(id).isEmpty();
+            return pending(host, id) || runtime.get(id).isEmpty();
         }
     }
 
     public static void recover(SubLevelRuntime runtime) {
-        var journal = journal(runtime.host().getServer());
-        var observed = observation(runtime.host().getServer());
+        var host = runtime.host();
+        var journal = journal(host.getServer());
+        var observed = observation(host.getServer());
         var snapshot = observed.snapshot();
         if (observed.uncertain()) return;
         for (var record : snapshot.records()) {
-            if (!record.hostDimension().equals(runtime.host().dimension().location())) continue;
+            if (!record.hostDimension().equals(host.dimension().location())) continue;
             try {
                 if (!BACKEND.equals(record.backend())) throw new IllegalStateException("Unexpected fracture journal backend");
                 if (record.stage() == StructureTransactionJournal.Stage.PUBLISHED) {
@@ -202,15 +206,16 @@ public final class SubLevelFractures {
         var parentId = new SubLevelId(record.targetStructure());
         var parent = runtime.get(parentId).orElse(null);
         var parentRef = reference(runtime, parentId);
+        var host = runtime.host();
         if (parent != null) {
             runtime.isolateRestoration(parentId);
-            if (!LiveStructureProvenance.healthy(runtime.host().getServer())) throw new IllegalStateException("Fragment provenance ledger unavailable");
+            if (!LiveStructureProvenance.healthy(host.getServer())) throw new IllegalStateException("Fragment provenance ledger unavailable");
             var expectedPositions = new HashSet<>(cells(record).stream().map(StructureTransactionJournal.Cell::position).toList());
             if (PlotView.capture(runtime.storage(), parent.plot(), parent.localBounds()).cells().stream()
                     .anyMatch(cell -> !expectedPositions.contains(cell.position()))) throw new IllegalStateException("Unexpected source cells");
-            boolean marked = LiveStructureProvenance.metadata(runtime.host().getServer(), parentRef).isPresent();
+            boolean marked = LiveStructureProvenance.metadata(host.getServer(), parentRef).isPresent();
             for (var child : groups(record).keySet()) if (marked && !LiveStructureProvenance.commitFragment(
-                    runtime.host().getServer(), reference(runtime, child), parentRef, runtime.host().getGameTime())) {
+                    host.getServer(), reference(runtime, child), parentRef, host.getGameTime())) {
                 throw new IllegalStateException("Fragment provenance unavailable");
             }
             for (var cell : cells(record)) {
@@ -234,15 +239,15 @@ public final class SubLevelFractures {
             var velocity = linear.add(angular.cross(childCenter.subtract(center)));
             if (!runtime.universe().setVelocity(childId, physics(velocity), physics(angular))) throw new IllegalStateException("Fragment velocity rejected");
             LiveStructureDamage.fragmentCreated(
-                    runtime.host(), parentRef, reference(runtime, childId));
+                    host, parentRef, reference(runtime, childId));
         }
         var mounts = new LinkedHashMap<BlockPos, StructureRef>();
         for (var group : groups(record).entrySet()) {
-            var child = LiveStructureProvenance.liveReference(runtime.host().getServer(), reference(runtime, group.getKey())).orElseThrow();
+            var child = LiveStructureProvenance.liveReference(host.getServer(), reference(runtime, group.getKey())).orElseThrow();
             for (var cell : group.getValue()) mounts.put(cell.position(), child);
         }
         var sourceBounds = new AABB(getVector(metadata, "sourceMin"), getVector(metadata, "sourceMax"));
-        for (var nozzle : runtime.host().getEntitiesOfClass(
+        for (var nozzle : host.getEntitiesOfClass(
                 HighSpeedJetNozzle.class, sourceBounds.inflate(2))) {
             var mount = nozzle.structureMount().orElse(null);
             if (mount == null || !mount.reference().id().equals(parentRef.id())
@@ -337,8 +342,11 @@ public final class SubLevelFractures {
     }
 
     private static AABB bounds(List<StructureTransactionJournal.Cell> cells) {
-        AABB bounds = null;
-        for (var cell : cells) { var box = new AABB(cell.position()); bounds = bounds == null ? box : bounds.minmax(box); }
+        var remaining = cells.iterator();
+        var bounds = new AABB(remaining.next().position());
+        while (remaining.hasNext()) {
+            bounds = bounds.minmax(new AABB(remaining.next().position()));
+        }
         return bounds;
     }
 

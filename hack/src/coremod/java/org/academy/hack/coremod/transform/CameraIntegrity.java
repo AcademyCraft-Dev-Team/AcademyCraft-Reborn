@@ -74,9 +74,11 @@ final class CameraIntegrity {
         var normal = new LabelNode();
         var code = new InsnList();
         boolean camera = call.owner.equals(CAMERA);
+        String guard = camera ? "protectsCamera" : "protectsLocalRender";
+        if (call.name.equals(PREFIX + "setup")) guard = "useProtectedCameraSetup";
         code.add(new VarInsnNode(Opcodes.ALOAD, camera ? receiver : receiver + 1));
         code.add(new MethodInsnNode(Opcodes.INVOKESTATIC, TemporalInputTransformer.RUNTIME,
-                camera ? "protectsCamera" : "protectsLocalRender", camera ? "(L" + CAMERA + ";)Z" : "(" + ENTITY + ")Z", false));
+                guard, camera ? "(L" + CAMERA + ";)Z" : "(" + ENTITY + ")Z", false));
         code.add(new JumpInsnNode(Opcodes.IFEQ, normal));
         code.add(new VarInsnNode(Opcodes.ALOAD, receiver));
         int local = receiver + 1;

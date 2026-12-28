@@ -34,9 +34,9 @@ public final class MisakaNetworkGovernance extends SavedData {
     );
 
     public record AdminEntry(UUID playerUuid, String nameCache) {
-        public AdminEntry {
-            playerUuid = playerUuid == null ? new UUID(0L, 0L) : playerUuid;
-            nameCache = nameCache == null ? "" : nameCache;
+        public AdminEntry(@Nullable UUID playerUuid, @Nullable String nameCache) {
+            this.playerUuid = playerUuid == null ? new UUID(0L, 0L) : playerUuid;
+            this.nameCache = nameCache == null ? "" : nameCache;
         }
 
         public static final Codec<AdminEntry> CODEC = RecordCodecBuilder.create(instance -> instance.group(
@@ -51,9 +51,13 @@ public final class MisakaNetworkGovernance extends SavedData {
             Map<UUID, Set<MisakaNetworkPermission>> memberPermissions,
             @Nullable UUID reconstructionUuid
     ) {
-        public NetworkGov {
-            admins = admins == null ? Map.of() : Map.copyOf(admins);
-            memberPermissions = memberPermissions == null ? Map.of() : copyPermMap(memberPermissions);
+        public NetworkGov(boolean hasEverIntegrated, @Nullable Map<UUID, AdminEntry> admins,
+                          @Nullable Map<UUID, Set<MisakaNetworkPermission>> memberPermissions,
+                          @Nullable UUID reconstructionUuid) {
+            this.hasEverIntegrated = hasEverIntegrated;
+            this.admins = admins == null ? Map.of() : Map.copyOf(admins);
+            this.memberPermissions = memberPermissions == null ? Map.of() : copyPermMap(memberPermissions);
+            this.reconstructionUuid = reconstructionUuid;
         }
 
         private static Map<UUID, Set<MisakaNetworkPermission>> copyPermMap(
@@ -86,7 +90,7 @@ public final class MisakaNetworkGovernance extends SavedData {
                                             return (Set<MisakaNetworkPermission>) set;
                                         },
                                         set -> set == null
-                                                ? List.<MisakaNetworkPermission>of()
+                                                ? List.of()
                                                 : set.stream().sorted().toList()
                                 )
                         )
@@ -148,7 +152,7 @@ public final class MisakaNetworkGovernance extends SavedData {
         return SAVED_DATA_TYPE.get(server.overworld().getDataStorage());
     }
 
-    public boolean hasEverIntegrated(UUID networkId) {
+    public boolean hasEverIntegrated(@Nullable UUID networkId) {
         if (networkId == null) {
             return false;
         }
@@ -156,7 +160,7 @@ public final class MisakaNetworkGovernance extends SavedData {
         return gov != null && gov.hasEverIntegrated;
     }
 
-    public Optional<UUID> reconstructionUuid(UUID networkId) {
+    public Optional<UUID> reconstructionUuid(@Nullable UUID networkId) {
         if (networkId == null) {
             return Optional.empty();
         }
@@ -164,7 +168,7 @@ public final class MisakaNetworkGovernance extends SavedData {
         return gov == null ? Optional.empty() : Optional.ofNullable(gov.reconstructionUuid);
     }
 
-    public void setReconstructionUuid(UUID networkId, @Nullable UUID misakaUuid) {
+    public void setReconstructionUuid(@Nullable UUID networkId, @Nullable UUID misakaUuid) {
         if (networkId == null) {
             return;
         }
@@ -203,7 +207,7 @@ public final class MisakaNetworkGovernance extends SavedData {
         return false;
     }
 
-    public boolean hasPermission(@Nullable Player player, @Nullable UUID networkId, MisakaNetworkPermission required) {
+    public boolean hasPermission(@Nullable Player player, @Nullable UUID networkId, @Nullable MisakaNetworkPermission required) {
         if (player == null || networkId == null || required == null) {
             return false;
         }
@@ -214,7 +218,7 @@ public final class MisakaNetworkGovernance extends SavedData {
         return hasPermission(player.getUUID(), networkId, required);
     }
 
-    public boolean hasPermission(UUID playerUuid, @Nullable UUID networkId, MisakaNetworkPermission required) {
+    public boolean hasPermission(@Nullable UUID playerUuid, @Nullable UUID networkId, @Nullable MisakaNetworkPermission required) {
         if (playerUuid == null || networkId == null || required == null) {
             return false;
         }
@@ -232,7 +236,7 @@ public final class MisakaNetworkGovernance extends SavedData {
         return MisakaNetworkPermission.anyImplies(held == null ? Set.of() : held, required);
     }
 
-    public void grant(UUID networkId, UUID playerUuid, @Nullable String nameCache, MisakaNetworkPermission permission) {
+    public void grant(@Nullable UUID networkId, @Nullable UUID playerUuid, @Nullable String nameCache, MisakaNetworkPermission permission) {
         if (networkId == null || playerUuid == null || permission == null) {
             return;
         }
@@ -252,7 +256,7 @@ public final class MisakaNetworkGovernance extends SavedData {
         setDirty();
     }
 
-    public void revoke(UUID networkId, UUID playerUuid, MisakaNetworkPermission permission) {
+    public void revoke(@Nullable UUID networkId, @Nullable UUID playerUuid, MisakaNetworkPermission permission) {
         if (networkId == null || playerUuid == null || permission == null) {
             return;
         }
@@ -276,7 +280,7 @@ public final class MisakaNetworkGovernance extends SavedData {
         setDirty();
     }
 
-    public boolean onFirstIntegration(UUID networkId, UUID playerUuid, @Nullable String nameCache) {
+    public boolean onFirstIntegration(@Nullable UUID networkId, @Nullable UUID playerUuid, @Nullable String nameCache) {
         if (networkId == null || playerUuid == null) {
             return false;
         }
@@ -290,7 +294,7 @@ public final class MisakaNetworkGovernance extends SavedData {
         return true;
     }
 
-    public boolean onFirstIntegration(UUID networkId, ServerPlayer player) {
+    public boolean onFirstIntegration(UUID networkId, @Nullable ServerPlayer player) {
         if (player == null) {
             return false;
         }
@@ -390,7 +394,7 @@ public final class MisakaNetworkGovernance extends SavedData {
         final Map<UUID, Set<MisakaNetworkPermission>> memberPermissions = new HashMap<>();
         @Nullable UUID reconstructionUuid;
 
-        static MutableGov from(NetworkGov snap) {
+        static MutableGov from(@Nullable NetworkGov snap) {
             var m = new MutableGov();
             if (snap == null) {
                 return m;

@@ -8,6 +8,7 @@ import net.minecraft.server.MinecraftServer;
 import net.minecraft.world.level.saveddata.SavedData;
 import org.academy.api.common.data.SavedDataType;
 import org.academy.AcademyCraft;
+import org.jspecify.annotations.Nullable;
 
 import java.util.HashMap;
 import java.util.LinkedHashMap;
@@ -73,7 +74,7 @@ public final class MisakaNetworkAllocations extends SavedData {
         return out;
     }
 
-    public static Map<UUID, Integer> clampPlayerPercents(Map<UUID, Integer> raw) {
+    public static Map<UUID, Integer> clampPlayerPercents(@Nullable Map<UUID, Integer> raw) {
         var out = new LinkedHashMap<UUID, Integer>();
         if (raw == null || raw.isEmpty()) {
             return out;
@@ -83,7 +84,7 @@ public final class MisakaNetworkAllocations extends SavedData {
             if (entry.getKey() == null || entry.getValue() == null) {
                 continue;
             }
-            int value = Math.max(0, Math.min(100, entry.getValue()));
+            int value = Math.clamp(entry.getValue(), 0, 100);
             if (sum + value > 100) {
                 value = 100 - sum;
             }
@@ -98,7 +99,7 @@ public final class MisakaNetworkAllocations extends SavedData {
         return out;
     }
 
-    public static int sum(Map<UUID, Integer> percents) {
+    public static int sum(@Nullable Map<UUID, Integer> percents) {
         if (percents == null) {
             return 0;
         }
@@ -113,7 +114,7 @@ public final class MisakaNetworkAllocations extends SavedData {
         return SAVED_DATA_TYPE.get(server.overworld().getDataStorage());
     }
 
-    public Map<UUID, Integer> get(UUID networkId) {
+    public Map<UUID, Integer> get(@Nullable UUID networkId) {
         if (networkId == null) {
             return Map.of();
         }
@@ -126,7 +127,7 @@ public final class MisakaNetworkAllocations extends SavedData {
         return stored == null ? 0 : stored.getOrDefault(playerId, 0);
     }
 
-    public void set(UUID networkId, Map<UUID, Integer> percents) {
+    public void set(@Nullable UUID networkId, Map<UUID, Integer> percents) {
         if (networkId == null) {
             return;
         }
@@ -140,7 +141,7 @@ public final class MisakaNetworkAllocations extends SavedData {
         setDirty();
     }
 
-    public void ensureDefaultPrivilege(UUID networkId, UUID privilegePlayer) {
+    public void ensureDefaultPrivilege(@Nullable UUID networkId, @Nullable UUID privilegePlayer) {
         if (networkId == null || privilegePlayer == null) {
             return;
         }

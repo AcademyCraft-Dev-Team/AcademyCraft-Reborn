@@ -15,8 +15,8 @@ final class MisakaRelayPowerTicker {
         this.registry = registry;
     }
 
-    boolean isReceivingPower(UUID satelliteId) {
-        if (satelliteId == null || !acceptsPowerFeed(satelliteId)) {
+    boolean isReceivingPower(@Nullable UUID satelliteId) {
+        if (!acceptsPowerFeed(satelliteId)) {
             return false;
         }
         if (registry.fedThisTick.contains(satelliteId)) {
@@ -26,7 +26,7 @@ final class MisakaRelayPowerTicker {
         return entry != null && entry.powered;
     }
 
-    boolean acceptsPowerFeed(UUID satelliteId) {
+    boolean acceptsPowerFeed(@Nullable UUID satelliteId) {
         if (satelliteId == null) {
             return false;
         }
@@ -34,8 +34,8 @@ final class MisakaRelayPowerTicker {
         return entry != null && entry.phase == MisakaRelayEntry.Phase.ORBIT;
     }
 
-    boolean needsCrashRecovery(UUID satelliteId) {
-        if (satelliteId == null || !acceptsPowerFeed(satelliteId)) {
+    boolean needsCrashRecovery(@Nullable UUID satelliteId) {
+        if (!acceptsPowerFeed(satelliteId)) {
             return false;
         }
         var entry = registry.byId.get(satelliteId);
@@ -47,7 +47,7 @@ final class MisakaRelayPowerTicker {
     }
 
     void feed(UUID satelliteId, boolean recoverCrashDebt) {
-        if (satelliteId != null && acceptsPowerFeed(satelliteId)) {
+        if (acceptsPowerFeed(satelliteId)) {
             registry.fedThisTick.add(satelliteId);
             if (recoverCrashDebt) {
                 registry.recoveryFedThisTick.add(satelliteId);
@@ -55,13 +55,12 @@ final class MisakaRelayPowerTicker {
         }
     }
 
-    void endTick(MinecraftServer server) {
+    void endTick(@Nullable MinecraftServer server) {
         int crashTicks = crashTimeout(server);
         var toCrash = new ArrayList<UUID>();
         var forceDue = new ArrayList<UUID>();
         for (var entry : registry.byId.values()) {
             boolean forceArmed = entry.forceCrashCountdownTicks > 0;
-            boolean forceExpiring = false;
             if (forceArmed) {
                 if (!entry.phase.isActive()) {
                     entry.forceCrashCountdownTicks = 0;
@@ -69,7 +68,6 @@ final class MisakaRelayPowerTicker {
                 } else {
                     entry.forceCrashCountdownTicks--;
                     if (entry.forceCrashCountdownTicks <= 0) {
-                        forceExpiring = true;
                         forceDue.add(entry.satelliteId);
                     }
                 }
@@ -106,7 +104,7 @@ final class MisakaRelayPowerTicker {
                     registry.markPersistentDirty();
                 }
 
-                if (forceArmed || forceExpiring || (towerSleeping && entry.lastLaserFeed == null)) {
+                if (forceArmed || (towerSleeping && entry.lastLaserFeed == null)) {
                     continue;
                 }
                 entry.unpoweredTicks++;
@@ -149,7 +147,7 @@ final class MisakaRelayPowerTicker {
         return !level.getChunkSource().isPositionTicking(ChunkPos.asLong(pos));
     }
 
-    boolean scheduleForceCrash(MinecraftServer server, UUID satelliteId, int ticks, @Nullable UUID initiator) {
+    boolean scheduleForceCrash(@Nullable MinecraftServer server, UUID satelliteId, int ticks, @Nullable UUID initiator) {
         var entry = registry.get(satelliteId);
         if (entry == null || !entry.phase.isActive() || entry.forceCrashCountdownTicks > 0) {
             return false;
@@ -159,7 +157,7 @@ final class MisakaRelayPowerTicker {
         return true;
     }
 
-    boolean cancelForceCrash(MinecraftServer server, UUID satelliteId) {
+    boolean cancelForceCrash(@Nullable MinecraftServer server, UUID satelliteId) {
         var entry = registry.get(satelliteId);
         if (entry == null || entry.phase == MisakaRelayEntry.Phase.CRASHING || entry.forceCrashCountdownTicks <= 0) {
             return false;
@@ -169,7 +167,7 @@ final class MisakaRelayPowerTicker {
         return true;
     }
 
-    private static int crashTimeout(MinecraftServer server) {
+    private static int crashTimeout(@Nullable MinecraftServer server) {
         if (server == null) {
             return 6000;
         }

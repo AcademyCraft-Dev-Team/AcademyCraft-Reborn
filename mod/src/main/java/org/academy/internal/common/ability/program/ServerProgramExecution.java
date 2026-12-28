@@ -29,7 +29,7 @@ public final class ServerProgramExecution {
         boolean scheduled = false;
         try {
             var session = new ProgramVm.Session(program, invocation);
-            var now = player.serverLevel().getGameTime();
+            var now = player.level().getGameTime();
             var vmResult = session.run(now, fuelPerTick, executors, frame);
             if (vmResult.status() == ProgramVmResult.Status.COMPLETED) {
                 var committed = transaction.commit();
@@ -38,13 +38,13 @@ public final class ServerProgramExecution {
                 ProgramRunObservations.settled(invocation, committed.successful() ? ProgramRunStatus.Phase.COMPLETED : ProgramRunStatus.Phase.FAILED,
                         failure == null ? vmResult.nodeId() : failure.nodeId(), failure == null ? ProgramVmDiagnostic.NONE
                                 : failure.diagnostic(), null, failure == null ? "committed" : failure.detail(),
-                        committed.rollbackFailures() > 0, player.serverLevel().getGameTime());
+                        committed.rollbackFailures() > 0, player.level().getGameTime());
                 return new Result(vmResult, Optional.of(committed));
             }
             if (vmResult.status() == ProgramVmResult.Status.FAILED) {
                 var aborted = transaction.abort();
                 ProgramRunObservations.settled(invocation, ProgramRunStatus.Phase.FAILED, vmResult.nodeId(), vmResult.diagnostic(),
-                        vmResult.port(), vmResult.detail(), aborted.rollbackFailures() > 0, player.serverLevel().getGameTime());
+                        vmResult.port(), vmResult.detail(), aborted.rollbackFailures() > 0, player.level().getGameTime());
                 return new Result(vmResult, aborted.successful()
                         ? Optional.empty() : Optional.of(aborted));
             }
@@ -69,7 +69,7 @@ public final class ServerProgramExecution {
             if (!scheduled) {
                 var aborted = transaction.abort();
                 ProgramRunObservations.settled(invocation, ProgramRunStatus.Phase.FAILED, vmResult.nodeId(), ProgramVmDiagnostic.ACTION_REJECTED,
-                        null, "session_admission_rejected", aborted.rollbackFailures() > 0, player.serverLevel().getGameTime());
+                        null, "session_admission_rejected", aborted.rollbackFailures() > 0, player.level().getGameTime());
                 return rejected(vmResult);
             }
             return new Result(vmResult, Optional.empty());
@@ -126,20 +126,20 @@ public final class ServerProgramExecution {
                 default -> ProgramRunStatus.Phase.FAILED;
             };
             ProgramRunObservations.settled(invocation, phase, termination.nodeId(), termination.diagnostic(),
-                    termination.port(), termination.detail(), aborted.rollbackFailures() > 0, player.serverLevel().getGameTime());
+                    termination.port(), termination.detail(), aborted.rollbackFailures() > 0, player.level().getGameTime());
             return;
         }
         var committed = transaction.commit();
         if (committed.successful()) {
             transaction.release();
             ProgramRunObservations.settled(invocation, ProgramRunStatus.Phase.COMPLETED, termination.nodeId(), ProgramVmDiagnostic.NONE,
-                    null, "committed", false, player.serverLevel().getGameTime());
+                    null, "committed", false, player.level().getGameTime());
             return;
         }
         var failure = AbilityProgramManager.settlementFailure(committed);
         ProgramRunObservations.settled(invocation, ProgramRunStatus.Phase.FAILED, failure.nodeId(),
                 failure.diagnostic(), failure.port(), failure.detail(), committed.rollbackFailures() > 0,
-                player.serverLevel().getGameTime());
+                player.level().getGameTime());
         AcademyCraft.LOGGER.warn(
                 "Deferred ability program action failed in category {} at node {}",
                 category,

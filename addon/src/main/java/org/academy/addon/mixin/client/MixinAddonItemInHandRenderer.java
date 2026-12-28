@@ -23,7 +23,7 @@ public abstract class MixinAddonItemInHandRenderer {
 
     @Inject(method = "renderHandsWithItems", at = @At("HEAD"), cancellable = true)
     private void academy$controlledHands(float partialTick, PoseStack pose, MultiBufferSource.BufferSource buffers,
-                                          LocalPlayer localPlayer, int light, CallbackInfo ci) {
+                                          LocalPlayer ignoredLocalPlayer, int ignoredLight, CallbackInfo ci) {
         if (ControlledItemInHandRendererBridge.render(this::renderArmWithItem, partialTick, pose, buffers)) ci.cancel();
     }
 }

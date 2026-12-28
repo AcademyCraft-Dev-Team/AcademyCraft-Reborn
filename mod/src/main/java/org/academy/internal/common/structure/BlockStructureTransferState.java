@@ -57,7 +57,7 @@ public final class BlockStructureTransferState {
         if (rollbackBlocked || imageVersion != IMAGE_VERSION) return false;
         try {
             for (var cell : attempted) {
-                if (!cell.writeCompleted || cell.rolledBack || cell.after == null
+                if (!cell.writeCompleted || cell.rolledBack
                         || !matches(level, cell.position, cell.after)) return false;
             }
             return true;
@@ -69,7 +69,7 @@ public final class BlockStructureTransferState {
     public boolean canRollback(ServerLevel level) {
         if (rollbackBlocked || imageVersion != IMAGE_VERSION) return false;
         try {
-            for (var cell : attempted) if (!canRollback(level, cell)) return false;
+            for (var cell : attempted) if (cannotRollback(level, cell)) return false;
             return true;
         } catch (RuntimeException failure) { return false; }
     }
@@ -81,12 +81,12 @@ public final class BlockStructureTransferState {
         }
         try {
             for (var cell : attempted) {
-                if (!canRollback(level, cell)) return blockRollback();
+                if (cannotRollback(level, cell)) return blockRollback();
             }
             for (var index = attempted.size() - 1; index >= 0; index--) {
                 var cell = attempted.get(index);
 
-                if (!canRollback(level, cell)) return blockRollback();
+                if (cannotRollback(level, cell)) return blockRollback();
                 if (!matches(level, cell.position, cell.before)) {
                     write(level, cell.position, cell.before.state, cell.before.blockEntityData, flags);
                 }
@@ -109,11 +109,11 @@ public final class BlockStructureTransferState {
         return false;
     }
 
-    private static boolean canRollback(ServerLevel level, Cell cell) {
-        if (cell.after == null) return false;
-        if (cell.rolledBack) return matches(level, cell.position, cell.before);
+    private static boolean cannotRollback(ServerLevel level, Cell cell) {
+        if (cell.after == null) return true;
+        if (cell.rolledBack) return !matches(level, cell.position, cell.before);
 
-        return matches(level, cell.position, cell.after);
+        return !matches(level, cell.position, cell.after);
     }
 
     public static void validateWrite(ServerLevel level, BlockPos position, BlockState state,

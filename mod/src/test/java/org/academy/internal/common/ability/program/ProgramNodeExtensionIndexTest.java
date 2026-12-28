@@ -10,9 +10,7 @@ import org.academy.api.common.ability.program.ProgramCompileContext;
 import org.academy.api.common.ability.program.ProgramDiagnostic;
 import org.academy.api.common.ability.program.ProgramDiagnosticCode;
 import org.academy.api.common.ability.program.ProgramEditorLayout;
-import org.academy.api.common.ability.program.ProgramExecutionContext;
 import org.academy.api.common.ability.program.ProgramGraph;
-import org.academy.api.common.ability.program.ProgramInputView;
 import org.academy.api.common.ability.program.ProgramLimits;
 import org.academy.api.common.ability.program.ProgramNodeEditorMetadata;
 import org.academy.api.common.ability.program.ProgramNodeExecution;
@@ -35,6 +33,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 
+import static org.academy.internal.common.ability.program.editor.DeclaredProgramCatalogFixture.assertEntry;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
@@ -68,7 +67,9 @@ class ProgramNodeExtensionIndexTest {
         assertEquals(64, left.fingerprint().length());
         assertEquals(FIRST, left.registrations().getFirst().id());
         assertNotNull(left.find(SECOND));
-        assertEquals("first", left.find(FIRST).editorMetadata()
+        var registration = left.find(FIRST);
+        assertNotNull(registration);
+        assertEquals("first", registration.editorMetadata()
                 .defaultConfiguration().getAsJsonObject().get("value").getAsString());
     }
 
@@ -90,23 +91,25 @@ class ProgramNodeExtensionIndexTest {
         var catalog = ProgramEditorNodeCatalog.builder(CATEGORY).includeCommonNodes()
                 .add(FIRST, old, metadata.defaultConfiguration(), ProgramCatalogs.Group.TARGET,
                         metadata.translationKey(), metadata.portTranslationPrefix(), metadata).build();
-        var trigger = catalog.entry(CommonProgramNodeIds.TRIGGER_LOOP);
+        var trigger = assertEntry(catalog, CommonProgramNodeIds.TRIGGER_LOOP);
         var graph = new ProgramGraph(List.of(
                 new ProgramGraph.Node(1, trigger.id(), trigger.type().schemaVersion(), trigger.defaultConfiguration()),
                 new ProgramGraph.Node(7, FIRST, 1, metadata.defaultConfiguration())), List.of());
         var document = new ProgramEditorDocument(new AbilityProgram(1, UUID.randomUUID(), "legacy", CATEGORY,
                 graph, ProgramEditorLayout.EMPTY), catalog, Set.of());
         assertEquals(graph, document.program().graph());
-        assertFalse(catalog.entry(FIRST).visible());
-        assertEquals(ProgramCatalogs.PresentationStatus.RETIRED, catalog.entry(FIRST).presentationStatus());
-        assertEquals(ProgramDiagnosticCode.MIGRATION_REQUIRED, document.addNode(FIRST, 0, 0).diagnostic().code());
+        assertFalse(assertEntry(catalog, FIRST).visible());
+        assertEquals(ProgramCatalogs.PresentationStatus.RETIRED, assertEntry(catalog, FIRST).presentationStatus());
+        var diagnostic = document.addNode(FIRST, 0, 0).diagnostic();
+        assertNotNull(diagnostic);
+        assertEquals(ProgramDiagnosticCode.MIGRATION_REQUIRED, diagnostic.code());
         var compiled = ProgramCompiler.compile(graph,
                 new ProgramCompileContext(CATEGORY, Set.of(), ProgramLimits.DEFAULT), catalog);
         assertNull(compiled.program());
         assertEquals(List.of(ProgramDiagnostic.node(ProgramDiagnosticCode.MIGRATION_REQUIRED, 7)),
                 compiled.diagnostics());
         assertEquals(compiled.diagnostics(), document.validation().diagnostics());
-        assertTrue(document.removeNode(7).document().validation().valid());
+        assertTrue(document.removeNode(7).orElseThrow().validation().valid());
         assertNotEquals(ProgramNodeExtensionIndex.build(CATEGORY, Map.of(FIRST, old)).fingerprint(),
                 ProgramNodeExtensionIndex.build(CATEGORY, Map.of(FIRST, new FixtureExtension("sample"))).fingerprint());
     }
@@ -168,20 +171,12 @@ class ProgramNodeExtensionIndexTest {
 
         @Override
         public ProgramNodeExecution<String> execution() {
-            return FixtureExtension::execute;
+            return (context, configuration, inputs) -> ProgramNodeStep.data(Map.of());
         }
 
         @Override
         public ProgramNodeEditorMetadata editorMetadata() {
             return metadata;
-        }
-
-        private static ProgramNodeStep execute(
-                ProgramExecutionContext context,
-                String configuration,
-                ProgramInputView inputs
-        ) {
-            return ProgramNodeStep.data(Map.of());
         }
     }
 }

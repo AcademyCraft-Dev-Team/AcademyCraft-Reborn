@@ -9,6 +9,7 @@ import net.neoforged.neoforge.event.server.ServerAboutToStartEvent;
 import org.academy.api.common.damage.AbilityDamageProfile;
 import org.academy.api.common.damage.DamageSettlement;
 import org.academy.api.common.registries.Registries;
+import org.jspecify.annotations.Nullable;
 
 import java.util.*;
 
@@ -48,7 +49,7 @@ public final class AbilityDamageProfiles {
         return Optional.ofNullable(profiles.get(type));
     }
 
-    public static Optional<AbilityDamageProfile> find(DamageSource source) {
+    public static Optional<AbilityDamageProfile> find(@Nullable DamageSource source) {
         return source == null ? Optional.empty() : source.typeHolder().unwrapKey().flatMap(AbilityDamageProfiles::find);
     }
 

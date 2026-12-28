@@ -39,16 +39,16 @@ class SurfaceAnchorTest {
         return new VfxContext(id, type, "", List.of(blocks), 0f, 0f);
     }
 
-    private static VfxSystem system(String surface, String lifetime) {
+    private static VfxSystem system() {
         return new VfxSystem("anchored",
                 List.of(
                         ctx("spawn", VfxContextType.SPAWN,
                                 block("bS", "vfx.block.arc_surface", Map.of(
-                                        "surface", surface,
+                                        "surface", "test",
                                         "density", "3",
                                         "probability", "1",
                                         "frequency", "0",
-                                        "lifetime", lifetime,
+                                        "lifetime", "5",
                                         "noise_strength", "0"
                                 ))),
                         ctx("out", VfxContextType.OUTPUT,
@@ -61,7 +61,7 @@ class SurfaceAnchorTest {
     @Test
     void sampledArcsFollowMovingSurface() {
         var surface = new MovingSurface();
-        var sim = new VfxSystemSimulator(system("test", "5"), blocks, ops, 42L, List.of());
+        var sim = new VfxSystemSimulator(system(), blocks, ops, 42L, List.of());
         sim.setSurfaceSampler("test", surface);
         sim.step(1f / 60f);
 
@@ -86,7 +86,7 @@ class SurfaceAnchorTest {
 
     @Test
     void missingSamplerEmitsNothing() {
-        var sim = new VfxSystemSimulator(system("test", "5"), blocks, ops, 42L, List.of());
+        var sim = new VfxSystemSimulator(system(), blocks, ops, 42L, List.of());
         sim.step(1f / 60f);
         assertEquals(0, sim.arcBuffer().count());
     }
@@ -99,7 +99,7 @@ class SurfaceAnchorTest {
                 return false;
             }
         };
-        var sim = new VfxSystemSimulator(system("test", "5"), blocks, ops, 42L, List.of());
+        var sim = new VfxSystemSimulator(system(), blocks, ops, 42L, List.of());
         sim.setSurfaceSampler("test", sampler);
         sim.step(1f / 60f);
         assertEquals(0, sim.arcBuffer().count());
@@ -108,7 +108,7 @@ class SurfaceAnchorTest {
     @Test
     void anchoredArcKeepsSurfaceReference() {
         var surface = new MovingSurface();
-        var sim = new VfxSystemSimulator(system("test", "5"), blocks, ops, 42L, List.of());
+        var sim = new VfxSystemSimulator(system(), blocks, ops, 42L, List.of());
         sim.setSurfaceSampler("test", surface);
         sim.step(1f / 60f);
         var arc = ArcTestSupport.at(sim.arcBuffer(), 0);

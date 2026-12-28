@@ -2,12 +2,14 @@ package org.academy.api.client.render.gpu;
 
 import com.mojang.blaze3d.vertex.VertexFormat;
 import com.mojang.blaze3d.vertex.VertexFormatElement;
+import org.lwjgl.opengl.GL;
 
 import java.util.ArrayList;
 import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
 
+import static org.lwjgl.opengl.ARBInstancedArrays.glVertexAttribDivisorARB;
 import static org.lwjgl.opengl.GL33C.*;
 
 public final class VertexLayout {
@@ -55,7 +57,7 @@ public final class VertexLayout {
                     } else {
                         glVertexAttribPointer(location, type.components, type.type, type.type == GL_UNSIGNED_BYTE, custom.stride, offset);
                     }
-                    glVertexAttribDivisor(location++, custom.divisor);
+                    setDivisor(location++, custom.divisor);
                     offset += type.bytes;
                 }
             }
@@ -70,9 +72,20 @@ public final class VertexLayout {
                 } else {
                     glVertexAttribPointer(location, element.count(), type, type != GL_FLOAT, stride, start);
                 }
-                glVertexAttribDivisor(location++, 0);
+                setDivisor(location++, 0);
             }
         }
         return location;
+    }
+
+    private static void setDivisor(int location, int divisor) {
+        var capabilities = GL.getCapabilities();
+        if (capabilities.OpenGL33) {
+            glVertexAttribDivisor(location, divisor);
+        } else if (capabilities.GL_ARB_instanced_arrays) {
+            glVertexAttribDivisorARB(location, divisor);
+        } else if (divisor != 0) {
+            throw new IllegalStateException("Instanced vertex attributes require OpenGL 3.3 or GL_ARB_instanced_arrays");
+        }
     }
 }

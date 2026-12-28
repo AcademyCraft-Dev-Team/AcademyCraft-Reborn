@@ -2,6 +2,7 @@ package org.academy.internal.server.time.gametest;
 
 import com.mojang.authlib.GameProfile;
 import io.netty.util.ReferenceCountUtil;
+import net.minecraft.gametest.framework.GameTestAssertException;
 import net.minecraft.gametest.framework.GameTestGenerator;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.gametest.framework.TestFunction;
@@ -30,6 +31,7 @@ import org.academy.internal.server.time.TemporalRuntime;
 import org.jspecify.annotations.Nullable;
 
 import java.util.Collection;
+import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
 
@@ -111,7 +113,9 @@ public final class TemporalPlayerTickGameTests {
             if (outbound instanceof ClientboundPlayerPositionPacket packet) teleport = packet;
             ReferenceCountUtil.release(outbound);
         }
-        helper.assertTrue(teleport != null, "Test player did not receive a teleport packet");
+        if (teleport == null) {
+            throw new GameTestAssertException("Test player did not receive a teleport packet");
+        }
         player.connection.handleAcceptTeleportPacket(new ServerboundAcceptTeleportationPacket(teleport.getId()));
         player.setNoGravity(true);
         return player;
@@ -254,11 +258,10 @@ public final class TemporalPlayerTickGameTests {
             AbilityCategories.ELECTROMASTER.get().addCharge(monster, 5);
             helper.assertTrue(AbilityCategories.ELECTROMASTER.get().electricalInterruptionTicks(monster) == 20,
                     "Random interruption must include the full one-second endpoint");
-            helper.runAfterDelay(11L, () -> guarded(() -> {
-                helper.assertTrue(!AbilityCategories.ELECTROMASTER.get().isParalyzed(monster)
-                                && AbilityCategories.ELECTROMASTER.get().blocksMobAttack(monster),
-                        "Mob attack lock must continue after the original half-second paralysis");
-            }));
+            helper.runAfterDelay(11L, () -> guarded(() ->
+                    helper.assertTrue(!AbilityCategories.ELECTROMASTER.get().isParalyzed(monster)
+                                    && AbilityCategories.ELECTROMASTER.get().blocksMobAttack(monster),
+                            "Mob attack lock must continue after the original half-second paralysis")));
             helper.runAfterDelay(21L, () -> guarded(() -> {
                 helper.assertTrue(AbilityCategories.ELECTROMASTER.get().electricalInterruptionTicks(monster) == 0,
                         "Mob action freeze must expire after its interruption interval");
@@ -284,12 +287,12 @@ public final class TemporalPlayerTickGameTests {
                     Items.STICK, 0);
             helper.assertTrue(Math.abs(remaining - 1.0f / 3.0f) < 0.001f,
                     "Item cooldown did not follow the player's logical clock");
-            reactionA.close();
+            Objects.requireNonNull(reactionA).close();
             reactionA = null;
             helper.assertTrue(Math.abs(TemporalApi.get(controlled).effectiveScale(
                             controlled, TemporalChannel.ENTITY) - 2.0D / 3.0D) < 1.0E-9,
                     "Closing one caster removed another caster's slowdown");
-            reactionB.close();
+            Objects.requireNonNull(reactionB).close();
             reactionB = null;
             lease = field(
                     Set.of(controlled.getUUID(), reference.getUUID()),

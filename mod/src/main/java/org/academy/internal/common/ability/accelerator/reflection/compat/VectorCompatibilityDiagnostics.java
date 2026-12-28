@@ -49,7 +49,7 @@ public final class VectorCompatibilityDiagnostics {
                 VectorCompatibilityTier.PASS_THROUGH,
                 reason,
                 VectorAttackFingerprint.compute(
-                        defender.serverLevel().getGameTime(),
+                        defender.level().getGameTime(),
                         defender.getId(),
                         source,
                         defender.getBoundingBox().getCenter(),

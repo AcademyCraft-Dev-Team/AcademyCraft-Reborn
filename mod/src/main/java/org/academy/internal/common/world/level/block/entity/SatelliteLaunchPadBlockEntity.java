@@ -154,7 +154,7 @@ public final class SatelliteLaunchPadBlockEntity extends BlockEntity
         );
     }
 
-    private void setLaunchFeedback(String key) {
+    private void setLaunchFeedback(@Nullable String key) {
         launchFeedbackKey = key == null ? "" : key;
     }
 

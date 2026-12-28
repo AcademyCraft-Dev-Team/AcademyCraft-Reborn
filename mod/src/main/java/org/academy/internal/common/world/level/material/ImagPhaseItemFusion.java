@@ -1,6 +1,5 @@
 package org.academy.internal.common.world.level.material;
 
-import org.academy.api.common.data.TagValues;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
@@ -11,6 +10,7 @@ import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.tick.EntityTickEvent;
 import org.academy.AcademyCraft;
+import org.academy.api.common.data.TagValues;
 import org.academy.internal.common.world.item.Items;
 
 import java.util.List;

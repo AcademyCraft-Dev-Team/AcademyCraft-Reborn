@@ -11,18 +11,20 @@ public final class ProgramTextOperations {
     public static final int MAX_TEXT_LENGTH = 4096;
     public static final int MAX_DELIMITER_LENGTH = 64;
     private static final String NUMBER = "[+-]?(?:\\d+(?:\\.\\d*)?|\\.\\d+)(?:[eE][+-]?\\d+)?";
-    private static final String AXIS = "(?:[~^](?:" + NUMBER + ")?|" + NUMBER + ")";
+    private static final String AXIS = "[~^](?:" + NUMBER + ")?|" + NUMBER;
+    private static final String CAPTURED_AXIS = "(" + AXIS + ")";
+    private static final String CANDIDATE_AXIS = "(?:" + AXIS + ")";
     private static final String SEPARATOR = "(?:\\h*[,，]\\h*|\\h+)";
-    private static final String LABELLED = "[xX]\\h*[:=：]\\h*(" + AXIS + ")" + SEPARATOR
-            + "[yY]\\h*[:=：]\\h*(" + AXIS + ")" + SEPARATOR
-            + "[zZ]\\h*[:=：]\\h*(" + AXIS + ")";
-    private static final Pattern TRIPLE = Pattern.compile("(" + AXIS + ")" + SEPARATOR
-            + "(" + AXIS + ")" + SEPARATOR + "(" + AXIS + ")");
+    private static final String LABELLED = "[xX]\\h*[:=：]\\h*" + CAPTURED_AXIS + SEPARATOR
+            + "[yY]\\h*[:=：]\\h*" + CAPTURED_AXIS + SEPARATOR
+            + "[zZ]\\h*[:=：]\\h*" + CAPTURED_AXIS;
+    private static final Pattern TRIPLE = Pattern.compile(
+            CAPTURED_AXIS + SEPARATOR + CAPTURED_AXIS + SEPARATOR + CAPTURED_AXIS);
     private static final Pattern LABELLED_TRIPLE = Pattern.compile(LABELLED);
 
     private static final Pattern CANDIDATE = Pattern.compile(
-            "\\([^()\\r\\n]*\\)|\\[[^\\[\\]\\r\\n]*\\]|（[^（）\\r\\n]*）|"
-                    + LABELLED + "|" + AXIS + "(?:" + SEPARATOR + AXIS + "){2,}+");
+            "\\([^()\\r\\n]*\\)|\\[[^\\[\\]\\r\\n]*]|（[^（）\\r\\n]*）|"
+                    + LABELLED + "|" + CANDIDATE_AXIS + "(?:" + SEPARATOR + CANDIDATE_AXIS + "){2,}+");
     private static final Pattern WHITESPACE = Pattern.compile("\\s+", Pattern.UNICODE_CHARACTER_CLASS);
     private static final Pattern LINES = Pattern.compile("\\R");
     private static final Pattern SENTENCES = Pattern.compile("[。！？!?；;]+|(?<!\\d)\\.|\\.(?!\\d)|\\R");
@@ -30,25 +32,25 @@ public final class ProgramTextOperations {
     private ProgramTextOperations() {
     }
 
-    public static Optional<Coordinates> parseCoordinates(String text, boolean extract, int index) {
+    public static Optional<Coordinates> parseCoordinates(@Nullable String text, boolean extract, int index) {
         if (text == null || text.length() > MAX_TEXT_LENGTH || index < 0) return Optional.empty();
         if (!extract) return index == 0 ? parseTriple(text.strip()) : Optional.empty();
         var matcher = CANDIDATE.matcher(text);
         var found = 0;
         while (matcher.find()) {
-            if (!boundary(text, matcher.start() - 1) || !boundary(text, matcher.end())) continue;
+            if (isTokenCharacter(text, matcher.start() - 1) || isTokenCharacter(text, matcher.end())) continue;
             var parsed = parseTriple(matcher.group().strip());
             if (parsed.isPresent() && found++ == index) return parsed;
         }
         return Optional.empty();
     }
 
-    private static boolean boundary(String text, int offset) {
-        if (offset < 0 || offset >= text.length()) return true;
+    private static boolean isTokenCharacter(String text, int offset) {
+        if (offset < 0 || offset >= text.length()) return false;
         var c = text.charAt(offset);
 
-        return !((c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || Character.isDigit(c)
-                || "_~^.+-=()[]（）".indexOf(c) >= 0);
+        return (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || Character.isDigit(c)
+                || "_~^.+-=()[]（）".indexOf(c) >= 0;
     }
 
     private static Optional<Coordinates> parseTriple(String text) {

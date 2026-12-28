@@ -24,7 +24,7 @@ public final class ProgramImpulseAccumulator {
 
     public ProgramActionTransaction.Undo add(ServerPlayer caster, Entity target, Vec3 amount, double maximumSpeed,
                                               @Nullable ProgramProjection projection) {
-        var tick = caster.serverLevel().getGameTime();
+        var tick = caster.level().getGameTime();
         beginSlice(tick);
         var id = target.getUUID();
         var previousVelocity = target.getDeltaMovement();

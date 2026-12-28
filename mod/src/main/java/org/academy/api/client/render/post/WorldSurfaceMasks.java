@@ -20,6 +20,9 @@ import org.jspecify.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Objects;
+import java.util.Optional;
+import java.util.OptionalDouble;
 
 public final class WorldSurfaceMasks {
     private record EntityDraw(EntityRenderState state, CameraRenderState camera, double x, double y, double z,
@@ -30,7 +33,7 @@ public final class WorldSurfaceMasks {
     private static final List<EntityDraw> ENTITIES = new ArrayList<>();
     private static List<DirectionalArea> areas = List.of();
     private static @Nullable TextureTarget transparent, entities, selected;
-    private static @Nullable Runnable translucent;
+    private static boolean translucentCaptured;
     private static boolean ready;
     private static boolean maskPassActive;
 
@@ -64,7 +67,7 @@ public final class WorldSurfaceMasks {
     public static void beginFrame(List<DirectionalArea> regions) {
         areas = regions;
         ENTITIES.clear();
-        translucent = null;
+        translucentCaptured = false;
         ready = false;
         if (regions.isEmpty()) releaseTargets();
     }
@@ -79,7 +82,28 @@ public final class WorldSurfaceMasks {
     }
 
     public static void recordTranslucent(Runnable replay) {
-        if (active() && !maskPassActive) translucent = replay;
+        if (!active() || maskPassActive) return;
+        var client = Minecraft.getInstance();
+        var layer = Minecraft.useShaderTransparency() ? client.levelRenderer.getTranslucentTarget() : null;
+        var depth = layer != null ? Graphics.depthView(layer) : sceneDepth();
+        if (depth == null) return;
+        ensureTargets();
+        var target = Objects.requireNonNull(transparent);
+        copyDepth(target, depth);
+        var commands = Graphics.getDevice().createCommandEncoder();
+        if (layer != null) {
+            commands.copyTextureToTexture(Graphics.colorTexture(layer), Graphics.colorTexture(target),
+                    0, 0, 0, 0, 0, target.width, target.height);
+        } else {
+            maskPassActive = true;
+            try (var ignored = commands.createRenderPass(() -> "Transparent material mask",
+                    Graphics.colorView(target), Optional.of(new Vector4f(0)), Graphics.depthView(target), OptionalDouble.empty())) {
+                replay.run();
+            } finally {
+                maskPassActive = false;
+            }
+        }
+        translucentCaptured = true;
     }
 
     public static void captureMasks() {
@@ -89,8 +113,7 @@ public final class WorldSurfaceMasks {
         ensureTargets();
         maskPassActive = true;
         try {
-            prepare(transparent, sceneDepth);
-            if (translucent != null) translucent.run();
+            if (!translucentCaptured) prepare(transparent, sceneDepth);
             replay(entities, false, sceneDepth);
             replay(selected, true, sceneDepth);
             ready = true;
@@ -101,11 +124,14 @@ public final class WorldSurfaceMasks {
     }
 
     private static void prepare(TextureTarget target, GpuTextureView sceneDepth) {
-        var commands = Graphics.getDevice().createCommandEncoder();
-        commands.clearColorTexture(Graphics.colorTexture(target), new Vector4f());
-        commands.copyTextureToTexture(sceneDepth.texture(), java.util.Objects.requireNonNull(Graphics.depthTexture(target)),
-                0, 0, 0, 0, 0, target.width, target.height);
+        Graphics.getDevice().createCommandEncoder().clearColorTexture(Graphics.colorTexture(target), new Vector4f(0));
+        copyDepth(target, sceneDepth);
         target.bindWrite(true);
+    }
+
+    private static void copyDepth(TextureTarget target, GpuTextureView depth) {
+        Graphics.getDevice().createCommandEncoder().copyTextureToTexture(depth.texture(),
+                Objects.requireNonNull(Graphics.depthTexture(target)), 0, 0, 0, 0, 0, target.width, target.height);
     }
 
     private static void ensureTargets() {
@@ -145,12 +171,12 @@ public final class WorldSurfaceMasks {
     public static void reset() {
         areas = List.of();
         ENTITIES.clear();
-        translucent = null;
         ready = false;
         releaseTargets();
     }
 
     private static void releaseTargets() {
+        translucentCaptured = false;
         for (var target : new @Nullable TextureTarget[]{transparent, entities, selected})
             if (target != null) target.destroyBuffers();
         transparent = entities = selected = null;

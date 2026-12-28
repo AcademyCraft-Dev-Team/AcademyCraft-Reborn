@@ -98,10 +98,10 @@ public final class MusicRoomPackets {
 
         public ActionPacket(
                 RoomAction action,
-                String roomCode,
-                String text,
-                String targetName,
-                String token,
+                @Nullable String roomCode,
+                @Nullable String text,
+                @Nullable String targetName,
+                @Nullable String token,
                 float seekSeconds,
                 int queueIndex,
                 @Nullable SharedTrackEntry entry
@@ -254,13 +254,13 @@ public final class MusicRoomPackets {
 
         public SyncPacket(
                 boolean inRoom,
-                String roomCode,
-                String roomName,
-                String hostName,
+                @Nullable String roomCode,
+                @Nullable String roomName,
+                @Nullable String hostName,
                 boolean isHost,
                 List<String> members,
                 @Nullable PlaybackTimeline timeline,
-                QueueSnapshot queue,
+                @Nullable QueueSnapshot queue,
                 long serverGameTime
         ) {
             this.inRoom = inRoom;

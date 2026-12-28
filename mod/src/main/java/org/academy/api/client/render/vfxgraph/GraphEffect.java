@@ -61,8 +61,7 @@ public final class GraphEffect {
 
     public static GraphEffect container(VfxSystem system, VfxBlockRegistry blockRegistry,
                                         VfxOperatorRegistry operatorRegistry, List<GraphParameter> parameters) {
-        var effect = new GraphEffect(system, blockRegistry, operatorRegistry, parameters);
-        return effect;
+        return new GraphEffect(system, blockRegistry, operatorRegistry, parameters);
     }
 
     private GraphEffect(VfxSystem system, VfxBlockRegistry blockRegistry,
@@ -111,6 +110,26 @@ public final class GraphEffect {
 
     public @Nullable Value liveParam(String parameterId) {
         return liveParams.get(parameterId);
+    }
+
+    public float floatParameter(String id, float fallback) {
+        Value value = liveParams.get(id);
+        if (value == null) {
+            for (var parameter : parameters) {
+                if (parameter.id().equals(id)) {
+                    value = parameter.defaultValue();
+                    break;
+                }
+            }
+        }
+        if (value == null) return fallback;
+        float result = switch (value.type()) {
+            case FLOAT -> value.asFloat();
+            case INT -> value.asInt();
+            case TIME -> ((Value.TimeVal) value).seconds();
+            default -> fallback;
+        };
+        return Float.isFinite(result) ? result : fallback;
     }
 
     public void setSurfaceProjector(String name, SurfaceProjector surface) {

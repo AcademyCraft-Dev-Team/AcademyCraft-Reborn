@@ -61,13 +61,13 @@ public final class ProgramSpacePolicy {
         return Optional.empty();
     }
 
-    private static boolean active(ServerPlayer player) {
-        return player.serverLevel().getServer().isSameThread() && !player.isRemoved()
-                && !player.hasDisconnected() && player.isAlive() && !player.isSpectator();
+    private static boolean inactive(ServerPlayer player) {
+        return !player.serverLevel().getServer().isSameThread() || player.isRemoved()
+                || player.hasDisconnected() || !player.isAlive() || player.isSpectator();
     }
 
     public static boolean hasCrossed(ServerPlayer player) {
-        if (!active(player)) return false;
+        if (inactive(player)) return false;
         for (var authority : POLICIES) {
             if (authority.crossed != null && authority.crossed.test(player)) return true;
         }
@@ -75,7 +75,7 @@ public final class ProgramSpacePolicy {
     }
 
     public static boolean canProject(ServerPlayer player) {
-        if (!active(player)) return false;
+        if (inactive(player)) return false;
         for (var authority : POLICIES) {
             if (authority.project.test(player)) return true;
         }
@@ -83,7 +83,7 @@ public final class ProgramSpacePolicy {
     }
 
     public static @Nullable Mode capture(ServerPlayer player) {
-        if (!active(player)) return null;
+        if (inactive(player)) return null;
         Policy fallback = null;
         for (var authority : POLICIES) {
             if (!authority.project.test(player)) continue;
@@ -102,7 +102,7 @@ public final class ProgramSpacePolicy {
     }
 
     private static boolean matchesMode(Mode mode, ServerPlayer player) {
-        if (!mode.enabled || !active(player)) return false;
+        if (!mode.enabled || inactive(player)) return false;
         var suffix = "/" + player.getUUID();
         var path = mode.source.getPath();
         if (!path.endsWith(suffix)) return false;

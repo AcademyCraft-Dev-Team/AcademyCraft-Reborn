@@ -5,7 +5,7 @@ import org.jspecify.annotations.Nullable;
 import java.util.NoSuchElementException;
 
 public final class ScopedBinding<T extends @Nullable Object> {
-    private final ThreadLocal<Scope<T>> active = new ThreadLocal<>();
+    private final ThreadLocal<@Nullable Scope<T>> active = new ThreadLocal<>();
 
     private ScopedBinding() {
     }

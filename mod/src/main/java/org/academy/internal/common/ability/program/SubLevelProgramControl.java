@@ -69,7 +69,7 @@ public final class SubLevelProgramControl {
         if (StructureDirectControl.validate(player.serverLevel(), control.reference(), player, control.controlId())
                 != StructureDirectControl.Status.ACTIVE) return "control_lease_lost";
         var deadline = DEADLINES.get(control.controlId());
-        if (deadline == null || player.serverLevel().getGameTime() >= deadline.expiresAt()) {
+        if (deadline == null || player.level().getGameTime() >= deadline.expiresAt()) {
             release(control);
             return "control_expired";
         }
@@ -142,14 +142,14 @@ public final class SubLevelProgramControl {
                 || runtime.storage().blockState(subLevel.plot(), anchor.localPosition()).isAir())) {
             return rejected("anchor_unavailable");
         }
-        if (target != null && !target.dimension().equals(player.serverLevel().dimension().location())) {
+        if (target != null && !target.dimension().equals(player.level().dimension().location())) {
             return rejected("target_dimension_mismatch");
         }
         var destination = target == null ? subLevel.pose().localToWorldPoint(localPoint)
                 : new Vec3(target.x(), target.y(), target.z());
         var block = BlockPos.containing(destination);
-        if (!player.serverLevel().hasChunkAt(block) || !player.serverLevel().isInWorldBounds(block)
-                || !player.serverLevel().getWorldBorder().isWithinBounds(block)) return rejected("target_unavailable");
+        if (!player.level().hasChunkAt(block) || !player.level().isInWorldBounds(block)
+                || !player.level().getWorldBorder().isWithinBounds(block)) return rejected("target_unavailable");
         if (!reach.permitsPoint(player.serverLevel(), destination)) {
             return rejected("target_out_of_range");
         }
@@ -160,7 +160,7 @@ public final class SubLevelProgramControl {
         }
         FORCE_MOVES.put(control.reference(), new ForceMove(this, control, localPoint, destination,
                 kineticTiers.getOrDefault(control.reference(), 0), magnetic, nativeParticipation,
-                player.serverLevel().getGameTime() + (long) Math.ceil(seconds * 20.0)));
+                player.level().getGameTime() + (long) Math.ceil(seconds * 20.0)));
         return completed("moving", control);
     }
 
@@ -205,7 +205,7 @@ public final class SubLevelProgramControl {
         var rejection = validate(control);
         if (rejection != null) return rejected(rejection);
         if (anchor != null && !matchesAnchor(control, anchor)) return rejected("anchor_unavailable");
-        if (target != null && !target.dimension().equals(player.serverLevel().dimension().location())) {
+        if (target != null && !target.dimension().equals(player.level().dimension().location())) {
             return rejected("target_dimension_mismatch");
         }
         var destination = target == null ? null : new Vec3(target.x(), target.y(), target.z());
@@ -224,7 +224,7 @@ public final class SubLevelProgramControl {
             nozzle.activate(ticks);
         }
         JET_MOVES.put(control.reference(), new JetMove(this, control, destination, activeTicks,
-                player.serverLevel().getGameTime() + ticks));
+                player.level().getGameTime() + ticks));
         return completed("moving", control);
     }
 
@@ -307,7 +307,7 @@ public final class SubLevelProgramControl {
                                                      @Nullable ProgramBlockPosition target) {
         var rejection = validateReference(structure);
         if (rejection != null) return rejected(rejection);
-        if (target != null && !target.dimension().equals(player.serverLevel().dimension().location())) {
+        if (target != null && !target.dimension().equals(player.level().dimension().location())) {
             return rejected("target_dimension_mismatch");
         }
         if (StructureDirectControl.occupied(structure.reference(), structure.runtimeId())
@@ -325,14 +325,14 @@ public final class SubLevelProgramControl {
 
     private @Nullable String validateReference(ProgramStructureReference structure) {
         if (!player.isAlive() || player.hasDisconnected() || player.isSpectator()) return "actor_unavailable";
-        if (!structure.reference().dimension().equals(player.serverLevel().dimension().location())) {
+        if (!structure.reference().dimension().equals(player.level().dimension().location())) {
             return "structure_dimension_mismatch";
         }
         var id = SubLevelStructureRefs.id(structure.reference()).orElse(null);
         if (id == null || !SubLevelActivationRegistry.matches(id, structure.runtimeId(),
                 structure.reference().generation())) return "structure_epoch_stale";
         var runtime = SubLevelServer.runtime(player.serverLevel()).orElse(null);
-        if (runtime == null || runtime.host() != player.serverLevel()) return "structure_dimension_mismatch";
+        if (runtime == null || runtime.host() != player.level()) return "structure_dimension_mismatch";
         var subLevel = runtime.get(id).orElse(null);
         if (subLevel == null || subLevel.state() != SubLevelState.ACTIVE && subLevel.state() != SubLevelState.SLEEPING) {
             return "structure_unavailable";
@@ -344,7 +344,7 @@ public final class SubLevelProgramControl {
     }
 
     private void renew(ProgramStructureControl control) {
-        DEADLINES.put(control.controlId(), new LeaseDeadline(control, player.serverLevel().getGameTime() + LEASE_TICKS));
+        DEADLINES.put(control.controlId(), new LeaseDeadline(control, player.level().getGameTime() + LEASE_TICKS));
     }
 
     @SubscribeEvent(priority = EventPriority.HIGH)
@@ -356,8 +356,8 @@ public final class SubLevelProgramControl {
             var control = lease.control();
             var actor = server.getPlayerList().getPlayer(control.actorId());
             if (actor == null || !actor.isAlive() || actor.hasDisconnected()
-                    || !actor.serverLevel().dimension().location().equals(control.reference().dimension())
-                    || actor.serverLevel().getGameTime() >= lease.expiresAt()) {
+                    || !actor.level().dimension().location().equals(control.reference().dimension())
+                    || actor.level().getGameTime() >= lease.expiresAt()) {
                 StructureDirectControl.release(control.reference(), control.controlId());
                 iterator.remove();
             }
@@ -387,7 +387,7 @@ public final class SubLevelProgramControl {
     }
 
     @SubscribeEvent
-    public static void onServerStopped(ServerStoppedEvent event) {
+    public static void onServerStopped(ServerStoppedEvent ignored) {
         DEADLINES.clear();
         JET_MOVES.clear();
         FORCE_MOVES.clear();

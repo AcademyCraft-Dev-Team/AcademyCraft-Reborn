@@ -2,6 +2,7 @@ package org.academy.internal.common.music.provider;
 
 import com.google.gson.JsonObject;
 import org.academy.internal.common.music.SharedTrackEntry;
+import org.jspecify.annotations.Nullable;
 
 import java.io.IOException;
 import java.util.*;
@@ -184,7 +185,7 @@ public final class NeteaseProvider implements MusicProviderApi {
         return entries;
     }
 
-    private static String getString(JsonObject object, String key) {
+    private static String getString(@Nullable JsonObject object, String key) {
         return object != null && object.has(key) && !object.get(key).isJsonNull()
                 ? object.get(key).getAsString()
                 : "";

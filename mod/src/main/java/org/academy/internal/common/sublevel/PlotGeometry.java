@@ -27,9 +27,10 @@ public final class PlotGeometry {
         int maxX = (int) Math.ceil(localBounds.maxX);
         int maxY = (int) Math.ceil(localBounds.maxY);
         int maxZ = (int) Math.ceil(localBounds.maxZ);
+        var storageLevel = storage.level();
         if (!storage.layout().containsLocal(plot, minX, minZ)
                 || !storage.layout().containsLocal(plot, maxX - 1, maxZ - 1)
-                || minY < storage.level().getMinBuildHeight() || maxY > (storage.level().getMaxBuildHeight() - 1)) {
+                || minY < storageLevel.getMinBuildHeight() || maxY > (storageLevel.getMaxBuildHeight() - 1)) {
             throw new IllegalArgumentException("Geometry bounds are outside the plot footprint or build height");
         }
         var boxes = new ArrayList<PhysicsBox>();
@@ -42,7 +43,7 @@ public final class PlotGeometry {
                 for (int z = minZ; z < maxZ; z++) {
                     position.set(x, y, z);
                     var state = storage.blockState(plot, position);
-                    if (state.isAir() || !state.isCollisionShapeFullBlock(storage.level(),
+                    if (state.isAir() || !state.isCollisionShapeFullBlock(storageLevel,
                             storage.worldPosition(plot, position))) {
                         full = false;
                         break;
@@ -66,7 +67,7 @@ public final class PlotGeometry {
                     if (state.isAir()) continue;
                     blocks++;
                     var world = storage.worldPosition(plot, position);
-                    var shape = state.getCollisionShape(storage.level(), world, context);
+                    var shape = state.getCollisionShape(storageLevel, world, context);
                     for (var box : shape.toAabbs()) {
                         if (boxes.size() >= MAX_BOXES) {
                             throw new IllegalStateException("Plot geometry exceeds " + MAX_BOXES + " collision boxes");

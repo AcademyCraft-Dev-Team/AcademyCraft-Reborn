@@ -2,6 +2,7 @@ package org.academy.addon.common.darkmatter.creature;
 
 import com.google.gson.annotations.SerializedName;
 import net.minecraft.resources.ResourceLocation;
+import org.academy.addon.common.darkmatter.DarkmatterCreatureModuleType;
 import org.academy.addon.common.darkmatter.DarkmatterCreaturePartType;
 import org.academy.addon.common.darkmatter.DarkmatterCreatureRegistries;
 import org.jspecify.annotations.Nullable;
@@ -16,7 +17,7 @@ public final class DarkmatterCreatureBlueprint {
     @SerializedName("version")
     private final int version = VERSION;
     @SerializedName("name")
-    private String name = "Blueprint";
+    private @Nullable String name = "Blueprint";
     @SerializedName("investment")
     private int investment = 5;
     @SerializedName("head")
@@ -41,7 +42,7 @@ public final class DarkmatterCreatureBlueprint {
     public DarkmatterCreatureBlueprint() {
     }
 
-    public DarkmatterCreatureBlueprint(String name, int investment, String head, String torso,
+    public DarkmatterCreatureBlueprint(@Nullable String name, int investment, String head, String torso,
                                        String limbs, String additional, int headAlpha, int torsoAlpha,
                                        int limbsAlpha, int additionalAlpha, @Nullable List<String> modules) {
         this.name = name;
@@ -122,7 +123,7 @@ public final class DarkmatterCreatureBlueprint {
             if (!seen.add(raw)) continue;
             var id = ResourceLocation.tryParse(raw);
             if (id != null) used += DarkmatterCreatureRegistries.module(id)
-                    .map(type -> type.budgetCost()).orElse(0);
+                    .map(DarkmatterCreatureModuleType::budgetCost).orElse(0);
         }
         return used;
     }
@@ -216,7 +217,7 @@ public final class DarkmatterCreatureBlueprint {
         return modules == null ? List.of() : List.copyOf(modules);
     }
 
-    private static String sanitizeName(String raw) {
+    private static String sanitizeName(@Nullable String raw) {
         if (raw == null || raw.isBlank()) return "Blueprint";
         var stripped = raw.strip();
         return stripped.length() <= 32 ? stripped : stripped.substring(0, 32);

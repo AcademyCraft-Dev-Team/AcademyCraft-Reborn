@@ -181,7 +181,7 @@ public final class PvpSetting {
     }
 
     private static void notifyBlocked(ServerPlayer player, ProtectionReason reason) {
-        var now = player.serverLevel().getGameTime();
+        var now = player.level().getGameTime();
         var previous = FEEDBACK_STATES.get(player);
         if (previous != null && previous.reason == reason
                 && now - previous.gameTime < FEEDBACK_COOLDOWN_TICKS) return;
@@ -244,7 +244,7 @@ public final class PvpSetting {
         }
 
         @SubscribeEvent
-        public static void onLogout(ClientPlayerNetworkEvent.LoggingOut event) {
+        public static void onLogout(ClientPlayerNetworkEvent.LoggingOut ignored) {
             resetClientState();
         }
     }

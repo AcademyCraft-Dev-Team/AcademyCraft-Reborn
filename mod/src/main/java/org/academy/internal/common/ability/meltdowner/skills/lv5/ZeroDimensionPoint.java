@@ -194,11 +194,11 @@ public final class ZeroDimensionPoint extends Skill {
             if (!event.source().is(DamageTypes.ZERO_DIMENSION_POINT)
                     || !(event.source().getEntity() instanceof ServerPlayer actor)) return;
             var target = event.getEntity();
-            if (target.level() != actor.serverLevel() || target.isRemoved()
+            if (target.level() != actor.level() || target.isRemoved()
                     || !MeltdownerTargeting.canAffectNegatively(actor, target)) return;
             VitalSuppressionService.suppressDamageIntent(event,
                     AcademyCraft.academy("zero_dimension_point/" + actor.getUUID()),
-                    SUPPRESSION_TICKS, actor, () -> actor.isAlive() && target.level() == actor.serverLevel()
+                    SUPPRESSION_TICKS, actor, () -> actor.isAlive() && target.level() == actor.level()
                             && MeltdownerTargeting.canAffectNegatively(actor, target));
         }
     }

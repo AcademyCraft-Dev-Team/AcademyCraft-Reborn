@@ -18,7 +18,6 @@ public final class TeleportEntityLookup {
         return level.entityManager.isLoaded(id);
     }
 
-    @SuppressWarnings("unchecked")
     public static @Nullable Entity near(ServerLevel level, UUID id, Vec3 expected) {
         var window = sectionWindow(expected);
         if (window == null) return null;

@@ -34,7 +34,7 @@ public final class FlowSenseClient {
         world();
         if (level != null && level.dimension().location().equals(packet.dimension)) CACHE.accept(packet, ticks);
     }
-    @SubscribeEvent public static void tick(ClientTickEvent.Post event) {
+    @SubscribeEvent public static void tick(ClientTickEvent.Post ignored) {
         world(); ticks++;
         if (level == null) return;
 
@@ -46,8 +46,8 @@ public final class FlowSenseClient {
         RENDERER.render(CACHE, ticks, camera, view, projection);
     }
     private static void reset() { CACHE.reset(); RENDERER.close(); level = null; }
-    @SubscribeEvent public static void logout(ClientPlayerNetworkEvent.LoggingOut event) { reset(); }
-    @SubscribeEvent public static void stopped(GameShuttingDownEvent event) { reset(); }
+    @SubscribeEvent public static void logout(ClientPlayerNetworkEvent.LoggingOut ignored) { reset(); }
+    @SubscribeEvent public static void stopped(GameShuttingDownEvent ignored) { reset(); }
     @SubscribeEvent
     public static void resources(RegisterClientReloadListenersEvent event) {
         event.registerReloadListener((ResourceManagerReloadListener) resources -> {

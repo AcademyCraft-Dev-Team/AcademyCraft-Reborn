@@ -1,11 +1,11 @@
 package org.academy.internal.common.world.level.block;
 
-import net.minecraft.world.entity.player.Player;
 import net.minecraft.core.BlockPos;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.LevelAccessor;
+import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.LiquidBlock;
-import net.minecraft.world.level.block.state.BlockBehaviour;
 import net.minecraft.world.level.block.state.BlockState;
 import org.academy.internal.common.world.item.Items;
 import org.academy.internal.common.world.level.material.Fluids;
@@ -16,7 +16,7 @@ import org.jspecify.annotations.Nullable;
  */
 public final class ImagPhaseLiquidBlock extends LiquidBlock {
 
-    public ImagPhaseLiquidBlock(BlockBehaviour.Properties properties) {
+    public ImagPhaseLiquidBlock(Properties properties) {
         super(Fluids.IMAG_PHASE.get(), properties);
     }
 
@@ -36,7 +36,7 @@ public final class ImagPhaseLiquidBlock extends LiquidBlock {
                 || !state.getFluidState().isSourceOfType(Fluids.IMAG_PHASE.get())) {
             return ItemStack.EMPTY;
         }
-        level.setBlock(pos, net.minecraft.world.level.block.Blocks.AIR.defaultBlockState(), 11);
+        level.setBlock(pos, Blocks.AIR.defaultBlockState(), 11);
         return new ItemStack(Items.IMAG_PHASE_UNIT.get());
     }
 }

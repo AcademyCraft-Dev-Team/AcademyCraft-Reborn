@@ -9,6 +9,7 @@ import net.minecraft.server.MinecraftServer;
 import net.minecraft.world.level.saveddata.SavedData;
 import org.academy.api.common.data.SavedDataType;
 import org.academy.AcademyCraft;
+import org.jspecify.annotations.Nullable;
 
 import java.util.*;
 import java.util.regex.Pattern;
@@ -67,7 +68,7 @@ public final class AcademyTeamData extends SavedData {
                 .findFirst();
     }
 
-    public boolean areTeammates(UUID first, UUID second) {
+    public boolean areTeammates(@Nullable UUID first, @Nullable UUID second) {
         if (first == null || second == null) return false;
         if (first.equals(second)) return true;
         var firstTeam = teamFor(first);
@@ -173,7 +174,7 @@ public final class AcademyTeamData extends SavedData {
         return name != null && VALID_NAME.matcher(name).matches();
     }
 
-    private static String normalize(String name) {
+    private static String normalize(@Nullable String name) {
         return name == null ? "" : name.toLowerCase(Locale.ROOT);
     }
 

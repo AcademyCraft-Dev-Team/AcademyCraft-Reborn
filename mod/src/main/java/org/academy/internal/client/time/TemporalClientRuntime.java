@@ -1,13 +1,16 @@
 package org.academy.internal.client.time;
 
+import com.github.exopandora.shouldersurfing.api.client.Perspective;
 import com.mojang.blaze3d.platform.InputConstants;
 import net.minecraft.client.Camera;
+import net.minecraft.client.CameraType;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.player.Input;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.player.Player;
+import net.neoforged.fml.ModList;
 import org.academy.api.client.input.InputSystem;
 import org.academy.api.client.input.KeyEvent;
 import org.academy.api.client.input.MouseButtonInfo;
@@ -62,7 +65,7 @@ public final class TemporalClientRuntime {
     }
 
     public static void applyState(
-            UUID newSessionId,
+            @Nullable UUID newSessionId,
             long newRevision,
             long newServerHeartbeat,
             Map<UUID, Integer> masks,
@@ -126,21 +129,21 @@ public final class TemporalClientRuntime {
                         & (1 << TemporalPauseSource.EXTERNAL_COMPATIBILITY.ordinal())) != 0;
     }
 
-    public static CallbackInfo protectTickCallback(
-            CallbackInfo callback, Entity entity) {
+    public static @Nullable CallbackInfo protectTickCallback(
+            @Nullable CallbackInfo callback, Entity entity) {
         return TemporalBoundaryProtection.protectCallback(
                 callback, isExternallyImmune(entity));
     }
 
-    public static CallbackInfo protectInputCallback(
-            CallbackInfo callback) {
+    public static @Nullable CallbackInfo protectInputCallback(
+            @Nullable CallbackInfo callback) {
         var minecraft = Minecraft.getInstance();
         return TemporalBoundaryProtection.protectCallback(
                 callback, minecraft != null && minecraft.screen == null && isExternallyImmune(minecraft.player),
                 UiInputContext::isActive);
     }
 
-    public static CallbackInfo protectInputFallback(CallbackInfo callback) {
+    public static @Nullable CallbackInfo protectInputFallback(@Nullable CallbackInfo callback) {
         return TemporalBoundaryProtection.useMixinBoundary() ? protectInputCallback(callback) : callback;
     }
 
@@ -166,9 +169,8 @@ public final class TemporalClientRuntime {
         }
     }
 
-    public static boolean worldInputFrozen(Minecraft minecraft) {
-        return minecraft != null && minecraft.player != null && minecraft.level != null
-                && isPlayerSimulationPaused(minecraft.player);
+    public static boolean worldInputFrozen(@Nullable Minecraft minecraft) {
+        return minecraft != null && minecraft.level != null && isPlayerSimulationPaused(minecraft.player);
     }
 
     public static void guardMovementUpdate(Input input, boolean immune, Runnable update) {
@@ -273,8 +275,32 @@ public final class TemporalClientRuntime {
                 && minecraft.gameRenderer.getMainCamera() == camera && protectsView(minecraft.player);
     }
 
+    public static boolean useProtectedCameraSetup(Camera camera) {
+        return protectsCamera(camera) && !shoulderViewActive();
+    }
+
+    private static boolean shoulderViewActive() {
+        var minecraft = Minecraft.getInstance();
+        if (minecraft.options.getCameraType() != CameraType.THIRD_PERSON_BACK
+                || minecraft.getCameraEntity() != minecraft.player || minecraft.player == null
+                || minecraft.player.isSleeping() || TemporalAnimationHistory.playing(minecraft.player)
+                || !ModList.get().isLoaded("shouldersurfing")) return false;
+        try {
+            return ShoulderView.active();
+        } catch (LinkageError | RuntimeException unavailable) {
+            ControlSovereignty.warn("shoulder camera", unavailable);
+            return false;
+        }
+    }
+
+    private static final class ShoulderView {
+        static boolean active() {
+            return Perspective.current() == Perspective.SHOULDER_SURFING;
+        }
+    }
+
     public static boolean shouldBlockCameraMutation(Camera camera) {
-        return protectsCamera(camera) && TemporalControlProvenance.isExternalCameraControl();
+        return protectsCamera(camera) && TemporalControlProvenance.isExternalCameraControl(shoulderViewActive());
     }
 
     public static boolean guardCameraDetached(Camera camera, boolean requested) {
@@ -344,7 +370,7 @@ public final class TemporalClientRuntime {
         return compensatingRemote;
     }
 
-    public static double effectivePlayerScale(UUID playerId) {
+    public static double effectivePlayerScale(@Nullable UUID playerId) {
         return playerId == null ? 1.0D : playerScales.getOrDefault(playerId, 1.0F);
     }
 
@@ -352,7 +378,7 @@ public final class TemporalClientRuntime {
         return TemporalPlayerImmunity.isAutomatic(player) ? 1.0D : effectivePlayerScale(player.getUUID());
     }
 
-    public static boolean isPlayerSimulationPaused(Player player) {
+    public static boolean isPlayerSimulationPaused(@Nullable Player player) {
         return player != null && effectiveScale(player) == 0.0D;
     }
 
@@ -391,7 +417,7 @@ public final class TemporalClientRuntime {
         return vanillaPhase;
     }
 
-    public static boolean dispatchPlayerTicks(ClientLevel level, Player player) {
+    public static boolean dispatchPlayerTicks(@Nullable ClientLevel level, @Nullable Player player) {
         if (level == null || player == null || player.isRemoved()
                 || compensatingRemote) {
             return false;
@@ -544,7 +570,7 @@ public final class TemporalClientRuntime {
                 player.getUUID(),
                 ignored -> TickState.start(player.tickCount, now)
         );
-        if (!state.isStalled(now) || !state.canCompensate(now)) return;
+        if (state.isWithinGracePeriod(now) || state.isCompensationCoolingDown(now)) return;
 
         state.lastCompensationNanos = now;
         compensatingLocal = true;
@@ -574,7 +600,7 @@ public final class TemporalClientRuntime {
                     player.getUUID(),
                     ignored -> TickState.start(player.tickCount, now)
             );
-            if (!state.isStalled(now) || !state.canCompensate(now)) continue;
+            if (state.isWithinGracePeriod(now) || state.isCompensationCoolingDown(now)) continue;
 
             state.lastCompensationNanos = now;
             if (!connectionTicked) {
@@ -636,13 +662,13 @@ public final class TemporalClientRuntime {
             lastProgressNanos = now;
         }
 
-        private boolean isStalled(long now) {
-            return now - lastProgressNanos >= FREEZE_GRACE_NANOS;
+        private boolean isWithinGracePeriod(long now) {
+            return now - lastProgressNanos < FREEZE_GRACE_NANOS;
         }
 
-        private boolean canCompensate(long now) {
-            return lastCompensationNanos == Long.MIN_VALUE
-                    || now - lastCompensationNanos >= TICK_NANOS;
+        private boolean isCompensationCoolingDown(long now) {
+            return lastCompensationNanos != Long.MIN_VALUE
+                    && now - lastCompensationNanos < TICK_NANOS;
         }
     }
 

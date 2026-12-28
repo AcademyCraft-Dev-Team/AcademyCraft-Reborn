@@ -319,7 +319,7 @@ public final class StructureTransactionJournal {
         var originTag = TagValues.getCompound(root, "origin").orElseThrow();
         for (var key : List.of("x", "y", "z")) requireType(originTag, key, Tag.TAG_INT);
         var cellsTag = TagValues.getList(root, "cells").orElseThrow();
-        if (cellsTag.size() < 1 || cellsTag.size() > MAX_CELLS) {
+        if (cellsTag.isEmpty() || cellsTag.size() > MAX_CELLS) {
             throw new IOException("Invalid structure transaction cell count");
         }
         var cells = new ArrayList<Cell>(cellsTag.size());

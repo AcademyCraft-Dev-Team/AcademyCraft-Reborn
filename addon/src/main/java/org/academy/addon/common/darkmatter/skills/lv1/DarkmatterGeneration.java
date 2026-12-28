@@ -245,7 +245,7 @@ public final class DarkmatterGeneration extends Skill {
             } else endGeneration(player, packet.mode());
         }
 
-        public static boolean beginGeneration(ServerPlayer player, Mode mode) {
+        public static boolean beginGeneration(@Nullable ServerPlayer player, @Nullable Mode mode) {
             if (player == null || mode == null || !AddonSkills.DARKMATTER_GENERATION.get().isEnabled(player)) return false;
             HOLDING.compute(player.getUUID(), (unused, existing) -> {
                 var now = player.level().getGameTime();

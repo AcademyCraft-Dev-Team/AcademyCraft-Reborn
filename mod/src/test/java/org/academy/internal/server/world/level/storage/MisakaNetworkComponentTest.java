@@ -29,7 +29,11 @@ class MisakaNetworkComponentTest {
         for (var start : ARRAY) {
             assertEquals(ARRAY, collectNodeComponent(data, start));
             assertEquals(original, registry.assignComponent(collectNodeComponent(data, start)));
-            if (!start.equals(HUB)) assertTrue(data.getNodeConfig(start).connectedUsers.isEmpty());
+            if (!start.equals(HUB)) {
+                var config = data.getNodeConfig(start);
+                assertNotNull(config);
+                assertTrue(config.connectedUsers.isEmpty());
+            }
         }
         assertEquals(Set.of(machine), collectNodeComponent(data, machine));
         assertEquals(Set.of(original), registry.knownNetworkIds());

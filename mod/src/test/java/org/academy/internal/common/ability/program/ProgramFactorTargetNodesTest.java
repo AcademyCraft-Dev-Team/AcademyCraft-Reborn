@@ -1,33 +1,19 @@
 package org.academy.internal.common.ability.program;
 
-import org.academy.api.common.ability.program.ProgramActionFailure;
-import org.academy.api.common.ability.program.ProgramVmDiagnostic;
 import com.google.gson.JsonObject;
 import com.mojang.serialization.JsonOps;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.phys.Vec3;
-import org.academy.api.common.ability.program.ProgramFactor;
-import org.academy.api.common.ability.program.ProgramInputView;
-import org.academy.api.common.ability.program.ProgramNodeStep;
-import org.academy.api.common.ability.program.ProgramStructureReference;
-import org.academy.api.common.ability.program.ProgramTextOperations;
-import org.academy.api.common.ability.program.ProgramValue;
-import org.academy.api.common.ability.program.ProgramVector;
-import org.academy.api.common.ability.program.ProgramWorldPosition;
+import org.academy.api.common.ability.program.*;
+import org.academy.api.common.ability.program.registry.CommonProgramNodeIds;
 import org.academy.api.common.structure.StructureRef;
 import org.academy.internal.common.ability.aeromanip.program.AeromanipProgramNodeIds;
 import org.academy.internal.common.ability.program.registry.AbilityProgramDefinitions;
-import org.academy.internal.common.ability.program.registry.ProgramNodeExecutor;
 import org.academy.internal.common.ability.program.registry.CommonProgramNodeCatalog;
-import org.academy.api.common.ability.program.registry.CommonProgramNodeIds;
+import org.academy.internal.common.ability.program.registry.ProgramNodeExecutor;
 import org.junit.jupiter.api.Test;
 
-import java.util.ArrayList;
-import java.util.HashMap;
-import java.util.List;
-import java.util.Map;
-import java.util.UUID;
-import java.util.Optional;
+import java.util.*;
 import java.util.concurrent.atomic.AtomicReference;
 
 import static org.academy.api.common.ability.program.ProgramValueTypes.*;
@@ -72,7 +58,7 @@ class ProgramFactorTargetNodesTest {
         assertEquals(ProgramNodeStep.Directive.RETRY, action.execute(context, settings, shared).directive());
         assertEquals(ProgramNodeStep.Directive.CONTINUE, action.execute(context, settings, shared).directive());
         assertEquals(positions, origins.stream().map(ProgramFactor.Vector::new).toList());
-        assertEquals(java.util.Collections.nCopies(9, forward), directions);
+        assertEquals(Collections.nCopies(9, forward), directions);
         var pair = new ProgramValue<>(FACTOR_COLLECTION, new ProgramFactor.Collection(positions.subList(0, 2)));
         var mismatch = new ProgramInputView(Map.of("origin", List.of(start), "direction", List.of(pair)));
         assertEquals("origin", assertThrows(ProgramActionFailure.class,
@@ -85,7 +71,7 @@ class ProgramFactorTargetNodesTest {
 
     @Test
     void spatialSelectionsKeepLegacyDefaultsAndDecodeTheEntityPicker() {
-        var types = new HashMap<ResourceLocation, org.academy.api.common.ability.program.ProgramNodeType<?>>();
+        var types = new HashMap<ResourceLocation, ProgramNodeType<?>>();
         ProgramFactorSpatialNodes.registerTypes(types);
         for (var path : List.of("factor_nearby", "factor_box_targets", "crosshair_region")) {
             var id = ResourceLocation.parse("academy:program/core/query/" + path);
@@ -208,8 +194,9 @@ class ProgramFactorTargetNodesTest {
     @Test
     @SuppressWarnings("unchecked")
     void constructVectorUsesWiredComponentsAndFallsBackToInlineValues() {
-        var type = (org.academy.api.common.ability.program.ProgramNodeType<CommonProgramNodeCatalog.VectorConfiguration>)
+        var type = (ProgramNodeType<CommonProgramNodeCatalog.VectorConfiguration>)
                 CommonProgramNodeCatalog.INSTANCE.find(CommonProgramNodeIds.VECTOR_CONSTRUCT);
+        assertNotNull(type);
         var config = new JsonObject();
         config.addProperty("x", -2.5);
         config.addProperty("z", 4.25);
@@ -222,6 +209,7 @@ class ProgramFactorTargetNodesTest {
         var inputs = new ProgramInputView(Map.of("y", List.of(number(6.5))));
         var executor = (ProgramNodeExecutor<CommonProgramNodeCatalog.VectorConfiguration>)
                 CommonProgramExecutors.INSTANCE.find(CommonProgramNodeIds.VECTOR_CONSTRUCT);
+        assertNotNull(executor);
         var resolved = type.resolveConfiguration(decoded, inputs);
         var context = new ProgramVmContext(0, new HashMap<>(), new HashMap<>(), null);
         assertEquals(new ProgramVector(-2.5, 6.5, 4.25),
@@ -264,7 +252,7 @@ class ProgramFactorTargetNodesTest {
     }
 
     private static ProgramFactor.Collection texts(String... values) {
-        return new ProgramFactor.Collection(java.util.Arrays.stream(values).map(ProgramFactor.Text::new)
+        return new ProgramFactor.Collection(Arrays.stream(values).map(ProgramFactor.Text::new)
                 .map(ProgramFactor.class::cast).toList());
     }
 }

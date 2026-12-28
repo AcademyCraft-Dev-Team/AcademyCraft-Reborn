@@ -18,32 +18,32 @@ public final class VectorCombatEffects {
     }
 
     public static void blast(AbilityActorContext actor, Predicate<LivingEntity> permitted) {
-        provider.blast(actor, permitted);
+        provider().blast(actor, permitted);
     }
 
     public static void blackSweep(AbilityActorContext actor, Predicate<LivingEntity> permitted, LivingEntity target) {
-        provider.blackSweep(actor, permitted, target);
+        provider().blackSweep(actor, permitted, target);
     }
 
     public static void shockwave(AbilityActorContext actor, Vec3 center, Vec3 direction, int strength,
                                  Predicate<LivingEntity> permitted) {
-        provider.shockwave(actor, center, direction, strength, permitted);
+        provider().shockwave(actor, center, direction, strength, permitted);
     }
 
     public static void stomp(AbilityActorContext actor, Vec3 ground, Predicate<LivingEntity> permitted) {
-        provider.stomp(actor, ground, permitted);
+        provider().stomp(actor, ground, permitted);
     }
 
     public static void hit(AbilityActorContext actor, LivingEntity target, float damage) {
-        provider.hit(actor, target, damage);
+        provider().hit(actor, target, damage);
     }
 
     public static void reverseBloodflow(AbilityActorContext actor, LivingEntity target) {
-        provider.reverseBloodflow(actor, target);
+        provider().reverseBloodflow(actor, target);
     }
 
     public static @Nullable PlasmaCharge chargePlasma(AbilityActorContext actor, Vec3 focus, float volume) {
-        return provider.chargePlasma(actor, focus, volume);
+        return provider().chargePlasma(actor, focus, volume);
     }
 
     public interface Provider {
@@ -58,6 +58,10 @@ public final class VectorCombatEffects {
     }
 
     private static volatile @Nullable Provider provider;
+
+    private static Provider provider() {
+        return Objects.requireNonNull(provider, "VectorCombatEffects has not been initialized");
+    }
 
     public static synchronized void install(Provider implementation) {
         if (provider != null) throw new IllegalStateException("VectorCombatEffects already initialized");

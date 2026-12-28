@@ -60,7 +60,7 @@ final class MisakaRelayLifecycle {
         return true;
     }
 
-    boolean retargetNetwork(MinecraftServer server, UUID satelliteId, UUID newNetworkId) {
+    boolean retargetNetwork(@Nullable MinecraftServer server, UUID satelliteId, UUID newNetworkId) {
         var entry = registry.get(satelliteId);
         if (entry == null || newNetworkId == null || !entry.phase.isActive()) {
             return false;
@@ -83,7 +83,7 @@ final class MisakaRelayLifecycle {
     }
 
     boolean rebindLaser(
-            MinecraftServer server,
+            @Nullable MinecraftServer server,
             UUID satelliteId,
             BlockPos newLaserPos,
             ResourceKey<Level> newLaserDimension
@@ -130,7 +130,7 @@ final class MisakaRelayLifecycle {
         registry.markPersistentDirty();
     }
 
-    void unbindLaser(MinecraftServer server, UUID satelliteId) {
+    void unbindLaser(@Nullable MinecraftServer server, UUID satelliteId) {
         var entry = registry.get(satelliteId);
         if (entry == null || !entry.laserBound) {
             return;
@@ -206,14 +206,14 @@ final class MisakaRelayLifecycle {
         }
     }
 
-    void onLaserRemoved(MinecraftServer server, ResourceKey<Level> laserDim, BlockPos laserPos) {
+    void onLaserRemoved(@Nullable MinecraftServer server, ResourceKey<Level> laserDim, BlockPos laserPos) {
         UUID id = registry.laserOwner.get(MisakaRelayRegistry.laserKey(laserDim, laserPos));
         if (id != null) {
             unbindLaser(server, id);
         }
     }
 
-    void moveOrbitAnchor(MinecraftServer server, MisakaRelayEntry entry) {
+    void moveOrbitAnchor(@Nullable MinecraftServer server, MisakaRelayEntry entry) {
         if (server == null) {
             return;
         }
@@ -230,7 +230,7 @@ final class MisakaRelayLifecycle {
         entity.setOrbitAnchor(entry.laserPos.getX() + 0.5, orbitY, entry.laserPos.getZ() + 0.5);
     }
 
-    void tryRespawnMissing(MinecraftServer server) {
+    void tryRespawnMissing(@Nullable MinecraftServer server) {
         var failedRespawns = new ArrayList<UUID>();
         for (var entry : registry.byId.values()) {
             if (entry.phase == MisakaRelayEntry.Phase.ORBIT) {

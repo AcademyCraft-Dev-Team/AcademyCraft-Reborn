@@ -78,7 +78,7 @@ public final class TemporalAnimationHistory {
     }
 
     @SubscribeEvent
-    public static void tick(ClientTickEvent.Post event) {
+    public static void tick(ClientTickEvent.Post ignored) {
         if (!TemporalReplayClient.active()) return;
         var client = Minecraft.getInstance();
         var level = client.level;

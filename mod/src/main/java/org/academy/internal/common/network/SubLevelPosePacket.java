@@ -60,7 +60,7 @@ public final class SubLevelPosePacket extends Packet<ClientPacketListener, SubLe
 
     public static void send(ServerPlayer recipient, SubLevelId id, StructurePose pose) {
         MisakaNetworkServer.send(recipient,
-                new SubLevelPosePacket(recipient.serverLevel().dimension().location(), id, pose));
+                new SubLevelPosePacket(recipient.level().dimension().location(), id, pose));
     }
 
     public ResourceLocation dimension() { return dimension; }

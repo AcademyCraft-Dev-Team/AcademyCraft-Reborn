@@ -276,6 +276,7 @@ dependencies {
     compileOnly(libs.beyonddimensions)
     compat(libs.sodium)
     compileOnly(libs.iris)
+    compileOnly(libs.shouldersurfing)
     compat(libs.jei)
 
     apiAndJarJar(project(":misaka-network"))

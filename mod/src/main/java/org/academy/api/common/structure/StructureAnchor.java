@@ -14,7 +14,7 @@ public record StructureAnchor(
 
     public StructureAnchor {
         Objects.requireNonNull(block, "block");
-        offset = StructurePose.requireFinite(offset, "offset");
+        StructurePose.requireFinite(offset, "offset");
         StructurePose.requireFinite(localNormal, "localNormal");
         var scale = Math.max(Math.abs(localNormal.x),
                 Math.max(Math.abs(localNormal.y), Math.abs(localNormal.z)));

@@ -30,25 +30,25 @@ public final class AbilityDescriptionResolver {
     private AbilityDescriptionResolver() {
     }
 
-    public static String resolveSkillDescription(Skill skill) {
+    public static String resolveSkillDescription(@Nullable Skill skill) {
         if (skill == null) return "";
         return resolveSkillDescription(skill, L10nUtil.get(skill.getDescriptionId() + ".desc"));
     }
 
-    public static String resolveSkillDescription(Skill skill, @Nullable String rawTemplate) {
+    public static String resolveSkillDescription(@Nullable Skill skill, @Nullable String rawTemplate) {
         if (rawTemplate == null || rawTemplate.isEmpty()) return "";
         if (skill == null) return rawTemplate;
         return AbilityDescriptionFormatter.format(rawTemplate, contextForSkill(skill));
     }
 
-    public static String resolveSkillProficiency(Skill skill, int threshold) {
+    public static String resolveSkillProficiency(@Nullable Skill skill, int threshold) {
         if (skill == null) return "";
         String key = skill.getDescriptionId() + ".proficiency." + threshold;
         String raw = Language.getInstance().getOrDefault(key);
         return AbilityDescriptionFormatter.format(raw, contextForSkill(skill));
     }
 
-    public static String resolveProgramNodeDescription(@Nullable ResourceLocation category, String translationKey) {
+    public static String resolveProgramNodeDescription(@Nullable ResourceLocation category, @Nullable String translationKey) {
         if (translationKey == null || translationKey.isEmpty()) return "";
         String raw = Language.getInstance().getOrDefault(translationKey);
         return AbilityDescriptionFormatter.format(raw, contextForProgram(category));

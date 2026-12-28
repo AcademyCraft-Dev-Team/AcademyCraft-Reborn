@@ -146,7 +146,7 @@ public final class Graphics {
     }
 
     @SubscribeEvent
-    public static void afterFrame(RenderFrameEvent.Post event) {
+    public static void afterFrame(RenderFrameEvent.Post ignored) {
         DEVICE.createCommandEncoder().transientMemory().endFrame();
         if (uniforms != null) uniforms.endFrame();
         if (globals != null) globals.endFrame();

@@ -462,7 +462,7 @@ public final class ControlTerminal {
     private static void send(ServerPlayer player, Settings setting, RuntimeState state, boolean open) {
         var server = player.serverLevel().getServer();
         var dimensions = server.levelKeys().stream().map(ResourceKey::location).sorted().toList();
-        var dimension = player.serverLevel().dimension().location();
+        var dimension = player.level().dimension().location();
         PacketDistributor.sendToPlayer(player, new State(setting.mode, setting.ai, setting.dimensionStep,
                 setting.entityStep, setting.drops, setting.group, setting.bypassProtection, setting.faction, state.data.factions(),
                 dimensions, dimension, scale(state.data.rate(dimension)), player.getX(), player.getY(), player.getZ(), open));

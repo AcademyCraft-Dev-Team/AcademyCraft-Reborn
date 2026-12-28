@@ -23,9 +23,9 @@ import java.util.function.BiConsumer;
 @Mixin(BlockBehaviour.BlockStateBase.class)
 abstract class MixinImaginaryDistrictBlockState {
     @Inject(method = "onExplosionHit", at = @At("HEAD"), cancellable = true)
-    private void academy$protectExplosionHit(Level level, BlockPos pos, Explosion explosion,
-                                             BiConsumer<ItemStack, BlockPos> drops, CallbackInfo ci) {
-        if (ImaginaryDistrictPhase.blocksExplosion(level, pos, (BlockState) (Object) this)) ci.cancel();
+    private void academy$protectExplosionHit(Level level, BlockPos pos, Explosion ignoredExplosion,
+                                             BiConsumer<ItemStack, BlockPos> ignoredDrops, CallbackInfo ci) {
+        if (ImaginaryDistrictPhase.blocksExplosion(level, pos, BlockState.class.cast(this))) ci.cancel();
     }
 
     @Inject(method = "getDestroySpeed", at = @At("HEAD"), cancellable = true)

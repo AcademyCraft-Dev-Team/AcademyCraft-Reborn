@@ -14,6 +14,6 @@ public abstract class MixinMisakaS2CPacket {
     @WrapOperation(method = "lambda$handle$0", at = @At(value = "INVOKE",
             target = "Lorg/misaka/api/common/network/NetworkManager;dispatchPacket(Lorg/misaka/api/common/network/packet/Packet;)V"))
     private void academy$authenticateLifecycle(NetworkManager manager, Packet<?, ?> packet, Operation<Void> original) {
-        if (!MisakaClientLifecycleGuard.decoded((S2CPacket) (Object) this, packet)) original.call(manager, packet);
+        if (!MisakaClientLifecycleGuard.decoded(S2CPacket.class.cast(this), packet)) original.call(manager, packet);
     }
 }

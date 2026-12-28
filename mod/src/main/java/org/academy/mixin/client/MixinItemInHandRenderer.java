@@ -36,8 +36,8 @@ abstract class MixinItemInHandRenderer {
 
     @Inject(method = "renderItem", at = @At("HEAD"))
     private void academy$prepareHeldItem(LivingEntity entity, ItemStack stack, ItemDisplayContext display,
-                                         boolean left, PoseStack pose, MultiBufferSource buffers,
-                                         int light, CallbackInfo ci) {
+                                         boolean ignoredLeft, PoseStack ignoredPose, MultiBufferSource ignoredBuffers,
+                                         int ignoredLight, CallbackInfo ignoredCi) {
         if (!display.firstPerson()) return;
         AbilityControlTabletSpecialRenderer.prepareItemRender(entity, stack, display);
         ImagPhaseDowsingRodSpecialRenderer.prepareItemRender(entity, stack, display);

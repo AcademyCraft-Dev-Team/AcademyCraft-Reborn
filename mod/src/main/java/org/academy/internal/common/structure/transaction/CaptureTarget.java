@@ -45,7 +45,7 @@ public interface CaptureTarget {
     }
 
     default StructureWriteResult clearData(StructureRef target, BlockPos local, StructureBlockData expected) {
-        if (!readData(target, local).filter(StructureCellPayload.normalize(expected)::equals).isPresent()) return StructureWriteResult.CONFLICT;
+        if (readData(target, local).filter(StructureCellPayload.normalize(expected)::equals).isEmpty()) return StructureWriteResult.CONFLICT;
         return clearCell(target, local, expected.state());
     }
 

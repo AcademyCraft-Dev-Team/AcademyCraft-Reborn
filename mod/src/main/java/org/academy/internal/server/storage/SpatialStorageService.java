@@ -70,7 +70,7 @@ public final class SpatialStorageService {
     private static void captureDrop(EntityJoinLevelEvent event) {
         var player = AbilityBlockDrops.currentBreaker();
         if (player == null || event.loadedFromDisk() || event.getLevel().isClientSide()
-                || event.getLevel() != player.serverLevel() || !(event.getEntity() instanceof ItemEntity item)) return;
+                || event.getLevel() != player.level() || !(event.getEntity() instanceof ItemEntity item)) return;
         if (collect(player, item.getItem())) event.setCanceled(true);
     }
 

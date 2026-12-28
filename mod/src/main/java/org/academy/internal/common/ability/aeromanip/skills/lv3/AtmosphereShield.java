@@ -198,7 +198,7 @@ public final class AtmosphereShield extends Skill {
             if (!Skills.ATMOSPHERE_SHIELD.get().isEnabled(player)) stop(player);
         }
 
-        public static boolean isActive(ServerPlayer player) {
+        public static boolean isActive(@Nullable ServerPlayer player) {
             return player != null && ACTIVE.contains(player)
                     && Skills.ATMOSPHERE_SHIELD.get().isEnabled(player);
         }
@@ -212,7 +212,7 @@ public final class AtmosphereShield extends Skill {
 
             HealthDamageObservations.freezeIntendedDamage(player, source, 0.0f, false);
             var budget = NEGATIONS.computeIfAbsent(player, ignored -> new NegationBudget());
-            double cost = budget.due(player.serverLevel().getGameTime(), capacity);
+            double cost = budget.due(player.level().getGameTime(), capacity);
             if (cost > 0 && cp.current() > 0) {
                 var payment = cp.debit(Math.min(cost, cp.current()));
                 if (payment != null) {
@@ -274,7 +274,7 @@ public final class AtmosphereShield extends Skill {
             if (!enabled) clearTransientEffects(player);
             if (enabled && Server.isActive(player)) {
                 stopNearbyProjectiles(player);
-                if (player.serverLevel().getGameTime() % 12 == 0) {
+                if (player.level().getGameTime() % 12 == 0) {
                     AeromanipVfx.ring(player.serverLevel(),
                             player.position().add(0.0, player.getBbHeight() * 0.45, 0.0), 1.05);
                 }
@@ -326,7 +326,6 @@ public final class AtmosphereShield extends Skill {
                     .getPlayerAbilityPowerMultiplier(player.getUUID());
             syncModifier(
                     player.getAttribute(Attributes.ATTACK_KNOCKBACK),
-                    ATTACK_KNOCKBACK_MODIFIER_ID,
                     0.5 * power,
                     true
             );
@@ -344,7 +343,7 @@ public final class AtmosphereShield extends Skill {
         private static void stopNearbyProjectiles(ServerPlayer player) {
             var handled = 0;
             var cap = ProficiencyPolicy.server(player).maxBonusEntitiesPerTick();
-            for (var projectile : player.serverLevel().getEntitiesOfClass(
+            for (var projectile : player.level().getEntitiesOfClass(
                     Projectile.class,
                     player.getBoundingBox().inflate(1.0),
                     projectile -> projectile.isAlive() && projectile.getOwner() != player
@@ -359,7 +358,7 @@ public final class AtmosphereShield extends Skill {
                 Projectile projectile,
                 Skill skill
         ) {
-            var now = player.serverLevel().getGameTime();
+            var now = player.level().getGameTime();
             var ticket = STOPPED_PROJECTILES.get(projectile.getUUID());
             var alreadyStopped = ticket != null
                     && ticket.ownerId().equals(player.getUUID())
@@ -402,7 +401,7 @@ public final class AtmosphereShield extends Skill {
         }
 
         private static void endDefenseResistance(ServerPlayer player) {
-            var depth = DEFENSE_DEPTH.getOrDefault(player, 0);
+            int depth = DEFENSE_DEPTH.getOrDefault(player, 0);
             if (depth <= 1) {
                 clearDefenseResistance(player);
             } else {
@@ -420,7 +419,6 @@ public final class AtmosphereShield extends Skill {
             BOOSTED_ATTACKERS.remove(player);
             syncModifier(
                     player.getAttribute(Attributes.ATTACK_KNOCKBACK),
-                    ATTACK_KNOCKBACK_MODIFIER_ID,
                     0.0,
                     false
             );
@@ -433,7 +431,7 @@ public final class AtmosphereShield extends Skill {
 
         private static void expireStoppedProjectile(ServerPlayer player, Projectile projectile, Skill skill) {
             if (!skill.hasProficiencyMilestone(player, 2)) return;
-            var now = player.serverLevel().getGameTime();
+            var now = player.level().getGameTime();
             if (TimedSkillEffectRuntime.get(player.getUUID(), projectile.getUUID(), skill,
                     "stopped_projectile", now).isPresent()) return;
             if (!TimedSkillEffectRuntime.put(player, projectile.getUUID(), skill,
@@ -448,10 +446,10 @@ public final class AtmosphereShield extends Skill {
 
         private static void syncModifier(
                 @Nullable AttributeInstance attribute,
-                ResourceLocation id,
                 double amount,
                 boolean enabled
         ) {
+            var id = ATTACK_KNOCKBACK_MODIFIER_ID;
             if (attribute == null) return;
             var current = attribute.getModifier(id);
             if (!enabled) {

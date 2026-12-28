@@ -72,7 +72,7 @@ public final class AcademyAddonClient {
         ClientAddonHooks.registerCameraCapture(state -> WideAreaInterferenceClientState.captureRenderCamera(
                 state.pos, state.viewRotationMatrix, state.projectionMatrix));
         ClientAddonHooks.registerFrameStart(InterferenceFieldClient::beginFrame);
-        ClientAddonHooks.registerInterferenceAreas(InterferenceFieldClient::areas);
+        ClientAddonHooks.registerInterferenceFields(InterferenceFieldClient::fields);
         ClientAddonHooks.registerHasOutlinedTargets(WideAreaInterferenceClientState::isRtsView);
         ClientAddonHooks.registerHasOutlinedTargets(MentaloutRosterClientState::hasControlledTargets);
         ClientAddonHooks.registerEntityOutline(entity -> {

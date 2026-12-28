@@ -1,16 +1,41 @@
 package org.academy.internal.common.ability.program.editor;
 
+import com.google.gson.JsonElement;
+import com.mojang.serialization.JsonOps;
+import net.minecraft.resources.ResourceLocation;
+import org.academy.api.common.ability.program.ProgramNodeSchema;
+import org.academy.api.common.ability.program.ProgramNodeType;
+import org.academy.api.common.ability.program.registry.ProgramNodeLookup;
 import org.academy.internal.common.ability.program.ProgramFactorCatalog;
 import org.academy.internal.common.ability.program.ProgramGroupAction;
-import org.academy.api.common.ability.program.ProgramNodeType;
 
 import java.util.LinkedHashMap;
+
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 
 public final class DeclaredProgramCatalogFixture {
     private DeclaredProgramCatalogFixture() {}
 
+    public static ProgramEditorNodeCatalog.Entry assertEntry(ProgramEditorNodeCatalog catalog, ResourceLocation id) {
+        var entry = catalog.entry(id);
+        assertNotNull(entry, id::toString);
+        return entry;
+    }
+
+    public static ProgramNodeType<?> assertNode(ProgramNodeLookup lookup, ResourceLocation id) {
+        var node = lookup.find(id);
+        assertNotNull(node, id::toString);
+        return node;
+    }
+
+    public static ProgramNodeSchema assertSchema(ProgramEditorNodeCatalog catalog, ResourceLocation id, JsonElement configuration) {
+        var schema = catalog.schema(id, configuration);
+        assertNotNull(schema, () -> id + ": " + configuration);
+        return schema;
+    }
+
     public static ProgramEditorNodeCatalog from(ProgramEditorNodeCatalog live) {
-        var entries = new LinkedHashMap<net.minecraft.resources.ResourceLocation, ProgramEditorNodeCatalog.Entry>();
+        var entries = new LinkedHashMap<ResourceLocation, ProgramEditorNodeCatalog.Entry>();
         for (var entry : live.entries()) {
             var group = entry.type() instanceof ProgramGroupAction<?> grouped ? grouped : null;
             var type = group == null ? entry.type() : group.original();
@@ -27,7 +52,7 @@ public final class DeclaredProgramCatalogFixture {
             ProgramEditorNodeCatalog.Entry entry, ProgramNodeType<C> type) {
         var configuration = entry.defaultConfiguration();
         configuration.getAsJsonObject().remove(ProgramGroupAction.MODE);
-        var decoded = type.configurationCodec().parse(com.mojang.serialization.JsonOps.INSTANCE, configuration).getOrThrow();
+        var decoded = type.configurationCodec().parse(JsonOps.INSTANCE, configuration).getOrThrow();
         return new ProgramEditorNodeCatalog.Entry(entry.id(), type, configuration, type.resolvedSchema(decoded),
                 entry.group(), entry.displayName(), entry.translationKey(), entry.portTranslationPrefix(),
                 entry.visible(), entry.metadata());

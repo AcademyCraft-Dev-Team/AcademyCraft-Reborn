@@ -125,7 +125,6 @@ public record RenderSpec(
             case "additive" -> Blend.ADDITIVE;
             case "glow" -> Blend.GLOW;
             case "bloom" -> Blend.BLOOM;
-            case "translucent" -> Blend.TRANSLUCENT;
             default -> Blend.TRANSLUCENT;
         };
         var distortion = geometry == Geometry.DISTORTION_RING;

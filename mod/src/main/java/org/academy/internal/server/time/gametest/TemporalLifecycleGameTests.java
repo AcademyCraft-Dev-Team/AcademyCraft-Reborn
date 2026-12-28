@@ -22,10 +22,12 @@ import org.academy.api.server.time.TemporalApi;
 import org.academy.api.server.time.TemporalChannel;
 import org.academy.api.server.time.TemporalScope;
 import org.academy.api.server.time.TemporalTimeline;
+import org.jspecify.annotations.Nullable;
 
 import java.util.Collection;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
 
@@ -57,11 +59,11 @@ public final class TemporalLifecycleGameTests {
         private final GameTestHelper helper;
         private final ServerLevel level;
         private final Set<UUID> tracked = new HashSet<>();
-        private TemporalTimeline timeline;
-        private Cow victim, discarded, born;
-        private Vec3 start;
-        private List<ItemEntity> drops;
-        private ExperienceOrb reward, unrelated;
+        private @Nullable TemporalTimeline timeline;
+        private @Nullable Cow victim, discarded, born;
+        private @Nullable Vec3 start;
+        private @Nullable List<ItemEntity> drops;
+        private @Nullable ExperienceOrb reward, unrelated;
 
         Scenario(GameTestHelper helper) {
             this.helper = helper;
@@ -76,21 +78,22 @@ public final class TemporalLifecycleGameTests {
                     64, TemporalTimeline.Profile.WORLD);
             helper.startSequence()
                     .thenExecuteAfter(2, checked(() -> {
-                        victim.setPos(start.add(1, 0, 0));
-                        victim.setHealth(4);
+                        var subject = Objects.requireNonNull(victim);
+                        subject.setPos(Objects.requireNonNull(start).add(1, 0, 0));
+                        subject.setHealth(4);
                     }))
                     .thenExecuteAfter(2, checked(this::killAndPause))
-                    .thenExecuteAfter(1, checked(() -> timeline.resume()))
+                    .thenExecuteAfter(1, checked(() -> Objects.requireNonNull(timeline).resume()))
                     .thenExecuteAfter(24, checked(this::rewindAfterRemoval))
                     .thenExecuteAfter(9, checked(this::verifyRevival))
-                    .thenExecuteAfter(3, checked(() -> helper.assertTrue(timeline.rewind(64, 4) >= 2,
+                    .thenExecuteAfter(3, checked(() -> helper.assertTrue(Objects.requireNonNull(timeline).rewind(64, 4) >= 2,
                             "The revived subject did not resume recording")))
                     .thenExecuteAfter(2, checked(this::startRegion))
                     .thenExecuteAfter(2, checked(() -> {
-                        discarded.discard();
+                        Objects.requireNonNull(discarded).discard();
                         born = spawn(3, 3, true);
                         kill();
-                        drops.getFirst().discard();
+                        Objects.requireNonNull(drops).getFirst().discard();
                     }))
                     .thenExecuteAfter(24, checked(this::rewindAfterRemoval))
                     .thenExecuteAfter(9, checked(this::verifyRegion))
@@ -117,9 +120,10 @@ public final class TemporalLifecycleGameTests {
         }
 
         private void kill() {
-            victim.hurt(victim.damageSources().generic(), 100);
-            helper.assertTrue(victim.isDeadOrDying(), "Expected a real lethal damage event");
-            drops = level.getEntitiesOfClass(ItemEntity.class, victim.getBoundingBox().inflate(1));
+            var subject = Objects.requireNonNull(victim);
+            subject.hurt(subject.damageSources().generic(), 100);
+            helper.assertTrue(subject.isDeadOrDying(), "Expected a real lethal damage event");
+            drops = level.getEntitiesOfClass(ItemEntity.class, subject.getBoundingBox().inflate(1));
             helper.assertTrue(!drops.isEmpty(), "Missing actual cow death drops");
             for (var drop : drops) {
                 tracked.add(drop.getUUID());
@@ -130,17 +134,18 @@ public final class TemporalLifecycleGameTests {
         }
 
         private void killAndPause() {
-            victim.addTag(XP_FIXTURE);
-            victim.lastHurtByPlayerTime = 100;
+            var subject = Objects.requireNonNull(victim);
+            subject.addTag(XP_FIXTURE);
+            subject.lastHurtByPlayerTime = 100;
             kill();
             reward = orb(3);
-            ExperienceOrb.award(level, victim.position(), 7);
+            ExperienceOrb.award(level, subject.position(), 7);
             unrelated = orb(7);
-            timeline.pause();
+            Objects.requireNonNull(timeline).pause();
         }
 
         private ExperienceOrb orb(int value) {
-            var matches = level.getEntitiesOfClass(ExperienceOrb.class, victim.getBoundingBox().inflate(1),
+            var matches = level.getEntitiesOfClass(ExperienceOrb.class, Objects.requireNonNull(victim).getBoundingBox().inflate(1),
                     orb -> orb.getValue() == value);
             helper.assertValueEqual(matches.size(), 1, "Expected one orb with value " + value);
             var orb = matches.getFirst();
@@ -152,38 +157,45 @@ public final class TemporalLifecycleGameTests {
 
         private void rewindAfterRemoval() {
 
-            for (int i = 0; i < 20 && !victim.isRemoved(); i++) level.tickNonPassenger(victim);
-            helper.assertTrue(level.getEntity(victim.getUUID()) == null, "Death animation never completed");
-            helper.assertTrue(timeline.mode() == TemporalTimeline.Mode.RECORDING && timeline.rewind(64, 4) > 20,
+            var subject = Objects.requireNonNull(victim);
+            for (int i = 0; i < 20 && !subject.isRemoved(); i++) level.tickNonPassenger(subject);
+            helper.assertTrue(level.getEntity(subject.getUUID()) == null, "Death animation never completed");
+            var active = Objects.requireNonNull(timeline);
+            helper.assertTrue(active.mode() == TemporalTimeline.Mode.RECORDING && active.rewind(64, 4) > 20,
                     "Timeline ended before it could reverse a completed death");
         }
 
         private void verifyRevival() {
-            var revived = level.getEntity(victim.getUUID());
-            helper.assertTrue(timeline.mode() == TemporalTimeline.Mode.PAUSED && timeline.availableTicks() == 0,
+            var subject = Objects.requireNonNull(victim);
+            var revived = level.getEntity(subject.getUUID());
+            var active = Objects.requireNonNull(timeline);
+            helper.assertTrue(active.mode() == TemporalTimeline.Mode.PAUSED && active.availableTicks() == 0,
                     "Single-entity rewind did not reach the initial sample");
-            helper.assertTrue(revived instanceof Cow cow && cow.getId() != victim.getId()
+            helper.assertTrue(revived instanceof Cow cow && cow.getId() != subject.getId()
                             && cow.isAlive() && cow.getHealth() == cow.getMaxHealth()
-                            && cow.position().distanceToSqr(start) < 1e-8,
-                    "Missing same-UUID revival, pre-damage health or motion; skipped=" + timeline.skippedChanges());
-            for (var drop : drops) {
+                            && cow.position().distanceToSqr(Objects.requireNonNull(start)) < 1e-8,
+                    "Missing same-UUID revival, pre-damage health or motion; skipped=" + active.skippedChanges());
+            for (var drop : Objects.requireNonNull(drops)) {
                 helper.assertTrue(drop.isRemoved() && level.getEntity(drop.getUUID()) == null,
                         "The restored subject kept its death loot");
             }
-            helper.assertTrue(reward.isRemoved() && level.getEntity(unrelated.getUUID()) == unrelated,
+            var other = Objects.requireNonNull(unrelated);
+            helper.assertTrue(Objects.requireNonNull(reward).isRemoved() && level.getEntity(other.getUUID()) == other,
                     "Death rollback did not distinguish the original and unrelated XP awards");
-            timeline.resume();
-            helper.assertTrue(TemporalApi.get(revived).effectiveScale(revived, TemporalChannel.ENTITY) == 1,
+            active.resume();
+            helper.assertTrue(TemporalApi.get(Objects.requireNonNull(revived)).effectiveScale(revived, TemporalChannel.ENTITY) == 1,
                     "Restored entity retained the timeline freeze");
-            revived.setPos(start.add(0, 0, 1));
+            revived.setPos(Objects.requireNonNull(start).add(0, 0, 1));
         }
 
         private void startRegion() {
-            var revived = level.getEntity(victim.getUUID());
-            helper.assertTrue(timeline.mode() == TemporalTimeline.Mode.PAUSED
-                    && revived != null && revived.position().distanceToSqr(start) < 1e-8,
-                    "The new numeric entity ID broke the recording branch");
-            timeline.close();
+            var revived = level.getEntity(Objects.requireNonNull(victim).getUUID());
+            var active = Objects.requireNonNull(timeline);
+            if (active.mode() != TemporalTimeline.Mode.PAUSED
+                    || revived == null || !(revived.position().distanceToSqr(Objects.requireNonNull(start)) < 1e-8)) {
+                throw new GameTestAssertException("The new numeric entity ID broke the recording branch");
+            }
+            active.close();
             revived.discard();
             victim = spawn(1, 1, false);
             discarded = spawn(3, 1, false);
@@ -192,17 +204,21 @@ public final class TemporalLifecycleGameTests {
         }
 
         private void verifyRegion() {
-            helper.assertTrue(timeline.mode() == TemporalTimeline.Mode.PAUSED && timeline.availableTicks() == 0,
+            var active = Objects.requireNonNull(timeline);
+            helper.assertTrue(active.mode() == TemporalTimeline.Mode.PAUSED && active.availableTicks() == 0,
                     "The regional rewind did not finish");
-            helper.assertTrue(level.getEntity(victim.getUUID()) == null && timeline.skippedChanges() > 0,
+            var subject = Objects.requireNonNull(victim);
+            helper.assertTrue(level.getEntity(subject.getUUID()) == null && active.skippedChanges() > 0,
                     "Missing death loot must prevent revival and report a conflict");
-            for (var drop : drops.subList(1, drops.size())) {
+            var remainingDrops = Objects.requireNonNull(drops);
+            for (var drop : remainingDrops.subList(1, remainingDrops.size())) {
                 helper.assertTrue(level.getEntity(drop.getUUID()) == drop, "A refused revival consumed other loot");
             }
-            helper.assertTrue(level.getEntity(discarded.getUUID()) == null, "A discard was treated as a death");
-            helper.assertTrue(born.isRemoved() && level.getEntity(born.getUUID()) == null,
+            helper.assertTrue(level.getEntity(Objects.requireNonNull(discarded).getUUID()) == null, "A discard was treated as a death");
+            var newborn = Objects.requireNonNull(born);
+            helper.assertTrue(newborn.isRemoved() && level.getEntity(newborn.getUUID()) == null,
                     "Rewinding past a natural spawn left the actor in the world");
-            AcademyCraft.LOGGER.info("TEMPORAL_LIFECYCLE_GAME_TEST_PASSED skipped={}", timeline.skippedChanges());
+            AcademyCraft.LOGGER.info("TEMPORAL_LIFECYCLE_GAME_TEST_PASSED skipped={}", active.skippedChanges());
             cleanup();
         }
 

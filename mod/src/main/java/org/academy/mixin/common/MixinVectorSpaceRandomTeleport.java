@@ -10,7 +10,7 @@ import org.spongepowered.asm.mixin.Mixin;
 public abstract class MixinVectorSpaceRandomTeleport {
     @WrapMethod(method = "teleport(DDD)Z")
     private boolean academy$observeEndermanTeleport(double x, double y, double z, Operation<Boolean> original) {
-        var subject = (EnderMan) (Object) this;
+        var subject = EnderMan.class.cast(this);
         var level = subject.level();
         var from = subject.position();
         var success = original.call(x, y, z);

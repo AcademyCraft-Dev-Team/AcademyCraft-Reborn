@@ -48,7 +48,7 @@ public abstract class MixinModelPart implements ArticulatedPartAccess {
             int color,
             Operation<Void> original
     ) {
-        boolean pushed = ArticulatedRenderScope.enterPart((ModelPart) (Object) this, this.academy$bendField);
+        boolean pushed = ArticulatedRenderScope.enterPart(ModelPart.class.cast(this), this.academy$bendField);
         try {
             original.call(poseStack, consumer, packedLight, packedOverlay, color);
         } finally {

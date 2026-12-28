@@ -13,8 +13,8 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 @Mixin(EntityRenderDispatcher.class)
 public abstract class MixinEntityHitboxDebugRenderer {
     @Inject(method = "renderHitbox", at = @At("HEAD"), cancellable = true)
-    private static void academy$skipProjectionEnvelope(PoseStack pose, VertexConsumer vertices, Entity entity,
-                                                       float partialTick, float red, float green, float blue,
+    private static void academy$skipProjectionEnvelope(PoseStack ignoredPose, VertexConsumer ignoredVertices, Entity entity,
+                                                       float ignoredPartialTick, float ignoredRed, float ignoredGreen, float ignoredBlue,
                                                        CallbackInfo ci) {
         if (entity instanceof NativeStructureProjectionEntity) ci.cancel();
     }

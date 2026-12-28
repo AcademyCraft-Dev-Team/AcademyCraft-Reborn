@@ -1,6 +1,7 @@
 package org.academy.internal.server.time.gametest;
 
 import java.util.Collection;
+import net.minecraft.gametest.framework.GameTestAssertException;
 import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.minecraft.gametest.framework.TestFunction;
 import net.minecraft.gametest.framework.GameTestGenerator;
@@ -107,14 +108,12 @@ public final class TemporalScheduledTickGameTests {
                     position,
                     Fluids.WATER
             );
-            helper.assertTrue(
-                    pausedBlockTick != null,
-                    "Paused block tick disappeared"
-            );
-            helper.assertTrue(
-                    pausedFluidTick != null,
-                    "Paused fluid tick disappeared"
-            );
+            if (pausedBlockTick == null) {
+                throw new GameTestAssertException("Paused block tick disappeared");
+            }
+            if (pausedFluidTick == null) {
+                throw new GameTestAssertException("Paused fluid tick disappeared");
+            }
             helper.assertValueEqual(
                     pausedBlockTick.triggerTick(),
                     initialNow + 1L,
@@ -144,14 +143,12 @@ public final class TemporalScheduledTickGameTests {
                         position,
                         Fluids.WATER
                 );
-                helper.assertTrue(
-                        pausedBlockTick != null,
-                        "Block tick executed during temporal pause"
-                );
-                helper.assertTrue(
-                        pausedFluidTick != null,
-                        "Fluid tick executed during temporal pause"
-                );
+                if (pausedBlockTick == null) {
+                    throw new GameTestAssertException("Block tick executed during temporal pause");
+                }
+                if (pausedFluidTick == null) {
+                    throw new GameTestAssertException("Fluid tick executed during temporal pause");
+                }
                 assertOrdering(helper, pausedBlockTick);
                 assertOrdering(helper, pausedFluidTick);
 
@@ -167,14 +164,12 @@ public final class TemporalScheduledTickGameTests {
                         position,
                         Fluids.WATER
                 );
-                helper.assertTrue(
-                        resumedBlockTick != null,
-                        "Resumed block tick disappeared"
-                );
-                helper.assertTrue(
-                        resumedFluidTick != null,
-                        "Resumed fluid tick disappeared"
-                );
+                if (resumedBlockTick == null) {
+                    throw new GameTestAssertException("Resumed block tick disappeared");
+                }
+                if (resumedFluidTick == null) {
+                    throw new GameTestAssertException("Resumed fluid tick disappeared");
+                }
                 helper.assertValueEqual(
                         resumedBlockTick.triggerTick(),
                         resumedAt + ORIGINAL_DELAY,
@@ -197,7 +192,6 @@ public final class TemporalScheduledTickGameTests {
         });
     }
 
-    @SuppressWarnings("unchecked")
     private static <T> @Nullable ScheduledTick<T> findTick(
             LevelTicks<T> queue,
             BlockPos position,

@@ -171,7 +171,7 @@ public final class LinearReflectionResolver {
     }
 
     static Optional<LinearSegment> fullRangeReturnSegment(LinearSegment original, Vec3 mirrorPoint) {
-        if (original == null || !original.isFinite() || !finite(mirrorPoint)) return Optional.empty();
+        if (original == null || !original.isFinite() || isInvalidVector(mirrorPoint)) return Optional.empty();
         var incoming = original.direction();
         var returnStart = mirrorPoint;
         if (mirrorPoint.distanceToSqr(original.start()) > RETURN_EPSILON * RETURN_EPSILON) {
@@ -187,8 +187,8 @@ public final class LinearReflectionResolver {
     ) {
         if (original == null
                 || !original.isFinite()
-                || !finite(mirrorPoint)
-                || !finite(refractedDirection)
+                || isInvalidVector(mirrorPoint)
+                || isInvalidVector(refractedDirection)
                 || refractedDirection.lengthSqr() < 1.0E-12) {
             return Optional.empty();
         }
@@ -249,17 +249,17 @@ public final class LinearReflectionResolver {
     }
 
     static double projectedProgress(Vec3 start, Vec3 end, Vec3 point) {
-        if (!finite(start) || !finite(end) || !finite(point)) return 0.0;
+        if (isInvalidVector(start) || isInvalidVector(end) || isInvalidVector(point)) return 0.0;
         var direction = end.subtract(start);
         var lengthSqr = direction.lengthSqr();
         if (!(lengthSqr > 1.0E-12) || !Double.isFinite(lengthSqr)) return 0.0;
         return Mth.clamp(point.subtract(start).dot(direction) / lengthSqr, 0.0, 1.0);
     }
 
-    private static boolean finite(Vec3 value) {
-        return value != null
-                && Double.isFinite(value.x)
-                && Double.isFinite(value.y)
-                && Double.isFinite(value.z);
+    private static boolean isInvalidVector(Vec3 value) {
+        return value == null
+                || !Double.isFinite(value.x)
+                || !Double.isFinite(value.y)
+                || !Double.isFinite(value.z);
     }
 }

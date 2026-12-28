@@ -9,7 +9,9 @@ import org.junit.jupiter.api.Test;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Set;
 import java.util.UUID;
+import java.util.stream.Collectors;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -48,8 +50,8 @@ class PipelineGeometryCompilerTest {
         var cells = List.of(full(0, 0, 0, 1), full(1, 0, 0, 2));
         var geometry = compiler.compile(new StructurePipeline.GeometryInput(EPOCH, cells, false), LIMIT);
         assertEquals(2, geometry.parts().size());
-        assertEquals(java.util.Set.of(1, 2), geometry.parts().stream()
-                .map(StructurePipeline.ShapePart::material).collect(java.util.stream.Collectors.toSet()));
+        assertEquals(Set.of(1, 2), geometry.parts().stream()
+                .map(StructurePipeline.ShapePart::material).collect(Collectors.toSet()));
     }
 
     @Test

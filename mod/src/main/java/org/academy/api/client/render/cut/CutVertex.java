@@ -8,7 +8,7 @@ public record CutVertex(Vec3 position, float u, float v, Vec3 normal, int color,
     public CutVertex {
         Objects.requireNonNull(position, "position");
         Objects.requireNonNull(normal, "normal");
-        if (!bounded(position) || !bounded(normal) || !Float.isFinite(u) || !Float.isFinite(v)) {
+        if (outOfBounds(position) || outOfBounds(normal) || !Float.isFinite(u) || !Float.isFinite(v)) {
             throw new IllegalArgumentException("Cut vertices must contain finite, bounded attributes");
         }
     }
@@ -37,9 +37,9 @@ public record CutVertex(Vec3 position, float u, float v, Vec3 normal, int color,
         return Double.isFinite(vector.x) && Double.isFinite(vector.y) && Double.isFinite(vector.z);
     }
 
-    private static boolean bounded(Vec3 vector) {
-        return finite(vector) && Math.abs(vector.x) <= 1.0e12
-                && Math.abs(vector.y) <= 1.0e12 && Math.abs(vector.z) <= 1.0e12;
+    private static boolean outOfBounds(Vec3 vector) {
+        return !(finite(vector) && Math.abs(vector.x) <= 1.0e12
+                && Math.abs(vector.y) <= 1.0e12 && Math.abs(vector.z) <= 1.0e12);
     }
 
     private static int interpolatePacked(int first, int second, double amount, int bits) {

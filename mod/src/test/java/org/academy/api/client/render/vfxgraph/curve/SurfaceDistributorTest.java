@@ -31,7 +31,7 @@ class SurfaceDistributorTest {
         t = tri(tris, t, -1, -1, 1, 1, 1, 1, -1, 1, 1);
         // -Z face (z=-1)
         t = tri(tris, t, -1, 1, -1, 1, 1, -1, -1, -1, -1);
-        t = tri(tris, t, -1, 1, -1, -1, -1, -1, 1, 1, -1);
+        tri(tris, t, -1, 1, -1, -1, -1, -1, 1, 1, -1);
         return tris;
     }
 

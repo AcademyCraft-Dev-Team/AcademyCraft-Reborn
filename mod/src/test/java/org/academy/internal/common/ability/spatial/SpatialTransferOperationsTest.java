@@ -3,21 +3,23 @@ package org.academy.internal.common.ability.spatial;
 import io.netty.buffer.Unpooled;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.Registries;
-import net.minecraft.resources.ResourceLocation;
 import net.minecraft.resources.ResourceKey;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.level.block.Rotation;
 import org.academy.api.server.ability.spatial.BlockSpatialTransfers;
 import org.academy.api.server.ability.spatial.SpatialTransferOperations;
-import org.academy.internal.common.ability.meltdowner.spatial.ZeroDimensionTransferData;
 import org.academy.internal.common.ability.meltdowner.spatial.ZeroDimensionTransferPackets;
 import org.junit.jupiter.api.Test;
 
 import java.util.List;
 import java.util.UUID;
+import java.util.stream.IntStream;
 
-import static org.academy.api.server.ability.spatial.SpatialTransferOperations.Kind.*;
+import static org.academy.api.server.ability.spatial.SpatialTransferOperations.Kind.BLOCKS;
+import static org.academy.api.server.ability.spatial.SpatialTransferOperations.Kind.ENTITY;
 import static org.academy.internal.common.ability.meltdowner.spatial.ZeroDimensionTransferData.*;
-import static org.junit.jupiter.api.Assertions.*;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 
 class SpatialTransferOperationsTest {
     @Test void translatingEitherHalfPreservesTheOffsetOfEveryAssociatedBlock() {
@@ -52,8 +54,8 @@ class SpatialTransferOperationsTest {
         assertThrows(IllegalArgumentException.class, () -> new Point("minecraft:overworld", Double.NaN, 0, 0));
         assertThrows(IllegalArgumentException.class, () -> new Settings(Mode.FETCH, Target.BLOCKS, point, 5, 1, 1, 0, 3, 0, 0, null, null));
         assertThrows(IllegalArgumentException.class, () -> new Settings(Mode.FETCH, Target.ENTITY, point, 1, 1, 1, 0, 8, 1, 0, null, null));
-        var invalid = ZeroDimensionTransferData.JSON.toJson(Settings.defaults(point)).replace("\"forward\":3.0", "\"forward\":9.0");
-        assertThrows(RuntimeException.class, () -> ZeroDimensionTransferData.JSON.fromJson(invalid, Settings.class));
+        var invalid = JSON.toJson(Settings.defaults(point)).replace("\"forward\":3.0", "\"forward\":9.0");
+        assertThrows(RuntimeException.class, () -> JSON.fromJson(invalid, Settings.class));
     }
 
     @Test void commandAndFullPreviewRoundTripPreserveOperationTokens() {
@@ -67,8 +69,8 @@ class SpatialTransferOperationsTest {
             ZeroDimensionTransferPackets.Request.CODEC.encode(buffer, new ZeroDimensionTransferPackets.Request(command));
             assertEquals(command, ZeroDimensionTransferPackets.Request.CODEC.decode(buffer).command);
             buffer.clear();
-            var blocks = java.util.stream.IntStream.range(0, 64).mapToObj(index -> new Point(
-                    "minecraft:overworld", index % 4, 100 + index / 16, index / 4 % 4)).toList();
+            var blocks = IntStream.range(0, 64).mapToObj(index -> new Point(
+                    "minecraft:overworld", index % 4, 100 + Math.floorDiv(index, 16), Math.floorDiv(index, 4) % 4)).toList();
             var session = new Session(id, SpatialTransferOperations.Status.READY, "ready", 0, point, point,
                     List.of(new SpatialTransferOperations.Candidate(target, "Target")), blocks, blocks,
                     SpatialTransferOperations.quote(BLOCKS, 64, false, false, false), target, new Box(0, 100, 0, 1, 102, 1));

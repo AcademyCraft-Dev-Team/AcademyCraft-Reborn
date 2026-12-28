@@ -6,6 +6,7 @@ import org.lwjgl.util.freetype.FT_Vector;
 
 import java.nio.ByteBuffer;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -38,7 +39,7 @@ class MsdfGeneratorTest {
                 if (pixels.get(i * 4) != 0 || pixels.get(i * 4 + 1) != 0 || pixels.get(i * 4 + 2) != 0) {
                     painted = true;
                 }
-                assertTrue((pixels.get(i * 4 + 3) & 0xFF) == 255);
+                assertEquals(255, pixels.get(i * 4 + 3) & 0xFF);
             }
             assertTrue(painted);
         } finally {

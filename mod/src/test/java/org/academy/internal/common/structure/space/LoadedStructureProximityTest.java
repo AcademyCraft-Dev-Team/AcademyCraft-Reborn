@@ -9,6 +9,7 @@ import org.joml.Quaterniond;
 import org.junit.jupiter.api.Test;
 
 import java.util.*;
+import java.util.stream.Stream;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -39,7 +40,7 @@ class LoadedStructureProximityTest {
                 ResourceLocation.parse("academy:native"), 1), UUID.randomUUID(), Vec3.ZERO, 2);
         var right = new StructureProximity(new StructureRef(new UUID(0, 2), left.reference().dimension(),
                 left.reference().backend(), 1), UUID.randomUUID(), Vec3.ZERO, 2);
-        assertEquals(List.of(left, right), List.of(right, left).stream().sorted(LoadedStructureProximity.ORDER).toList());
+        assertEquals(List.of(left, right), Stream.of(right, left).sorted(LoadedStructureProximity.ORDER).toList());
     }
     private static OrientationBackendAccess.Body body(StructurePose pose, List<AABB> boxes) {
         return new OrientationBackendAccess.Body(new StructureRef(UUID.randomUUID(), ResourceLocation.parse("minecraft:overworld"),

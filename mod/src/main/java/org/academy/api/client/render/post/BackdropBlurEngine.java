@@ -6,7 +6,6 @@ import org.academy.api.client.render.gpu.Std140Builder;
 import org.academy.api.client.render.gpu.Std140SizeCalculator;
 import com.mojang.blaze3d.pipeline.TextureTarget;
 import org.academy.api.client.render.gpu.RenderTargetDescriptor;
-import com.mojang.blaze3d.systems.RenderSystem;
 import org.academy.api.client.render.gpu.GpuFormat;
 import org.academy.api.client.render.gpu.GpuBuffer;
 import org.academy.api.client.render.gpu.FilterMode;

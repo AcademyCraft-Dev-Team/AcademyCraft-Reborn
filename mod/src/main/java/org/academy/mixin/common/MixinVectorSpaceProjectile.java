@@ -56,7 +56,7 @@ public abstract class MixinVectorSpaceProjectile {
     }
 
     @Inject(method = "tick", at = @At("RETURN"))
-    private void academy$afterSpaceFlight(CallbackInfo ci,
+    private void academy$afterSpaceFlight(CallbackInfo ignoredCi,
                                          @Share("spaceFlight") LocalRef<VectorFlightGate.Flight> shared) {
         if (shared.get() != null) shared.get().finish();
     }

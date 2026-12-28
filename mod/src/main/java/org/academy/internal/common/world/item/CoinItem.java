@@ -98,7 +98,7 @@ public class CoinItem extends Item {
             thrownCoin.yRotO = player.getYRot();
             thrownCoin.xRotO = player.getXRot();
             player.serverLevel().addFreshEntity(thrownCoin);
-            player.serverLevel().playSound(
+            player.level().playSound(
                     null,
                     player,
                     SoundEvents.COIN.get(),

@@ -49,7 +49,7 @@ public class Smoke extends RenderOnlyEntity {
         rotation += rotSpeed;
 
         if (tickCount - initTick >= lifetimeTicks) {
-            if (level() instanceof ServerLevel serverLevel) {
+            if (level() instanceof ServerLevel) {
                 kill();
             }
         }

@@ -1,23 +1,22 @@
 package org.academy.internal.client.renderer.blockentity;
 
-import net.minecraft.client.renderer.MultiBufferSource;
-import software.bernie.geckolib.model.DefaultedBlockGeoModel;
-import software.bernie.geckolib.renderer.GeoBlockRenderer;
 import com.mojang.blaze3d.vertex.PoseStack;
 import net.minecraft.client.Minecraft;
-import org.academy.api.client.render.state.SubmitNodeCollector;
-import org.academy.internal.client.render.overlay.WorldLineOverlayPass;
+import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.blockentity.BlockEntityRendererProvider;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import org.academy.AcademyCraft;
+import org.academy.api.client.render.state.SubmitNodeCollector;
 import org.academy.api.client.renderer.OrientedCylinderBeam;
+import org.academy.internal.client.render.overlay.WorldLineOverlayPass;
 import org.academy.internal.client.renderer.blockentity.state.EnergyLaserTowerRenderState;
 import org.academy.internal.common.world.entity.misaka.RelaySatelliteEntity;
 import org.academy.internal.common.world.level.block.EnergyLaserTowerBlock;
 import org.academy.internal.common.world.level.block.entity.EnergyLaserTowerBlockEntity;
 import org.academy.internal.server.misaka.MisakaRelayOrbits;
-import org.jspecify.annotations.Nullable;
+import software.bernie.geckolib.model.DefaultedBlockGeoModel;
+import software.bernie.geckolib.renderer.GeoBlockRenderer;
 
 import static org.academy.api.client.render.Render.RenderTypes.POS_COLOR_QUADS_GLOW_ADDITIVE;
 import static org.academy.api.client.render.Render.RenderTypes.POS_COLOR_QUADS_NO_DEPTH_WRITE;
@@ -41,14 +40,13 @@ public final class EnergyLaserTowerRenderer
         if (!blockEntity.isMain()) return;
         super.render(blockEntity, partialTick, poseStack, buffers, light, overlay);
         var renderState = new EnergyLaserTowerRenderState();
-        extractBeam(blockEntity, renderState, partialTick);
+        extractBeam(blockEntity, renderState);
         if (renderState.beamActive) {
             submitBeam(renderState, poseStack, WorldLineOverlayPass.blockEffects(new SubmitNodeCollector(buffers)));
         }
     }
 
-    private static void extractBeam(EnergyLaserTowerBlockEntity blockEntity, EnergyLaserTowerRenderState renderState,
-                                    float partialTick) {
+    private static void extractBeam(EnergyLaserTowerBlockEntity blockEntity, EnergyLaserTowerRenderState renderState) {
         renderState.main = blockEntity.isMain();
         renderState.beamActive = false;
         renderState.beamEndRelative = new Vec3(
@@ -95,7 +93,7 @@ public final class EnergyLaserTowerRenderer
         var delta = relativeEnd.subtract(BEAM_START);
         double length = delta.length();
         double max = MisakaRelayOrbits.MAX_BEAM_TRACK_RANGE;
-        if (!(length > max) || !Double.isFinite(length) || length <= 1.0e-6) {
+        if (!(length > max) || !Double.isFinite(length)) {
             return relativeEnd;
         }
         return BEAM_START.add(delta.scale(max / length));

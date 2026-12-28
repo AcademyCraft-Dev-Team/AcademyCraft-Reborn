@@ -44,8 +44,8 @@ public final class MisakaSisterRenderer extends GeoEntityRenderer<MisakaSisterEn
         @Override
         public void setCustomAnimations(MisakaSisterEntity entity, long instanceId, AnimationState<MisakaSisterEntity> state) {
             super.setCustomAnimations(entity, instanceId, state);
-            getBone("All").ifPresent(root -> root.setPosY(0));
             if (entity.isPassenger() && entity.getVehicle() instanceof Player) {
+                getBone("All").ifPresent(root -> root.setPosY(0));
                 applyCarriedPose(this);
             } else if (entity.isIncapacitated()) {
                 applyIncapacitatedPose(this);
@@ -57,7 +57,7 @@ public final class MisakaSisterRenderer extends GeoEntityRenderer<MisakaSisterEn
         public static Motion capture(MisakaSisterEntity entity, float age) {
 
             if (entity.isIncapacitated()) return new Motion(null, 0, true);
-            String clip = !entity.onGround() ? "jump" : entity.walkAnimation.speed() >= 0.015F ? "walk" : "idle";
+            String clip = !entity.onGround() ? "jump" : entity.hasWalkMotion() ? "walk" : "idle";
             return new Motion(clip, age / 20.0, false);
         }
 
@@ -65,7 +65,7 @@ public final class MisakaSisterRenderer extends GeoEntityRenderer<MisakaSisterEn
             if (clip == null || !clip.equals(next.clip)) return (phase < 0.5F ? seconds : next.seconds) % length;
             double start = seconds % length;
             double end = next.seconds % length;
-            return Mth.lerp((double) phase, start, end < start ? end + length : end) % length;
+            return Mth.lerp(phase, start, end < start ? end + length : end) % length;
         }
     }
 

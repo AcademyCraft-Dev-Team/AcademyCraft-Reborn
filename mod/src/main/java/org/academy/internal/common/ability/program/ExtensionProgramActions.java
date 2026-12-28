@@ -61,7 +61,7 @@ final class ExtensionProgramActions {
                 for (var binding : bindings) if (!binding.valid()) throw ProgramProjection.unavailable();
                 for (var target : targets) {
                     boolean bound = bindings.stream().anyMatch(binding -> binding.entity() == target);
-                    boolean outsideLocal = target.level() != player.serverLevel() || !actionReach.contains(target.position());
+                    boolean outsideLocal = target.level() != player.level() || !actionReach.contains(target.position());
                     if (!target.isAlive() || target.isRemoved()
                             || !bound && outsideLocal && (!(target.level() instanceof ServerLevel targetLevel)
                                     || ProgramProjection.targetAny(player, targetLevel, target.position(), target) == null)

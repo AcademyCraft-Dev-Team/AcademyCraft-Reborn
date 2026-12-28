@@ -18,7 +18,7 @@ public abstract class MixinMisakaChunkMap {
     @Shadow @Final @Mutable private Int2ObjectMap<Object> entityMap;
 
     @Inject(method = "<init>", at = @At("RETURN"))
-    private void academy$guardMisakaTrackers(CallbackInfo ci) {
+    private void academy$guardMisakaTrackers(CallbackInfo ignoredCi) {
         entityMap = MisakaGuardedCollections.trackedEntities(entityMap);
     }
 

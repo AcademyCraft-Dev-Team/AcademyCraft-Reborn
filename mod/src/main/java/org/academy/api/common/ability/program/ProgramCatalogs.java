@@ -13,7 +13,7 @@ import java.util.Optional;
 import java.util.Set;
 
 public interface ProgramCatalogs {
-    public enum Group {
+    enum Group {
         TARGET,
         COLLECTION,
         FILTER,
@@ -23,7 +23,7 @@ public interface ProgramCatalogs {
         VALUE
     }
 
-    public enum PresentationStatus {
+    enum PresentationStatus {
         AVAILABLE(null, null),
         INTERNAL(null, null),
         RETIRED("screen.academy.program.presentation.retired",

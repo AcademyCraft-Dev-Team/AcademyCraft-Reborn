@@ -45,7 +45,7 @@ public final class StructureProvenanceCodec {
     }
 
     public static StructureProvenance.Metadata decode(CompoundTag tag) {
-        if (integer(tag, "version") != 1) throw new IllegalArgumentException("Unknown provenance version");
+        if (readVersion(tag) != 1) throw new IllegalArgumentException("Unknown provenance version");
         var rotation = compound(tag, "rotation");
         var policy = compound(tag, "policy");
         var parametersTag = compound(policy, "parameters");
@@ -61,7 +61,7 @@ public final class StructureProvenanceCodec {
                 ResourceLocation.parse(string(tag, "skill")), new StructureProvenance.GridRotation(
                         number(rotation, "x"), number(rotation, "y"), number(rotation, "z"), number(rotation, "w")),
                 new StructureProvenance.RestorePolicy(ResourceLocation.parse(string(policy, "id")),
-                        integer(policy, "version"), parameters), longNumber(tag, "created"));
+                        readVersion(policy), parameters), longNumber(tag, "created"));
     }
 
     public static CompoundTag encodeReference(StructureRef reference) {
@@ -92,9 +92,9 @@ public final class StructureProvenanceCodec {
         return TagValues.getString(tag, key).orElseThrow();
     }
 
-    private static int integer(CompoundTag tag, String key) {
-        require(tag, key, Tag.TAG_INT);
-        return TagValues.getInt(tag, key).orElseThrow();
+    private static int readVersion(CompoundTag tag) {
+        require(tag, "version", Tag.TAG_INT);
+        return TagValues.getInt(tag, "version").orElseThrow();
     }
 
     private static long longNumber(CompoundTag tag, String key) {

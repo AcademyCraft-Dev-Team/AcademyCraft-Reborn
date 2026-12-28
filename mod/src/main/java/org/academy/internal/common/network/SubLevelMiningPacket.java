@@ -124,7 +124,7 @@ public final class SubLevelMiningPacket extends Packet<ServerGamePacketListenerI
             if (packet.action() != Action.ABORT) {
                 var activation = SubLevelActivationRegistry.find(packet.id()).orElse(null);
                 if (activation == null) return;
-                var reference = SubLevelStructureRefs.of(subLevel, player.serverLevel().dimension().location(),
+                var reference = SubLevelStructureRefs.of(subLevel, player.level().dimension().location(),
                         activation.generation());
                 var localPoint = subLevel.pose().worldToLocalPoint(packet.point());
                 observation = new StructureHit(new SpaceBlockRef(reference, packet.local()), activation.runtimeId(),

@@ -79,16 +79,16 @@ public final class MentaloutEmpowermentRuntime {
         return session != null && session.mode == Mode.COORDINATED ? session.coordinatedTarget : null;
     }
 
-    public static boolean startCoordinated(ServerPlayer controller, LivingEntity target) {
+    public static boolean startCoordinated(@Nullable ServerPlayer controller, @Nullable LivingEntity target) {
         if (controller == null || target == null || target == controller
                 || !controller.isAlive() || !target.isAlive() || target.isRemoved()) {
             return false;
         }
         installHooks();
-        stop(controller.getUUID(), controller.level().getServer());
+        stop(controller.getUUID(), controller.serverLevel().getServer());
         var previousOwner = COORDINATED_TARGET_TO_CONTROLLER.get(target.getUUID());
         if (previousOwner != null && !previousOwner.equals(controller.getUUID())) {
-            stop(previousOwner, controller.level().getServer());
+            stop(previousOwner, controller.serverLevel().getServer());
         }
         var session = new Session(controller.getUUID(), Mode.COORDINATED, target.getUUID(), null);
         BY_CONTROLLER.put(controller.getUUID(), session);
@@ -97,10 +97,10 @@ public final class MentaloutEmpowermentRuntime {
         return true;
     }
 
-    public static boolean startWideArea(ServerPlayer controller, @Nullable Collection<? extends LivingEntity> explicitTargets) {
+    public static boolean startWideArea(@Nullable ServerPlayer controller, @Nullable Collection<? extends LivingEntity> explicitTargets) {
         if (controller == null || !controller.isAlive()) return false;
         installHooks();
-        stop(controller.getUUID(), controller.level().getServer());
+        stop(controller.getUUID(), controller.serverLevel().getServer());
         Set<UUID> explicitIds = null;
         if (explicitTargets != null) {
             explicitIds = new LinkedHashSet<>();
@@ -117,9 +117,9 @@ public final class MentaloutEmpowermentRuntime {
         return true;
     }
 
-    public static void stop(ServerPlayer controller) {
+    public static void stop(@Nullable ServerPlayer controller) {
         if (controller == null) return;
-        stop(controller.getUUID(), controller.level().getServer());
+        stop(controller.getUUID(), controller.serverLevel().getServer());
     }
 
     private static void stop(UUID controllerId, @Nullable MinecraftServer server) {
@@ -182,7 +182,7 @@ public final class MentaloutEmpowermentRuntime {
     }
 
     private static void syncWideArea(ServerPlayer controller, Session session) {
-        var server = controller.level().getServer();
+        var server = controller.serverLevel().getServer();
         var abilityPower = ABILITIES.system(controller)
                 .getPlayerAbilityPowerMultiplier(controller.getUUID());
         double attackBonus = 2.0 * (1.0 + abilityPower);
@@ -321,12 +321,12 @@ public final class MentaloutEmpowermentRuntime {
     @SubscribeEvent
     public static void onPlayerLogout(PlayerEvent.PlayerLoggedOutEvent event) {
         if (event.getEntity() instanceof ServerPlayer player) {
-            stop(player.getUUID(), player.level().getServer());
+            stop(player.getUUID(), player.serverLevel().getServer());
         }
     }
 
     @SubscribeEvent
-    public static void onServerStopped(ServerStoppedEvent event) {
+    public static void onServerStopped(ServerStoppedEvent ignored) {
         BY_CONTROLLER.clear();
         COORDINATED_TARGET_TO_CONTROLLER.clear();
         currentServer = null;
@@ -390,10 +390,8 @@ public final class MentaloutEmpowermentRuntime {
                 if (COMBAT.preventsFriendlyFire(coordinator, candidate)) return true;
             }
             var session = BY_CONTROLLER.get(player.getUUID());
-            if (session != null && session.mode == Mode.COORDINATED && session.coordinatedTarget != null) {
-                if (candidate.getUUID().equals(session.coordinatedTarget)) return true;
-            }
-            return false;
+            return session != null && session.mode == Mode.COORDINATED && session.coordinatedTarget != null
+                    && session.coordinatedTarget.equals(candidate.getUUID());
         }
 
         @Override

@@ -19,7 +19,7 @@ public abstract class MixinLevelTimeImmunity {
             T entity,
             CallbackInfo ci
     ) {
-        var level = (Level) (Object) this;
+        var level = Level.class.cast(this);
         var server = level.getServer();
         if (server == null) return;
         var context = (MinecraftServerContext) server;

@@ -1,6 +1,7 @@
 package org.academy.api.client.gui.text.shape
 
 import org.academy.api.client.gui.text.model.TextShapingOptions
+import java.awt.font.LineMetrics
 
 object TextMeasurer {
     fun measureWidth(
@@ -25,7 +26,7 @@ object TextMeasurer {
     ): String =
         TextShaper.wrap(text, fontSize, maxWidth, options)
 
-    fun lineMetrics(fontSize: Float): java.awt.font.LineMetrics? =
+    fun lineMetrics(fontSize: Float): LineMetrics? =
         TextShaper.defaultLineMetrics(fontSize)
 
     fun lineHeight(fontSize: Float, options: TextShapingOptions = TextShapingOptions.DEFAULT): Float {

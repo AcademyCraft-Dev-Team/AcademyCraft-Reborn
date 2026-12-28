@@ -57,30 +57,30 @@ public final class HibernationPodVfx {
         RandomSource random = level.getRandom();
         Vec3 lower = cabinPos(mainPos, 0.75 + random.nextDouble() * 0.2);
         Vec3 upper = cabinPos(mainPos, 1.55 + random.nextDouble() * 0.25);
-        spawn(level, mainPos, MIST_FIELD, lower, UP, FIELD_SCALE, life);
-        spawn(level, mainPos, MIST_FIELD, upper, UP, FIELD_SCALE * 0.9f, life);
+        spawn(level, MIST_FIELD, lower, UP, FIELD_SCALE, life);
+        spawn(level, MIST_FIELD, upper, UP, FIELD_SCALE * 0.9f, life);
     }
 
     private static void pushSisterOut(ServerLevel level, BlockPos mainPos, Direction doorFacing) {
         Vec3 outward = outward(doorFacing);
 
         Vec3 torso = cabinPos(mainPos, TORSO_Y);
-        spawn(level, mainPos, MIST_BURST, torso, outward, PUSH_BURST_SCALE, LIFE_PUSH);
-        spawn(level, mainPos, MIST_STREAM, torso, outward, PUSH_STREAM_SCALE, LIFE_PUSH);
+        spawn(level, MIST_BURST, torso, outward, PUSH_BURST_SCALE, LIFE_PUSH);
+        spawn(level, MIST_STREAM, torso, outward, PUSH_STREAM_SCALE, LIFE_PUSH);
 
-        Vec3 door = doorPos(mainPos, doorFacing, TORSO_Y);
-        spawn(level, mainPos, MIST_STREAM, door, outward, STREAM_SCALE, LIFE_PUFF);
-        spawn(level, mainPos, MIST_BURST, door, outward, BURST_SCALE, LIFE_PUFF);
+        Vec3 door = doorPos(mainPos, doorFacing);
+        spawn(level, MIST_STREAM, door, outward, STREAM_SCALE, LIFE_PUFF);
+        spawn(level, MIST_BURST, door, outward, BURST_SCALE, LIFE_PUFF);
     }
 
     private static Vec3 cabinPos(BlockPos mainPos, double y) {
         return new Vec3(mainPos.getX() + 0.5, mainPos.getY() + y, mainPos.getZ() + 0.5);
     }
 
-    private static Vec3 doorPos(BlockPos mainPos, Direction door, double y) {
+    private static Vec3 doorPos(BlockPos mainPos, Direction door) {
         return new Vec3(
                 mainPos.getX() + 0.5 + door.getStepX() * DOOR_MOUTH,
-                mainPos.getY() + y,
+                mainPos.getY() + TORSO_Y,
                 mainPos.getZ() + 0.5 + door.getStepZ() * DOOR_MOUTH
         );
     }
@@ -89,7 +89,7 @@ public final class HibernationPodVfx {
         return new Vec3(door.getStepX(), 0.06, door.getStepZ()).normalize();
     }
 
-    private static void spawn(ServerLevel level, BlockPos mainPos, ResourceLocation graph, Vec3 position,
+    private static void spawn(ServerLevel level, ResourceLocation graph, Vec3 position,
             Vec3 direction, float scale, float lifetimeSeconds) {
         var safe = direction.lengthSqr() > 1.0e-8 ? direction.normalize() : UP;
         SpawnVfxGraphPacket.broadcast(level, graph, position, safe, Vec3.ZERO, -1, scale, lifetimeSeconds, Map.of());

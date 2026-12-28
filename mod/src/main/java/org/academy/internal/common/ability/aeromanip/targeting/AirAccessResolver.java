@@ -4,6 +4,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
+import org.jspecify.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.Collection;
@@ -17,7 +18,7 @@ public final class AirAccessResolver {
     private AirAccessResolver() {
     }
 
-    public static boolean hasAmbientAir(ServerPlayer player) {
+    public static boolean hasAmbientAir(@Nullable ServerPlayer player) {
         if (player == null || player.isRemoved()) return false;
         var level = player.serverLevel();
         var samples = samplePoints(player.getBoundingBox(), player.getEyeY());

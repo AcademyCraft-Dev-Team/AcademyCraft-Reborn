@@ -3,16 +3,14 @@ package org.academy.internal.common.sublevel;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
+import org.academy.api.common.structure.StructurePose;
+import org.academy.internal.common.structure.upgrade.control.OrientationTargets;
 import org.academy.nativebridge.physics.PhysicsPose;
 import org.academy.nativebridge.physics.PhysicsQuaternion;
 import org.academy.nativebridge.physics.PhysicsVector;
 import org.junit.jupiter.api.Test;
 
-import java.util.ArrayList;
-import java.util.List;
-import java.util.Map;
-import java.util.Set;
-import java.util.UUID;
+import java.util.*;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -80,12 +78,12 @@ class TerrainCoveragePlanTest {
                 PhysicsQuaternion.IDENTITY), new PhysicsVector(-20, 10, 30), PhysicsVector.ZERO,
                 new PhysicsVector(2, 0.5, 0.5), 12, true);
         var swept = SubLevelRuntime.angularTerrainBounds(bounds, motion, 0.05);
-        var pose = org.academy.api.common.structure.StructurePose.identity(new Vec3(8, 65, 8));
+        var pose = StructurePose.identity(new Vec3(8, 65, 8));
         var localCenter = new Vec3(2, 0.5, 0.5);
         for (int sample = 0; sample <= 36; sample++) {
-            var rotation = org.academy.internal.common.structure.upgrade.control.OrientationTargets.axisAngle(
+            var rotation = OrientationTargets.axisAngle(
                     new Vec3(0, 1, 1), sample * Math.PI / 18);
-            var rotated = org.academy.internal.common.structure.upgrade.control.OrientationTargets.aroundCenterOfMass(
+            var rotated = OrientationTargets.aroundCenterOfMass(
                     pose, localCenter, rotation);
             for (int corner = 0; corner < 8; corner++) {
                 var point = rotated.localToWorldPoint(new Vec3((corner & 1) == 0 ? 0 : 12,

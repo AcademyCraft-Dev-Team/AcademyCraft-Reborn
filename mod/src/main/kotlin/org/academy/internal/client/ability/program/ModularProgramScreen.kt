@@ -1,6 +1,7 @@
 package org.academy.internal.client.ability.program
 
 import org.lwjgl.glfw.GLFW
+import org.academy.api.client.ability.AbilityDescriptionResolver
 import org.academy.api.client.ability.program.ModularProgramEditorSession
 import org.academy.api.client.ability.program.ProgramWindow
 import org.academy.api.client.ability.program.ProgramEditors
@@ -9,12 +10,15 @@ import org.academy.api.client.ability.program.PrecisionEditorGeometry
 import org.academy.api.client.ability.program.ProgramUiGraphics
 import org.academy.api.common.ability.program.ProgramBindings
 import com.google.gson.JsonElement
+import com.google.gson.JsonNull
 import com.google.gson.JsonPrimitive
 import com.mojang.blaze3d.platform.InputConstants
 import net.minecraft.client.Minecraft
 import net.minecraft.client.gui.GuiGraphics
 import org.academy.api.client.input.CharacterEvent
 import org.academy.api.client.input.KeyEvent
+import org.academy.api.client.gui.event.CharTypedEvent
+import org.academy.api.client.gui.event.EventType
 import org.academy.api.client.gui.event.MouseButtonEvent
 import net.minecraft.network.chat.Component
 import net.minecraft.resources.ResourceLocation
@@ -41,6 +45,7 @@ import org.academy.api.client.gui.layout.buildProgramEditorLayout
 import org.academy.api.common.ability.AbilityCategoryNames
 import org.academy.api.common.ability.program.precision.PrecisionGraph
 import org.academy.api.common.ability.program.ProgramExecutionFeedbackType
+import org.academy.internal.common.ability.electromaster.program.ElectromasterProgramNodeIds
 import org.academy.internal.common.ability.program.*
 import org.academy.internal.common.ability.program.ProgramFactorCatalog
 import org.academy.api.common.ability.program.compile.ProgramBookCodec
@@ -51,8 +56,10 @@ import org.academy.internal.common.ability.program.migrate.ProgramNumericUpgrade
 import org.academy.internal.common.ability.program.registry.AbilityProgramDefinition
 import org.academy.internal.common.ability.program.registry.AbilityProgramDefinitions
 import org.academy.internal.common.ability.program.registry.CommonProgramNodeCatalog
+import org.academy.internal.common.ability.teleport.program.TeleportProgramNodeIds
 import org.academy.api.common.ability.program.registry.CommonProgramNodeIds
 import org.academy.api.common.ability.program.registry.PrecisionProgramNodeIds
+import org.academy.api.common.registries.Registries
 import java.math.BigDecimal
 import java.io.IOException
 import java.util.*
@@ -62,6 +69,7 @@ import kotlin.math.hypot
 import kotlin.math.roundToInt
 import kotlin.math.roundToLong
 import kotlin.math.sign
+import org.academy.api.client.gui.event.KeyEvent as GuiKeyEvent
 
 class ModularProgramScreen(private val session: ModularProgramEditorSession<in ModularProgramScreen>) :
     ProgramWindow(session.title()) {
@@ -302,9 +310,9 @@ class ModularProgramScreen(private val session: ModularProgramEditorSession<in M
         updateSearchBounds()
     }
 
-    private fun applySidebarLayout(preserveView: Boolean) {
-        val centerX = if (preserveView && canvasW > 0) screenToGraphX(canvasX + canvasW / 2.0) else 0.0
-        val centerY = if (preserveView && canvasH > 0) screenToGraphY(canvasY + canvasH / 2.0) else 0.0
+    private fun applySidebarLayout() {
+        val centerX = if (canvasW > 0) screenToGraphX(canvasX + canvasW / 2.0) else 0.0
+        val centerY = if (canvasH > 0) screenToGraphY(canvasY + canvasH / 2.0) else 0.0
         if (precisionGuide != null) {
             val measuredTitle = ceil(TextWidget.getTextWidth(title.string, ProgramUiGraphics.HEADING_FONT_SIZE)).toInt()
             val chrome = buildPrecisionEditorChrome(
@@ -341,10 +349,8 @@ class ModularProgramScreen(private val session: ModularProgramEditorSession<in M
                 layout.root.requestLayout()
             }
         }
-        if (preserveView) {
-            panX = canvasW / 2.0 - centerX * zoom
-            panY = canvasH / 2.0 - centerY * zoom
-        }
+        panX = canvasW / 2.0 - centerX * zoom
+        panY = canvasH / 2.0 - centerY * zoom
         updateSearchBounds()
         syncConfigurationInputs()
     }
@@ -708,7 +714,7 @@ class ModularProgramScreen(private val session: ModularProgramEditorSession<in M
         if (family != null) {
             button(graphics, x + 4, canvasY + paletteTabOffset, width - 8, 12,
                 Component.translatable("screen.academy.program.palette.back", cardLabel(family)),
-                mouseX, mouseY, false, false)
+                mouseX, mouseY, selected = false, small = false)
         } else if (paletteLayer == ProgramEditors.Layer.COMMON) {
             smallText(graphics, Component.translatable("screen.academy.program.palette.common_hint").string,
                 x + 4, canvasY + paletteTabOffset + 3, DIM, width - 8)
@@ -859,7 +865,8 @@ class ModularProgramScreen(private val session: ModularProgramEditorSession<in M
             val control = starterDismissBounds(permanent)
             val key = if (permanent) "dismiss_world" else "close"
             button(graphics, control.x, control.y, control.width, control.height,
-                Component.translatable("screen.academy.program.starter.$key"), mouseX, mouseY, false, false)
+                Component.translatable("screen.academy.program.starter.$key"),
+                mouseX, mouseY, selected = false, small = false)
         }
     }
 
@@ -1015,8 +1022,7 @@ class ModularProgramScreen(private val session: ModularProgramEditorSession<in M
 
     private fun nodeDescription(entry: ProgramEditorNodeCatalog.Entry): Component {
         val description = Component.literal(
-            Language.getInstance().getOrDefault(entry.descriptionTranslationKey()
-            )
+            AbilityDescriptionResolver.resolveProgramNodeDescription(definition.category(), entry.descriptionTranslationKey())
         )
         val status = entry.presentationStatus()
         val titleKey = status.titleTranslationKey() ?: return description
@@ -1462,8 +1468,9 @@ class ModularProgramScreen(private val session: ModularProgramEditorSession<in M
             val status = chrome.status
             val locate = diagnosticNode(feedback.target) != null
             if (locate) {
-                renderControl(graphics, status.x, status.y, status.width, status.height, true, false,
-                    status.contains(mouseX.toDouble(), mouseY.toDouble()))
+                renderControl(graphics, status.x, status.y, status.width, status.height,
+                    enabled = true, selected = false,
+                    hovered = status.contains(mouseX.toDouble(), mouseY.toDouble()))
             }
             val text = if (!feedback.error && feedback.target == null &&
                 feedback.text == diagnosticText(PrecisionGraph.Diagnostic.OK) && precisionHasChanges()) {
@@ -1810,7 +1817,7 @@ class ModularProgramScreen(private val session: ModularProgramEditorSession<in M
                 val detail = if (index < tasks.size) tasks[index].descriptionTranslationKey()
                     else "screen.academy.program.starter.hint"
                 return listOf(TooltipLine(starterRowLabel(index).string, TEXT),
-                    TooltipLine(Language.getInstance().getOrDefault(detail), DIM),
+                    TooltipLine(AbilityDescriptionResolver.resolveProgramNodeDescription(definition.category(), detail), DIM),
                     TooltipLine(Component.translatable("screen.academy.program.task_template.hint").string, DIM))
             }
         }
@@ -1980,7 +1987,7 @@ class ModularProgramScreen(private val session: ModularProgramEditorSession<in M
             ) {
                 unfocusConfigurationInputs()
                 root.dispatchEvent(
-                    org.academy.api.client.gui.event.MouseEvent.createPressEvent(
+                    MouseEvent.createPressEvent(
                         e.x(),
                         e.y(),
                         e.button()
@@ -1993,7 +2000,7 @@ class ModularProgramScreen(private val session: ModularProgramEditorSession<in M
                 search!!.isFocused = false
                 unfocusConfigurationInputs()
                 root.dispatchEvent(
-                    org.academy.api.client.gui.event.MouseEvent.createPressEvent(
+                    MouseEvent.createPressEvent(
                         e.x(),
                         e.y(),
                         e.button()
@@ -2343,12 +2350,12 @@ class ModularProgramScreen(private val session: ModularProgramEditorSession<in M
 
     override fun charTyped(e: CharacterEvent): Boolean {
         if (optionPopup != null) {
-            root.dispatchEvent(org.academy.api.client.gui.event.CharTypedEvent(e.codepoint()))
+            root.dispatchEvent(CharTypedEvent(e.codepoint()))
             return true
         }
         if (packageDialog != null) {
             if (packageNameInput != null) {
-                root.dispatchEvent(org.academy.api.client.gui.event.CharTypedEvent(e.codepoint()))
+                root.dispatchEvent(CharTypedEvent(e.codepoint()))
             }
             return true
         }
@@ -2363,12 +2370,12 @@ class ModularProgramScreen(private val session: ModularProgramEditorSession<in M
             return true
         }
         if (search != null && search!!.isFocused) {
-            root.dispatchEvent(org.academy.api.client.gui.event.CharTypedEvent(e.codepoint()))
+            root.dispatchEvent(CharTypedEvent(e.codepoint()))
             return true
         }
         val configurationInput = focusedConfigurationInput()
         if (configurationInput != null) {
-            root.dispatchEvent(org.academy.api.client.gui.event.CharTypedEvent(e.codepoint()))
+            root.dispatchEvent(CharTypedEvent(e.codepoint()))
             return true
         }
         return super.charTyped(e)
@@ -2376,8 +2383,8 @@ class ModularProgramScreen(private val session: ModularProgramEditorSession<in M
 
     private fun dispatchTextInputKey(e: KeyEvent) {
         root.dispatchEvent(
-            org.academy.api.client.gui.event.KeyEvent(
-                org.academy.api.client.gui.event.EventType.KEY_PRESSED,
+            GuiKeyEvent(
+                EventType.KEY_PRESSED,
                 e.key(), e.keycode(), e.modifiers()
             )
         )
@@ -2697,7 +2704,8 @@ class ModularProgramScreen(private val session: ModularProgramEditorSession<in M
         }
         smallText(graphics, upgradeText("scroll_hint").string, b.x + 8, b.y + b.height - 39, DIM, b.width - 16)
         val keep = numericUpgradeKeepBounds()
-        button(graphics, keep.x, keep.y, keep.width, keep.height, upgradeText("keep"), mouseX, mouseY, false, false)
+        button(graphics, keep.x, keep.y, keep.width, keep.height, upgradeText("keep"),
+            mouseX, mouseY, selected = false, small = false)
         val apply = numericUpgradeApplyBounds()
         val enabled = plan.canApply() && numericUpgradeIdentityCurrent(plan)
         renderControl(graphics, apply.x, apply.y, apply.width, apply.height, enabled, false,
@@ -2788,7 +2796,7 @@ class ModularProgramScreen(private val session: ModularProgramEditorSession<in M
             updateSearchBounds()
         } else {
             leftCollapsed = !leftCollapsed
-            applySidebarLayout(true)
+            applySidebarLayout()
         }
     }
 
@@ -2800,7 +2808,7 @@ class ModularProgramScreen(private val session: ModularProgramEditorSession<in M
             syncConfigurationInputs()
         } else {
             rightCollapsed = !rightCollapsed
-            applySidebarLayout(true)
+            applySidebarLayout()
         }
     }
 
@@ -3079,14 +3087,14 @@ class ModularProgramScreen(private val session: ModularProgramEditorSession<in M
             val bounds = picker.bounds
             val list = picker.list
             val top = (list.y - bounds.y).toFloat()
-            layoutParams = FrameLayoutWidget.LayoutParams().size(bounds.width.toFloat(), bounds.height.toFloat())
+            layoutParams = LayoutParams().size(bounds.width.toFloat(), bounds.height.toFloat())
                 .margin(bounds.x.toFloat(), bounds.y.toFloat(), 0f, 0f)
             setTextBoxBounds(input, 34, picker.searchY, bounds.width - 38)
-            panel.layoutParams = FrameLayoutWidget.LayoutParams().size(list.width.toFloat(), list.height.toFloat())
+            panel.layoutParams = LayoutParams().size(list.width.toFloat(), list.height.toFloat())
                 .margin((list.x - bounds.x).toFloat(), top, 0f, 0f)
-            bar.layoutParams = FrameLayoutWidget.LayoutParams().size(ProgramOptionPicker.BAR.toFloat(), list.height.toFloat())
+            bar.layoutParams = LayoutParams().size(ProgramOptionPicker.BAR.toFloat(), list.height.toFloat())
                 .margin((list.right - bounds.x + 1).toFloat(), top, 0f, 0f)
-            rows.layoutParams = FrameLayoutWidget.LayoutParams().size(list.width.toFloat(),
+            rows.layoutParams = LayoutParams().size(list.width.toFloat(),
                 (maxOf(1, picker.matches.size) * rowHeight).toFloat())
             bar.visibility = if (picker.matches.size > picker.visibleRows) Widget.Visibility.VISIBLE else Widget.Visibility.GONE
         }
@@ -3713,7 +3721,8 @@ class ModularProgramScreen(private val session: ModularProgramEditorSession<in M
         graphics.fill(bounds.x + 8, bounds.y + 20, bounds.x + bounds.width - 8, bounds.y + 21, BORDER_MUTED)
         if (state.selection != null) {
             smallText(graphics, packageText("name").string, bounds.x + 8, bounds.y + 25, DIM, bounds.width - 16)
-            renderControl(graphics, bounds.x + 8, bounds.y + 35, bounds.width - 16, 15, true, false, true)
+            renderControl(graphics, bounds.x + 8, bounds.y + 35, bounds.width - 16, 15,
+                enabled = true, selected = false, hovered = true)
         } else {
             val names = packages.keys.sorted()
             val rows = packageRows(bounds)
@@ -4111,7 +4120,7 @@ class ModularProgramScreen(private val session: ModularProgramEditorSession<in M
     private fun cardTooltip(card: ProgramPaletteCatalog.Card): List<TooltipLine> = if (!card.family())
         tooltipLines(card.members().first()) else listOf(
             TooltipLine(cardLabel(card), TEXT),
-            TooltipLine(Component.translatable(card.descriptionTranslationKey()).string, DIM),
+            TooltipLine(AbilityDescriptionResolver.resolveProgramNodeDescription(definition.category(), card.descriptionTranslationKey()), DIM),
             TooltipLine(Component.translatable("screen.academy.program.palette.family_hint", card.members().size).string, DIM)
         )
 
@@ -4661,7 +4670,6 @@ class ModularProgramScreen(private val session: ModularProgramEditorSession<in M
         private const val SECTION_BACKGROUND = 0x14000000
         private const val CANVAS_BACKGROUND = 0x28000000
         private const val CONTROL_BACKGROUND = 0x16000000
-        private const val INPUT_BACKGROUND = 0x28000000
         private const val ROW_BACKGROUND = 0x14FFFFFF
         private const val HOVER_BACKGROUND = 0x2AFFFFFF
         private const val SELECTED_BACKGROUND = 0x30FFFFFF
@@ -4808,7 +4816,7 @@ class ModularProgramScreen(private val session: ModularProgramEditorSession<in M
                 else if (field == "include_air") JsonPrimitive(false)
                 else if (field == "power") JsonPrimitive(ProgramPowerScale.DEFAULT)
                 else node.entry.defaultConfiguration().takeIf { it.isJsonObject }?.asJsonObject?.get(field)
-                    ?: com.google.gson.JsonNull.INSTANCE
+                    ?: JsonNull.INSTANCE
         }
 
         private fun configurationFields(node: NodeView): List<String> {
@@ -4853,17 +4861,17 @@ class ModularProgramScreen(private val session: ModularProgramEditorSession<in M
             if (node.entry.id().path == "program/core/action/mental_attack") return listOf("power", "strip_mental_protection")
             if (node.entry.id() == CommonProgramNodeIds.FACTOR_VECTOR_PUSH) return listOf("kind")
             if (ProgramFactorCatalog.source(node.entry.id()) ==
-                org.academy.internal.common.ability.electromaster.program.ElectromasterProgramNodeIds.MAGNETIC_MOVE &&
+                ElectromasterProgramNodeIds.MAGNETIC_MOVE &&
                 configurationValue(node, "mode").asString == "transfer") {
                 return listOf("mode", "force_magnetize")
             }
-            if (node.entry.id() == org.academy.internal.common.ability.teleport.program.TeleportProgramNodeIds.BLOCK_ITEM_TELEPORT) {
+            if (node.entry.id() == TeleportProgramNodeIds.BLOCK_ITEM_TELEPORT) {
                 if (configurationValue(node, "mode").asString != "place") return listOf("mode")
                 return listOf("mode", "impact_damage")
             }
             val fields = node.source.configuration().asJsonObject.entrySet()
                 .filter { it.value.isJsonPrimitive }.map { it.key }.sorted()
-            return if ("force_magnetize" !in fields && configurationValue(node, "force_magnetize") != com.google.gson.JsonNull.INSTANCE)
+            return if ("force_magnetize" !in fields && configurationValue(node, "force_magnetize") != JsonNull.INSTANCE)
                 (fields + "force_magnetize").sorted()
             else fields
         }
@@ -4881,7 +4889,7 @@ class ModularProgramScreen(private val session: ModularProgramEditorSession<in M
         }
 
         private fun categoryName(category: ResourceLocation): Component {
-            val registered = org.academy.api.common.registries.Registries.ABILITY_CATEGORIES.get(category)
+            val registered = Registries.ABILITY_CATEGORIES.get(category)
             return Component.translatable(
                 registered?.descriptionId
                     ?: "ability_category.${category.namespace}.${category.path}"
@@ -4999,16 +5007,6 @@ class ModularProgramScreen(private val session: ModularProgramEditorSession<in M
                 ProgramUiGraphics.HEADING_FONT_SIZE,
                 maxWidth.toFloat()
             )
-        }
-
-        private fun renderInstrumentFrame(
-            graphics: ProgramUiGraphics,
-            x: Int,
-            y: Int,
-            width: Int,
-            height: Int
-        ) {
-            SkillChromeDraw.drawTerminalFrame(graphics, x, y, width, height, bgColor = 0x00000000)
         }
 
         private fun renderSection(

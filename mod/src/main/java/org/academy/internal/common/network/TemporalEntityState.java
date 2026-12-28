@@ -34,7 +34,7 @@ public record TemporalEntityState(
     }
 
     public TemporalEntityState {
-        if (!Double.isFinite(scale) || scale < 0.0D || scale > 8.0D || (scale == 0.0D) != (anchor != null)
+        if (!Double.isFinite(scale) || scale < 0.0D || scale > 8.0D || (scale == 0.0D) == (anchor == null)
                 || sample != null && (scale == 0.0D || scale == 1.0D)) {
             throw new IllegalArgumentException("Invalid temporal entity state");
         }

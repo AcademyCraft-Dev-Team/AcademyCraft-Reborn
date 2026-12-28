@@ -67,6 +67,7 @@ public final class VectorBlast extends Skill {
                 .of(AbilityCategories.ACCELERATOR.get())
                 .damage()
                 .level(AbilityLevel.LEVEL1)
+                .programCast(Server::tryAutomatedAttack)
                 .energyCost(5_000)
                 .cpCost(10)
                 .iterationTicks(5)
@@ -133,10 +134,11 @@ public final class VectorBlast extends Skill {
         }
 
         private static void use(InputSystem.BindingContext ignored) {
-            sendControl(UsePacket.Action.BLAST);
+            sendControl();
         }
 
-        private static void sendControl(UsePacket.Action action) {
+        private static void sendControl() {
+            var action = UsePacket.Action.BLAST;
             var player = Minecraft.getInstance().player;
             if (player == null || ClientUtil.hasScreen()
                     || !AbilitySystemClient.canUseSkill(Skills.VECTOR_BLAST.get())) return;
@@ -174,7 +176,7 @@ public final class VectorBlast extends Skill {
         }
 
         public static boolean tryAutomatedAttack(ServerPlayer player) {
-            if (!(player.serverLevel() instanceof ServerLevel level)) return false;
+            var level = player.serverLevel();
             return Skills.VECTOR_BLAST.get().executeActive(
                     player, BLAST_STACK_GROUP, BLAST_STACK_LIMIT,
                     (context, actualCost) -> fire(player, level));

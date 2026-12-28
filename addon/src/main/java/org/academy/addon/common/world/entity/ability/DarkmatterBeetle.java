@@ -314,7 +314,7 @@ public final class DarkmatterBeetle extends Monster {
         return ownerUUID != null && ownerUUID.equals(player.getUUID());
     }
 
-    public boolean isOwnerAlly(Entity entity) {
+    public boolean isOwnerAlly(@Nullable Entity entity) {
         var owner = getOwnerPlayer();
         if (owner == null || entity == null) return false;
         if (entity == owner || COMBAT.areAllied(owner, entity)) return true;
@@ -377,7 +377,7 @@ public final class DarkmatterBeetle extends Monster {
         var previous = getTarget();
         if (previous != null && (!isCommandedTarget(owner, previous)
                 || (ranged && !previous.closerThan(this, targetingRange())))) setTarget(null);
-        if (scan && (getTarget() == null || (ranged && !hasClearShot(getTarget())))) {
+        if (scan && (getTarget() == null || (ranged && isShotBlocked(getTarget())))) {
             findTarget(serverLevel, owner, flying);
         }
         var combatTarget = getTarget();
@@ -487,8 +487,8 @@ public final class DarkmatterBeetle extends Monster {
         return flying ? flightSpeed() : 1.05 * DarkmatterCreation.followSpeed(proficiencyMilestone);
     }
 
-    private boolean hasClearShot(LivingEntity target) {
-        return DarkmatterCreatureProjectile.hasClearShot(this, position(), target.getBoundingBox().getCenter(),
+    private boolean isShotBlocked(LivingEntity target) {
+        return !DarkmatterCreatureProjectile.hasClearShot(this, position(), target.getBoundingBox().getCenter(),
                 head.equals(HEAD_HOMING_KEY));
     }
 
@@ -651,7 +651,7 @@ public final class DarkmatterBeetle extends Monster {
     }
 
     private boolean rangedAttack(ServerLevel level, ServerPlayer owner, LivingEntity target, boolean gammaRepeat) {
-        if (target.level() != level || !target.isAlive() || !hasClearShot(target)) return false;
+        if (target.level() != level || !target.isAlive() || isShotBlocked(target)) return false;
         var alpha = alphaPower(headAlpha);
         var beta = betaPower(headAlpha);
         var base = getAttributeValue(Attributes.ATTACK_DAMAGE) * (0.75 + 0.20 * alpha);

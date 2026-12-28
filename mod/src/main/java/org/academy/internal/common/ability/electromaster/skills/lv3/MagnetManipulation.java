@@ -146,10 +146,6 @@ public class MagnetManipulation extends Skill {
         );
     }
 
-    private static boolean isFinite(Vec3 value) {
-        return Double.isFinite(value.x) && Double.isFinite(value.y) && Double.isFinite(value.z);
-    }
-
     public static boolean isIronRelatedPath(String path) { return MagneticTargets.isIronRelatedPath(path); }
     public static boolean hasMagneticKeyword(String path) { return MagneticTargets.hasMagneticKeyword(path); }
     public static boolean isMagneticTagPath(String path) { return MagneticTargets.isMagneticTagPath(path); }
@@ -251,7 +247,7 @@ public class MagnetManipulation extends Skill {
             }
 
             @SubscribeEvent
-            public static void tick(ClientTickEvent.Post event) {
+            public static void tick(ClientTickEvent.Post ignored) {
                 resetWorld();
                 var iterator = EFFECTS.values().iterator();
                 while (iterator.hasNext()) {
@@ -533,20 +529,20 @@ public class MagnetManipulation extends Skill {
 
         private MoveContext(ServerPlayer player) {
             super(player);
-            dimension = player.serverLevel().dimension();
+            dimension = player.level().dimension();
             heartbeat = player.serverLevel().getServer().getTickCount();
         }
 
         @SubscribeEvent
-        public void onTick(ServerTickEvent.Pre event) {
+        public void onTick(ServerTickEvent.Pre ignored) {
             if (ended) return;
-            if (player.serverLevel().getServer().getTickCount() - heartbeat > 40) { end(); return; }
+            if (level().getServer().getTickCount() - heartbeat > 40) { end(); return; }
             var skill = Skills.MAGNET_MANIPULATION.get();
             if (player.hasDisconnected()
                     || !player.isAlive()
                     || player.isSpectator()
                     || player.isPassenger()
-                    || !player.serverLevel().dimension().equals(dimension)
+                    || !level().dimension().equals(dimension)
                     || !skill.isEnabled(player)
                     || !SkillAvailability.requestExecution(player, skill, true)) {
                 end();
@@ -672,7 +668,7 @@ public class MagnetManipulation extends Skill {
             );
             if (entityHit != null && eye.distanceToSqr(entityHit.getLocation()) < blockDistance) {
                 var entity = entityHit.getEntity();
-                return new MagneticTarget(entity, null, entity.getBoundingBox().getCenter(), Direction.UP);
+                return new MagneticTarget(entity, null, entity.getBoundingBox().getCenter());
             }
             if (!blockHit.hit()) return null;
             if (blockHit.source() == WorldBlockTargets.Source.STRUCTURE) {
@@ -681,7 +677,7 @@ public class MagnetManipulation extends Skill {
             }
             var pos = blockHit.terrainBlock();
             return pos != null && level().hasChunkAt(pos) && isMagnetic(level().getBlockState(pos))
-                    ? new MagneticTarget(null, pos, blockHit.position(), Direction.UP)
+                    ? new MagneticTarget(null, pos, blockHit.position())
                     : null;
         }
 
@@ -741,15 +737,15 @@ public class MagnetManipulation extends Skill {
         }
 
         @SubscribeEvent
-        public static void onServerStopped(ServerStoppedEvent event) {
+        public static void onServerStopped(ServerStoppedEvent ignored) {
             Server.clearAll();
         }
     }
 
     private record MagneticTarget(@Nullable Entity entity, @Nullable BlockPos blockPos,
                                   Vec3 location, Direction face, @Nullable StructureHit structureHit) {
-        private MagneticTarget(@Nullable Entity entity, @Nullable BlockPos blockPos, Vec3 location, Direction face) {
-            this(entity, blockPos, location, face, null);
+        private MagneticTarget(@Nullable Entity entity, @Nullable BlockPos blockPos, Vec3 location) {
+            this(entity, blockPos, location, Direction.UP, null);
         }
     }
 
@@ -759,7 +755,7 @@ public class MagnetManipulation extends Skill {
         }
 
         @SubscribeEvent
-        public static void onClientTick(ClientTickEvent.Post event) {
+        public static void onClientTick(ClientTickEvent.Post ignored) {
             if (Client.activeMode == null) return;
             var minecraft = Minecraft.getInstance();
             var player = minecraft.player;

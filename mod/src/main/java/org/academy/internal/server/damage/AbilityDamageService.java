@@ -101,12 +101,12 @@ public final class AbilityDamageService {
         if (!controller.serverLevel().getServer().isSameThread()) {
             throw new IllegalStateException("Ability damage requires the server thread");
         }
-        if (controller.serverLevel() != target.level()) return new Result(false, 0, 0);
+        if (controller.level() != target.level()) return new Result(false, 0, 0);
         var type = request.damageType() != null ? request.damageType()
                 : request.damageProfile() != null ? AbilityDamageProfile.require(request.damageProfile()).damageType()
                 : SkillDamageTypeResolver.resolve(skill);
         if (type == null) type = DamageTypes.PLAYER_ATTACK;
-        controller.serverLevel().registryAccess().lookupOrThrow(Registries.DAMAGE_TYPE).getOrThrow(type);
+        controller.level().registryAccess().lookupOrThrow(Registries.DAMAGE_TYPE).getOrThrow(type);
         var health = target.getHealth();
         var absorption = target.getAbsorptionAmount();
         var applied = SkillDamageUtil.apply(

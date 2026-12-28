@@ -2,6 +2,7 @@ package org.academy;
 
 import net.minecraft.core.registries.Registries;
 import net.minecraft.network.chat.Component;
+import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.item.CreativeModeTab;
 import net.minecraft.world.item.ItemStack;
 import net.neoforged.bus.api.IEventBus;
@@ -12,15 +13,15 @@ import net.neoforged.neoforge.capabilities.RegisterCapabilitiesEvent;
 import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.event.entity.EntityAttributeCreationEvent;
 import net.neoforged.neoforge.event.entity.EntityAttributeModificationEvent;
+import net.neoforged.neoforge.items.wrapper.InvWrapper;
 import net.neoforged.neoforge.registries.DeferredHolder;
 import net.neoforged.neoforge.registries.DeferredRegister;
 import net.neoforged.neoforge.registries.NewRegistryEvent;
-import org.academy.api.common.energy.StackEnergyStorage;
-import net.neoforged.neoforge.items.wrapper.InvWrapper;
 import org.academy.api.common.ability.AbilityCategory;
 import org.academy.api.common.ability.Skill;
 import org.academy.api.common.ability.sovereignty.ControlSovereignty;
 import org.academy.api.common.attribute.PlayerAttributes;
+import org.academy.api.common.energy.StackEnergyStorage;
 import org.academy.api.common.network.PacketTypes;
 import org.academy.api.common.registries.AcademyRegistrationsReadyEvent;
 import org.academy.api.server.ability.SkillTuning;
@@ -157,12 +158,12 @@ public final class AcademyCraftRegister {
     }
 
     private static void onEntityAttributeModification(EntityAttributeModificationEvent event) {
-        event.add(net.minecraft.world.entity.EntityType.PLAYER, PlayerAttributes.MUSCLE_STRENGTH);
-        event.add(net.minecraft.world.entity.EntityType.PLAYER, PlayerAttributes.ENDURANCE);
-        event.add(net.minecraft.world.entity.EntityType.PLAYER, PlayerAttributes.DEXTERITY);
-        event.add(net.minecraft.world.entity.EntityType.PLAYER, PlayerAttributes.PERCEPTION);
-        event.add(net.minecraft.world.entity.EntityType.PLAYER, PlayerAttributes.NEURAL_ACTIVITY);
-        event.add(net.minecraft.world.entity.EntityType.PLAYER, PlayerAttributes.PRECISION_OPERATION_RANGE_MULTIPLIER);
+        event.add(EntityType.PLAYER, PlayerAttributes.MUSCLE_STRENGTH);
+        event.add(EntityType.PLAYER, PlayerAttributes.ENDURANCE);
+        event.add(EntityType.PLAYER, PlayerAttributes.DEXTERITY);
+        event.add(EntityType.PLAYER, PlayerAttributes.PERCEPTION);
+        event.add(EntityType.PLAYER, PlayerAttributes.NEURAL_ACTIVITY);
+        event.add(EntityType.PLAYER, PlayerAttributes.PRECISION_OPERATION_RANGE_MULTIPLIER);
         for (var type : event.getTypes()) {
             if (!event.has(type, PlayerAttributes.TRUE_RESISTANCE)) event.add(type, PlayerAttributes.TRUE_RESISTANCE);
         }

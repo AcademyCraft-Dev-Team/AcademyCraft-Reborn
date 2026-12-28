@@ -62,7 +62,7 @@ public final class PrecisionPerformanceGraphs {
         edges.add(edge(0, "flow", 1, "flow"));
         edges.add(edge(previous, previousPort, 1, "value"));
         for (int id = 0; id < count; id++) positions.put(id,
-                new ProgramEditorLayout.NodePosition((id % 8) * 116, (id / 8) * 105));
+                new ProgramEditorLayout.NodePosition((id % 8) * 116, Math.floorDiv(id, 8) * 105));
         var result = program(definition, "editor-" + count, new ProgramGraph(nodes, edges), positions);
         requireValid(result);
         if (edges.size() != count * 2) throw new IllegalStateException("Dense graph missed its exact edge boundary");
@@ -95,7 +95,6 @@ public final class PrecisionPerformanceGraphs {
         if (!compiled.valid()) throw new IllegalStateException("Invalid performance graph: " + compiled.diagnostics());
     }
 
-    private static JsonObject value(double value) { var result = new JsonObject(); result.addProperty("value", value); return result; }
     private static ProgramGraph.Edge edge(int from, String output, int to, String input) {
         return new ProgramGraph.Edge(new ProgramGraph.Endpoint(from, output), new ProgramGraph.Endpoint(to, input));
     }

@@ -1,14 +1,13 @@
 package org.academy.internal.common.ability.electromaster.skills.lv4;
 
-import org.lwjgl.glfw.GLFW;
 import com.mojang.blaze3d.platform.InputConstants;
 import io.netty.buffer.ByteBuf;
 import net.minecraft.client.Minecraft;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
-import net.minecraft.resources.ResourceLocation;
 import net.minecraft.resources.ResourceKey;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.network.ServerGamePacketListenerImpl;
 import net.minecraft.world.InteractionHand;
@@ -87,6 +86,7 @@ import org.joml.Matrix4f;
 import org.joml.Quaternionf;
 import org.joml.Vector3f;
 import org.jspecify.annotations.Nullable;
+import org.lwjgl.glfw.GLFW;
 import org.misaka.MisakaNetworkServer;
 import org.misaka.api.common.network.ThreadType;
 import org.misaka.api.common.network.annotation.PacketTarget;
@@ -236,7 +236,7 @@ public final class Railgun extends Skill {
         }
 
         float destructionRadius() {
-            return 1.0f * beamWidthMultiplier;
+            return beamWidthMultiplier;
         }
 
         float damageMultiplier() {
@@ -307,7 +307,7 @@ public final class Railgun extends Skill {
             }
 
             @SubscribeEvent
-            public static void tick(ClientTickEvent.Post event) {
+            public static void tick(ClientTickEvent.Post ignored) {
                 if (!registered) return;
                 var mc = Minecraft.getInstance();
                 if (mc.level == null) {
@@ -585,25 +585,25 @@ public final class Railgun extends Skill {
         private static @Nullable AmmoSource findAmmo(ServerPlayer player) {
             var center = player.position().add(0, player.getBbHeight() / 2.0, 0);
             var box = new AABB(center.subtract(1.5, 1.5, 1.5), center.add(1.5, 1.5, 1.5));
-            var thrownCoins = player.serverLevel().getEntitiesOfClass(
+            var thrownCoins = player.level().getEntitiesOfClass(
                     ThrownCoin.class,
                     box,
-                    coin -> coin.isAlive()
+                    ThrownCoin::isAlive
             );
             if (!thrownCoins.isEmpty()) {
                 return new AmmoSource(AmmoKind.COIN, null, thrownCoins.getFirst());
             }
 
-            var hand = findHeldAmmoHand(player, false);
+            var hand = findHeldAmmoHand(player);
             if (hand == null) return null;
             var kind = ammoKind(player.getItemInHand(hand));
             return kind == null ? null : new AmmoSource(kind, hand, null);
         }
 
-        private static @Nullable InteractionHand findHeldAmmoHand(Player player, boolean coinOnly) {
+        private static @Nullable InteractionHand findHeldAmmoHand(Player player) {
             for (var hand : InteractionHand.values()) {
                 var stack = player.getItemInHand(hand);
-                if (coinOnly ? stack.is(Items.COIN.get()) : isAmmo(stack)) return hand;
+                if (isAmmo(stack)) return hand;
             }
             return null;
         }
@@ -621,6 +621,7 @@ public final class Railgun extends Skill {
         }
 
         public static class Context extends ServerContext {
+            private static final int MAX_CHARGE_HOLD_TICKS = 400;
             private final boolean rightHand;
             private final boolean mainHandRight;
             private final ResourceKey<Level> dimension;
@@ -638,7 +639,7 @@ public final class Railgun extends Skill {
                 rightHand = (player.getMainArm() == HumanoidArm.RIGHT)
                         == (hand == InteractionHand.MAIN_HAND);
                 mainHandRight = player.getMainArm() == HumanoidArm.RIGHT;
-                dimension = player.serverLevel().dimension();
+                dimension = player.level().dimension();
                 proficiencyMilestone = Skills.RAILGUN.get().getEffectiveProficiencyMilestone(player);
             }
 
@@ -679,13 +680,14 @@ public final class Railgun extends Skill {
             }
 
             @SubscribeEvent
-            public void onTick(ServerTickEvent.Post event) {
+            public void onTick(ServerTickEvent.Post ignored) {
                 ticks++;
 
                 if (ended
+                        || ticks > MAX_CHARGE_HOLD_TICKS
                         || player.hasDisconnected()
                         || !player.isAlive()
-                        || !player.serverLevel().dimension().equals(dimension)
+                        || !level().dimension().equals(dimension)
                         || !Skills.RAILGUN.get().isEnabled(player)) {
                     end();
                     return;
@@ -702,7 +704,7 @@ public final class Railgun extends Skill {
             }
 
             private void updateChargeReadyHint() {
-                var hand = findHeldAmmoHand(player, false);
+                var hand = findHeldAmmoHand(player);
                 var kind = hand == null ? null : ammoKind(player.getItemInHand(hand));
                 var requiredTicks = kind == null ? 0 : minimumChargeTicks(kind);
                 if (requiredTicks > 0) AbilityCastPresentation.showCharge(player, Skills.RAILGUN.get(), ticks, requiredTicks);
@@ -831,7 +833,7 @@ public final class Railgun extends Skill {
                                 .map(LinearSegment::direction)
                                 .orElse(Vec3.ZERO)
                 );
-                player.serverLevel().addFreshEntity(railgunRay);
+                level().addFreshEntity(railgunRay);
 
                 if (DestroyBlocksSetting.canDestroyBlocks(player, skill)) {
                     destroyBlocksAlongSegment(resolved.outbound(), player, destructionRadius);
@@ -866,7 +868,7 @@ public final class Railgun extends Skill {
             private static void triggerImpactShock(ServerPlayer owner, Vec3 center, float damage,
                                                    Entity primary) {
                 var source = SkillDamageSource.of(owner, Skills.RAILGUN.get());
-                for (var target : owner.serverLevel().getEntities(owner, new AABB(center, center).inflate(4.0),
+                for (var target : owner.level().getEntities(owner, new AABB(center, center).inflate(4.0),
                         entity -> entity.isAlive() && entity != primary && !TeamRelations.areAllied(owner, entity)
                                 && !PvpSetting.shouldPrevent(owner, entity))) {
                     ShieldSuppressionService.observeDamage(target, source,
@@ -903,17 +905,17 @@ public final class Railgun extends Skill {
                 super(player);
                 this.rightHand = rightHand;
                 this.mainHandRight = mainHandRight;
-                dimension = player.serverLevel().dimension();
+                dimension = player.level().dimension();
                 player.setData(AttachmentTypes.RAILGUN_DATA,
                         new Data(rightHand, mainHandRight, 0, true, false));
             }
 
             @SubscribeEvent
-            public void onTick(ServerTickEvent.Post event) {
+            public void onTick(ServerTickEvent.Post ignored) {
                 if (ended
                         || player.hasDisconnected()
                         || !player.isAlive()
-                        || !player.serverLevel().dimension().equals(dimension)
+                        || !level().dimension().equals(dimension)
                         || ticks >= RELEASE_VISUAL_TICKS) {
                     end();
                     return;

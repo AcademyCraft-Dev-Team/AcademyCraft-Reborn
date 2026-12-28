@@ -19,6 +19,7 @@ import org.academy.api.client.animation.WingFlightAnimationTimeline;
 import org.academy.internal.common.ability.accelerator.Accelerator;
 import org.joml.Matrix4f;
 import org.joml.Vector3f;
+import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 
@@ -26,13 +27,14 @@ import java.io.IOException;
 import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
 import java.util.Map;
+import java.util.Objects;
 
 import static org.junit.jupiter.api.Assertions.*;
 
 class WingFlightAnimationsTest {
     private static final float EPSILON = 0.0001f;
-    private static BakedGeoModel rig;
-    private static BakedAnimations clips;
+    private static @Nullable BakedGeoModel rig;
+    private static @Nullable BakedAnimations clips;
 
     @BeforeAll
     static void loadAuthoredGeckoResources() throws IOException {
@@ -45,18 +47,29 @@ class WingFlightAnimationsTest {
     @Test
     void loadsTheCompleteAuthoredRigAndEveryFlightPhase() {
         assertEquals(9, sample("flyingFast", 0.0).size());
-        assertEquals("body", rig.getBone("rightArm").orElseThrow().getParent().getName());
-        assertEquals("torso", rig.getBone("body").orElseThrow().getParent().getName());
-        assertEquals("legs", rig.getBone("ringhtLeg").orElseThrow().getParent().getName());
-        assertEquals(5, clips.animations().size());
+        var model = Objects.requireNonNull(rig);
+        assertEquals("body", model.getBone("rightArm").orElseThrow().getParent().getName());
+        assertEquals("torso", model.getBone("body").orElseThrow().getParent().getName());
+        assertEquals("legs", model.getBone("ringhtLeg").orElseThrow().getParent().getName());
+        var animations = Objects.requireNonNull(clips);
+        assertEquals(5, animations.animations().size());
         for (var phase : WingFlightAnimationTimeline.Phase.values()) {
             var name = WingFlightAnimations.clipName(phase);
             if (phase == WingFlightAnimationTimeline.Phase.IDLE) assertNull(name);
-            else assertNotNull(clips.getAnimation(name), phase.name());
+            else {
+                assertNotNull(name, phase.name());
+                assertNotNull(animations.getAnimation(name), phase.name());
+            }
         }
-        assertEquals(0.5, clips.getAnimation("startFlyingSlow").length() / 20, EPSILON);
-        assertEquals(1.0, clips.getAnimation("startFlyingFast").length() / 20, EPSILON);
-        assertEquals(0.5, clips.getAnimation("quitFlingFast").length() / 20, EPSILON);
+        var slow = animations.getAnimation("startFlyingSlow");
+        assertNotNull(slow);
+        assertEquals(0.5, slow.length() / 20, EPSILON);
+        var fast = animations.getAnimation("startFlyingFast");
+        assertNotNull(fast);
+        assertEquals(1.0, fast.length() / 20, EPSILON);
+        var quit = animations.getAnimation("quitFlingFast");
+        assertNotNull(quit);
+        assertEquals(0.5, quit.length() / 20, EPSILON);
     }
 
     @Test
@@ -80,7 +93,9 @@ class WingFlightAnimationsTest {
         assertEquals(first.get("leftLeg").getRotX(), repeated.get("leftLeg").getRotX(), EPSILON);
         var stop = new WingFlightAnimationTimeline.Playback(
                 WingFlightAnimationTimeline.Phase.STOP_FLYING_SLOW, 0.25f);
-        var reversed = sample(WingFlightAnimations.clipName(stop.phase()), stop.clipTimeSeconds());
+        var stopClip = WingFlightAnimations.clipName(stop.phase());
+        assertNotNull(stopClip);
+        var reversed = sample(stopClip, stop.clipTimeSeconds());
         var middle = sample("startFlyingSlow", 0.25);
         assertEquals(middle.get("rightArm").getRotZ(), reversed.get("rightArm").getRotZ(), EPSILON);
     }
@@ -124,6 +139,10 @@ class WingFlightAnimationsTest {
             GeckoPlayerModelAdapter.apply(model, sample("flyingFast", 0.0));
             HumanoidSurfacePose.captureRoot(17, new Matrix4f());
             HumanoidSurfacePose.capture(17, model);
+            var legArmor = humanoid();
+            legArmor.body.visible = false;
+            legArmor.head.visible = false;
+            HumanoidSurfacePose.capture(17, legArmor);
             var shoulder = Accelerator.Client.WingAvatarRegistry.bodyEntries().get(17)
                     .transformPosition(new Vector3f(0, .30f, .12f));
             var angle = Math.toRadians(72.5);
@@ -141,7 +160,9 @@ class WingFlightAnimationsTest {
     }
 
     private static Map<String, BoneSnapshot> sample(String name, double seconds) {
-        return WingFlightAnimations.sample(rig, clips.getAnimation(name), seconds);
+        var clip = Objects.requireNonNull(clips).getAnimation(name);
+        assertNotNull(clip);
+        return WingFlightAnimations.sample(Objects.requireNonNull(rig), clip, seconds);
     }
 
     private static JsonObject resource(String path) throws IOException {

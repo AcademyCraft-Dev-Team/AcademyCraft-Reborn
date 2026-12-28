@@ -27,7 +27,7 @@ public final class MisakaLoadedSisterIndex {
     private MisakaLoadedSisterIndex() {
     }
 
-    public static void put(MisakaSisterEntity sister) {
+    public static void put(@Nullable MisakaSisterEntity sister) {
         if (sister == null || sister.isRemoved() || sister.level().isClientSide() || !MisakaLifecycleGuard.isPresent(sister)) {
             return;
         }
@@ -60,14 +60,14 @@ public final class MisakaLoadedSisterIndex {
         }
     }
 
-    public static void remove(MisakaSisterEntity sister) {
+    public static void remove(@Nullable MisakaSisterEntity sister) {
         if (sister == null || !MisakaLifecycleGuard.canRemoveRosterIndex(sister)) {
             return;
         }
         scrubInstance(sister);
     }
 
-    public static @Nullable MisakaSisterEntity getByMisakaUuid(UUID misakaUuid) {
+    public static @Nullable MisakaSisterEntity getByMisakaUuid(@Nullable UUID misakaUuid) {
         if (misakaUuid == null) {
             return null;
         }
@@ -75,7 +75,7 @@ public final class MisakaLoadedSisterIndex {
         if (sister == null) {
             return MisakaLifecycleGuard.findPresent(misakaUuid, 0);
         }
-        if (!isUsable(sister) || !misakaUuid.equals(sister.getMisakaUuid())) {
+        if (isUnavailable(sister) || !misakaUuid.equals(sister.getMisakaUuid())) {
             BY_MISAKA_UUID.remove(misakaUuid, sister);
             return null;
         }
@@ -90,7 +90,7 @@ public final class MisakaLoadedSisterIndex {
         if (sister == null) {
             return MisakaLifecycleGuard.findPresent(null, serial);
         }
-        if (!isUsable(sister) || sister.getSerial() != serial) {
+        if (isUnavailable(sister) || sister.getSerial() != serial) {
             BY_SERIAL.remove(serial, sister);
             return null;
         }
@@ -102,12 +102,7 @@ public final class MisakaLoadedSisterIndex {
         if (byUuid != null) {
             return byUuid;
         }
-        var bySerial = getBySerial(serial);
-        if (bySerial == null) {
-            return null;
-        }
-
-        return bySerial;
+        return getBySerial(serial);
     }
 
     public static Collection<MisakaSisterEntity> all() {
@@ -115,7 +110,7 @@ public final class MisakaLoadedSisterIndex {
         var seen = Collections.newSetFromMap(new IdentityHashMap<>());
         for (var entry : BY_MISAKA_UUID.entrySet()) {
             var sister = entry.getValue();
-            if (!isUsable(sister) || !entry.getKey().equals(sister.getMisakaUuid())) {
+            if (isUnavailable(sister) || !entry.getKey().equals(sister.getMisakaUuid())) {
                 BY_MISAKA_UUID.remove(entry.getKey(), sister);
                 continue;
             }
@@ -125,7 +120,7 @@ public final class MisakaLoadedSisterIndex {
         }
         for (var entry : BY_SERIAL.entrySet()) {
             var sister = entry.getValue();
-            if (!isUsable(sister) || sister.getSerial() != entry.getKey()) {
+            if (isUnavailable(sister) || sister.getSerial() != entry.getKey()) {
                 BY_SERIAL.remove(entry.getKey(), sister);
                 continue;
             }
@@ -183,7 +178,7 @@ public final class MisakaLoadedSisterIndex {
         }
     }
 
-    private static boolean isUsable(MisakaSisterEntity sister) {
-        return sister != null && !sister.isRemoved() && !sister.level().isClientSide();
+    private static boolean isUnavailable(MisakaSisterEntity sister) {
+        return sister == null || sister.isRemoved() || sister.level().isClientSide();
     }
 }

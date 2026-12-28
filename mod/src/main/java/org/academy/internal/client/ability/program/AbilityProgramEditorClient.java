@@ -25,6 +25,7 @@ import org.academy.api.common.ability.Skill;
 import org.academy.api.common.ability.program.*;
 import org.academy.api.common.ability.program.compile.ProgramBookCodec;
 import org.academy.api.common.gson.TypeHandler;
+import org.academy.internal.common.ability.accelerator.skills.lv4.ReflectionFilter;
 import org.academy.internal.common.ability.program.AbilityProgramManager;
 import org.academy.internal.common.ability.program.ProgramKeyState;
 import org.academy.internal.common.ability.program.ProgramNetworkMetrics;
@@ -77,7 +78,7 @@ public final class AbilityProgramEditorClient {
                 KEY_NAME_OPEN,
                 openKey,
                 context -> {
-                    if (context.action() == InputConstants.PRESS) {
+                    if (context.action() == InputConstants.PRESS && !ReflectionFilter.Client.hasPriorityForOpenInput(context)) {
                         openEditor();
                     }
                 }
@@ -149,7 +150,7 @@ public final class AbilityProgramEditorClient {
     }
 
     @SubscribeEvent
-    public static void tickProgramKeys(ClientTickEvent.Post event) {
+    public static void tickProgramKeys(ClientTickEvent.Post ignored) {
         var client = Minecraft.getInstance();
         if (client.player == null || !canUsePrecisionOperation()) {
             keySamplingBook = null;
@@ -239,7 +240,7 @@ public final class AbilityProgramEditorClient {
         ));
     }
 
-    static boolean validBook(ResourceLocation category, ProgramBook book) {
+    static boolean validBook(ResourceLocation category, @Nullable ProgramBook book) {
         if (book == null
                 || book.schemaVersion() != ProgramBook.CURRENT_SCHEMA_VERSION
                 || book.slots().size() != SLOT_COUNT) {
@@ -253,7 +254,7 @@ public final class AbilityProgramEditorClient {
                 && book.slots().stream().allMatch(ProgramBook.Slot::empty);
     }
 
-    static boolean shouldImportCachedBook(ProgramBook server, ProgramBook cached) {
+    static boolean shouldImportCachedBook(ProgramBook server, @Nullable ProgramBook cached) {
         return emptyBook(server)
                 && cached != null
                 && (!cached.packages().isEmpty() || cached.slots().stream().anyMatch(slot -> !slot.empty()));
@@ -266,7 +267,7 @@ public final class AbilityProgramEditorClient {
             if (decoded.valid()) {
                 var book = decoded.book();
                 if (book.schemaVersion() == ProgramBook.CURRENT_SCHEMA_VERSION
-                        && book.slots().size() > 0
+                        && !book.slots().isEmpty()
                         && book.slots().size() <= SLOT_COUNT
                         && book.hasCompatiblePrograms(category)) {
                     var definition = AbilityProgramDefinitions.find(category);
@@ -726,7 +727,7 @@ public final class AbilityProgramEditorClient {
     }
 
     @SubscribeEvent
-    public static void onLogout(ClientPlayerNetworkEvent.LoggingOut event) {
+    public static void onLogout(ClientPlayerNetworkEvent.LoggingOut ignored) {
         if (activeSession != null) persistDrafts(activeSession.state);
         STATES.clear();
         starterDismissed = null;
@@ -1065,7 +1066,8 @@ public final class AbilityProgramEditorClient {
                     runTraces.remove(slot);
                     truncatedTraces.remove(slot);
                 }
-                if (drafts[slot] != null && matchesSaved(drafts[slot], saved.slot(slot).program())) drafts[slot] = null;
+                var draft = drafts[slot];
+                if (draft != null && matchesSaved(draft, saved.slot(slot).program())) drafts[slot] = null;
                 updateRunGraphMatch(slot, saved.slot(slot).program());
             }
             this.saved = saved;

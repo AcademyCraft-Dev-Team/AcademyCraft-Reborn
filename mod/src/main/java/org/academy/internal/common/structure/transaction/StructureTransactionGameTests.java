@@ -36,12 +36,14 @@ import org.academy.api.common.structure.StructureSpaces;
 import org.academy.api.common.structure.StructureTransactions;
 import org.academy.api.common.structure.StructureWriteResult;
 import org.academy.internal.common.structure.NativeStructureRuntime;
+import org.jspecify.annotations.Nullable;
 
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.function.BiPredicate;
@@ -81,27 +83,26 @@ public final class StructureTransactionGameTests {
         private final MinecraftServer server;
         private final StructureBackend backend;
         private final NativeStructureRuntime runtime;
-        private UUID captureId;
-        private StructureRef captureRef;
+        private @Nullable UUID captureId;
+        private @Nullable StructureRef captureRef;
         private final List<BlockPos> captureCells = new ArrayList<>();
         private final List<BlockState> captureStates = new ArrayList<>();
-        private StructureRef rollbackRef;
+        private @Nullable StructureRef rollbackRef;
         private final List<BlockPos> rollbackCells = new ArrayList<>();
-        private UUID rollbackId;
-        private StructureRef forwardRef;
+        private @Nullable UUID rollbackId;
+        private @Nullable StructureRef forwardRef;
         private final List<BlockPos> forwardCells = new ArrayList<>();
-        private UUID forwardId;
-        private UUID randomTickId;
-        private StructureRef randomTickRef;
+        private @Nullable UUID forwardId;
+        private @Nullable UUID randomTickId;
+        private @Nullable StructureRef randomTickRef;
         private final List<BlockPos> randomTickCells = new ArrayList<>();
         private final List<BlockState> randomTickStates = new ArrayList<>();
-        private UUID resourceId;
-        private StructureRef resourceRef;
+        private @Nullable UUID resourceId;
+        private @Nullable StructureRef resourceRef;
         private final List<BlockPos> resourceCells = new ArrayList<>();
         private final List<BlockState> resourceStates = new ArrayList<>();
-        private StructureRef probeA;
-        private StructureRef probeB;
-        private StructureRef probeC;
+        private @Nullable StructureRef probeA;
+        private @Nullable StructureRef probeB;
 
         private Scenario(GameTestHelper helper) {
             this.helper = helper;
@@ -126,13 +127,13 @@ public final class StructureTransactionGameTests {
         }
 
         private void captureCommitted() {
-            var result = captureResult(captureId);
+            var result = captureResult(Objects.requireNonNull(captureId));
             require(result.succeeded(), "Capture still in flight: " + result.status() + "/" + result.detail());
             captureRef = orFail(result.structure(), "Committed capture must expose its structure");
         }
 
         private void verifyCaptureCommit() {
-            var handle = orFail(backend.resolve(captureRef), "Committed target must stay resolvable");
+            var handle = orFail(backend.resolve(Objects.requireNonNull(captureRef)), "Committed target must stay resolvable");
             require(handle.lifecycle() == StructureLifecycle.ACTIVE, "Committed target must stay active");
             for (int index = 0; index < captureCells.size(); index++) {
                 require(host.getBlockState(captureCells.get(index)).isAir(),
@@ -141,7 +142,7 @@ public final class StructureTransactionGameTests {
                 require(handle.world().read(offset).state().equals(captureStates.get(index)),
                         "Target cell must match the captured source state");
             }
-            require(!journalExists(captureId), "Committed capture must recycle its journal record");
+            require(!journalExists(Objects.requireNonNull(captureId)), "Committed capture must recycle its journal record");
             var area = new AABB(Vec3.atLowerCornerOf(origin(captureCells)),
                     Vec3.atLowerCornerOf(origin(captureCells).offset(4, 4, 4)));
             require(host.getEntitiesOfClass(ItemEntity.class, area).isEmpty(),
@@ -210,7 +211,7 @@ public final class StructureTransactionGameTests {
         }
 
         private void randomTickCaptureCommitted() {
-            var result = captureResult(randomTickId);
+            var result = captureResult(Objects.requireNonNull(randomTickId));
             require(result.succeeded(), "Random-tick land capture still in flight: "
                     + result.status() + "/" + result.detail());
             randomTickRef = orFail(result.structure(),
@@ -218,7 +219,8 @@ public final class StructureTransactionGameTests {
         }
 
         private void verifyRandomTickCapture() {
-            var handle = orFail(backend.resolve(randomTickRef), "Random-tick target must stay resolvable");
+            var reference = Objects.requireNonNull(randomTickRef);
+            var handle = orFail(backend.resolve(reference), "Random-tick target must stay resolvable");
             require(handle.lifecycle() == StructureLifecycle.ACTIVE, "Random-tick target must stay active");
             var origin = origin(randomTickCells);
             for (int index = 0; index < randomTickCells.size(); index++) {
@@ -228,15 +230,15 @@ public final class StructureTransactionGameTests {
                 require(handle.world().read(position.subtract(origin)).state().equals(randomTickStates.get(index)),
                         "Random-tick target cell must match the captured source state at " + position);
             }
-            require(!journalExists(randomTickId), "Committed random-tick capture must recycle its journal record");
+            require(!journalExists(Objects.requireNonNull(randomTickId)), "Committed random-tick capture must recycle its journal record");
             for (int index = 0; index < randomTickCells.size(); index++) {
                 var offset = randomTickCells.get(index).subtract(origin);
                 require(handle.world().compareAndSet(offset, new StructureBlockData(randomTickStates.get(index)),
                                 new StructureBlockData(Blocks.AIR.defaultBlockState())) == StructureWriteResult.APPLIED,
                         "Random-tick fixture must empty its committed target");
             }
-            require(runtime.unload(randomTickRef), "Random-tick fixture must unload its emptied target");
-            require(runtime.discardEmpty(randomTickRef), "Random-tick fixture must release its permanent slot");
+            require(runtime.unload(reference), "Random-tick fixture must unload its emptied target");
+            require(runtime.discardEmpty(reference), "Random-tick fixture must release its permanent slot");
             host.getGameRules().getRule(GameRules.RULE_RANDOMTICKING).set(3, server);
         }
 
@@ -258,14 +260,15 @@ public final class StructureTransactionGameTests {
         }
 
         private void resourceCaptureCommitted() {
-            var result = captureResult(resourceId);
+            var result = captureResult(Objects.requireNonNull(resourceId));
             require(result.succeeded(), "Resource capture still in flight: "
                     + result.status() + "/" + result.detail());
             resourceRef = orFail(result.structure(), "Committed resource capture must expose its structure");
         }
 
         private void verifyResourceCapture() {
-            var handle = orFail(backend.resolve(resourceRef), "Resource target must stay resolvable");
+            var reference = Objects.requireNonNull(resourceRef);
+            var handle = orFail(backend.resolve(reference), "Resource target must stay resolvable");
             require(handle.lifecycle() == StructureLifecycle.ACTIVE, "Resource target must stay active");
             var origin = origin(resourceCells);
             for (int index = 0; index < resourceCells.size(); index++) {
@@ -275,15 +278,15 @@ public final class StructureTransactionGameTests {
                 require(handle.world().read(position.subtract(origin)).state().equals(resourceStates.get(index)),
                         "Resource target cell must match the captured source state at " + position);
             }
-            require(!journalExists(resourceId), "Committed resource capture must recycle its journal record");
+            require(!journalExists(Objects.requireNonNull(resourceId)), "Committed resource capture must recycle its journal record");
             for (int index = 0; index < resourceCells.size(); index++) {
                 var offset = resourceCells.get(index).subtract(origin);
                 require(handle.world().compareAndSet(offset, new StructureBlockData(resourceStates.get(index)),
                                 new StructureBlockData(Blocks.AIR.defaultBlockState())) == StructureWriteResult.APPLIED,
                         "Resource fixture must empty its committed target");
             }
-            require(runtime.unload(resourceRef), "Resource fixture must unload its emptied target");
-            require(runtime.discardEmpty(resourceRef), "Resource fixture must release its permanent slot");
+            require(runtime.unload(reference), "Resource fixture must unload its emptied target");
+            require(runtime.discardEmpty(reference), "Resource fixture must release its permanent slot");
         }
 
         private void verifyScheduledTickRejection() {
@@ -346,13 +349,17 @@ public final class StructureTransactionGameTests {
         }
 
         private void seedRollbackJournal() {
-            writeSeededContent(rollbackRef, rollbackCells);
-            persistSeededRecord(rollbackId, rollbackRef, rollbackCells, StructureTransactionJournal.Stage.COPIED);
+            var reference = Objects.requireNonNull(rollbackRef);
+            writeSeededContent(reference, rollbackCells);
+            persistSeededRecord(Objects.requireNonNull(rollbackId), reference, rollbackCells,
+                    StructureTransactionJournal.Stage.COPIED);
         }
 
         private void seedForwardJournal() {
-            writeSeededContent(forwardRef, forwardCells);
-            persistSeededRecord(forwardId, forwardRef, forwardCells, StructureTransactionJournal.Stage.COMMIT_DECIDED);
+            var reference = Objects.requireNonNull(forwardRef);
+            writeSeededContent(reference, forwardCells);
+            persistSeededRecord(Objects.requireNonNull(forwardId), reference, forwardCells,
+                    StructureTransactionJournal.Stage.COMMIT_DECIDED);
         }
 
         private void writeSeededContent(StructureRef reference, List<BlockPos> cells) {
@@ -382,17 +389,17 @@ public final class StructureTransactionGameTests {
         }
 
         private void rollbackTargetActive() {
-            require(orFail(backend.resolve(rollbackRef), "Rollback target vanished")
+            require(orFail(backend.resolve(Objects.requireNonNull(rollbackRef)), "Rollback target vanished")
                     .lifecycle() == StructureLifecycle.ACTIVE, "Rollback target must activate before seeding");
         }
 
         private void forwardTargetActive() {
-            require(orFail(backend.resolve(forwardRef), "Forward target vanished")
+            require(orFail(backend.resolve(Objects.requireNonNull(forwardRef)), "Forward target vanished")
                     .lifecycle() == StructureLifecycle.ACTIVE, "Forward target must activate before seeding");
         }
 
         private void rollbackResolved() {
-            require(!journalExists(rollbackId), "Rollback recovery did not resolve its journal record");
+            require(!journalExists(Objects.requireNonNull(rollbackId)), "Rollback recovery did not resolve its journal record");
         }
 
         private void verifyRollbackRecovery() {
@@ -400,16 +407,16 @@ public final class StructureTransactionGameTests {
                 require(host.getBlockState(position).is(Blocks.STONE),
                         "Pre-decision recovery must keep every source block");
             }
-            require(backend.resolve(rollbackRef).isEmpty(),
+            require(backend.resolve(Objects.requireNonNull(rollbackRef)).isEmpty(),
                     "Rolled-back target must be deactivated and released, not left interactive");
         }
 
         private void forwardResolved() {
-            require(!journalExists(forwardId), "Forward recovery did not resolve its journal record");
+            require(!journalExists(Objects.requireNonNull(forwardId)), "Forward recovery did not resolve its journal record");
         }
 
         private void verifyForwardRecovery() {
-            var storage = orFail(runtime.storageLevel(forwardRef), "Forward fixture storage must stay addressable");
+            var storage = orFail(runtime.storageLevel(Objects.requireNonNull(forwardRef)), "Forward fixture storage must stay addressable");
             for (var position : forwardCells) {
                 require(host.getBlockState(position).isAir(),
                         "Decided recovery must complete the committed source removal");
@@ -427,8 +434,8 @@ public final class StructureTransactionGameTests {
         }
 
         private void recyclingProbesActive() {
-            require(orFail(backend.resolve(probeA), "Probe A vanished").lifecycle() == StructureLifecycle.ACTIVE
-                            && orFail(backend.resolve(probeB), "Probe B vanished").lifecycle()
+            require(orFail(backend.resolve(Objects.requireNonNull(probeA)), "Probe A vanished").lifecycle() == StructureLifecycle.ACTIVE
+                            && orFail(backend.resolve(Objects.requireNonNull(probeB)), "Probe B vanished").lifecycle()
                             == StructureLifecycle.ACTIVE,
                     "Recycling probes must activate before release");
         }
@@ -436,9 +443,10 @@ public final class StructureTransactionGameTests {
         private void verifyCapacityRecycling() {
             require(runtime.createEmpty(host, StructurePose.identity(Vec3.ZERO)).isEmpty(),
                     "The container must not exceed its permanent slot budget");
-            require(runtime.unload(probeA), "An activated empty probe must unload before release");
-            require(runtime.discardEmpty(probeA), "An unloaded empty structure must release its slot");
-            probeC = orFail(runtime.createEmpty(host, StructurePose.identity(Vec3.ZERO)),
+            var probe = Objects.requireNonNull(probeA);
+            require(runtime.unload(probe), "An activated empty probe must unload before release");
+            require(runtime.discardEmpty(probe), "An unloaded empty structure must release its slot");
+            var probeC = orFail(runtime.createEmpty(host, StructurePose.identity(Vec3.ZERO)),
                     "A released slot must be reusable for a new structure").reference();
             require(backend.resolve(probeC).isPresent(), "The reused slot must hold a resolvable structure");
         }

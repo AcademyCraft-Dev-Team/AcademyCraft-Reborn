@@ -45,7 +45,7 @@ public final class ImaginaryDistrictPerception {
         if (!PENDING.contains(player) && !touchesPool(player, bounds)) return;
         for (BlockPos pos : BlockPos.betweenClosed(BlockPos.containing(bounds.minX, bounds.minY, bounds.minZ),
                 BlockPos.containing(bounds.maxX, bounds.maxY, bounds.maxZ))) {
-            if (ImaginaryDistrictPhase.isPhased(player.serverLevel(), pos, player.serverLevel().getBlockState(pos))) {
+            if (ImaginaryDistrictPhase.isPhased(player.serverLevel(), pos, player.level().getBlockState(pos))) {
                 PENDING.add(player);
                 return;
             }
@@ -113,7 +113,7 @@ public final class ImaginaryDistrictPerception {
     }
 
     @SubscribeEvent(priority = EventPriority.HIGHEST)
-    public static void startTick(ServerTickEvent.Pre event) {
+    public static void startTick(ServerTickEvent.Pre ignored) {
         ImaginaryDistrictPhase.clearExplosionSnapshots();
     }
 

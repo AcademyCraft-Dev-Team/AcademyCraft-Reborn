@@ -69,7 +69,6 @@ class TerminalHud private constructor() {
     private var context: Context = Context()
     private val uiContext: UiContext
     private val config: TerminalConfig
-    private var pendingToggle: PendingToggle? = null
 
     val root: WidgetContainer
         get() = context.get()
@@ -87,8 +86,6 @@ class TerminalHud private constructor() {
 
     @Volatile
     private var yPos = 0.0
-    private var startXPos = 0.0
-    private var startYPos = 0.0
 
     @Volatile
     private var posChanged = false
@@ -102,11 +99,11 @@ class TerminalHud private constructor() {
             InputConstants.KEY_RALT,
             InputConstants.PRESS
         )
-        InputSystem.addKeyBinding(
+        InputSystem.addTapKeyBinding(
             KEY_NAME_TOGGLE,
             config.getKeyBinding(KEY_NAME_TOGGLE, defaultKey)
-        ) { bindingContext ->
-            INSTANCE.requestToggle(bindingContext)
+        ) {
+            InputSystem.afterSharedInput { if (!isActive) toggleActive() }
         }
 
         uiContext = createUiContext()
@@ -170,7 +167,7 @@ class TerminalHud private constructor() {
     fun toggleActive() {
         if (ClientUtil.hasScreen()) return
 
-        pendingToggle = null
+        InputSystem.cancelPendingTaps()
         val last: Boolean = isActive
         isActive = !last
         if (!isActive) InputSystem.cancelRebind()
@@ -187,29 +184,17 @@ class TerminalHud private constructor() {
         if (isActive) {
             mc.gameMode?.stopDestroyBlock()
             ClientUtil.playDownSound()
-            val m = mc.mouseHandler
             val width = w.guiScaledWidth
             val height = w.guiScaledHeight
             xPos = width / 2.0
             yPos = height / 2.0
-            GLFW.glfwSetInputMode(Minecraft.getInstance().window.window, GLFW.GLFW_CURSOR, GLFW.GLFW_CURSOR_HIDDEN)
             mc.mouseHandler.releaseMouse()
-            startXPos = m.xpos
-            startYPos = m.ypos
+            GLFW.glfwSetInputMode(w.window, GLFW.GLFW_CURSOR, GLFW.GLFW_CURSOR_HIDDEN)
             context.get().requestLayout()
         } else {
-            GLFW.glfwSetInputMode(Minecraft.getInstance().window.window, GLFW.GLFW_CURSOR, GLFW.GLFW_CURSOR_NORMAL)
+            GLFW.glfwSetInputMode(w.window, GLFW.GLFW_CURSOR, GLFW.GLFW_CURSOR_NORMAL)
             mc.mouseHandler.grabMouse()
         }
-    }
-
-    @MainThread
-    private fun requestToggle(bindingContext: InputSystem.BindingContext) {
-        if (isActive || bindingContext.action != InputConstants.PRESS) {
-            toggleActive()
-            return
-        }
-        pendingToggle = PendingToggle(bindingContext.type, bindingContext.input)
     }
 
     @MainThread
@@ -354,19 +339,7 @@ class TerminalHud private constructor() {
 
     @SubscribeEvent
     fun onMouseButton(event: MouseButtonEvent) {
-        val pending = pendingToggle
-        if (!isActive && pending != null) {
-            if (pending.type == InputSystem.InputType.MOUSE
-                && event.button == pending.input
-                && event.action == InputConstants.RELEASE
-            ) {
-                pendingToggle = null
-                toggleActive()
-                event.setCanceled(true)
-                return
-            }
-            if (event.action == InputConstants.PRESS) pendingToggle = null
-        }
+        if (!isActive && event.action == InputConstants.PRESS) InputSystem.cancelPendingTaps()
         if (isActive && Minecraft.getInstance().screen == null) {
             if (InputSystem.matchesKeyBinding(
                     KEY_NAME_TOGGLE,
@@ -395,7 +368,7 @@ class TerminalHud private constructor() {
 
     @SubscribeEvent
     fun onMouseScroll(event: MouseScrollEvent) {
-        if (!isActive) pendingToggle = null
+        if (!isActive) InputSystem.cancelPendingTaps()
         if (isActive && ClientUtil.hasNoScreen()) {
             val options = Minecraft.getInstance().options
             val d0 = ((if (options.discreteMouseScroll().get()) sign(event.yOffset) else
@@ -408,21 +381,6 @@ class TerminalHud private constructor() {
 
     @SubscribeEvent
     fun onKey(event: KeyInputEvent) {
-        val pending = pendingToggle
-        if (!isActive && pending != null) {
-            if (pending.type == InputSystem.InputType.KEYBOARD
-                && event.key == pending.input
-                && event.action == InputConstants.RELEASE
-            ) {
-                pendingToggle = null
-                toggleActive()
-                event.setCanceled(true)
-                return
-            }
-            if (event.action == InputConstants.PRESS && event.key != pending.input) {
-                pendingToggle = null
-            }
-        }
         if (!isActive || !ClientUtil.hasNoScreen()) return
         if (TextInputFocus.isActive() && event.key != InputConstants.KEY_ESCAPE) {
             if (!ClientUtil.isControlKey(event.key, event.scanCode, event.modifiers)) {
@@ -496,7 +454,8 @@ class TerminalHud private constructor() {
     }
 
     @SubscribeEvent
-    fun onScreenChange(@Suppress("unused") event: ScreenEvent.Opening) {
+    fun onScreenChange(event: ScreenEvent.Opening) {
+        InputSystem.cancelPendingTaps()
         if (isActive) toggleActive()
     }
 
@@ -515,11 +474,6 @@ class TerminalHud private constructor() {
             val UBO_SIZE: Int = Std140SizeCalculator().putVec4().putFloat().putFloat().get()
         }
     }
-
-    private data class PendingToggle(
-        val type: InputSystem.InputType,
-        val input: Int
-    )
 
     inner class Context : WidgetContext {
         private var main = FrameLayoutWidget()

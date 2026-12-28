@@ -200,7 +200,7 @@ public final class LocationTeleport extends Skill {
             var data = Server.getData(player);
             if (!addDeathMark(
                     data,
-                    player.serverLevel().dimension().location().toString(),
+                    player.level().dimension().location().toString(),
                     player.blockPosition(),
                     LocalDateTime.now()
             )) return;
@@ -232,7 +232,7 @@ public final class LocationTeleport extends Skill {
             if (name.length() > 64) name = name.substring(0, 64);
             var pos = packet.useCurrent ? player.blockPosition()
                     : new BlockPos(packet.x, packet.y, packet.z);
-            data.addMark(new Mark(name, player.serverLevel().dimension().location().toString(),
+            data.addMark(new Mark(name, player.level().dimension().location().toString(),
                     pos.getX(), pos.getY(), pos.getZ()));
             dirtyAndSync(player, data);
             SkillSounds.LOCATION_TELEPORT_SAVE.play(player);
@@ -318,7 +318,7 @@ public final class LocationTeleport extends Skill {
             return Skills.LOCATION_TELEPORT.get().<LocationTeleportData>getRuntimeData(player).orElse(null);
         }
 
-        @Deprecated(forRemoval = false)
+        @Deprecated
         public static @Nullable Mark getSelectedMark(ServerPlayer player) {
             return getQuickMark(player);
         }

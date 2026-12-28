@@ -129,7 +129,7 @@ public final class SkillCastPoseRuntime {
     }
 
     private static void send(ServerLevel level, LivingEntity actor, ServerPlayer observer, SkillCastPosePacket packet) {
-        if (observer.serverLevel() == level && observer.distanceToSqr(actor) <= RANGE_SQUARED
+        if (observer.level() == level && observer.distanceToSqr(actor) <= RANGE_SQUARED
                 && observer.connection != null && observer.connection.isAcceptingMessages()) {
             MisakaNetworkServer.send(observer, packet);
         }

@@ -431,7 +431,7 @@ public final class VfxGraphManager {
         return s.endsWith(".json") ? s.substring(0, s.length() - 5) : s;
     }
 
-    private @Nullable Graph loadFromResourceManager(ResourceLocation assetId) {
+    private void loadFromResourceManager(ResourceLocation assetId) {
         var key = normalizedKey(assetId);
         var path = assetId.getPath().endsWith(".json") ? assetId.getPath() : assetId.getPath() + ".json";
         var fullId = ResourceLocation.fromNamespaceAndPath(assetId.getNamespace(), path);
@@ -440,7 +440,8 @@ public final class VfxGraphManager {
             var resource = resourceManager.getResource(fullId).orElse(null);
             if (resource != null) {
                 try (var reader = resource.openAsReader()) {
-                    return decodeAsset(key, new Gson().fromJson(reader, JsonObject.class));
+                    decodeAsset(key, new Gson().fromJson(reader, JsonObject.class));
+                    return;
                 }
             }
         } catch (Exception ignored) {
@@ -448,30 +449,26 @@ public final class VfxGraphManager {
         }
         var classpathPath = "/assets/" + fullId.getNamespace() + "/" + fullId.getPath();
         try (var stream = VfxGraphManager.class.getResourceAsStream(classpathPath)) {
-            if (stream == null) {
-                return null;
-            }
+            if (stream == null) return;
             try (var reader = new InputStreamReader(stream, StandardCharsets.UTF_8)) {
-                return decodeAsset(key, new Gson().fromJson(reader, JsonObject.class));
+                decodeAsset(key, new Gson().fromJson(reader, JsonObject.class));
             }
         } catch (Exception exception) {
             LOGGER.debug("Unable to lazily load vfx graph asset {}", assetId, exception);
-            return null;
         }
     }
 
-    private @Nullable Graph decodeAsset(String key, JsonObject json) {
+    private void decodeAsset(String key, JsonObject json) {
         if (isContainerJson(json)) {
             try {
                 var system = new JsonVfxGraphCodec(metadata).decode(json);
                 containerAssets.put(key, system);
-                return null;
             } catch (Exception exception) {
                 LOGGER.error("Unable to decode container vfx graph asset: {}", key, exception);
-                return null;
             }
+            return;
         }
-        return assets.load(key, json);
+        assets.load(key, json);
     }
 
     private static boolean isContainerJson(JsonObject json) {

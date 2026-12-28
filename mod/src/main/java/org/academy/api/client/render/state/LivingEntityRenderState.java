@@ -1,5 +1,6 @@
 package org.academy.api.client.render.state;
 
+import net.minecraft.client.renderer.entity.LivingEntityRenderer;
 import net.minecraft.core.Direction;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
@@ -38,7 +39,7 @@ public class LivingEntityRenderState extends EntityRenderState {
         bedOrientation = living.getBedOrientation();
         deathTime = living.deathTime > 0 ? living.deathTime + tick : 0;
         hasRedOverlay = living.hurtTime > 0 || deathTime > 0;
-        isUpsideDown = net.minecraft.client.renderer.entity.LivingEntityRenderer.isEntityUpsideDown(living);
+        isUpsideDown = LivingEntityRenderer.isEntityUpsideDown(living);
         if (isUpsideDown) {
             xRot = -xRot;
             yRot = -yRot;

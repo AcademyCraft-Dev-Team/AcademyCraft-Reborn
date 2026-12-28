@@ -10,7 +10,6 @@ import org.academy.api.client.render.state.CameraRenderState;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.resources.ResourceLocation;
-import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.network.ServerGamePacketListenerImpl;
 import net.minecraft.world.entity.LivingEntity;
@@ -203,7 +202,7 @@ public final class BioelectricOperation extends Skill {
             }
 
             @SubscribeEvent
-            public static void tick(ClientTickEvent.Post event) {
+            public static void tick(ClientTickEvent.Post ignored) {
                 resetWorld();
                 if (world == null) {
                     VISUALS.values().forEach(visual -> visual.effect.stop());
@@ -372,7 +371,7 @@ public final class BioelectricOperation extends Skill {
             var milestone = skill.getEffectiveProficiencyMilestone(player);
             var overload = false;
             if (enabled && milestone >= 3 && player.getHealth() < player.getMaxHealth() * 0.3f) {
-                var now = player.serverLevel().getGameTime();
+                var now = player.level().getGameTime();
                 if (player.tickCount % 20 == 0 && system.tryTimedOccupation(
                         player.getUUID(), 5.0f, skill, 10)) {
                     TimedSkillEffectRuntime.put(player, player.getUUID(), skill,
@@ -489,7 +488,7 @@ public final class BioelectricOperation extends Skill {
         }
 
         public static void broadcast(ServerPlayer source, boolean active) {
-            if (!(source.serverLevel() instanceof ServerLevel level)) return;
+            var level = source.serverLevel();
             var dimension = level.dimension().location();
             var packet = new SurfacePacket(dimension, source.getId(), active);
             var center = source.position();

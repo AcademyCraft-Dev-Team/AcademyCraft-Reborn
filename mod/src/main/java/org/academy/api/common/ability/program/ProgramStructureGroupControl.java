@@ -15,6 +15,7 @@ public final class ProgramStructureGroupControl implements AutoCloseable {
     private final List<Member> attempted = new ArrayList<>();
     private final Map<Member, UUID> pending = new LinkedHashMap<>();
     private boolean started;
+    private boolean dispatching;
     private boolean workStarted;
     private @Nullable Operation terminal;
 
@@ -38,27 +39,32 @@ public final class ProgramStructureGroupControl implements AutoCloseable {
     public UUID receipt() { return receipt; }
     public List<Member> members() { return members; }
     public boolean finished() { return terminal != null; }
-
     public boolean workStarted() { return workStarted; }
 
     public Operation start() {
         if (started) return current();
         started = true;
+        dispatching = true;
         try {
             for (var member : members) {
                 var rejection = backend.rejection(member, false);
+                if (terminal != null) return finish(terminal);
                 if (rejection != null) return finish(rejected(member, rejection));
             }
             for (var member : members) {
-
                 attempted.add(member);
-                if (!backend.acquire(member)) return finish(rejected(member, "control_occupied_or_unavailable"));
+                var acquired = backend.acquire(member);
+                if (terminal != null) return finish(terminal);
+                if (!acquired) return finish(rejected(member, "control_occupied_or_unavailable"));
             }
             for (var member : members) {
                 boolean previousWork = workStarted;
                 workStarted = true;
                 var result = Objects.requireNonNull(backend.start(member), "group member operation");
-                if (!accepted(result)) { workStarted = previousWork; return finish(memberFailure(member, result)); }
+                var accepted = accepted(result);
+                if (!accepted) workStarted = previousWork;
+                if (terminal != null) return finish(terminal);
+                if (!accepted) return finish(memberFailure(member, result));
                 if (result.operationId() != null && result.result().status() == ProgramStructureOperationResult.Status.PENDING) {
                     pending.put(member, result.operationId());
                 }
@@ -67,20 +73,24 @@ public final class ProgramStructureGroupControl implements AutoCloseable {
         } catch (RuntimeException | Error failure) {
             cleanupAfter(failure);
             throw failure;
+        } finally {
+            dispatching = false;
         }
     }
 
     public Operation poll() {
         if (!started) throw new IllegalStateException("group_not_started");
-        if (terminal != null) return terminal;
+        if (terminal != null || dispatching) return current();
+        dispatching = true;
         try {
-
             for (var member : members) {
                 var rejection = backend.rejection(member, true);
+                if (terminal != null) return finish(terminal);
                 if (rejection != null) return finish(rejected(member, rejection));
             }
             for (var entry : List.copyOf(pending.entrySet())) {
                 var result = Objects.requireNonNull(backend.status(entry.getKey(), entry.getValue()), "group member status");
+                if (terminal != null) return finish(terminal);
                 if (result.operationId() != null && !result.operationId().equals(entry.getValue())) {
                     return finish(rejected(entry.getKey(), "orientation_receipt_changed"));
                 }
@@ -91,6 +101,8 @@ public final class ProgramStructureGroupControl implements AutoCloseable {
         } catch (RuntimeException | Error failure) {
             cleanupAfter(failure);
             throw failure;
+        } finally {
+            dispatching = false;
         }
     }
 
@@ -115,9 +127,10 @@ public final class ProgramStructureGroupControl implements AutoCloseable {
         if (failure != null) throw failure;
     }
     @Override public void close() {
+        if (terminal != null) return;
         started = true;
-        if (terminal == null) terminal = Operation.rejected("group_cancelled");
-        releaseAll();
+        terminal = Operation.rejected("group_cancelled");
+        if (!dispatching) releaseAll();
     }
     public static boolean accepted(Operation operation) {
         return operation.result().status() == ProgramStructureOperationResult.Status.PENDING

@@ -33,6 +33,7 @@ public final class AbilityDeveloperSleepClient {
 
         renderState.pose = Pose.SLEEPING;
         renderState.bedOrientation = podPose.facing().getOpposite();
+        renderState.eyeHeight = avatar.getEyeHeight(Pose.STANDING);
         renderState.walkAnimationPos = 0.0f;
         renderState.walkAnimationSpeed = 0.0f;
     }

@@ -69,7 +69,7 @@ public final class AcceleratorAuraVfx {
             if (dx * dx + dy * dy + dz * dz > MAX_DISTANCE_SQ) continue;
             var actorSink = new ArrayList<EffectQuad>();
             if (kineticActive) {
-                emitKineticFilaments(actorSink, camPos, px, py, pz, player.getBbHeight(), time, isLocal && localFirstPerson);
+                emitKineticFilaments(actorSink, camPos, px, py, pz, player.getBbHeight(), time, localFirstPerson);
             }
             if (abyssActive) {
                 emitAbyssRing(actorSink, camPos, px, py, pz, time, isLocal && localFirstPerson);

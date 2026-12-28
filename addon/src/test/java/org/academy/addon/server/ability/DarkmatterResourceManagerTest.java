@@ -4,6 +4,7 @@ import org.academy.api.common.ability.AbilityResourceSpec;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 
 class DarkmatterResourceManagerTest {
@@ -76,6 +77,7 @@ class DarkmatterResourceManagerTest {
     @Test
     void consumptionUsesCreatedMatterFirstAndReleasesItsExactDebtShare() {
         var plan = DarkmatterResourceManager.planConsumption(10.0f, 20.0f, 36.0f, 15.0f);
+        assertNotNull(plan);
         assertEquals(10.0f, plan.nextNaturalMatter());
         assertEquals(5.0f, plan.nextCreatedMatter());
         assertEquals(9.0f, plan.nextCreatedCpDebt());
@@ -88,6 +90,7 @@ class DarkmatterResourceManagerTest {
     @Test
     void consumptionCrossesIntoNaturalPoolOnlyAfterCreatedPoolIsEmpty() {
         var plan = DarkmatterResourceManager.planConsumption(10.0f, 20.0f, 36.0f, 25.0f);
+        assertNotNull(plan);
         assertEquals(5.0f, plan.nextNaturalMatter());
         assertEquals(0.0f, plan.nextCreatedMatter());
         assertEquals(0.0f, plan.nextCreatedCpDebt());

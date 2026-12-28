@@ -144,7 +144,7 @@ public final class DarkmatterEntanglement {
         var data = data(owner);
         if (target instanceof UUID id) {
             if (data.connected(ownerId, id)) return id;
-            for (var level : owner.level().getServer().getAllLevels()) {
+            for (var level : owner.serverLevel().getServer().getAllLevels()) {
                 if (level.getEntity(id) instanceof DarkmatterBeetle beetle && beetle.isAlive()
                         && beetle.getOwnerUUID().filter(ownerId::equals).isPresent()) return id;
             }
@@ -154,7 +154,7 @@ public final class DarkmatterEntanglement {
                 && beetle.getOwnerUUID().filter(ownerId::equals).isPresent()) return beetle.getUUID();
         var address = location(owner, target);
         if (address == null) return null;
-        var level = owner.level().getServer().getLevel(ResourceKey.create(Registries.DIMENSION, address.dimension()));
+        var level = owner.serverLevel().getServer().getLevel(ResourceKey.create(Registries.DIMENSION, address.dimension()));
         if (level != null && level.hasChunkAt(address.pos())) {
             return level.getBlockEntity(address.pos()) instanceof DarkmatterBlockEntity block && ownerId.equals(block.owner())
                     ? block.ensureEndpoint() : null;
@@ -166,15 +166,15 @@ public final class DarkmatterEntanglement {
         if (target instanceof BlockPos pos) {
             return new DarkmatterEntanglementData.Location(owner.level().dimension().location(), pos);
         }
-        if (target instanceof ProgramBlockPosition location) {
-            return new DarkmatterEntanglementData.Location(location.dimension(),
-                    new BlockPos(location.x(), location.y(), location.z()));
+        if (target instanceof ProgramBlockPosition(var dimension, var x, var y, var z)) {
+            return new DarkmatterEntanglementData.Location(dimension,
+                    new BlockPos(x, y, z));
         }
         return null;
     }
 
     private static DarkmatterEntanglementData data(ServerPlayer owner) {
-        return DarkmatterEntanglementData.get(owner.level().getServer());
+        return DarkmatterEntanglementData.get(owner.serverLevel().getServer());
     }
 
     public record Balance(double cp, double mp, double life) {

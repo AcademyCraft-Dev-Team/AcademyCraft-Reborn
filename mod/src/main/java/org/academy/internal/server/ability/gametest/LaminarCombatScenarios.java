@@ -9,7 +9,6 @@ import net.minecraft.world.phys.Vec3;
 import org.academy.api.common.ability.program.ProgramDirection;
 import org.academy.api.common.ability.program.ProgramWorldPosition;
 import org.academy.api.common.data.AbilityData;
-import org.academy.internal.server.ability.AbilitySystemServer;
 import org.academy.internal.common.ability.AbilityCategories;
 import org.academy.internal.common.ability.Skills;
 import org.academy.internal.common.ability.accelerator.skills.lv3.VectorDeviation;
@@ -21,7 +20,11 @@ import org.academy.internal.common.ability.aeromanip.program.ServerAeromanipProg
 import org.academy.internal.common.ability.aeromanip.skills.lv3.LaminarCutter;
 import org.academy.internal.common.ability.level0.skills.OutputControl;
 import org.academy.internal.common.world.damagesource.DestroyBlocksSetting;
+import org.academy.internal.server.ability.AbilitySystemServer;
 import org.jspecify.annotations.Nullable;
+
+import java.util.List;
+import java.util.Objects;
 
 import static org.academy.internal.server.ability.gametest.HostileTargetGameTests.check;
 
@@ -62,8 +65,8 @@ final class LaminarCombatScenarios {
 
     static void attack(GameTestHelper helper, ServerPlayer caster, ServerPlayer victim, String scenario, Runnable finish) {
         prepare(caster);
-        for (var player : java.util.List.of(caster, victim)) {
-            player.getAttribute(Attributes.MAX_HEALTH).setBaseValue(80);
+        for (var player : List.of(caster, victim)) {
+            Objects.requireNonNull(player.getAttribute(Attributes.MAX_HEALTH)).setBaseValue(80);
             player.setHealth(80);
             player.spawnInvulnerableTime = 0;
         }

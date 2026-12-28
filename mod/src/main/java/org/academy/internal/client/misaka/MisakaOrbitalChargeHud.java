@@ -8,6 +8,7 @@ import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
 import org.academy.internal.common.misaka.MisakaOrbitalChargeDisplay;
 import org.academy.internal.common.network.misaka.MisakaOrbitalChargePacket;
+import org.jspecify.annotations.Nullable;
 
 @EventBusSubscriber(Dist.CLIENT)
 public final class MisakaOrbitalChargeHud {
@@ -16,7 +17,7 @@ public final class MisakaOrbitalChargeHud {
     private MisakaOrbitalChargeHud() {
     }
 
-    public static void apply(MisakaOrbitalChargePacket packet) {
+    public static void apply(@Nullable MisakaOrbitalChargePacket packet) {
         if (packet == null || !packet.active()) {
             clearOverlay();
             MisakaOrbitalChargeDisplay.clear();
@@ -33,7 +34,7 @@ public final class MisakaOrbitalChargeHud {
     }
 
     @SubscribeEvent
-    public static void onClientTick(ClientTickEvent.Post event) {
+    public static void onClientTick(ClientTickEvent.Post ignored) {
         if (!MisakaOrbitalChargeDisplay.isActive()) {
             return;
         }

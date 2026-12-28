@@ -153,7 +153,7 @@ public class SpatialSynergy extends Skill {
             var extras = owner.serverLevel().getEntitiesOfClass(
                     LivingEntity.class,
                     owner.getBoundingBox().inflate(radius),
-                    entity -> entity != owner && !(entity instanceof ServerPlayer)
+                    entity -> !(entity instanceof ServerPlayer)
                             && entity.isAlive() && entity.distanceToSqr(owner) <= radius * radius
                             && (TeamRelations.areAllied(owner, entity)
                             || entity instanceof TamableAnimal tame && tame.isOwnedBy(owner))

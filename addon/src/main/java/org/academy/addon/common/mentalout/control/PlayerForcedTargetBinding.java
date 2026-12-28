@@ -43,7 +43,7 @@ final class PlayerForcedTargetBinding implements ControlBinding {
             fail(ControlFailureReason.CLIENT_TIMEOUT);
             return;
         }
-        var target = MentalControlRuntime.findLivingEntity(subject.level().getServer(), targetId);
+        var target = MentalControlRuntime.findLivingEntity(subject.serverLevel().getServer(), targetId);
         if (target == null || target.level() != subject.level() || !target.isAlive()
                 || target.isRemoved()) {
             fail(ControlFailureReason.TARGET_UNAVAILABLE);

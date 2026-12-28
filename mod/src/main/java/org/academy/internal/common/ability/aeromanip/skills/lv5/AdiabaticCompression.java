@@ -102,12 +102,13 @@ public final class AdiabaticCompression extends Skill {
     }
 
     static int nextStackCount(int current) {
-        return current >= Integer.MAX_VALUE ? Integer.MAX_VALUE : Math.max(0, current) + 1;
+        return current == Integer.MAX_VALUE ? Integer.MAX_VALUE : Math.max(0, current) + 1;
     }
 
     static float damageForStacks(int stacks, float damagePerStack, int milestone) {
         var milestoneMultiplier = milestone >= 3 ? 1.25 : 1.0;
-        var damage = Math.max(0, stacks) * Math.max(0.0, damagePerStack) * milestoneMultiplier;
+        if (stacks <= 0 || !(damagePerStack > 0.0f)) return 0.0f;
+        var damage = Math.max(3.0, stacks * (double) damagePerStack) * milestoneMultiplier;
         return (float) Math.min(Float.MAX_VALUE, damage);
     }
 
@@ -221,7 +222,7 @@ public final class AdiabaticCompression extends Skill {
 
         public static @Nullable Runnable startAt(ServerPlayer player, Vec3 center, int durationTicks,
                                                 Predicate<Vec3> reachable) {
-            if (durationTicks < 20 || durationTicks > 60 || !reachable.test(center) || !pointVisible(player, center)) return null;
+            if (durationTicks < 20 || durationTicks > 60 || !reachable.test(center) || pointObscured(player, center)) return null;
             var context = start(player, center, durationTicks, reachable);
             return context == null ? null : context::end;
         }
@@ -267,10 +268,10 @@ public final class AdiabaticCompression extends Skill {
                     (unused, unused2) -> { }, true);
         }
 
-        private static boolean pointVisible(ServerPlayer player, Vec3 center) {
+        private static boolean pointObscured(ServerPlayer player, Vec3 center) {
             var eye = player.getEyePosition();
             var hit = WorldBlockTargets.clip(player, eye, center, ClipContext.Block.COLLIDER);
-            return !hit.hit() || hit.position().distanceToSqr(center) <= 1.0e-6;
+            return hit.hit() && !(hit.position().distanceToSqr(center) <= 1.0e-6);
         }
 
         @SubscribePacket
@@ -296,7 +297,7 @@ public final class AdiabaticCompression extends Skill {
                             Predicate<Vec3> reachable, @Nullable ProgramProjection projection) {
                 super(player);
                 this.projection = projection;
-                dimension = player.serverLevel().dimension();
+                dimension = player.level().dimension();
                 this.durationTicks = durationTicks;
                 this.reachable = reachable;
                 var eye = player.getEyePosition();
@@ -317,17 +318,17 @@ public final class AdiabaticCompression extends Skill {
             }
 
             @SubscribeEvent
-            public void onTick(ServerTickEvent.Pre event) {
+            public void onTick(ServerTickEvent.Pre ignored) {
                 var skill = Skills.ADIABATIC_COMPRESSION.get();
                 if (ended || player.hasDisconnected() || !player.isAlive()
-                        || !player.serverLevel().dimension().equals(dimension) || !skill.isEnabled(player)) {
+                        || !level().dimension().equals(dimension) || !skill.isEnabled(player)) {
                     end();
                     return;
                 }
                 var center = lockedTarget == null ? lockedPoint : lockedTarget.getBoundingBox().getCenter();
                 if (!reachable.test(center)
-                        || projection == null && durationTicks != Integer.MAX_VALUE && !pointVisible(player, center)
-                        || (lockedTarget != null && (lockedTarget.level() != player.serverLevel()
+                        || projection == null && durationTicks != Integer.MAX_VALUE && pointObscured(player, center)
+                        || (lockedTarget != null && (lockedTarget.level() != level()
                         || !canAffect(lockedTarget) || !player.hasLineOfSight(lockedTarget)))) {
                     end();
                     return;
@@ -486,7 +487,7 @@ public final class AdiabaticCompression extends Skill {
         }
 
         @SubscribeEvent
-        public static void onServerTick(ServerTickEvent.Post event) {
+        public static void onServerTick(ServerTickEvent.Post ignored) {
             serverTicks++;
             var iterator = SLOWED_TARGETS.values().iterator();
             while (iterator.hasNext()) {

@@ -23,7 +23,7 @@ final class ControlTerminalData extends SavedData {
             Codec.unboundedMap(ResourceLocation.CODEC, Codec.intRange(0, ControlTerminal.MAX_RATE))
                     .optionalFieldOf("rates", Map.of()).forGetter(data -> data.rates),
             Codec.string(1, 32).listOf().optionalFieldOf("factions", List.of())
-                    .forGetter(data -> data.factions()),
+                    .forGetter(ControlTerminalData::factions),
             Codec.unboundedMap(UUIDUtil.STRING_CODEC, Codec.string(1, 32))
                     .optionalFieldOf("members", Map.of()).forGetter(data -> data.members)
     ).apply(instance, ControlTerminalData::new));

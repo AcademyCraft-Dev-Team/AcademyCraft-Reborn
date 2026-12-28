@@ -14,16 +14,16 @@ final class ProgramCompileCacheLifecycle {
     static void clearAll() { AbilityProgramDefinitions.all().forEach(AbilityProgramDefinition::clearCompilationCache); }
 
     @SubscribeEvent
-    static void serverStopped(ServerStoppedEvent event) { clearAll(); }
+    static void serverStopped(ServerStoppedEvent ignored) { clearAll(); }
 
     @EventBusSubscriber(value = Dist.CLIENT)
     static final class Client {
         private Client() {}
 
         @SubscribeEvent
-        static void loggedOut(ClientPlayerNetworkEvent.LoggingOut event) { clearAll(); }
+        static void loggedOut(ClientPlayerNetworkEvent.LoggingOut ignored) { clearAll(); }
 
         @SubscribeEvent
-        static void stopped(GameShuttingDownEvent event) { clearAll(); }
+        static void stopped(GameShuttingDownEvent ignored) { clearAll(); }
     }
 }

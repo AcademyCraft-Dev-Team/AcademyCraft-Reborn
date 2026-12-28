@@ -7,11 +7,16 @@ import org.academy.api.common.ability.program.*;
 import org.academy.api.common.structure.StructureRef;
 import org.academy.api.common.ability.program.compile.ProgramBookCodec;
 import org.academy.internal.common.ability.program.registry.*;
+import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.Test;
 
 import java.util.*;
 
 import static org.academy.api.common.ability.program.ProgramStructureOrientationRuntime.*;
+import static org.academy.internal.common.ability.program.editor.DeclaredProgramCatalogFixture.assertEntry;
+import static org.academy.internal.common.ability.program.editor.DeclaredProgramCatalogFixture.assertNode;
+import static org.academy.internal.common.ability.program.editor.DeclaredProgramCatalogFixture.assertSchema;
+import static org.academy.internal.common.ability.program.registry.DeclaredProgramDefinitionFixture.assertCompiled;
 import static org.junit.jupiter.api.Assertions.*;
 
 class ProgramStructureGroupNodesTest {
@@ -24,9 +29,11 @@ class ProgramStructureGroupNodesTest {
             var runtime = new Runtime();
             var definition = AbilityProgramDefinitions.require(ResourceLocation.parse("academy:" + category));
             var id = action(category, action);
-            var type = definition.nodeLookup().find(id);
-            var config = type.configurationCodec().parse(JsonOps.INSTANCE, definition.editorCatalog().entry(id).defaultConfiguration()).getOrThrow();
+            var type = assertNode(definition.nodeLookup(), id);
+            var entry = assertEntry(definition.editorCatalog(), id);
+            var config = type.configurationCodec().parse(JsonOps.INSTANCE, entry.defaultConfiguration()).getOrThrow();
             @SuppressWarnings("unchecked") var executor = (ProgramNodeExecutor<Object>) definition.executors().find(id);
+            assertNotNull(executor, id.toString());
             var state = new HashMap<String, Object>();
             var context = new ProgramVmContext(0, new HashMap<>(), state, new ProgramExecutionFrame(new ProgramActionTransaction(), runtime));
             context.enterNode(7, id);
@@ -37,9 +44,9 @@ class ProgramStructureGroupNodesTest {
             assertEquals(ProgramNodeStep.Directive.CONTINUE, completed.directive());
             assertEquals(List.of(TARGET), completed.outputs().get("structures").value());
             assertEquals(1, runtime.starts); assertEquals(2, runtime.polls); assertTrue(state.isEmpty());
-            assertTrue(definition.editorCatalog().entry(id).visible());
-            assertEquals(ProgramValueTypes.STRUCTURE_SET, definition.editorCatalog().schema(id,
-                    definition.editorCatalog().entry(id).defaultConfiguration()).input("structures").orElseThrow().type());
+            assertTrue(entry.visible());
+            assertEquals(ProgramValueTypes.STRUCTURE_SET, assertSchema(definition.editorCatalog(), id,
+                    entry.defaultConfiguration()).input("structures").orElseThrow().type());
         }
     }
 
@@ -49,15 +56,14 @@ class ProgramStructureGroupNodesTest {
             var id = action(category,action);
             var graph = new ProgramGraph(List.of(
                     new ProgramGraph.Node(0,BaseAbilityProgramDefinition.entryId(definition.category()),1,new JsonObject()),
-                    new ProgramGraph.Node(1,id,1,definition.editorCatalog().entry(id).defaultConfiguration())),
+                    new ProgramGraph.Node(1,id,1,assertEntry(definition.editorCatalog(), id).defaultConfiguration())),
                     List.of(edge(0,"flow",1,"flow")));
             var skill = ResourceLocation.parse("academy:" + switch(category) {
                 case "accelerator" -> "kinetic_throw"; case "electromaster" -> "magnet_manipulation"; default -> "high_speed_jet";
             });
-            var compiled = definition.compile(graph,Set.of(skill));
-            assertTrue(compiled.valid(),compiled.diagnostics()::toString);
+            var compiled = assertCompiled(definition.compile(graph,Set.of(skill)));
             var runtime = new Runtime();
-            var session = new ProgramVm.Session(compiled.program());
+            var session = new ProgramVm.Session(compiled);
             var frame = new ProgramExecutionFrame(new ProgramActionTransaction(),runtime);
             assertEquals(ProgramVmResult.Status.SUSPENDED,session.run(0,1000,definition.executors(),frame).status());
             session.run(1,1000,definition.executors(),frame);
@@ -90,12 +96,14 @@ class ProgramStructureGroupNodesTest {
         var config = new ProgramStructureMovementNodes.Configuration(1);
         assertEquals(ProgramNodeStep.Directive.RETRY,
                 ProgramStructureGroupExecutors.move(context, config, new ProgramInputView(values)).directive());
+        assertNotNull(runtime.request);
         assertEquals(3, runtime.request.durationTicks());
 
         ProgramStructureGroupExecutors.move(context, config, new ProgramInputView(Map.of()));
         var done = ProgramStructureGroupExecutors.move(context, config, new ProgramInputView(Map.of()));
         assertEquals(List.of(TARGET), done.outputs().get("structures").value());
         assertEquals(1, runtime.starts);
+        assertNotNull(runtime.request);
         assertEquals(3, runtime.request.durationTicks());
         assertTrue(state.isEmpty());
         values.put("seconds", List.of(new ProgramValue<>(ProgramValueTypes.FLOAT, 10.01)));
@@ -135,10 +143,9 @@ class ProgramStructureGroupNodesTest {
                 case "accelerator" -> "kinetic_throw"; case "electromaster" -> "magnet_manipulation"; default -> "high_speed_jet";
             });
             assertFalse(definition.compile(graph, Set.of()).valid(), "group actions must retain the skill capability gate");
-            var compiled = definition.compile(graph, Set.of(skill));
-            assertTrue(compiled.valid(), () -> compiled.diagnostics().toString());
+            var compiled = assertCompiled(definition.compile(graph, Set.of(skill)));
             var runtime = new Runtime(); runtime.emptyCompletes = true;
-            var session = new ProgramVm.Session(compiled.program());
+            var session = new ProgramVm.Session(compiled);
             var result = session.run(0, 1000, definition.executors(), new ProgramExecutionFrame(new ProgramActionTransaction(), runtime));
             assertEquals(ProgramVmResult.Status.COMPLETED, result.status(), result::toString);
             assertEquals(List.of(), runtime.targets); assertEquals(0, runtime.polls);
@@ -158,15 +165,15 @@ class ProgramStructureGroupNodesTest {
     private static final class Runtime implements ProgramStructureGroupRuntime, ProgramStructureOrientationRuntime, ProgramTargetResolver, ProgramStructureControlRuntime {
         @Override public Optional<ProgramStructureReference> lookStructureTarget() { return Optional.of(TARGET); }
         @Override public Optional<ProgramVector> defaultStructureDisplacement() { return Optional.of(new ProgramVector(1,2,3)); }
-        @Override public Optional<ProgramWorldPosition> positionOf(Object entity) { return Optional.empty(); }
-        @Override public Optional<ProgramDirection> lookDirectionOf(Object entity) { return Optional.empty(); }
+        @Override public Optional<ProgramWorldPosition> positionOf(@Nullable Object entity) { return Optional.empty(); }
+        @Override public Optional<ProgramDirection> lookDirectionOf(@Nullable Object entity) { return Optional.empty(); }
         @Override public List<?> entitiesAround(ProgramWorldPosition center,double radius) { return List.of(); }
         @Override public Optional<ProgramBlockPosition> raycastBlock(ProgramWorldPosition origin,ProgramDirection direction,double distance) { return Optional.empty(); }
         int starts, polls, closes, singleCloses;
         boolean changeReceipt, emptyCompletes;
-        UUID receipt;
-        List<ProgramStructureReference> targets;
-        ProgramStructureMoveRequest request;
+        @Nullable UUID receipt;
+        @Nullable List<ProgramStructureReference> targets;
+        @Nullable ProgramStructureMoveRequest request;
         private Operation start(List<ProgramStructureReference> targets) {
             starts++; this.targets = targets; receipt = UUID.randomUUID();
             return targets.isEmpty() && emptyCompletes ? Operation.completed("empty") : Operation.pending(receipt, "pending");

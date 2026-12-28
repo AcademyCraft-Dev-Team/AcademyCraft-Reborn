@@ -78,7 +78,7 @@ public final class MisakaCommands {
 
     private static int rescue(CommandContext<CommandSourceStack> ctx, int count) throws CommandSyntaxException {
         var player = ctx.getSource().getPlayerOrException();
-        var level = (ServerLevel) player.serverLevel();
+        var level = player.serverLevel();
         int day = MisakaDayTime.dayIndex(level);
         var roster = MisakaSisterRoster.get(level.getServer());
         int spawned = 0;
@@ -257,7 +257,7 @@ public final class MisakaCommands {
             return 0;
         }
 
-        var level = (ServerLevel) player.serverLevel();
+        var level = player.serverLevel();
         var sister = MisakaSisterMaterializer.materializeAt(
                 level, record, player.getX(), player.getY(), player.getZ(), player.getYRot()
         );
@@ -508,7 +508,7 @@ public final class MisakaCommands {
         }
         UUID networkId = MisakaNAT.get().resolveNetworkId(server.overworld(), record.networkNodePos);
         var gov = MisakaNetworkGovernance.get(server);
-        boolean integrated = networkId != null && gov.hasEverIntegrated(networkId);
+        boolean integrated = gov.hasEverIntegrated(networkId);
         var admins = gov.listAdminDisplayNames(networkId);
         String adminText = admins.isEmpty() ? "(none)" : String.join(", ", admins);
         UUID recon = networkId == null ? null : gov.reconstructionUuid(networkId).orElse(null);

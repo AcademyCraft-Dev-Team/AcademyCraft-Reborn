@@ -8,6 +8,7 @@ import java.util.List;
 import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class MisakaComputeIndexCoverageDeltaTest {
@@ -41,7 +42,7 @@ class MisakaComputeIndexCoverageDeltaTest {
         assertTrue(index.networkTotals().isEmpty()
                 || !index.networkTotals().containsKey(networkId)
                 || index.networkTotals().getOrDefault(networkId, 0f) <= 0f);
-        assertTrue(!index.benevolentGroups().containsKey(new MisakaComputeIndex.NetworkGroupKey(networkId, "Alice")));
+        assertFalse(index.benevolentGroups().containsKey(new MisakaComputeIndex.NetworkGroupKey(networkId, "Alice")));
 
         index.testingApplyMskDelta(networkId, "Alice", msk);
         assertEquals(msk, index.networkTotals().get(networkId), 0.001f);

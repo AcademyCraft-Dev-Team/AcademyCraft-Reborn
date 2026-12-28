@@ -162,7 +162,7 @@ public final class EntityCutEffectRuntime {
             var packet = new EntityCutEffectPacket(request);
             for (var observerId : observers) {
                 var observer = level.getServer().getPlayerList().getPlayer(observerId);
-                if (observer != null && observer.serverLevel() == level && !observer.hasDisconnected()) {
+                if (observer != null && observer.level() == level && !observer.hasDisconnected()) {
                     try {
                         MisakaNetworkServer.send(observer, packet);
                     } catch (RuntimeException error) {

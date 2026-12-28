@@ -28,7 +28,9 @@ class ProgramQueryProfilingTest {
         AcademyProfiler.stopZoneCapture();
         assertSame(ProgramQueryProfiling.begin(ProgramQueryProfiling.Zone.MEASURE),
                 ProgramQueryProfiling.begin(ProgramQueryProfiling.Zone.ENTITIES_AROUND));
-        assertFalse(ProgramQueryProfiling.begin(ProgramQueryProfiling.Zone.MEASURE).enabled());
+        try (var measure = ProgramQueryProfiling.begin(ProgramQueryProfiling.Zone.MEASURE)) {
+            assertFalse(measure.enabled());
+        }
         assertEquals(4.5, LoadedStructureProximity.measure(body(), new Vec3(5.5, .5, .5)).distance());
     }
 

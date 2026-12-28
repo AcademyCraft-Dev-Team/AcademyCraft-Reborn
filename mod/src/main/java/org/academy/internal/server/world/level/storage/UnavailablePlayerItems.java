@@ -1,9 +1,9 @@
 package org.academy.internal.server.world.level.storage;
 
-import net.minecraft.nbt.Tag;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
+import net.minecraft.nbt.Tag;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.player.Player;
 import org.academy.AcademyCraft;
@@ -38,7 +38,7 @@ public final class UnavailablePlayerItems {
         var persistent = neo.getCompound(Player.PERSISTED_NBT_TAG);
         var retained = persistent.getCompound(KEY);
         for (var name : Set.of("Inventory", "EnderItems")) {
-            var slots = player.getList(name, net.minecraft.nbt.Tag.TAG_COMPOUND);
+            var slots = player.getList(name, Tag.TAG_COMPOUND);
             var pending = retained.getList(name, Tag.TAG_COMPOUND);
             var remaining = new ListTag();
             for (var entry : pending) {

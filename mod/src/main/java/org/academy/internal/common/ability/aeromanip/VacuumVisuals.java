@@ -41,7 +41,7 @@ public final class VacuumVisuals {
             var iterator = observers.iterator();
             while (iterator.hasNext()) {
                 var observer = iterator.next();
-                if (observer.hasDisconnected() || observer.serverLevel() != level || observer.distanceToSqr(owner) > 112 * 112) {
+                if (observer.hasDisconnected() || observer.level() != level || observer.distanceToSqr(owner) > 112 * 112) {
                     if (!observer.hasDisconnected()) MisakaNetworkServer.send(observer, packet(false));
                     iterator.remove();
                 } else MisakaNetworkServer.send(observer, update);

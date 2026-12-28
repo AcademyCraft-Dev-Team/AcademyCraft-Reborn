@@ -104,7 +104,7 @@ public final class CategoryDamageRuntime {
         var stack = target.getItemBySlot(slot);
         if (stack.isEmpty() || !stack.isDamageableItem()) return;
         var cap = amount > 20 ? 80 : 20;
-        var used = state.used.getOrDefault(slot, 0);
+        int used = state.used.getOrDefault(slot, 0);
         var accepted = Math.clamp(cap - used, 0, amount);
         if (accepted <= 0) return;
         state.used.put(slot, used + accepted);
@@ -173,7 +173,7 @@ public final class CategoryDamageRuntime {
     }
 
     @SubscribeEvent
-    public static void stop(ServerStoppedEvent event) {
+    public static void stop(ServerStoppedEvent ignored) {
         WEAR.clear();
     }
 

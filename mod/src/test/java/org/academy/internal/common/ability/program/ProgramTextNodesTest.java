@@ -1,15 +1,19 @@
 package org.academy.internal.common.ability.program;
 
 import net.minecraft.resources.ResourceLocation;
+import org.academy.AcademyCraft;
 import org.academy.api.common.ability.program.*;
+import org.academy.api.common.ability.program.registry.CommonProgramNodeIds;
 import org.academy.internal.common.ability.program.registry.AbilityProgramDefinitions;
 import org.academy.internal.common.ability.program.registry.CommonProgramNodeCatalog;
-import org.academy.api.common.ability.program.registry.CommonProgramNodeIds;
 import org.academy.internal.common.ability.program.registry.ProgramNodeExecutor;
+import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.Test;
 
 import java.util.*;
 
+import static org.academy.internal.common.ability.program.editor.DeclaredProgramCatalogFixture.assertEntry;
+import static org.academy.internal.common.ability.program.registry.DeclaredProgramDefinitionFixture.assertCompiled;
 import static org.junit.jupiter.api.Assertions.*;
 
 class ProgramTextNodesTest {
@@ -18,13 +22,13 @@ class ProgramTextNodesTest {
 
     @Test
     void chatSplitParseAndBranchExecuteTogetherAndInvalidInputDoesNotAct() {
-        var definition = AbilityProgramDefinitions.require(org.academy.AcademyCraft.academy("accelerator"));
+        var definition = AbilityProgramDefinitions.require(AcademyCraft.academy("accelerator"));
         var ids = List.of(CommonProgramNodeIds.TRIGGER_CHAT, CommonProgramNodeIds.CHAT_TRIGGER_MESSAGE,
                 CommonProgramNodeIds.TEXT_SPLIT, CommonProgramNodeIds.TEXT_TO_VEC3,
                 CommonProgramNodeIds.BRANCH, CommonProgramNodeIds.VARIABLE_SET);
         var nodes = new ArrayList<ProgramGraph.Node>();
         for (var id : ids) {
-            var configuration = definition.editorCatalog().entry(id).defaultConfiguration().getAsJsonObject();
+            var configuration = assertEntry(definition.editorCatalog(), id).defaultConfiguration().getAsJsonObject();
             if (id.equals(CommonProgramNodeIds.TEXT_SPLIT)) {
                 configuration.addProperty("mode", "delimiter");
                 configuration.addProperty("delimiter", "|");
@@ -35,16 +39,15 @@ class ProgramTextNodesTest {
                 configuration.addProperty("type", ProgramValueTypes.WORLD_POSITION.id().toString());
             }
             nodes.add(new ProgramGraph.Node(nodes.size(), id,
-                    definition.editorCatalog().entry(id).type().schemaVersion(), configuration));
+                    assertEntry(definition.editorCatalog(), id).type().schemaVersion(), configuration));
         }
         var graph = new ProgramGraph(nodes, List.of(edge(0, "flow", 4, "flow"),
                 edge(1, "text", 2, "text"), edge(2, "text", 3, "text"),
                 edge(3, "success", 4, "condition"), edge(4, "true", 5, "flow"),
                 edge(3, "result", 5, "value")));
-        var compiled = definition.compile(graph, Set.of());
-        assertTrue(compiled.valid(), () -> compiled.diagnostics().toString());
+        var compiled = assertCompiled(definition.compile(graph, Set.of()));
         for (var message : List.of("前进|^ ^ ^5|确认", "前进|格式错误|确认")) {
-            var session = new ProgramVm.Session(compiled.program());
+            var session = new ProgramVm.Session(compiled);
             var invocation = new ProgramInvocationContext(UUID.randomUUID(), 0,
                     ProgramTriggers.Type.CHAT, null, 0, null, null, null, message);
             var frame = new ProgramExecutionFrame(ProgramActionTransaction.sequential(), resolver(), invocation, null);
@@ -101,11 +104,11 @@ class ProgramTextNodesTest {
     private static ProgramTargetResolver resolver() {
         return new ProgramTargetResolver() {
             public Object caster() { return "caster"; }
-            public Optional<ProgramWorldPosition> positionOf(Object reference) {
-                return Optional.of(reference.equals("other")
+            public Optional<ProgramWorldPosition> positionOf(@Nullable Object reference) {
+                return Optional.of("other".equals(reference)
                         ? new ProgramWorldPosition(ORIGIN.dimension(), 100, 70, 200) : ORIGIN);
             }
-            public Optional<ProgramDirection> lookDirectionOf(Object reference) {
+            public Optional<ProgramDirection> lookDirectionOf(@Nullable Object reference) {
                 return Optional.of(new ProgramDirection(0, 0, 1));
             }
             public List<?> entitiesAround(ProgramWorldPosition center, double radius) { return List.of(); }
@@ -119,8 +122,9 @@ class ProgramTextNodesTest {
                                                Map<String, ProgramValue<?>> values) {
         var inputs = new HashMap<String, List<ProgramValue<?>>>();
         values.forEach((key, value) -> inputs.put(key, List.of(value)));
-        return ((ProgramNodeExecutor<C>) CommonProgramExecutors.INSTANCE.find(id))
-                .execute(context, configuration, new ProgramInputView(inputs));
+        var executor = (ProgramNodeExecutor<C>) CommonProgramExecutors.INSTANCE.find(id);
+        assertNotNull(executor, id::toString);
+        return executor.execute(context, configuration, new ProgramInputView(inputs));
     }
 
     private static ProgramValue<?> text(String value) { return new ProgramValue<>(ProgramValueTypes.TEXT, value); }

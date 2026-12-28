@@ -62,11 +62,11 @@ public final class AbilityDeveloperAnimation {
 
     public static final AnimationDefinition STANDING = AnimationDefinition.Builder.withLength(1.5F)
             .addAnimation("poles", rotation(
-                    rotationKeyframe(0.0F, 0.0F, 0.0F, 0.0F),
-                    rotationKeyframe(0.625F, -18.83F, 0.0F, 0.0F),
-                    rotationKeyframe(1.0417F, -39.72F, 0.0F, 0.0F),
-                    rotationKeyframe(1.2917F, -47.83F, 0.0F, 0.0F),
-                    rotationKeyframe(1.5F, -50.0F, 0.0F, 0.0F)
+                    rotationKeyframe(0.0F, 0.0F),
+                    rotationKeyframe(0.625F, -18.83F),
+                    rotationKeyframe(1.0417F, -39.72F),
+                    rotationKeyframe(1.2917F, -47.83F),
+                    rotationKeyframe(1.5F, -50.0F)
             ))
             .addAnimation("poles", scale(
                     keyframe(0.0F, 1.0F, 1.0F, 0.5F),
@@ -76,25 +76,25 @@ public final class AbilityDeveloperAnimation {
                     keyframe(1.5F, 1.0F, 1.0F, 1.2F)
             ))
             .addAnimation("up", rotation(
-                    rotationKeyframe(0.0F, 0.0F, 0.0F, 0.0F),
-                    rotationKeyframe(0.5F, 0.0F, 0.0F, 0.0F),
-                    rotationKeyframe(1.5F, 60.0F, 0.0F, 0.0F)
+                    rotationKeyframe(0.0F, 0.0F),
+                    rotationKeyframe(0.5F, 0.0F),
+                    rotationKeyframe(1.5F, 60.0F)
             ))
             .addAnimation("up", position(
-                    positionKeyframe(0.0F, 0.0F, 0.0F, 0.0F),
-                    positionKeyframe(0.2083F, 0.0F, 1.0F, 0.0F),
-                    positionKeyframe(0.5F, 0.0F, 1.0F, 0.0F),
-                    positionKeyframe(1.5F, 0.0F, 1.0F, 2.0F)
+                    positionKeyframe(0.0F, 0.0F, 0.0F),
+                    positionKeyframe(0.2083F, 1.0F, 0.0F),
+                    positionKeyframe(0.5F, 1.0F, 0.0F),
+                    positionKeyframe(1.5F, 1.0F, 2.0F)
             ))
             .build();
 
     public static final AnimationDefinition LYING_DOWN = AnimationDefinition.Builder.withLength(1.5F)
             .addAnimation("poles", rotation(
-                    rotationKeyframe(0.0F, -50.0F, 0.0F, 0.0F),
-                    rotationKeyframe(0.2083F, -47.83F, 0.0F, 0.0F),
-                    rotationKeyframe(0.4583F, -39.72F, 0.0F, 0.0F),
-                    rotationKeyframe(0.875F, -18.83F, 0.0F, 0.0F),
-                    rotationKeyframe(1.5F, 0.0F, 0.0F, 0.0F)
+                    rotationKeyframe(0.0F, -50.0F),
+                    rotationKeyframe(0.2083F, -47.83F),
+                    rotationKeyframe(0.4583F, -39.72F),
+                    rotationKeyframe(0.875F, -18.83F),
+                    rotationKeyframe(1.5F, 0.0F)
             ))
             .addAnimation("poles", scale(
                     keyframe(0.0F, 1.0F, 1.0F, 1.2F),
@@ -104,15 +104,15 @@ public final class AbilityDeveloperAnimation {
                     keyframe(1.5F, 1.0F, 1.0F, 0.5F)
             ))
             .addAnimation("up", rotation(
-                    rotationKeyframe(0.0F, 60.0F, 0.0F, 0.0F),
-                    rotationKeyframe(1.0F, 0.0F, 0.0F, 0.0F),
-                    rotationKeyframe(1.5F, 0.0F, 0.0F, 0.0F)
+                    rotationKeyframe(0.0F, 60.0F),
+                    rotationKeyframe(1.0F, 0.0F),
+                    rotationKeyframe(1.5F, 0.0F)
             ))
             .addAnimation("up", position(
-                    positionKeyframe(0.0F, 0.0F, 1.0F, 2.0F),
-                    positionKeyframe(1.0F, 0.0F, 1.0F, 0.0F),
-                    positionKeyframe(1.2917F, 0.0F, 1.0F, 0.0F),
-                    positionKeyframe(1.5F, 0.0F, 0.0F, 0.0F)
+                    positionKeyframe(0.0F, 1.0F, 2.0F),
+                    positionKeyframe(1.0F, 1.0F, 0.0F),
+                    positionKeyframe(1.2917F, 1.0F, 0.0F),
+                    positionKeyframe(1.5F, 0.0F, 0.0F)
             ))
             .build();
 
@@ -132,12 +132,12 @@ public final class AbilityDeveloperAnimation {
         return new Keyframe(time, KeyframeAnimations.scaleVec(x, y, z), AnimationChannel.Interpolations.LINEAR);
     }
 
-    private static Keyframe rotationKeyframe(float time, float x, float y, float z) {
-        return new Keyframe(time, KeyframeAnimations.degreeVec(x, y, z), AnimationChannel.Interpolations.LINEAR);
+    private static Keyframe rotationKeyframe(float time, float x) {
+        return new Keyframe(time, KeyframeAnimations.degreeVec(x, 0.0F, 0.0F), AnimationChannel.Interpolations.LINEAR);
     }
 
-    private static Keyframe positionKeyframe(float time, float x, float y, float z) {
-        return new Keyframe(time, KeyframeAnimations.posVec(x, y, z), AnimationChannel.Interpolations.LINEAR);
+    private static Keyframe positionKeyframe(float time, float y, float z) {
+        return new Keyframe(time, KeyframeAnimations.posVec(0.0F, y, z), AnimationChannel.Interpolations.LINEAR);
     }
 
     private AbilityDeveloperAnimation() {

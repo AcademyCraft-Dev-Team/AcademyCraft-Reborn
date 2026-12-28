@@ -117,7 +117,7 @@ public final class MisakaVitalState {
             default -> "";
         };
         if (hook.isEmpty() || !calledByMethod(LivingEntity.class, hook)
-                || !trustedVanillaInstruction(operation) || !onOwningThread(entity)) return;
+                || !trustedVanillaInstruction(operation) || offOwningThread(entity)) return;
         Entry entry = entry(entity);
         if (operation.equals("load")) {
             if (entry.live || entry.loaded) return;
@@ -135,7 +135,7 @@ public final class MisakaVitalState {
 
     public static boolean trueDamage(LivingEntity entity, DamageSource source, float requested) {
         if (!protects(entity) || !calledByMethod(CTAEntityActuallyHurt.class, "apply")
-                || !trustedTrueDamageInstruction() || !onOwningThread(entity)
+                || !trustedTrueDamageInstruction() || offOwningThread(entity)
                 || requested > entry(entity).snapshot.health()) return false;
         return commit(entity, requested, source, value -> writeMirror(entity, (float) value), true, "true_damage");
     }
@@ -168,7 +168,7 @@ public final class MisakaVitalState {
 
     public static boolean recover(MisakaSisterEntity sister) {
         if ((!calledByMethod(MisakaSisterEntity.class, "mobInteract")
-                && !calledByMethod(MisakaCommands.class, "recover")) || !onOwningThread(sister)) return false;
+                && !calledByMethod(MisakaCommands.class, "recover")) || offOwningThread(sister)) return false;
         Entry entry = entry(sister);
         float target = Math.max(entry.snapshot.health(), entry.snapshot.maximum() * 0.5f);
         return commit(sister, target, null, value -> writeMirror(sister, (float) value), false, "recover");
@@ -400,8 +400,8 @@ public final class MisakaVitalState {
         }
     }
 
-    private static boolean onOwningThread(LivingEntity entity) {
-        return entity.level() instanceof ServerLevel level && level.getServer().isSameThread();
+    private static boolean offOwningThread(LivingEntity entity) {
+        return !(entity.level() instanceof ServerLevel level) || !level.getServer().isSameThread();
     }
 
     private static boolean calledByAttributeHook() {
@@ -493,7 +493,7 @@ public final class MisakaVitalState {
 
     private static boolean trustedAttributeOperation(MisakaSisterEntity owner, Entry entry) {
         if (owner.level().isClientSide()) return MisakaClientVitalAccess.isAuthenticAttributeUpdate(owner);
-        if (!onOwningThread(owner)) return false;
+        if (offOwningThread(owner)) return false;
         return WALKER.walk(frames -> {
             for (var frame : frames.limit(64).toList()) {
                 Class<?> type = frame.getDeclaringClass();

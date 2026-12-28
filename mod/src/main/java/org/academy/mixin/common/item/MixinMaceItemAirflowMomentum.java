@@ -60,10 +60,10 @@ public abstract class MixinMaceItemAirflowMomentum {
 
     @Inject(method = "postHurtEnemy", at = @At("TAIL"))
     private void academy$consumeAirflowMomentum(
-            ItemStack stack,
-            LivingEntity target,
+            ItemStack ignoredStack,
+            LivingEntity ignoredTarget,
             LivingEntity attacker,
-            CallbackInfo ci
+            CallbackInfo ignoredCi
     ) {
         if (attacker instanceof ServerPlayer player
                 && AirflowJet.Server.getEffectiveMaceFallDistance(player)

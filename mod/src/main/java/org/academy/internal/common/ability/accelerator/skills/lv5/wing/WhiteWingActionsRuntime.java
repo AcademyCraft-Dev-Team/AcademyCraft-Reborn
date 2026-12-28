@@ -13,6 +13,7 @@ import org.academy.api.server.ability.*;
 import org.academy.api.server.ability.program.PrecisionTarget;
 import org.academy.api.server.ability.vector.VectorOperationAuthority;
 import org.academy.internal.common.ability.Skills;
+import org.academy.internal.common.ability.accelerator.flight.WingFlightMotion;
 import org.academy.internal.common.ability.accelerator.flight.WingFlightPose;
 import org.academy.internal.common.sounds.SkillSounds;
 import org.academy.internal.common.world.damagesource.CategoryDamageRuntime;
@@ -184,7 +185,7 @@ public final class WhiteWingActionsRuntime {
     private static boolean isGuardTarget(ServerPlayer player, LivingEntity target, Map<LivingEntity, PrecisionTarget> bindings) {
         var binding = bindings.get(target);
         if (binding != null) return binding.caster() == player && binding.entity() == target && binding.valid();
-        return target.level() == player.serverLevel() && target.isAlive() && !target.isRemoved() && !target.isSpectator();
+        return target.level() == player.level() && target.isAlive() && !target.isRemoved() && !target.isSpectator();
     }
 
     public static @Nullable AbilityExecutionHandle tryGuard(ServerPlayer player, List<LivingEntity> targets, float multiplier) {
@@ -358,7 +359,8 @@ public final class WhiteWingActionsRuntime {
         }
         if (isGuarding(subject)) {
             var motion = subject.getDeltaMovement();
-            if (motion.lengthSqr() > .35 * .35) subject.setDeltaMovement(motion.normalize().scale(.35));
+            var limited = WingFlightMotion.limitGuardSpeed(motion);
+            if (limited != motion) subject.setDeltaMovement(limited);
         }
         if (session.running != null) {
             boolean firstTick = session.debit != null;
@@ -371,7 +373,7 @@ public final class WhiteWingActionsRuntime {
             var running = session.running;
             boolean continuing = running.tick();
             if (firstTick && session.action == WhiteWingAction.SWEEP) {
-                AbilityCastPresentation.triggerPose(subject, SkillCastPoseId.VECTOR_WING_SURGE, 8);
+                AbilityCastPresentation.triggerPose(subject, SkillCastPoseId.SLASH_SWEEP, 8);
             }
 
             if (SESSIONS.get(subject) != session || session.running != running) return;

@@ -17,7 +17,7 @@ public interface MixinCollisionGetter {
     private Iterable<VoxelShape> academy$appendSubLevelNavigation(Iterable<VoxelShape> original,
                                                                    @Nullable Entity source, AABB bounds) {
         if (bounds.getSize() < 1.0e-7) return original;
-        if ((Object) this instanceof PathNavigationRegion) {
+        if (this instanceof PathNavigationRegion) {
             var level = ((PathNavigationRegion) this).level;
             return SubLevelCollisionRuntime.appendNavigation(level, original, bounds);
         }

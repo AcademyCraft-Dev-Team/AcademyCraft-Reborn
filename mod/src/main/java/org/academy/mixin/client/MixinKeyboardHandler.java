@@ -22,7 +22,7 @@ public abstract class MixinKeyboardHandler {
     }
 
     @Inject(method = "charTyped", at = @At("HEAD"), cancellable = true)
-    private void charTyped(long handle, int codepoint, int modifiers, CallbackInfo ci) {
+    private void charTyped(long ignoredHandle, int codepoint, int modifiers, CallbackInfo ci) {
         if (TerminalHud.Companion.handleCharacterInput(new CharacterEvent(codepoint, modifiers))) {
             ci.cancel();
         }

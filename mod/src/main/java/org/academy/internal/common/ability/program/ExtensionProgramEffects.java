@@ -30,8 +30,8 @@ public final class ExtensionProgramEffects {
     static ProgramActionTransaction.Undo track(ServerPlayer player, List<LivingEntity> targets, ProgramEffect effect,
                                                 ServerProgramScheduler.@Nullable SessionKey key,
                                                 ResourceLocation category, Skill skill, List<PrecisionTarget> bindings) {
-        var lease = new Lease(player, targets, effect, player.serverLevel().dimension().location(),
-                player.serverLevel().getGameTime() + effect.lifetimeTicks(), key, category, skill, bindings);
+        var lease = new Lease(player, targets, effect, player.level().dimension().location(),
+                player.level().getGameTime() + effect.lifetimeTicks(), key, category, skill, bindings);
         if (effect.lifetimeTicks() > 0) ACTIVE.add(lease);
         return lease::close;
     }
@@ -56,11 +56,11 @@ public final class ExtensionProgramEffects {
             if (!lease.player.isAlive() || lease.player.hasDisconnected()
                     || !system.getPlayerAbilityCategory(lease.player.getUUID()).getKey().equals(lease.category)
                     || system.getPlayerLevel(lease.player.getUUID()) < 5 || !lease.skill.isEnabled(lease.player)
-                    || !lease.player.serverLevel().dimension().location().equals(lease.dimension)
-                    || lease.player.serverLevel().getGameTime() >= lease.until
+                    || !lease.player.level().dimension().location().equals(lease.dimension)
+                    || lease.player.level().getGameTime() >= lease.until
                     || lease.bindings.stream().anyMatch(binding -> !binding.valid())
                     || lease.targets.stream().anyMatch(target -> !target.isAlive() || target.isRemoved()
-                    || target.level() != lease.player.serverLevel() && lease.bindings.stream().noneMatch(b -> b.entity() == target))) lease.close();
+                    || target.level() != lease.player.level() && lease.bindings.stream().noneMatch(b -> b.entity() == target))) lease.close();
         }
     }
 

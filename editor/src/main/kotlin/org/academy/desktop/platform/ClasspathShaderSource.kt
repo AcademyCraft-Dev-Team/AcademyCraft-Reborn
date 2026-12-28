@@ -2,10 +2,13 @@ package org.academy.desktop.platform
 
 import org.academy.api.client.render.gpu.ShaderSource
 import org.academy.api.client.render.gpu.ShaderType
+import net.minecraft.SharedConstants
 import net.minecraft.resources.ResourceLocation
+import java.io.File
 import java.nio.file.Files
 import java.nio.file.Path
 import java.util.concurrent.ConcurrentHashMap
+import java.util.zip.ZipFile
 
 object ClasspathShaderSource : ShaderSource {
     /** 指向项目 `src/main/resources`；非空则优先读源文件，配合文件监听实现着色器热重载。 */
@@ -51,12 +54,12 @@ object ClasspathShaderSource : ShaderSource {
 
     private fun readFromVanillaJar(location: ResourceLocation): String? {
         return try {
-            val codeSource = net.minecraft.SharedConstants::class.java.protectionDomain.codeSource ?: return null
+            val codeSource = SharedConstants::class.java.protectionDomain.codeSource ?: return null
             val locationUrl = codeSource.location
             if (locationUrl.protocol != "file") return null
-            val jarFile = java.io.File(locationUrl.toURI().path)
+            val jarFile = File(locationUrl.toURI().path)
             if (!jarFile.isFile) return null
-            java.util.zip.ZipFile(jarFile).use { zip ->
+            ZipFile(jarFile).use { zip ->
                 val entry = zip.getEntry("assets/${location.namespace}/${location.path}") ?: return null
                 zip.getInputStream(entry).use { stream -> stream.bufferedReader().readText() }
             }

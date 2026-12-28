@@ -77,7 +77,7 @@ public final class SubLevelPoseBatchPacket extends Packet<ClientPacketListener, 
 
     public static void send(ServerPlayer recipient, List<Entry> entries) {
         for (int start = 0; start < entries.size(); start += MAX_ENTRIES) {
-            MisakaNetworkServer.send(recipient, new SubLevelPoseBatchPacket(recipient.serverLevel().dimension().location(),
+            MisakaNetworkServer.send(recipient, new SubLevelPoseBatchPacket(recipient.level().dimension().location(),
                     entries.subList(start, Math.min(entries.size(), start + MAX_ENTRIES))));
         }
     }

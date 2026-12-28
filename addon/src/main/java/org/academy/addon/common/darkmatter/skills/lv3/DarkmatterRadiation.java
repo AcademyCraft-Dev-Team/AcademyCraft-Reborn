@@ -230,7 +230,7 @@ public final class DarkmatterRadiation extends Skill {
             beginChannel(packet.getPacketListener().getPlayer());
         }
 
-        public static boolean beginChannel(ServerPlayer player) {
+        public static boolean beginChannel(@Nullable ServerPlayer player) {
             if (player == null) return false;
             var skill = AddonSkills.DARKMATTER_RADIATION.get();
             if (!skill.isEnabled(player)) return false;
@@ -298,16 +298,17 @@ public final class DarkmatterRadiation extends Skill {
             }
         }
 
-        public static void endChannel(ServerPlayer player) {
-            var state = player == null ? null : ACTIVE.get(player.getUUID());
+        public static void endChannel(@Nullable ServerPlayer player) {
+            if (player == null) return;
+            var state = ACTIVE.get(player.getUUID());
             if (state != null) endChannel(player, state);
         }
 
-        public static boolean isChanneling(ServerPlayer player) {
+        public static boolean isChanneling(@Nullable ServerPlayer player) {
             return player != null && ACTIVE.containsKey(player.getUUID());
         }
 
-        public static int getExposureTicks(ServerPlayer player, LivingEntity target) {
+        public static int getExposureTicks(@Nullable ServerPlayer player, @Nullable LivingEntity target) {
             if (player == null || target == null || player.level() != target.level()) return 0;
             var exposure = EXPOSURES.getOrDefault(player, Map.of()).get(target.getUUID());
             return exposure == null || exposure.expired(target.level().getGameTime()) ? 0 : exposure.ticks();
@@ -612,7 +613,7 @@ public final class DarkmatterRadiation extends Skill {
             var spawned = false;
             for (var index = 0; index < count; index++) {
                 var target = targets.isEmpty() ? null : targets.get(index % targets.size());
-                var angle = Math.PI * 2.0 * index / Math.max(1, count);
+                var angle = Math.PI * 2.0 * index / count;
                 var direction = target == null
                         ? new Vec3(Math.cos(angle), 0.05, Math.sin(angle))
                         : target.getBoundingBox().getCenter().subtract(player.getEyePosition());
@@ -661,10 +662,9 @@ public final class DarkmatterRadiation extends Skill {
         private static boolean payMaintenance(ServerPlayer player, DarkmatterRadiation skill) {
             var manager = Darkmatter.resourceService();
             var paid = new boolean[1];
-            var executed = skill.executeContinuous(player, unused -> 0.0f, (context, unused) -> {
-                paid[0] = manager.consume(player, maintenanceCost(context.milestone()),
-                        skill, skill.getIterationTicks(player));
-            }, true);
+            var executed = skill.executeContinuous(player, unused -> 0.0f, (context, unused) ->
+                    paid[0] = manager.consume(player, maintenanceCost(context.milestone()),
+                            skill, skill.getIterationTicks(player)), true);
             return executed && paid[0];
         }
 

@@ -225,7 +225,7 @@ public final class WideAreaInterference extends Skill {
                     packet.sequence
             )) return;
             var controller = listener.getPlayer();
-            if (!available(controller)) return;
+            if (unavailable(controller)) return;
             var candidates = new ArrayList<LivingEntity>();
             for (var id : packet.targets) {
                 var entity = controller.serverLevel().getEntity(id);
@@ -253,7 +253,7 @@ public final class WideAreaInterference extends Skill {
                     packet.sequence
             )) return;
             var controller = listener.getPlayer();
-            if (!available(controller)) return;
+            if (unavailable(controller)) return;
             if (packet.action == Action.COORDINATED_EMPOWER) {
                 LivingEntity target = null;
                 if (!packet.targets.isEmpty()) {
@@ -314,7 +314,7 @@ public final class WideAreaInterference extends Skill {
             if (packet.action == Action.QUERY_WORK) {
                 var payload = new JsonObject();
                 var states = new JsonObject();
-                var selectedOrders = WorkOrderData.get(controller.level().getServer()).selected(controller.getUUID(), packet.targets);
+                var selectedOrders = WorkOrderData.get(controller.serverLevel().getServer()).selected(controller.getUUID(), packet.targets);
                 var activeSubjects = selectedOrders.stream().filter(entry -> !entry.returning())
                         .map(WorkOrderData.Entry::subject).collect(Collectors.toSet());
                 for (var entry : selectedOrders) {
@@ -344,8 +344,8 @@ public final class WideAreaInterference extends Skill {
                     || packet.action == Action.CANCEL_WORK) {
                 var ids = Set.copyOf(packet.targets);
                 if (packet.action == Action.CANCEL_WORK) GroupControlRuntime.cancelWork(
-                        controller.level().getServer(), controller.getUUID(), ids);
-                else GroupControlRuntime.setWorkPaused(controller.level().getServer(), controller.getUUID(), ids,
+                        controller.serverLevel().getServer(), controller.getUUID(), ids);
+                else GroupControlRuntime.setWorkPaused(controller.serverLevel().getServer(), controller.getUUID(), ids,
                         packet.action == Action.PAUSE_WORK);
                 return;
             }
@@ -371,7 +371,7 @@ public final class WideAreaInterference extends Skill {
             var source = AddonSkills.WIDE_AREA_INTERFERENCE.get().getKey();
 
             if (packet.action != Action.WORK && packet.action != Action.MISIDENTIFICATION) {
-                GroupControlRuntime.cancelWork(controller.level().getServer(), controller.getUUID(), subjectIds);
+                GroupControlRuntime.cancelWork(controller.serverLevel().getServer(), controller.getUUID(), subjectIds);
                 GroupControlApi.cancelSubjects(controller.getUUID(), source, subjectIds);
                 cancelPositioning(controller.getUUID(), subjectIds);
             }
@@ -492,7 +492,7 @@ public final class WideAreaInterference extends Skill {
                         && MentalControlApi.supports(subject, ControlCapability.PATH_CONTROL)).toList();
                 if (subjects.isEmpty()) { feedback(controller, FeedbackCode.NO_TARGETS, 0, 0, 0); return; }
                 var workers = subjects.stream().map(LivingEntity::getUUID).collect(Collectors.toSet());
-                GroupControlRuntime.cancelWork(controller.level().getServer(), controller.getUUID(), workers);
+                GroupControlRuntime.cancelWork(controller.serverLevel().getServer(), controller.getUUID(), workers);
                 cancelPositioning(controller.getUUID(), workers);
             }
             GroupControlObserver observer = event -> {
@@ -520,9 +520,9 @@ public final class WideAreaInterference extends Skill {
                     > MAX_COMMAND_RANGE * MAX_COMMAND_RANGE;
         }
 
-        private static boolean available(ServerPlayer player) {
-            return player != null && player.isAlive()
-                    && AddonSkills.WIDE_AREA_INTERFERENCE.get().isEnabled(player);
+        private static boolean unavailable(ServerPlayer player) {
+            return player == null || !player.isAlive()
+                    || !AddonSkills.WIDE_AREA_INTERFERENCE.get().isEnabled(player);
         }
 
         private static void cancelPositioning(UUID controllerId, Set<UUID> subjectIds) {
@@ -663,7 +663,7 @@ public final class WideAreaInterference extends Skill {
         }
 
         @SubscribeEvent
-        public static void onServerStopped(ServerStoppedEvent event) {
+        public static void onServerStopped(ServerStoppedEvent ignored) {
             Server.clearPositioning();
         }
     }
@@ -678,7 +678,7 @@ public final class WideAreaInterference extends Skill {
     }
 
     private static List<UUID> decodeTargets(ByteBuf buf) {
-        var size = ByteBufCodecs.VAR_INT.decode(buf);
+        int size = ByteBufCodecs.VAR_INT.decode(buf);
         if (size < 0 || size > MAX_TARGETS) {
             throw new DecoderException("Invalid wide-area target count: " + size);
         }
@@ -763,7 +763,7 @@ public final class WideAreaInterference extends Skill {
         }
 
         public CommandPacket(long sequence, Action action, List<UUID> targets, BlockPos first,
-                             BlockPos second, @Nullable UUID entityTarget, String workData) {
+                             BlockPos second, @Nullable UUID entityTarget, @Nullable String workData) {
             this.workData = workData == null ? "" : workData;
             if (this.workData.length() > 8192) throw new IllegalArgumentException("Work configuration too large");
             this.sequence = sequence;
@@ -804,7 +804,7 @@ public final class WideAreaInterference extends Skill {
         private final int failed;
         private final String detail;
 
-        public FeedbackPacket(FeedbackCode code, int applied, int skipped, int failed, String detail) {
+        public FeedbackPacket(FeedbackCode code, int applied, int skipped, int failed, @Nullable String detail) {
             this.code = Objects.requireNonNull(code, "code");
             this.applied = Math.max(0, applied);
             this.skipped = Math.max(0, skipped);

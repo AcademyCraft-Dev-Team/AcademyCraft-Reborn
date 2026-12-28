@@ -1,11 +1,11 @@
 package org.academy.internal.common.ability.meltdowner.skills.lv3;
 
-import org.lwjgl.glfw.GLFW;
 import com.mojang.blaze3d.platform.InputConstants;
 import io.netty.buffer.ByteBuf;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.network.ServerGamePacketListenerImpl;
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.neoforge.event.tick.ServerTickEvent;
@@ -25,6 +25,7 @@ import org.academy.internal.common.ability.Skills;
 import org.academy.internal.common.network.PacketTypes;
 import org.academy.internal.common.sounds.SkillSounds;
 import org.academy.internal.server.ability.AbilitySystemServer;
+import org.lwjgl.glfw.GLFW;
 import org.misaka.MisakaNetworkClient;
 import org.misaka.MisakaNetworkServer;
 import org.misaka.api.common.network.ThreadType;
@@ -87,7 +88,7 @@ public class Cloudroom extends Skill {
                 }
 
                 @Override
-                public Cloudroom.Client.Config getDefault() {
+                public Config getDefault() {
                     return new Config();
                 }
 
@@ -129,7 +130,7 @@ public class Cloudroom extends Skill {
         }
 
         @SubscribeEvent
-        public void onTick(ServerTickEvent.Pre event) {
+        public void onTick(ServerTickEvent.Pre ignored) {
             var skill = Skills.CLOUDROOM.get();
             if (!skill.isEnabled(player) || !player.isAlive() || player.hasDisconnected()) {
                 end();
@@ -144,7 +145,7 @@ public class Cloudroom extends Skill {
             if (!revealed && player.tickCount % 10 == 0) {
                     var milestone = skill.getEffectiveProficiencyMilestone(player);
                     var bounds = player.getBoundingBox().inflate(detectionRadius(milestone));
-                    revealed = !level().getEntitiesOfClass(net.minecraft.world.entity.LivingEntity.class, bounds,
+                    revealed = !level().getEntitiesOfClass(LivingEntity.class, bounds,
                             target -> target != player && target.isAlive() && !target.isSpectator()
                                     && (milestone >= 3 || !target.isInvisibleTo(player))).isEmpty();
                     if (revealed) SkillSounds.CLOUDROOM_REVEAL.play(player);

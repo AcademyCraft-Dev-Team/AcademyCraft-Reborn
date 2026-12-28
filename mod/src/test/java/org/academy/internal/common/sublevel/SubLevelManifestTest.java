@@ -77,7 +77,7 @@ class SubLevelManifestTest {
 
         var duplicate = SubLevelManifest.encode(List.of(entry)).copy();
         var list = duplicate.getList("entries", Tag.TAG_COMPOUND);
-        list.add(list.get(0).copy());
+        list.add(list.getFirst().copy());
         duplicate.put("entries", list);
         assertThrows(Exception.class, () -> SubLevelManifest.decode(duplicate));
     }

@@ -68,14 +68,14 @@ public final class AbilityDescriptionFormatter {
             skillLookup = skillLookup == null ? SkillLookup.DEFAULT : skillLookup;
         }
 
-        public float floatParam(String key, float fallback) {
+        public float floatParam(@Nullable String key, float fallback) {
             if (key == null) return fallback;
             var value = floatParams.get(key);
             return value != null && Float.isFinite(value) ? value : fallback;
         }
     }
 
-    public static String format(@Nullable String template, Context context) {
+    public static String format(@Nullable String template, @Nullable Context context) {
         if (template == null || template.isEmpty() || template.indexOf('{') < 0) {
             return template == null ? "" : template;
         }
@@ -301,12 +301,12 @@ public final class AbilityDescriptionFormatter {
         return formatNumber(Math.min(PrecisionOperationAreas.MAX_RADIUS, base * mult));
     }
 
-    private static @Nullable ResourceLocation parseCategory(String arg) {
+    private static @Nullable ResourceLocation parseCategory(@Nullable String arg) {
         if (arg == null || arg.isBlank()) return null;
         return arg.indexOf(':') >= 0 ? ResourceLocation.tryParse(arg) : AcademyCraft.academy(arg);
     }
 
-    private static @Nullable Double parseFiniteDouble(String raw) {
+    private static @Nullable Double parseFiniteDouble(@Nullable String raw) {
         if (raw == null || raw.isBlank()) return null;
         try {
             double v = Double.parseDouble(raw);

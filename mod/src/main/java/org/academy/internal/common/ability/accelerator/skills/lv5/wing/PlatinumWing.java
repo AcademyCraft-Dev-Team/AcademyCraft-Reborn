@@ -196,7 +196,7 @@ public final class PlatinumWing extends Skill {
             }
 
             @SubscribeEvent
-            public static void onClientTick(ClientTickEvent.Post event) {
+            public static void onClientTick(ClientTickEvent.Post ignored) {
                 var level = Minecraft.getInstance().level;
                 if (level == null) {
                     for (var state : ACTIVE.values()) {
@@ -262,7 +262,7 @@ public final class PlatinumWing extends Skill {
                     if (level == null) return 1f;
                     var partialTick = minecraft.getTimer().getGameTimeDeltaPartialTick(false);
                     return Mth.clamp(
-                            (float) ((level.getGameTime() + partialTick - startTick) / durationTicks),
+                            ((level.getGameTime() + partialTick - startTick) / durationTicks),
                             0f,
                             1f);
                 }
@@ -270,7 +270,7 @@ public final class PlatinumWing extends Skill {
         }
 
         @SubscribeEvent
-        public static void tick(ClientTickEvent.Post event) {
+        public static void tick(ClientTickEvent.Post ignored) {
             var mc = Minecraft.getInstance();
             var player = mc.player;
             if (player == null || !player.getData(AttachmentTypes.ACTIVATED_PLATINUM_WING.get()) || mc.isPaused()) {
@@ -419,25 +419,6 @@ public final class PlatinumWing extends Skill {
             }
         }
 
-        private static void broadcastExecutionVisual(ServerPlayer player, UUID executionId, Entity target) {
-            var packet = new ExecutionVisualPacket(
-                    executionId,
-                    target.getId(),
-                    target.getX(),
-                    target.getY(),
-                    target.getZ(),
-                    target.getYRot(),
-                    target.getBbWidth(),
-                    target.getBbHeight(),
-                    Client.PlatinumExecutionVfxClient.DURATION_TICKS
-            );
-            for (var other : player.serverLevel().players()) {
-                if (other.distanceToSqr(player) <= 256.0 * 256.0) {
-                    MisakaNetworkServer.send(other, packet);
-                }
-            }
-        }
-
         private static @Nullable Entity pickTarget(ServerPlayer player) {
             var reach = Skills.PLATINUM_WING.get().scaledRange(player, EXECUTION_REACH);
             var start = player.getEyePosition();
@@ -533,12 +514,12 @@ public final class PlatinumWing extends Skill {
         }
 
         @SubscribeEvent
-        public static void onServerTick(ServerTickEvent.Post event) {
+        public static void onServerTick(ServerTickEvent.Post ignored) {
             Server.onServerTick();
         }
 
         @SubscribeEvent
-        public static void onServerStopping(ServerStoppingEvent event) {
+        public static void onServerStopping(ServerStoppingEvent ignored) {
             Server.clearExecutionState();
         }
     }

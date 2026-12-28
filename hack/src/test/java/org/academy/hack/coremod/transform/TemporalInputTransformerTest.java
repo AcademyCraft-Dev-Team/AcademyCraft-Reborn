@@ -2,12 +2,16 @@ package org.academy.hack.coremod.transform;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.objectweb.asm.*;
+import org.objectweb.asm.ClassReader;
+import org.objectweb.asm.ClassWriter;
+import org.objectweb.asm.Opcodes;
+import org.objectweb.asm.Type;
 import org.objectweb.asm.commons.ClassRemapper;
 import org.objectweb.asm.commons.Remapper;
 import org.objectweb.asm.tree.*;
 
 import java.lang.reflect.InvocationTargetException;
+import java.util.List;
 import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -73,7 +77,7 @@ public class TemporalInputTransformerTest {
     }
 
     @Test void gameClassesHaveAllProtectedRenderBoundaries() throws Exception {
-        for (var name : java.util.List.of(CAMERA, "net/minecraft/client/renderer/entity/EntityRenderDispatcher",
+        for (var name : List.of(CAMERA, "net/minecraft/client/renderer/entity/EntityRenderDispatcher",
                 "net/minecraft/client/renderer/GameRenderer", "net/minecraft/client/renderer/LevelRenderer")) {
             var baseline = new ClassNode();
             try (var stream = getClass().getResourceAsStream("/" + name + ".class")) {
@@ -183,6 +187,11 @@ public class TemporalInputTransformerTest {
         assertEquals(20F, pitch.getFloat(camera));
         render.invoke(camera, 31F);
         assertEquals(31F, pitch.getFloat(camera));
+        Hooks.selectedView = true;
+        render.invoke(camera, 42F);
+        rotate.invoke(camera, -30F);
+        assertEquals(31F, pitch.getFloat(camera));
+        Hooks.selectedView = false;
         Hooks.block = false;
         rotate.invoke(camera, 3F);
         assertEquals(3F, pitch.getFloat(camera));
@@ -296,7 +305,7 @@ public class TemporalInputTransformerTest {
                 call.desc = "(Ljava/lang/Object;)V";
         if (node.name.equals(CAMERA)) for (var method : node.methods) for (var instruction : method.instructions)
             if (instruction instanceof MethodInsnNode call && (call.name.equals("shouldBlockCameraMutation")
-                    || call.name.equals("protectsCamera")))
+                    || call.name.equals("protectsCamera") || call.name.equals("useProtectedCameraSetup")))
                 call.desc = "(Ljava/lang/Object;)Z";
         var writer = new ClassWriter(ClassWriter.COMPUTE_FRAMES | ClassWriter.COMPUTE_MAXS);
         node.accept(new ClassRemapper(writer, new Remapper(Opcodes.ASM9) {
@@ -317,6 +326,7 @@ public class TemporalInputTransformerTest {
     }
     public static final class Hooks {
         static boolean block;
+        static boolean selectedView;
         static int opened, closed, body;
         static final RuntimeException FAILURE = new IllegalArgumentException("original failure");
         public static Scope beginKeyboardInput(long handle, int key, int scancode, int action, int modifiers) { opened++; return new Scope(); }
@@ -326,6 +336,7 @@ public class TemporalInputTransformerTest {
         public static boolean guardCameraDetached(CameraBox camera, boolean value) { return block ? camera.detached : value; }
         public static boolean shouldBlockCameraMutation(Object camera) { return block; }
         public static boolean protectsCamera(Object camera) { return block; }
+        public static boolean useProtectedCameraSetup(Object camera) { return block && !selectedView; }
         public static void handleKeybinds(Object minecraft) { body++; }
         public static void body(int action) { body++; if (action < 0) throw FAILURE; }
     }

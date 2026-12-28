@@ -233,7 +233,7 @@ public final class ServerTeleportProgramRuntime implements TeleportProgramRuntim
         var vertical = right.cross(forward).normalize();
         var position = player.position().add(right.scale(offset.x()))
                 .add(vertical.scale(offset.y())).add(forward.scale(offset.z()));
-        return new ProgramWorldPosition(targets.level().dimension().location(), position.x, position.y, position.z);
+        return new ProgramWorldPosition(player.level().dimension().location(), position.x, position.y, position.z);
     }
 
     private ProgramWorldPosition targetOrigin(Object target, TeleportProgramNodeCatalog.TargetType type) {
@@ -271,18 +271,18 @@ public final class ServerTeleportProgramRuntime implements TeleportProgramRuntim
         var entity = requireEntityTarget(entityReference);
         var destination = targets.requireLocalPosition(position);
         var block = BlockPos.containing(destination);
-        if (!targets.level().hasChunkAt(block)
-                || block.getY() < targets.level().getMinBuildHeight()
-                || block.getY() >= (targets.level().getMaxBuildHeight() - 1)) return false;
+        if (!player.level().hasChunkAt(block)
+                || block.getY() < player.level().getMinBuildHeight()
+                || block.getY() >= (player.level().getMaxBuildHeight() - 1)) return false;
         var moved = entity.getBoundingBox().move(destination.subtract(entity.position()));
-        return targets.level().getWorldBorder().isWithinBounds(moved)
-                && targets.level().noCollision(entity, moved);
+        return player.level().getWorldBorder().isWithinBounds(moved)
+                && player.level().noCollision(entity, moved);
     }
 
     private boolean needsProjection(Entity target, ProgramWorldPosition destination) {
         return ProgramSpacePolicy.canProject(player)
-                && (target.level() != player.serverLevel()
-                || !destination.dimension().equals(player.serverLevel().dimension().location())
+                && (target.level() != player.level()
+                || !destination.dimension().equals(player.level().dimension().location())
                 || !actionReach.permitsStep(target.position(), new Vec3(destination.x(), destination.y(), destination.z())));
     }
 
@@ -331,7 +331,7 @@ public final class ServerTeleportProgramRuntime implements TeleportProgramRuntim
                 var yaw = target.getYRot();
                 var pitch = target.getXRot();
                 var arrived = paidTeleport(skill, entityCost(power, start.distanceTo(point)), target, level, point, direction);
-                setMotion(arrived, Vec3.ZERO);
+                setMotion(arrived);
                 arrived.resetFallDistance();
                 AbilityCastPresentation.triggerPose(player, SkillCastPoseId.TELEPORT_SNAP_BLINK, 9);
                 return () -> {
@@ -640,7 +640,7 @@ public final class ServerTeleportProgramRuntime implements TeleportProgramRuntim
                         ? distanceAdjustedCost(cost, origin.distanceTo(resolvedDestination))
                         : cost;
                 var arrived = paidTeleport(skill, actualCost, target, destinationLevel, resolvedDestination, direction);
-                setMotion(arrived, Vec3.ZERO);
+                setMotion(arrived);
                 arrived.resetFallDistance();
                 AbilityCastPresentation.triggerPose(player, SkillCastPoseId.TELEPORT_SNAP_BLINK,
                         skill == Skills.SELF_TELEPORT.get() ? 8 : 9);
@@ -869,7 +869,7 @@ public final class ServerTeleportProgramRuntime implements TeleportProgramRuntim
                     var paid = AbilitySystemServer.getSystem(player).tryTimedOccupationIf(player,
                             BLOCK_ITEM_BASE_CP_COST * costMultiplier, Skills.SELF_TELEPORT.get(), () -> {
                                 transfer.started = true;
-                                var collected = new ArrayList<ItemStack>(removeBlockCollectingDrops(
+                                var collected = new ArrayList<>(removeBlockCollectingDrops(
                                         level, target, state, player.getMainHandItem()));
                                 removed.forEach(item -> collected.add(item.stack.copy()));
                                 for (var stack : collected) addToInventory(stack);
@@ -998,7 +998,8 @@ public final class ServerTeleportProgramRuntime implements TeleportProgramRuntim
         return multiplier;
     }
 
-    private void setMotion(Entity entity, Vec3 motion) {
+    private void setMotion(Entity entity) {
+        var motion = Vec3.ZERO;
         EntityMotionGuard.runWithMotionSource(player, () -> entity.setDeltaMovement(motion));
         entity.hurtMarked = true;
         syncMotion(entity);
@@ -1222,7 +1223,7 @@ public final class ServerTeleportProgramRuntime implements TeleportProgramRuntim
             if (projection != null) {
                 target = projection.requireHostileLiving(player);
             } else if (reference instanceof LivingEntity living && living.isAlive() && !living.isRemoved()
-                    && (living.level() != targets.level() || !actionReach.contains(living.position()))
+                    && (living.level() != player.level() || !actionReach.contains(living.position()))
                     && ProgramSpacePolicy.canProject(player)
                     && living.level() instanceof ServerLevel targetLevel) {
                 projection = ProgramProjection.target(player, targetLevel, living.position(), living);

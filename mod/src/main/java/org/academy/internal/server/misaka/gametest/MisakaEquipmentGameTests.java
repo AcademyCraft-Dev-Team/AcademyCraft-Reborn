@@ -1,20 +1,23 @@
 package org.academy.internal.server.misaka.gametest;
 
-import java.util.Collection;
-import net.neoforged.neoforge.gametest.GameTestHolder;
-import org.academy.api.common.gametest.GameTestData;
 import com.mojang.authlib.GameProfile;
-import net.minecraft.gametest.framework.*;
+import net.minecraft.gametest.framework.GameTestGenerator;
+import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.gametest.framework.TestFunction;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Rotation;
 import net.neoforged.neoforge.common.util.FakePlayerFactory;
+import net.neoforged.neoforge.gametest.GameTestHolder;
 import org.academy.AcademyCraft;
 import org.academy.api.common.attribute.PlayerAttributes;
 import org.academy.api.common.data.AbilityData;
+import org.academy.api.common.gametest.GameTestData;
 import org.academy.api.common.misaka.MisakaEquipmentSlots;
 import org.academy.api.server.ability.EquipmentEffects;
 import org.academy.internal.common.world.item.Items;
@@ -22,6 +25,7 @@ import org.academy.internal.common.world.item.MisakaEquipmentItem;
 import org.academy.internal.server.misaka.MisakaDevicePresence;
 import org.academy.internal.server.misaka.ServerMisakaComputeAccess;
 
+import java.util.Collection;
 import java.util.Map;
 import java.util.UUID;
 
@@ -59,7 +63,7 @@ public final class MisakaEquipmentGameTests {
             Items.CALCULATION_ASSIST_ELECTRODE.get().receiveEnergy(heldElectrode, 1000, false);
             Items.CLOCKWORK_BANDAGE.get().receiveEnergy(bandage, 1000, false);
             player.setItemSlot(EquipmentSlot.MAINHAND, heldElectrode);
-            Items.CALCULATION_ASSIST_ELECTRODE.get().use(level, player, net.minecraft.world.InteractionHand.MAIN_HAND);
+            Items.CALCULATION_ASSIST_ELECTRODE.get().use(level, player, InteractionHand.MAIN_HAND);
             helper.assertTrue(player.getItemBySlot(EquipmentSlot.HEAD).is(Items.CALCULATION_ASSIST_ELECTRODE.get()),
                     "The normal use entry point equips the electrode in its vanilla armor slot");
             var electrode = player.getItemBySlot(EquipmentSlot.HEAD);
@@ -114,7 +118,7 @@ public final class MisakaEquipmentGameTests {
             });
         }
 
-        private static void verifyOccupiedCp(GameTestHelper helper, net.minecraft.server.level.ServerPlayer player) {
+        private static void verifyOccupiedCp(GameTestHelper helper, ServerPlayer player) {
             var ability = player.serverLevel().getServer().getAcademyCraftServer().getAbilitySystemServer();
             var source = AcademyCraft.academy("equipment_test");
             float base = ability.getPlayerMaxCP(player.getUUID());

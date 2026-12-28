@@ -68,7 +68,7 @@ public final class SkillSoundClient {
     }
 
     @SubscribeEvent
-    public static void tick(ClientTickEvent.Post event) {
+    public static void tick(ClientTickEvent.Post ignored) {
         if (ACTIVE.isEmpty()) return;
         var minecraft = Minecraft.getInstance();
         var manager = minecraft.getSoundManager();

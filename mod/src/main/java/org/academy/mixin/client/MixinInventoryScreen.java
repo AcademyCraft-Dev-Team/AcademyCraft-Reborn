@@ -18,7 +18,7 @@ public abstract class MixinInventoryScreen {
                                                        Vector3f translation, Quaternionf rotation,
                                                        @Nullable Quaternionf camera, LivingEntity entity,
                                                        Operation<Void> original) {
-        try (var preview = EntityRenderContext.inventoryPreview(entity)) {
+        try (var ignoredPreview = EntityRenderContext.inventoryPreview(entity)) {
             original.call(graphics, x, y, scale, translation, rotation, camera, entity);
         }
     }

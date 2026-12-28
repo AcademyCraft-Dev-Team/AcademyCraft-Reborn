@@ -131,8 +131,8 @@ public final class ZeroDimensionTransferClient {
         return Math.max(0, state.session().remaining() - (int) (Minecraft.getInstance().level.getGameTime() - receivedAt));
     }
 
-    @SubscribeEvent public static void login(ClientPlayerNetworkEvent.LoggingIn event) { send(Command.action(Action.SYNC)); }
-    @SubscribeEvent public static void logout(ClientPlayerNetworkEvent.LoggingOut event) {
+    @SubscribeEvent public static void login(ClientPlayerNetworkEvent.LoggingIn ignored) { send(Command.action(Action.SYNC)); }
+    @SubscribeEvent public static void logout(ClientPlayerNetworkEvent.LoggingOut ignored) {
         state = null;
         awaitingOpen = false;
         pickGesture = false;

@@ -71,20 +71,20 @@ public final class SurvivalDefenseRuntime {
 
     public static int strength(LivingEntity entity, SurvivalDefenseAspect aspect) {
         Objects.requireNonNull(aspect, "aspect");
-        if (!isServerEntity(entity) || EntityExecutionService.isTerminal(entity)) return 0;
+        if (isMissingOrClientSide(entity) || EntityExecutionService.isTerminal(entity)) return 0;
         var entry = ENTRIES.get(entity.getUUID());
         return entry == null ? 0 : effective(entry).strength(aspect);
     }
 
     public static float minimumHealth(LivingEntity entity) {
-        if (!isServerEntity(entity) || EntityExecutionService.isTerminal(entity)) return 0.0f;
+        if (isMissingOrClientSide(entity) || EntityExecutionService.isTerminal(entity)) return 0.0f;
         var entry = ENTRIES.get(entity.getUUID());
         return entry == null ? 0.0f : effective(entry).minimumHealth();
     }
 
     public static float clampHealthWrite(LivingEntity entity, float requestedHealth) {
         if (EntityExecutionService.isTerminal(entity)) return 0;
-        if (BYPASS_HEALTH_GUARDS.get() || !isServerEntity(entity)) return requestedHealth;
+        if (BYPASS_HEALTH_GUARDS.get() || isMissingOrClientSide(entity)) return requestedHealth;
         var entry = ENTRIES.get(entity.getUUID());
         if (entry == null) return requestedHealth;
         var defense = effective(entry);
@@ -99,7 +99,7 @@ public final class SurvivalDefenseRuntime {
 
     public static float applyHealthReadGuard(LivingEntity entity, float observedHealth) {
         if (EntityExecutionService.isTerminal(entity)) return 0;
-        if (BYPASS_HEALTH_GUARDS.get() || !isServerEntity(entity)) return observedHealth;
+        if (BYPASS_HEALTH_GUARDS.get() || isMissingOrClientSide(entity)) return observedHealth;
         var entry = ENTRIES.get(entity.getUUID());
         if (entry == null) return observedHealth;
         var defense = effective(entry);
@@ -113,7 +113,7 @@ public final class SurvivalDefenseRuntime {
     }
 
     public static boolean maintain(LivingEntity entity) {
-        if (!isServerEntity(entity)) return false;
+        if (isMissingOrClientSide(entity)) return false;
         var entry = ENTRIES.get(entity.getUUID());
         return entry != null && maintain(entity, entry);
     }
@@ -169,7 +169,7 @@ public final class SurvivalDefenseRuntime {
         if (defense.isEmpty()) return false;
 
         var removalReason = rawRemovalReason(entity);
-        var illegalRemoval = removalReason != null && !isLifecycleRemoval(removalReason);
+        var illegalRemoval = removalReason != null && isNonLifecycleRemoval(removalReason);
         var protectsRemoval = defense.strength(SurvivalDefenseAspect.REMOVAL) > 0;
         var protectsDeath = defense.strength(SurvivalDefenseAspect.DEATH_STATE) > 0;
         var dead = entity.dead;
@@ -223,7 +223,7 @@ public final class SurvivalDefenseRuntime {
         }
 
         if (defense.strength(SurvivalDefenseAspect.LEVEL_MEMBERSHIP) > 0
-                && !isLifecycleRemoval(rawRemovalReason(entity))
+                && isNonLifecycleRemoval(rawRemovalReason(entity))
                 && entity.level() instanceof ServerLevel level
                 && level.getEntity(entity.getUUID()) == null) {
             try {
@@ -274,18 +274,18 @@ public final class SurvivalDefenseRuntime {
         }
     }
 
-    private static boolean isServerEntity(LivingEntity entity) {
-        return entity != null && !entity.level().isClientSide();
+    private static boolean isMissingOrClientSide(LivingEntity entity) {
+        return entity == null || entity.level().isClientSide();
     }
 
-    private static Entity.@Nullable RemovalReason rawRemovalReason(Entity entity) {
+    private static Entity.@Nullable RemovalReason rawRemovalReason(@Nullable Entity entity) {
         return entity == null ? null : entity.removalReason;
     }
 
-    private static boolean isLifecycleRemoval(Entity.@Nullable RemovalReason reason) {
-        return reason == Entity.RemovalReason.CHANGED_DIMENSION
-                || reason == Entity.RemovalReason.UNLOADED_WITH_PLAYER
-                || reason == Entity.RemovalReason.UNLOADED_TO_CHUNK;
+    private static boolean isNonLifecycleRemoval(Entity.@Nullable RemovalReason reason) {
+        return reason != Entity.RemovalReason.CHANGED_DIMENSION
+                && reason != Entity.RemovalReason.UNLOADED_WITH_PLAYER
+                && reason != Entity.RemovalReason.UNLOADED_TO_CHUNK;
     }
 
     private static boolean hasInvalidBoundingBox(Entity entity) {
@@ -339,7 +339,7 @@ public final class SurvivalDefenseRuntime {
         }
     }
 
-    static record EffectiveDefense(
+    record EffectiveDefense(
             Map<SurvivalDefenseAspect, Integer> strengths,
             float minimumHealth
     ) {

@@ -53,7 +53,7 @@ public final class MisakaRelayRegistry {
     }
 
     private void bindPersistentDirty(Runnable callback) {
-        persistentDirty = callback == null ? () -> {} : callback;
+        persistentDirty = callback;
     }
 
     void markPersistentDirty() {
@@ -159,12 +159,12 @@ public final class MisakaRelayRegistry {
         }
     }
 
-    public static long laserKey(ResourceKey<Level> dimension, BlockPos pos) {
+    public static long laserKey(@Nullable ResourceKey<Level> dimension, @Nullable BlockPos pos) {
         long dimHash = dimension == null ? 0L : dimension.location().hashCode();
         return (dimHash << 32) ^ (pos == null ? 0L : pos.asLong());
     }
 
-    static long netDimKey(UUID networkId, ResourceKey<Level> dimension) {
+    static long netDimKey(@Nullable UUID networkId, @Nullable ResourceKey<Level> dimension) {
         long dimHash = dimension == null ? 0L : (long) dimension.location().hashCode();
         long netHash = networkId == null
                 ? 0L
@@ -172,7 +172,7 @@ public final class MisakaRelayRegistry {
         return netHash ^ (dimHash * 31L);
     }
 
-    public boolean hasActiveRelay(UUID networkId, ResourceKey<Level> dimension) {
+    public boolean hasActiveRelay(@Nullable UUID networkId, @Nullable ResourceKey<Level> dimension) {
         if (networkId == null || dimension == null) {
             return false;
         }
@@ -187,7 +187,7 @@ public final class MisakaRelayRegistry {
         return laserOwner.get(laserKey(laserDim, laserPos));
     }
 
-    public List<MisakaRelayEntry> listByCabin(ResourceKey<Level> cabinDimension, BlockPos cabinPos) {
+    public List<MisakaRelayEntry> listByCabin(@Nullable ResourceKey<Level> cabinDimension, @Nullable BlockPos cabinPos) {
         var list = new ArrayList<MisakaRelayEntry>();
         if (cabinPos == null || cabinDimension == null) {
             return list;
@@ -205,7 +205,7 @@ public final class MisakaRelayRegistry {
         return listByCabin(MisakaSavedDataCodecs.DEFAULT_OVERWORLD, cabinPos);
     }
 
-    public List<MisakaRelayEntry> listByNetwork(UUID networkId) {
+    public List<MisakaRelayEntry> listByNetwork(@Nullable UUID networkId) {
         var list = new ArrayList<MisakaRelayEntry>();
         if (networkId == null) {
             return list;
@@ -218,7 +218,7 @@ public final class MisakaRelayRegistry {
         return list;
     }
 
-    public List<MisakaRelayEntry> listByDimension(ResourceKey<Level> dimension) {
+    public List<MisakaRelayEntry> listByDimension(@Nullable ResourceKey<Level> dimension) {
         var list = new ArrayList<MisakaRelayEntry>();
         if (dimension == null) {
             return list;
@@ -271,19 +271,19 @@ public final class MisakaRelayRegistry {
         power.feed(satelliteId, recoverCrashDebt);
     }
 
-    public void endTick(MinecraftServer server) {
+    public void endTick(@Nullable MinecraftServer server) {
         power.endTick(server);
         if (server != null) {
             MisakaOrbitalStrikeSupport.tickAll(server);
         }
     }
 
-    public boolean scheduleForceCrash(MinecraftServer server, UUID satelliteId, int ticks) {
+    public boolean scheduleForceCrash(@Nullable MinecraftServer server, UUID satelliteId, int ticks) {
         return scheduleForceCrash(server, satelliteId, ticks, null);
     }
 
     public boolean scheduleForceCrash(
-            MinecraftServer server,
+            @Nullable MinecraftServer server,
             UUID satelliteId,
             int ticks,
             @Nullable UUID initiator
@@ -291,7 +291,7 @@ public final class MisakaRelayRegistry {
         return power.scheduleForceCrash(server, satelliteId, ticks, initiator);
     }
 
-    public boolean cancelForceCrash(MinecraftServer server, UUID satelliteId) {
+    public boolean cancelForceCrash(@Nullable MinecraftServer server, UUID satelliteId) {
         return power.cancelForceCrash(server, satelliteId);
     }
 
@@ -308,12 +308,12 @@ public final class MisakaRelayRegistry {
         return lifecycle.launch(server, networkId, dimension, hyper, laserPos, laserDimension, cabinPos, cabinDimension);
     }
 
-    public boolean retargetNetwork(MinecraftServer server, UUID satelliteId, UUID newNetworkId) {
+    public boolean retargetNetwork(@Nullable MinecraftServer server, UUID satelliteId, UUID newNetworkId) {
         return lifecycle.retargetNetwork(server, satelliteId, newNetworkId);
     }
 
     public boolean rebindLaser(
-            MinecraftServer server,
+            @Nullable MinecraftServer server,
             UUID satelliteId,
             BlockPos newLaserPos,
             ResourceKey<Level> newLaserDimension
@@ -325,15 +325,15 @@ public final class MisakaRelayRegistry {
         lifecycle.completeLaunch(server, satelliteId);
     }
 
-    public void unbindLaser(MinecraftServer server, UUID satelliteId) {
+    public void unbindLaser(@Nullable MinecraftServer server, UUID satelliteId) {
         lifecycle.unbindLaser(server, satelliteId);
     }
 
-    public void beginCrash(MinecraftServer server, UUID satelliteId) {
+    public void beginCrash(@Nullable MinecraftServer server, UUID satelliteId) {
         lifecycle.beginCrash(server, satelliteId);
     }
 
-    public void completeCrash(MinecraftServer server, UUID satelliteId) {
+    public void completeCrash(@Nullable MinecraftServer server, UUID satelliteId) {
         MisakaOrbitalStrikeSupport.cancel(server, satelliteId);
         lifecycle.completeCrash(server, satelliteId);
     }
@@ -347,7 +347,7 @@ public final class MisakaRelayRegistry {
         return MisakaOrbitalStrikeSupport.begin(server, satelliteId, target, designator);
     }
 
-    public void onLaserRemoved(MinecraftServer server, ResourceKey<Level> laserDim, BlockPos laserPos) {
+    public void onLaserRemoved(@Nullable MinecraftServer server, ResourceKey<Level> laserDim, BlockPos laserPos) {
         lifecycle.onLaserRemoved(server, laserDim, laserPos);
     }
 

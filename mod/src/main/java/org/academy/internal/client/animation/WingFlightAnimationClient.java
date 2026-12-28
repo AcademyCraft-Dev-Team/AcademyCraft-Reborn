@@ -3,8 +3,6 @@ package org.academy.internal.client.animation;
 import org.academy.api.common.ability.WingPose;
 import org.academy.api.client.animation.WingFlightAnimationTimeline;
 import software.bernie.geckolib.animation.state.BoneSnapshot;
-import com.mojang.blaze3d.platform.InputConstants;
-import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import org.academy.api.client.render.state.AvatarRenderState;
 import net.minecraft.world.level.storage.loot.parameters.LootContextParam;
@@ -17,7 +15,6 @@ import net.neoforged.neoforge.event.entity.EntityLeaveLevelEvent;
 import net.neoforged.neoforge.event.level.LevelEvent;
 import org.academy.AcademyCraft;
 import org.academy.api.client.ability.ClientAddonHooks;
-import org.academy.api.client.input.InputSystem;
 import org.academy.internal.client.definitions.WingFlightAnimations;
 import org.academy.internal.client.time.TemporalPresentationClock;
 import org.academy.internal.common.ability.accelerator.flight.WingFlightPose;
@@ -119,7 +116,7 @@ public final class WingFlightAnimationClient {
     }
 
     @SubscribeEvent
-    public static void onLogout(ClientPlayerNetworkEvent.LoggingOut event) {
+    public static void onLogout(ClientPlayerNetworkEvent.LoggingOut ignored) {
         TIMELINES.clear();
         PLAYBACKS.clear();
     }
@@ -139,21 +136,6 @@ public final class WingFlightAnimationClient {
     private static WingPose requestedPose(Player avatar) {
         var override = ClientAddonHooks.wingFlightPoseOverride(avatar);
         if (override != null) return override;
-        var minecraft = Minecraft.getInstance();
-        if (avatar == minecraft.player && WingFlightPose.hasActiveWing(avatar)) {
-            if (minecraft.screen != null) return WingPose.IDLE;
-            if (down(InputConstants.KEY_SPACE)) return WingPose.FAST;
-            var forward = down(InputConstants.KEY_W);
-            var backward = down(InputConstants.KEY_S);
-            var left = down(InputConstants.KEY_A);
-            var right = down(InputConstants.KEY_D);
-            return forward != backward || left != right
-                    ? WingPose.SLOW : WingFlightPose.coastingPose(avatar);
-        }
-        return avatar.getData(AttachmentTypes.WING_FLIGHT_POSE.get());
-    }
-
-    private static boolean down(int key) {
-        return InputSystem.isDown(InputSystem.InputType.KEYBOARD, key);
+        return WingFlightPose.hasActiveWing(avatar) ? avatar.getData(AttachmentTypes.WING_FLIGHT_POSE.get()) : WingPose.IDLE;
     }
 }

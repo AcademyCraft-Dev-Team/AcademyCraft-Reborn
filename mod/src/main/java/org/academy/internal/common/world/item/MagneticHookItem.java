@@ -158,7 +158,7 @@ public final class MagneticHookItem extends Item {
     private static boolean recall(ServerPlayer player, @Nullable MagneticHook hook) {
         if (hook == null || hook.isRemoved()) return false;
         hook.discard();
-        player.serverLevel().playSound(null, player.blockPosition(), SoundEvents.CHAIN_PLACE,
+        player.level().playSound(null, player.blockPosition(), SoundEvents.CHAIN_PLACE,
                 SoundSource.PLAYERS, 0.55f, 1.35f);
         return true;
     }
@@ -182,7 +182,6 @@ public final class MagneticHookItem extends Item {
     }
 
     // No replacement exists in this snapshot; ItemStack still routes tooltips through this method.
-    @SuppressWarnings("deprecation")
     @Override
     public void appendHoverText(ItemStack stack, TooltipContext context, List<Component> tooltip, TooltipFlag flag) {
         tooltip.add(Component.translatable("item.academy.magnetic_hook.tooltip.1")

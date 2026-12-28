@@ -84,7 +84,7 @@ class ViewportPanel(
         resizeTarget(winW, winH)
         val texId = ensureTexture()
 
-        handleOrbitInput(winW, winH)
+        handleOrbitInput(winH)
         if (texId != 0L) {
             ImGui.image(texId, winW, winH, 0f, 1f, 1f, 0f)
         }
@@ -125,7 +125,7 @@ class ViewportPanel(
 
     // ---- 轨道相机输入（M14-02） ----
 
-    private fun handleOrbitInput(winW: Float, winH: Float) {
+    private fun handleOrbitInput(winH: Float) {
         if (!orbitEnabled) return
         if (ImGui.isWindowHovered()) interactive = true
         if (!interactive) return
@@ -245,6 +245,6 @@ class ViewportPanel(
         node.properties[id]?.toFloatOrNull() ?: 0f
 
     companion object {
-        private val WINDOW_FLAGS = ImGuiWindowFlags.NoScrollbar or ImGuiWindowFlags.NoScrollWithMouse
+        private const val WINDOW_FLAGS = ImGuiWindowFlags.NoScrollbar or ImGuiWindowFlags.NoScrollWithMouse
     }
 }

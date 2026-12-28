@@ -40,7 +40,7 @@ public final class MagneticLevitation {
         this(LevitationTuning.DEFAULT);
     }
 
-    public MagneticLevitation(LevitationTuning tuning) {
+    public MagneticLevitation(@Nullable LevitationTuning tuning) {
         var limits = tuning == null ? LevitationTuning.DEFAULT : tuning;
         envelopeQuery = new MagneticSupportQuery(limits.maxSupportSamples());
         groundQuery = new MagneticSupportQuery(limits.maxSupportSamples());
@@ -77,7 +77,7 @@ public final class MagneticLevitation {
      * Refreshes the field references once, then solves horizontal and vertical motion.
      */
     public Step step(LivingEntity subject, double forward, double strafe, double vertical,
-                     double speed, double radius, LevitationTuning tuning) {
+                     double speed, double radius, @Nullable LevitationTuning tuning) {
         var limits = tuning == null ? LevitationTuning.DEFAULT : tuning;
         if (!(subject.level() instanceof ServerLevel level)) {
             envelope = null;
@@ -105,17 +105,21 @@ public final class MagneticLevitation {
         return new Step(true, ground != null, solved, clearance, solved != desired);
     }
 
-    /**
-     * Bounded sink with reduced horizontal authority, used while a lost field is still recoverable. The
-     * mover keeps steering and full climb authority, so it can get back inside instead of only dropping.
-     */
     public Vec3 degradedVelocity(LivingEntity subject, double forward, double strafe, double vertical,
-                                 double speed, LevitationTuning tuning) {
+                                 double speed, @Nullable LevitationTuning tuning) {
+        var limits = tuning == null ? LevitationTuning.DEFAULT : tuning;
+        return degradedVelocity(subject, forward, strafe, vertical, speed, 0.0, limits.graceTicks(), limits);
+    }
+
+    public Vec3 degradedVelocity(LivingEntity subject, double forward, double strafe, double vertical,
+                                 double speed, double entryVerticalVelocity, int elapsedGraceTicks,
+                                 @Nullable LevitationTuning tuning) {
         var limits = tuning == null ? LevitationTuning.DEFAULT : tuning;
         var horizontal = MagneticMovement.flightDirection(subject.getYRot(), forward, strafe,
                 speed * limits.graceSpeedFactor());
         var smoothed = MagneticMovement.approachHorizontal(subject.getDeltaMovement(), horizontal);
-        return new Vec3(smoothed.x, MagneticMovement.degradedVertical(vertical, limits), smoothed.z);
+        return new Vec3(smoothed.x, MagneticMovement.degradedVertical(
+                vertical, entryVerticalVelocity, elapsedGraceTicks, limits), smoothed.z);
     }
 
     /**

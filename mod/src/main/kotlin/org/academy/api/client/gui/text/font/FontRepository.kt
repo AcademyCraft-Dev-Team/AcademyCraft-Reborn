@@ -5,6 +5,7 @@ import org.academy.AcademyCraft
 import org.lwjgl.system.MemoryStack
 import org.lwjgl.util.freetype.FT_Face
 import org.lwjgl.util.freetype.FreeType
+import java.lang.Long.toHexString
 import java.nio.ByteBuffer
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.CopyOnWriteArrayList
@@ -38,18 +39,18 @@ object FontRepository {
             if (FreeType.FT_Init_FreeType(pp) != 0) throw RuntimeException("Failed to initialize FreeType")
             library = pp.get(0)
         }
-        LOGGER.info("[FontRepository] FreeType initialized (library=0x{})", java.lang.Long.toHexString(library))
+        LOGGER.info("[FontRepository] FreeType initialized (library=0x{})", toHexString(library))
     }
 
     fun isFontsReady(): Boolean = fontsReady
 
     fun setFontSearchOrder(availableFonts: List<ResourceLocation>) {
         val previous = fontSearchOrder.toList()
+        val (academyFonts, fallbackFonts) = availableFonts.partition { it.namespace == AcademyCraft.MOD_ID }
         fontSearchOrder.clear()
         fontSearchOrder.add(DEFAULT_FONT_ID)
-        for (id in availableFonts) {
-            if (id != DEFAULT_FONT_ID) fontSearchOrder.add(id)
-        }
+        fontSearchOrder.addAll(academyFonts.filterNot { it == DEFAULT_FONT_ID })
+        fontSearchOrder.addAll(fallbackFonts)
         charToFontCache.clear()
         val missing = fontSearchOrder.filter { it != DEFAULT_FONT_ID && !loadedFonts.containsKey(it) }
         fontsReady = missing.isEmpty()

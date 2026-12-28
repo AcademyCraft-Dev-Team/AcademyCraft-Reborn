@@ -23,12 +23,12 @@ public abstract class MixinTicketStorage<T> {
     private int size;
 
     @Inject(method = "iterator", at = @At("HEAD"))
-    private void academy$checkTicketCount(CallbackInfoReturnable<Iterator<T>> cir) {
+    private void academy$checkTicketCount(CallbackInfoReturnable<Iterator<T>> ignoredCir) {
         academy$repairTicketCount();
     }
 
     @Inject(method = "removeInternal", at = @At("HEAD"))
-    private void academy$checkTicketRemoval(int index, CallbackInfo ci) {
+    private void academy$checkTicketRemoval(int ignoredIndex, CallbackInfo ignoredCi) {
         academy$repairTicketCount();
     }
 

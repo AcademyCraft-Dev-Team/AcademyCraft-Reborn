@@ -3,6 +3,7 @@ package org.academy.internal.common.ability.electromaster;
 import net.minecraft.core.Direction;
 import net.minecraft.world.phys.Vec3;
 import org.academy.api.common.ability.electromaster.MagneticStructureControl;
+import org.jspecify.annotations.Nullable;
 
 /**
  * Entity-independent motion profiles for magnetic anchoring and terrain-following flight.
@@ -47,7 +48,7 @@ public final class MagneticMovement {
      * Rising is clamped more generously than falling: ground coming up into the mover is what must not be
      * clipped through, while an unsupported drop is allowed to be slow.</p>
      */
-    public static double hoverVertical(double input, double clearance, LevitationTuning tuning) {
+    public static double hoverVertical(double input, double clearance, @Nullable LevitationTuning tuning) {
         return hoverVertical(input, clearance, Double.POSITIVE_INFINITY, tuning);
     }
 
@@ -59,31 +60,36 @@ public final class MagneticMovement {
      * at a steady ceiling. Pass the field reach so the model only requests what is reachable.</p>
      */
     public static double hoverVertical(double input, double clearance, double maxClearance,
-                                       LevitationTuning tuning) {
+                                       @Nullable LevitationTuning tuning) {
         if (!Double.isFinite(input) || !Double.isFinite(clearance) || tuning == null) return 0.0;
         var ceiling = Double.isFinite(maxClearance) && maxClearance >= MIN_CLEARANCE
                 ? maxClearance : Double.POSITIVE_INFINITY;
-        var target = Math.min(ceiling, Math.max(MIN_CLEARANCE,
-                tuning.restClearance() + Math.clamp(input, -1.0, 1.0) * tuning.inputClearanceOffset()));
+        var target = Math.clamp(tuning.restClearance() + Math.clamp(input, -1.0, 1.0) * tuning.inputClearanceOffset(),
+                MIN_CLEARANCE, ceiling);
         var error = target - clearance;
         return Math.clamp(error * tuning.followGain(), -tuning.maxDescentSpeed(), tuning.maxClimbSpeed());
     }
 
-    /**
-     * Vertical speed while a lost field is still recoverable. Vertical input keeps full climb authority so
-     * a mover can lift itself back into range, while no input sinks into the grace window and downward
-     * input is capped at the ordinary descent speed.
-     */
-    public static double degradedVertical(double input, LevitationTuning tuning) {
+    public static double degradedVertical(double input, @Nullable LevitationTuning tuning) {
         if (tuning == null) return 0.0;
         var intent = Double.isFinite(input) ? Math.clamp(input, -1.0, 1.0) : 0.0;
-        if (intent > 0.0) return intent * tuning.maxClimbSpeed();
-        return Math.clamp(intent * tuning.inputVerticalSpeed() - tuning.sinkSpeed(),
+        return Math.clamp(Math.min(0.0, intent) * tuning.inputVerticalSpeed() - tuning.sinkSpeed(),
                 -tuning.maxDescentSpeed(), 0.0);
     }
 
+    public static double degradedVertical(double input, double entryVelocity, int elapsedTicks,
+                                          @Nullable LevitationTuning tuning) {
+        if (tuning == null) return 0.0;
+        var entry = Double.isFinite(entryVelocity)
+                ? Math.clamp(entryVelocity, -tuning.maxDescentSpeed(), tuning.maxClimbSpeed()) : 0.0;
+        var progress = tuning.graceTicks() == 0 ? 1.0
+                : Math.clamp((double) elapsedTicks / tuning.graceTicks(), 0.0, 1.0);
+        var target = degradedVertical(input, tuning);
+        return entry + (target - entry) * progress;
+    }
+
     public static Vec3 approachVelocity(Vec3 current, Vec3 feet, Vec3 destination, double maxSpeed) {
-        if (!finite(current) || !finite(feet) || !finite(destination)
+        if (isNonFinite(current) || isNonFinite(feet) || isNonFinite(destination)
                 || !Double.isFinite(maxSpeed) || maxSpeed <= 0.0) return Vec3.ZERO;
         var offset = destination.subtract(feet);
         var desired = offset.scale(0.4);
@@ -92,7 +98,7 @@ public final class MagneticMovement {
     }
 
     public static Vec3 approach(Vec3 current, Vec3 desired) {
-        if (!finite(current) || !finite(desired)) return Vec3.ZERO;
+        if (isNonFinite(current) || isNonFinite(desired)) return Vec3.ZERO;
         var change = desired.subtract(current);
         return change.length() <= ACCELERATION ? desired
                 : current.add(change.normalize().scale(ACCELERATION));
@@ -103,7 +109,7 @@ public final class MagneticMovement {
      * already rate-limited, so it must not be slowed down again by horizontal acceleration limits.
      */
     public static Vec3 approachHorizontal(Vec3 current, Vec3 desired) {
-        if (!finite(current) || !finite(desired)) return Vec3.ZERO;
+        if (isNonFinite(current) || isNonFinite(desired)) return Vec3.ZERO;
         var smoothed = approach(new Vec3(current.x, 0.0, current.z), new Vec3(desired.x, 0.0, desired.z));
         return new Vec3(smoothed.x, 0.0, smoothed.z);
     }
@@ -114,8 +120,8 @@ public final class MagneticMovement {
                 currentVelocity, origin, target, fallbackDirection, maxSpeed, stopDistance);
     }
 
-    private static boolean finite(Vec3 value) {
-        return Double.isFinite(value.x)
-                && Double.isFinite(value.y) && Double.isFinite(value.z);
+    private static boolean isNonFinite(Vec3 value) {
+        return !Double.isFinite(value.x)
+                || !Double.isFinite(value.y) || !Double.isFinite(value.z);
     }
 }

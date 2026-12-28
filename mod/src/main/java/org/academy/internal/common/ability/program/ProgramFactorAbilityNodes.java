@@ -8,7 +8,6 @@ import com.mojang.serialization.codecs.RecordCodecBuilder;
 import net.minecraft.core.BlockPos;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.phys.Vec3;
 import org.academy.AcademyCraft;
@@ -83,7 +82,7 @@ public final class ProgramFactorAbilityNodes {
                                 .environment(AeromanipProgramRuntime.class)
                                 .orElseThrow();
                         return stage(context, runtime.pushVelocity(entity, direction, velocity,
-                                number(inputs, "power", ProgramPowerScale.DEFAULT)));
+                                number(inputs)));
                     }),
             action("compressed_air_platform", "aeromanip", "laminar_buffer", UNIT, false,
                     ignored -> List.of(requiredInput("position", VECTOR)),
@@ -170,11 +169,11 @@ public final class ProgramFactorAbilityNodes {
                         var local = actor.serverLevel().dimension().location();
                         var area = ProgramReach.action(actor).resolve();
                         if (factors.values().stream().anyMatch(f -> f instanceof ProgramFactor.Projection
-                                || f instanceof ProgramFactor.Vector v && ProgramProjection.remote(actor, v.value().position(local), area))) {
+                                || f instanceof ProgramFactor.Vector(var vector) && ProgramProjection.remote(actor, vector.position(local), area))) {
                             var handles = frame(context).projections();
                             return stage(context, runtime.rechargeProjectedBlocks(
-                                    factors.values().stream().map(f -> f instanceof ProgramFactor.Vector v
-                                            ? ProgramProjection.requirePoint(actor, v.value().position(local))
+                                    factors.values().stream().map(f -> f instanceof ProgramFactor.Vector(var vector)
+                                            ? ProgramProjection.requirePoint(actor, vector.position(local))
                                             : handles.require(f)).toList(), redstone, parameter));
                         }
                         var blocks = factors.values().stream()
@@ -268,7 +267,7 @@ public final class ProgramFactorAbilityNodes {
             var unit = vector.direction();
             aim = origin.add(unit.x() * distance, unit.y() * distance, unit.z() * distance);
         } else {
-            aim = point(context, inputs, "position");
+            aim = point(context, inputs);
             if (origin.distanceToSqr(aim) > effectiveRange * effectiveRange) {
                 throw new ProgramActionFailure(ProgramVmDiagnostic.TARGET_OUT_OF_RANGE, targetPort);
             }
@@ -334,19 +333,12 @@ public final class ProgramFactorAbilityNodes {
                 : ((ProgramVector) inputs.require("direction", VECTOR).value()).direction();
     }
 
-    private static Vec3 point(ProgramVmContext context, ProgramInputView inputs, String port) {
-        var position = (ProgramVector) inputs.requireCompatible(port, VECTOR).value();
+    private static Vec3 point(ProgramVmContext context, ProgramInputView inputs) {
+        var position = (ProgramVector) inputs.requireCompatible("position", VECTOR).value();
         if (position.dimension() != null && !position.dimension().equals(caster(context).serverLevel().dimension().location())) {
             throw ProgramProjection.unavailable();
         }
         return new Vec3(position.x(), position.y(), position.z());
-    }
-
-    private static LivingEntity living(ProgramVmContext context, ProgramInputView inputs, String port) {
-        var target = factor(inputs, port);
-        return target instanceof ProgramFactor.Projection phase
-                ? ProgramProjection.resolve(context, phase).requireLiving(caster(context))
-                : (LivingEntity) BridgeKind.LIVING.unpack(context, target);
     }
 
     private static ProgramNodeStep stage(ProgramVmContext context, ProgramActionTransaction.ProgramAction action) {
@@ -363,12 +355,8 @@ public final class ProgramFactorAbilityNodes {
                 new ProgramFactor.Numeric(((Number) value.value()).doubleValue()).floorToInt(minimum, maximum)).orElse(fallback);
     }
 
-    private static float number(ProgramInputView inputs, String port, float fallback) {
-        return inputs.first(port).map(value -> ((Number) value.value()).floatValue()).orElse(fallback);
-    }
-
-    private static Optional<String> text(ProgramInputView inputs, String port) {
-        return inputs.first(port).map(value -> (String) value.value()).filter(value -> !value.isBlank());
+    private static float number(ProgramInputView inputs) {
+        return inputs.first("power").map(value -> ((Number) value.value()).floatValue()).orElse(ProgramPowerScale.DEFAULT);
     }
 
     private static ProgramFactorNodes.Entry<Boolean> centerMotion(String category, String skill) {

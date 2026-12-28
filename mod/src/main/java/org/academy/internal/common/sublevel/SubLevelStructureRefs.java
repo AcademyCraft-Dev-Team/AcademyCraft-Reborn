@@ -3,6 +3,7 @@ package org.academy.internal.common.sublevel;
 import net.minecraft.resources.ResourceLocation;
 import org.academy.AcademyCraft;
 import org.academy.api.common.structure.StructureRef;
+import org.jspecify.annotations.Nullable;
 
 import java.util.Objects;
 import java.util.Optional;
@@ -20,7 +21,7 @@ public final class SubLevelStructureRefs {
         return new StructureRef(subLevel.id().value(), dimension, BACKEND, generation);
     }
 
-    public static boolean isSubLevel(StructureRef reference) {
+    public static boolean isSubLevel(@Nullable StructureRef reference) {
         return reference != null && BACKEND.equals(reference.backend());
     }
 

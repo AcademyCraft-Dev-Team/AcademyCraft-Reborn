@@ -104,8 +104,8 @@ class Minimap(
         private const val MAP_H = 120f
         private const val EDGE_PAD = 12f
         private const val NODE_BOTTOM = 40f
-        private val BG_COLOR = 0xCC16161A.toInt()
-        private val VIEWPORT_COLOR = 0xFFFF0000.toInt()
-        private val CHILD_FLAGS = ImGuiWindowFlags.NoScrollbar or ImGuiWindowFlags.NoScrollWithMouse
+        private const val BG_COLOR = 0xCC16161A.toInt()
+        private const val VIEWPORT_COLOR = 0xFFFF0000.toInt()
+        private const val CHILD_FLAGS = ImGuiWindowFlags.NoScrollbar or ImGuiWindowFlags.NoScrollWithMouse
     }
 }

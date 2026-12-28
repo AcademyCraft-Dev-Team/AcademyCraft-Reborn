@@ -17,15 +17,15 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 @Mixin(value = ClientLevel.class, priority = 1900)
 public abstract class MixinClientLevelTemporalScaling implements ClientBlockEntityTicks {
     @Inject(method = "removeEntity", at = @At("HEAD"))
-    private void academy$retainCutSource(int id, Entity.RemovalReason reason, CallbackInfo ci) {
-        var target = ((ClientLevel) (Object) this).getEntity(id);
+    private void academy$retainCutSource(int id, Entity.RemovalReason ignoredReason, CallbackInfo ignoredCi) {
+        var target = ClientLevel.class.cast(this).getEntity(id);
         if (target != null) EntityCutClient.retainBeforeRemoval(target);
     }
 
     @WrapOperation(method = "tickTime", at = @At(value = "INVOKE",
             target = "Lnet/minecraft/client/multiplayer/ClientLevel;setGameTime(J)V"))
     private void academy$advanceDimensionClock(ClientLevel data, long vanillaTime, Operation<Void> original) {
-        int ticks = TemporalClientClocks.dimensionTicks((ClientLevel) (Object) this);
+        int ticks = TemporalClientClocks.dimensionTicks(ClientLevel.class.cast(this));
         if (ticks != 0) original.call(data, vanillaTime - 1 + ticks);
     }
 
@@ -40,14 +40,14 @@ public abstract class MixinClientLevelTemporalScaling implements ClientBlockEnti
 
     @Override
     public void academy$tickBlockEntityAtTemporalScale(TickingBlockEntity ticker) {
-        TemporalBlockEntityPresentation.tick((ClientLevel) (Object) this, ticker);
+        TemporalBlockEntityPresentation.tick(ClientLevel.class.cast(this), ticker);
     }
 
     @Inject(method = "tickNonPassenger", at = @At("HEAD"), cancellable = true)
     private void academy$dispatchTemporalPlayerTicks(Entity entity, CallbackInfo ci) {
-        if (TemporalEntityPresentation.dispatchTicks((ClientLevel) (Object) this, entity) || entity instanceof Player player
+        if (TemporalEntityPresentation.dispatchTicks(ClientLevel.class.cast(this), entity) || entity instanceof Player player
                 && TemporalClientRuntime.dispatchPlayerTicks(
-                        (ClientLevel) (Object) this,
+                        ClientLevel.class.cast(this),
                         player
                 )) {
             ci.cancel();
@@ -77,12 +77,12 @@ public abstract class MixinClientLevelTemporalScaling implements ClientBlockEnti
     @Inject(method = "removeEntity", at = @At("HEAD"), cancellable = true)
     private void academy$finishDeathBeforeDiscard(int id, Entity.RemovalReason reason, CallbackInfo ci) {
         if (reason == Entity.RemovalReason.DISCARDED
-                && TemporalEntityPresentation.deferDeathRemoval(((ClientLevel) (Object) this).getEntity(id))) ci.cancel();
+                && TemporalEntityPresentation.deferDeathRemoval(ClientLevel.class.cast(this).getEntity(id))) ci.cancel();
     }
 
     @Inject(method = "addEntity", at = @At(value = "INVOKE",
             target = "Lnet/minecraft/client/multiplayer/ClientLevel;removeEntity(ILnet/minecraft/world/entity/Entity$RemovalReason;)V"))
-    private void academy$clearDeathForReplacement(Entity replacement, CallbackInfo ci) {
-        TemporalEntityPresentation.replaceEntity(((ClientLevel) (Object) this).getEntity(replacement.getId()));
+    private void academy$clearDeathForReplacement(Entity replacement, CallbackInfo ignoredCi) {
+        TemporalEntityPresentation.replaceEntity(ClientLevel.class.cast(this).getEntity(replacement.getId()));
     }
 }

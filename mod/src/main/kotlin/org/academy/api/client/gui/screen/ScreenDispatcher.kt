@@ -60,7 +60,7 @@ class ScreenDispatcher private constructor() {
     }
 
     @SubscribeEvent
-    fun onWorldComposite(@Suppress("unused") event: WorldCompositeEvent) {
+    fun onWorldComposite(event: WorldCompositeEvent) {
         val mc = Minecraft.getInstance()
         val mainTarget = mc.mainRenderTarget
         val screen = mc.screen as? RenderRoot
@@ -83,7 +83,7 @@ class ScreenDispatcher private constructor() {
     }
 
     @SubscribeEvent
-    fun onClientStopped(@Suppress("unused") event: GameShuttingDownEvent) {
+    fun onClientStopped(event: GameShuttingDownEvent) {
         uiContext.close()
         backdropBlur.close()
         renderTarget.destroyBuffers()

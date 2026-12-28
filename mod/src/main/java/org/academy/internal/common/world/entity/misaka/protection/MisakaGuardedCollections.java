@@ -1,12 +1,14 @@
 package org.academy.internal.common.world.entity.misaka.protection;
 
 import it.unimi.dsi.fastutil.ints.AbstractInt2ObjectMap;
+import it.unimi.dsi.fastutil.ints.Int2ObjectLinkedOpenHashMap;
 import it.unimi.dsi.fastutil.ints.Int2ObjectMap;
 import it.unimi.dsi.fastutil.longs.*;
 import it.unimi.dsi.fastutil.objects.AbstractObjectSet;
 import it.unimi.dsi.fastutil.objects.ObjectIterator;
 import it.unimi.dsi.fastutil.objects.ObjectSet;
 import net.minecraft.world.level.entity.EntitySection;
+import net.minecraft.world.level.entity.EntityTickList;
 import org.jspecify.annotations.Nullable;
 
 import java.util.*;
@@ -46,7 +48,7 @@ public final class MisakaGuardedCollections {
                 || MisakaLifecycleGuard.allowIndexMutation(state.academy$trackedEntity(), MisakaLifecycleGuard.IndexOperation.TRACKING);
     }
 
-    public static <K, V> Map<K, V> map(Map<K, V> source, Predicate<? super V> mayRemove) {
+    public static <K extends @Nullable Object, V> Map<K, V> map(Map<K, V> source, Predicate<? super V> mayRemove) {
         return new GuardedMap<>(source, mayRemove);
     }
 
@@ -62,6 +64,13 @@ public final class MisakaGuardedCollections {
 
     public static <V> Int2ObjectMap<V> ints(Int2ObjectMap<V> source, Predicate<? super V> mayRemove) {
         return new GuardedInts<>(source, mayRemove, false);
+    }
+
+    public static void prepareTickListMutation(EntityTickList ticks) {
+        if (ticks.active != ticks.iterated) return;
+        ticks.passive = ticks.active;
+        ticks.active = ints(new Int2ObjectLinkedOpenHashMap<>(ticks.active),
+                membership(MisakaLifecycleGuard.IndexOperation.TICK));
     }
 
     public static <V> Int2ObjectMap<V> trackedEntities(Int2ObjectMap<V> source) {
@@ -92,7 +101,7 @@ public final class MisakaGuardedCollections {
         return new GuardedSet<>(source, mayRemove, mayAdd);
     }
 
-    private static final class GuardedMap<K, V> extends AbstractMap<K, V> {
+    private static final class GuardedMap<K extends @Nullable Object, V> extends AbstractMap<K, V> {
         private final Map<K, V> source;
         private final Predicate<? super V> mayRemove;
         private final UnaryOperator<V> protectValue;
@@ -107,8 +116,8 @@ public final class MisakaGuardedCollections {
             this.protectValue = protectValue;
         }
 
-        @Override public @Nullable V get(Object key) { return source.get(key); }
-        @Override public boolean containsKey(Object key) { return source.containsKey(key); }
+        @Override public @Nullable V get(@Nullable Object key) { return source.get(key); }
+        @Override public boolean containsKey(@Nullable Object key) { return source.containsKey(key); }
         @Override public int size() { return source.size(); }
 
         @Override public @Nullable V put(K key, V value) {
@@ -129,7 +138,7 @@ public final class MisakaGuardedCollections {
             return value;
         }
 
-        @Override public @Nullable V remove(Object key) {
+        @Override public @Nullable V remove(@Nullable Object key) {
             V old = source.get(key);
             return old != null && !mayRemove.test(old) ? null : source.remove(key);
         }

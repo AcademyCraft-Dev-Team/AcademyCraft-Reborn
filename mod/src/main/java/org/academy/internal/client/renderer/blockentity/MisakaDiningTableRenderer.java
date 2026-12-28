@@ -1,20 +1,17 @@
 package org.academy.internal.client.renderer.blockentity;
 
+import com.mojang.blaze3d.vertex.PoseStack;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.MultiBufferSource;
-import software.bernie.geckolib.renderer.GeoBlockRenderer;
-import com.mojang.blaze3d.vertex.PoseStack;
-import org.academy.api.client.render.state.SubmitNodeCollector;
 import net.minecraft.client.renderer.blockentity.BlockEntityRendererProvider;
 import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.world.item.ItemDisplayContext;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.phys.AABB;
-import net.minecraft.world.phys.Vec3;
 import org.academy.internal.common.world.item.Items;
 import org.academy.internal.common.world.level.block.entity.BlockEntityTypes;
 import org.academy.internal.common.world.level.block.entity.MisakaDiningTableBlockEntity;
-import org.jspecify.annotations.Nullable;
+import software.bernie.geckolib.renderer.GeoBlockRenderer;
 
 public final class MisakaDiningTableRenderer
         extends GeoBlockRenderer<MisakaDiningTableBlockEntity> {

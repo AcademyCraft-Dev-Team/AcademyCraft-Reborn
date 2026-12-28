@@ -1,5 +1,6 @@
 package org.academy.internal.common.world.entity.skill;
 
+import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.network.syncher.EntityDataAccessor;
 import net.minecraft.network.syncher.EntityDataSerializers;
 import net.minecraft.network.syncher.SynchedEntityData;
@@ -7,21 +8,16 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.*;
-import net.minecraft.world.entity.projectile.Projectile;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec3;
 import org.academy.api.common.ability.Skill;
-import org.academy.api.common.util.ViewTargetScanner;
 import org.academy.internal.common.ability.Skills;
 import org.academy.internal.common.ability.level0.skills.OutputControl;
 import org.academy.internal.common.ability.meltdowner.beam.MeltdownerBeamActions;
-import org.academy.internal.common.ability.meltdowner.skills.lv2.MiningBeam;
-import org.academy.internal.common.ability.meltdowner.targeting.MeltdownerTargeting;
 import org.academy.internal.common.ability.shared.linear.LinearSegment;
+import org.academy.internal.common.ability.shared.linear.ResolvedLinearAttack;
 import org.academy.internal.common.network.SkillVfxState;
 import org.academy.internal.common.sounds.SkillSounds;
-import org.academy.internal.common.util.LevelUtil;
-import org.academy.internal.common.world.damagesource.DestroyBlocksSetting;
 import org.jspecify.annotations.Nullable;
 
 import java.util.UUID;
@@ -30,7 +26,6 @@ public class HighSpeedElectronBeam extends InterpolatedRenderEntity {
     public static final int MAX_CHARGE_TICKS = 40;
     public static final int MAX_RAY_LIFE_TICKS = 15;
     private static final int MAX_DEFERRED_TICKS = 40;
-    private static final int BLOCK_MINING_TIER = 3;
     private static final EntityDataAccessor<Float> BEAM_LENGTH = SynchedEntityData.defineId(
             HighSpeedElectronBeam.class,
             EntityDataSerializers.FLOAT
@@ -104,6 +99,7 @@ public class HighSpeedElectronBeam extends InterpolatedRenderEntity {
     private boolean radiationEnabled;
     private boolean outputAdjustmentBypassed;
     private boolean destroysProjectiles;
+    private boolean betaTrailOnFire;
     private int proficiencyMilestone;
     private @Nullable OrbitAttachment attachment;
 
@@ -120,31 +116,15 @@ public class HighSpeedElectronBeam extends InterpolatedRenderEntity {
         this.attachment = attachment;
     }
 
-    private void destroyBlocks(
-            ServerLevel level,
-            ServerPlayer breaker,
-            LinearSegment segment
-    ) {
-        if (sourceSkill == Skills.MINING_BEAM.get()) {
-            var harvester = resolveOwner(level);
-            if (harvester != null) {
-                MiningBeam.executeMiningSegment(
-                        level, segment, 0.25f, false, breaker, harvester);
+    private static void spawnBetaTrail(ServerLevel level, ResolvedLinearAttack attack) {
+        for (var segment : attack.segments()) {
+            var delta = segment.delta();
+            for (var step = 0; step <= 12; step++) {
+                var point = segment.start().add(delta.scale(step / 12.0));
+                level.sendParticles(ParticleTypes.ELECTRIC_SPARK, point.x, point.y, point.z,
+                        1, 0.02, 0.02, 0.02, 0.01);
             }
-            return;
         }
-        LevelUtil.destroyBlocksAlongPath(
-                level,
-                segment.start(),
-                segment.end(),
-                0.25f,
-                BLOCK_MINING_TIER,
-                false,
-                true,
-                true,
-                false,
-                breaker
-        );
     }
 
     public void configure(
@@ -289,7 +269,7 @@ public class HighSpeedElectronBeam extends InterpolatedRenderEntity {
         } else {
             if (shouldStopRay) {
                 if (currentRayLifeTicks <= 0) {
-                    if (level() instanceof ServerLevel serverLevel) {
+                    if (level() instanceof ServerLevel) {
                         kill();
                     }
                 } else {
@@ -307,38 +287,37 @@ public class HighSpeedElectronBeam extends InterpolatedRenderEntity {
 
     private void tryFire(ServerLevel serverLevel) {
         var owner = resolveOwner(serverLevel);
-        if (owner == null || sourceSkill == null) {
+        var skill = sourceSkill;
+        if (owner == null || skill == null) {
             fired = true;
             kill();
             return;
         }
-        if (destroysBlocks() && MeltdownerBeamActions.hasMeltingSurface(sourceSkill)
-                && DestroyBlocksSetting.canDestroyBlocks(owner, sourceSkill)
-                && !LevelUtil.hasErosionBudget(serverLevel.getServer())) {
+        var settled = outputAdjustmentBypassed
+                ? OutputControl.callWithoutOutputAdjustment(() -> fire(serverLevel, owner, skill))
+                : fire(serverLevel, owner, skill);
+        if (!settled) {
             setDeltaMovement(Vec3.ZERO);
             if (++deferredTicks > MAX_DEFERRED_TICKS) discard();
             return;
         }
         deferredTicks = 0;
-        if (outputAdjustmentBypassed) {
-            OutputControl.runWithoutOutputAdjustment(() -> fire(serverLevel, owner));
-        } else {
-            fire(serverLevel, owner);
-        }
         markFired();
     }
 
-    private void fire(ServerLevel level, ServerPlayer owner) {
+    private boolean fire(ServerLevel level, ServerPlayer owner, Skill skill) {
         var start = position();
-        var attack = MeltdownerBeamActions.firePulse(level, owner,
-                new LinearSegment(start, start.add(getLookAngle().scale(length))),
-                new MeltdownerBeamActions.Pulse(sourceSkill, baseDamage, targetMaxHealthDamageRatio,
-                        abilityPower, playerDamageMultiplier, powerScaledBase, radiationEnabled, destroysBlocks(),
-                        destroysProjectiles, proficiencyMilestone, ignoredTargetId));
-        if (sourceSkill == Skills.SINGLE_HIGH_SPEED_ELECTRON_BEAM.get()) {
-                SkillSounds.SINGLE_HIGH_SPEED_ELECTRON_BEAM_FORM.stop(this);
-                SkillSounds.SINGLE_HIGH_SPEED_ELECTRON_BEAM_FIRE.play(this);
-            }
+        var path = new LinearSegment(start, start.add(getLookAngle().scale(length)));
+        var pulse = new MeltdownerBeamActions.Pulse(skill, baseDamage, targetMaxHealthDamageRatio,
+                abilityPower, playerDamageMultiplier, powerScaledBase, radiationEnabled, destroysBlocks(),
+                destroysProjectiles, proficiencyMilestone, ignoredTargetId);
+        var result = MeltdownerBeamActions.firePulse(level, owner, path, pulse);
+        if (result.isEmpty()) return false;
+        var attack = result.orElseThrow();
+        if (skill == Skills.SINGLE_HIGH_SPEED_ELECTRON_BEAM.get()) {
+            SkillSounds.SINGLE_HIGH_SPEED_ELECTRON_BEAM_FORM.stop(this);
+            SkillSounds.SINGLE_HIGH_SPEED_ELECTRON_BEAM_FIRE.play(this);
+        }
         setBeamLength((float) attack.original().length());
         if (attack.isRedirected()) {
             setReflection(
@@ -347,13 +326,18 @@ public class HighSpeedElectronBeam extends InterpolatedRenderEntity {
                     attack.returnSegment().orElseThrow().direction()
             );
         } else clearReflection();
+        if (betaTrailOnFire) {
+            spawnBetaTrail(level, attack);
+            betaTrailOnFire = false;
+        }
+        return true;
     }
 
     private @Nullable ServerPlayer resolveOwner(ServerLevel level) {
         if (ownerId == null || sourceSkill == null) return null;
         var owner = level.getServer().getPlayerList().getPlayer(ownerId);
         if (owner == null
-                || owner.serverLevel() != level
+                || owner.level() != level
                 || !owner.isAlive()
                 || !sourceSkill.isEnabled(owner)) {
             return null;
@@ -455,29 +439,8 @@ public class HighSpeedElectronBeam extends InterpolatedRenderEntity {
         this.destroysProjectiles = destroysProjectiles;
     }
 
-    private static void destroyProjectiles(
-            ServerLevel level,
-            @Nullable ServerPlayer effectiveOwner,
-            LinearSegment segment
-    ) {
-        if (effectiveOwner == null || !segment.hasFiniteCoordinates()) return;
-        var pointSegment = !(segment.lengthSqr() > 1.0E-12);
-        for (var projectile : ViewTargetScanner.scanOrdered(
-                level,
-                effectiveOwner,
-                Projectile.class,
-                segment.start(),
-                pointSegment ? new Vec3(0.0, 1.0, 0.0) : segment.direction(),
-                segment.length(),
-                ViewTargetScanner.inflatedAabbSegment(0.125),
-                candidate -> candidate.isAlive()
-                        && candidate.getOwner() != effectiveOwner
-                        && (candidate.getOwner() == null
-                        || MeltdownerTargeting.canAffectNegatively(
-                        effectiveOwner, candidate.getOwner()))
-        )) {
-            projectile.discard();
-        }
+    public void setBetaTrailOnFire(boolean betaTrailOnFire) {
+        this.betaTrailOnFire = betaTrailOnFire;
     }
 
     public void setReflection(float distance) {

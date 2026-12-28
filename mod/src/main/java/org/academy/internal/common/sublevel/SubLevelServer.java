@@ -56,11 +56,11 @@ public final class SubLevelServer {
     public static final StructureInteractionController.Feedback MINING_FEEDBACK = SubLevelServer::publishMining;
     private static final boolean SEND_COLLISION_BOXES = Boolean.parseBoolean(
             System.getProperty("academy.sublevel.clientCollision", "true"));
-    private static final int MAX_SYNC_BOXES = Math.min(16_384, Math.max(1, Integer.getInteger(
-            "academy.sublevel.maxSyncBoxes", 16_384)));
+    private static final int MAX_SYNC_BOXES = Math.clamp(Integer.getInteger(
+            "academy.sublevel.maxSyncBoxes", 16_384), 1, 16_384);
 
-    private static final int PLOT_PREWARM = Math.max(0, Math.min(4, Integer.getInteger(
-            "academy.sublevel.plotPrewarm", 2)));
+    private static final int PLOT_PREWARM = Math.clamp(Integer.getInteger(
+            "academy.sublevel.plotPrewarm", 2), 0, 4);
 
     private SubLevelServer() {
     }
@@ -352,7 +352,7 @@ public final class SubLevelServer {
                 var previousBounds = NativeStructureCollisionBoxes.transformBox(subLevel.localBounds(), previous);
                 var sweep = previousBounds.minmax(subLevel.worldBounds()).inflate(1.0);
 
-                var entities = host.getEntities((Entity) null, sweep);
+                var entities = host.getEntities(null, sweep);
                 for (var entity : entities) {
                     SubLevelContactResolver.carry(host, entity, previous, current, boxes, applied, null);
                 }
@@ -456,8 +456,8 @@ public final class SubLevelServer {
                 || subLevel.state() == SubLevelState.INACTIVE;
     }
 
-    public static void publishMining(ServerPlayer recipient, UUID actorId,
-                                     StructureInteractionController.MiningReceipt receipt) {
+    public static void publishMining(@Nullable ServerPlayer recipient, UUID actorId,
+                                     StructureInteractionController.@Nullable MiningReceipt receipt) {
         if (recipient == null || receipt == null || recipient.connection == null
                 || !recipient.connection.isAcceptingMessages()) return;
         try {
@@ -723,7 +723,7 @@ public final class SubLevelServer {
         private static HostRuntime open(ServerLevel host, PlotStorage storage, SubLevelManifest manifest) throws IOException {
             var library = NativePhysicsRuntime.openConfigured();
             try {
-                var world = library.createWorld(PhysicsVector.ZERO, new PhysicsVector(0, -9.81, 0));
+                var world = library.createOnDemandWorld(PhysicsVector.ZERO, new PhysicsVector(0, -9.81, 0));
                 var universe = new SubLevelPhysicsUniverse(world);
                 var terrain = new TerrainColliderCache(host, world);
                 var runtime = new SubLevelRuntime(host, storage, universe, manifest, terrain);

@@ -76,7 +76,6 @@ public final class SpatialStorageUnitItem extends Item {
     }
 
     // No replacement exists in this snapshot; ItemStack still routes tooltips through this method.
-    @SuppressWarnings("deprecation")
     @Override
     public void appendHoverText(ItemStack stack, TooltipContext context, List<Component> tooltip, TooltipFlag flag) {
         tooltip.add(Component.translatable(isEnabled(stack)

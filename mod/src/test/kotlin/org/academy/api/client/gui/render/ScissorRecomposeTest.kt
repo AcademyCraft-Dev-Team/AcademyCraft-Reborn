@@ -56,12 +56,13 @@ class ScissorRecomposeTest {
         }
     }
 
-    private fun ScissorHost.measureAndLayout(w: Float, h: Float) {
+    private fun ScissorHost.measureAndLayoutFixture() {
+        val size = 50f
         measure(
-            MeasureSpec(MeasureSpec.Mode.EXACTLY, w),
-            MeasureSpec(MeasureSpec.Mode.EXACTLY, h)
+            MeasureSpec(MeasureSpec.Mode.EXACTLY, size),
+            MeasureSpec(MeasureSpec.Mode.EXACTLY, size)
         )
-        layout(0f, 0f, w, h)
+        layout(0f, 0f, size, size)
     }
 
     @Test
@@ -69,7 +70,7 @@ class ScissorRecomposeTest {
         val host = ScissorHost()
         val box = OwnContentContainer()
         host.addChild("box", box)
-        host.measureAndLayout(50f, 50f)
+        host.measureAndLayoutFixture()
 
         val clip1 = ScissorRect(0f, 0f, 50f, 50f)
         val clip2 = ScissorRect(5f, 10f, 30f, 20f)
@@ -92,7 +93,7 @@ class ScissorRecomposeTest {
         val host = ScissorHost()
         val box = OwnContentContainer()
         host.addChild("box", box)
-        host.measureAndLayout(50f, 50f)
+        host.measureAndLayoutFixture()
 
         val clip1 = ScissorRect(0f, 0f, 50f, 50f)
         val clip2 = ScissorRect(0f, 5f, 50f, 40f)

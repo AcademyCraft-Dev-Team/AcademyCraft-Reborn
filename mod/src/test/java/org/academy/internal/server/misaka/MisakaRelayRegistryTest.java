@@ -15,6 +15,7 @@ import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class MisakaRelayRegistryTest {
@@ -156,7 +157,7 @@ class MisakaRelayRegistryTest {
         assertFalse(entry.laserBound);
         assertEquals(MisakaRelayEntry.Phase.ORBIT, entry.phase);
         assertEquals(1, registry.all().size());
-        assertEquals(null, registry.laserBoundSatellite(OVERWORLD, laser));
+        assertNull(registry.laserBoundSatellite(OVERWORLD, laser));
         assertFalse(registry.hasActiveRelay(networkId, OVERWORLD));
     }
 
@@ -173,7 +174,7 @@ class MisakaRelayRegistryTest {
         assertTrue(registry.rebindLaser(null, entry.satelliteId, newLaser, OVERWORLD));
         assertTrue(entry.laserBound);
         assertEquals(newLaser, entry.laserPos);
-        assertEquals(null, registry.laserBoundSatellite(OVERWORLD, oldLaser));
+        assertNull(registry.laserBoundSatellite(OVERWORLD, oldLaser));
         assertEquals(entry.satelliteId, registry.laserBoundSatellite(OVERWORLD, newLaser));
     }
 
@@ -221,7 +222,7 @@ class MisakaRelayRegistryTest {
 
         registry.testingCompleteLaunch(entry.satelliteId);
         assertEquals(MisakaRelayEntry.Phase.ORBIT, entry.phase);
-        assertEquals(null, entry.entityUuid);
+        assertNull(entry.entityUuid);
     }
 
     @Test
@@ -253,10 +254,10 @@ class MisakaRelayRegistryTest {
 
         registry.testingBeginCrashPhaseOnly(entry.satelliteId);
         assertEquals(MisakaRelayEntry.Phase.CRASHING, entry.phase);
-        assertEquals(null, entry.entityUuid);
+        assertNull(entry.entityUuid);
         assertEquals(entry, registry.get(entry.satelliteId));
         assertFalse(entry.laserBound);
-        assertEquals(null, registry.laserBoundSatellite(OVERWORLD, entry.laserPos));
+        assertNull(registry.laserBoundSatellite(OVERWORLD, entry.laserPos));
     }
 
     @Test
@@ -270,7 +271,7 @@ class MisakaRelayRegistryTest {
         assertEquals(MisakaRelayEntry.Phase.CRASHING, entry.phase);
         assertFalse(entry.laserBound);
         assertFalse(entry.powered);
-        assertEquals(null, registry.laserBoundSatellite(OVERWORLD, laser));
+        assertNull(registry.laserBoundSatellite(OVERWORLD, laser));
         assertEquals(entry, registry.get(entry.satelliteId));
     }
 

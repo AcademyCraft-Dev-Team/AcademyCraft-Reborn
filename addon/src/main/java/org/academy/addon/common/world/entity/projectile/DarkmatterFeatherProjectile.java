@@ -110,7 +110,7 @@ public final class DarkmatterFeatherProjectile extends AbstractArrow implements 
 
     @Override
     public void tick() {
-        if (level() instanceof ServerLevel server && hasPassedTarget() && --exitTicks <= 0) {
+        if (level() instanceof ServerLevel && hasPassedTarget() && --exitTicks <= 0) {
             discard();
             return;
         }
@@ -131,7 +131,7 @@ public final class DarkmatterFeatherProjectile extends AbstractArrow implements 
             }
         }
         super.tick();
-        if (level() instanceof ServerLevel server && tickCount >= maximumLifetime) discard();
+        if (level() instanceof ServerLevel && tickCount >= maximumLifetime) discard();
     }
 
     @Override

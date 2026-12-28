@@ -11,9 +11,11 @@ import net.minecraft.world.level.block.Rotation;
 import net.minecraft.world.phys.Vec3;
 import org.academy.AcademyCraft;
 import org.academy.api.server.time.*;
+import org.jspecify.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Objects;
 import java.util.Set;
 
 @GameTestHolder("academy")
@@ -43,7 +45,7 @@ public final class TemporalReplayCoordinationGameTests {
         private final Vec3 start, center, entry, end;
         private final TemporalScope single;
         private final TemporalScope.Sphere sphere;
-        private TemporalTimeline actor, area;
+        private @Nullable TemporalTimeline actor, area;
         private int entryTick;
 
         Scenario(GameTestHelper helper) {
@@ -78,7 +80,7 @@ public final class TemporalReplayCoordinationGameTests {
                         target.setHealth(14);
                     }))
                     .thenExecuteAfter(1, checked(() -> {
-                        entryTick = actor.availableTicks();
+                        entryTick = Objects.requireNonNull(actor).availableTicks();
                         target.setPos(end);
                         target.setHealth(5);
                         resident.setPos(center.add(1, 0, 0));
@@ -86,7 +88,7 @@ public final class TemporalReplayCoordinationGameTests {
                         hardImmune.setHealth(6);
                         rateImmune.setHealth(8);
                     }))
-                    .thenExecuteAfter(1, checked(() -> helper.assertTrue(area.rewind(1, 1) == 1, "Missing area history")))
+                    .thenExecuteAfter(1, checked(() -> helper.assertTrue(Objects.requireNonNull(area).rewind(1, 1) == 1, "Missing area history")))
                     .thenExecuteAfter(1, checked(this::verifyArea))
                     .thenExecuteAfter(1, checked(this::verifyActor))
                     .thenExecuteAfter(2, checked(this::finish))
@@ -95,7 +97,7 @@ public final class TemporalReplayCoordinationGameTests {
 
         private void start() {
             var dimension = TemporalScope.dimension(sphere.dimension());
-            try (var exclusive = service.record(dimension, 2)) {
+            try (var ignoredExclusive = service.record(dimension, 2)) {
                 reject(single, "single in dimension");
                 reject(sphere, "sphere in dimension");
             }
@@ -144,37 +146,40 @@ public final class TemporalReplayCoordinationGameTests {
         }
 
         private void verifyArea() {
-            helper.assertTrue(area.mode() == TemporalTimeline.Mode.PAUSED && actor.mode() == TemporalTimeline.Mode.RECORDING,
+            var region = Objects.requireNonNull(area);
+            var singleActor = Objects.requireNonNull(actor);
+            helper.assertTrue(region.mode() == TemporalTimeline.Mode.PAUSED && singleActor.mode() == TemporalTimeline.Mode.RECORDING,
                     "Region and actor cursors were coupled");
             helper.assertTrue(resident.position().distanceToSqr(center) < 1e-8 && resident.getHealth() == 18,
                     "Area did not restore its own actor");
             helper.assertTrue(target.position().distanceToSqr(end) < 1e-8 && target.getHealth() == 5,
                     "Area rewrote the independently recorded actor");
             verifyRates(0, 0);
-            int count = actor.availableTicks() - entryTick;
-            helper.assertTrue(count > 0 && actor.rewind(count, 4) == count, "Missing crossing history");
+            int count = singleActor.availableTicks() - entryTick;
+            helper.assertTrue(count > 0 && singleActor.rewind(count, 4) == count, "Missing crossing history");
         }
 
         private void verifyActor() {
             helper.assertTrue(target.position().distanceToSqr(entry) < 1e-8 && target.getHealth() == 14,
                     "Single actor did not rewind through the paused region");
-            actor.resume();
+            var singleActor = Objects.requireNonNull(actor);
+            singleActor.resume();
             verifyRates(0, 0);
-            actor.pause();
+            singleActor.pause();
             var other = TemporalField.pause(TemporalScope.entities(Set.of(resident.getUUID())), CHANNELS,
                     TemporalPauseSource.EXTERNAL_COMPATIBILITY);
-            try (var pause = service.acquireField(other)) {
-                area.close();
+            try (var ignoredPause = service.acquireField(other)) {
+                Objects.requireNonNull(area).close();
                 verifyRates(0, 0);
             }
             verifyRates(0, 2);
-            helper.assertTrue(actor.rewind(16, 4) > 0, "Area release removed single-actor history");
+            helper.assertTrue(singleActor.rewind(16, 4) > 0, "Area release removed single-actor history");
         }
 
         private void finish() {
             helper.assertTrue(target.position().distanceToSqr(start) < 1e-8 && target.getHealth() == 18,
                     "Single actor did not return to its original state");
-            actor.close();
+            Objects.requireNonNull(actor).close();
             verifyRates(0.5, 2);
             cleanup();
             AcademyCraft.LOGGER.info("TEMPORAL_REPLAY_COORDINATION_GAME_TEST_PASSED");

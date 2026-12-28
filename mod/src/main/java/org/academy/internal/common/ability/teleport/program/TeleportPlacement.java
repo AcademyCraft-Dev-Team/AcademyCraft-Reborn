@@ -69,7 +69,7 @@ public final class TeleportPlacement extends BlockPlaceContext {
         if (direction == null) return super.getNearestLookingDirections();
         var look = new Vec3(direction.x(), direction.y(), direction.z());
         var order = Direction.values();
-        Arrays.sort(order, Comparator.comparingDouble(d -> -look.dot(net.minecraft.world.phys.Vec3.atLowerCornerOf(d.getNormal()))));
+        Arrays.sort(order, Comparator.comparingDouble(d -> -look.dot(Vec3.atLowerCornerOf(d.getNormal()))));
         return order;
     }
 

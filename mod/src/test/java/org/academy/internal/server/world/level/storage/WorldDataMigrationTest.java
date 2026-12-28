@@ -285,7 +285,9 @@ class WorldDataMigrationTest {
                 {"unregisteredState":{"amount":29}}
                 """, PlayerData.class);
         var reloaded = gson.fromJson(gson.toJson(player), PlayerData.class);
-        assertEquals(29, reloaded.getLegacyState("unregisteredState").getAsJsonObject().get("amount").getAsInt());
+        var legacy = reloaded.getLegacyState("unregisteredState");
+        assertNotNull(legacy);
+        assertEquals(29, legacy.getAsJsonObject().get("amount").getAsInt());
     }
 
     @Test

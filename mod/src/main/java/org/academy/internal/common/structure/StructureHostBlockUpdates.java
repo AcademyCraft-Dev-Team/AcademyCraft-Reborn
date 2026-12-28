@@ -28,7 +28,7 @@ public final class StructureHostBlockUpdates {
             var chunk = host.getChunkSource().getChunk(section.x(), section.z(), ChunkStatus.FULL, false);
             if (chunk == null) continue;
             var players = host.getChunkSource().chunkMap.getPlayers(section.chunk(), false).stream()
-                    .filter(player -> player.serverLevel() == host && player.connection.isAcceptingMessages()).toList();
+                    .filter(player -> player.level() == host && player.connection.isAcceptingMessages()).toList();
             if (players.isEmpty()) continue;
 
             var packet = new ClientboundSectionBlocksUpdatePacket(section, entry.getValue(),

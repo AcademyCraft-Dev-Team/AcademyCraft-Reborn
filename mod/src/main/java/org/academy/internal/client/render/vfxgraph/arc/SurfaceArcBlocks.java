@@ -45,8 +45,6 @@ final class SurfaceArcBlocks {
         var normal = new Vector3f();
         long[] seed = {0L};
         long[] lastGateFrame = {Long.MIN_VALUE};
-        var resolved = distributor;
-        var resolvedSurface = surface;
         return (buf, ctx) -> {
             var frame = (long) (ctx.time() * fps);
             if (frequency > 0f) {
@@ -65,8 +63,7 @@ final class SurfaceArcBlocks {
                 }
                 return;
             }
-            if (resolved == null) return;
-            var samples = resolved.distribute(density, probability, ctx.time(), frequency, seed[0]);
+            var samples = distributor.distribute(density, probability, ctx.time(), frequency, seed[0]);
             for (var s : samples) {
                 var arc = ArcSupport.add(ctx.arcs());
                 CurveGenerator.generateSurfaceArc(
@@ -76,7 +73,7 @@ final class SurfaceArcBlocks {
                         height, curve, width, segments,
                         color[0] * emission, color[1] * emission, color[2] * emission, color[3],
                         lifetime, seed[0] * 31 + (long) (s.x() * 1000f));
-                arc.setSurface(resolvedSurface);
+                arc.setSurface(surface);
                 arc.setNoiseStrength(noiseStrength);
                 arc.setDriftSpeed(driftSpeed);
             }
@@ -171,7 +168,7 @@ final class SurfaceArcBlocks {
         };
     }
 
-    static SimNode spark(VfxBlock block, PortValueSource ports) {
+    static SimNode spark(VfxBlock block, PortValueSource ignoredPorts) {
         var properties = block.properties();
         var probability = BlockProps.getFloat(properties, "probability", 0.5f);
         var maxSparks = BlockProps.getInt(properties, "max_sparks", 3);

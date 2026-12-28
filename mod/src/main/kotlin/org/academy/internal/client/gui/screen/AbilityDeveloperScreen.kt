@@ -28,6 +28,7 @@ import org.academy.api.client.gui.widget.*
 import org.academy.api.client.resources.R
 import org.academy.api.client.resources.R.textures.gui.developer.*
 import org.academy.api.common.ability.*
+import org.academy.api.common.registries.Registries
 import org.academy.api.common.util.L10n
 import org.academy.api.common.wireless.GetCurrentNodePacket
 import org.academy.internal.common.ability.development.AbilityDevelopmentAccess
@@ -220,15 +221,6 @@ class AbilityDeveloperScreen(val developmentSource: DevelopmentSource) : UiScree
             image(icon, "icon") {
                 gravity(Gravity.CENTER)
                 size(32f, 32f)
-            }
-            if (!isLevel0 && icon.path.endsWith("/icon.png")) {
-                val overlay = icon.withPath(icon.path.removeSuffix("icon.png") + "icon_overlay.png")
-                if (Minecraft.getInstance().resourceManager.getResource(overlay).isPresent) {
-                    image(overlay, "icon_overlay") {
-                        gravity(Gravity.CENTER)
-                        size(32f, 32f)
-                    }
-                }
             }
         }
 
@@ -655,7 +647,7 @@ class AbilityDeveloperScreen(val developmentSource: DevelopmentSource) : UiScree
     }
 
     private fun localizedAbilityCategoryName(category: ResourceLocation): String {
-        val key = org.academy.api.common.registries.Registries.ABILITY_CATEGORIES.get(category)?.descriptionId
+        val key = Registries.ABILITY_CATEGORIES.get(category)?.descriptionId
             ?: "ability_category.${category.namespace}.${category.path}"
         return Language.getInstance().getOrDefault(key).takeUnless { it == key }
             ?: category.path

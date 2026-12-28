@@ -47,7 +47,7 @@ public final class ProgramInvocationContext implements ProgramRuntime.Invocation
             var eye = player.getEyePosition();
             var look = player.getLookAngle();
             return new CasterSight(new ProgramWorldPosition(
-                    player.serverLevel().dimension().location(), eye.x, eye.y, eye.z),
+                    player.level().dimension().location(), eye.x, eye.y, eye.z),
                     new ProgramDirection(look.x, look.y, look.z));
         }
     }

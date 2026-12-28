@@ -2,34 +2,35 @@ package org.academy.addon.common.mentalout.precision;
 
 import com.google.gson.JsonObject;
 import net.minecraft.resources.ResourceLocation;
-import org.academy.addon.common.mentalout.precision.PrecisionProgramExecutionBridge;
-import org.academy.addon.common.mentalout.precision.PrecisionProgramRuntimeView;
+import org.academy.addon.AddonProgramTestSetup;
 import org.academy.addon.program.AddonProgramFixture;
 import org.academy.api.common.ability.program.*;
-import org.academy.api.common.ability.program.ProgramRuntime.*;
+import org.academy.api.common.ability.program.ProgramRuntime.Frame;
 import org.academy.api.common.ability.program.editor.PrecisionProgramImporter;
 import org.academy.api.common.ability.program.precision.PrecisionGraph;
 import org.academy.api.common.ability.program.registry.CommonProgramNodeIds;
 import org.academy.api.common.ability.program.registry.PrecisionProgramNodeIds;
+import org.jspecify.annotations.Nullable;
+import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 
 import java.util.*;
 
 import static org.academy.AcademyServices.PROGRAM_RUNTIME;
+import static org.academy.addon.program.AddonProgramFixture.assertCompiled;
 import static org.junit.jupiter.api.Assertions.*;
 
 class PrecisionProgramExecutionBridgeTest {
-    @org.junit.jupiter.api.BeforeAll
+    @BeforeAll
     static void registerAddonDefinitions() {
-        org.academy.addon.AddonProgramTestSetup.setup();
+        AddonProgramTestSetup.setup();
     }
 
     private static final ResourceLocation OVERWORLD = ResourceLocation.parse("minecraft:overworld");
 
     @Test
     void replaysDataDependenciesAndSelectedFlowThroughSharedVm() {
-        var compiled = PROGRAM_RUNTIME.compile(branchGraph());
-        assertTrue(compiled.valid(), () -> compiled.diagnostics().toString());
+        var compiled = assertCompiled(PROGRAM_RUNTIME.compile(branchGraph()));
         var transaction = new ProgramActionTransaction();
         var staged = new ArrayList<Integer>();
         var caster = new Object();
@@ -37,7 +38,7 @@ class PrecisionProgramExecutionBridgeTest {
         view.health.put(caster, 25.0);
 
         var replay = PrecisionProgramExecutionBridge.replay(
-                compiled.program(),
+                compiled,
                 Map.of(3, true),
                 List.of(2, 3),
                 100L,
@@ -57,15 +58,14 @@ class PrecisionProgramExecutionBridgeTest {
 
     @Test
     void rejectsPlannerAndVmFlowDivergence() {
-        var compiled = PROGRAM_RUNTIME.compile(branchGraph());
-        assertTrue(compiled.valid(), () -> compiled.diagnostics().toString());
+        var compiled = assertCompiled(PROGRAM_RUNTIME.compile(branchGraph()));
         var transaction = new ProgramActionTransaction();
         var caster = new Object();
         var view = new FakeView(caster);
         view.health.put(caster, 25.0);
 
         var replay = PrecisionProgramExecutionBridge.replay(
-                compiled.program(),
+                compiled,
                 Map.of(3, true),
                 List.of(3, 2),
                 100L,
@@ -82,15 +82,14 @@ class PrecisionProgramExecutionBridgeTest {
 
     @Test
     void rejectsMissingNativeActionBeforeTransactionCommit() {
-        var compiled = PROGRAM_RUNTIME.compile(branchGraph());
-        assertTrue(compiled.valid(), () -> compiled.diagnostics().toString());
+        var compiled = assertCompiled(PROGRAM_RUNTIME.compile(branchGraph()));
         var transaction = new ProgramActionTransaction();
         var caster = new Object();
         var view = new FakeView(caster);
         view.health.put(caster, 25.0);
 
         var replay = PrecisionProgramExecutionBridge.replay(
-                compiled.program(),
+                compiled,
                 Map.of(3, true),
                 List.of(2, 3),
                 100L,
@@ -110,15 +109,14 @@ class PrecisionProgramExecutionBridgeTest {
     void computesNativeCasterAndCollectionChainWithoutPlannerValues() {
         var imported = PrecisionProgramImporter.importGraph(collectionGraph());
         assertTrue(imported.valid());
-        var compiled = AddonProgramFixture.mentalout().compile(imported.graph(), Set.of());
-        assertTrue(compiled.valid(), () -> compiled.diagnostics().toString());
+        var compiled = assertCompiled(AddonProgramFixture.mentalout().compile(imported.graph(), Set.of()));
         var transaction = new ProgramActionTransaction();
         var caster = new Object();
         var view = new FakeView(caster);
         var subjects = new ArrayList<>();
 
         var replay = PrecisionProgramExecutionBridge.replay(
-                compiled.program(),
+                compiled,
                 Map.of(4, true),
                 List.of(4),
                 100L,
@@ -139,8 +137,7 @@ class PrecisionProgramExecutionBridgeTest {
 
     @Test
     void computesNativeWorldFiltersSelectionAndBranchWithoutPlannerValues() {
-        var compiled = PROGRAM_RUNTIME.compile(worldQueryGraph());
-        assertTrue(compiled.valid(), () -> compiled.diagnostics().toString());
+        var compiled = assertCompiled(PROGRAM_RUNTIME.compile(worldQueryGraph()));
         var transaction = new ProgramActionTransaction();
         var caster = new Object();
         var selected = new FakeEntity("selected");
@@ -159,7 +156,7 @@ class PrecisionProgramExecutionBridgeTest {
         view.types.put(selected, 6);
 
         var replay = PrecisionProgramExecutionBridge.replay(
-                compiled.program(),
+                compiled,
                 Map.of(8, true),
                 List.of(7, 8),
                 100L,
@@ -191,13 +188,13 @@ class PrecisionProgramExecutionBridgeTest {
         var graph = new ProgramGraph(
                 List.of(
                         genericNode(1, PrecisionProgramNodeIds.ON_CAST),
-                        precisionNode(2, PrecisionGraph.NodeKind.CASTER, 0.0),
+                        precisionNode(2, PrecisionGraph.NodeKind.CASTER),
                         genericNode(3, CommonProgramNodeIds.ENTITY_POSITION),
                         genericNode(4, CommonProgramNodeIds.WORLD_POSITION_COMPONENTS),
-                        floatNode(5, 0.0),
+                        new ProgramGraph.Node(5, CommonProgramNodeIds.FLOAT_CONSTANT, 1, floatConfiguration()),
                         genericNode(6, CommonProgramNodeIds.FLOAT_GREATER),
                         genericNode(7, CommonProgramNodeIds.BRANCH),
-                        precisionNode(8, PrecisionGraph.NodeKind.END_INTRUSION, 0.0)
+                        precisionNode(8, PrecisionGraph.NodeKind.END_INTRUSION)
                 ),
                 List.of(
                         genericEdge(1, "flow", 7, "flow"),
@@ -209,13 +206,12 @@ class PrecisionProgramExecutionBridgeTest {
                         genericEdge(7, "true", 8, "flow")
                 )
         );
-        var compiled = PROGRAM_RUNTIME.compile(graph);
-        assertTrue(compiled.valid(), () -> compiled.diagnostics().toString());
+        var compiled = assertCompiled(PROGRAM_RUNTIME.compile(graph));
         var transaction = new ProgramActionTransaction();
         var resolver = new FakeTargetResolver(caster);
 
         var replay = PrecisionProgramExecutionBridge.replay(
-                compiled.program(),
+                compiled,
                 Map.of(8, true),
                 List.of(8),
                 100L,
@@ -225,7 +221,7 @@ class PrecisionProgramExecutionBridgeTest {
                 (unused, unused2) -> () -> ProgramActionTransaction.Undo.NONE
         );
 
-        assertTrue(replay.valid(), () -> replay.toString());
+        assertTrue(replay.valid(), replay::toString);
         assertEquals(1, transaction.size());
     }
 
@@ -235,13 +231,13 @@ class PrecisionProgramExecutionBridgeTest {
         var graph = new ProgramGraph(
                 List.of(
                         genericNode(1, PrecisionProgramNodeIds.ON_CAST),
-                        precisionNode(2, PrecisionGraph.NodeKind.CASTER, 0.0),
+                        precisionNode(2, PrecisionGraph.NodeKind.CASTER),
                         genericNode(3, CommonProgramNodeIds.ENTITY_POSITION),
                         genericNode(4, CommonProgramNodeIds.WORLD_POSITION_COMPONENTS),
-                        floatNode(5, 0.0),
+                        new ProgramGraph.Node(5, CommonProgramNodeIds.FLOAT_CONSTANT, 1, floatConfiguration()),
                         genericNode(6, CommonProgramNodeIds.FLOAT_GREATER),
                         genericNode(7, CommonProgramNodeIds.BRANCH),
-                        precisionNode(8, PrecisionGraph.NodeKind.END_INTRUSION, 0.0)
+                        precisionNode(8, PrecisionGraph.NodeKind.END_INTRUSION)
                 ),
                 List.of(
                         genericEdge(1, "flow", 7, "flow"),
@@ -253,13 +249,12 @@ class PrecisionProgramExecutionBridgeTest {
                         genericEdge(7, "true", 8, "flow")
                 )
         );
-        var compiled = PROGRAM_RUNTIME.compile(graph);
-        assertTrue(compiled.valid(), () -> compiled.diagnostics().toString());
+        var compiled = assertCompiled(PROGRAM_RUNTIME.compile(graph));
         var transaction = new ProgramActionTransaction();
         var visited = new ArrayList<Integer>();
 
         var result = PrecisionProgramExecutionBridge.executeNative(
-                compiled.program(),
+                compiled,
                 100L,
                 new FakeView(caster),
                 new FakeTargetResolver(caster),
@@ -273,7 +268,7 @@ class PrecisionProgramExecutionBridgeTest {
                 }
         );
 
-        assertTrue(result.valid(), () -> result.toString());
+        assertTrue(result.valid(), result::toString);
         assertEquals(List.of(8), visited);
         assertEquals(1, transaction.size());
     }
@@ -333,10 +328,9 @@ class PrecisionProgramExecutionBridgeTest {
             PrecisionGraph graph,
             PrecisionProgramRuntimeView view
     ) {
-        var compiled = PROGRAM_RUNTIME.compile(graph);
-        assertTrue(compiled.valid(), () -> compiled.diagnostics().toString());
+        var compiled = assertCompiled(PROGRAM_RUNTIME.compile(graph));
         return PrecisionProgramExecutionBridge.replay(
-                compiled.program(),
+                compiled,
                 Map.of(3, true),
                 List.of(2, 3),
                 100L,
@@ -384,20 +378,16 @@ class PrecisionProgramExecutionBridgeTest {
         return new ProgramGraph.Node(id, type, 1, new JsonObject());
     }
 
-    private static ProgramGraph.Node precisionNode(
-            int id,
-            PrecisionGraph.NodeKind kind,
-            double parameter
-    ) {
+    private static ProgramGraph.Node precisionNode(int id, PrecisionGraph.NodeKind kind) {
         var configuration = new JsonObject();
-        configuration.addProperty("parameter", parameter);
+        configuration.addProperty("parameter", 0.0);
         return new ProgramGraph.Node(id, PrecisionProgramNodeIds.id(kind), 1, configuration);
     }
 
-    private static ProgramGraph.Node floatNode(int id, double value) {
+    private static JsonObject floatConfiguration() {
         var configuration = new JsonObject();
-        configuration.addProperty("value", value);
-        return new ProgramGraph.Node(id, CommonProgramNodeIds.FLOAT_CONSTANT, 1, configuration);
+        configuration.addProperty("value", 0.0);
+        return configuration;
     }
 
     private static ProgramGraph.Edge genericEdge(
@@ -455,14 +445,14 @@ class PrecisionProgramExecutionBridgeTest {
     private record FakeTargetResolver(Object caster) implements ProgramTargetResolver {
 
         @Override
-            public Optional<ProgramWorldPosition> positionOf(Object entityReference) {
+            public Optional<ProgramWorldPosition> positionOf(@Nullable Object entityReference) {
                 return entityReference == caster
                         ? Optional.of(new ProgramWorldPosition(OVERWORLD, 0.0, 64.0, 0.0))
                         : Optional.empty();
             }
 
             @Override
-            public Optional<ProgramDirection> lookDirectionOf(Object entityReference) {
+            public Optional<ProgramDirection> lookDirectionOf(@Nullable Object entityReference) {
                 return Optional.empty();
             }
 
@@ -485,8 +475,6 @@ class PrecisionProgramExecutionBridgeTest {
         private final Object caster;
         private List<?> nearby = List.of();
         private final Set<Object> alive = new HashSet<>();
-        private final Set<Object> allies = new HashSet<>();
-        private final Set<Object> targeted = new HashSet<>();
         private final Set<Object> status = new HashSet<>();
         private final Map<Object, Double> distance = new HashMap<>();
         private final Map<Object, Double> health = new HashMap<>();
@@ -538,7 +526,7 @@ class PrecisionProgramExecutionBridgeTest {
 
         @Override
         public boolean ally(Object value) {
-            return allies.contains(value);
+            return false;
         }
 
         @Override
@@ -558,7 +546,7 @@ class PrecisionProgramExecutionBridgeTest {
 
         @Override
         public boolean hasTarget(Object value) {
-            return targeted.contains(value);
+            return false;
         }
 
         @Override

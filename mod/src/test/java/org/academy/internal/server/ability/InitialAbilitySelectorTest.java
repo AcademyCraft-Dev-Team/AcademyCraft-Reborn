@@ -10,6 +10,7 @@ import org.academy.internal.common.ability.electromaster.Electromaster;
 import org.academy.internal.common.ability.level0.Level0;
 import org.academy.internal.common.ability.meltdowner.Meltdowner;
 import org.academy.internal.common.ability.teleport.Teleport;
+import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.Test;
 
 import java.util.List;
@@ -40,8 +41,8 @@ class InitialAbilitySelectorTest {
 
     @Test
     void unprofiledAndLevel0CategoriesAreExcluded() {
-        var profiled = new TestCategory(0.1f, AbilityDevelopmentProfiles.RESERVED_A);
-        var categories = List.of(new Level0(), new TestCategory(0.1f, null), profiled);
+        var profiled = new TestCategory(AbilityDevelopmentProfiles.RESERVED_A);
+        var categories = List.of(new Level0(), new TestCategory(null), profiled);
 
         assertEquals(List.of(profiled), InitialAbilitySelector.bestCandidates(categories, unused -> 0.0));
     }
@@ -57,8 +58,8 @@ class InitialAbilitySelectorTest {
     }
 
     private static final class TestCategory extends AbilityCategory {
-        private TestCategory(float probability, AbilityFactorProfile profile) {
-            super(probability, profile);
+        private TestCategory(@Nullable AbilityFactorProfile profile) {
+            super(0.1f, profile);
         }
 
         @Override

@@ -27,7 +27,7 @@ public abstract class TeleportDistanceConfig extends KeyBindingConfig {
                 "default_distance", "app.academy.skill_settings.advanced.teleport.default_distance",
                 0.0f, 64.0f, 1.0f,
                 () -> (float) getDefaultDistance(),
-                value -> setDefaultDistance(value),
+                this::setDefaultDistance,
                 () -> AcademyCraftClient.Config.INSTANCE.save(),
                 value -> Integer.toString(Math.round(value))
         ))));

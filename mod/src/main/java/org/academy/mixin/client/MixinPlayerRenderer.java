@@ -28,8 +28,8 @@ public abstract class MixinPlayerRenderer {
     private static final String academy$rotations = "setupRotations(Lnet/minecraft/client/player/AbstractClientPlayer;Lcom/mojang/blaze3d/vertex/PoseStack;FFFF)V";
 
     @Inject(method = academy$rotations, at = @At("HEAD"))
-    private void academy$alignWithPod(AbstractClientPlayer player, PoseStack pose, float age, float bodyRot,
-                                       float partialTick, float scale, CallbackInfo ci) {
+    private void academy$alignWithPod(AbstractClientPlayer player, PoseStack pose, float ignoredAge, float ignoredBodyRot,
+                                       float ignoredPartialTick, float ignoredScale, CallbackInfo ignoredCi) {
         if (EntityRenderContext.current(player) instanceof AvatarRenderState state) {
             AbilityDeveloperSleepClient.applyModelTransform(state, pose);
         }
@@ -49,8 +49,8 @@ public abstract class MixinPlayerRenderer {
     }
 
     @Inject(method = academy$rotations, at = @At("RETURN"))
-    private void academy$captureRoot(AbstractClientPlayer player, PoseStack pose, float age, float bodyRot,
-                                      float partialTick, float scale, CallbackInfo ci) {
+    private void academy$captureRoot(AbstractClientPlayer player, PoseStack pose, float ignoredAge, float ignoredBodyRot,
+                                      float ignoredPartialTick, float scale, CallbackInfo ignoredCi) {
         if (EntityRenderContext.isInventoryPreview(player)) return;
         var matrix = new Matrix4f(pose.last().pose());
         matrix.scale(-1.0f, -1.0f, 1.0f);
@@ -60,10 +60,10 @@ public abstract class MixinPlayerRenderer {
     }
 
     @Inject(method = "renderHand", at = @At("RETURN"))
-    private void academy$captureFirstPersonArm(PoseStack pose, MultiBufferSource buffers, int light,
-                                               AbstractClientPlayer player, ModelPart arm, ModelPart sleeve,
-                                               CallbackInfo ci) {
-        var model = ((PlayerRenderer) (Object) this).getModel();
+    private void academy$captureFirstPersonArm(PoseStack pose, MultiBufferSource ignoredBuffers, int ignoredLight,
+                                               AbstractClientPlayer player, ModelPart arm, ModelPart ignoredSleeve,
+                                               CallbackInfo ignoredCi) {
+        var model = PlayerRenderer.class.cast(this).getModel();
         var side = arm == model.rightArm ? HumanoidArm.RIGHT
                 : arm == model.leftArm ? HumanoidArm.LEFT : null;
         if (side == null) return;

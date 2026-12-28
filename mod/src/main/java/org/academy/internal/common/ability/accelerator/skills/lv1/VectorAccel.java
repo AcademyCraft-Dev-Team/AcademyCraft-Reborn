@@ -18,7 +18,6 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.level.ClipContext;
-import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
@@ -254,7 +253,7 @@ public final class VectorAccel extends Skill {
                     var nextOnGround = landed
                             || (currentVel.y <= 0.0
                             && !level.noCollision(player, movedBox.move(0.0, -1.0e-4, 0.0)));
-                    currentVel = advanceVelocity(currentVel, currentPos, movedBox, simulatedOnGround);
+                    currentVel = advanceVelocity(currentVel, simulatedOnGround);
                     simulatedOnGround = nextOnGround;
                     if (currentVel.lengthSqr() < 1.0e-4) {
                         trajectoryPath.add(currentPos);
@@ -263,7 +262,7 @@ public final class VectorAccel extends Skill {
                 }
             }
 
-            private Vec3 advanceVelocity(Vec3 movement, Vec3 position, AABB boundingBox, boolean onGround) {
+            private Vec3 advanceVelocity(Vec3 movement, boolean onGround) {
                 var movementY = movement.y;
                 var levitation = player.getEffect(MobEffects.LEVITATION);
                 if (levitation != null) {
@@ -433,7 +432,7 @@ public final class VectorAccel extends Skill {
                     / Math.max(1L, maxChargeTicks), 0.0f, 1.0f);
         }
 
-        public static Vec3 normalizeDashDirection(Vec3 direction) {
+        public static Vec3 normalizeDashDirection(@Nullable Vec3 direction) {
             if (direction == null
                     || !Double.isFinite(direction.x)
                     || !Double.isFinite(direction.y)
@@ -468,7 +467,7 @@ public final class VectorAccel extends Skill {
             var player = packet.getPacketListener().getPlayer();
             var charge = CHARGES.remove(player);
             if (charge == null) return;
-            if (charge.level != player.serverLevel() || !player.isAlive() || player.hasDisconnected()) {
+            if (charge.level != player.level() || !player.isAlive() || player.hasDisconnected()) {
                 endChargePose(player);
                 return;
             }
@@ -508,7 +507,7 @@ public final class VectorAccel extends Skill {
             var charge = CHARGES.get(player);
             if (charge == null) return;
             var skill = Skills.VECTOR_ACCEL.get();
-            if (charge.level != player.serverLevel() || !player.isAlive() || player.hasDisconnected()) {
+            if (charge.level != player.level() || !player.isAlive() || player.hasDisconnected()) {
                 clearCharge(player);
                 return;
             }
@@ -556,11 +555,11 @@ public final class VectorAccel extends Skill {
             if (!(event.getEntity() instanceof ServerPlayer player)) return;
             Server.tickCharge(player);
             var skill = Skills.VECTOR_ACCEL.get();
-            var now = player.serverLevel().getGameTime();
+            var now = player.level().getGameTime();
             var impact = TimedSkillEffectRuntime.get(
                     player.getUUID(), player.getUUID(), skill, "dash_impact", now).orElse(null);
             if (impact == null) return;
-            var target = player.serverLevel().getEntitiesOfClass(
+            var target = player.level().getEntitiesOfClass(
                     LivingEntity.class,
                     player.getBoundingBox().inflate(0.45),
                     entity -> entity != player && entity.isAlive()

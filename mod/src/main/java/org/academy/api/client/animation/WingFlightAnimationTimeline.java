@@ -59,7 +59,7 @@ public final class WingFlightAnimationTimeline {
                 && nowTick - phaseStartTick >= phase.durationTicks) {
             phaseStartTick += phase.durationTicks;
             phase = switch (phase) {
-                case START_FLYING_SLOW -> switch (target) {
+                case START_FLYING_SLOW, STOP_FLYING_SLOW -> switch (target) {
                     case IDLE -> Phase.IDLE;
                     case SLOW -> Phase.FLYING_SLOW;
                     case FAST -> Phase.START_FLYING_FAST;
@@ -68,11 +68,6 @@ public final class WingFlightAnimationTimeline {
                         ? Phase.FLYING_FAST : Phase.QUIT_FLYING_FAST;
                 case QUIT_FLYING_FAST -> switch (target) {
                     case IDLE -> Phase.STOP_FLYING_SLOW;
-                    case SLOW -> Phase.FLYING_SLOW;
-                    case FAST -> Phase.START_FLYING_FAST;
-                };
-                case STOP_FLYING_SLOW -> switch (target) {
-                    case IDLE -> Phase.IDLE;
                     case SLOW -> Phase.FLYING_SLOW;
                     case FAST -> Phase.START_FLYING_FAST;
                 };

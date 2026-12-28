@@ -141,7 +141,7 @@ public final class CurrentSymbiosis extends Skill {
                 return amount;
             }
             var sourceSkill = Skills.CURRENT_SYMBIOSIS.get();
-            var now = player.serverLevel().getGameTime();
+            var now = player.level().getGameTime();
             if (TimedSkillEffectRuntime.consume(player.getUUID(), player.getUUID(), sourceSkill,
                     "overcharge", now).isEmpty()) return amount;
             TimedSkillEffectRuntime.put(player, player.getUUID(), sourceSkill,
@@ -172,12 +172,12 @@ public final class CurrentSymbiosis extends Skill {
                 system.toggleSkill(uuid, skill.getKeyString());
                 return;
             }
-            if (player.serverLevel().getGameTime() % CHARGE_INTERVAL_TICKS == 0) {
+            if (player.level().getGameTime() % CHARGE_INTERVAL_TICKS == 0) {
                 EnergyChargeHelper.chargeEquipment(player);
                 var milestone = skill.getEffectiveProficiencyMilestone(player);
                 if (milestone >= 2) EnergyChargeHelper.chargeHotbar(player);
                 if (milestone >= 3 && EnergyChargeHelper.hasFullyChargedEquipment(player, true)) {
-                    var now = player.serverLevel().getGameTime();
+                    var now = player.level().getGameTime();
                     if (TimedSkillEffectRuntime.get(player.getUUID(), player.getUUID(), skill,
                             "overcharge", now).isEmpty()
                             && TimedSkillEffectRuntime.get(player.getUUID(), player.getUUID(), skill,

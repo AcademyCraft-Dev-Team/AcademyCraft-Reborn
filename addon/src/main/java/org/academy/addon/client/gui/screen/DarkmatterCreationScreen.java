@@ -6,6 +6,7 @@ import net.minecraft.client.gui.screens.inventory.InventoryScreen;
 import net.minecraft.client.resources.language.I18n;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
+import org.academy.addon.common.darkmatter.DarkmatterCreatureModuleType;
 import org.academy.addon.common.darkmatter.DarkmatterCreatureRegistries;
 import org.academy.addon.common.darkmatter.creature.DarkmatterCreatureBlueprint;
 import org.academy.addon.common.darkmatter.skills.lv4.DarkmatterCreation;
@@ -24,7 +25,6 @@ import org.misaka.MisakaNetworkClient;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Consumer;
-import java.util.stream.Collectors;
 
 public final class DarkmatterCreationScreen extends UiScreen {
     private static final int PANEL_W = 540;
@@ -77,13 +77,15 @@ public final class DarkmatterCreationScreen extends UiScreen {
 
     public DarkmatterCreationScreen() {
         super(Component.translatable("screen.academy.darkmatter_creation.title"));
-        snapshot = latest;
-        if (snapshot == null) {
+        var current = latest;
+        if (current == null) {
             var defaults = new ArrayList<DarkmatterCreatureBlueprint>();
             for (var slot = 0; slot < 4; slot++) {
                 defaults.add(DarkmatterCreatureBlueprint.defaultFor(slot, 4));
             }
             snapshot = new DarkmatterCreation.EditorSnapshotPacket(0, 4, 0, defaults, List.of());
+        } else {
+            snapshot = current;
         }
         selectedSlot = snapshot.selectedSlot;
         editing = blueprint(selectedSlot);
@@ -273,7 +275,7 @@ public final class DarkmatterCreationScreen extends UiScreen {
         panel.addChild("name", nameBox);
 
         int investmentY = compact ? inputY + 24 : 124;
-        int stepBtnW = compact ? Math.min(60, Math.max(44, contentW / 4)) : 76;
+        int stepBtnW = compact ? Math.clamp(contentW / 4, 44, 60) : 76;
         int plusX = compact ? marginX + contentW - stepBtnW : 188;
         int invLabelX = marginX + stepBtnW + 6;
         addButton(marginX, investmentY, stepBtnW, 18, "− 5 MP", () -> changeInvestment(-5), false, false);
@@ -281,7 +283,7 @@ public final class DarkmatterCreationScreen extends UiScreen {
         addLabel("screen.academy.darkmatter_creation.investment", invLabelX, investmentY + 5,
                 "  " + editing.investment() + " MP");
         var strength = editing.effectiveInvestment(0) / 5.0;
-        int lineStep = compact ? Math.max(12, Math.min(18, (bodyBottom - (investmentY + 24)) / 3)) : 21;
+        int lineStep = compact ? Math.clamp((bodyBottom - (investmentY + 24)) / 3, 12, 18) : 21;
         int statsY = compact ? investmentY + 24 : 170;
         addLabelLiteral(fit(tr("screen.academy.darkmatter_creation.stats",
                         String.format("%.0f", 8 + 2 * strength),
@@ -296,8 +298,7 @@ public final class DarkmatterCreationScreen extends UiScreen {
         addLabelLiteral(fit(summonStatus != null ? summonStatus : errors.isEmpty()
                                 ? tr("screen.academy.darkmatter_creation.valid")
                                 : tr("screen.academy.darkmatter_creation.invalid",
-                                errors.stream().map(this::validationError).toList().stream()
-                                        .collect(Collectors.joining(", "))),
+                                String.join(", ", errors.stream().map(this::validationError).toList())),
                         compact ? contentW : 306),
                 marginX, Math.min(bodyBottom - 12, statsY + lineStep * 2));
     }
@@ -306,8 +307,8 @@ public final class DarkmatterCreationScreen extends UiScreen {
         int startX = compact ? 14 : 24;
         int bodyBottom = panelHeight - 36;
         int firstY = compact ? 64 : 78;
-        int gap = compact ? Math.max(18, Math.min(28, (bodyBottom - firstY) / 4)) : 35;
-        int btnH = compact ? Math.max(16, Math.min(24, gap - 3)) : 24;
+        int gap = compact ? Math.clamp((bodyBottom - firstY) / 4, 18, 28) : 35;
+        int btnH = compact ? Math.clamp(gap - 3, 16, 24) : 24;
         addCycleButton(startX, firstY, btnH, "screen.academy.darkmatter_creation.part.head",
                 editing.head(), HEADS, value -> replaceParts(
                         value, editing.torso(), editing.limbs(), editing.additional()));
@@ -326,7 +327,7 @@ public final class DarkmatterCreationScreen extends UiScreen {
         int startX = compact ? 14 : 24;
         int bodyBottom = panelHeight - 48;
         int firstY = compact ? 63 : 75;
-        int gap = compact ? Math.max(18, Math.min(31, (bodyBottom - firstY) / 4)) : 40;
+        int gap = compact ? Math.clamp((bodyBottom - firstY) / 4, 18, 31) : 40;
         addPhaseSlider(startX, firstY, tr("screen.academy.darkmatter_creation.part.head"),
                 editing.headAlpha(), 0);
         addPhaseSlider(startX, firstY + gap, tr("screen.academy.darkmatter_creation.part.torso"),
@@ -346,8 +347,8 @@ public final class DarkmatterCreationScreen extends UiScreen {
         var columnWidth = Math.max(48, (panelWidth - marginX * 2 - (columns - 1) * 6) / columns);
         int bodyBottom = panelHeight - 48;
         int startY = compact ? 64 : 73;
-        var rowGap = compact ? Math.max(19, Math.min(28, (bodyBottom - startY) / 3)) : 35;
-        int btnH = compact ? Math.max(16, Math.min(21, rowGap - 3)) : 21;
+        var rowGap = compact ? Math.clamp((bodyBottom - startY) / 3, 19, 28) : 35;
+        int btnH = compact ? Math.clamp(rowGap - 3, 16, 21) : 21;
         for (var i = 0; i < MODULES.length; i++) {
             var module = MODULES[i];
             var enabled = editing.modules().contains(module);
@@ -367,7 +368,7 @@ public final class DarkmatterCreationScreen extends UiScreen {
     private void buildSummonedTab() {
         var roster = snapshot.roster;
         int marginX = compact ? 14 : 24;
-        int dismantleW = Math.min(82, Math.max(54, panelWidth / 4));
+        int dismantleW = Math.clamp(panelWidth / 4, 54, 82);
         var rowsPerPage = compact ? Math.clamp((panelHeight - 104) / 30, 1, 4) : 6;
         var from = Math.min(roster.size(), rosterPage * rowsPerPage);
         var to = Math.min(roster.size(), from + rowsPerPage);
@@ -401,7 +402,7 @@ public final class DarkmatterCreationScreen extends UiScreen {
             rosterPage = Math.clamp((roster.size() - 1) / rowsPerPage, 0, rosterPage + 1);
             rebuild();
         }, false, false);
-        int dismantleAllW = Math.min(132, Math.max(76, panelWidth - marginX * 2 - 64));
+        int dismantleAllW = Math.clamp(panelWidth - marginX * 2 - 64, 76, 132);
         addButton(panelWidth - marginX - dismantleAllW, controlsY, dismantleAllW, 18,
                 tr("screen.academy.darkmatter_creation.dismantle_all"),
                 () -> MisakaNetworkClient.send(new DarkmatterCreation.DismantlePacket(true, null)),
@@ -472,13 +473,13 @@ public final class DarkmatterCreationScreen extends UiScreen {
                 label, alphaPercent, 100 - alphaPercent);
     }
 
-    private ButtonWidget addButton(int x, int y, int width, int height, String text,
+    private void addButton(int x, int y, int width, int height, String text,
                                    Runnable action, boolean selected, boolean danger) {
-        return addButton(x, y, width, height, text, action, selected, danger, false);
+        addButton(x, y, width, height, text, action, selected, danger, false);
     }
 
-    private ButtonWidget addButton(int x, int y, int width, int height, String text,
-                                   Runnable action, boolean selected, boolean danger, boolean primary) {
+    private void addButton(int x, int y, int width, int height, String text,
+                           Runnable action, boolean selected, boolean danger, boolean primary) {
         var button = new ButtonWidget();
         button.setLayoutParams(new FrameLayoutWidget.LayoutParams().size(width, height)
                 .gravity(Gravity.TOP_LEFT).margin(x, y, 0, 0));
@@ -498,7 +499,6 @@ public final class DarkmatterCreationScreen extends UiScreen {
                 .sizeMode(SizeMode.MATCH_PARENT).gravity(Gravity.CENTER));
         button.addChild("label", label);
         panel.addChild("button_" + widgetCounter++, button);
-        return button;
     }
 
     private void addRule(int x, int y, int width, int height, int color) {
@@ -574,7 +574,7 @@ public final class DarkmatterCreationScreen extends UiScreen {
     private static int moduleCost(String raw) {
         var id = ResourceLocation.tryParse(raw);
         return id == null ? 0 : DarkmatterCreatureRegistries.module(id)
-                .map(type -> type.budgetCost()).orElse(0);
+                .map(DarkmatterCreatureModuleType::budgetCost).orElse(0);
     }
 
     private static String localizedOrFallback(String key, String fallback) {

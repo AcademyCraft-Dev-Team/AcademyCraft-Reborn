@@ -104,7 +104,7 @@ public final class VectorExternalAttackClassifier {
                 ? VectorExecutionPolicy.safeDefault()
                 : profile.executionPolicy();
         var fingerprint = VectorAttackFingerprint.compute(
-                defender.serverLevel().getGameTime(),
+                defender.level().getGameTime(),
                 defender.getId(),
                 source,
                 inference.origin(),
@@ -199,7 +199,7 @@ public final class VectorExternalAttackClassifier {
                 && causing.distanceToSqr(defender) <= MELEE_DISTANCE_SQR;
     }
 
-    static boolean isExplicitlyDeniedDamageName(String name) {
+    static boolean isExplicitlyDeniedDamageName(@Nullable String name) {
         return name != null && DENIED_DAMAGE_NAMES.contains(name.toLowerCase(Locale.ROOT));
     }
 

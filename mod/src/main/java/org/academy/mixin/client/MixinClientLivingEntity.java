@@ -8,6 +8,7 @@ import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import org.academy.internal.client.ability.VectorReflectionClientRuntime;
+import org.jspecify.annotations.Nullable;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
@@ -23,10 +24,10 @@ public abstract class MixinClientLivingEntity {
     )
     private void academy$protectVectorReflectionEffect(
             MobEffectInstance effect,
-            Entity source,
+            Entity ignoredSource,
             CallbackInfoReturnable<Boolean> cir
     ) {
-        if ((Object) this instanceof LocalPlayer player
+        if (LivingEntity.class.cast(this) instanceof LocalPlayer player
                 && VectorReflectionClientRuntime.shouldReflectEffect(player, effect)) {
             cir.setReturnValue(false);
         }
@@ -37,7 +38,7 @@ public abstract class MixinClientLivingEntity {
             MobEffectInstance effect,
             CallbackInfoReturnable<Boolean> cir
     ) {
-        if ((Object) this instanceof LocalPlayer player
+        if (LivingEntity.class.cast(this) instanceof LocalPlayer player
                 && VectorReflectionClientRuntime.shouldReflectEffect(player, effect)) {
             cir.setReturnValue(false);
         }
@@ -50,10 +51,10 @@ public abstract class MixinClientLivingEntity {
     )
     private void academy$protectVectorReflectionForcedEffect(
             MobEffectInstance effect,
-            Entity source,
+            Entity ignoredSource,
             CallbackInfo ci
     ) {
-        if ((Object) this instanceof LocalPlayer player
+        if (LivingEntity.class.cast(this) instanceof LocalPlayer player
                 && VectorReflectionClientRuntime.shouldReflectEffect(player, effect)) {
             ci.cancel();
         }
@@ -64,7 +65,7 @@ public abstract class MixinClientLivingEntity {
             Holder<MobEffect> effect,
             CallbackInfoReturnable<Boolean> cir
     ) {
-        if (!cir.getReturnValue() || !((Object) this instanceof LocalPlayer player)) return;
+        if (!cir.getReturnValue() || !(LivingEntity.class.cast(this) instanceof LocalPlayer player)) return;
         if (VectorReflectionClientRuntime.shouldReflectEffect(player, new MobEffectInstance(effect))) {
             cir.setReturnValue(false);
         }
@@ -72,11 +73,11 @@ public abstract class MixinClientLivingEntity {
 
     @Inject(method = "getEffect", at = @At("RETURN"), cancellable = true)
     private void academy$protectVectorReflectionGetEffect(
-            Holder<MobEffect> effect,
-            CallbackInfoReturnable<MobEffectInstance> cir
+            Holder<MobEffect> ignoredEffect,
+            CallbackInfoReturnable<@Nullable MobEffectInstance> cir
     ) {
         var instance = cir.getReturnValue();
-        if ((Object) this instanceof LocalPlayer player
+        if (LivingEntity.class.cast(this) instanceof LocalPlayer player
                 && VectorReflectionClientRuntime.shouldReflectEffect(player, instance)) {
             cir.setReturnValue(null);
         }
@@ -84,7 +85,7 @@ public abstract class MixinClientLivingEntity {
 
     @Inject(method = "isDeadOrDying", at = @At("RETURN"), cancellable = true)
     private void academy$protectVectorReflectionDying(CallbackInfoReturnable<Boolean> cir) {
-        if ((Object) this instanceof LocalPlayer player
+        if (LivingEntity.class.cast(this) instanceof LocalPlayer player
                 && VectorReflectionClientRuntime.isProtected(player)) {
             cir.setReturnValue(false);
         }
@@ -92,7 +93,7 @@ public abstract class MixinClientLivingEntity {
 
     @Inject(method = "isAlive", at = @At("RETURN"), cancellable = true)
     private void academy$protectVectorReflectionAlive(CallbackInfoReturnable<Boolean> cir) {
-        if ((Object) this instanceof LocalPlayer player
+        if (LivingEntity.class.cast(this) instanceof LocalPlayer player
                 && VectorReflectionClientRuntime.isProtected(player)) {
             cir.setReturnValue(true);
         }
@@ -100,7 +101,7 @@ public abstract class MixinClientLivingEntity {
 
     @Inject(method = "remove", at = @At("HEAD"), cancellable = true)
     private void academy$protectVectorReflectionRemoval(Entity.RemovalReason reason, CallbackInfo ci) {
-        if ((Object) this instanceof LocalPlayer player
+        if (LivingEntity.class.cast(this) instanceof LocalPlayer player
                 && VectorReflectionClientRuntime.isProtected(player)
                 && reason != Entity.RemovalReason.CHANGED_DIMENSION
                 && reason != Entity.RemovalReason.UNLOADED_WITH_PLAYER) {
@@ -111,7 +112,7 @@ public abstract class MixinClientLivingEntity {
 
     @Inject(method = "kill", at = @At("HEAD"), cancellable = true)
     private void academy$protectVectorReflectionKill(CallbackInfo ci) {
-        if ((Object) this instanceof LocalPlayer player
+        if (LivingEntity.class.cast(this) instanceof LocalPlayer player
                 && VectorReflectionClientRuntime.isProtected(player)) {
             VectorReflectionClientRuntime.sanitize(player);
             ci.cancel();
@@ -119,8 +120,8 @@ public abstract class MixinClientLivingEntity {
     }
 
     @Inject(method = "die", at = @At("HEAD"), cancellable = true)
-    private void academy$protectVectorReflectionDeath(DamageSource source, CallbackInfo ci) {
-        if ((Object) this instanceof LocalPlayer player
+    private void academy$protectVectorReflectionDeath(DamageSource ignoredSource, CallbackInfo ci) {
+        if (LivingEntity.class.cast(this) instanceof LocalPlayer player
                 && VectorReflectionClientRuntime.isProtected(player)) {
             VectorReflectionClientRuntime.sanitize(player);
             ci.cancel();
@@ -129,20 +130,20 @@ public abstract class MixinClientLivingEntity {
 
     @Inject(method = "knockback", at = @At("HEAD"), cancellable = true)
     private void academy$protectVectorReflectionKnockback(
-            double power,
-            double x,
-            double z,
+            double ignoredPower,
+            double ignoredX,
+            double ignoredZ,
             CallbackInfo ci
     ) {
-        if ((Object) this instanceof LocalPlayer player
+        if (LivingEntity.class.cast(this) instanceof LocalPlayer player
                 && VectorReflectionClientRuntime.isProtected(player)) {
             ci.cancel();
         }
     }
 
     @Inject(method = "animateHurt", at = @At("HEAD"), cancellable = true)
-    private void academy$protectVectorHurtAnimation(float direction, CallbackInfo ci) {
-        if ((Object) this instanceof LocalPlayer player
+    private void academy$protectVectorHurtAnimation(float ignoredDirection, CallbackInfo ci) {
+        if (LivingEntity.class.cast(this) instanceof LocalPlayer player
                 && VectorReflectionClientRuntime.isProtected(player)) {
             VectorReflectionClientRuntime.sanitize(player);
             ci.cancel();
@@ -150,8 +151,8 @@ public abstract class MixinClientLivingEntity {
     }
 
     @Inject(method = "handleDamageEvent", at = @At("HEAD"), cancellable = true)
-    private void academy$protectVectorDamageEvent(DamageSource source, CallbackInfo ci) {
-        if ((Object) this instanceof LocalPlayer player
+    private void academy$protectVectorDamageEvent(DamageSource ignoredSource, CallbackInfo ci) {
+        if (LivingEntity.class.cast(this) instanceof LocalPlayer player
                 && VectorReflectionClientRuntime.isProtected(player)) {
             VectorReflectionClientRuntime.sanitize(player);
             ci.cancel();
@@ -161,7 +162,7 @@ public abstract class MixinClientLivingEntity {
     @Inject(method = "handleEntityEvent", at = @At("HEAD"), cancellable = true)
     private void academy$protectVectorDamageState(byte state, CallbackInfo ci) {
         if ((state == 2 || state == 3)
-                && (Object) this instanceof LocalPlayer player
+                && LivingEntity.class.cast(this) instanceof LocalPlayer player
                 && VectorReflectionClientRuntime.isProtected(player)) {
             VectorReflectionClientRuntime.sanitize(player);
             ci.cancel();

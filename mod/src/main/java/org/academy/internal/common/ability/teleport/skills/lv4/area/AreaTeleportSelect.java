@@ -198,10 +198,10 @@ public final class AreaTeleportSelect extends Skill {
             if (pos == null) return;
             var uuid = player.getUUID();
             if (!AreaTeleportState.hasPending(uuid)) {
-                AreaTeleportState.setFirstCorner(uuid, player.serverLevel().dimension(), pos);
-            } else if (AreaTeleportState.complete(uuid, player.serverLevel().dimension(), pos,
+                AreaTeleportState.setFirstCorner(uuid, player.level().dimension(), pos);
+            } else if (AreaTeleportState.complete(uuid, player.level().dimension(), pos,
                     maximumAxis(player)) == null) {
-                AreaTeleportState.setFirstCorner(uuid, player.serverLevel().dimension(), pos);
+                AreaTeleportState.setFirstCorner(uuid, player.level().dimension(), pos);
             }
             (AreaTeleportState.hasPending(uuid) ? SkillSounds.AREA_TELEPORT_SELECT_FIRST : SkillSounds.AREA_TELEPORT_SELECT_SECOND).play(player);
             sync(player);
@@ -209,7 +209,7 @@ public final class AreaTeleportSelect extends Skill {
 
         private static int maximumAxis(ServerPlayer player) {
             var milestone = Skills.AREA_TELEPORT_SELECT.get().getEffectiveProficiencyMilestone(player);
-            var designed = milestone >= 3 ? 40 : milestone >= 2 ? 36 : 32;
+            var designed = milestone >= 3 ? 40 : milestone == 2 ? 36 : 32;
             return Math.min(designed, ProficiencyPolicy.server(player).maxAreaTeleportAxis());
         }
 

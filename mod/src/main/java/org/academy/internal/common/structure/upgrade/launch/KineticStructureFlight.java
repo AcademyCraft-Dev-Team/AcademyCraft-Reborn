@@ -180,17 +180,16 @@ public final class KineticStructureFlight {
         var entitySweep = new PreparedStructureImpactSweep(
                 body.localBoxes(), flight.previousPose, testedPose);
         for (var entity : candidates) {
-            var living = entity;
-            if (living == actor || !living.isAlive() || living.isSpectator()
-                    || TeamRelations.areAllied(actor, living) || PvpSetting.shouldPrevent(actor, living)) continue;
-            var tested = entitySweep.test(living.getBoundingBox(), budget.shapeTests);
+            if (entity == actor || !entity.isAlive() || entity.isSpectator()
+                    || TeamRelations.areAllied(actor, entity) || PvpSetting.shouldPrevent(actor, entity)) continue;
+            var tested = entitySweep.test(entity.getBoundingBox(), budget.shapeTests);
             budget.shapeTests -= tested.tests();
             if (!tested.complete()) { flight.finished = true; return; }
             if (!tested.intersects()) continue;
             var skill = Skills.KINETIC_THROW.get();
-            if (living.hurt(SkillDamageSource.of(actor, skill), KineticThrow.structureDamage(flight.cells))) {
-                skill.onHurt(actor, living, KineticThrow.structureDamage(flight.cells));
-                flight.directHit = living.getUUID();
+            if (entity.hurt(SkillDamageSource.of(actor, skill), KineticThrow.structureDamage(flight.cells))) {
+                skill.onHurt(actor, entity, KineticThrow.structureDamage(flight.cells));
+                flight.directHit = entity.getUUID();
                 impact(flight, actor, access, body, center); return;
             }
         }

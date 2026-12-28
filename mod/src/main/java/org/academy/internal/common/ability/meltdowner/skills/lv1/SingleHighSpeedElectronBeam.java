@@ -10,7 +10,6 @@ import net.minecraft.util.Mth;
 import net.minecraft.world.entity.projectile.ProjectileUtil;
 import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.phys.AABB;
-import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 import org.academy.AcademyCraftClient;
 import org.academy.AcademyCraftConfig;
@@ -25,6 +24,7 @@ import org.academy.api.common.ability.SkillCastPoseId;
 import org.academy.api.common.ability.data.SkillData;
 import org.academy.api.common.gson.TypeHandler;
 import org.academy.api.server.ability.AbilityCastPresentation;
+import org.academy.api.server.ability.WorldBlockTargets;
 import org.academy.api.server.vanilla.MinecraftServerContext;
 import org.academy.internal.common.ability.AbilityCategories;
 import org.academy.internal.common.ability.SkillNames;
@@ -151,6 +151,7 @@ public final class SingleHighSpeedElectronBeam extends Skill {
                 .of(AbilityCategories.MELTDOWNER.get())
                 .damage()
                 .level(AbilityLevel.LEVEL1)
+                .programCast(Server::tryAutomatedAttack)
                 .energyCost(5_000)
                 .cpCost(15)
                 .iterationTicks(10)
@@ -301,16 +302,7 @@ public final class SingleHighSpeedElectronBeam extends Skill {
             var look = player.getLookAngle();
             if (!isFiniteDirection(look)) return eye;
             var end = eye.add(look.normalize().scale(range));
-            var blockHit = level.clip(new ClipContext(
-                    eye,
-                    end,
-                    ClipContext.Block.COLLIDER,
-                    ClipContext.Fluid.NONE,
-                    player
-            ));
-            var entityRayEnd = blockHit.getType() == HitResult.Type.MISS
-                    ? end
-                    : blockHit.getLocation();
+            var entityRayEnd = WorldBlockTargets.clip(player, eye, end, ClipContext.Block.COLLIDER).position();
             var entityHit = ProjectileUtil.getEntityHitResult(
                     level,
                     player,

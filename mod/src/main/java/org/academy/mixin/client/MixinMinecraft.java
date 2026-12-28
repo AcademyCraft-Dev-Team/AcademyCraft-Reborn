@@ -40,7 +40,7 @@ public abstract class MixinMinecraft {
 
     @WrapMethod(method = "runTick")
     private void academy$withRenderClock(boolean advanceGameTime, Operation<Void> original) {
-        TemporalClientClocks.beginFrame((Minecraft) (Object) this, timer, advanceGameTime);
+        TemporalClientClocks.beginFrame(Minecraft.class.cast(this), timer, advanceGameTime);
         try {
             original.call(advanceGameTime);
         } finally {
@@ -71,28 +71,33 @@ public abstract class MixinMinecraft {
     @Final
     private Window window;
 
+    @Inject(method = "setWindowActive", at = @At("HEAD"))
+    private void academy$cancelUnfocusedTaps(boolean active, CallbackInfo ignoredCi) {
+        if (!active) InputSystem.cancelPendingTaps();
+    }
+
     @Inject(method = "onResourceLoadFinished", at = @At("RETURN"))
-    private void academy$onResourceLoadFinished(CallbackInfo ci) {
+    private void academy$onResourceLoadFinished(CallbackInfo ignoredCi) {
         AcademyCraftClient.onResourceLoadFinished();
     }
 
     @Inject(method = "runTick", at = @At("HEAD"))
-    private void runTick(CallbackInfo info) {
-        AbilityAttackInput.tick((Minecraft) (Object) this);
+    private void runTick(CallbackInfo ignoredInfo) {
+        AbilityAttackInput.tick(Minecraft.class.cast(this));
         NeoForge.EVENT_BUS.post(new MainLoopEvent());
-        SubLevelClientInteraction.tick((Minecraft) (Object) this);
-        VectorReflectionClientRuntime.tick((Minecraft) (Object) this);
-        InputSystem.updateImGuiMouseCapture((Minecraft) (Object) this);
+        SubLevelClientInteraction.tick(Minecraft.class.cast(this));
+        VectorReflectionClientRuntime.tick(Minecraft.class.cast(this));
+        InputSystem.updateImGuiMouseCapture(Minecraft.class.cast(this));
     }
 
     @Inject(method = "close", at = @At("HEAD"), require = 0)
-    private void close(CallbackInfo ci) {
+    private void close(CallbackInfo ignoredCi) {
         VectorReflectionClientRuntime.shutdown();
         AcademyCraftClient.closeClientResources();
     }
 
     @Inject(method = "resizeDisplay", at = @At("TAIL"))
-    private void resize(CallbackInfo ci) {
+    private void resize(CallbackInfo ignoredCi) {
         var event = new ResizeDisplayEvent(window.getWidth(), window.getHeight());
         NeoForge.EVENT_BUS.post(event);
     }
@@ -112,23 +117,23 @@ public abstract class MixinMinecraft {
     }
 
     @Inject(method = "startAttack", at = @At(value = "INVOKE", target = "Lnet/neoforged/neoforge/client/ClientHooks;onClickInput"))
-    private void academy$attackReached(CallbackInfoReturnable<Boolean> cir) {
+    private void academy$attackReached(CallbackInfoReturnable<Boolean> ignoredCir) {
         ActionReplay.markAttack();
     }
 
     @Inject(method = "continueAttack", at = @At(value = "INVOKE", target = "Lnet/neoforged/neoforge/client/ClientHooks;onClickInput"))
-    private void academy$mineReached(CallbackInfo ci) {
+    private void academy$mineReached(CallbackInfo ignoredCi) {
         ActionReplay.markAttack();
     }
 
     @Inject(method = "startUseItem", at = @At(value = "INVOKE", target = "Lnet/neoforged/neoforge/client/ClientHooks;onClickInput"))
-    private void academy$useReached(CallbackInfo ci) {
+    private void academy$useReached(CallbackInfo ignoredCi) {
         ActionReplay.markUse();
     }
 
     @Inject(method = "handleKeybinds", at = @At("HEAD"))
-    private void academy$dispatchAttackInput(CallbackInfo ci) {
-        var minecraft = (Minecraft) (Object) this;
+    private void academy$dispatchAttackInput(CallbackInfo ignoredCi) {
+        var minecraft = Minecraft.class.cast(this);
         TemporalClientRuntime.runInputFallback(() -> AbilityAttackInput.handleKeybinds(minecraft));
         if (!TemporalClientRuntime.worldInputFrozen(minecraft)) return;
         var options = minecraft.options;
@@ -148,7 +153,7 @@ public abstract class MixinMinecraft {
 
     @Inject(method = "startAttack", at = @At("HEAD"), cancellable = true)
     private void academy$routeStructureAttack(CallbackInfoReturnable<Boolean> cir) {
-        var minecraft = (Minecraft) (Object) this;
+        var minecraft = Minecraft.class.cast(this);
         if (TerminalHud.Companion.blocksWorldAction(minecraft.options.keyAttack)
                 || TemporalClientRuntime.worldInputFrozen(minecraft)
                 || ClientAddonHooks.blocksWorldInteraction(true)) {
@@ -168,7 +173,7 @@ public abstract class MixinMinecraft {
 
     @Inject(method = "continueAttack", at = @At("HEAD"), cancellable = true)
     private void academy$routeStructureMining(boolean down, CallbackInfo ci) {
-        var minecraft = (Minecraft) (Object) this;
+        var minecraft = Minecraft.class.cast(this);
         if (TerminalHud.Companion.blocksWorldAction(minecraft.options.keyAttack)
                 || TemporalClientRuntime.worldInputFrozen(minecraft)
                 || ClientAddonHooks.blocksWorldInteraction(down)) {
@@ -188,7 +193,7 @@ public abstract class MixinMinecraft {
 
     @Inject(method = "startUseItem", at = @At("HEAD"), cancellable = true)
     private void startUseItem(CallbackInfo ci) {
-        var minecraft = (Minecraft) (Object) this;
+        var minecraft = Minecraft.class.cast(this);
         if (TerminalHud.Companion.blocksWorldAction(minecraft.options.keyUse)
                 || NativeStructureMiningClient.isActive() || SubLevelClientInteraction.isMining()
                 || TemporalClientRuntime.worldInputFrozen(minecraft)
@@ -203,7 +208,7 @@ public abstract class MixinMinecraft {
         }
     }
     @Inject(method = "tick", at = @At("HEAD"))
-    private void academy$tickSubLevelContact(CallbackInfo ci) {
+    private void academy$tickSubLevelContact(CallbackInfo ignoredCi) {
         SubLevelClientState.tick();
     }
 }

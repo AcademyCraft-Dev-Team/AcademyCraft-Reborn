@@ -88,10 +88,10 @@ public final class VectorEnvironmentalFeedbackController {
             @Nullable Vec3 sourcePosition,
             boolean downwardFallback
     ) {
-        if (defenderBounds == null || !isFinite(sourcePosition)) return Optional.empty();
+        if (defenderBounds == null || isInvalidVector(sourcePosition)) return Optional.empty();
         var center = defenderBounds.getCenter();
         var toSource = sourcePosition.subtract(center);
-        if (!isFinite(toSource) || toSource.lengthSqr() < DIRECTION_EPSILON) {
+        if (isInvalidVector(toSource) || toSource.lengthSqr() < DIRECTION_EPSILON) {
             if (!downwardFallback) return Optional.empty();
             toSource = new Vec3(0.0, -1.0, 0.0);
         }
@@ -110,10 +110,10 @@ public final class VectorEnvironmentalFeedbackController {
         var environmentKind = EnvironmentKind.fromDamageType(damageTypeId);
         if (environmentKind == null) return false;
 
-        var now = defender.serverLevel().getGameTime();
+        var now = defender.level().getGameTime();
         var key = new FeedbackKey(
                 defender.getUUID(),
-                defender.serverLevel().dimension(),
+                defender.level().dimension(),
                 redirectKind,
                 damageTypeId
         );
@@ -185,7 +185,7 @@ public final class VectorEnvironmentalFeedbackController {
         var bestDistance = Double.POSITIVE_INFINITY;
 
         for (var pos : BlockPos.betweenClosed(from, to)) {
-            var state = defender.serverLevel().getBlockState(pos);
+            var state = defender.level().getBlockState(pos);
             if (!environmentKind.matches(defender.serverLevel(), pos, state)) continue;
             var hazardBounds = environmentKind.hazardBounds(defender.serverLevel(), pos, state);
             if (!hazardBounds.intersects(scanBounds)) continue;
@@ -231,11 +231,11 @@ public final class VectorEnvironmentalFeedbackController {
         return Double.isFinite(distance) ? center.add(direction.scale(distance)) : center;
     }
 
-    private static boolean isFinite(@Nullable Vec3 value) {
-        return value != null
-                && Double.isFinite(value.x)
-                && Double.isFinite(value.y)
-                && Double.isFinite(value.z);
+    private static boolean isInvalidVector(@Nullable Vec3 value) {
+        return value == null
+                || !Double.isFinite(value.x)
+                || !Double.isFinite(value.y)
+                || !Double.isFinite(value.z);
     }
 
     private enum EnvironmentKind {

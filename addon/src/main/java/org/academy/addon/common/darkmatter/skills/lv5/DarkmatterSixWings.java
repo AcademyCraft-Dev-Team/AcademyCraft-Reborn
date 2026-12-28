@@ -1,5 +1,6 @@
 package org.academy.addon.common.darkmatter.skills.lv5;
 
+import org.jspecify.annotations.Nullable;
 import org.lwjgl.glfw.GLFW;
 import com.mojang.blaze3d.platform.InputConstants;
 import io.netty.buffer.ByteBuf;
@@ -206,7 +207,7 @@ public final class DarkmatterSixWings extends Skill {
                     && player.getData(AddonAttachmentTypes.DARKMATTER_SIX_WINGS.get());
         }
 
-        public static float adjustCategoryCost(ServerPlayer player, Skill skill,
+        public static float adjustCategoryCost(@Nullable ServerPlayer player, @Nullable Skill skill,
                                                float baseCost, float adjustedCost) {
             if (player == null || skill == null || !Float.isFinite(baseCost)
                     || !Float.isFinite(adjustedCost) || baseCost < 0.0f || adjustedCost < 0.0f

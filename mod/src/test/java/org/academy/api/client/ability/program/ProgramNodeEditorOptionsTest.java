@@ -14,7 +14,7 @@ class ProgramNodeEditorOptionsTest {
     @Test
     void registrationSuppliesLiteralPlayerSpecificChoicesAndCanBeRemoved() {
         var node = ResourceLocation.fromNamespaceAndPath("test", "learned_method");
-        try (var registration = ProgramNodeEditorOptions.register(node, (field, current) ->
+        try (var ignoredRegistration = ProgramNodeEditorOptions.register(node, (field, current) ->
                 field.equals("binding")
                         ? List.of(new ProgramNodeEditorOptions.Option(
                         new JsonPrimitive("method-1"), Component.literal("Entity.getX()")))

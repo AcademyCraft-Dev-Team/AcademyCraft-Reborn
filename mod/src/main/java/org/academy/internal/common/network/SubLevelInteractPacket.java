@@ -127,7 +127,7 @@ public final class SubLevelInteractPacket extends Packet<ServerGamePacketListene
                     .find(packet.id()).orElse(null);
             if (activation == null) return null;
             var reference = SubLevelStructureRefs.of(subLevel,
-                    player.serverLevel().dimension().location(), activation.generation());
+                    player.level().dimension().location(), activation.generation());
             var localPoint = subLevel.pose().worldToLocalPoint(packet.point());
             return new StructureHit(
                     new SpaceBlockRef(reference, packet.local()),

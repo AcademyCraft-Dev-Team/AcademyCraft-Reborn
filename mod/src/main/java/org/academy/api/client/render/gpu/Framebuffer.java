@@ -2,6 +2,8 @@ package org.academy.api.client.render.gpu;
 
 import org.jspecify.annotations.Nullable;
 
+import java.util.Objects;
+
 import static org.lwjgl.opengl.GL32C.*;
 
 final class Framebuffer implements AutoCloseable {
@@ -14,7 +16,7 @@ final class Framebuffer implements AutoCloseable {
     final int height;
 
     Framebuffer(@Nullable GpuTexture color, @Nullable GpuTexture depth) {
-        var texture = color != null ? color : java.util.Objects.requireNonNull(depth);
+        var texture = color != null ? color : Objects.requireNonNull(depth);
         width = texture.getWidth(0);
         height = texture.getHeight(0);
         glGetIntegerv(GL_VIEWPORT, viewport);

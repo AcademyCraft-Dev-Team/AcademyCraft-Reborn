@@ -18,9 +18,9 @@ public abstract class MixinWardenDiggingBehavior {
             cancellable = true
     )
     private void academy$keepControlledWardenInWorld(
-            ServerLevel level,
+            ServerLevel ignoredLevel,
             Warden warden,
-            long gameTime,
+            long ignoredGameTime,
             CallbackInfo ci
     ) {
         if (!MentalControlRuntime.hasActiveControl(warden)) return;

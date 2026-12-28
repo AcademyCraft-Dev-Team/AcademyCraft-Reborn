@@ -14,7 +14,7 @@ import java.util.Set;
 import java.util.function.Function;
 
 public interface ProgramEditors {
-    public enum Kind {
+    enum Kind {
         ACCELERATOR_GUIDE_STRUCTURE("accelerator", "accelerator_center_motion", Shape.STRUCTURE_MOVE),
         ACCELERATOR_ROTATE_STRUCTURE("accelerator", "accelerator_center_motion", Shape.STRUCTURE_SPIN),
         ELECTROMASTER_GUIDE_STRUCTURE("electromaster", "electromaster_center_motion", Shape.STRUCTURE_MOVE),
@@ -67,7 +67,7 @@ public interface ProgramEditors {
         LOCKED_MINING, FILTERED_BLOCK, ROSTER_GUARD, VORTEX_COMPRESSION, CUT_INTERFERENCE
     }
 
-    public enum Layer {
+    enum Layer {
         COMMON,
         ADVANCED;
 

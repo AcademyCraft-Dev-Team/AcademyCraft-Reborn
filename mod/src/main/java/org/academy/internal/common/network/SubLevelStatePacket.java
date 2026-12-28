@@ -142,7 +142,7 @@ public final class SubLevelStatePacket extends Packet<ClientPacketListener, SubL
     public static void send(ServerPlayer recipient, SubLevelId id, PlotPos plot, StructurePose pose,
                             List<AABB> boxes, NativeStructureView view, boolean removed, boolean fullView) {
         MisakaNetworkServer.send(recipient,
-                new SubLevelStatePacket(recipient.serverLevel().dimension().location(), id, plot, pose, boxes, view, removed, fullView));
+                new SubLevelStatePacket(recipient.level().dimension().location(), id, plot, pose, boxes, view, removed, fullView));
     }
 
     public ResourceLocation dimension() { return dimension; }

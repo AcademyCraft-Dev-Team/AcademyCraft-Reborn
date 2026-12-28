@@ -11,7 +11,7 @@ final class PlasmaConvergenceBlock {
     private PlasmaConvergenceBlock() {
     }
 
-    static SimNode create(VfxBlock block, PortValueSource ports) {
+    static SimNode create(VfxBlock block, PortValueSource ignoredPorts) {
         var properties = block.properties();
         var progressParam = BlockProps.getString(properties, "progress_param", "focus_progress");
         var formationParam = BlockProps.getString(properties, "formation_param", "");

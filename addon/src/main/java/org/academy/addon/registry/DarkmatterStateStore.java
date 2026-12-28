@@ -28,7 +28,7 @@ public final class DarkmatterStateStore {
     public static DarkmatterStateData get(AbilityPlayerData data) {
         var legacy = data.getLegacyState("darkmatterState");
         if (legacy != null && !legacy.isJsonNull()) {
-            DarkmatterStateData migrated = null;
+            DarkmatterStateData migrated;
             try {
                 migrated = ABILITIES.createGson().fromJson(legacy, DarkmatterStateData.class);
             } catch (RuntimeException ignored) {

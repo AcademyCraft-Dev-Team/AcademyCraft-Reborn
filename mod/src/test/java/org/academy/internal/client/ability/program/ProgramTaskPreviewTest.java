@@ -1,27 +1,28 @@
 package org.academy.internal.client.ability.program;
 
-import org.academy.api.client.ability.program.ProgramEditors;
 import com.google.gson.JsonObject;
 import com.mojang.serialization.JsonOps;
 import net.minecraft.resources.ResourceLocation;
 import org.academy.AcademyCraft;
+import org.academy.api.client.ability.program.ProgramEditors;
 import org.academy.api.common.ability.program.*;
-import org.academy.internal.common.ability.program.registry.AbilityProgramDefinitions;
 import org.academy.api.common.ability.program.registry.CommonProgramNodeIds;
-import org.academy.internal.common.ability.program.registry.CommonProgramNodeCatalog;
-import org.academy.internal.common.ability.program.registry.BaseAbilityProgramDefinition;
-import org.academy.internal.common.ability.program.registry.DeclaredProgramDefinitionFixture;
 import org.academy.internal.common.ability.meltdowner.program.MeltdownerProgramNodeIds;
 import org.academy.internal.common.ability.program.ProgramVm;
-import org.academy.api.common.ability.program.ProgramVmResult;
+import org.academy.internal.common.ability.program.registry.AbilityProgramDefinitions;
+import org.academy.internal.common.ability.program.registry.BaseAbilityProgramDefinition;
+import org.academy.internal.common.ability.program.registry.CommonProgramNodeCatalog;
+import org.academy.internal.common.ability.program.registry.DeclaredProgramDefinitionFixture;
 import org.junit.jupiter.api.Test;
 
+import java.math.BigInteger;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
 import java.util.UUID;
-import java.math.BigInteger;
 
+import static org.academy.internal.common.ability.program.editor.DeclaredProgramCatalogFixture.assertEntry;
+import static org.academy.internal.common.ability.program.registry.DeclaredProgramDefinitionFixture.assertCompiled;
 import static org.junit.jupiter.api.Assertions.*;
 
 class ProgramTaskPreviewTest {
@@ -91,7 +92,7 @@ class ProgramTaskPreviewTest {
         var category = AcademyCraft.academy("accelerator");
         var definition = AbilityProgramDefinitions.require(category);
         var id = AcademyCraft.academy("program/accelerator/action/structure/staticize");
-        var entry = definition.editorCatalog().entry(id);
+        var entry = assertEntry(definition.editorCatalog(), id);
         var program = new AbilityProgram(1, UUID.randomUUID(), "legacy", category,
                 new ProgramGraph(List.of(new ProgramGraph.Node(1, id, entry.type().schemaVersion(),
                         entry.defaultConfiguration())), List.of()), ProgramEditorLayout.EMPTY);
@@ -104,7 +105,7 @@ class ProgramTaskPreviewTest {
     void electronBeamRequiresADirectionWhileMiningBeamCanUseTheLookDirection() {
         var definition = AbilityProgramDefinitions.require(AcademyCraft.academy("meltdowner"));
         for (var id : List.of(MeltdownerProgramNodeIds.ELECTRON_BEAM, MeltdownerProgramNodeIds.MINING_BEAM)) {
-            var entry = definition.editorCatalog().entry(id);
+            var entry = assertEntry(definition.editorCatalog(), id);
             var graph = new ProgramGraph(List.of(
                     new ProgramGraph.Node(1, BaseAbilityProgramDefinition.entryId(definition.category()), 1, new JsonObject()),
                     new ProgramGraph.Node(2, id, entry.type().schemaVersion(), entry.defaultConfiguration())),
@@ -128,20 +129,19 @@ class ProgramTaskPreviewTest {
 
     @Test
     void aConstantsConnectedConfigurationInputPreventsAFalseLiteralClaim() {
-        var definition = AbilityProgramDefinitions.require(org.academy.AcademyCraft.academy("accelerator"));
+        var definition = AbilityProgramDefinitions.require(AcademyCraft.academy("accelerator"));
         var scalar = new JsonObject(); scalar.addProperty("type", "big_integer"); scalar.addProperty("value", "3");
         var target = new JsonObject(); target.addProperty("name", "observed");
         target.addProperty("type", ProgramValueTypes.BIG_INTEGER.id().toString());
         var graph = new ProgramGraph(List.of(
-                new ProgramGraph.Node(1, org.academy.internal.common.ability.program.registry.BaseAbilityProgramDefinition.entryId(org.academy.AcademyCraft.academy("accelerator")), 1, new JsonObject()),
+                new ProgramGraph.Node(1, BaseAbilityProgramDefinition.entryId(AcademyCraft.academy("accelerator")), 1, new JsonObject()),
                 new ProgramGraph.Node(2, CommonProgramNodeIds.SCALAR_CONSTANT, 1, scalar),
                 new ProgramGraph.Node(3, CommonProgramNodeIds.GAME_TIME, 1, new JsonObject()),
                 new ProgramGraph.Node(4, CommonProgramNodeIds.VARIABLE_SET, 1, target)), List.of(
                 edge(1, "flow", 4, "flow"), edge(3, "time", 2, "value"), edge(2, "value", 4, "value")));
         var program = new AbilityProgram(1, UUID.randomUUID(), "dynamic constant", definition.category(), graph, ProgramEditorLayout.EMPTY);
-        var compiled = definition.compile(program, Set.of());
-        assertTrue(compiled.valid(), () -> compiled.diagnostics().toString());
-        var session = new ProgramVm.Session(compiled.program());
+        var compiled = assertCompiled(definition.compile(program, Set.of()));
+        var session = new ProgramVm.Session(compiled);
         assertEquals(ProgramVmResult.Status.COMPLETED, session.run(42, 100, definition.executors(), null).status());
         assertEquals(BigInteger.valueOf(42), session.variables().get("observed").value(),
                 "The real executor reads the connected override, not the stored value 3");

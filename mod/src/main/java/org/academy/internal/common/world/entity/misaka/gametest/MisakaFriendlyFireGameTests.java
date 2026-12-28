@@ -1,12 +1,9 @@
 package org.academy.internal.common.world.entity.misaka.gametest;
 
-import java.util.Collection;
-import net.neoforged.neoforge.gametest.GameTestHolder;
-import net.minecraft.gametest.framework.TestFunction;
-import net.minecraft.gametest.framework.GameTestGenerator;
-import org.academy.api.common.gametest.GameTestData;
 import com.mojang.authlib.GameProfile;
+import net.minecraft.gametest.framework.GameTestGenerator;
 import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.gametest.framework.TestFunction;
 import net.minecraft.network.Connection;
 import net.minecraft.network.protocol.PacketFlow;
 import net.minecraft.resources.ResourceLocation;
@@ -16,18 +13,17 @@ import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Rotation;
 import net.minecraft.world.phys.Vec3;
+import net.neoforged.neoforge.gametest.GameTestHolder;
 import org.academy.AcademyCraft;
 import org.academy.api.common.damage.SkillDamageSource;
+import org.academy.api.common.gametest.GameTestData;
 import org.academy.internal.common.ability.Skills;
 import org.academy.internal.common.ability.meltdowner.targeting.MeltdownerTargeting;
-import org.academy.internal.common.world.damagesource.CtaFriendlyFireWhitelist;
-import org.academy.internal.common.world.damagesource.DamageTypes;
-import org.academy.internal.common.world.damagesource.FriendlyFireSetting;
-import org.academy.internal.common.world.damagesource.ReflectedSkillDamageSource;
-import org.academy.internal.common.world.damagesource.SkillDamageUtil;
+import org.academy.internal.common.world.damagesource.*;
 import org.academy.internal.common.world.entity.EntityTypes;
 import org.academy.internal.common.world.entity.misaka.MisakaSisterEntity;
 
+import java.util.Collection;
 import java.util.List;
 import java.util.UUID;
 
@@ -143,7 +139,7 @@ public final class MisakaFriendlyFireGameTests {
         var target = spawnSister(player);
         try {
             var source = SkillDamageSource.of(caster, Skills.ARC_GENERATE.get(),
-                    org.academy.internal.common.world.damagesource.DamageTypes.ELECTRO_DAMAGE);
+                    DamageTypes.ELECTRO_DAMAGE);
             require(target.hurt(source, 2), "Non-player skill damage remains available");
         } finally {
             parkSisterUntilWorldUnload(caster);

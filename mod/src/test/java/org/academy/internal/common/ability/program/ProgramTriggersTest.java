@@ -1,32 +1,35 @@
 package org.academy.internal.common.ability.program;
 
+import com.google.gson.JsonObject;
+import net.minecraft.resources.ResourceLocation;
+import org.academy.AcademyCraft;
+import org.academy.api.common.ability.program.*;
 import org.academy.api.common.ability.program.compile.CompiledProgram;
+import org.academy.api.common.ability.program.registry.CommonProgramNodeIds;
 import org.academy.internal.common.ability.program.editor.ProgramEditorDocument;
 import org.academy.internal.common.ability.program.registry.AbilityProgramDefinitions;
 import org.academy.internal.common.ability.program.registry.CommonProgramNodeCatalog;
-import org.academy.api.common.ability.program.registry.CommonProgramNodeIds;
-import com.google.gson.JsonObject;
-import net.minecraft.resources.ResourceLocation;
-import org.academy.api.common.ability.program.*;
 import org.junit.jupiter.api.Test;
 
 import java.util.List;
+import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
 
+import static org.academy.internal.common.ability.program.editor.DeclaredProgramCatalogFixture.assertEntry;
 import static org.junit.jupiter.api.Assertions.*;
 
 class ProgramTriggersTest {
     @Test
     void triggerNodesHaveOneFlowOutputAndNoInputs() {
-        var catalog = AbilityProgramDefinitions.require(org.academy.AcademyCraft.academy("accelerator")).editorCatalog();
+        var catalog = AbilityProgramDefinitions.require(AcademyCraft.academy("accelerator")).editorCatalog();
         for (var id : List.of(
                 CommonProgramNodeIds.TRIGGER_HURT,
                 CommonProgramNodeIds.TRIGGER_LOOP,
                 CommonProgramNodeIds.TRIGGER_MELEE,
                 CommonProgramNodeIds.TRIGGER_MOVEMENT
         )) {
-            var entry = catalog.entry(id);
+            var entry = assertEntry(catalog, id);
             assertEquals(ProgramNodeRole.ENTRY, entry.type().role());
             assertTrue(entry.defaultSchema().inputs().isEmpty());
             assertEquals(1, entry.defaultSchema().outputs().size());
@@ -40,12 +43,12 @@ class ProgramTriggersTest {
         var selector = ResourceLocation.parse("academy:program/core/query/latest_owned_projectile");
         for (var definition : AbilityProgramDefinitions.all()) {
             var catalog = definition.editorCatalog();
-            var entry = catalog.entry(id);
+            var entry = assertEntry(catalog, id);
             assertEquals(ProgramNodeRole.ENTRY, entry.type().role());
             assertTrue(entry.defaultSchema().inputs().isEmpty());
             assertEquals(ProgramValueTypes.FLOW, entry.defaultSchema().output("flow").orElseThrow().type());
             assertEquals(ProgramValueTypes.FACTOR, entry.defaultSchema().output("projectile").orElseThrow().type());
-            var query = catalog.entry(selector);
+            var query = assertEntry(catalog, selector);
             assertEquals(ProgramNodeRole.QUERY, query.type().role());
             assertTrue(query.defaultSchema().inputs().isEmpty());
             assertEquals(ProgramValueTypes.FACTOR, query.defaultSchema().output("value").orElseThrow().type());
@@ -69,14 +72,14 @@ class ProgramTriggersTest {
         assertThrows(IllegalStateException.class, () -> wrongTrigger.bindLaunch(UUID.randomUUID()));
         var frame = new ProgramExecutionFrame(ProgramActionTransaction.sequential(), null, invocation, null);
         var session = new ProgramVm.Session(compiled(CommonProgramNodeIds.TRIGGER_OWNED_PROJECTILE, new JsonObject()));
-        var result = session.run(0, 16, AbilityProgramDefinitions.require(org.academy.AcademyCraft.academy("accelerator")).executors(), frame);
+        var result = session.run(0, 16, AbilityProgramDefinitions.require(AcademyCraft.academy("accelerator")).executors(), frame);
         assertEquals(ProgramVmResult.Status.FAILED, result.status());
         assertEquals(ProgramVmDiagnostic.ACTION_UNAVAILABLE, result.diagnostic());
     }
 
     @Test
     void periodicAndMovementTriggersMatchTheirConfiguration() {
-        var loop = configuration("interval", 20);
+        var loop = intervalConfiguration(20);
         var loopProgram = program(CommonProgramNodeIds.TRIGGER_LOOP, loop);
         assertTrue(ProgramTriggers.matches(
                 loopProgram, ProgramTriggers.Type.LOOP, null, 20));
@@ -91,7 +94,7 @@ class ProgramTriggersTest {
                 program(CommonProgramNodeIds.TRIGGER_LOOP, loop),
                 ProgramTriggers.Type.LOOP, null, 37));
 
-        var movement = configuration("condition", "sprint");
+        var movement = conditionConfiguration("sprint");
         var movementProgram = program(CommonProgramNodeIds.TRIGGER_MOVEMENT, movement);
         assertTrue(ProgramTriggers.matches(
                 movementProgram,
@@ -108,9 +111,9 @@ class ProgramTriggersTest {
     @Test
     void periodicTriggersToggleInsteadOfRunningAsManualPrograms() {
         assertFalse(ProgramTriggers.acceptsManualExecution(compiled(
-                CommonProgramNodeIds.TRIGGER_LOOP, configuration("interval", 20))));
+                CommonProgramNodeIds.TRIGGER_LOOP, intervalConfiguration(20))));
         assertTrue(ProgramTriggers.acceptsManualExecution(compiled(
-                CommonProgramNodeIds.TRIGGER_MOVEMENT, configuration("condition", "jump"))));
+                CommonProgramNodeIds.TRIGGER_MOVEMENT, conditionConfiguration("jump"))));
         assertFalse(ProgramTriggers.acceptsManualExecution(compiled(
                 CommonProgramNodeIds.TRIGGER_MELEE, new JsonObject())));
         assertFalse(ProgramTriggers.acceptsManualExecution(compiled(
@@ -119,7 +122,7 @@ class ProgramTriggersTest {
 
     @Test
     void togglingPeriodicTriggerPersistsEnabledStateWithoutMutatingOldSnapshot() {
-        var configuration = configuration("interval", 20);
+        var configuration = intervalConfiguration(20);
         configuration.addProperty("enabled", true);
         var original = program(CommonProgramNodeIds.TRIGGER_LOOP, configuration);
 
@@ -144,24 +147,24 @@ class ProgramTriggersTest {
                 enabled.program(), ProgramTriggers.Type.LOOP, null, 20));
         assertTrue(ProgramTriggers.toggleLoop(program(
                 CommonProgramNodeIds.TRIGGER_MOVEMENT,
-                configuration("condition", "jump")
+                conditionConfiguration("jump")
         )).isEmpty());
     }
 
     @Test
     void triggerConfigurationIsBoundedAndOnlyOneEntryIsAllowed() {
-        var catalog = AbilityProgramDefinitions.require(org.academy.AcademyCraft.academy("accelerator")).editorCatalog();
-        var loopDefaults = catalog.entry(CommonProgramNodeIds.TRIGGER_LOOP)
+        var catalog = AbilityProgramDefinitions.require(AcademyCraft.academy("accelerator")).editorCatalog();
+        var loopDefaults = assertEntry(catalog, CommonProgramNodeIds.TRIGGER_LOOP)
                 .defaultConfiguration().getAsJsonObject();
         assertTrue(loopDefaults.get("enabled").getAsBoolean());
         assertEquals(40, loopDefaults.get("interval").getAsInt());
         assertNull(catalog.schema(
                 CommonProgramNodeIds.TRIGGER_LOOP,
-                configuration("interval", -1)
+                intervalConfiguration(-1)
         ));
         assertNull(catalog.schema(
                 CommonProgramNodeIds.TRIGGER_LOOP,
-                configuration("interval", 1201)
+                intervalConfiguration(1201)
         ));
 
         var graph = new ProgramGraph(
@@ -171,7 +174,7 @@ class ProgramTriggersTest {
                 ),
                 List.of()
         );
-        var result = AbilityProgramDefinitions.require(org.academy.AcademyCraft.academy("accelerator")).compile(graph, Set.of());
+        var result = AbilityProgramDefinitions.require(AcademyCraft.academy("accelerator")).compile(graph, Set.of());
         assertFalse(result.valid());
         assertEquals(ProgramDiagnosticCode.MULTIPLE_ENTRIES,
                 result.diagnostics().getFirst().code());
@@ -180,7 +183,7 @@ class ProgramTriggersTest {
                 AbilityProgram.CURRENT_SCHEMA_VERSION,
                 UUID.randomUUID(),
                 "entry-editor-test",
-                org.academy.AcademyCraft.academy("accelerator"),
+                AcademyCraft.academy("accelerator"),
                 ProgramGraph.EMPTY,
                 ProgramEditorLayout.EMPTY
         );
@@ -189,6 +192,7 @@ class ProgramTriggersTest {
                 .orElseThrow();
         var duplicate = document.addNode(CommonProgramNodeIds.TRIGGER_HURT, 80, 0);
         assertFalse(duplicate.successful());
+        assertNotNull(duplicate.diagnostic());
         assertEquals(ProgramDiagnosticCode.MULTIPLE_ENTRIES, duplicate.diagnostic().code());
     }
 
@@ -231,10 +235,10 @@ class ProgramTriggersTest {
             ResourceLocation type,
             JsonObject configuration
     ) {
-        var result = AbilityProgramDefinitions.require(org.academy.AcademyCraft.academy("accelerator"))
+        var result = AbilityProgramDefinitions.require(AcademyCraft.academy("accelerator"))
                 .compile(program(type, configuration), Set.of());
         if (!result.valid()) throw new AssertionError(result.diagnostics());
-        return result.program();
+        return Objects.requireNonNull(result.program());
     }
 
     private static AbilityProgram program(
@@ -245,7 +249,7 @@ class ProgramTriggersTest {
                 AbilityProgram.CURRENT_SCHEMA_VERSION,
                 UUID.randomUUID(),
                 "trigger-test",
-                org.academy.AcademyCraft.academy("accelerator"),
+                AcademyCraft.academy("accelerator"),
                 new ProgramGraph(List.of(node(1, type, configuration)), List.of()),
                 ProgramEditorLayout.EMPTY
         );
@@ -259,15 +263,15 @@ class ProgramTriggersTest {
         return new ProgramGraph.Node(id, type, 1, configuration);
     }
 
-    private static JsonObject configuration(String field, Number value) {
+    private static JsonObject intervalConfiguration(Number value) {
         var configuration = new JsonObject();
-        configuration.addProperty(field, value);
+        configuration.addProperty("interval", value);
         return configuration;
     }
 
-    private static JsonObject configuration(String field, String value) {
+    private static JsonObject conditionConfiguration(String value) {
         var configuration = new JsonObject();
-        configuration.addProperty(field, value);
+        configuration.addProperty("condition", value);
         return configuration;
     }
 }

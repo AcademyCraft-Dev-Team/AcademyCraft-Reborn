@@ -79,7 +79,7 @@ public final class MisakaActiveNetworkData extends SavedData {
         return true;
     }
 
-    public void forceSetActive(UUID playerId, UUID networkId, long gameTime) {
+    public void forceSetActive(@Nullable UUID playerId, @Nullable UUID networkId, long gameTime) {
         if (playerId == null || networkId == null) {
             return;
         }

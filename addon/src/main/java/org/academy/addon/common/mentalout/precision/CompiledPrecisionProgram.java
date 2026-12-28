@@ -16,7 +16,7 @@ public record CompiledPrecisionProgram(
         Map<InputKey, PrecisionGraph.Edge> inputs,
         Map<FlowKey, Integer> flowTargets
 ) {
-    public static CompileResult compile(PrecisionGraph graph) {
+    public static CompileResult compile(@Nullable PrecisionGraph graph) {
         var validation = graph == null
                 ? PrecisionGraph.EMPTY.validate()
                 : graph.validate();

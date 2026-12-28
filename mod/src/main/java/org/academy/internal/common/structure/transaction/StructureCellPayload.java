@@ -98,7 +98,7 @@ public final class StructureCellPayload {
         var input = new TagReader(level.registryAccess(), tag);
         var state = input.read("state", SavedBlockState.CODEC).orElseThrow();
         var entity = TagValues.getCompound(tag, "block_entity").orElse(null);
-        if (state.hasBlockEntity() != (entity != null)) throw new IllegalStateException("Incomplete block entity transfer image");
+        if (state.hasBlockEntity() == (entity == null)) throw new IllegalStateException("Incomplete block entity transfer image");
         return normalize(new StructureBlockData(state, entity));
     }
 

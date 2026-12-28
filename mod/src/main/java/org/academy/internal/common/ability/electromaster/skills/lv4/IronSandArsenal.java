@@ -91,8 +91,8 @@ public class IronSandArsenal extends Skill {
         MisakaNetworkServer.NETWORK_MANAGER.register(Server.class);
     }
 
-    private boolean whip(ServerPlayer player) {
-        return executeActiveWithResource(player, unused -> 0, ctx -> (float) IronSandTuning.massCost(5, ctx.milestone()),
+    private void whip(ServerPlayer player) {
+        executeActiveWithResource(player, unused -> 0, ctx -> (float) IronSandTuning.massCost(5, ctx.milestone()),
                 (unused, unused2) -> {
                     IronSandActions.whip(Server.actor(player), scaledRange(player,
                             IronSandTuning.whipRange(getEffectiveProficiencyMilestone(player))));
@@ -364,7 +364,7 @@ public class IronSandArsenal extends Skill {
         }
 
         @SubscribeEvent
-        public static void onClientTick(ClientTickEvent.Post event) {
+        public static void onClientTick(ClientTickEvent.Post ignored) {
             IronSandArsenal.Client.IronSandVfxClient.tick();
             ElectromasterWeaponVfx.clientTick();
             if (activeSequence != 0 && (Minecraft.getInstance().player == null || Minecraft.getInstance().screen != null))
@@ -372,7 +372,7 @@ public class IronSandArsenal extends Skill {
         }
 
         @SubscribeEvent
-        public static void onLogout(ClientPlayerNetworkEvent.LoggingOut event) {
+        public static void onLogout(ClientPlayerNetworkEvent.LoggingOut ignored) {
             activeSequence = 0;
             sequence = 0;
             IronSandArsenal.Client.IronSandVfxClient.clear();
@@ -505,7 +505,7 @@ public class IronSandArsenal extends Skill {
         }
 
         public static void interceptNearby(ServerPlayer player) {
-            for (var projectile : player.serverLevel().getEntitiesOfClass(Projectile.class, player.getBoundingBox().inflate(2)))
+            for (var projectile : player.level().getEntitiesOfClass(Projectile.class, player.getBoundingBox().inflate(2)))
                 intercept(player, projectile);
         }
     }
@@ -523,16 +523,16 @@ public class IronSandArsenal extends Skill {
             super(player);
             this.sequence = sequence;
             started = heartbeat = player.serverLevel().getServer().getTickCount();
-            dimension = player.serverLevel().dimension();
+            dimension = player.level().dimension();
         }
 
         @SubscribeEvent
-        public void tick(ServerTickEvent.Pre event) {
+        public void tick(ServerTickEvent.Pre ignored) {
             if (ended) return;
-            var now = player.serverLevel().getServer().getTickCount();
+            var now = level().getServer().getTickCount();
             var skill = Skills.IRON_SAND_ARSENAL.get();
             if (!player.isAlive() || player.hasDisconnected() || player.isSpectator() || !skill.isEnabled(player)
-                    || !player.serverLevel().dimension().equals(dimension) || now - heartbeat > 40) {
+                    || !level().dimension().equals(dimension) || now - heartbeat > 40) {
                 unregister();
                 return;
             }

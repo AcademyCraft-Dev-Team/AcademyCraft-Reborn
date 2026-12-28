@@ -72,7 +72,7 @@ public final class ProgramPackageNodes {
                 signature -> new ProgramNodeSchema(inputs(signature.outputs(), true, false), List.of())));
         types.put(CALL, new Type<>(CALL_CODEC, ProgramNodeRole.ACTION, ProgramNodePurity.ACTION,
                 config -> new ProgramNodeSchema(inputs(config.signature().inputs(), true, true),
-                        outputs(config.signature().outputs(), true))));
+                        outputs(config.signature().outputs()))));
         types.put(QUERY, new Type<>(CALL_CODEC, ProgramNodeRole.QUERY, ProgramNodePurity.WORLD_QUERY,
                 config -> new ProgramNodeSchema(inputs(config.signature().inputs(), false, true),
                         dataOutputs(config.signature().outputs()))));
@@ -136,9 +136,9 @@ public final class ProgramPackageNodes {
         return result;
     }
 
-    private static List<ProgramPortDefinition> outputs(List<ProgramPackage.Port> ports, boolean flow) {
+    private static List<ProgramPortDefinition> outputs(List<ProgramPackage.Port> ports) {
         var result = new ArrayList<>(dataOutputs(ports));
-        if (flow) result.addAll(0, flowOutputs(ports));
+        result.addAll(0, flowOutputs(ports));
         return result;
     }
 

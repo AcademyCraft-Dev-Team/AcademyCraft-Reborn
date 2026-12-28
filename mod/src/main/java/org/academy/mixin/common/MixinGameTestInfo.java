@@ -13,7 +13,7 @@ public abstract class MixinGameTestInfo {
     @ModifyExpressionValue(method = "tick", at = @At(value = "INVOKE",
             target = "Lnet/minecraft/gametest/framework/StructureUtils;getStructureBoundingBox(Lnet/minecraft/world/level/block/entity/StructureBlockEntity;)Lnet/minecraft/world/level/levelgen/structure/BoundingBox;"))
     private BoundingBox academy$ensureTestChunks(BoundingBox structureBounds) {
-        var test = (GameTestInfo) (Object) this;
+        var test = GameTestInfo.class.cast(this);
         if (!(test.getTestFunction().function() instanceof GameTestData.Instance)
                 && !test.getStructureName().startsWith(MisakaNetwork.MOD_ID + ":")) return structureBounds;
 
@@ -28,7 +28,7 @@ public abstract class MixinGameTestInfo {
     @ModifyExpressionValue(method = {"startExecution", "tickInternal"}, at = @At(value = "INVOKE",
             target = "Lnet/minecraft/server/level/ServerLevel;getGameTime()J"))
     private long academy$testClock(long gameTime) {
-        var test = (GameTestInfo) (Object) this;
+        var test = GameTestInfo.class.cast(this);
         return test.getTestName().startsWith("academy:") ? test.getLevel().getServer().getTickCount() : gameTime;
     }
 }

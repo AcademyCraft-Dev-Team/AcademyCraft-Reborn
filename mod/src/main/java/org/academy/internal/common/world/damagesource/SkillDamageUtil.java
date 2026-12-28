@@ -33,7 +33,7 @@ public final class SkillDamageUtil {
     private SkillDamageUtil() {
     }
 
-    public static boolean apply(ServerPlayer attacker, LivingEntity target, Skill skill,
+    public static boolean apply(@Nullable ServerPlayer attacker, @Nullable LivingEntity target, Skill skill,
                                 ResourceKey<DamageType> type, float amount) {
         if (attacker == null || target == null || skill == null || type == null) return false;
         if (!(amount > 0.0f) || !Float.isFinite(amount) || !target.isAlive()) return false;
@@ -57,7 +57,7 @@ public final class SkillDamageUtil {
                 () -> target.hurt(source, scaledAmount));
     }
 
-    public static boolean apply(ServerPlayer attacker, LivingEntity target, Skill skill,
+    public static boolean apply(@Nullable ServerPlayer attacker, @Nullable LivingEntity target, Skill skill,
                                 ResourceKey<DamageType> type, float amount, float maximumHealthPart) {
         if (attacker == null || target == null || skill == null || type == null) return false;
         if (!(target.level() instanceof ServerLevel level) || !target.isAlive()
@@ -99,13 +99,13 @@ public final class SkillDamageUtil {
         return applyDirectDamage(level, attacker, target, null, source, amount);
     }
 
-    private static boolean canApplyDirectDamage(ServerLevel level, LivingEntity target,
+    private static boolean cannotApplyDirectDamage(ServerLevel level, LivingEntity target,
                                                 DamageSource source, float amount) {
 
-        return level != null && target != null && source != null && target.level() == level
-                && amount > 0.0f && Float.isFinite(amount) && !target.isRemoved() && target.isAlive()
-                && !target.dead
-                && source.getEntity() != target && source.getDirectEntity() != target;
+        return level == null || target == null || source == null || target.level() != level
+                || !(amount > 0.0f) || !Float.isFinite(amount) || target.isRemoved() || !target.isAlive()
+                || target.dead
+                || source.getEntity() == target || source.getDirectEntity() == target;
     }
 
     public static boolean applyDirectFromHurtServer(
@@ -124,7 +124,7 @@ public final class SkillDamageUtil {
             float amount,
             boolean notifyCustomHurt
     ) {
-        if (!canApplyDirectDamage(level, target, source, amount)) return false;
+        if (cannotApplyDirectDamage(level, target, source, amount)) return false;
         if (ServerAddonHooks.blocksFriendlySkillDamage(target, source)) return false;
         if (!(source.getEntity() instanceof LivingEntity actor)) return false;
         boolean verified = DamageTypes.usesVerifiedTrueHealth(source);
@@ -151,8 +151,8 @@ public final class SkillDamageUtil {
     }
 
     public static boolean applyVerifiedTrueHealth(
-            LivingEntity target,
-            DamageSource source,
+            @Nullable LivingEntity target,
+            @Nullable DamageSource source,
             float amount
     ) {
         if (target == null || source == null
@@ -170,7 +170,7 @@ public final class SkillDamageUtil {
     private static boolean applyDirectDamage(ServerLevel level, @Nullable ServerPlayer attacker,
                                                    LivingEntity target, @Nullable Skill skill,
                                                    DamageSource source, float amount) {
-        if (!canApplyDirectDamage(level, target, source, amount)) return false;
+        if (cannotApplyDirectDamage(level, target, source, amount)) return false;
         if (AtmosphereShield.Server.negateDamage(target, source, amount)) return false;
         try (var ignored = HealthDamageObservations.begin(target, source, amount)) {
             return applyDirectWithFallback(level, attacker, target, skill, source, amount);
@@ -180,16 +180,15 @@ public final class SkillDamageUtil {
     private static boolean applyDirectWithFallback(ServerLevel level, @Nullable ServerPlayer attacker,
                                                    LivingEntity target, @Nullable Skill skill,
                                                    DamageSource source, float amount) {
-        if (!canApplyDirectDamage(level, target, source, amount)) return false;
+        if (cannotApplyDirectDamage(level, target, source, amount)) return false;
         var beforeHealth = target.getHealth();
         var beforeAbsorption = target.getAbsorptionAmount();
-        var invoker = target;
-        var containers = invoker.damageContainers;
+        var containers = target.damageContainers;
         var container = new DamageContainer(source, amount);
         containers.push(container);
 
         try {
-            invoker.actuallyHurt(source, amount);
+            target.actuallyHurt(source, amount);
         } catch (Throwable error) {
             LOGGER.warn(
                     "Direct actuallyHurt failed for {}; preserving any damage already committed",
@@ -243,12 +242,11 @@ public final class SkillDamageUtil {
             notifyCompletedDamage(target, () -> level.broadcastDamageEvent(target, source));
         }
         notifyCompletedDamage(target, () -> {
-            var invoker = target;
             if (lethal) {
-                var sound = invoker.getDeathSound();
-                if (sound != null) target.playSound(sound, invoker.getSoundVolume(), target.getVoicePitch());
+                var sound = target.getDeathSound();
+                if (sound != null) target.playSound(sound, target.getSoundVolume(), target.getVoicePitch());
             } else {
-                invoker.playHurtSound(source);
+                target.playHurtSound(source);
             }
         });
     }
@@ -265,7 +263,6 @@ public final class SkillDamageUtil {
             boolean checkDeathProtection
     ) {
         HealthDamageObservations.recordDamageLifecycle(target, source);
-        var invoker = target;
         if (attacker != null) {
             target.setLastHurtByPlayer(attacker);
             target.lastHurtByPlayerTime = 100;
@@ -273,11 +270,11 @@ public final class SkillDamageUtil {
         } else if (source.getEntity() instanceof LivingEntity livingAttacker) {
             target.setLastHurtByMob(livingAttacker);
         }
-        invoker.lastHurt = originalAmount;
-        invoker.lastDamageSource = source;
-        invoker.lastDamageStamp = level.getGameTime();
+        target.lastHurt = originalAmount;
+        target.lastDamageSource = source;
+        target.lastDamageStamp = level.getGameTime();
         if (confirmedLethal) {
-            var protectedFromDeath = checkDeathProtection && invoker.checkTotemDeathProtection(source);
+            var protectedFromDeath = checkDeathProtection && target.checkTotemDeathProtection(source);
             if (protectedFromDeath && !DamageTypes.usesVerifiedTrueHealth(source)) {
                 confirmedLethal = false;
             } else {

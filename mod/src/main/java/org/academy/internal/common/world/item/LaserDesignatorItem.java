@@ -1,6 +1,7 @@
 package org.academy.internal.common.world.item;
 
 import net.minecraft.world.InteractionResultHolder;
+import org.jspecify.annotations.Nullable;
 import java.util.List;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
@@ -28,7 +29,7 @@ public final class LaserDesignatorItem extends Item {
         super(properties.stacksTo(1));
     }
 
-    public static Optional<UUID> boundSatellite(ItemStack stack) {
+    public static Optional<UUID> boundSatellite(@Nullable ItemStack stack) {
         if (stack == null || stack.isEmpty() || !stack.is(Items.LASER_DESIGNATOR.get())) {
             return Optional.empty();
         }
@@ -43,7 +44,7 @@ public final class LaserDesignatorItem extends Item {
         stack.remove(ItemDataComponents.DESIGNATOR_SATELLITE_ID.get());
     }
 
-    public static boolean isDesignator(ItemStack stack) {
+    public static boolean isDesignator(@Nullable ItemStack stack) {
         return stack != null && !stack.isEmpty() && stack.is(Items.LASER_DESIGNATOR.get());
     }
 

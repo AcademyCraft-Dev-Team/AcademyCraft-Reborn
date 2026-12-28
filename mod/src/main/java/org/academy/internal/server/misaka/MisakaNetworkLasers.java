@@ -15,7 +15,7 @@ public final class MisakaNetworkLasers {
     private MisakaNetworkLasers() {
     }
 
-    public static List<BlockPos> listUnbound(ServerLevel level, @Nullable BlockPos connectedNodePos) {
+    public static List<BlockPos> listUnbound(@Nullable ServerLevel level, @Nullable BlockPos connectedNodePos) {
         var result = new ArrayList<BlockPos>();
         if (level == null || connectedNodePos == null) {
             return result;
@@ -67,7 +67,7 @@ public final class MisakaNetworkLasers {
             int limit
     ) {
         var selectable = listUnbound(level, connectedNodePos);
-        int cap = Math.max(0, Math.min(limit, selectable.size()));
+        int cap = Math.clamp(limit, 0, selectable.size());
         var rows = new ArrayList<LaserRow>(cap);
         for (int i = 0; i < cap; i++) {
             var pos = selectable.get(i).immutable();

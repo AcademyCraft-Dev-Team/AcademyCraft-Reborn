@@ -1,7 +1,6 @@
 package org.academy.internal.common.sublevel;
 
 import net.minecraft.core.BlockPos;
-import net.minecraft.server.level.ServerChunkCache;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.chunk.LevelChunk;
@@ -31,7 +30,7 @@ public final class TargetedChunkDurability {
             throw new IllegalStateException("Targeted chunk durability requires the server thread");
         }
         if (chunks.isEmpty()) return true;
-        if (!(level.getChunkSource() instanceof ServerChunkCache cache)) return false;
+        var cache = level.getChunkSource();
         try {
             for (var pos : chunks) {
                 LevelChunk chunk = cache.getChunkNow(pos.x, pos.z);

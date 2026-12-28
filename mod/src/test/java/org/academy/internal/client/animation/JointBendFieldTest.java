@@ -73,7 +73,6 @@ class JointBendFieldTest {
 
             Vector3f horiz = new Vector3f(p1).sub(p0);
             Vector3f vert = new Vector3f(p3).sub(p0);
-            Vector3f cross = new Vector3f(horiz).cross(vert);
 
             Vector3f outwardAreaVec = new Vector3f(vert).cross(horiz);
             float midY = 0.5f * (y0 + y1);

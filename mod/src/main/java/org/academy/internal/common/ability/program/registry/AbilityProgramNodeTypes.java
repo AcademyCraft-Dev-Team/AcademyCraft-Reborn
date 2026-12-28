@@ -16,20 +16,19 @@ public final class AbilityProgramNodeTypes {
 
     static {
         var builtIns = new HashMap<>(CommonProgramNodeCatalog.INSTANCE.types());
-        AbilityProgramDefinitions.all().forEach(definition -> {
-            definition.categoryAndFactorTypes().forEach((id, type) -> {
-                var previous = builtIns.putIfAbsent(id, type);
-                var underlying = type instanceof ProgramGroupAction<?> group ? group.original() : type;
-                if (previous != null && (previous == underlying
-                        || underlying instanceof ProgramFactorCatalog.Adapter<?> adapter && previous == adapter.original())) {
-                    builtIns.put(id, type);
-                    return;
-                }
-                if (previous != null && !previous.equals(type)) {
-                    throw new IllegalStateException("Duplicate built-in program node " + id);
-                }
-            });
-        });
+        AbilityProgramDefinitions.all().forEach(definition ->
+                definition.categoryAndFactorTypes().forEach((id, type) -> {
+                    var previous = builtIns.putIfAbsent(id, type);
+                    var underlying = type instanceof ProgramGroupAction<?> group ? group.original() : type;
+                    if (previous != null && (previous == underlying
+                            || underlying instanceof ProgramFactorCatalog.Adapter<?> adapter && previous == adapter.original())) {
+                        builtIns.put(id, type);
+                        return;
+                    }
+                    if (previous != null && !previous.equals(type)) {
+                        throw new IllegalStateException("Duplicate built-in program node " + id);
+                    }
+                }));
         builtIns.entrySet().stream()
                 .sorted(Comparator.comparing(entry -> entry.getKey().toString()))
                 .forEach(entry -> REGISTER.register(entry.getKey().getPath(), entry::getValue));

@@ -82,7 +82,7 @@ public final class SkillVfxRuntime {
             var snapshot = new SkillVfxPacket(dimension, id, ++revision, beam);
             var hidden = new SkillVfxPacket(dimension, id, revision, new SkillVfxState.End(beam.position(), true));
             observers.removeIf(observer -> {
-                if (observer.hasDisconnected() || observer.serverLevel() != level) return true;
+                if (observer.hasDisconnected() || observer.level() != level) return true;
                 if (distanceSquared(beam, observer.position()) <= 96 * 96) return false;
                 send(observer, hidden);
                 return true;
@@ -99,7 +99,7 @@ public final class SkillVfxRuntime {
             var end = new SkillVfxPacket(level.dimension().location(), id, ++revision,
                     new SkillVfxState.End(position, false));
             for (var observer : observers) {
-                if (!observer.hasDisconnected() && observer.serverLevel() == level) send(observer, end);
+                if (!observer.hasDisconnected() && observer.level() == level) send(observer, end);
             }
             observers.clear();
         }
@@ -188,7 +188,7 @@ public final class SkillVfxRuntime {
                         entry.observers.remove(observer.getUUID());
                     }
                 }
-                entry.observers.values().removeIf(player -> player.hasDisconnected() || player.serverLevel() != level);
+                entry.observers.values().removeIf(player -> player.hasDisconnected() || player.level() != level);
                 entry.entityAge = entity.tickCount;
                 entry.sampledAt = physicalTick;
                 entry.phase = phase;
@@ -212,7 +212,7 @@ public final class SkillVfxRuntime {
                 continue;
             }
             queued.getValue().drain(physicalTick, 10, 8, packet -> {
-                if (observer.serverLevel().dimension().location().equals(packet.dimension)) {
+                if (observer.level().dimension().location().equals(packet.dimension)) {
                     MisakaNetworkServer.send(observer, packet);
                     sentPackets++;
                 }
@@ -320,7 +320,7 @@ public final class SkillVfxRuntime {
     }
 
     @SubscribeEvent
-    public static void clear(ServerStoppedEvent event) {
+    public static void clear(ServerStoppedEvent ignored) {
         ACTIVE.clear();
         UPDATES.clear();
 

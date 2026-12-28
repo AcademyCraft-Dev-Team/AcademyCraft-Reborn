@@ -21,11 +21,11 @@ public final class ProgramRunObservations {
     public static boolean subscribe(ServerPlayer player, UUID token, ProgramRunStatus.Target target) {
         try {
             var server = player.serverLevel().getServer();
-            if (!server.isSameThread() || !player.serverLevel().dimension().location().equals(target.dimension())) return false;
+            if (!server.isSameThread() || !player.level().dimension().location().equals(target.dimension())) return false;
             var tracker = TRACKERS.computeIfAbsent(server, unused -> new ProgramRunStatusTracker());
             long now = tick(server);
             boolean renewed = tracker.matches(player.getUUID(), token, target, now);
-            if (!tracker.subscribe(player.getUUID(), token, target, now, player.serverLevel().getGameTime())) return false;
+            if (!tracker.subscribe(player.getUUID(), token, target, now, player.level().getGameTime())) return false;
             if (!renewed) {
                 var active = ServerProgramScheduler.observation(server, new ServerProgramScheduler.SessionKey(
                         player.getUUID(), target.category(), target.programId(), target.slot()));
@@ -47,7 +47,7 @@ public final class ProgramRunObservations {
                              long bookRevision, ProgramInvocationContext invocation) {
         try {
             if (invocation.slot() != slot || !invocation.programId().equals(programId)) return;
-            invocation.observationDimension = player.serverLevel().dimension().location();
+            invocation.observationDimension = player.level().dimension().location();
             invocation.observationCategory = category; invocation.observationBookRevision = bookRevision;
             invocation.observation = null;
             var tracker = TRACKERS.get(player.serverLevel().getServer());
@@ -58,7 +58,7 @@ public final class ProgramRunObservations {
 
     private static void bind(ServerPlayer player, ProgramRunStatusTracker tracker, ProgramRunStatus.Target target,
                              ProgramInvocationContext invocation) {
-        var handle = tracker.begin(player.getUUID(), target, tick(player.serverLevel().getServer()), player.serverLevel().getGameTime());
+        var handle = tracker.begin(player.getUUID(), target, tick(player.serverLevel().getServer()), player.level().getGameTime());
         invocation.observation = handle == null ? null : new Binding(player.serverLevel().getServer(), handle);
     }
 
@@ -115,7 +115,7 @@ public final class ProgramRunObservations {
                 if (target == null) continue;
                 var player = server.getPlayerList().getPlayer(owner);
                 var category = player == null ? null : AbilitySystemServer.getSystem(player).getPlayerAbilityCategory(owner);
-                if (player == null || player.hasDisconnected() || !player.serverLevel().dimension().location().equals(target.dimension())
+                if (player == null || player.hasDisconnected() || !player.level().dimension().location().equals(target.dimension())
                         || category == null || !category.getKey().equals(target.category())) { tracker.invalidate(owner); continue; }
                 var status = tracker.poll(owner, tick(server));
                 if (status != null) sender.accept(player, status);

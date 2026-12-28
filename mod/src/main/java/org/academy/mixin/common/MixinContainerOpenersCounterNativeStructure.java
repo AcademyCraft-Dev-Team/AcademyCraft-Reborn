@@ -25,13 +25,13 @@ public abstract class MixinContainerOpenersCounterNativeStructure {
     protected abstract boolean isOwnContainer(Player player);
 
     @Inject(method = "decrementOpeners", at = @At("HEAD"), cancellable = true)
-    private void academy$preventNativeCounterUnderflow(Player entity, Level level, BlockPos position,
+    private void academy$preventNativeCounterUnderflow(Player ignoredEntity, Level level, BlockPos position,
             BlockState state, CallbackInfo callback) {
 
         if (NativeStructureDimensions.isStorageLevel(level.dimension()) && state.is(Blocks.CHEST)
                 && level.hasChunkAt(position) && level.getBlockEntity(position) instanceof ChestBlockEntity chest
                 && chest.getClass() == ChestBlockEntity.class
-                && ((ContainerOpenersCounter) (Object) this).getOpenerCount() <= 0) callback.cancel();
+                && ContainerOpenersCounter.class.cast(this).getOpenerCount() <= 0) callback.cancel();
     }
 
     @Inject(method = "getPlayersWithContainerOpen", at = @At("RETURN"), cancellable = true)

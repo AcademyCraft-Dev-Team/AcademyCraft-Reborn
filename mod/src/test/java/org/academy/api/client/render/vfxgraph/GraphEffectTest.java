@@ -22,14 +22,14 @@ class GraphEffectTest {
         VfxNodes.registerAll(new SimpleNodeRegistry(), vfxRegistry);
     }
 
-    private static GraphNode node(String id, String type, Map<String, String> props) {
-        return new GraphNode(id, type, props, List.of(), 0f, 0f);
+    private static GraphNode spawnNode(Map<String, String> props) {
+        return new GraphNode("spawn", "vfx.spawn_rate", props, List.of(), 0f, 0f);
     }
 
     @Test
     void ticksAndSpawnsParticles() {
         var graph = new Graph("g",
-                List.of(node("spawn", "vfx.spawn_rate", Map.of("rate", "10", "lifetime", "100", "shape", "point"))),
+                List.of(spawnNode(Map.of("rate", "10", "lifetime", "100", "shape", "point"))),
                 List.of(), List.of(), List.of());
 
         var effect = new GraphEffect(graph, vfxRegistry);
@@ -42,7 +42,7 @@ class GraphEffectTest {
     @Test
     void parameterOverrideRebuildsSimulator() {
         var graph = new Graph("g",
-                List.of(node("spawn", "vfx.spawn_rate", Map.of("rate", "10", "lifetime", "100", "shape", "point"))),
+                List.of(spawnNode(Map.of("rate", "10", "lifetime", "100", "shape", "point"))),
                 List.of(), List.of(), List.of());
 
         var effect = new GraphEffect(graph, vfxRegistry);

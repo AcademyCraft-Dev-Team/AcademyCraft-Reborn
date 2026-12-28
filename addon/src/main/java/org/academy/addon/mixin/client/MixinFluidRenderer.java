@@ -16,11 +16,11 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 public abstract class MixinFluidRenderer {
     @Inject(method = "tesselate", at = @At("HEAD"), cancellable = true)
     private void academy$hideWideAreaFluid(
-            BlockAndTintGetter level,
+            BlockAndTintGetter ignoredLevel,
             BlockPos pos,
-            VertexConsumer output,
-            BlockState blockState,
-            FluidState fluidState,
+            VertexConsumer ignoredOutput,
+            BlockState ignoredBlockState,
+            FluidState ignoredFluidState,
             CallbackInfo ci
     ) {
         if (WideAreaInterferenceClientState.isBlockHidden(pos)) ci.cancel();

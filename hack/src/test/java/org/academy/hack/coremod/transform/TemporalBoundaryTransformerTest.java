@@ -37,12 +37,15 @@ public class TemporalBoundaryTransformerTest {
 
     public static boolean immune;
     public static CallbackInfo protect(CallbackInfo original) {
-        return TemporalBoundaryProtection.protectCallback(original, immune);
+        var proxy = TemporalBoundaryProtection.protectCallback(original, immune);
+        assertNotNull(proxy);
+        return proxy;
     }
 
     @Test void externalCancellationCannotStopProtectedBodyButOwnCancellationAndUnprotectedTicksRemain() throws Throwable {
         var node = new ClassNode();
         try (var input = Sample.class.getResourceAsStream("TemporalBoundaryTransformerTest$Sample.class")) {
+            assertNotNull(input);
             new ClassReader(input).accept(node, 0);
         }
         for (var method : node.methods) {
@@ -74,6 +77,7 @@ public class TemporalBoundaryTransformerTest {
     @Test void callbackIsolationDoesNotLeakCancelledStateToLaterOwnedHooks() {
         var original = new CallbackInfo("tick", true);
         var proxy = TemporalBoundaryProtection.protectCallback(original, true);
+        assertNotNull(proxy);
         proxy.cancel();
         assertFalse(proxy.isCancelled());
         assertFalse(original.isCancelled());

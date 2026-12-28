@@ -79,7 +79,7 @@ public final class ServerPlayerMentalControlAdapter implements MentalControlAdap
                 }
                 return;
             }
-            var target = MentalControlRuntime.findLivingEntity(subject.level().getServer(), targetId);
+            var target = MentalControlRuntime.findLivingEntity(subject.serverLevel().getServer(), targetId);
             if (target == null || target.isRemoved() || !target.isAlive()
                     || target.level() != subject.level()) {
                 failure = ControlFailureReason.TARGET_UNAVAILABLE;

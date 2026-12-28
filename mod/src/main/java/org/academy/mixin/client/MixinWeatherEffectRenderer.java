@@ -37,7 +37,7 @@ public abstract class MixinWeatherEffectRenderer {
 
     @ModifyExpressionValue(method = {"renderSnowAndRain", "tickRain"}, at = @At(value = "FIELD",
             target = "Lnet/minecraft/client/renderer/LevelRenderer;ticks:I"))
-    private int academy$sampleWeatherTime(int original) {
+    private int academy$sampleWeatherTime(int ignoredOriginal) {
         return academy$weatherTick;
     }
 }

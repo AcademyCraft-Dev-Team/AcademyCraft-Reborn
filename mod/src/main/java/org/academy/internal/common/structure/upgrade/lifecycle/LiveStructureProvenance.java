@@ -6,6 +6,7 @@ import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.server.ServerStoppedEvent;
 import org.academy.AcademyCraft;
+import org.academy.api.common.structure.StructureHandle;
 import org.academy.api.common.structure.StructureRef;
 import org.academy.api.common.structure.upgrade.StructureOperation;
 import org.academy.api.common.structure.upgrade.StructureProvenance;
@@ -46,7 +47,7 @@ public final class LiveStructureProvenance implements StructureProvenance {
             if (activation == null) return Optional.empty();
             reference = new StructureRef(reference.id(), reference.dimension(), reference.backend(), activation.generation());
         }
-        return StructureBackendRouter.resolve(server, reference).map(value -> value.reference());
+        return StructureBackendRouter.resolve(server, reference).map(StructureHandle::reference);
     }
 
     public static boolean commitCapture(MinecraftServer server, StructureRef reference, Metadata metadata) {
@@ -101,10 +102,11 @@ public final class LiveStructureProvenance implements StructureProvenance {
     public StructureOperation.Result<Metadata> query(StructureOperation.Context context) {
         var validity = validity(context);
         if (validity != null) return result(StructureOperation.Status.STALE, validity, Optional.empty());
-        if (!healthy(context.host().getServer())) {
+        var host = context.host();
+        if (!healthy(host.getServer())) {
             return result(StructureOperation.Status.BLOCKED, "provenance_ledger_unavailable", Optional.empty());
         }
-        var metadata = metadata(context.host().getServer(), context.reference());
+        var metadata = metadata(host.getServer(), context.reference());
         return result(StructureOperation.Status.READY, metadata.isPresent() ? "marked_creation" : "unmarked_creation", metadata);
     }
 
@@ -112,10 +114,11 @@ public final class LiveStructureProvenance implements StructureProvenance {
     public StructureOperation.Result<Preparation> prepare(StructureOperation.Context context, Metadata metadata) {
         var validity = validity(context);
         if (validity != null) return result(StructureOperation.Status.STALE, validity, Optional.empty());
-        if (!healthy(context.host().getServer())) {
+        var host = context.host();
+        if (!healthy(host.getServer())) {
             return result(StructureOperation.Status.BLOCKED, "provenance_ledger_unavailable", Optional.empty());
         }
-        var existing = metadata(context.host().getServer(), context.reference());
+        var existing = metadata(host.getServer(), context.reference());
         if (existing.isPresent() && !existing.get().equals(metadata)) {
             return result(StructureOperation.Status.CONFLICT, "creation_metadata_immutable", Optional.empty());
         }

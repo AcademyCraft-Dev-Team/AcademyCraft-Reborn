@@ -143,17 +143,15 @@ public final class TemporalAcademySchedulerGameTests {
                     pausedTermination.get() == null,
                     "Entity-local pause did not stop its Academy program session"
             );
-            helper.assertValueEqual(
-                    normalTermination.get(),
-                    ProgramSessionScheduler.TerminationKind.COMPLETED,
+            helper.assertTrue(
+                    normalTermination.get() == ProgramSessionScheduler.TerminationKind.COMPLETED,
                     "Entity-local pause leaked into another owner's program session"
             );
             lease.close();
             helper.runAfterDelay(2L, () -> {
                 try {
-                    helper.assertValueEqual(
-                            pausedTermination.get(),
-                            ProgramSessionScheduler.TerminationKind.COMPLETED,
+                    helper.assertTrue(
+                            pausedTermination.get() == ProgramSessionScheduler.TerminationKind.COMPLETED,
                             "Academy program session did not resume after the field closed"
                     );
                     helper.succeed();

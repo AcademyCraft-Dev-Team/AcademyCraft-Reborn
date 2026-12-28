@@ -178,7 +178,7 @@ public final class ProgramGraphMigrator {
                 program.category(),
                 graph,
                 new ProgramEditorLayout(layout)
-        ), changed, diagnostics);
+        ), true, diagnostics);
     }
 
     private record RewriteOutcome(

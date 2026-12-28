@@ -3,13 +3,13 @@ package org.academy.internal.common.network.misaka;
 import io.netty.buffer.ByteBuf;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
-import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.network.ServerGamePacketListenerImpl;
 import net.minecraft.world.InteractionHand;
 import org.academy.internal.common.network.PacketTypes;
 import org.academy.internal.common.world.entity.misaka.MisakaSisterEntity;
 import org.academy.internal.common.world.entity.misaka.MisakaSisterRosterSync;
 import org.academy.internal.server.misaka.MisakaPanelSupport;
+import org.jspecify.annotations.Nullable;
 import org.misaka.MisakaNetworkServer;
 import org.misaka.api.common.network.ThreadType;
 import org.misaka.api.common.network.annotation.PacketTarget;
@@ -39,7 +39,7 @@ public final class MisakaSisterHandInteractPacket
     private final UUID entityUuid;
     private final InteractionHand hand;
 
-    public MisakaSisterHandInteractPacket(UUID entityUuid, InteractionHand hand) {
+    public MisakaSisterHandInteractPacket(UUID entityUuid, @Nullable InteractionHand hand) {
         this.entityUuid = entityUuid;
         this.hand = hand == null ? InteractionHand.MAIN_HAND : hand;
     }
@@ -72,9 +72,10 @@ public final class MisakaSisterHandInteractPacket
         @SubscribePacket
         public static void handle(MisakaSisterHandInteractPacket packet) {
             var player = packet.getPacketListener().getPlayer();
-            if (player == null || !player.isAlive() || !(player.serverLevel() instanceof ServerLevel level)) {
+            if (player == null || !player.isAlive()) {
                 return;
             }
+            var level = player.serverLevel();
             var sister = MisakaPanelSupport.findLoadedEntity(level, packet.entityUuid()).orElse(null);
             if (sister == null) {
                 sister = MisakaPanelSupport.findLoadedEntityAnyDimension(

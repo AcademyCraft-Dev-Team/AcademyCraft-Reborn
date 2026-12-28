@@ -46,8 +46,8 @@ public final class SingleEntityTransfer {
         var binding = PrecisionTarget.current(caster);
         if (!(target.level() instanceof ServerLevel level) || caster.level() != level
                 && (binding == null || binding.entity() != target || !binding.valid())
-                || !supported(target, admission)) return Status.UNSUPPORTED;
-        if (!admitted(caster, target, admission) || EntityMotionGuard.wouldBlockTeleportFrom(caster, target)) {
+                || unsupported(target, admission)) return Status.UNSUPPORTED;
+        if (disallowed(caster, target, admission) || EntityMotionGuard.wouldBlockTeleportFrom(caster, target)) {
             return Status.DENIED;
         }
         return boundsRejection(caster, target, level, level, destination);
@@ -83,9 +83,9 @@ public final class SingleEntityTransfer {
                 || entity.position().distanceToSqr(selection.expectedSource().position()) > 1.0) {
             return result(Status.TARGET_STALE, null);
         }
-        if (!supported(entity, admission)) return result(Status.UNSUPPORTED, entity);
-        try (var cooperation = EntityMotionGuard.cooperativeMotion(caster, entity, admission.cooperative())) {
-            if (!admitted(caster, entity, admission)
+        if (unsupported(entity, admission)) return result(Status.UNSUPPORTED, entity);
+        try (var ignoredCooperation = EntityMotionGuard.cooperativeMotion(caster, entity, admission.cooperative())) {
+            if (disallowed(caster, entity, admission)
                     || !EntityMotionGuard.canApplyMotionFrom(caster, entity)
                     || EntityMotionGuard.callWithMotionSource(caster, () -> EntityMotionGuard.shouldBlockTeleport(entity))) {
                 return result(Status.DENIED, entity);
@@ -121,7 +121,7 @@ public final class SingleEntityTransfer {
                 if (!caster.isAlive() || caster.isRemoved() || caster.level() != casterLevel) {
                     return result(Status.INVALID_CASTER, entity);
                 }
-                if (!supported(entity, admission)) return result(Status.UNSUPPORTED, entity);
+                if (unsupported(entity, admission)) return result(Status.UNSUPPORTED, entity);
                 if (!admission.targets().test(entity)) return result(Status.DENIED, entity);
                 if (EntityMotionGuard.callWithMotionSource(caster, () -> EntityMotionGuard.shouldBlockTeleport(entity))) {
                     return result(Status.DENIED, entity);
@@ -129,7 +129,7 @@ public final class SingleEntityTransfer {
                 var output = new TagWriter(source.registryAccess());
                 entity.saveWithoutId(output.tag());
                 var snapshot = output.tag();
-                try (var vitalState = EntityVitalTransfers.begin((LivingEntity) entity, targetLevel)) {
+                try (var ignoredVitalState = EntityVitalTransfers.begin((LivingEntity) entity, targetLevel)) {
                     Entity arrived = null;
                     try {
                         arrived = EntityMotionGuard.callWithMotionSource(caster, () ->
@@ -159,17 +159,17 @@ public final class SingleEntityTransfer {
         }
     }
 
-    private static boolean admitted(LivingEntity caster, Entity entity, EntitySpatialTransfers.Admission admission) {
-        return (caster != entity || admission.self()) && admission.targets().test(entity)
-                && (admission.allies() || !TeamRelations.areAllied(caster, entity) && !TeamRelations.areAllied(entity, caster)
-                && (!(caster instanceof ServerPlayer player) || !FriendlyFireSetting.shouldPrevent(player, (LivingEntity) entity)));
+    private static boolean disallowed(LivingEntity caster, Entity entity, EntitySpatialTransfers.Admission admission) {
+        return (caster == entity && !admission.self()) || !admission.targets().test(entity)
+                || (!admission.allies() && (TeamRelations.areAllied(caster, entity) || TeamRelations.areAllied(entity, caster)
+                || (caster instanceof ServerPlayer player && FriendlyFireSetting.shouldPrevent(player, (LivingEntity) entity))));
     }
 
     private static @Nullable Status boundsRejection(LivingEntity caster, Entity entity, ServerLevel source,
                                                     ServerLevel destination, AABB bounds) {
         if (bounds.minY < destination.getMinBuildHeight() || bounds.maxY > (destination.getMaxBuildHeight() - 1)
                 || !destination.getWorldBorder().isWithinBounds(bounds)) return Status.BLOCKED;
-        if (!permitted(caster, source, entity.getBoundingBox()) || !permitted(caster, destination, bounds)) {
+        if (isInteractionDenied(caster, source, entity.getBoundingBox()) || isInteractionDenied(caster, destination, bounds)) {
             return Status.DENIED;
         }
         var min = BlockPos.containing(bounds.minX, bounds.minY, bounds.minZ);
@@ -179,24 +179,24 @@ public final class SingleEntityTransfer {
         return chunks < 1 || chunks > MAX_DESTINATION_CHUNKS ? Status.BUDGET_EXCEEDED : null;
     }
 
-    private static boolean supported(Entity entity, EntitySpatialTransfers.Admission admission) {
-        return entity instanceof LivingEntity && (entity instanceof Mob || admission.players() && entity instanceof ServerPlayer)
-                && !entity.isPassenger() && !entity.isVehicle() && (!(entity instanceof Mob mob) || !mob.isLeashed())
-                && (admission.modEntities() || entity.getClass().getName().startsWith("net.minecraft.")
-                && BuiltInRegistries.ENTITY_TYPE.getKey(entity.getType()).getNamespace().equals("minecraft"))
-                && entity.getType() != EntityType.ENDER_DRAGON && entity.getType() != EntityType.WITHER;
+    private static boolean unsupported(Entity entity, EntitySpatialTransfers.Admission admission) {
+        return !(entity instanceof LivingEntity) || (!(entity instanceof Mob) && (!admission.players() || !(entity instanceof ServerPlayer)))
+                || entity.isPassenger() || entity.isVehicle() || ((entity instanceof Mob mob) && mob.isLeashed())
+                || (!admission.modEntities() && (!entity.getClass().getName().startsWith("net.minecraft.")
+                || !BuiltInRegistries.ENTITY_TYPE.getKey(entity.getType()).getNamespace().equals("minecraft")))
+                || entity.getType() == EntityType.ENDER_DRAGON || entity.getType() == EntityType.WITHER;
     }
 
-    private static boolean permitted(LivingEntity caster, ServerLevel level, AABB bounds) {
+    private static boolean isInteractionDenied(LivingEntity caster, ServerLevel level, AABB bounds) {
         var min = BlockPos.containing(bounds.minX, bounds.minY, bounds.minZ);
         var max = BlockPos.containing(Math.nextDown(bounds.maxX), Math.nextDown(bounds.maxY), Math.nextDown(bounds.maxZ));
         long cells = (long) (max.getX() - min.getX() + 1) * (max.getY() - min.getY() + 1)
                 * (max.getZ() - min.getZ() + 1);
-        if (cells <= 0 || cells > 512) return false;
+        if (cells <= 0 || cells > 512) return true;
         for (var position : BlockPos.betweenClosed(min, max)) {
-            if (!caster.mayInteract(level, position) || (caster instanceof Player actingPlayer && !level.mayInteract(actingPlayer, position))) return false;
+            if (!caster.mayInteract(level, position) || (caster instanceof Player actingPlayer && !level.mayInteract(actingPlayer, position))) return true;
         }
-        return true;
+        return false;
     }
 
     private static EntitySpatialTransfers.Result restore(ServerLevel source, ServerLevel destination,

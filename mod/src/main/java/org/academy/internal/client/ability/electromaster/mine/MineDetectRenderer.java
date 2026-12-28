@@ -54,7 +54,7 @@ public final class MineDetectRenderer implements AutoCloseable {
         @Override public void close() { vertices.close(); }
     }
 
-    private record Targets(TextureTarget mask, TextureTarget horizontal) {
+    private record Targets(TextureTarget mask, TextureTarget horizontal, GpuBuffer viewUniform) {
     }
 
     private final Map<OreScanCache.Cell, MeshBuffer> buffers = new IdentityHashMap<>();
@@ -105,13 +105,13 @@ public final class MineDetectRenderer implements AutoCloseable {
             data.putMat4f(new Matrix4f(projection).mul(view));
             data.putVec4((float) (scan.x() - camera.x), (float) (scan.y() - camera.y),
                     (float) (scan.z() - camera.z), scan.radius());
-            encoder.writeToBuffer(viewUniform.slice(), data.get());
+            encoder.writeToBuffer(current.viewUniform.slice(), data.get());
         }
         var frustum = new Frustum(new Matrix4f(view), new Matrix4f(projection));
         frustum.prepare(camera.x, camera.y, camera.z);
         var visible = buffers.entrySet().stream().filter(entry -> {
             var p = entry.getKey().pos;
-            return p.distanceSquared(scan.x(), scan.y(), scan.z()) <= scan.radius() * scan.radius()
+            return p.distanceSquared(scan.x(), scan.y(), scan.z()) <= scan.radiusSquared()
                     && frustum.isVisible(new AABB(p.x(), p.y(), p.z(), p.x() + 8, p.y() + 8, p.z() + 8));
         }).toList();
         var transforms = new DynamicGpuData.Transform[visible.size()];
@@ -128,7 +128,7 @@ public final class MineDetectRenderer implements AutoCloseable {
         try (var pass = encoder.createRenderPass(() -> "Mine detect solid mask", Graphics.colorView(mask), Optional.empty(),
                 Graphics.depthView(mask), OptionalDouble.empty())) {
             pass.setPipeline(Graphics.getCompiledPipeline(MASK));
-            pass.setUniform("MineView", viewUniform.slice());
+            pass.setUniform("MineView", current.viewUniform.slice());
             pass.setIndexBuffer(indexBuffer, indices.type());
             for (int i = 0; i < visible.size(); i++) {
                 var mesh = visible.get(i).getValue();
@@ -159,7 +159,7 @@ public final class MineDetectRenderer implements AutoCloseable {
         var mask = Graphics.target("Mine detect silhouette mask", main.width, main.height, GpuFormat.RGBA8_UNORM, GpuFormat.D32_FLOAT);
         try {
             targets = new Targets(mask, Graphics.target("Mine detect horizontal outline",
-                    main.width, main.height, GpuFormat.RGBA8_UNORM, null));
+                    main.width, main.height, GpuFormat.RGBA8_UNORM, null), viewUniform);
             return targets;
         } catch (RuntimeException | Error failure) {
             mask.destroyBuffers();

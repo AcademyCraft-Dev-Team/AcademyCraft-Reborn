@@ -86,7 +86,7 @@ public final class CommandEncoder {
     public void copyTextureToTexture(GpuTexture source, GpuTexture destination, int mip,
                                      int targetX, int targetY, int sourceX, int sourceY, int width, int height) {
         boolean depth = source.getFormat().hasDepthAspect();
-        try (var read = new Framebuffer(depth ? null : source, depth ? source : null)) {
+        try (var ignoredRead = new Framebuffer(depth ? null : source, depth ? source : null)) {
             int previous = glGetInteger(GL_TEXTURE_BINDING_2D);
             glBindTexture(GL_TEXTURE_2D, destination.id());
             glCopyTexSubImage2D(GL_TEXTURE_2D, mip, targetX, targetY, sourceX, sourceY, width, height);
@@ -95,19 +95,19 @@ public final class CommandEncoder {
     }
 
     public void clearColorTexture(GpuTexture color, Vector4fc value) {
-        try (var framebuffer = new Framebuffer(color, null)) {
+        try (var ignoredFramebuffer = new Framebuffer(color, null)) {
             clear(value, OptionalDouble.empty(), false);
         }
     }
 
     public void clearDepthTexture(GpuTexture depth, double value) {
-        try (var framebuffer = new Framebuffer(null, depth)) {
+        try (var ignoredFramebuffer = new Framebuffer(null, depth)) {
             clear(null, OptionalDouble.of(value), depth.getFormat().hasStencilAspect());
         }
     }
 
     public void clearColorAndDepthTextures(GpuTexture color, Vector4fc clear, GpuTexture depth, double value) {
-        try (var framebuffer = new Framebuffer(color, depth)) {
+        try (var ignoredFramebuffer = new Framebuffer(color, depth)) {
             clear(clear, OptionalDouble.of(value), depth.getFormat().hasStencilAspect());
         }
     }

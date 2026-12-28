@@ -7,6 +7,7 @@ import net.minecraft.world.phys.Vec3;
 import org.academy.api.client.util.VertexUtil;
 import org.joml.Quaternionf;
 import org.joml.Vector3f;
+import org.jspecify.annotations.Nullable;
 
 public final class OrientedCylinderBeam {
     private static final float[][] CYLINDER = VertexUtil.Cylinder.getCylinderVertexBuffer(0, 1, 0.5f, 12, true);
@@ -14,8 +15,9 @@ public final class OrientedCylinderBeam {
     private OrientedCylinderBeam() {
     }
 
-    public static boolean preparePose(PoseStack poseStack, Vec3 start, Vec3 direction, float length) {
-        var directionLengthSqr = direction == null ? 0.0 : direction.lengthSqr();
+    public static boolean preparePose(PoseStack poseStack, Vec3 start, @Nullable Vec3 direction, float length) {
+        if (direction == null) return false;
+        var directionLengthSqr = direction.lengthSqr();
         if (!(length > 0.0f)
                 || !Float.isFinite(length)
                 || !Double.isFinite(directionLengthSqr)

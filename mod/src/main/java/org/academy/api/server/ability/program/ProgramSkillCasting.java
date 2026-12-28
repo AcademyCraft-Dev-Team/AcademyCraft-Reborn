@@ -2,8 +2,9 @@ package org.academy.api.server.ability.program;
 
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
-import org.academy.AcademyCraft;
+import org.academy.api.common.ability.LearningHelper;
 import org.academy.api.common.ability.Skill;
+import org.academy.api.common.registries.Registries;
 import org.jspecify.annotations.Nullable;
 
 import java.util.List;
@@ -11,15 +12,10 @@ import java.util.Objects;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Predicate;
-import java.util.stream.Stream;
 
 public final class ProgramSkillCasting {
     private static final ConcurrentHashMap<ResourceLocation, Entry> ENTRIES = new ConcurrentHashMap<>();
     private static final ThreadLocal<@Nullable UUID> ACTIVE = new ThreadLocal<>();
-    private static final List<ResourceLocation> BUILT_INS = List.of(
-            AcademyCraft.academy("arc_generate"),
-            AcademyCraft.academy("lightning_nova"),
-            AcademyCraft.academy("vortex_pull"));
 
     private ProgramSkillCasting() {
     }
@@ -35,7 +31,16 @@ public final class ProgramSkillCasting {
     }
 
     public static List<ResourceLocation> skills() {
-        return Stream.concat(BUILT_INS.stream(), ENTRIES.keySet().stream()).distinct().sorted().toList();
+        return ENTRIES.keySet().stream().sorted().toList();
+    }
+
+    public static List<ResourceLocation> skillsForCategory(ResourceLocation category) {
+        if (ENTRIES.isEmpty()) return List.of();
+        var owner = Registries.ABILITY_CATEGORIES.get(category);
+        if (owner == null) return List.of();
+        return ENTRIES.values().stream().map(Entry::skill)
+                .filter(skill -> LearningHelper.isSkillAvailableForCategory(owner, skill))
+                .map(Skill::getKey).sorted().toList();
     }
 
     public static boolean tryCast(ServerPlayer player, ResourceLocation id) {

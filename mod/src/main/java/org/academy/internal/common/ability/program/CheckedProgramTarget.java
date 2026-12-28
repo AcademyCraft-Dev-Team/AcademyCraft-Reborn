@@ -45,14 +45,14 @@ public final class CheckedProgramTarget implements PrecisionTarget {
             if (handle.entity().isPresent()) entity = projection.requireEntity(player);
             point = projection.origin();
         } else if (factor instanceof ProgramFactor.Vector(var vector)) {
-            var address = vector.position(player.serverLevel().dimension().location());
+            var address = vector.position(player.level().dimension().location());
             point = new Vec3(vector.x(), vector.y(), vector.z());
-            if (!address.dimension().equals(player.serverLevel().dimension().location()) || !local(player, point, query)) {
+            if (!address.dimension().equals(player.level().dimension().location()) || !local(player, point, query)) {
                 projection = ProgramProjection.at(player, address);
                 if (projection == null) return null;
             }
-        } else if (factor instanceof ProgramFactor.Entity ref) {
-            entity = player.serverLevel().getEntity(ref.id());
+        } else if (factor instanceof ProgramFactor.Entity(var entityId)) {
+            entity = player.serverLevel().getEntity(entityId);
             if (entity == null) return null;
             point = entity.position();
             if (!local(player, point, query)) {
@@ -89,7 +89,7 @@ public final class CheckedProgramTarget implements PrecisionTarget {
     @Override public Vec3 origin() { return origin; }
 
     @Override public boolean valid() {
-        if (player.serverLevel() != home || !player.isAlive() || player.hasDisconnected() || player.isSpectator()) return false;
+        if (player.level() != home || !player.isAlive() || player.hasDisconnected() || player.isSpectator()) return false;
         if (projection != null && !projection.available(player, false)) return false;
         return entity == null ? allowed(origin) : entity.level() == level && entity.isAlive() && !entity.isRemoved()
                 && !entity.isSpectator() && level.getEntity(entity.getUUID()) == entity && allowed(entity.position());

@@ -22,7 +22,7 @@ public abstract class MixinMisakaTransientEntityCallback implements MisakaSectio
     @Override public EntitySection<?> academy$currentSection() { return currentSection; }
 
     @Inject(method = "onRemove", at = @At("HEAD"), cancellable = true)
-    private void academy$guardMisakaCallbackRemoval(Entity.RemovalReason reason, CallbackInfo ci) {
+    private void academy$guardMisakaCallbackRemoval(Entity.RemovalReason ignoredReason, CallbackInfo ci) {
         if (!MisakaLifecycleGuard.allowIndexMutation(entity, MisakaLifecycleGuard.IndexOperation.SECTION)) ci.cancel();
     }
 }

@@ -1,10 +1,9 @@
 package org.academy.api.client.render.vfxgraph.render;
 
-import org.academy.api.client.render.gpu.Graphics;
-import com.mojang.blaze3d.systems.RenderSystem;
 import org.academy.api.client.render.gpu.GpuFormat;
 import org.academy.api.client.render.gpu.GpuTexture;
 import org.academy.api.client.render.gpu.GpuTextureView;
+import org.academy.api.client.render.gpu.Graphics;
 import org.jspecify.annotations.Nullable;
 
 /**

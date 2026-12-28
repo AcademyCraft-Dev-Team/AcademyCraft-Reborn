@@ -29,7 +29,7 @@ public final class TemporalWeatherPresentation {
     }
 
     @SubscribeEvent
-    public static void tick(ClientTickEvent.Post event) {
+    public static void tick(ClientTickEvent.Post ignored) {
         var client = Minecraft.getInstance();
         var current = client.level;
         if (current == null || client.isPaused()) return;

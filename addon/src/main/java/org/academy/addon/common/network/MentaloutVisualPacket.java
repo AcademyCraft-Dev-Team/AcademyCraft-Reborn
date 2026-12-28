@@ -51,8 +51,8 @@ public final class MentaloutVisualPacket extends Packet<ClientPacketListener, Me
         this.dimension = Objects.requireNonNull(dimension, "dimension");
         this.kind = Objects.requireNonNull(kind, "kind");
         if (actorEntityId < -1 || targetEntityId < -1) throw new IllegalArgumentException("Invalid visual entity ID");
-        if (position == null || !validCoordinate(position.x) || !validCoordinate(position.y)
-                || !validCoordinate(position.z)) throw new IllegalArgumentException("Invalid visual position");
+        if (position == null || invalidCoordinate(position.x) || invalidCoordinate(position.y)
+                || invalidCoordinate(position.z)) throw new IllegalArgumentException("Invalid visual position");
         this.actorEntityId = actorEntityId;
         this.targetEntityId = targetEntityId;
         this.position = position;
@@ -60,8 +60,8 @@ public final class MentaloutVisualPacket extends Packet<ClientPacketListener, Me
         this.durationTicks = Math.clamp(durationTicks, 1, 240);
     }
 
-    private static boolean validCoordinate(double value) {
-        return Double.isFinite(value) && Math.abs(value) <= 30_000_000.0;
+    private static boolean invalidCoordinate(double value) {
+        return !Double.isFinite(value) || Math.abs(value) > 30_000_000.0;
     }
 
     @Override

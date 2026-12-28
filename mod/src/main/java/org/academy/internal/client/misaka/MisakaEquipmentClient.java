@@ -72,7 +72,7 @@ public final class MisakaEquipmentClient {
     }
 
     @SubscribeEvent
-    public static void tick(ClientTickEvent.Post event) {
+    public static void tick(ClientTickEvent.Post ignored) {
         var client = Minecraft.getInstance();
         var player = client.player;
         if (player == null || client.level == null) {

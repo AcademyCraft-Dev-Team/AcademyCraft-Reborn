@@ -56,7 +56,6 @@ import java.util.List;
  */
 public final class PiercingTeleportation extends Skill {
     private static final double MAX_DISTANCE = 64.0;
-    private static final double DEFAULT_DISTANCE = 40.0;
 
     public PiercingTeleportation() {
         super(Builder

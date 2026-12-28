@@ -45,7 +45,7 @@ public enum MisakaComputeSink {
         }
         int sum = 0;
         for (int i = 0; i < COUNT; i++) {
-            int value = i < raw.length ? Math.max(0, Math.min(100, raw[i])) : 0;
+            int value = i < raw.length ? Math.clamp(raw[i], 0, 100) : 0;
             if (sum + value > 100) {
                 value = 100 - sum;
             }
@@ -55,7 +55,7 @@ public enum MisakaComputeSink {
         return result;
     }
 
-    public static int sum(int[] percents) {
+    public static int sum(int @Nullable [] percents) {
         if (percents == null) {
             return 0;
         }

@@ -112,6 +112,10 @@ public final class ProgramFactorCatalog {
                 && !path.endsWith("/extract") && !path.endsWith("/staticize");
     }
 
+    public static ResourceLocation requireVariant(ResourceLocation id) {
+        return Objects.requireNonNull(variant(id), id::toString);
+    }
+
     public static @Nullable ResourceLocation variant(ResourceLocation id) {
         var path = id.getPath();
         if (!id.getNamespace().equals("academy") || !path.startsWith("program/")) return null;
@@ -189,16 +193,16 @@ public final class ProgramFactorCatalog {
             var actor = ProgramFactorNodes.player(context);
             if (factor instanceof ProgramFactor.Projection phase && phase.entity().isPresent())
                 return ProgramProjection.resolve(context, phase).requireEntity(actor);
-            if (!(factor instanceof ProgramFactor.Entity entity)) {
+            if (!(factor instanceof ProgramFactor.Entity(var entityId))) {
                 throw new ProgramActionFailure(ProgramVmDiagnostic.CONTROL_DESTINATION_INPUT_INVALID, port, null);
             }
             var level = BridgeKind.level(context);
-            var target = level.getEntity(entity.id());
+            var target = level.getEntity(entityId);
             if (target != null && target.isAlive() && !target.isRemoved()) return target;
             var canProject = ProgramSpacePolicy.canProject(actor);
             for (var other : level.getServer().getAllLevels()) {
                 if (other == level) continue;
-                var moved = other.getEntity(entity.id());
+                var moved = other.getEntity(entityId);
                 if (moved != null && moved.isAlive() && !moved.isRemoved()) {
                     if (canProject) {
                         var projected = ProgramProjection.targetAny(actor, other, moved.position(), moved);
@@ -237,8 +241,8 @@ public final class ProgramFactorCatalog {
                     } else if (port.type().equals(ENTITY_REFERENCE) && isSpatialTransfer()) {
                         if (value.value() instanceof ProgramFactor.Projection phase && phase.entity().isPresent()) {
                             values.add(new ProgramValue<>(ENTITY_REFERENCE, ProgramProjection.resolve(context, phase)));
-                        } else if (value.value() instanceof ProgramFactor.Entity entity) {
-                            values.add(new ProgramValue<>(ENTITY_REFERENCE, entity.id()));
+                        } else if (value.value() instanceof ProgramFactor.Entity(var entityId)) {
+                            values.add(new ProgramValue<>(ENTITY_REFERENCE, entityId));
                         } else {
                             throw new IllegalArgumentException("Spatial transfer requires an entity factor");
                         }
@@ -347,8 +351,8 @@ public final class ProgramFactorCatalog {
                     outputs.put("dimension", new ProgramValue<>(TEXT, position.dimension().toString()));
                 } else if (kind != null) {
                     var factor = kind.pack(context, value.value());
-                    outputs.put(port.name(), factor instanceof ProgramFactor.Vector vector
-                            ? new ProgramValue<>(VECTOR, vector.value()) : new ProgramValue<>(FACTOR, factor));
+                    outputs.put(port.name(), factor instanceof ProgramFactor.Vector(var vector)
+                            ? new ProgramValue<>(VECTOR, vector) : new ProgramValue<>(FACTOR, factor));
                 } else {
                     outputs.put(port.name(), value);
                 }

@@ -17,50 +17,50 @@ public final class EntityExecutionService {
 
     public static @Nullable EntityExecutionHandle authorize(LivingEntity actor, LivingEntity target,
             DamageSource source, ResourceLocation reason, int delayTicks) {
-        return provider.authorize(actor, target, source, reason, delayTicks);
+        return provider().authorize(actor, target, source, reason, delayTicks);
     }
 
     public static @Nullable EntityExecutionHandle authorize(LivingEntity actor, LivingEntity target,
             DamageSource source, ResourceLocation reason, int delayTicks, BooleanSupplier authorizationStillValid) {
-        return provider.authorize(actor, target, source, reason, delayTicks, authorizationStillValid);
+        return provider().authorize(actor, target, source, reason, delayTicks, authorizationStillValid);
     }
 
     public static @Nullable EntityExecutionHandle finishStalledDeath(LivingEntity actor, Mob target,
             DamageSource source, ResourceLocation reason, BooleanSupplier stillStalled) {
-        return provider.finishStalledDeath(actor, target, source, reason, stillStalled);
+        return provider().finishStalledDeath(actor, target, source, reason, stillStalled);
     }
 
     public static AutoCloseable registerProvider(EntityExecutionProvider provider) {
-        return EntityExecutionService.provider.registerProvider(provider);
+        return provider().registerProvider(provider);
     }
 
     public static @Nullable EntityExecutionHandle completeLethalDamage(
             HealthDamageObservations.LethalReceipt receipt) {
-        return provider.completeLethalDamage(receipt);
+        return provider().completeLethalDamage(receipt);
     }
 
     public static boolean isPreparing(Entity entity) {
-        return provider.isPreparing(entity);
+        return provider().isPreparing(entity);
     }
 
     public static boolean isTerminal(Entity entity) {
-        return provider.isTerminal(entity);
+        return provider().isTerminal(entity);
     }
 
     public static boolean isDeathCommit(LivingEntity entity) {
-        return provider.isDeathCommit(entity);
+        return provider().isDeathCommit(entity);
     }
 
     public static boolean tryBeginDeathProcedure(LivingEntity entity) {
-        return provider.tryBeginDeathProcedure(entity);
+        return provider().tryBeginDeathProcedure(entity);
     }
 
     public static void onDeathEvent(LivingEntity entity) {
-        provider.onDeathEvent(entity);
+        provider().onDeathEvent(entity);
     }
 
     public static boolean tryBeginDeathLoot(LivingEntity entity) {
-        return provider.tryBeginDeathLoot(entity);
+        return provider().tryBeginDeathLoot(entity);
     }
 
     public static float readTerminalHealth(Entity entity, float health) {
@@ -90,6 +90,10 @@ public final class EntityExecutionService {
     }
 
     private static volatile @Nullable Provider provider;
+
+    private static Provider provider() {
+        return Objects.requireNonNull(provider, "EntityExecutionService has not been initialized");
+    }
 
     public static synchronized void install(Provider implementation) {
         if (provider != null) throw new IllegalStateException("EntityExecutionService already initialized");

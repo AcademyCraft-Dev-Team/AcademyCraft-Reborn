@@ -41,7 +41,7 @@ public final class SubLevelChestLidsPacket extends Packet<ClientPacketListener, 
 
     public static void send(ServerPlayer recipient, SubLevelId id, Set<BlockPos> openPositions) {
         MisakaNetworkServer.send(recipient, new SubLevelChestLidsPacket(
-                recipient.serverLevel().dimension().location(), id, openPositions));
+                recipient.level().dimension().location(), id, openPositions));
     }
 
     @Override

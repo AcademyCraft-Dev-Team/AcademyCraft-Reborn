@@ -24,7 +24,7 @@ public final class FlowSenseRuntime {
     public static long recordsSent() { return records; }
     public static void tick(ServerPlayer player, int milestone, double range, int interval, int maximum) {
         var observation = ACTIVE.get(player);
-        if (observation != null && (observation.query.isClosed() || observation.dimension != player.serverLevel())) {
+        if (observation != null && (observation.query.isClosed() || observation.dimension != player.level())) {
             stop(player); observation = null;
         }
         if (observation == null) { observation = new Observation(player); ACTIVE.put(player, observation); }
@@ -42,7 +42,7 @@ public final class FlowSenseRuntime {
     @SubscribeEvent public static void changedDimension(PlayerEvent.PlayerChangedDimensionEvent event) {
         if (event.getEntity() instanceof ServerPlayer player) stop(player);
     }
-    @SubscribeEvent public static void stopped(ServerStoppedEvent event) { ACTIVE.clear(); }
+    @SubscribeEvent public static void stopped(ServerStoppedEvent ignored) { ACTIVE.clear(); }
     private record Sent(FlowSensePacket.Sample sample, long tick) { }
     private static final class Observation implements AreaQueryService.Effect {
         final ServerPlayer owner;
@@ -80,7 +80,7 @@ public final class FlowSenseRuntime {
             var removed = new ArrayList<Integer>();
             var cursor = removals.iterator();
             while (cursor.hasNext() && removed.size() < FlowSensePacket.MAX_BATCH) { removed.add(cursor.next()); cursor.remove(); }
-            int lease = (int) Math.clamp(Math.max(60, query.maximumDelayTicks() * 2 + 40
+            int lease = Math.clamp(Math.max(60, query.maximumDelayTicks() * 2 + 40
                     + (long) query.trackedCount() * interval * 2 / maximum), 60, 600);
             new FlowSensePacket(dimension.dimension().location(), session, tick, lease, (float) range,
                     false, updates, removed).sendTo(owner);

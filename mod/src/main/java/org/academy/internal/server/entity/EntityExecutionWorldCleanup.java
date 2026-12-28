@@ -6,6 +6,7 @@ import net.minecraft.world.level.entity.EntityLookup;
 import net.minecraft.world.level.entity.EntitySectionStorage;
 import net.minecraft.world.level.entity.EntityTickList;
 import net.minecraft.world.phys.AABB;
+import org.academy.internal.common.world.entity.misaka.protection.MisakaGuardedCollections;
 import org.academy.internal.common.world.entity.misaka.protection.MisakaTrackedEntityState;
 import org.jspecify.annotations.Nullable;
 
@@ -75,8 +76,7 @@ public final class EntityExecutionWorldCleanup {
 
     static void removeReferences(ServerLevel level, Entity target, UUID authorizedId) {
         var manager = level.entityManager;
-        var access = manager;
-        var lookup = access.visibleEntityStorage;
+        var lookup = manager.visibleEntityStorage;
         var knownIdentities = new HashSet<UUID>();
         knownIdentities.add(authorizedId);
         knownIdentities.add(target.getUUID());
@@ -107,11 +107,11 @@ public final class EntityExecutionWorldCleanup {
 
         }
         var sections = manager.sectionStorage;
-        cleanLookup(access.visibleEntityStorage, target);
+        cleanLookup(manager.visibleEntityStorage, target);
         cleanSections(sections, target);
         for (var identity : knownIdentities) {
             if (lookup.byUuid.get(identity) == null) {
-                access.knownUuids.remove(identity);
+                manager.knownUuids.remove(identity);
             }
         }
         cleanTickList(level.entityTickList, target);
@@ -143,8 +143,7 @@ public final class EntityExecutionWorldCleanup {
     public static List<String> residualIndexes(ServerLevel level, Entity target, UUID authorizedId) {
         var remaining = new ArrayList<String>();
         var manager = level.entityManager;
-        var access = manager;
-        var lookup = access.visibleEntityStorage;
+        var lookup = manager.visibleEntityStorage;
         var tracked = level.getChunkSource().chunkMap.entityMap;
         if (lookup.byId.values().stream().anyMatch(value -> value == target)) {
             remaining.add("lookup.by_id");
@@ -152,9 +151,9 @@ public final class EntityExecutionWorldCleanup {
         if (lookup.byUuid.values().stream().anyMatch(value -> value == target)) {
             remaining.add("lookup.by_uuid");
         }
-        if (access.knownUuids.contains(authorizedId)
+        if (manager.knownUuids.contains(authorizedId)
                 && lookup.byUuid.get(authorizedId) == null
-                || access.knownUuids.contains(target.getUUID())
+                || manager.knownUuids.contains(target.getUUID())
                 && lookup.byUuid.get(target.getUUID()) == null) {
             remaining.add("manager.known_uuids");
         }
@@ -172,9 +171,8 @@ public final class EntityExecutionWorldCleanup {
     }
 
     public static void cleanLookup(EntityLookup<?> lookup, Entity target) {
-        var access = lookup;
-        access.byId.values().removeIf(value -> value == target);
-        access.byUuid.values().removeIf(value -> value == target);
+        lookup.byId.values().removeIf(value -> value == target);
+        lookup.byUuid.values().removeIf(value -> value == target);
     }
     public static void cleanSections(EntitySectionStorage<?> storage, Entity target) {
         for (var section : storage.sections.values()) {
@@ -187,18 +185,16 @@ public final class EntityExecutionWorldCleanup {
     }
 
     public static void cleanTickList(EntityTickList ticks, Entity target) {
-        var access = ticks;
-        access.ensureActiveIsNotIterated();
-        access.active.values().removeIf(value -> value == target);
-        if (access.iterated == null) {
-            access.passive.values().removeIf(value -> value == target);
+        MisakaGuardedCollections.prepareTickListMutation(ticks);
+        ticks.active.values().removeIf(value -> value == target);
+        if (ticks.iterated == null) {
+            ticks.passive.values().removeIf(value -> value == target);
         }
     }
 
     public static boolean tickListContains(EntityTickList ticks, Entity target) {
-        var access = ticks;
-        return access.active.values().stream().anyMatch(value -> value == target)
-                || access.passive.values().stream().anyMatch(value -> value == target);
+        return ticks.active.values().stream().anyMatch(value -> value == target)
+                || ticks.passive.values().stream().anyMatch(value -> value == target);
     }
     public static boolean sectionContains(EntitySectionStorage<?> storage, Entity target) {
         return storage.sections.values().stream()

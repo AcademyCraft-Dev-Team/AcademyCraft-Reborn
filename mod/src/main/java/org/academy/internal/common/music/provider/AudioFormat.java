@@ -1,5 +1,6 @@
 package org.academy.internal.common.music.provider;
 
+import org.jspecify.annotations.Nullable;
 import java.nio.ByteBuffer;
 
 /**
@@ -31,11 +32,11 @@ public final class AudioFormat {
         }
     }
 
-    public static Format detect(byte[] data) {
+    public static Format detect(byte @Nullable [] data) {
         return data == null ? Format.UNKNOWN : detect(ByteBuffer.wrap(data));
     }
 
-    public static Format detect(ByteBuffer data) {
+    public static Format detect(@Nullable ByteBuffer data) {
         if (data == null) return Format.UNKNOWN;
         var start = data.position();
         var remaining = data.remaining();

@@ -2,37 +2,25 @@
     "airflow_domain": {
         "subtitle": "academy.airflow_domain_sound",
         "sounds": [
-            {
-                "name": "minecraft:entity.breeze.charge",
-                "type": "event"
-            }
+            "academy:ability/aeromanip/skill/vacuum_domain/open"
         ]
     },
     "airflow_field": {
         "subtitle": "academy.airflow_field_sound",
         "sounds": [
-            {
-                "name": "minecraft:entity.breeze.whirl",
-                "type": "event"
-            }
+            "academy:ability/aeromanip/skill/tailwind_field/line"
         ]
     },
     "airflow_impact": {
         "subtitle": "academy.airflow_impact_sound",
         "sounds": [
-            {
-                "name": "minecraft:entity.wind_charge.wind_burst",
-                "type": "event"
-            }
+            "academy:ability/aeromanip/skill/laminar_cutter/narrow"
         ]
     },
     "airflow_jet": {
         "subtitle": "academy.airflow_jet_sound",
         "sounds": [
-            {
-                "name": "minecraft:entity.breeze.shoot",
-                "type": "event"
-            }
+            "academy:ability/aeromanip/skill/airflow_jet/palm"
         ]
     },
     "arc_weak": {
@@ -1414,12 +1402,7 @@
     "airflow_jet_half": {
         "subtitle": "skill.academy.airflow_jet",
         "sounds": [
-            {
-                "name": "academy:airflow_jet",
-                "type": "event",
-                "pitch": 1.2,
-                "volume": 0.65
-            }
+            "academy:ability/aeromanip/skill/airflow_jet/half"
         ]
     },
     "airflow_jet_full": {
@@ -1431,20 +1414,13 @@
     "airflow_jet_jump": {
         "subtitle": "skill.academy.airflow_jet",
         "sounds": [
-            {
-                "name": "academy:airflow_jet",
-                "type": "event"
-            }
+            "academy:ability/aeromanip/skill/airflow_jet/jump"
         ]
     },
     "airflow_jet_repel": {
         "subtitle": "skill.academy.airflow_jet",
         "sounds": [
-            {
-                "name": "academy:airflow_jet",
-                "type": "event",
-                "pitch": 0.8
-            }
+            "academy:ability/aeromanip/skill/airflow_jet/repel"
         ]
     },
     "airflow_jet_thrust": {
@@ -1468,23 +1444,13 @@
     "laminar_buffer_half": {
         "subtitle": "skill.academy.laminar_buffer",
         "sounds": [
-            {
-                "name": "academy:airflow_jet",
-                "type": "event",
-                "pitch": 1.4,
-                "volume": 0.5
-            }
+            "academy:ability/aeromanip/skill/laminar_buffer/half"
         ]
     },
     "laminar_buffer_full": {
         "subtitle": "skill.academy.laminar_buffer",
         "sounds": [
-            {
-                "name": "academy:airflow_jet",
-                "type": "event",
-                "pitch": 1.65,
-                "volume": 0.5
-            }
+            "academy:ability/aeromanip/skill/laminar_buffer/full"
         ]
     },
     "laminar_buffer_field": {
@@ -1502,12 +1468,7 @@
     "laminar_buffer_stand": {
         "subtitle": "skill.academy.laminar_buffer",
         "sounds": [
-            {
-                "name": "academy:airflow_jet",
-                "type": "event",
-                "pitch": 0.75,
-                "volume": 0.85
-            }
+            "academy:ability/aeromanip/skill/laminar_buffer/stand"
         ]
     },
     "laminar_buffer_expire": {
@@ -1525,45 +1486,25 @@
     "laminar_cutter_half": {
         "subtitle": "skill.academy.laminar_cutter",
         "sounds": [
-            {
-                "name": "academy:airflow_impact",
-                "type": "event",
-                "pitch": 1.3,
-                "volume": 0.65
-            }
+            "academy:ability/aeromanip/skill/laminar_cutter/half"
         ]
     },
     "laminar_cutter_full": {
         "subtitle": "skill.academy.laminar_cutter",
         "sounds": [
-            {
-                "name": "academy:airflow_impact",
-                "type": "event",
-                "pitch": 1.55,
-                "volume": 0.65
-            }
+            "academy:ability/aeromanip/skill/laminar_cutter/full"
         ]
     },
     "laminar_cutter_wide": {
         "subtitle": "skill.academy.laminar_cutter",
         "sounds": [
-            {
-                "name": "academy:airflow_impact",
-                "type": "event",
-                "pitch": 1.15,
-                "volume": 0.85
-            }
+            "academy:ability/aeromanip/skill/laminar_cutter/wide"
         ]
     },
     "laminar_cutter_shear": {
         "subtitle": "skill.academy.laminar_cutter",
         "sounds": [
-            {
-                "name": "academy:airflow_impact",
-                "type": "event",
-                "pitch": 1.15,
-                "volume": 0.85
-            }
+            "academy:ability/aeromanip/skill/laminar_cutter/shear"
         ]
     },
     "laminar_cutter_fracture": {
@@ -1581,56 +1522,31 @@
     "rejecting_wind_half": {
         "subtitle": "skill.academy.rejecting_wind",
         "sounds": [
-            {
-                "name": "academy:airflow_impact",
-                "type": "event",
-                "pitch": 0.85,
-                "volume": 0.9
-            }
+            "academy:ability/aeromanip/skill/rejecting_wind/half"
         ]
     },
     "rejecting_wind_full": {
         "subtitle": "skill.academy.rejecting_wind",
         "sounds": [
-            {
-                "name": "academy:airflow_impact",
-                "type": "event",
-                "pitch": 0.65,
-                "volume": 0.9
-            }
+            "academy:ability/aeromanip/skill/rejecting_wind/full"
         ]
     },
     "rejecting_wind_pulse": {
         "subtitle": "skill.academy.rejecting_wind",
         "sounds": [
-            {
-                "name": "academy:airflow_impact",
-                "type": "event",
-                "pitch": 0.8,
-                "volume": 1.1
-            }
+            "academy:ability/aeromanip/skill/rejecting_wind/pulse"
         ]
     },
     "rejecting_wind_lift": {
         "subtitle": "skill.academy.rejecting_wind",
         "sounds": [
-            {
-                "name": "academy:airflow_impact",
-                "type": "event",
-                "pitch": 0.8,
-                "volume": 1.1
-            }
+            "academy:ability/aeromanip/skill/rejecting_wind/lift"
         ]
     },
     "rejecting_wind_wave": {
         "subtitle": "skill.academy.rejecting_wind",
         "sounds": [
-            {
-                "name": "academy:airflow_impact",
-                "type": "event",
-                "pitch": 0.55,
-                "volume": 1.1
-            }
+            "academy:ability/aeromanip/skill/rejecting_wind/wave"
         ]
     },
     "tailwind_field_charge": {
@@ -1642,43 +1558,25 @@
     "tailwind_field_half": {
         "subtitle": "skill.academy.tailwind_field",
         "sounds": [
-            {
-                "name": "academy:airflow_field",
-                "type": "event",
-                "pitch": 1.2,
-                "volume": 0.75
-            }
+            "academy:ability/aeromanip/skill/tailwind_field/half"
         ]
     },
     "tailwind_field_full": {
         "subtitle": "skill.academy.tailwind_field",
         "sounds": [
-            {
-                "name": "academy:airflow_field",
-                "type": "event",
-                "pitch": 1.45,
-                "volume": 0.75
-            }
+            "academy:ability/aeromanip/skill/tailwind_field/full"
         ]
     },
     "tailwind_field_follow": {
         "subtitle": "skill.academy.tailwind_field",
         "sounds": [
-            {
-                "name": "academy:airflow_field",
-                "type": "event",
-                "volume": 0.8
-            }
+            "academy:ability/aeromanip/skill/tailwind_field/follow"
         ]
     },
     "tailwind_field_radial": {
         "subtitle": "skill.academy.tailwind_field",
         "sounds": [
-            {
-                "name": "academy:airflow_field",
-                "type": "event",
-                "volume": 0.8
-            }
+            "academy:ability/aeromanip/skill/tailwind_field/radial"
         ]
     },
     "tailwind_field_carry": {
@@ -1702,53 +1600,31 @@
     "vortex_pull_half": {
         "subtitle": "skill.academy.vortex_pull",
         "sounds": [
-            {
-                "name": "academy:airflow_field",
-                "type": "event",
-                "pitch": 0.8,
-                "volume": 0.85
-            }
+            "academy:ability/aeromanip/skill/vortex_pull/half"
         ]
     },
     "vortex_pull_full": {
         "subtitle": "skill.academy.vortex_pull",
         "sounds": [
-            {
-                "name": "academy:airflow_field",
-                "type": "event",
-                "pitch": 0.6,
-                "volume": 0.85
-            }
+            "academy:ability/aeromanip/skill/vortex_pull/full"
         ]
     },
     "vortex_pull_pull": {
         "subtitle": "skill.academy.vortex_pull",
         "sounds": [
-            {
-                "name": "academy:airflow_field",
-                "type": "event",
-                "volume": 0.8
-            }
+            "academy:ability/aeromanip/skill/vortex_pull/pull"
         ]
     },
     "vortex_pull_funnel": {
         "subtitle": "skill.academy.vortex_pull",
         "sounds": [
-            {
-                "name": "academy:airflow_field",
-                "type": "event",
-                "volume": 0.8
-            }
+            "academy:ability/aeromanip/skill/vortex_pull/funnel"
         ]
     },
     "vortex_pull_storm": {
         "subtitle": "skill.academy.vortex_pull",
         "sounds": [
-            {
-                "name": "academy:airflow_field",
-                "type": "event",
-                "volume": 0.8
-            }
+            "academy:ability/aeromanip/skill/vortex_pull/storm"
         ]
     },
     "vortex_pull_swirl": {

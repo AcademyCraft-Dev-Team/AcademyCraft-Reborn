@@ -21,6 +21,7 @@ import org.academy.api.common.structure.StructureRef;
 import org.academy.api.common.structure.upgrade.StructureGridRestoration;
 import org.academy.api.common.structure.upgrade.StructureOperation;
 import org.academy.internal.common.structure.space.NativeStructureTickets;
+import org.academy.internal.common.structure.space.NativeStructureView;
 import org.academy.internal.common.structure.transaction.StructureTransactionJournal;
 import org.academy.internal.common.structure.transaction.SubLevelCaptureTarget;
 import org.academy.internal.common.sublevel.*;
@@ -134,7 +135,7 @@ public final class LocalStructureRestorationBatch {
 
                 var area = body.worldBounds();
                 if (!image.isEmpty()) {
-                    var alignment = RestorationGrid.align(body.pose(), image.stream().map(cell -> cell.position()).toList());
+                    var alignment = RestorationGrid.align(body.pose(), image.stream().map(NativeStructureView.Cell::position).toList());
                     for (var cell : image) area = area.minmax(new AABB(alignment.target(cell.position())));
                 }
                 area = area.inflate(2);

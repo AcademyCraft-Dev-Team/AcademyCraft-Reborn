@@ -20,7 +20,7 @@ public abstract class MixinHud {
     private void academyAddon$renderMentalPerceptionOverlay(
             GuiGraphics graphics,
             DeltaTracker deltaTracker,
-            CallbackInfo ci
+            CallbackInfo ignoredCi
     ) {
         if (Minecraft.getInstance().options.hideGui) return;
         if (PlayerControlClientState.isController()) {

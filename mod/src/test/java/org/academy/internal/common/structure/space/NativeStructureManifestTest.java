@@ -1,10 +1,6 @@
 package org.academy.internal.common.structure.space;
 
-import net.minecraft.nbt.CompoundTag;
-import net.minecraft.nbt.ListTag;
-import net.minecraft.nbt.NbtAccounter;
-import net.minecraft.nbt.NbtIo;
-import net.minecraft.nbt.Tag;
+import net.minecraft.nbt.*;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
@@ -19,6 +15,7 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
+import java.util.Set;
 import java.util.UUID;
 import java.util.function.Consumer;
 
@@ -303,9 +300,11 @@ class NativeStructureManifestTest {
         var root = read(directory.resolve("metadata.dat"));
         assertEquals(3, root.getInt("version"));
         var physics = savedEntry(root).getCompound("physics");
-        assertEquals(java.util.Set.of("region_id", "bounds", "motion", "resume_allowed"), physics.getAllKeys());
-        assertEquals(moving.physicsAttachment().regionId().toString(), physics.getString("region_id"));
-        assertEquals(java.util.Set.of("linear_velocity", "angular_velocity", "local_center_of_mass", "sleeping", "geometry_digest"),
+        assertEquals(Set.of("region_id", "bounds", "motion", "resume_allowed"), physics.getAllKeys());
+        var movingPhysics = moving.physicsAttachment();
+        assertNotNull(movingPhysics);
+        assertEquals(movingPhysics.regionId().toString(), physics.getString("region_id"));
+        assertEquals(Set.of("linear_velocity", "angular_velocity", "local_center_of_mass", "sleeping", "geometry_digest"),
                 physics.getCompound("motion").getAllKeys());
         assertEquals(List.of(moving, blocked, awaiting), new NativeStructureManifest(directory).entries());
         assertEquals(moving.physicsAttachment(), moving.withPose(StructurePose.identity(Vec3.ZERO)).physicsAttachment());
@@ -400,7 +399,9 @@ class NativeStructureManifestTest {
         manifest.persist();
         var previous = Files.readAllBytes(directory.resolve("metadata.dat"));
         var moved = first.withPose(StructurePose.identity(new Vec3(1, 80, 1)));
-        var otherBounds = new NativeStructurePhysicsAttachment(first.physicsAttachment().regionId(),
+        var firstPhysics = first.physicsAttachment();
+        assertNotNull(firstPhysics);
+        var otherBounds = new NativeStructurePhysicsAttachment(firstPhysics.regionId(),
                 new AABB(-11, 64, -12, 13, 88, 12), null, true);
         for (var invalid : List.of(second.withPhysicsAttachment(otherBounds), entry(2, 2, true, false),
                 entry(3, 0, true, false))) {
@@ -451,8 +452,10 @@ class NativeStructureManifestTest {
         var manifest = new NativeStructureManifest(directory);
         var first = entry(1, 0, true, false).withPhysicsAttachment(attachment(true));
         var second = entry(2, 1, false, true).withPhysicsAttachment(attachment(false));
+        var firstPhysics = first.physicsAttachment();
+        assertNotNull(firstPhysics);
         var otherHost = hostEntry(2).withPhysicsAttachment(new NativeStructurePhysicsAttachment(
-                new UUID(2, 9), first.physicsAttachment().bounds(), null, true));
+                new UUID(2, 9), firstPhysics.bounds(), null, true));
         var originals = List.of(first, second, otherHost);
         manifest.putAll(originals);
         manifest.persist();
@@ -463,6 +466,7 @@ class NativeStructureManifestTest {
         var legacyBytes = Files.readAllBytes(path);
         var expected = originals.stream().map(entry -> {
             var previous = entry.physicsAttachment();
+            assertNotNull(previous);
             return entry.withPhysicsAttachment(new NativeStructurePhysicsAttachment(
                     NativeStructurePhysicsRegionLayout.legacyId(entry.reference().dimension(), previous.bounds()),
                     previous.bounds(), previous.motion(), previous.resumeAllowed()));
@@ -473,8 +477,14 @@ class NativeStructureManifestTest {
         assertEquals(expected, reopened.entries());
         assertEquals(expected, new NativeStructureManifest(directory).entries());
         assertArrayEquals(legacyBytes, Files.readAllBytes(path));
-        assertEquals(expected.get(0).physicsAttachment().regionId(), expected.get(1).physicsAttachment().regionId());
-        assertNotEquals(expected.get(0).physicsAttachment().regionId(), expected.get(2).physicsAttachment().regionId());
+        var firstRegion = expected.get(0).physicsAttachment();
+        var secondRegion = expected.get(1).physicsAttachment();
+        var otherRegion = expected.get(2).physicsAttachment();
+        assertNotNull(firstRegion);
+        assertNotNull(secondRegion);
+        assertNotNull(otherRegion);
+        assertEquals(firstRegion.regionId(), secondRegion.regionId());
+        assertNotEquals(firstRegion.regionId(), otherRegion.regionId());
 
         var values = root.getList("entries", Tag.TAG_COMPOUND);
         var reversed = new ListTag();
@@ -533,8 +543,10 @@ class NativeStructureManifestTest {
         assertEquals(List.of(first, second), new NativeStructureManifest(directory).entries());
         var original = Files.readAllBytes(directory.resolve("metadata.dat"));
         var moved = first.withPose(StructurePose.identity(new Vec3(3, 80, 4)));
+        var firstPhysics = first.physicsAttachment();
+        assertNotNull(firstPhysics);
         var near = second.withPhysicsAttachment(new NativeStructurePhysicsAttachment(other.regionId(),
-                first.physicsAttachment().bounds().move(24.999, 0, 0), other.motion(), false));
+                firstPhysics.bounds().move(24.999, 0, 0), other.motion(), false));
         assertThrows(IllegalArgumentException.class, () -> manifest.putAll(List.of(moved, near)));
         assertEquals(List.of(first, second), manifest.entries());
         assertArrayEquals(original, Files.readAllBytes(directory.resolve("metadata.dat")));

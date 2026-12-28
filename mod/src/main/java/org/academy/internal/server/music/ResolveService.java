@@ -131,7 +131,7 @@ public final class ResolveService {
                 }));
     }
 
-    private static String normalize(String provider) {
+    private static String normalize(@Nullable String provider) {
         return provider == null ? "" : provider.trim().toLowerCase(Locale.ROOT);
     }
 }

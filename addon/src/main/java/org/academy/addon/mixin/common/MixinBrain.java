@@ -14,7 +14,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 public abstract class MixinBrain<E extends LivingEntity> {
     @Inject(method = "tick", at = @At("HEAD"), cancellable = true)
     private void academy$suppressAutonomousMentalControlBrain(
-            ServerLevel level,
+            ServerLevel ignoredLevel,
             E owner,
             CallbackInfo ci
     ) {

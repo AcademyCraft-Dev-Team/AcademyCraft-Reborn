@@ -10,7 +10,7 @@ public final class ElectromasterArcTargeting {
     private ElectromasterArcTargeting() {
     }
 
-    public static boolean canDamageAlongArc(Entity entity) {
+    public static boolean canDamageAlongArc(@Nullable Entity entity) {
         return entity != null
                 && entity.getType() != EntityTypes.HIGH_SPEED_ELECTRON_BEAM.get()
                 && !isProtectedPickupType(entity.getClass());

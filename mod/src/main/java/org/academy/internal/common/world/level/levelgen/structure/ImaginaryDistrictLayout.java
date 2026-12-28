@@ -105,7 +105,7 @@ final class ImaginaryDistrictLayout {
                 rotation.getRotated(Rotation.COUNTERCLOCKWISE_90)));
         pieces.add(new Piece(Module.MAINTENANCE, hall.at(-12, 0, 8),
                 rotation.getRotated(Rotation.CLOCKWISE_90)));
-        var candidates = new ArrayList<BlockPos>(List.of(
+        var candidates = new ArrayList<>(List.of(
                 dormitory.at(-7, 1, 8), dormitory.at(-3, 1, 8),
                 dormitory.at(3, 1, 8), dormitory.at(7, 1, 8)
         ));

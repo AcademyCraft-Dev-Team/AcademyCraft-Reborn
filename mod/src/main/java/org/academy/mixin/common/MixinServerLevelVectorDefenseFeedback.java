@@ -18,7 +18,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 @Mixin(ServerLevel.class)
 public abstract class MixinServerLevelVectorDefenseFeedback {
     @Inject(method = "broadcastDamageEvent", at = @At("TAIL"))
-    private void academy$recordCompletedDamageFeedback(Entity entity, DamageSource source, CallbackInfo ci) {
+    private void academy$recordCompletedDamageFeedback(Entity entity, DamageSource source, CallbackInfo ignoredCi) {
         if (entity instanceof LivingEntity living) {
             HealthDamageObservations.recordDamageFeedback(living, source);
         }

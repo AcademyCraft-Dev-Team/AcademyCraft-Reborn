@@ -10,6 +10,7 @@ import org.academy.internal.common.ability.program.editor.ProgramEditorNodeCatal
 import org.academy.api.common.ability.program.ProgramCatalogs.Group;
 import org.academy.api.common.ability.program.ProgramCatalogs.PresentationStatus;
 import org.academy.api.common.ability.program.registry.CommonProgramNodeIds;
+import org.jspecify.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.Collections;
@@ -28,7 +29,7 @@ public final class ProgramPaletteCatalog {
     private static final List<String> STRUCTURE_CATEGORIES =
             List.of("accelerator", "electromaster", "aeromanip");
     private static final List<ResourceLocation> TARGETS = List.of(
-            ProgramFactorCatalog.variant(CommonProgramNodeIds.CASTER), core("query/factor_look_target"),
+            ProgramFactorCatalog.requireVariant(CommonProgramNodeIds.CASTER), core("query/factor_look_target"),
             core("query/factor_raycast"), core("query/factor_nearby"), core("query/latest_owned_projectile"),
             CommonProgramNodeIds.VECTOR_CONSTRUCT);
     private static final List<ResourceLocation> VALUES = List.of(
@@ -36,7 +37,7 @@ public final class ProgramPaletteCatalog {
             CommonProgramNodeIds.TEXT_CONSTANT, core("value/pi"), core("value/e"));
     private static final List<ResourceLocation> FLOW = List.of(
             core("flow/end_run"), core("collection/factor_foreach"),
-            CommonProgramNodeIds.BRANCH, ProgramFactorCatalog.variant(CommonProgramNodeIds.WAIT));
+            CommonProgramNodeIds.BRANCH, ProgramFactorCatalog.requireVariant(CommonProgramNodeIds.WAIT));
     private static final List<ResourceLocation> COLLECTIONS = List.of(
             core("collection/factor_empty"), core("collection/factor_single"), core("collection/factor_union"),
             core("collection/factor_intersection"), core("collection/factor_difference"),
@@ -82,7 +83,7 @@ public final class ProgramPaletteCatalog {
             Set<ResourceLocation> capabilities,
             boolean hasEntry,
             Layer layer,
-            String query,
+            @Nullable String query,
             Function<String, String> translate,
             Function<Entry, String> entrySearchText
     ) {

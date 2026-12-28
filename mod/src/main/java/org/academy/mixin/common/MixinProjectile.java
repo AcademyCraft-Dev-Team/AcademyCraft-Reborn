@@ -21,8 +21,8 @@ import java.util.Comparator;
 @Mixin(Projectile.class)
 public abstract class MixinProjectile {
     @Inject(method = "tick", at = @At("HEAD"))
-    private void academy$reflectNearProtectedPlayer(CallbackInfo ci) {
-        var projectile = (Projectile) (Object) this;
+    private void academy$reflectNearProtectedPlayer(CallbackInfo ignoredCi) {
+        var projectile = Projectile.class.cast(this);
         if (projectile.level().isClientSide()) return;
         if (VectorGuardActions.intercept(projectile)) return;
         VectorAttackAttributionResolver.captureProjectileOwner(projectile);
@@ -36,20 +36,18 @@ public abstract class MixinProjectile {
                 .inflate(1.5);
         var owner = projectile.getOwner();
         var closest = projectile.level().getEntitiesOfClass(Player.class, path, candidate ->
-                        candidate instanceof LivingEntity player
-                                && candidate != owner
-                                && VectorProjectileInterceptionService.canIntercept(player, projectile))
+                        candidate != owner && VectorProjectileInterceptionService.canIntercept(candidate, projectile))
                 .stream()
                 .min(Comparator.comparingDouble(projectile::distanceToSqr))
                 .orElse(null);
-        if (closest instanceof LivingEntity player) {
-            VectorProjectileInterceptionService.intercept(player, projectile);
+        if (closest != null) {
+            VectorProjectileInterceptionService.intercept(closest, projectile);
         }
     }
 
     @Inject(method = "onHit", at = @At("HEAD"), cancellable = true)
     private void academy$reflectProtectedPlayerHit(HitResult result, CallbackInfo ci) {
-        var projectile = (Projectile) (Object) this;
+        var projectile = Projectile.class.cast(this);
         if (projectile.level().isClientSide() || !(result instanceof EntityHitResult entityHit)) return;
         if (entityHit.getEntity() instanceof LivingEntity target
                 && VectorGuardActions.intercept(projectile, target)) {
@@ -73,7 +71,7 @@ public abstract class MixinProjectile {
             Entity candidate,
             CallbackInfoReturnable<Boolean> cir
     ) {
-        var projectile = (Projectile) (Object) this;
+        var projectile = Projectile.class.cast(this);
         if (VectorProjectileTargeting.blocksVectorDefenderHit(projectile, candidate)
                 || VectorProjectileCollisionPolicy.blocksUnsafeHit(projectile, candidate)) {
             cir.setReturnValue(false);
@@ -94,7 +92,7 @@ public abstract class MixinProjectile {
             float uncertainty,
             CallbackInfo ci
     ) {
-        var projectile = (Projectile) (Object) this;
+        var projectile = Projectile.class.cast(this);
         if (projectile.level().isClientSide()) return;
         pow = KineticEnergyApplied.Server.onProjectileShoot(projectile, source, pow);
 

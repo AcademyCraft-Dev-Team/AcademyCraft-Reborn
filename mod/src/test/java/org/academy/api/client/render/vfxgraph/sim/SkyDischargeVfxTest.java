@@ -151,8 +151,7 @@ class SkyDischargeVfxTest {
             var snapshots = new ArrayList<float[]>();
             // Identify the channel independently of other emitters' buffer ordering.
             var before = channelPaths(sim);
-            for (var i = 0; i < before.size(); i++) {
-                var arc = before.get(i);
+            for (var arc : before) {
                 var points = new float[arc.size() * 3];
                 for (var p = 0; p < arc.size(); p++) {
                     points[p * 3] = arc.x(p);

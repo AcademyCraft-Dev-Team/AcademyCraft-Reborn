@@ -85,7 +85,7 @@ public class ThrownCoin extends AbstractArrow implements ItemSupplier {
 
     @Override
     protected void onHitBlock(BlockHitResult blockHitResult) {
-        if (level() instanceof ServerLevel serverLevel) {
+        if (level() instanceof ServerLevel) {
             var droppedCoin = spawnAtLocation(getPickupItem(), 0.1F);
             var owner = getOwner();
             if (droppedCoin != null) {

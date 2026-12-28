@@ -14,6 +14,7 @@ kotlinforforge = "5.13.0"
 geckolib = "k7D9pAsm"
 sodium = "mc1.21.1-0.8.15-neoforge"
 iris = "1.8.12+1.21.1-neoforge"
+shouldersurfing = "1.21.1-5.3.1+neoforge"
 jei = "19.76.1.484"
 curios = "9.6.1+1.21.1"
 jade = "15.10.6+neoforge"
@@ -36,6 +37,7 @@ geckolib = { group = "maven.modrinth", name = "geckolib", version.ref = "geckoli
 sodium = { group = "maven.modrinth", name = "sodium", version.ref = "sodium" }
 beyonddimensions = { group = "maven.modrinth", name = "beyonddimensions", version = "0.7.30-1.21.1-neoforge" }
 iris = { group = "maven.modrinth", name = "iris", version.ref = "iris" }
+shouldersurfing = { group = "maven.modrinth", name = "shoulder-surfing-reloaded", version.ref = "shouldersurfing" }
 
 jei = { group = "mezz.jei", name = "jei-1.21.1-neoforge", version.ref = "jei" }
 jei-api = { group = "mezz.jei", name = "jei-1.21.1-neoforge-api", version.ref = "jei" }

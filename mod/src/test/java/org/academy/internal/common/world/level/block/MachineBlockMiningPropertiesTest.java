@@ -10,6 +10,7 @@ import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class MachineBlockMiningPropertiesTest {
     private static final List<String> MACHINE_BLOCKS = List.of(
@@ -29,7 +30,7 @@ class MachineBlockMiningPropertiesTest {
         var values = pickaxeTag.getAsJsonArray("values");
 
         for (var block : MACHINE_BLOCKS) {
-            assertEquals(true, values.contains(JsonParser.parseString("\"academy:" + block + "\"")));
+            assertTrue(values.contains(JsonParser.parseString("\"academy:" + block + "\"")));
 
             var lootTable = resourceJson("/data/academy/loot_table/blocks/" + block + ".json");
             var entry = lootTable.getAsJsonArray("pools")

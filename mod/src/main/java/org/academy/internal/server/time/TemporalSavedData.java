@@ -12,6 +12,7 @@ import org.academy.AcademyCraft;
 import org.academy.api.server.time.TemporalPauseSource;
 
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.EnumSet;
 import java.util.HashMap;
 import java.util.List;
@@ -143,7 +144,7 @@ public final class TemporalSavedData extends SavedData {
         var result = new ArrayList<ImmunityEntry>(persistentImmunities.size());
         persistentImmunities.forEach((entityId, sources) ->
                 result.add(new ImmunityEntry(entityId, List.copyOf(sources))));
-        result.sort((first, second) -> first.entityId().compareTo(second.entityId()));
+        result.sort(Comparator.comparing(ImmunityEntry::entityId));
         return result;
     }
 

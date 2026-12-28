@@ -1,11 +1,9 @@
 package org.academy.internal.common.ability.meltdowner.gametest;
 
-import java.util.Collection;
-import net.neoforged.neoforge.gametest.GameTestHolder;
-import net.minecraft.gametest.framework.TestFunction;
-import net.minecraft.gametest.framework.GameTestGenerator;
 import com.mojang.authlib.GameProfile;
+import net.minecraft.gametest.framework.GameTestGenerator;
 import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.gametest.framework.TestFunction;
 import net.minecraft.network.Connection;
 import net.minecraft.network.protocol.PacketFlow;
 import net.minecraft.resources.ResourceLocation;
@@ -16,15 +14,19 @@ import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Rotation;
 import net.minecraft.world.phys.Vec3;
+import net.neoforged.neoforge.gametest.GameTestHolder;
 import org.academy.AcademyCraft;
+import org.academy.api.common.gametest.GameTestData;
 import org.academy.internal.common.ability.AbilityCategories;
 import org.academy.internal.common.ability.Skills;
 import org.academy.internal.common.ability.meltdowner.skills.lv5.Disintegrate;
-import org.academy.api.common.gametest.GameTestData;
 import org.academy.internal.common.world.damagesource.DamageTypes;
+import org.academy.internal.common.world.entity.EntityTypes;
 import org.academy.internal.common.world.entity.skill.HighSpeedElectronBeam;
 import org.academy.internal.server.ability.AbilitySystemServer;
 
+import java.util.Collection;
+import java.util.Objects;
 import java.util.UUID;
 
 /**
@@ -58,7 +60,7 @@ public final class MaxHealthDamageGameTests {
         level.getServer().getPlayerList().placeNewPlayer(connection, player, cookie);
         player.setGameMode(GameType.SURVIVAL);
         var beam = new HighSpeedElectronBeam(
-                org.academy.internal.common.world.entity.EntityTypes.HIGH_SPEED_ELECTRON_BEAM.get(), level);
+                EntityTypes.HIGH_SPEED_ELECTRON_BEAM.get(), level);
         try {
             var system = AbilitySystemServer.getSystem(player);
             system.setPlayerAbilityCategory(player.getUUID(),
@@ -70,7 +72,7 @@ public final class MaxHealthDamageGameTests {
                     "Test caster must have Disintegrate enabled before launching its beam");
             var target = helper.spawn(EntityType.COW, 3, 2, 5);
             target.setNoAi(true);
-            target.getAttribute(Attributes.MAX_HEALTH).setBaseValue(1000.0);
+            Objects.requireNonNull(target.getAttribute(Attributes.MAX_HEALTH)).setBaseValue(1000.0);
             target.setHealth(1000.0f);
             var origin = helper.absoluteVec(new Vec3(3.5, 2.5, 1.5));
             player.moveTo(origin.x, origin.y, origin.z - 2, 0, 0);

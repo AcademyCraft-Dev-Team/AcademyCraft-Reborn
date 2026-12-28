@@ -20,15 +20,15 @@ public abstract class MixinPlayerMagneticWeaponAttack {
             )
     )
     private void academy$prepareMagneticWeaponDamage(Args args) {
-        var player = (Player) (Object) this;
+        var player = Player.class.cast(this);
         var source = args.<DamageSource>get(0);
         var damage = args.<Float>get(1);
         args.set(1, MagneticWeaponAttackContext.prepareDamage(player, source, damage));
     }
 
     @Inject(method = "causeFoodExhaustion", at = @At("HEAD"), cancellable = true)
-    private void academy$suppressMagneticWeaponExhaustion(float amount, CallbackInfo ci) {
-        if (MagneticWeaponAttackContext.shouldSuppressExhaustion((Player) (Object) this)) {
+    private void academy$suppressMagneticWeaponExhaustion(float ignoredAmount, CallbackInfo ci) {
+        if (MagneticWeaponAttackContext.shouldSuppressExhaustion(Player.class.cast(this))) {
             ci.cancel();
         }
     }

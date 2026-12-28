@@ -670,7 +670,7 @@ public class VectorDeviation extends Skill {
             ControlSovereignty.maintain(player, skill.getKey(), true);
             VectorReflection.Server.maintainProtection(player);
             var box = player.getBoundingBox().inflate(INTERCEPT_MARGIN);
-            for (var projectile : player.serverLevel().getEntitiesOfClass(Projectile.class, box, Entity::isAlive)) {
+            for (var projectile : player.level().getEntitiesOfClass(Projectile.class, box, Entity::isAlive)) {
                 if (VectorProjectileInterceptionService.intercept(player, projectile)) break;
             }
         }

@@ -204,7 +204,7 @@ public final class ChunkMapRenderer implements AutoCloseable {
         var markers = ChunkMapClientState.map(dimension.location().toString()).markers();
         graphics.enableScissor(g.left(), g.top(), g.right(), g.bottom());
         var size = g.chunkSize();
-        var radius = Math.max(3, Math.min(6, (int) Math.round(size / 7.0)));
+        var radius = Math.clamp((int) Math.round(size / 7.0), 3, 6);
         var diameter = radius * 2;
         entityThumbnails.beginFrame();
         for (var marker : markers) {

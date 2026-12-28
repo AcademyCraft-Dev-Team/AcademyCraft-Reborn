@@ -1,17 +1,18 @@
 package org.academy.internal.common.world.entity.misaka;
 
-import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.tags.ItemTags;
 import net.minecraft.tags.TagKey;
+import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import org.academy.AcademyCraft;
+import org.jspecify.annotations.Nullable;
 
 public final class MisakaFoodTraits {
     public static final TagKey<Block> FORAGE_CONTAINERS =
@@ -86,7 +87,7 @@ public final class MisakaFoodTraits {
         }
     }
 
-    public static boolean isForageContainer(BlockEntity blockEntity) {
+    public static boolean isForageContainer(@Nullable BlockEntity blockEntity) {
         return blockEntity != null && blockEntity.getBlockState().is(FORAGE_CONTAINERS);
     }
 }

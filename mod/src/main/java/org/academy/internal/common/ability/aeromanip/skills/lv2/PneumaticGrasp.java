@@ -231,7 +231,7 @@ public final class PneumaticGrasp extends Skill {
 
             private Context(ServerPlayer player) {
                 super(player);
-                dimension = player.serverLevel().dimension();
+                dimension = player.level().dimension();
                 usageLease = Aeromanip.resourceService().beginUse(player);
             }
 
@@ -244,7 +244,7 @@ public final class PneumaticGrasp extends Skill {
 
             @SubscribeEvent
             public void onTick(ServerTickEvent.Pre event) {
-                if (event.getServer() != player.serverLevel().getServer()) return;
+                if (event.getServer() != level().getServer()) return;
                 try {
                     tick();
                 } catch (RuntimeException | Error failure) {
@@ -258,7 +258,7 @@ public final class PneumaticGrasp extends Skill {
             private void tick() {
                 var skill = Skills.PNEUMATIC_GRASP.get();
                 if (ended || player.hasDisconnected() || !player.isAlive()
-                        || !player.serverLevel().dimension().equals(dimension) || !skill.isEnabled(player)) {
+                        || !level().dimension().equals(dimension) || !skill.isEnabled(player)) {
                     end();
                     return;
                 }
@@ -291,7 +291,7 @@ public final class PneumaticGrasp extends Skill {
                         var acquired = StructureTraction.tryAcquire(player, controllerId, hit,
                                 PneumaticStructureControl.settings(motion.mass(), skillLevel, milestone, range),
                                 (actor, handle) -> actor == player && !player.isSpectator()
-                                        && player.getAbilities().mayBuild && player.serverLevel().mayInteract(player,
+                                        && player.getAbilities().mayBuild && level().mayInteract(player,
                                         BlockPos.containing(handle.pose().localToWorldPoint(hit.localPoint()))));
                         if (ended) {
                             acquired.session().ifPresent(StructureTractionSession::close);
@@ -399,7 +399,7 @@ public final class PneumaticGrasp extends Skill {
 
             private boolean isValidTarget(Entity target, int skillLevel, double range) {
                 return isControllable(target, skillLevel)
-                        && target.level() == player.serverLevel()
+                        && target.level() == level()
                         && target.distanceToSqr(player) <= (range + 2.0) * (range + 2.0)
                         && clearSightline(player.getEyePosition(), target.getEyePosition())
                         && clearSightline(player.getEyePosition(), target.getBoundingBox().getCenter());
@@ -412,7 +412,7 @@ public final class PneumaticGrasp extends Skill {
                 int maxZ = Mth.floor(Math.max(from.z, to.z)) >> 4;
                 for (int x = minX; x <= maxX; x++) {
                     for (int z = minZ; z <= maxZ; z++) {
-                        if (!player.serverLevel().hasChunk(x, z)) return false;
+                        if (!level().hasChunk(x, z)) return false;
                     }
                 }
                 return true;
@@ -531,7 +531,8 @@ public final class PneumaticGrasp extends Skill {
             }
 
             private void spawnEffect(Entity target, Vec3 eye, Vec3 destination) {
-                if (!(player.serverLevel() instanceof ServerLevel level) || activeTicks % 6 != 0) return;
+                var level = player.serverLevel();
+                if (activeTicks % 6 != 0) return;
                 spawnControlEffects(level, eye, target.getBoundingBox().getCenter(),
                         destination, Math.max(0.4, target.getBbWidth() * 0.7));
             }

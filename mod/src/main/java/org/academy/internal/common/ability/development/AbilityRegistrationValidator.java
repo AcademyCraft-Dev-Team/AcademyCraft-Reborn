@@ -121,6 +121,10 @@ public final class AbilityRegistrationValidator {
     static boolean acceptsCategoryDependency(Skill skill, Skill dependency) {
         if (skill.getScope() != SkillScope.CATEGORY) return true;
         if (skill.isHidden()) return true;
+        if (skill.allowsHiddenDependencies() && dependency.isHidden()) {
+            return dependency.getScope() == SkillScope.CATEGORY
+                    && dependency.getCategory() == skill.getCategory();
+        }
         return LearningHelper.isSkillAvailableForCategory(skill.getCategory(), dependency);
     }
 

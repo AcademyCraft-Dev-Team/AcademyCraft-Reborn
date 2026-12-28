@@ -19,7 +19,6 @@ import org.academy.api.common.geometry.MaterialGrid;
 import org.academy.internal.client.render.erosion.AnimatedMaterialSurface;
 import org.academy.internal.common.attachment.AttachmentTypes;
 import org.academy.internal.common.erosion.LivingErosion.Frame;
-import org.jspecify.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.HashMap;

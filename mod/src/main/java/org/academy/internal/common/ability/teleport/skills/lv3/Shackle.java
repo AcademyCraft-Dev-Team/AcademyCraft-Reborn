@@ -149,12 +149,12 @@ public class Shackle extends Skill {
             if (!(player.serverLevel().getEntity(packet.getTargetEntityId()) instanceof LivingEntity target)
                     || target == player || !target.isAlive()
                     || !target.isPickable()
-                    || !canShackle(player, target)
+                    || isShackleBlocked(player, target)
                     || player.distanceToSqr(target) > range * range) return;
 
             Skills.SHACKLE.get().executeActive(player, (ctx, actualCost) -> {
-                if (!target.isAlive() || target.level() != player.serverLevel()
-                        || !canShackle(player, target)
+                if (!target.isAlive() || target.level() != player.level()
+                        || isShackleBlocked(player, target)
                         || player.distanceToSqr(target) > range * range) return;
                 target.stopRiding();
                 var duration = ctx.milestone() >= 2 && !(target instanceof Player) ? 200 : SHACKLE_DURATION;
@@ -162,7 +162,7 @@ public class Shackle extends Skill {
                 if (ctx.milestone() >= 3) {
                     EntityMotionGuard.imprison(target, sourceId, duration, 2.0, displaced -> {
                         if (displaced.isAlive() && player.isAlive()
-                                && displaced.level() == player.serverLevel()) {
+                                && displaced.level() == player.level()) {
                             displaced.hurt(SkillDamageSource.of(player, Skills.SHACKLE.get()),
                                     1.2f
                             );
@@ -179,10 +179,10 @@ public class Shackle extends Skill {
             });
         }
 
-        private static boolean canShackle(LivingEntity source, LivingEntity target) {
-            return EntityMotionGuard.canBeImprisoned(target)
-                    && (EntityMotionGuard.isImprisoned(target)
-                    || EntityMotionGuard.canApplyMotionFrom(source, target));
+        private static boolean isShackleBlocked(LivingEntity source, LivingEntity target) {
+            return !EntityMotionGuard.canBeImprisoned(target)
+                    || (!EntityMotionGuard.isImprisoned(target)
+                    && !EntityMotionGuard.canApplyMotionFrom(source, target));
         }
     }
 

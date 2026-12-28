@@ -91,7 +91,7 @@ public final class ServerMisakaComputeAccess implements MisakaComputeAccess {
         setPlayerBudget(playerUuid, NO_NETWORK, mskPerSec);
     }
 
-    void setPlayerBudget(UUID playerUuid, UUID networkId, float mskPerSec) {
+    void setPlayerBudget(@Nullable UUID playerUuid, UUID networkId, float mskPerSec) {
         if (playerUuid == null) {
             return;
         }
@@ -132,7 +132,7 @@ public final class ServerMisakaComputeAccess implements MisakaComputeAccess {
         actualShareAtOpen.remove(uuid);
     }
 
-    public boolean hasDeviceConsumer(ServerPlayer player) {
+    public boolean hasDeviceConsumer(@Nullable ServerPlayer player) {
         if (player == null) {
             return false;
         }
@@ -150,7 +150,7 @@ public final class ServerMisakaComputeAccess implements MisakaComputeAccess {
         return stored.neverConfigured(player.getUUID()) && !MisakaDevicePresence.presentDevices(player).isEmpty();
     }
 
-    public void tickPlayer(ServerPlayer player) {
+    public void tickPlayer(@Nullable ServerPlayer player) {
         if (player == null) {
             return;
         }
@@ -185,7 +185,7 @@ public final class ServerMisakaComputeAccess implements MisakaComputeAccess {
 
     @Override
     public float consumeRate(ServerPlayer player, ResourceLocation deviceId, float mskPerSecond) {
-        if (Boolean.TRUE.equals(reentrantOnCompute.get())) {
+        if (reentrantOnCompute.get()) {
             return 0.0f;
         }
         if (player == null || deviceId == null) {
@@ -213,7 +213,7 @@ public final class ServerMisakaComputeAccess implements MisakaComputeAccess {
             return 0.0f;
         }
 
-        if (effective <= 0 && neverConfigured) {
+        if (effective <= 0) {
             refreshPresence(player);
             effective = effectivePercent(player, deviceId);
             if (effective <= 0) {
@@ -249,7 +249,7 @@ public final class ServerMisakaComputeAccess implements MisakaComputeAccess {
         reconcileActualPool(player);
     }
 
-    public void reopenWindow(ServerPlayer player) {
+    public void reopenWindow(@Nullable ServerPlayer player) {
         if (player == null) {
             return;
         }
@@ -261,7 +261,7 @@ public final class ServerMisakaComputeAccess implements MisakaComputeAccess {
         openWindow(player);
     }
 
-    public float grantedThisTick(ServerPlayer player, ResourceLocation deviceId) {
+    public float grantedThisTick(@Nullable ServerPlayer player, @Nullable ResourceLocation deviceId) {
         if (player == null || deviceId == null) {
             return 0.0f;
         }
@@ -351,7 +351,7 @@ public final class ServerMisakaComputeAccess implements MisakaComputeAccess {
     @Override
     public boolean trySelectNetwork(ServerPlayer player, UUID network) {
         if (server == null || player.serverLevel().getServer() != server || NO_NETWORK.equals(network)
-                || Boolean.TRUE.equals(reentrantOnCompute.get())) return false;
+                || reentrantOnCompute.get()) return false;
         var governance = MisakaNetworkGovernance.get(server);
         if (!governance.hasPermission(player, network, MisakaNetworkPermission.ACCESS)
                 || !MisakaNetworkCoverage.canUseMisakaService(player.serverLevel(), network, player.blockPosition())) {
@@ -408,7 +408,7 @@ public final class ServerMisakaComputeAccess implements MisakaComputeAccess {
         return MisakaComputeContribution.cpPerMsk(server);
     }
 
-    public Map<ResourceLocation, Integer> effectiveSnapshot(ServerPlayer player) {
+    public Map<ResourceLocation, Integer> effectiveSnapshot(@Nullable ServerPlayer player) {
         if (player == null) {
             return Map.of();
         }
@@ -416,7 +416,7 @@ public final class ServerMisakaComputeAccess implements MisakaComputeAccess {
         return map == null ? Map.of() : Map.copyOf(map);
     }
 
-    public void setDeviceAllocations(ServerPlayer player, Map<ResourceLocation, Integer> percents) {
+    public void setDeviceAllocations(@Nullable ServerPlayer player, Map<ResourceLocation, Integer> percents) {
         if (player == null || server == null) {
             return;
         }

@@ -146,7 +146,7 @@ public final class ProgramStructureOrientationControl {
         if (!player.isAlive() || player.isRemoved() || player.hasDisconnected() || player.isSpectator()) {
             return "orientation_actor_unavailable";
         }
-        if (!player.serverLevel().dimension().location().equals(control.reference().dimension())) return "structure_wrong_dimension";
+        if (!player.level().dimension().location().equals(control.reference().dimension())) return "structure_wrong_dimension";
         if (StructureDirectControl.validate(player.serverLevel(), control.reference(), player, control.controlId())
                 != StructureDirectControl.Status.ACTIVE) return "structure_control_expired";
         var motion = StructureDynamics.motion(player.serverLevel(), control.reference()).orElse(null);

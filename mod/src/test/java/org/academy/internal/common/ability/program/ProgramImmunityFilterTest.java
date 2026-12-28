@@ -1,6 +1,5 @@
 package org.academy.internal.common.ability.program;
 
-import org.academy.api.common.ability.program.ProgramCatalogs;
 import com.google.gson.JsonObject;
 import org.academy.api.common.ability.program.*;
 import org.academy.internal.common.ability.program.registry.AbilityProgramDefinitions;
@@ -18,7 +17,7 @@ import static org.junit.jupiter.api.Assertions.*;
 class ProgramImmunityFilterTest {
     @Test
     void partitionsDistinctEntitiesInInputOrderAndReportsPresence() {
-        var checked = new ArrayList<Object>();
+        var checked = new ArrayList<>();
         var result = ProgramImmunityFilter.execute(inputs(List.of("normal", "immune", "other", "immune")), entity -> {
             checked.add(entity);
             return entity.equals("immune");

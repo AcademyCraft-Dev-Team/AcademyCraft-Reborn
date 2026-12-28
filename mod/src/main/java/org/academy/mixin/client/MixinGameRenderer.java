@@ -85,14 +85,14 @@ public abstract class MixinGameRenderer {
     }
 
     @Inject(method = "render", at = @At("HEAD"))
-    private void academy$beginFrame(CallbackInfo ci) {
+    private void academy$beginFrame(CallbackInfo ignoredCi) {
         AnimationManager.INSTANCE.onFrameUpdate();
         UiFrame.INSTANCE.onFrame();
         NeoForge.EVENT_BUS.post(new RenderLoopEvent());
     }
 
     @Inject(method = "renderLevel", at = @At("HEAD"))
-    private void academy$beginWorld(CallbackInfo ci) {
+    private void academy$beginWorld(CallbackInfo ignoredCi) {
         assert minecraft.level != null;
         WorldLineOverlayPass.beginFrame(minecraft.level);
         HumanoidSurfacePose.beginFrame();
@@ -100,12 +100,12 @@ public abstract class MixinGameRenderer {
     }
 
     @Inject(method = "renderItemInHand", at = @At("HEAD"))
-    private void academy$beginFirstPersonHands(CallbackInfo ci) {
+    private void academy$beginFirstPersonHands(CallbackInfo ignoredCi) {
         FirstPersonHandSurface.beginFrame();
     }
 
     @Inject(method = "renderItemInHand", at = @At("RETURN"))
-    private void academy$renderFirstPersonVfx(Camera camera, float partial, Matrix4f view, CallbackInfo ci) {
+    private void academy$renderFirstPersonVfx(Camera camera, float partial, Matrix4f ignoredView, CallbackInfo ignoredCi) {
         var cameraState = CameraRenderState.from(camera);
         ((CameraStateCapture) camera).academy$finishCamera(cameraState, minecraft.getTimer());
         var main = minecraft.getMainRenderTarget();
@@ -149,9 +149,9 @@ public abstract class MixinGameRenderer {
             VfxGraphManager.INSTANCE.renderDistortionFrame(target);
             SpacialExcision.Client.Vfx.renderPost();
             WorldSurfaceMasks.captureMasks();
-            var interferenceAreas = ClientAddonHooks.collectInterferenceAreas();
-            DirectionalFieldRenderer.render(cameraState.pos, cameraState.viewRotationMatrix,
-                    cameraState.projectionMatrix, interferenceAreas);
+            var interferenceFields = ClientAddonHooks.collectInterferenceFields();
+            DirectionalFieldRenderer.renderStyled(cameraState.pos, cameraState.viewRotationMatrix,
+                    cameraState.projectionMatrix, interferenceFields);
             GlowEffect.getInstance().captureDepth();
             GlowEffect.getInstance().begin();
         } finally {
@@ -165,19 +165,19 @@ public abstract class MixinGameRenderer {
 
     @Inject(method = "render", at = @At(value = "INVOKE",
             target = "Lnet/minecraft/client/gui/Gui;render(Lnet/minecraft/client/gui/GuiGraphics;Lnet/minecraft/client/DeltaTracker;)V"))
-    private void academy$renderHud(CallbackInfo ci) {
+    private void academy$renderHud(CallbackInfo ignoredCi) {
         ChunkLeapTransition.render();
         HudManager.INSTANCE.render();
     }
 
     @Inject(method = "render", at = @At(value = "INVOKE", shift = At.Shift.AFTER,
             target = "Lnet/minecraft/client/gui/GuiGraphics;flush()V"))
-    private void academy$endFrame(CallbackInfo ci) {
+    private void academy$endFrame(CallbackInfo ignoredCi) {
         NeoForge.EVENT_BUS.post(new WorldCompositeEvent());
     }
 
     @Inject(method = "close", at = @At("HEAD"))
-    private void academy$onClose(CallbackInfo ci) {
+    private void academy$onClose(CallbackInfo ignoredCi) {
         ChunkLeapTransition.clear();
     }
 }

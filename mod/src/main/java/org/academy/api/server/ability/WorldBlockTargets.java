@@ -86,12 +86,12 @@ public final class WorldBlockTargets {
                     structure.isEmpty() ? null : structure.get().worldPoint());
             if (result.source() == Source.TERRAIN) {
                 var pos = hostHit.getBlockPos();
-                var normal = host.hasChunkAt(pos) ? net.minecraft.world.phys.Vec3.atLowerCornerOf(hostHit.getDirection().getNormal()) : null;
+                var normal = host.hasChunkAt(pos) ? Vec3.atLowerCornerOf(hostHit.getDirection().getNormal()) : null;
                 return new Target(result.position(), true, Source.TERRAIN, pos, normal);
             }
             if (result.source() == Source.STRUCTURE) {
                 var hit = structure.orElseThrow();
-                var normal = hit.pose().localToWorldDirection(net.minecraft.world.phys.Vec3.atLowerCornerOf(hit.localFace().getNormal())).normalize();
+                var normal = hit.pose().localToWorldDirection(Vec3.atLowerCornerOf(hit.localFace().getNormal())).normalize();
                 return new Target(result.position(), true, Source.STRUCTURE, null, normal);
             }
         }

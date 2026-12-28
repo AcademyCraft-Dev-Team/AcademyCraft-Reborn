@@ -125,7 +125,7 @@ final class ClientConfigMigration {
             case 47 -> GLFW_KEY_LEFT_BRACKET;
             case 48 -> GLFW_KEY_RIGHT_BRACKET;
             case 49 -> GLFW_KEY_BACKSLASH;
-            case 50 -> GLFW_KEY_WORLD_1;
+            case 50, 100 -> GLFW_KEY_WORLD_1;
             case 51 -> GLFW_KEY_SEMICOLON;
             case 52 -> GLFW_KEY_APOSTROPHE;
             case 53 -> GLFW_KEY_GRAVE_ACCENT;
@@ -154,7 +154,6 @@ final class ClientConfigMigration {
             case 88 -> GLFW_KEY_KP_ENTER;
             case 98 -> GLFW_KEY_KP_0;
             case 99 -> GLFW_KEY_KP_DECIMAL;
-            case 100 -> GLFW_KEY_WORLD_1;
             case 101 -> GLFW_KEY_MENU;
             case 103 -> GLFW_KEY_KP_EQUAL;
             case 136 -> GLFW_KEY_WORLD_2;

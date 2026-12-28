@@ -49,7 +49,7 @@ public final class EntityDeathRuntime {
         return COMPLETED.contains(target) || VANILLA_DEATH_OBSERVED.contains(target);
     }
 
-    public static boolean complete(ServerLevel level, LivingEntity target, DamageSource source) {
+    public static boolean complete(ServerLevel level, @Nullable LivingEntity target, DamageSource source) {
         if (level == null || target == null || source == null) return false;
         if (target.level() != level || !level.getServer().isSameThread()) {
             throw new IllegalStateException("Lethal death settlement requires the owning server thread");
@@ -176,14 +176,12 @@ public final class EntityDeathRuntime {
         if (target.getLastDamageSource() != source) {
             target.getCombatTracker().recordDamage(source, Math.max(1, target.getMaxHealth()));
         }
-        var invoker = target;
-        invoker.lastDamageSource = source;
-        invoker.lastDamageStamp = level.getGameTime();
+        target.lastDamageSource = source;
+        target.lastDamageStamp = level.getGameTime();
     }
 
     private static void simulateEntityDeath(ServerLevel level, LivingEntity target, Attempt attempt) {
         var source = attempt.source;
-        var invoker = target;
         if (attempt.credit != null) attempt.credit.awardKillScore(target, target.deathScore, source);
         if (target.isSleeping()) target.stopSleeping();
         target.stopUsingItem();
@@ -195,8 +193,8 @@ public final class EntityDeathRuntime {
         var killer = source.getEntity();
         if (killer == null || killer.killedEntity(level, target)) {
             target.gameEvent(GameEvent.ENTITY_DIE);
-            if (!attempt.lootStarted) invoker.dropAllDeathLoot(level, source);
-            invoker.createWitherRose(attempt.credit);
+            if (!attempt.lootStarted) target.dropAllDeathLoot(level, source);
+            target.createWitherRose(attempt.credit);
         }
         level.broadcastEntityEvent(target, (byte) 3);
         target.setPose(Pose.DYING);

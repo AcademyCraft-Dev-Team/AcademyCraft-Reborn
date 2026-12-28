@@ -64,7 +64,7 @@ public final class VectorOperationRuntime {
     }
 
     @SubscribeEvent
-    public static synchronized void onReady(AcademyRegistrationsReadyEvent event) { frozen = true; }
+    public static synchronized void onReady(AcademyRegistrationsReadyEvent ignored) { frozen = true; }
 
     private static ServerLevel requireServer(Projectile projectile) {
         Objects.requireNonNull(projectile);
@@ -230,8 +230,6 @@ public final class VectorOperationRuntime {
             VectorProjectileRedirects.mark(projectile, actor.subject(), VectorRedirectKind.REFLECTION);
             projectile.getPersistentData().putBoolean(PROVIDER_CONTROLLED, true);
             projectile.setOwner(actor.subject());
-            projectile.hasImpulse = true;
-            projectile.hasImpulse = true;
             projectile.hasImpulse = true;
             var delegate = Objects.requireNonNull(pending.provider.start(actor, projectile, pending.request), "Provider returned no handle");
             claim.lease = new VectorControlLease(server.getTickCount(), pending.request.durationTicks(),

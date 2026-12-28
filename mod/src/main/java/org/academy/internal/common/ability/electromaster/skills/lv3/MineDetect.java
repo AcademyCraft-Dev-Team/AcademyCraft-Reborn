@@ -122,7 +122,7 @@ public final class MineDetect extends Skill {
         }
 
         @SubscribeEvent
-        public static void onClientTick(ClientTickEvent.Post event) {
+        public static void onClientTick(ClientTickEvent.Post ignored) {
             var minecraft = Minecraft.getInstance();
             var level = minecraft.level;
             var player = minecraft.player;

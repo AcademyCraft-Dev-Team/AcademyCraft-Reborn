@@ -36,7 +36,7 @@ public abstract class MixinServerEntity {
     private boolean wasOnGround;
 
     @Inject(method = "sendChanges", at = @At("HEAD"))
-    private void academy$forceAbilityTeleportSync(CallbackInfo ci) {
+    private void academy$forceAbilityTeleportSync(CallbackInfo ignoredCi) {
         if (!TeleportSync.consumeAbsoluteSync(entity)) return;
 
         broadcast.accept(new ClientboundTeleportEntityPacket(entity));

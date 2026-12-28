@@ -1,25 +1,23 @@
 package org.academy.internal.client.render.erosion;
 
-import net.minecraft.world.entity.Entity;
-import net.minecraft.client.renderer.RenderType;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import net.minecraft.client.Minecraft;
-import org.academy.api.client.render.state.SubmitNodeCollector;
-import org.academy.api.client.render.state.EntityRenderer;
+import net.minecraft.client.renderer.RenderType;
 import net.minecraft.client.renderer.entity.EntityRendererProvider;
-import org.academy.api.client.render.state.EntityRenderState;
-
-import org.academy.api.client.render.state.CameraRenderState;
 import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.client.renderer.texture.TextureAtlas;
 import net.minecraft.client.renderer.texture.TextureAtlasSprite;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.ResourceLocation;
-import net.minecraft.world.entity.MobSpawnType;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.phys.Vec3;
 import org.academy.api.client.render.entitycut.EntityVisualSnapshot;
+import org.academy.api.client.render.state.CameraRenderState;
+import org.academy.api.client.render.state.EntityRenderState;
+import org.academy.api.client.render.state.EntityRenderer;
+import org.academy.api.client.render.state.SubmitNodeCollector;
 import org.academy.api.common.geometry.EntityMaterialProfiles;
 import org.academy.api.common.geometry.MaterialGrid;
 import org.academy.api.common.geometry.MaterialHeat;
@@ -35,6 +33,7 @@ import org.jspecify.annotations.Nullable;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.WeakHashMap;
+import java.util.stream.StreamSupport;
 
 public final class ErosionFragmentRenderer extends EntityRenderer<ErosionFragment, ErosionFragmentRenderer.State> {
     private static final ResourceLocation SKIN = ResourceLocation.withDefaultNamespace("textures/entity/zombie/zombie.png");
@@ -77,7 +76,7 @@ public final class ErosionFragmentRenderer extends EntityRenderer<ErosionFragmen
                 var surface = frozen.get(p);
                 if (surface == null) {
                     var source = p.source().get();
-                    Entity actor = java.util.stream.StreamSupport.stream(level.entitiesForRendering().spliterator(), false)
+                    Entity actor = StreamSupport.stream(level.entitiesForRendering().spliterator(), false)
                             .filter(candidate -> candidate.getUUID().equals(source.entity())).findFirst().orElse(null);
                     if (actor == null) {
                         actor = BuiltInRegistries.ENTITY_TYPE.getOptional(source.type())

@@ -1,15 +1,8 @@
 package org.academy.api.client.render.post;
 
-import com.mojang.blaze3d.vertex.VertexFormat;
-import org.academy.api.client.render.gpu.Std140Builder;
 import com.mojang.blaze3d.pipeline.TextureTarget;
-import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.DefaultVertexFormat;
-import org.academy.api.client.render.gpu.GpuFormat;
-import org.academy.api.client.render.gpu.GpuBuffer;
-import org.academy.api.client.render.gpu.*;
-import org.academy.api.client.render.gpu.FilterMode;
-import org.academy.api.client.render.gpu.GpuTextureView;
+import com.mojang.blaze3d.vertex.VertexFormat;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.core.BlockPos;
@@ -18,6 +11,7 @@ import net.minecraft.world.phys.Vec3;
 import org.academy.AcademyCraft;
 import org.academy.api.client.render.Render;
 import org.academy.api.client.render.TextureBinding;
+import org.academy.api.client.render.gpu.*;
 import org.academy.api.common.util.DirectionalArea;
 import org.joml.Matrix4f;
 import org.joml.Matrix4fc;
@@ -33,7 +27,7 @@ import java.util.Optional;
  */
 public final class DirectionalFieldRenderer {
     private static final int BATCH_SIZE = 16;
-    private static final int UBO_SIZE = 64 + 16 * 3 + BATCH_SIZE * 16 * 3;
+    private static final int UBO_SIZE = 64 + 16 * 3 + BATCH_SIZE * 16 * 4;
     private static final BlendFunction MAXIMUM = BlendFunction.MAX;
     private static final RenderPipeline SURFACE = pipeline("directional_field_surface", MAXIMUM);
     private static final RenderPipeline VOLUME = pipeline("directional_field_volume", MAXIMUM);
@@ -42,7 +36,7 @@ public final class DirectionalFieldRenderer {
     private static @Nullable Targets targets;
     private static long renderedFrames;
 
-    private record Targets(TextureTarget surface, TextureTarget volume) {
+    private record Targets(TextureTarget surface, TextureTarget volume, GpuBuffer uniforms) {
     }
 
     private record ScreenRect(int x, int y, int width, int height) {
@@ -72,8 +66,14 @@ public final class DirectionalFieldRenderer {
         return renderedFrames;
     }
 
+    public record Field(DirectionalArea area, DirectionalFieldStyle style) {}
+
     public static void render(Vec3 camera, Matrix4fc view, Matrix4fc projection, List<DirectionalArea> areas) {
-        if (areas.isEmpty()) {
+        renderStyled(camera, view, projection, areas.stream().map(area -> new Field(area, DirectionalFieldStyle.DEFAULT)).toList());
+    }
+
+    public static void renderStyled(Vec3 camera, Matrix4fc view, Matrix4fc projection, List<Field> fields) {
+        if (fields.isEmpty()) {
             close();
             return;
         }
@@ -87,9 +87,9 @@ public final class DirectionalFieldRenderer {
         var encoder = Graphics.getDevice().createCommandEncoder();
         encoder.clearColorTexture(Graphics.colorTexture(current.surface), new Vector4f(0));
         encoder.clearColorTexture(Graphics.colorTexture(current.volume), new Vector4f(0));
-        for (var start = 0; start < areas.size(); start += BATCH_SIZE) {
-            var batch = areas.subList(start, Math.min(start + BATCH_SIZE, areas.size()));
-            writeUniforms(level, camera, inverse, batch);
+        for (var start = 0; start < fields.size(); start += BATCH_SIZE) {
+            var batch = fields.subList(start, Math.min(start + BATCH_SIZE, fields.size()));
+            writeUniforms(current.uniforms, level, camera, inverse, batch);
             draw(current, Graphics.colorView(current.surface), SURFACE, null);
             draw(current, Graphics.colorView(current.volume), VOLUME, volumeBounds(current.volume, camera, viewProjection, batch));
         }
@@ -106,7 +106,7 @@ public final class DirectionalFieldRenderer {
         var surface = Graphics.target("Directional surface illumination", main.width, main.height, GpuFormat.RGBA8_UNORM, null);
         try {
             targets = new Targets(surface, Graphics.target("Directional air scattering",
-                    Math.max(1, main.width / 2), Math.max(1, main.height / 2), GpuFormat.RGBA8_UNORM, null));
+                    Math.max(1, main.width / 2), Math.max(1, main.height / 2), GpuFormat.RGBA8_UNORM, null), uniforms);
             return targets;
         } catch (RuntimeException | Error failure) {
             surface.destroyBuffers();
@@ -114,8 +114,8 @@ public final class DirectionalFieldRenderer {
         }
     }
 
-    private static void writeUniforms(ClientLevel level, Vec3 camera, Matrix4fc inverse, List<DirectionalArea> areas) {
-        var sample = BlockPos.containing(areas.getFirst().origin());
+    private static void writeUniforms(GpuBuffer buffer, ClientLevel level, Vec3 camera, Matrix4fc inverse, List<Field> fields) {
+        var sample = BlockPos.containing(fields.getFirst().area().origin());
         var light = Math.max(level.getBrightness(LightLayer.BLOCK, sample),
                 Math.max(0, level.getBrightness(LightLayer.SKY, sample) - level.getSkyDarken())) / 15f;
         var sun = level.getSunAngle(Minecraft.getInstance().getTimer().getGameTimeDeltaPartialTick(false));
@@ -123,41 +123,46 @@ public final class DirectionalFieldRenderer {
             var b = Std140Builder.onStack(stack, UBO_SIZE);
             b.putMat4f(inverse);
             b.putVec4((float) Math.sin(sun), (float) Math.cos(sun), 0, light);
-            b.putVec4((level.getGameTime() % 24000) / 20f, areas.size(),
+            b.putVec4((level.getGameTime() % 24000) / 20f, fields.size(),
                     Graphics.getDevice().getDeviceInfo().isZZeroToOne() ? 1 : 0, 0);
             // A camera-relative noise anchor keeps the shafts stable as the observer moves.
             b.putVec4((float) (camera.x % 4096), (float) (camera.y % 4096), (float) (camera.z % 4096), 0);
             for (var i = 0; i < BATCH_SIZE; i++) {
-                if (i < areas.size()) {
-                    var a = areas.get(i);
+                if (i < fields.size()) {
+                    var a = fields.get(i).area();
                     var p = a.origin().subtract(camera);
                     b.putVec4((float) p.x, (float) p.y, (float) p.z, (float) a.radius());
                 } else b.putVec4(0, 0, 0, 0);
             }
             for (var i = 0; i < BATCH_SIZE; i++) {
-                if (i < areas.size()) {
-                    var a = areas.get(i);
+                if (i < fields.size()) {
+                    var a = fields.get(i).area();
                     var d = a.direction();
                     var inside = a.airVisibility(camera);
                     b.putVec4((float) d.x, (float) d.y, (float) d.z, inside);
                 } else b.putVec4(0, 0, 1, 1);
             }
             for (var i = 0; i < BATCH_SIZE; i++) {
-                if (i < areas.size()) {
-                    var a = areas.get(i);
+                if (i < fields.size()) {
+                    var a = fields.get(i).area();
                     b.putVec4((float) a.first().radius(), (float) a.first().minimumDot(), (float) a.second().radius(), (float) a.second().minimumDot());
                 } else b.putVec4(0, 1, 0, 1);
             }
-            Graphics.getDevice().createCommandEncoder().writeToBuffer(uniforms.slice(), b.get());
+            for (var i = 0; i < BATCH_SIZE; i++) {
+                var style = i < fields.size() ? fields.get(i).style() : DirectionalFieldStyle.DEFAULT;
+                b.putVec4(style.surfaceStrength(), style.airStrength(), style.edgeWidth(), style.scatterSamples());
+            }
+            Graphics.getDevice().createCommandEncoder().writeToBuffer(buffer.slice(), b.get());
         }
     }
 
     /**
      * Conservative projected sphere boxes: skip off-screen air without shortening the gameplay range.
      */
-    private static ScreenRect volumeBounds(TextureTarget volume, Vec3 camera, Matrix4fc matrix, List<DirectionalArea> batch) {
+    private static ScreenRect volumeBounds(TextureTarget volume, Vec3 camera, Matrix4fc matrix, List<Field> batch) {
         float left = 1, bottom = 1, right = -1, top = -1;
-        for (var area : batch) {
+        for (var field : batch) {
+            var area = field.area();
             var center = area.origin().subtract(camera);
             float l = Float.POSITIVE_INFINITY, b = l, r = Float.NEGATIVE_INFINITY, t = r;
             var behind = 0;
@@ -210,7 +215,7 @@ public final class DirectionalFieldRenderer {
             for (var binding : bindings)
                 if (names.contains(binding.name()))
                     pass.setUniform(binding.name(), binding.view(), binding.sampler());
-            pass.setUniform("DirectionalField", uniforms.slice());
+            pass.setUniform("DirectionalField", current.uniforms.slice());
             pass.setVertexBuffer(0, Render.Buffers.getInstance().getFSQuadVBNDC().slice());
             var indices = Graphics.getSequentialBuffer(VertexFormat.Mode.QUADS);
             pass.setIndexBuffer(indices.getBuffer(6), indices.type());

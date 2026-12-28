@@ -1,20 +1,19 @@
 package org.academy.internal.client.renderer.entity.layers.quantum;
 
-import org.academy.internal.common.attachment.AttachmentTypes;
-import net.minecraft.world.entity.LivingEntity;
-import net.minecraft.client.renderer.MultiBufferSource;
 import com.mojang.blaze3d.vertex.PoseStack;
 import net.minecraft.client.model.EntityModel;
-import org.academy.api.client.render.state.SubmitNodeCollector;
+import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.entity.RenderLayerParent;
 import net.minecraft.client.renderer.entity.layers.RenderLayer;
 import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.util.FastColor.ARGB32;
-import org.academy.api.client.render.state.LightCoordsUtil;
 import net.minecraft.util.Mth;
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.level.storage.loot.parameters.LootContextParam;
 import org.academy.api.client.render.Render;
 import org.academy.api.client.render.post.GlowEffect;
+import org.academy.api.client.render.state.LightCoordsUtil;
+import org.academy.internal.common.attachment.AttachmentTypes;
 
 import static org.academy.AcademyCraft.academy;
 

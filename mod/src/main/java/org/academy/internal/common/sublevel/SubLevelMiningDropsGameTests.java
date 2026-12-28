@@ -1,6 +1,7 @@
 package org.academy.internal.common.sublevel;
 
 import java.util.Collection;
+import net.minecraft.gametest.framework.GameTestAssertException;
 import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.minecraft.gametest.framework.TestFunction;
 import net.minecraft.gametest.framework.GameTestGenerator;
@@ -67,7 +68,9 @@ public final class SubLevelMiningDropsGameTests {
     private static void verify(GameTestHelper helper) {
         var host = helper.getLevel();
         var storage = host.getServer().getLevel(NativeStructureDimensions.PLOT_KEY);
-        helper.assertTrue(storage != null, "The real shared plot dimension must be loaded");
+        if (storage == null) {
+            throw new GameTestAssertException("The real shared plot dimension must be loaded");
+        }
         var profile = new GameProfile(UUID.randomUUID(), "mining-drops");
         var player = new ServerPlayer(host.getServer(), host, profile,
                 CommonListenerCookie.createInitial(profile, false).clientInformation());
@@ -265,7 +268,9 @@ public final class SubLevelMiningDropsGameTests {
                 storage.setBlock(subLevel.plot(), local, Blocks.CHEST.defaultBlockState(),
                         SubLevelCaptureService.TRANSACTION_FLAGS);
                 var chest = (ChestBlockEntity) storage.blockEntity(subLevel.plot(), local);
-                helper.assertTrue(chest != null, "The plot must retain a real chest");
+                if (chest == null) {
+                    throw new GameTestAssertException("The plot must retain a real chest");
+                }
                 chest.setItem(0, new ItemStack(Items.DIAMOND, 3));
             }
             runtime.deactivate(id);

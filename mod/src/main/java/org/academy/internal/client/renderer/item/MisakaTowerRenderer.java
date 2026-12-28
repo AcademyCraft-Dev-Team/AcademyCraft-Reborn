@@ -26,7 +26,7 @@ public final class MisakaTowerRenderer<T extends Item & GeoAnimatable> extends G
     }
 
     @Override
-    public @Nullable RenderType getRenderType(T item, ResourceLocation texture, MultiBufferSource buffers, float tick) {
+    public RenderType getRenderType(T item, ResourceLocation texture, @Nullable MultiBufferSource buffers, float tick) {
         return MisakaTowerRenderTypes.body(texture);
     }
 }

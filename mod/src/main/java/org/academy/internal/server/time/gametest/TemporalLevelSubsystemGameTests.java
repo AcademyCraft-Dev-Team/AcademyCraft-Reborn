@@ -1,6 +1,7 @@
 package org.academy.internal.server.time.gametest;
 
 import net.minecraft.core.BlockPos;
+import net.minecraft.gametest.framework.GameTestAssertException;
 import net.minecraft.gametest.framework.GameTestGenerator;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.gametest.framework.TestFunction;
@@ -257,11 +258,10 @@ public final class TemporalLevelSubsystemGameTests {
             String description
     ) {
         var blockEntity = helper.getLevel().getBlockEntity(position);
-        helper.assertTrue(
-                blockEntity instanceof ShulkerBoxBlockEntity,
-                "Missing " + description + " shulker box block entity"
-        );
-        return (ShulkerBoxBlockEntity) blockEntity;
+        if (!(blockEntity instanceof ShulkerBoxBlockEntity shulker)) {
+            throw new GameTestAssertException("Missing " + description + " shulker box block entity");
+        }
+        return shulker;
     }
 
     private static void cleanup(

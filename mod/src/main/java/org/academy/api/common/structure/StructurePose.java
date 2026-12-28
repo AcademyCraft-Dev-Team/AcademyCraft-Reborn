@@ -14,7 +14,7 @@ public record StructurePose(
         double rotationW
 ) {
     public StructurePose {
-        worldOrigin = requireFinite(worldOrigin, "worldOrigin");
+        requireFinite(worldOrigin, "worldOrigin");
         if (!Double.isFinite(rotationX) || !Double.isFinite(rotationY)
                 || !Double.isFinite(rotationZ) || !Double.isFinite(rotationW)) {
             throw new IllegalArgumentException("rotation must be finite");
@@ -62,7 +62,7 @@ public record StructurePose(
 
     public StructurePose lerp(StructurePose other, double delta) {
         Objects.requireNonNull(other, "other");
-        double t = Math.max(0.0, Math.min(1.0, delta));
+        double t = Math.clamp(delta, 0.0, 1.0);
         var origin = worldOrigin.lerp(other.worldOrigin, t);
         var rotation = rotation().slerp(other.rotation(), t);
         return new StructurePose(origin, rotation);

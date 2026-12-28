@@ -39,7 +39,7 @@ public final class SkyDischargeEmitter {
                 number("impact_size", 4), number("dust_count", 14));
     }
 
-    public static SimNode channel(VfxBlock block, PortValueSource ports) {
+    public static SimNode channel(VfxBlock block, PortValueSource ignoredPorts) {
         var group = ArcGroups.next();
         var point = new Vector3f();
         var start = new Vector3f();
@@ -130,7 +130,7 @@ public final class SkyDischargeEmitter {
         };
     }
 
-    public static SimNode atmosphere(VfxBlock block, PortValueSource ports) {
+    public static SimNode atmosphere(VfxBlock block, PortValueSource ignoredPorts) {
         float owner = ArcGroups.next();
         float[] epoch = {Float.NaN};
         return (buffer, context) -> {

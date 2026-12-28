@@ -191,8 +191,7 @@ public final class VectorExternalInterceptionService {
                 defender,
                 activationDamage,
                 mirrorPoint,
-                incomingDirection,
-                false
+                incomingDirection
         );
         if (!activated && activationDamage > attack.damage() + 1.0E-5f) {
             activationDamage = attack.damage();
@@ -201,8 +200,7 @@ public final class VectorExternalInterceptionService {
                     defender,
                     activationDamage,
                     mirrorPoint,
-                    incomingDirection,
-                    false
+                    incomingDirection
             );
         }
         if (!activated) return false;
@@ -279,8 +277,7 @@ public final class VectorExternalInterceptionService {
                 defender,
                 activationDamage,
                 mirrorPoint,
-                incomingDirection,
-                false
+                incomingDirection
         );
         if (!activated && activationDamage > attack.damage() + 1.0E-5f) {
             activationDamage = attack.damage();
@@ -289,8 +286,7 @@ public final class VectorExternalInterceptionService {
                     defender,
                     activationDamage,
                     mirrorPoint,
-                    incomingDirection,
-                    false
+                    incomingDirection
             );
         }
         if (!activated) return false;
@@ -342,14 +338,13 @@ public final class VectorExternalInterceptionService {
             ServerPlayer defender,
             float damage,
             Vec3 mirrorPoint,
-            Vec3 incomingDirection,
-            boolean emitFeedback
+            Vec3 incomingDirection
     ) {
         return kind == VectorRedirectKind.REFLECTION
                 ? VectorReflection.Server.tryReflectLinearAttack(
-                defender, damage, mirrorPoint, incomingDirection, emitFeedback)
+                defender, damage, mirrorPoint, incomingDirection, false)
                 : VectorDeviation.Server.tryRefractLinearAttack(
-                defender, damage, mirrorPoint, incomingDirection, emitFeedback);
+                defender, damage, mirrorPoint, incomingDirection, false);
     }
 
     private static void executeRedirect(
@@ -384,17 +379,12 @@ public final class VectorExternalInterceptionService {
             );
             return;
         }
-        if (!damageOnly && VectorMotionRedirects.redirectProfiledEntity(plan)) {
+        if (VectorMotionRedirects.redirectProfiledEntity(plan)) {
             VectorCompatibilityDiagnostics.record(attack, outcomePrefix + "_motion_redirect");
             return;
         }
         var execution = VectorRedirectExecutor.execute(plan);
         VectorRedirectEffectPacket.broadcast(plan, execution.redirectedLength());
-        VectorCompatibilityDiagnostics.record(
-                attack,
-                damageOnly
-                        ? outcomePrefix + "_damage_only"
-                        : outcomePrefix + "_hits=" + execution.hitCount()
-        );
+        VectorCompatibilityDiagnostics.record(attack, outcomePrefix + "_hits=" + execution.hitCount());
     }
 }

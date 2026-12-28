@@ -20,8 +20,9 @@ import java.lang.invoke.MethodHandles;
 import java.util.Collections;
 import java.util.IdentityHashMap;
 import java.util.Set;
+import java.util.stream.Collectors;
 
-import static org.junit.jupiter.api.Assertions.*;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 
 class PlayerProtectionLoadTimeProbeTest {
     private static final String BASE = PlayerProtectionLoadTimeProbeTest.class.getName() + "$Base";
@@ -126,7 +127,7 @@ class PlayerProtectionLoadTimeProbeTest {
         private final Set<Target<ClassNode>> targets;
 
         private GuardProcessor(Set<String> names) {
-            targets = names.stream().map(Target::targetClass).collect(java.util.stream.Collectors.toSet());
+            targets = names.stream().map(Target::targetClass).collect(Collectors.toSet());
         }
 
         @Override

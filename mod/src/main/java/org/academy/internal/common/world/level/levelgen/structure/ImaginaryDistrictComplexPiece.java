@@ -1,9 +1,8 @@
 package org.academy.internal.common.world.level.levelgen.structure;
 
-import net.minecraft.nbt.NbtUtils;
-import org.academy.api.common.data.TagValues;
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.NbtUtils;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.Level;
@@ -19,6 +18,7 @@ import net.minecraft.world.level.levelgen.structure.BoundingBox;
 import net.minecraft.world.level.levelgen.structure.StructurePiece;
 import net.minecraft.world.level.levelgen.structure.pieces.StructurePieceSerializationContext;
 import org.academy.AcademyCraft;
+import org.academy.api.common.data.TagValues;
 import org.academy.internal.common.attachment.AttachmentTypes;
 import org.academy.internal.common.world.level.material.Fluids;
 import org.jspecify.annotations.Nullable;
@@ -107,13 +107,15 @@ final class ImaginaryDistrictComplexPiece extends StructurePiece {
         var result = blueprint;
         if (result != null) return result;
         synchronized (this) {
-            if (blueprint == null) {
+            result = blueprint;
+            if (result == null) {
                 var manager = level.getLevel().getServer().getStructureManager();
-                blueprint = ImaginaryDistrictComplexBlueprint.bake(plan, origin, seed,
+                result = ImaginaryDistrictComplexBlueprint.bake(plan, origin, seed,
                         module -> manager.get(module.id).map(template -> template.save(new CompoundTag())));
-                if (blueprint.isEmpty()) AcademyCraft.LOGGER.warn("Unable to read modular Imaginary District at {}", origin);
+                blueprint = result;
+                if (result.isEmpty()) AcademyCraft.LOGGER.warn("Unable to read modular Imaginary District at {}", origin);
             }
-            return blueprint;
+            return result;
         }
     }
 

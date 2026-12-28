@@ -4,13 +4,8 @@ import com.mojang.blaze3d.vertex.VertexFormat;
 import net.minecraft.resources.ResourceLocation;
 import org.jspecify.annotations.Nullable;
 
-import java.util.ArrayList;
-import java.util.Collections;
-import java.util.LinkedHashMap;
-import java.util.List;
-import java.util.Map;
-import java.util.Objects;
-import java.util.Optional;
+import java.util.*;
+import java.util.function.Consumer;
 
 public final class RenderPipeline {
     private final ResourceLocation location;
@@ -72,7 +67,7 @@ public final class RenderPipeline {
     }
 
     public static final class Snippet {
-        private final List<java.util.function.Consumer<Builder>> changes;
+        private final List<Consumer<Builder>> changes;
 
         private Snippet(Builder source) {
             changes = List.copyOf(source.changes);
@@ -86,7 +81,7 @@ public final class RenderPipeline {
         private final Map<String, UniformType> uniforms = new LinkedHashMap<>();
         private final Map<String, String> defines = new LinkedHashMap<>();
         private final List<@Nullable VertexFormat> bindings = new ArrayList<>();
-        private final List<java.util.function.Consumer<Builder>> changes = new ArrayList<>();
+        private final List<Consumer<Builder>> changes = new ArrayList<>();
         private VertexFormat.Mode topology = VertexFormat.Mode.TRIANGLES;
         private ColorTargetState color = ColorTargetState.DEFAULT;
         private @Nullable DepthStencilState depth;

@@ -12,7 +12,6 @@ import org.academy.api.server.ability.accelerator.VectorCombatEffects;
 import org.academy.api.server.ability.vector.VectorOperationService;
 import org.academy.api.server.damage.HealthDamageObservations;
 import org.academy.api.server.entity.*;
-import org.academy.internal.common.ability.accelerator.skills.lv5.CrossingTheAbyss;
 import org.academy.internal.common.structure.*;
 import org.academy.internal.server.ability.*;
 import org.academy.internal.server.damage.DamageObservationBinding;
@@ -53,7 +52,6 @@ public final class AcademyCraft {
         VectorCombatEffects.install(new VectorCombatEffectsBinding());
         AcceleratorVisualEffects.install(new AcceleratorVisualEffectsBinding());
         HealthDamageObservations.install(new DamageObservationBinding());
-        CrossingTheAbyss.installProgramPolicy();
         AcademyCraftRegister.register(modEventBus);
     }
 

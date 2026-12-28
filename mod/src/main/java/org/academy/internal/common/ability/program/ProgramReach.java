@@ -56,7 +56,7 @@ public record ProgramReach(ServerPlayer player, ResourceLocation category, Use u
 
     public boolean permitsPoint(ServerLevel level, Vec3 point) {
         if (!Double.isFinite(point.lengthSqr())) return false;
-        if (level == player.serverLevel() && resolve().contains(point)) return true;
+        if (level == player.level() && resolve().contains(point)) return true;
         var pos = BlockPos.containing(point);
         return ProgramSpacePolicy.canProject(player)
                 && ProgramProjection.loaded(level, pos) != null
@@ -68,7 +68,7 @@ public record ProgramReach(ServerPlayer player, ResourceLocation category, Use u
     }
 
     public boolean permitsArea(ServerLevel level, AABB bounds) {
-        if (level == player.serverLevel() && resolve().intersects(bounds)) return true;
+        if (level == player.level() && resolve().intersects(bounds)) return true;
         var center = BlockPos.containing(bounds.getCenter());
         return ProgramSpacePolicy.canProject(player)
                 && ProgramProjection.loadedArea(level, bounds)
@@ -123,7 +123,7 @@ public record ProgramReach(ServerPlayer player, ResourceLocation category, Use u
             return spheres.stream().flatMap(sphere -> {
                 var center = sphere.center();
                 var distance = Math.min(sphere.radius(), radius);
-                return player.serverLevel().getEntitiesOfClass(type, new AABB(center, center).inflate(distance),
+                return player.level().getEntitiesOfClass(type, new AABB(center, center).inflate(distance),
                         entity -> entity != player && entity.position().distanceToSqr(center) <= distance * distance
                                 && filter.test(entity)).stream();
             }).distinct().toList();

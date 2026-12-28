@@ -18,7 +18,7 @@ public final class FirstPersonHandSurfaceSampler implements SurfaceSampler {
 
     @Override
     public boolean sample(int index, float u, float v, Vector3f position, Vector3f normal) {
-        if (!firstPerson()) return false;
+        if (isOutsideFirstPersonView()) return false;
         var captures = FirstPersonHandSurface.captures();
         if (captures.isEmpty()) return false;
         var total = triangleCount();
@@ -37,7 +37,7 @@ public final class FirstPersonHandSurfaceSampler implements SurfaceSampler {
 
     @Override
     public boolean nearestPoint(float x, float y, float z, Vector3f destination) {
-        if (!firstPerson()) return false;
+        if (isOutsideFirstPersonView()) return false;
         var captures = FirstPersonHandSurface.captures();
         if (captures.isEmpty()) return false;
         var best = Float.MAX_VALUE;
@@ -67,12 +67,12 @@ public final class FirstPersonHandSurfaceSampler implements SurfaceSampler {
         return count;
     }
 
-    private boolean firstPerson() {
+    private boolean isOutsideFirstPersonView() {
         var minecraft = Minecraft.getInstance();
-        if (!minecraft.options.getCameraType().isFirstPerson()) return false;
+        if (!minecraft.options.getCameraType().isFirstPerson()) return true;
         var level = minecraft.level;
-        if (level == null) return false;
+        if (level == null) return true;
         var entity = level.getEntity(entityId);
-        return entity != null && entity == minecraft.getCameraEntity();
+        return entity == null || entity != minecraft.getCameraEntity();
     }
 }

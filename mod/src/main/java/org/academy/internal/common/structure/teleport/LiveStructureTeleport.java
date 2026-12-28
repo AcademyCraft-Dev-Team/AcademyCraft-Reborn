@@ -24,7 +24,7 @@ public final class LiveStructureTeleport {
     private LiveStructureTeleport() {}
 
     public static Result check(ServerLevel host, Entity actor, StructureTeleports.Request request) {
-        return prepare(host, actor, request, Set.of(request.reference()), null).result;
+        return prepare(host, actor, request, Set.of(request.reference()), null).result();
     }
 
     public static Result teleport(ServerLevel host, Entity actor, StructureTeleports.Request request) {
@@ -40,10 +40,10 @@ public final class LiveStructureTeleport {
         if (requests.isEmpty() || requests.size() > 8) return Result.BUDGET_EXCEEDED;
         var ignored = new HashSet<StructureRef>();
         for (var request : requests) if (!ignored.add(request.reference())) return Result.DENIED;
-        var plans = new ArrayList<Plan>();
+        var plans = new ArrayList<ReadyPlan>();
         for (var request : requests) {
-            var plan = prepare(host, actor, request, ignored, carriedTerrain.get(request.reference()));
-            if (plan.result != Result.READY) return plan.result;
+            var prepared = prepare(host, actor, request, ignored, carriedTerrain.get(request.reference()));
+            if (!(prepared instanceof ReadyPlan plan)) return prepared.result();
             plans.add(plan);
         }
         long pairs = 0;
@@ -58,7 +58,7 @@ public final class LiveStructureTeleport {
         }
         var control = UUID.randomUUID();
         var acquired = new ArrayList<StructureRef>();
-        var moved = new ArrayList<Plan>();
+        var moved = new ArrayList<ReadyPlan>();
         try {
             for (var plan : plans) {
                 if (StructureDirectControl.acquire(host, plan.body.reference(), actor, control) != StructureDirectControl.Status.ACTIVE) {
@@ -96,7 +96,7 @@ public final class LiveStructureTeleport {
         } finally { for (var reference : acquired) StructureDirectControl.release(reference, control); }
     }
 
-    private static void restore(ServerLevel host, List<Plan> moved) {
+    private static void restore(ServerLevel host, List<ReadyPlan> moved) {
         for (int index = moved.size() - 1; index >= 0; index--) {
             var previous = moved.get(index);
             var current = previous.access.observe(host, previous.body.reference()).orElse(null);
@@ -121,7 +121,8 @@ public final class LiveStructureTeleport {
             return Plan.failure(Result.UNAVAILABLE);
         }
         var access = StructureBackendRouter.orientationAccess(host, request.reference()).orElse(null);
-        var body = access == null ? null : access.observe(host, request.reference()).orElse(null);
+        if (access == null) return Plan.failure(Result.UNAVAILABLE);
+        var body = access.observe(host, request.reference()).orElse(null);
         if (body == null || !request.runtimeId().equals(body.runtimeId()) || !body.terrainReady()) return Plan.failure(Result.UNAVAILABLE);
         var destination = StructureTeleportMath.destination(body.motion().pose(), body.motion().localCenterOfMass(),
                 request.destinationCenter(), request.rotation());
@@ -168,7 +169,7 @@ public final class LiveStructureTeleport {
         for (var moving : boxes) for (var obstacle : obstacles) {
             if (TranslationSweep.firstHit(moving, Vec3.ZERO, obstacle).isPresent()) return Plan.failure(Result.BLOCKED);
         }
-        return new Plan(Result.READY, access, body, destination);
+        return new ReadyPlan(access, body, destination);
     }
 
     private static Result permission(ServerLevel host, Entity actor, AABB bounds) {
@@ -187,9 +188,18 @@ public final class LiveStructureTeleport {
         return Result.READY;
     }
 
-    private record Plan(Result result, @Nullable OrientationBackendAccess access, OrientationBackendAccess.@Nullable Body body,
-                        @Nullable StructurePose destination) {
-        static Plan failure(Result result) { return new Plan(result, null, null, null); }
+    private sealed interface Plan {
+        Result result();
+
+        static Plan failure(Result result) { return new FailedPlan(result); }
+    }
+
+    private record FailedPlan(Result result) implements Plan {}
+
+    private record ReadyPlan(OrientationBackendAccess access, OrientationBackendAccess.Body body,
+                             StructurePose destination) implements Plan {
+        @Override
+        public Result result() { return Result.READY; }
     }
 
     public record CarriedTerrain(UUID runtimeId, StructurePose source, Vec3 displacement, Set<AABB> destinationShapes) {

@@ -14,10 +14,10 @@ public abstract class MixinAddonEntityRenderDispatcher {
     @Inject(method = "shouldRender", at = @At("HEAD"), cancellable = true)
     private <E extends Entity> void academy$hideMentalPerceptionTarget(
             E entity,
-            Frustum culler,
-            double camX,
-            double camY,
-            double camZ,
+            Frustum ignoredCuller,
+            double ignoredCamX,
+            double ignoredCamY,
+            double ignoredCamZ,
             CallbackInfoReturnable<Boolean> cir
     ) {
         if (MentalIntrusionClientState.isHidden(entity)) cir.setReturnValue(false);

@@ -41,6 +41,8 @@ public final class InputSystem {
     private static final Map<String, BooleanSupplier> TIME_INDEPENDENT_BINDINGS = new LinkedHashMap<>();
     private static final ThreadLocal<@Nullable RawInputScope> RAW_INPUT = new ThreadLocal<>();
     private static final Map<String, KeyBinding> KEY_BINDINGS = new LinkedHashMap<>();
+    private static final Set<String> TAP_BINDINGS = new HashSet<>();
+    private static final Map<String, BindingContext> PENDING_TAPS = new HashMap<>();
     private static final Map<String, MaintainedBinding> MAINTAINED_BINDINGS = new HashMap<>();
     private static final Map<String, BooleanSupplier> EXCLUSIVE_BINDINGS = new LinkedHashMap<>();
     private static final Map<String, ActiveMaintainedBinding> ACTIVE_MAINTAINED_BINDINGS = new HashMap<>();
@@ -78,11 +80,16 @@ public final class InputSystem {
     public static void addKeyBinding(String keyName, KeyCombination combo, Consumer<BindingContext> handler) {
         TemporalInputAccess.ownedWrite(keyName);
         rememberDefaultKeyBinding(keyName, combo);
-        cancelMaintainedKeyBinding(keyName);
-        cancelPairedBindingsFor(keyName);
+        cancelActiveBinding(keyName);
+        TAP_BINDINGS.remove(keyName);
         MAINTAINED_BINDINGS.remove(keyName);
         KEY_BINDINGS.put(keyName, new KeyBinding(combo, handler, true));
         bindingRevision++;
+    }
+
+    public static void addTapKeyBinding(String keyName, KeyCombination combo, Consumer<BindingContext> onTap) {
+        addKeyBinding(keyName, combo, onTap);
+        TAP_BINDINGS.add(keyName);
     }
 
     public static void addScreenKeyBinding(String keyName, KeyCombination combo, Consumer<BindingContext> handler) {
@@ -125,6 +132,8 @@ public final class InputSystem {
         var maintainedCombo = withAction(combo, ANY_ACTION);
         rememberDefaultKeyBinding(keyName, maintainedCombo);
         cancelMaintainedKeyBinding(keyName);
+        PENDING_TAPS.remove(keyName);
+        TAP_BINDINGS.remove(keyName);
         MAINTAINED_BINDINGS.put(
                 keyName,
                 new MaintainedBinding(onStart, onStop, onHeartbeat, canRemainActive)
@@ -167,8 +176,8 @@ public final class InputSystem {
     public static void removeKeyBinding(String keyName) {
         TemporalInputAccess.ownedWrite(keyName);
         EXCLUSIVE_BINDINGS.remove(keyName);
-        cancelMaintainedKeyBinding(keyName);
-        cancelPairedBindingsFor(keyName);
+        cancelActiveBinding(keyName);
+        TAP_BINDINGS.remove(keyName);
         MAINTAINED_BINDINGS.remove(keyName);
         TIME_INDEPENDENT_BINDINGS.remove(keyName);
         KEY_BINDINGS.remove(keyName);
@@ -206,8 +215,7 @@ public final class InputSystem {
     public static void setKeyBinding(String keyName, KeyCombination combo) {
         var binding = KEY_BINDINGS.get(keyName);
         if (binding == null) return;
-        cancelMaintainedKeyBinding(keyName);
-        cancelPairedBindingsFor(keyName);
+        cancelActiveBinding(keyName);
         if (MAINTAINED_BINDINGS.containsKey(keyName) || EXCLUSIVE_BINDINGS.containsKey(keyName))
             combo = withAction(combo, ANY_ACTION);
         KEY_BINDINGS.put(keyName, new KeyBinding(combo, binding.handler, binding.enabled));
@@ -229,6 +237,7 @@ public final class InputSystem {
 
     public static void beginRebind(String keyName, Runnable onFinished) {
         if (!KEY_BINDINGS.containsKey(keyName)) return;
+        cancelPendingTaps();
         rebindSession = new RebindSession(keyName, onFinished);
         bindingRevision++;
     }
@@ -402,10 +411,7 @@ public final class InputSystem {
             return;
         }
         if (existing.enabled != enabled) {
-            if (!enabled) {
-                cancelMaintainedKeyBinding(keyName);
-                cancelPairedBindingsFor(keyName);
-            }
+            if (!enabled) cancelActiveBinding(keyName);
             KEY_BINDINGS.put(keyName, new KeyBinding(existing.combo, existing.handler, enabled));
             bindingRevision++;
         }
@@ -606,12 +612,23 @@ public final class InputSystem {
         }
     }
 
+    public static void cancelPendingTaps() {
+        PENDING_TAPS.clear();
+    }
+
+    private static void cancelActiveBinding(String keyName) {
+        PENDING_TAPS.remove(keyName);
+        cancelMaintainedKeyBinding(keyName);
+        cancelPairedBindingsFor(keyName);
+    }
+
     public static void cancelMaintainedKeyBindings() {
+        cancelPendingTaps();
         for (var keyName : List.copyOf(ACTIVE_MAINTAINED_BINDINGS.keySet())) {
             cancelMaintainedKeyBinding(keyName);
         }
         for (var keyName : List.copyOf(ACTIVE_PAIRED_BINDINGS.keySet())) {
-            cancelPairedBinding(keyName, true);
+            cancelPairedBinding(keyName);
         }
     }
 
@@ -729,6 +746,10 @@ public final class InputSystem {
             var raw = RAW_INPUT.get();
             if (raw != null && raw.matches(eventType, input, action) && raw.dispatched.contains(keyName)) continue;
             var combo = binding.combo;
+            if (TAP_BINDINGS.contains(keyName)) {
+                dispatchTap(keyName, binding, context);
+                continue;
+            }
             if (action == InputConstants.RELEASE
                     && consumeSuppressedPairedRelease(keyName, eventType, input)) {
                 continue;
@@ -743,8 +764,29 @@ public final class InputSystem {
                 continue;
             }
             if (!matches(combo, eventType, input, action, modifiers)) continue;
+            if (!PENDING_TAPS.isEmpty() && action == InputConstants.PRESS && combo.modifiers > 0
+                    && !combo.keys.isEmpty() && (eventType != InputType.KEYBOARD || !isModifierKey(input))) {
+                PENDING_TAPS.values().removeIf(tap -> tap.type != eventType || tap.input != input);
+            }
             binding.handler.accept(context);
             if (action == InputConstants.PRESS) armPairedReleaseBindings(keyName, combo, context);
+        }
+    }
+
+    private static void dispatchTap(String keyName, KeyBinding binding, BindingContext context) {
+        if (context.action == InputConstants.PRESS) {
+            var trigger = withAction(binding.combo, InputConstants.PRESS);
+            if (matches(trigger, context.type, context.input, context.action, context.modifiers)) {
+                PENDING_TAPS.putIfAbsent(keyName, context);
+            }
+            return;
+        }
+        if (context.action != InputConstants.RELEASE) return;
+        var pressed = PENDING_TAPS.get(keyName);
+        if (pressed == null || pressed.type != context.type || pressed.input != context.input) return;
+        PENDING_TAPS.remove(keyName);
+        if (binding.combo.availableWhenScreen || !screenBlocksBindings()) {
+            binding.handler.accept(new BindingContext(pressed.type, pressed.input, InputConstants.RELEASE, pressed.modifiers));
         }
     }
 
@@ -781,12 +823,12 @@ public final class InputSystem {
     private static void cancelPairedBindingsFor(String keyName) {
         for (var entry : List.copyOf(ACTIVE_PAIRED_BINDINGS.entrySet())) {
             if (entry.getKey().equals(keyName) || entry.getValue().startName.equals(keyName)) {
-                cancelPairedBinding(entry.getKey(), true);
+                cancelPairedBinding(entry.getKey());
             }
         }
     }
 
-    private static void cancelPairedBinding(String releaseName, boolean suppressPhysicalRelease) {
+    private static void cancelPairedBinding(String releaseName) {
         var active = ACTIVE_PAIRED_BINDINGS.remove(releaseName);
         if (active == null) return;
         var binding = KEY_BINDINGS.get(releaseName);
@@ -796,7 +838,7 @@ public final class InputSystem {
                 InputConstants.RELEASE,
                 active.context.modifiers
         ));
-        if (suppressPhysicalRelease) SUPPRESSED_PAIRED_RELEASES.add(new SuppressedPairedRelease(
+        SUPPRESSED_PAIRED_RELEASES.add(new SuppressedPairedRelease(
                 releaseName, active.context.type, active.context.input));
     }
 
@@ -987,18 +1029,15 @@ public final class InputSystem {
         return config;
     }
 
-    private static void markConfigDirty(boolean saveNow) {
-        AcademyCraftClient.Config.INSTANCE.setConfig(CONFIG_KEY, config());
-        if (saveNow) AcademyCraftClient.Config.INSTANCE.save();
+    private static boolean screenBlocksBindings() {
+        var raw = RAW_INPUT.get();
+        return raw != null ? raw.screenBlocksBindings : ClientUtil.hasScreen();
     }
 
     private static boolean matches(KeyCombination combo, InputType eventType, int input, int action, int modifiers) {
         if (combo.unbound) return false;
         if (combo.type != eventType) return false;
-        if (!combo.availableWhenScreen) {
-            var raw = RAW_INPUT.get();
-            if (raw != null ? raw.screenBlocksBindings : ClientUtil.hasScreen()) return false;
-        }
+        if (!combo.availableWhenScreen && screenBlocksBindings()) return false;
         if (combo.action != ANY_ACTION && combo.action != action) return false;
         if (combo.modifiers != ANY_MODIFIER
                 && !modifiersMatch(combo.modifiers, modifiers)) return false;

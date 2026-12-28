@@ -25,6 +25,7 @@ import org.academy.desktop.platform.DesktopEnvironment
 import org.academy.desktop.platform.EditorApp
 import org.joml.Matrix4f
 import org.joml.Vector3f
+import java.lang.Boolean.getBoolean
 import java.nio.file.Files
 import java.nio.file.Path
 
@@ -42,7 +43,7 @@ private class ElectromasterArcsCaptureApp(private val root: Path) : EditorApp {
 
     private data class Shot(val asset: String, val time: Float, val surface: Boolean = false, val frame: Int = -1)
 
-    private val shots = if (java.lang.Boolean.getBoolean("academy.electricExtensionCapture"))
+    private val shots = if (getBoolean("academy.electricExtensionCapture"))
         listOf(Shot("electromagnetic_shield", 0.12f), Shot("magnetic_weapon", 0.18f), Shot("arc_generate", 0.18f))
     else listOf(
         Shot("railgun_charge", 8.4f), Shot("arc_generate", 0.18f),

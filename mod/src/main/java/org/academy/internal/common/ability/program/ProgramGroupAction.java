@@ -78,7 +78,7 @@ public record ProgramGroupAction<C>(ProgramNodeType<C> original, List<String> ta
     public Codec<Configuration<C>> configurationCodec() {
         return Codec.PASSTHROUGH.flatXmap(
                 encoded -> encoded.getMapValues().flatMap(ignored ->
-                        encoded.get(MODE).result().map(value -> value.asBoolean())
+                        encoded.get(MODE).result().map(Dynamic::asBoolean)
                                 .orElseGet(() -> DataResult.success(nativeCollection))
                                 .flatMap(enabled -> original.configurationCodec().parse(encoded.remove(MODE))
                                         .map(action -> new Configuration<>(action, enabled)))),
@@ -124,10 +124,10 @@ public record ProgramGroupAction<C>(ProgramNodeType<C> original, List<String> ta
         }
         var ports = new ArrayList<ProgramPortDefinition>();
         for (var port : originalSchema.inputs()) {
-            if (enabled && "origin".equals(pairedPort)
-                    && (port.name().equals(target.name()) || port.name().equals(pairedPort))) {
+            boolean matchesTarget = port.name().equals(target.name());
+            if (enabled && "origin".equals(pairedPort) && (matchesTarget || port.name().equals(pairedPort))) {
                 ports.add(new ProgramPortDefinition(port.name(), FACTOR, port.required(), port.maxConnections()));
-            } else if (port.name().equals(target.name())) {
+            } else if (matchesTarget) {
                 ports.add(ProgramPortDefinition.requiredInput(port.name(), enabled ? FACTOR_COLLECTION : FACTOR));
             } else if (enabled && port.name().equals(pairedPort)) {
                 ports.add(ProgramPortDefinition.optionalInput(port.name(), port.type()));
@@ -225,7 +225,7 @@ public record ProgramGroupAction<C>(ProgramNodeType<C> original, List<String> ta
         if (!allowScalar) return ((ProgramFactor.Collection) inputs.require(port, FACTOR_COLLECTION).value()).values();
         var value = inputs.requireCompatible(port, FACTOR);
         var factor = (ProgramFactor) ProgramValueTypes.bindFactor(value, FACTOR).value();
-        return factor instanceof ProgramFactor.Collection collection ? collection.values() : List.of(factor);
+        return factor instanceof ProgramFactor.Collection(var members) ? members : List.of(factor);
     }
 
     private void bindTarget(ProgramVmContext context, ProgramPortDefinition port, ProgramFactor member,
@@ -279,8 +279,8 @@ public record ProgramGroupAction<C>(ProgramNodeType<C> original, List<String> ta
         if (port.type().equals(FACTOR_COLLECTION)) {
             return new ProgramValue<>(FACTOR_COLLECTION, new ProgramFactor.Collection(List.of(factor)));
         }
-        if (port.type().equals(VECTOR) && factor instanceof ProgramFactor.Vector vector) {
-            return new ProgramValue<>(VECTOR, vector.value());
+        if (port.type().equals(VECTOR) && factor instanceof ProgramFactor.Vector(var vector)) {
+            return new ProgramValue<>(VECTOR, vector);
         }
         if (port.type().equals(VECTOR) && factor instanceof ProgramFactor.Projection phase && phase.entity().isEmpty()) {
             var actor = (ServerPlayer) context.targetResolver().orElseThrow().caster();

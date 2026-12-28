@@ -32,13 +32,11 @@ public final class StructureStaticizationRunner {
             ServerPlayer player,
             ProgramStructureReference structure,
             @Nullable ProgramBlockPosition target,
-            List<BlockPos> capturedCells
+            @Nullable List<BlockPos> capturedCells
     ) {
         Objects.requireNonNull(player, "player");
         Objects.requireNonNull(structure, "structure");
-        if (!(player.serverLevel() instanceof ServerLevel level)) {
-            return ProgramStructureOperationResult.unavailable("host_unavailable");
-        }
+        var level = player.serverLevel();
         var handle = StructureSpaces.resolve(level.getServer(), structure.reference()).orElse(null);
         if (handle == null || handle.lifecycle() != StructureLifecycle.ACTIVE) {
             return ProgramStructureOperationResult.rejected("structure_unavailable");

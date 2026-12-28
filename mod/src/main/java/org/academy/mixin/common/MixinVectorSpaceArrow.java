@@ -30,7 +30,7 @@ public abstract class MixinVectorSpaceArrow {
                                               @Share("spaceFlight") LocalRef<VectorFlightGate.Flight> shared,
                                               @Share("spaceEnd") LocalRef<Vec3> end) {
         var hit = original.call(level, context);
-        var arrow = (AbstractArrow) (Object) this;
+        var arrow = AbstractArrow.class.cast(this);
         var flight = VectorFlightGate.cross(arrow, hit, context.getTo().subtract(context.getFrom()),
                 point -> findHitEntity(context.getFrom(), point) == null);
         if (flight == null) return hit;
@@ -58,7 +58,7 @@ public abstract class MixinVectorSpaceArrow {
     }
 
     @Inject(method = "tick", at = @At("RETURN"))
-    private void academy$afterSpaceArrow(CallbackInfo ci,
+    private void academy$afterSpaceArrow(CallbackInfo ignoredCi,
                                         @Share("spaceFlight") LocalRef<VectorFlightGate.Flight> shared) {
         if (shared.get() != null) shared.get().finish();
     }

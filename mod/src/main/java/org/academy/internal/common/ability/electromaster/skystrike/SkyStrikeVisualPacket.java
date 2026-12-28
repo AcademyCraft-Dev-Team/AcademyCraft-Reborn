@@ -1,13 +1,12 @@
 package org.academy.internal.common.ability.electromaster.skystrike;
 
-import org.academy.api.common.network.AcademyStreamCodecs;
 import io.netty.buffer.ByteBuf;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientPacketListener;
-import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.phys.Vec3;
+import org.academy.api.common.network.AcademyStreamCodecs;
 import org.academy.internal.common.ability.electromaster.Electromaster;
 import org.academy.internal.common.network.PacketTypes;
 import org.misaka.MisakaNetworkClient;

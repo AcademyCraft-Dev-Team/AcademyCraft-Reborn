@@ -218,7 +218,7 @@ public final class DarkmatterCut extends Skill {
         }
 
         @SubscribeEvent
-        public static void onStopped(ServerStoppedEvent event) {
+        public static void onStopped(ServerStoppedEvent ignored) {
             SLASH_ROLLS.clear();
         }
 

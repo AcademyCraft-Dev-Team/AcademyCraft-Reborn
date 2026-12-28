@@ -58,10 +58,10 @@ class CutVertexCaptureTest {
         var components = new AtomicInteger();
         var capture = new CutVertexCapture(triangles, 1, Mode.QUADS, components::getAndIncrement);
 
-        emitCube(capture, new Matrix4f(), 0, 0, 0, 1, 1, 1, false);
-        emitCube(capture, new Matrix4f(), 1, 0, 0, 2, 1, 1, false);
-        emitCube(capture, new Matrix4f(), 0.5f, 0.25f, -0.25f, 1.5f, 1.25f, 0.75f, false);
-        emitCube(capture, new Matrix4f(), 4, 0, 0, 5, 1, 1, false);
+        emitCube(capture, new Matrix4f(), 0, 0, 0, 1, 1, 1);
+        emitCube(capture, new Matrix4f(), 1, 0, 0, 2, 1, 1);
+        emitCube(capture, new Matrix4f(), 0.5f, 0.25f, -0.25f, 1.5f, 1.25f, 0.75f);
+        emitCube(capture, new Matrix4f(), 4, 0, 0, 5, 1, 1);
         capture.finish();
 
         assertEquals(48, triangles.size());
@@ -89,8 +89,8 @@ class CutVertexCaptureTest {
         emitQuad(capture, new Matrix4f(),
                 new Vector3f(-2, 0, 0), new Vector3f(-1, 0, 0),
                 new Vector3f(-1, 1, 0), new Vector3f(-2, 1, 0));
-        emitCube(capture, new Matrix4f(), 0, 0, 0, 1, 1, 1, false);
-        emitCube(capture, new Matrix4f().scale(-1, 1, 1), 2, 0, 0, 3, 1, 1, false);
+        emitCube(capture, new Matrix4f(), 0, 0, 0, 1, 1, 1);
+        emitCube(capture, new Matrix4f().scale(-1, 1, 1), 2, 0, 0, 3, 1, 1);
         capture.finish();
 
         assertEquals(26, triangles.size());
@@ -115,7 +115,7 @@ class CutVertexCaptureTest {
         emitQuad(capture, new Matrix4f(),
                 new Vector3f(1, 0, 0), new Vector3f(1, 0, 1),
                 new Vector3f(1, 1, 1), new Vector3f(1, 1, 0));
-        emitCube(capture, new Matrix4f(), 0, 0, 0, 1, 1, 1, false);
+        emitCube(capture, new Matrix4f(), 0, 0, 0, 1, 1, 1);
         capture.finish();
 
         assertEquals(14, triangles.size());
@@ -140,17 +140,17 @@ class CutVertexCaptureTest {
         var components = new AtomicInteger();
         var capture = new CutVertexCapture(triangles, 4, Mode.QUADS, components::getAndIncrement);
 
-        emitCube(capture, new Matrix4f(), 0, 0, 0, 1, 1, 1, false);
-        emitCube(capture, new Matrix4f(), 1, 0, 0, 2, 1, 1, false);
+        emitCube(capture, new Matrix4f(), 0, 0, 0, 1, 1, 1);
+        emitCube(capture, new Matrix4f(), 1, 0, 0, 2, 1, 1);
         CutVertexCapture.beginComponent(capture);
-        emitCube(capture, new Matrix4f(), 3, 0, 0, 4, 1, 1, false);
+        emitCube(capture, new Matrix4f(), 3, 0, 0, 4, 1, 1);
         capture.finish();
 
         assertEquals(36, triangles.size());
         assertEquals(3, distinctComponentIds(triangles).size());
-        assertNotEquals(triangles.get(0).componentId(), triangles.get(12).componentId());
+        assertNotEquals(triangles.getFirst().componentId(), triangles.get(12).componentId());
         assertNotEquals(triangles.get(12).componentId(), triangles.get(24).componentId());
-        assertNotEquals(triangles.get(0).componentId(), triangles.get(24).componentId());
+        assertNotEquals(triangles.getFirst().componentId(), triangles.get(24).componentId());
     }
 
     @Test
@@ -165,9 +165,9 @@ class CutVertexCaptureTest {
         assertEquals(2, distinctComponentIds(frameA).size());
         assertEquals(2, distinctComponentIds(frameB).size());
         for (int i = 0; i < 12; i++) {
-            assertEquals(frameA.get(0).componentId(), frameA.get(i).componentId());
+            assertEquals(frameA.getFirst().componentId(), frameA.get(i).componentId());
             assertEquals(frameA.get(12).componentId(), frameA.get(12 + i).componentId());
-            assertEquals(frameB.get(0).componentId(), frameB.get(i).componentId());
+            assertEquals(frameB.getFirst().componentId(), frameB.get(i).componentId());
             assertEquals(frameB.get(12).componentId(), frameB.get(12 + i).componentId());
         }
         for (int i = 0; i < frameA.size(); i++) {
@@ -179,8 +179,8 @@ class CutVertexCaptureTest {
         var triangles = new ArrayList<CutTriangle>();
         var components = new AtomicInteger();
         var capture = new CutVertexCapture(triangles, 0, Mode.QUADS, components::getAndIncrement);
-        emitCube(capture, poseA, 0, 0, 0, 1, 1, 1, false);
-        emitCube(capture, poseB, 0, 0, 0, 1, 1, 1, false);
+        emitCube(capture, poseA, 0, 0, 0, 1, 1, 1);
+        emitCube(capture, poseB, 0, 0, 0, 1, 1, 1);
         capture.finish();
         return triangles;
     }
@@ -192,8 +192,7 @@ class CutVertexCaptureTest {
     }
 
     private static void emitCube(CutVertexCapture capture, Matrix4f pose,
-                                 float x0, float y0, float z0, float x1, float y1, float z1,
-                                 boolean flipWinding) {
+                                 float x0, float y0, float z0, float x1, float y1, float z1) {
         var v000 = new Vector3f(x0, y0, z0);
         var v100 = new Vector3f(x1, y0, z0);
         var v110 = new Vector3f(x1, y1, z0);
@@ -211,8 +210,7 @@ class CutVertexCaptureTest {
                 {v000, v100, v101, v001}
         };
         for (var face : faces) {
-            if (flipWinding) emitQuad(capture, pose, face[0], face[3], face[2], face[1]);
-            else emitQuad(capture, pose, face[0], face[1], face[2], face[3]);
+            emitQuad(capture, pose, face[0], face[1], face[2], face[3]);
         }
     }
 

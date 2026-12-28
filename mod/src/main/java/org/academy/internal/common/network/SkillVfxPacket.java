@@ -136,7 +136,7 @@ public final class SkillVfxPacket extends Packet<ClientPacketListener, SkillVfxP
                     ownerEntityId = owner(b);
                     orbitIndex = ByteBufCodecs.VAR_INT.decode(b);
                     orbitCount = ByteBufCodecs.VAR_INT.decode(b);
-                    if (orbitCount < 1 || orbitCount > 64 || orbitIndex < 0 || orbitIndex >= orbitCount) {
+                    if (orbitCount > 64 || orbitIndex < 0 || orbitIndex >= orbitCount) {
                         throw new IllegalArgumentException("Invalid beam orbit attachment");
                     }
                 }

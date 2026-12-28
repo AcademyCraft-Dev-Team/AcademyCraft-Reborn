@@ -80,10 +80,10 @@ final class SpatialSelection implements Predicate<Entity> {
                 return actor.serverLevel().players().stream().filter(e -> e != actor && box.intersects(e.getBoundingBox())
                         && selection.test(e) && accepts.test(e)).toList();
             }
-            return actor.serverLevel().getEntitiesOfClass(query.entityClass, box,
+            return actor.level().getEntitiesOfClass(query.entityClass, box,
                     e -> e != actor && selection.test(e) && accepts.test(e));
         }
-        return actor.serverLevel().getEntities(actor, box, selection.and(accepts));
+        return actor.level().getEntities(actor, box, selection.and(accepts));
     }
 
     void entity(Predicate<Entity> condition) {

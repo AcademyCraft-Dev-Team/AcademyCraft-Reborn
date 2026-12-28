@@ -41,8 +41,7 @@ public final class AeromanipFieldManager {
             FieldEnder ender
     ) {
         if (AeromanipConfig.settings(player).maxPlacedFieldsPerPlayer < 1) return;
-        var previous = ACTIVE.get(player);
-        if (previous != null) previous.end();
+        endPlaced(player);
         var context = new FieldContext(player, skill, field, ticker, ender);
         ACTIVE.put(player, context);
         AbilitySystemServer.registerContext(context);
@@ -58,8 +57,7 @@ public final class AeromanipFieldManager {
             AirflowField field,
             FieldTicker ticker
     ) {
-        var previous = PERSONAL.get(player);
-        if (previous != null) previous.end();
+        endPersonal(player);
         var context = new FieldContext(player, skill, field, ticker, (unused, unused2, unused3) -> {
         }, PERSONAL);
         PERSONAL.put(player, context);
@@ -82,10 +80,8 @@ public final class AeromanipFieldManager {
     }
 
     public static void end(ServerPlayer player) {
-        var context = ACTIVE.get(player);
-        if (context != null) context.end();
-        context = PERSONAL.get(player);
-        if (context != null) context.end();
+        endPlaced(player);
+        endPersonal(player);
     }
 
     public static void endPersonal(ServerPlayer player) {
@@ -114,7 +110,7 @@ public final class AeromanipFieldManager {
         }
 
         @SubscribeEvent
-        public static void onServerStopping(ServerStoppingEvent event) {
+        public static void onServerStopping(ServerStoppingEvent ignored) {
             for (var context : ACTIVE.values().toArray(FieldContext[]::new)) context.end();
             for (var context : PERSONAL.values().toArray(FieldContext[]::new)) context.end();
             ACTIVE.clear();
@@ -148,12 +144,12 @@ public final class AeromanipFieldManager {
         }
 
         @SubscribeEvent
-        public void onTick(ServerTickEvent.Pre event) {
+        public void onTick(ServerTickEvent.Pre ignored) {
             ageTicks++;
             if (ended
                     || player.hasDisconnected()
                     || !player.isAlive()
-                    || !player.serverLevel().dimension().equals(field.dimension())
+                    || !level().dimension().equals(field.dimension())
                     || !skill.isEnabled(player)
                     || ageTicks >= field.durationTicks()) {
                 end();

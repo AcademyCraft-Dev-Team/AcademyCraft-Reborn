@@ -118,7 +118,7 @@ public final class ProgramChunkLeases {
     }
 
     @SubscribeEvent
-    public static void stop(ServerStoppingEvent event) {
+    public static void stop(ServerStoppingEvent ignored) {
         List.copyOf(ACTIVE.values()).forEach(Lease::close);
         RELEASED.clear();
         BUDGET.recent.clear();

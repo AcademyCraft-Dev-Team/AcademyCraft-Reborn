@@ -152,7 +152,7 @@ public final class StructureBackendRouter {
         Objects.requireNonNull(proposed, "hit");
         Objects.requireNonNull(settings, "settings");
         Objects.requireNonNull(permission, "permission");
-        if (!(actor.level() instanceof ServerLevel host)) return unavailable();
+        if (!(actor.level() instanceof ServerLevel)) return unavailable();
         if (SubLevelStructureRefs.isSubLevel(proposed.block().structure())) {
             return SubLevelTraction.acquire(actor, owner, proposed, settings, permission);
         }

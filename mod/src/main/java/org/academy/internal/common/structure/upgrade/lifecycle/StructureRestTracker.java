@@ -36,7 +36,7 @@ public final class StructureRestTracker {
 
     public void reset() { baseline = null; }
 
-    public static boolean eligible(Observation observation) {
+    public static boolean eligible(@Nullable Observation observation) {
         return observation != null && observation.terrainReady() && !observation.controlled()
                 && finite(observation.linearVelocity()) && finite(observation.angularVelocity())
                 && observation.linearVelocity().lengthSqr() < MAX_LINEAR_SPEED * MAX_LINEAR_SPEED

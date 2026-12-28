@@ -3,6 +3,7 @@ package org.academy.addon.common.mentalout.gametest;
 import com.mojang.authlib.GameProfile;
 import com.mojang.serialization.JsonOps;
 import net.minecraft.core.BlockPos;
+import net.minecraft.gametest.framework.GameTestAssertException;
 import net.minecraft.gametest.framework.GameTestGenerator;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.gametest.framework.GameTestInfo;
@@ -111,13 +112,13 @@ public final class MentaloutGameTests {
         ));
     }
 
-    private static ControlHandle freeze(ServerPlayer controller, LivingEntity subject, long duration) {
+    private static ControlHandle freeze(ServerPlayer controller, LivingEntity subject) {
         return MentalControlApi.apply(new ControlRequest(
                 controller,
                 subject,
                 SOURCE,
                 100,
-                subject.level().getGameTime() + duration,
+                subject.level().getGameTime() + 8L,
                 List.of(new ControlDirective.FreezeAi())
         ));
     }
@@ -152,15 +153,14 @@ public final class MentaloutGameTests {
     private static ControlHandle impressionGuardTarget(
             ServerPlayer controller,
             LivingEntity subject,
-            LivingEntity target,
-            long duration
+            LivingEntity target
     ) {
         return MentalControlApi.apply(new ControlRequest(
                 controller,
                 subject,
                 IMPRESSION_GUARD_SOURCE,
                 Integer.MIN_VALUE,
-                subject.level().getGameTime() + duration,
+                subject.level().getGameTime() + 40L,
                 List.of(new ControlDirective.ForceTarget(target.getUUID()))
         ));
     }
@@ -300,7 +300,7 @@ public final class MentaloutGameTests {
                 var supplyPos = helper.absolutePos(new BlockPos(1, 2, 2));
                 helper.setBlock(3, 1, 1, Blocks.DIRT);
                 helper.setBlock(1, 2, 2, Blocks.CHEST);
-                var chest = (Container) helper.getLevel().getBlockEntity(supplyPos);
+                var chest = (Container) Objects.requireNonNull(helper.getLevel().getBlockEntity(supplyPos));
                 chest.setItem(0, new ItemStack(Items.WHEAT_SEEDS, 16));
                 var settings = new WorkSettings(WorkSettings.Mode.FARMING, true, false, true, false,
                         List.of("minecraft:wheat"), Optional.of(supplyPos), Optional.empty());
@@ -382,8 +382,9 @@ public final class MentaloutGameTests {
                 for (var x = 0; x <= 28; x++) for (var z = 0; z <= 18; z++) helper.setBlock(x, 1, z, Blocks.STONE);
                 var workers = new ArrayList<LivingEntity>();
                 for (var i = 0; i < 64; i++) {
-                    LivingEntity worker = i < 4 ? helper.spawn(EntityType.RAVAGER, i % 8 + 1, 2, i / 8 + 1)
-                            : helper.spawn(EntityType.CREEPER, i % 8 + 1, 2, i / 8 + 1);
+                    int row = i / 8 + 1;
+                    LivingEntity worker = i < 4 ? helper.spawn(EntityType.RAVAGER, i % 8 + 1, 2, row)
+                            : helper.spawn(EntityType.CREEPER, i % 8 + 1, 2, row);
                     workers.add(worker);
                 }
                 var min = helper.absolutePos(new BlockPos(11, 2, 1));
@@ -475,8 +476,8 @@ public final class MentaloutGameTests {
                 var controller = createController(helper);
                 var worker = helper.spawn(EntityType.ZOMBIE, 2, 2, 1);
                 for (var slot : EquipmentSlot.values()) worker.setItemSlot(slot, ItemStack.EMPTY);
-                var armor = worker.getAttribute(Attributes.ARMOR);
-                var attack = worker.getAttribute(Attributes.ATTACK_DAMAGE);
+                var armor = Objects.requireNonNull(worker.getAttribute(Attributes.ARMOR));
+                var attack = Objects.requireNonNull(worker.getAttribute(Attributes.ATTACK_DAMAGE));
                 var armorBefore = armor.getValue();
                 var attackBefore = attack.getValue();
                 var cell = helper.absolutePos(new BlockPos(3, 2, 1));
@@ -492,7 +493,9 @@ public final class MentaloutGameTests {
                     worker.setItemSlot(EquipmentSlot.MAINHAND, new ItemStack(Items.DIAMOND_PICKAXE));
                 });
                 helper.runAtTickTime(25, () -> {
-                    helper.assertValueEqual(armor.getModifier(ResourceLocation.fromNamespaceAndPath("academy", "control_default_armor")).amount(),
+                    var armorModifier = armor.getModifier(ResourceLocation.fromNamespaceAndPath("academy", "control_default_armor"));
+                    if (armorModifier == null) throw new GameTestAssertException("Missing virtual armor modifier");
+                    helper.assertValueEqual(armorModifier.amount(),
                             9.0, "An occupied armor slot must not receive virtual armor");
                     helper.assertTrue(attack.getModifier(ResourceLocation.fromNamespaceAndPath("academy", "control_default_weapon")) == null,
                             "Real equipment must replace the virtual weapon bonus");
@@ -615,7 +618,7 @@ public final class MentaloutGameTests {
                         new BlockPos(4, 2, 1)
                 ));
                 subject.moveTo(subjectPosition.x, subjectPosition.y, subjectPosition.z, 0.0f, 0.0f);
-                var freeze = freeze(controller, subject, 8L);
+                var freeze = freeze(controller, subject);
                 var relation = impression(controller, subject);
 
                 helper.runAtTickTime(3L, () -> {
@@ -1048,8 +1051,8 @@ public final class MentaloutGameTests {
                             + ", path=" + path + ", canReach="
                             + (path == null ? null : path.canReach()));
                     helper.assertValueEqual(
-                            handle.failureReason().orElse(null),
-                            ControlFailureReason.UNREACHABLE_DESTINATION,
+                            handle.failureReason(),
+                            Optional.of(ControlFailureReason.UNREACHABLE_DESTINATION),
                             "Unreachable path failure reason"
                     );
                     finish(helper, controller, handle);
@@ -1123,7 +1126,7 @@ public final class MentaloutGameTests {
                 zombie.setPersistenceRequired();
                 villager.setPersistenceRequired();
                 villager.setNoAi(true);
-                var handle = freeze(controller, zombie, 8L);
+                var handle = freeze(controller, zombie);
                 var recoveryStart = new double[2];
 
                 helper.runAtTickTime(3L, () -> {
@@ -1362,12 +1365,12 @@ public final class MentaloutGameTests {
                             controller.getHealth() < previousHealth,
                             "Controller damage event did not inflict health damage"
                     );
-                }).thenWaitUntil(() -> {
-                    helper.assertTrue(
-                            MentalControlRuntime.getForcedTarget(guardian) == controllerAggressor,
-                            "Controller damage did not trigger guardian hostility"
-                    );
-                }).thenExecute(() -> {
+                }).thenWaitUntil(() ->
+                        helper.assertTrue(
+                                MentalControlRuntime.getForcedTarget(guardian) == controllerAggressor,
+                                "Controller damage did not trigger guardian hostility"
+                        ))
+                .thenExecute(() -> {
                     controllerTarget[0] = forceTarget(
                             controller,
                             targetingAggressor,
@@ -1378,20 +1381,15 @@ public final class MentaloutGameTests {
                             targetingAggressor.getTarget() == controller,
                             "Aggressor could not establish the controller as its final target"
                     );
-                }).thenWaitUntil(() -> {
-                    helper.assertTrue(
-                            MentalControlRuntime.getForcedTarget(guardian) == targetingAggressor,
-                            "Controller target event did not replace the guardian target"
-                    );
-                }).thenExecute(() -> {
+                }).thenWaitUntil(() ->
+                        helper.assertTrue(
+                                MentalControlRuntime.getForcedTarget(guardian) == targetingAggressor,
+                                "Controller target event did not replace the guardian target"
+                        ))
+                .thenExecute(() -> {
                     controllerTarget[0].close();
                     explicitTarget[0] = forceTarget(controller, guardian, villager, 40L);
-                    newerGuardTarget[0] = impressionGuardTarget(
-                            controller,
-                            guardian,
-                            controllerAggressor,
-                            40L
-                    );
+                    newerGuardTarget[0] = impressionGuardTarget(controller, guardian, controllerAggressor);
                 }).thenWaitUntil(() -> {
                     helper.assertTrue(
                             MentalControlRuntime.getForcedTarget(guardian) == villager,
@@ -1406,9 +1404,8 @@ public final class MentaloutGameTests {
                             guardian.getTarget() == villager,
                             "Guardian did not adopt the explicit ForceTarget"
                     );
-                }).thenExecute(() -> {
-                    explicitTarget[0].close();
-                }).thenWaitUntil(() -> {
+                }).thenExecute(() -> explicitTarget[0].close())
+                .thenWaitUntil(() -> {
                     helper.assertTrue(
                             MentalControlRuntime.getForcedTarget(guardian) == controllerAggressor,
                             "Newer low-priority impression guard did not resume after explicit target release"
@@ -1435,12 +1432,12 @@ public final class MentaloutGameTests {
                             AttackDecision.PASS,
                             "Released impression retained a hostility restriction"
                     );
-                }).thenWaitUntil(() -> {
-                    helper.assertTrue(
-                            guardian.getTarget() == villager,
-                            "Zombie target selector did not autonomously recover after impression release"
-                    );
-                }).thenExecute(() -> {
+                }).thenWaitUntil(() ->
+                        helper.assertTrue(
+                                guardian.getTarget() == villager,
+                                "Zombie target selector did not autonomously recover after impression release"
+                        ))
+                .thenExecute(() -> {
                     villager.setInvulnerable(true);
                     newerGuardTarget[0].close();
                     helper.getLevel().getServer().getPlayerList().remove(controller);

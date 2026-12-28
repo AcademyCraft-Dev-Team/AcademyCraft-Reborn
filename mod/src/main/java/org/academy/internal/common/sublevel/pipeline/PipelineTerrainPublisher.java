@@ -11,7 +11,7 @@ public final class PipelineTerrainPublisher {
     public static final int MAX_PUBLICATION_SECTIONS = 4_096;
     private final Map<ServerLevel, Map<UUID, PublicationState>> hosts = new WeakHashMap<>();
 
-    public synchronized StructurePipeline.TerrainReceipt publish(ServerLevel host,
+    public synchronized StructurePipeline.TerrainReceipt publish(@Nullable ServerLevel host,
                                                                  StructurePipeline.TerrainPublication publication) {
         if (host == null) return new StructurePipeline.TerrainReceipt(
                 StructurePipeline.PublicationStatus.UNAVAILABLE, -1, "host_required");
@@ -36,7 +36,7 @@ public final class PipelineTerrainPublisher {
         return receipt;
     }
 
-    public synchronized boolean coverageComplete(ServerLevel host, UUID runtimeId) {
+    public synchronized boolean coverageComplete(@Nullable ServerLevel host, @Nullable UUID runtimeId) {
         if (host == null || runtimeId == null) return false;
         var states = hosts.get(host);
         var state = states == null ? null : states.get(runtimeId);
@@ -49,7 +49,7 @@ public final class PipelineTerrainPublisher {
         return state == null ? 0 : state.sourceRevisions().size();
     }
 
-    public synchronized void clear(ServerLevel host) {
+    public synchronized void clear(@Nullable ServerLevel host) {
         if (host != null) hosts.remove(host);
     }
 

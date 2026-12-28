@@ -1,24 +1,26 @@
 package org.academy.internal.server.ability.gametest;
 
-import java.util.Collection;
-import net.neoforged.neoforge.gametest.GameTestHolder;
-import net.minecraft.gametest.framework.TestFunction;
 import net.minecraft.gametest.framework.GameTestGenerator;
 import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.gametest.framework.TestFunction;
 import net.minecraft.server.level.Ticket;
 import net.minecraft.server.level.TicketType;
 import net.minecraft.util.SortedArraySet;
+import net.minecraft.util.Unit;
+import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.Rotation;
+import net.neoforged.neoforge.gametest.GameTestHolder;
 import org.academy.AcademyCraft;
+import org.academy.api.common.gametest.GameTestData;
 import org.academy.api.server.ability.PortableAbilityResources;
 import org.academy.api.server.entity.ShieldSuppressionService;
 import org.academy.api.server.entity.VitalSuppressionService;
-import org.academy.api.common.gametest.GameTestData;
 import org.academy.internal.common.network.PacketTypes;
 import org.academy.internal.common.world.item.Items;
 
+import java.util.Collection;
 import java.util.List;
 
 import static org.academy.internal.server.ability.gametest.HostileTargetGameTests.check;
@@ -47,8 +49,8 @@ public final class CombatResourceGameTests {
 
         @Override
         public void run(GameTestHelper helper) {
-            var first = new Ticket<>(TicketType.START, 30, net.minecraft.util.Unit.INSTANCE, false);
-            var second = new Ticket<>(TicketType.START, 31, net.minecraft.util.Unit.INSTANCE, false);
+            var first = new Ticket<>(TicketType.START, 30, Unit.INSTANCE, false);
+            var second = new Ticket<>(TicketType.START, 31, Unit.INSTANCE, false);
             var tickets = SortedArraySet.<Ticket<?>>create(2);
             tickets.add(first);
             tickets.add(second);
@@ -73,7 +75,7 @@ public final class CombatResourceGameTests {
             var subject = helper.spawn(EntityType.COW, 1, 2, 1);
             for (var item : List.of(Items.COMPRESSED_AIR_CANISTER.get(), Items.IRON_SAND_UNIT.get())) {
                 var stack = new ItemStack(item);
-                subject.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, stack);
+                subject.setItemInHand(InteractionHand.MAIN_HAND, stack);
                 check(helper, item.receiveResource(stack, 8, false) == 8, "Resource insertion failed");
                 check(helper, PortableAbilityResources.reservoirs(subject, item.resourceType()).contains(stack), "Missing reservoir");
                 check(helper, item.extractResource(stack, 3, false) == 3 && item.getResourceStored(stack) == 5, "MP accounting failed");

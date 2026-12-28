@@ -220,7 +220,8 @@ public final class ReflectionFilter extends Skill {
         var key = getKey();
         AcademyCraftConfig.registerTypeHandler(key, Client.Config.Handler.INSTANCE);
         Client.CONFIG = AcademyCraftClient.Config.INSTANCE.getConfig(key);
-        var openKey = Client.CONFIG.getKeyBinding(Client.KEY_NAME_OPEN, defaultOpenKey());
+        var openKey = Client.CONFIG.getKeyBindingMigratingDefaults(
+                Client.KEY_NAME_OPEN, defaultOpenKey(), legacyDefaultOpenKey());
         AcademyCraftClient.Config.INSTANCE.setConfig(key, Client.CONFIG);
         AcademyCraftClient.Config.INSTANCE.save();
         InputSystem.addScreenKeyBinding(Client.KEY_NAME_OPEN, openKey, unused -> Client.open());
@@ -231,6 +232,15 @@ public final class ReflectionFilter extends Skill {
         return InputSystem.combo(
                 InputSystem.InputType.KEYBOARD,
                 InputConstants.KEY_EQUALS,
+                InputConstants.PRESS,
+                0
+        );
+    }
+
+    private static InputSystem.KeyCombination legacyDefaultOpenKey() {
+        return InputSystem.combo(
+                InputSystem.InputType.KEYBOARD,
+                InputConstants.KEY_BACKSLASH,
                 InputConstants.PRESS,
                 0
         );
@@ -383,7 +393,7 @@ public final class ReflectionFilter extends Skill {
             var player = packet.getPacketListener().getPlayer();
             var skill = Skills.REFLECTION_FILTER.get();
             if (!skill.isEnabled(player) || !isRestorableExternalField(packet.fieldId)) return;
-            long now = player.serverLevel().getGameTime();
+            long now = player.level().getGameTime();
             var last = LAST_RESTORE_TICK.get(player);
             if (!canRestore(now, last)) return;
             LAST_RESTORE_TICK.put(player, now);
@@ -464,6 +474,12 @@ public final class ReflectionFilter extends Skill {
 
         public static String restoredField() {
             return restoredField;
+        }
+
+        public static boolean hasPriorityForOpenInput(InputSystem.BindingContext context) {
+            return InputSystem.matchesKeyBinding(KEY_NAME_OPEN, context.type(), context.input(),
+                    context.action(), context.modifiers())
+                    && AbilitySystemClient.canUseSkillSilently(Skills.REFLECTION_FILTER.get());
         }
 
         private static void open() {
@@ -652,7 +668,7 @@ public final class ReflectionFilter extends Skill {
                 List<String> blacklist,
                 boolean forcedMovementProtection,
                 List<String> externalFields,
-                String restoredField
+                @Nullable String restoredField
         ) {
             this.mode = mode;
             this.whitelist = List.copyOf(whitelist);

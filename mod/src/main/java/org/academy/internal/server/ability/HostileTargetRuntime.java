@@ -34,28 +34,28 @@ public final class HostileTargetRuntime {
     }
 
     public static boolean mark(LivingEntity attacker, LivingEntity target) {
-        if (!canMark(attacker, target)) return false;
+        if (cannotMark(attacker, target)) return false;
         MARKS.computeIfAbsent(attacker, unused -> new WeakHashMap<>())
                 .put(target, now(attacker) + HostileTargets.MARK_DURATION_TICKS);
         return true;
     }
 
     public static boolean isMarked(LivingEntity attacker, LivingEntity target) {
-        if (!canMark(attacker, target)) return false;
+        if (cannotMark(attacker, target)) return false;
         var targets = MARKS.get(attacker);
         if (targets == null) return false;
         var expires = targets.get(target);
         return expires != null && now(attacker) < expires;
     }
 
-    private static boolean canMark(LivingEntity attacker, LivingEntity target) {
-        return attacker != null && target != null && attacker != target
-                && attacker.level() instanceof ServerLevel && attacker.level() == target.level()
-                && attacker.isAlive() && !attacker.isRemoved() && !attacker.isSpectator()
-                && target.isAlive() && !target.isRemoved() && !target.isSpectator()
-                && !(target instanceof Player player && player.isCreative())
-                && !TeamRelations.areAllied(attacker, target) && !TeamRelations.areAllied(target, attacker)
-                && !(attacker instanceof Player player && PvpSetting.shouldPrevent(player, target));
+    private static boolean cannotMark(LivingEntity attacker, LivingEntity target) {
+        return attacker == null || target == null || attacker == target
+                || !(attacker.level() instanceof ServerLevel) || attacker.level() != target.level()
+                || !attacker.isAlive() || attacker.isRemoved() || attacker.isSpectator()
+                || !target.isAlive() || target.isRemoved() || target.isSpectator()
+                || (target instanceof Player player && player.isCreative())
+                || TeamRelations.areAllied(attacker, target) || TeamRelations.areAllied(target, attacker)
+                || (attacker instanceof Player player && PvpSetting.shouldPrevent(player, target));
     }
 
     private static long now(LivingEntity attacker) {
@@ -96,11 +96,11 @@ public final class HostileTargetRuntime {
     }
 
     @SubscribeEvent
-    public static void onTick(ServerTickEvent.Post event) {
+    public static void onTick(ServerTickEvent.Post ignored) {
         MARKS.entrySet().removeIf(entry -> {
             var attacker = entry.getKey();
             entry.getValue().entrySet().removeIf(target ->
-                    !canMark(attacker, target.getKey()) || now(attacker) >= target.getValue());
+                    cannotMark(attacker, target.getKey()) || now(attacker) >= target.getValue());
             return entry.getValue().isEmpty();
         });
     }
@@ -121,7 +121,7 @@ public final class HostileTargetRuntime {
     }
 
     @SubscribeEvent
-    public static void onStop(ServerStoppedEvent event) {
+    public static void onStop(ServerStoppedEvent ignored) {
         MARKS.clear();
     }
 }

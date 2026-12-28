@@ -12,11 +12,12 @@ import org.academy.internal.common.world.damagesource.DamageTypes;
 import org.academy.internal.common.world.damagesource.FriendlyFireSetting;
 import org.academy.internal.server.ability.ElectromasterGraphEffects;
 import org.academy.internal.server.team.TeamRelations;
+import org.jspecify.annotations.Nullable;
 
 public final class AcademyArcDischarge {
     private AcademyArcDischarge() {}
 
-    public static boolean fire(LivingEntity caster, LivingEntity target, Skill skill, float damage) {
+    public static boolean fire(LivingEntity caster, @Nullable LivingEntity target, Skill skill, float damage) {
         if (!(caster.level() instanceof ServerLevel level) || target == null
                 || target.level() != level || !caster.isAlive() || !target.isAlive()
                 || caster == target || !Float.isFinite(damage) || damage <= 0

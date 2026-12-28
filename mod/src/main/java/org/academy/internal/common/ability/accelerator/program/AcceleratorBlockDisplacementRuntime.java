@@ -79,7 +79,7 @@ public final class AcceleratorBlockDisplacementRuntime {
     }
 
     @SubscribeEvent
-    public static void onServerTick(ServerTickEvent.Pre event) {
+    public static void onServerTick(ServerTickEvent.Pre ignored) {
         for (var movement : List.copyOf(ACTIVE)) movement.tick();
     }
 
@@ -119,7 +119,7 @@ public final class AcceleratorBlockDisplacementRuntime {
             if (!active) return;
             if (player.hasDisconnected()
                     || !player.isAlive()
-                    || (projection == null ? player.serverLevel() != level : !projection.validOrigin(player)
+                    || (projection == null ? player.level() != level : !projection.validOrigin(player)
                     || !player.mayBuild() || !level.mayInteract(player, destination)
                     || !ProgramProjection.loadedArea(level, new AABB(source).minmax(new AABB(destination)).inflate(1)))
                     || !Skills.KINETIC_ENERGY_APPLIED.get().isEnabled(player)

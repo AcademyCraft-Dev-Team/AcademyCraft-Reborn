@@ -1,30 +1,38 @@
 package org.academy.internal.server.ability.gametest;
 
-import java.util.Collection;
-import net.neoforged.neoforge.gametest.GameTestHolder;
-import net.minecraft.gametest.framework.TestFunction;
-import net.minecraft.gametest.framework.GameTestGenerator;
 import com.mojang.authlib.GameProfile;
 import net.minecraft.core.BlockPos;
+import net.minecraft.gametest.framework.GameTestAssertException;
+import net.minecraft.gametest.framework.GameTestGenerator;
 import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.gametest.framework.TestFunction;
 import net.minecraft.network.Connection;
 import net.minecraft.network.protocol.PacketFlow;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.network.CommonListenerCookie;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.MoverType;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.Rotation;
 import net.minecraft.world.phys.Vec3;
+import net.neoforged.neoforge.gametest.GameTestHolder;
 import org.academy.AcademyCraft;
+import org.academy.api.common.ability.Skill;
+import org.academy.api.common.ability.sovereignty.ControlSovereignty;
 import org.academy.api.common.attribute.PlayerAttributes;
 import org.academy.api.common.damage.SkillDamageSource;
+import org.academy.api.common.gametest.GameTestData;
 import org.academy.api.server.ability.GravityControl;
 import org.academy.internal.common.ability.Skills;
 import org.academy.internal.common.ability.electromaster.arc.ElectromasterArcActions;
+import org.academy.internal.common.ability.meltdowner.beam.ContinuousBeam;
 import org.academy.internal.common.ability.meltdowner.beam.ContinuousBeamReflection;
 import org.academy.internal.common.ability.meltdowner.beam.ContinuousReflectionSession;
 import org.academy.internal.common.ability.shared.linear.LinearAttackExecutor;
@@ -32,18 +40,15 @@ import org.academy.internal.common.ability.shared.linear.LinearAttackPayload;
 import org.academy.internal.common.ability.shared.linear.LinearReflectionResolver;
 import org.academy.internal.common.ability.shared.linear.LinearSegment;
 import org.academy.internal.common.attachment.AttachmentTypes;
-import org.academy.api.common.gametest.GameTestData;
+import org.academy.internal.common.world.entity.EntityTypes;
 import org.academy.internal.common.world.entity.skill.HighSpeedElectronBeam;
-import org.academy.internal.server.ability.electromaster.MagneticLevitation;
-import org.academy.api.common.ability.sovereignty.ControlSovereignty;
 import org.academy.internal.server.ability.SovereigntyRecheck;
-import net.minecraft.world.InteractionHand;
-import net.minecraft.world.InteractionResult;
-import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.item.Items;
+import org.academy.internal.server.ability.electromaster.MagneticLevitation;
 
+import java.util.Collection;
 import java.util.List;
 import java.util.UUID;
+import java.util.function.Supplier;
 
 /**
  * Exercises the live damage mixins, beam resolver and server magnetic movement.
@@ -66,7 +71,7 @@ public final class ShieldAndMagneticRegressionGameTests {
         }
     }
 
-    private static ServerPlayer player(GameTestHelper helper, int x, int y, int z) {
+    private static ServerPlayer player(GameTestHelper helper, int x) {
         var profile = new GameProfile(UUID.randomUUID(), "shield-" + UUID.randomUUID().toString().substring(0, 8));
         var cookie = CommonListenerCookie.createInitial(profile, false);
         var player = new ServerPlayer(helper.getLevel().getServer(), helper.getLevel(),
@@ -76,7 +81,7 @@ public final class ShieldAndMagneticRegressionGameTests {
         helper.getLevel().getServer().getPlayerList().placeNewPlayer(connection, player, cookie);
         player.spawnInvulnerableTime = 0;
         player.setGameMode(GameType.SURVIVAL);
-        var position = helper.absoluteVec(new Vec3(x, y, z));
+        var position = helper.absoluteVec(new Vec3(x, 3, 5));
         player.moveTo(position.x, position.y, position.z, 0, 0);
         player.setNoGravity(true);
         return player;
@@ -91,10 +96,10 @@ public final class ShieldAndMagneticRegressionGameTests {
         var hand = InteractionHand.MAIN_HAND;
         player.setItemInHand(hand, stack);
         player.setItemInHand(InteractionHand.OFF_HAND, new ItemStack(Items.ARROW));
-        java.util.function.Supplier<InteractionResult> replay = () -> SovereigntyRecheck.use(player, hand, stack);
+        Supplier<InteractionResult> replay = () -> SovereigntyRecheck.use(player, hand, stack);
         check(helper, SovereigntyRecheck.check(player, () -> InteractionResult.FAIL, replay) == InteractionResult.FAIL
                 && !player.isUsingItem(), "Ordinary failure is preserved");
-        try (var lease = ControlSovereignty.grant(player, TYPE)) {
+        try (var ignoredLease = ControlSovereignty.grant(player, TYPE)) {
             check(helper, ControlSovereignty.isSovereign(player), "Granted control");
             SovereigntyRecheck.check(player, () -> {
                 SovereigntyRecheck.reached();
@@ -145,17 +150,29 @@ public final class ShieldAndMagneticRegressionGameTests {
         pig.setNoAi(true);
         var before = pig.getHealth();
         var beam = new HighSpeedElectronBeam(
-                org.academy.internal.common.world.entity.EntityTypes.HIGH_SPEED_ELECTRON_BEAM.get(),
+                EntityTypes.HIGH_SPEED_ELECTRON_BEAM.get(),
                 helper.getLevel());
-        beam.configure(attacker, Skills.SINGLE_HIGH_SPEED_ELECTRON_BEAM.get(), 2.0f, 0, 1, false, false);
+        var origin = ContinuousBeam.mainHandOrigin(attacker, 0.2f);
+        var target = origin.add(attacker.getLookAngle().scale(12));
+        beam.setVisualSideOffset(ContinuousBeam.mainHandVisualSideOffset(attacker));
+        check(helper, ContinuousBeam.followFromMainHand(attacker, beam, 12, 0.2f),
+                "A continuous beam must follow its owner");
+        check(helper, Math.abs(beam.position().distanceTo(origin) - 0.35) < 0.001
+                        && beam.getVisualSideOffset() == 0,
+                "The firing path must start at the hand without a second visual offset");
+        var endpoint = beam.position().add(beam.getLookAngle().scale(beam.getBeamLength()));
+        check(helper, endpoint.distanceTo(target) < 0.003, "The hand beam must converge on the aim point");
+        var skill = Skills.SINGLE_HIGH_SPEED_ELECTRON_BEAM.get();
+        beam.configure(attacker, skill, 2.0f, 0, 1, false, false);
         var start = attacker.getBoundingBox().getCenter();
         beam.moveTo(start.x, start.y, start.z, -90, 0);
         beam.setBeamLength(12);
         // Invoke the firing entry directly so the test is independent of learned skills/charge time.
         var fire = HighSpeedElectronBeam.class.getDeclaredMethod("fire",
-                ServerLevel.class, ServerPlayer.class);
+                ServerLevel.class, ServerPlayer.class, Skill.class);
         fire.setAccessible(true);
-        fire.invoke(beam, helper.getLevel(), attacker);
+        var settled = (boolean) fire.invoke(beam, helper.getLevel(), attacker, skill);
+        check(helper, settled, "A non-destructive beam must settle immediately");
         check(helper, beam.isReflectionActive(), "Beam visuals must retain the fold");
         check(helper, pig.getHealth() < before, "Probing the shield must not consume the beam's first hit");
         check(helper, defender.isAlive(), "A shielded player must survive the beam");
@@ -163,7 +180,9 @@ public final class ShieldAndMagneticRegressionGameTests {
 
     private static void resistanceDamage(GameTestHelper helper, ServerPlayer attacker, ServerPlayer defender) {
         var resistance = defender.getAttribute(PlayerAttributes.TRUE_RESISTANCE);
-        check(helper, resistance != null, "Player true resistance attribute must be registered");
+        if (resistance == null) {
+            throw new GameTestAssertException("Player true resistance attribute must be registered");
+        }
         resistance.setBaseValue(2);
         var melt = SkillDamageSource.of(attacker, Skills.SINGLE_HIGH_SPEED_ELECTRON_BEAM.get());
         var meltBefore = defender.getHealth();
@@ -186,8 +205,7 @@ public final class ShieldAndMagneticRegressionGameTests {
                 "Lethal damage must leave zero health and complete the death flow");
     }
 
-    private static void magneticFlight(GameTestHelper helper, ServerPlayer subject)
-            throws ReflectiveOperationException {
+    private static void magneticFlight(GameTestHelper helper, ServerPlayer subject) {
         for (var pos : BlockPos.betweenClosed(1, 2, 1, 14, 2, 14)) helper.setBlock(pos, Blocks.STONE);
         var feet = helper.absoluteVec(new Vec3(4.5, 6, 4.5));
         subject.moveTo(feet.x, feet.y, feet.z, 0, 0);
@@ -217,8 +235,8 @@ public final class ShieldAndMagneticRegressionGameTests {
 
         @Override
         public void run(GameTestHelper helper) {
-            var attacker = player(helper, 2, 3, 5);
-            var defender = player(helper, 8, 3, 5);
+            var attacker = player(helper, 2);
+            var defender = player(helper, 8);
             try {
                 switch (scenario) {
                     case "shield_paths" -> shieldPaths(helper, attacker, defender);

@@ -12,6 +12,7 @@ import org.academy.api.client.render.vfxgraph.runtime.EffectBudget;
 import org.academy.api.client.render.vfxgraph.runtime.TemporalGraphFrame;
 import org.academy.internal.common.ability.accelerator.skills.lv2.dirstrike.DirStrike;
 import org.joml.Vector3f;
+import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -84,7 +85,7 @@ class VfxOutputRegressionTest {
         for (float value : new float[]{12.5f, -3f, 19f, .2f, .5f, .8f, 1f, .25f, .75f}) input.putFloat(value);
         input.putShort((short) 240).putShort((short) 32).putInt(0x12345678).flip();
         var geometry = new BlockGeometryBuffer();
-        geometry.setFrame(new BlockGeometryFrame(new ByteBuffer[]{null, input}, new int[]{0, 1}));
+        geometry.setFrame(new BlockGeometryFrame(new @Nullable ByteBuffer[]{null, input}, new int[]{0, 1}));
         var output = ByteBuffer.allocate(40).order(ByteOrder.LITTLE_ENDIAN);
         VfxGraphRenderer.compactBlockMeshVertices(geometry, output, new Vector3f(2, -5, 7));
         assertEquals(0, input.position());

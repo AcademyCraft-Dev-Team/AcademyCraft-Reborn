@@ -72,7 +72,7 @@ final class ZeroDimensionWorldPick {
         }
     }
 
-    @SubscribeEvent public static void tick(ClientTickEvent.Post event) {
+    @SubscribeEvent public static void tick(ClientTickEvent.Post ignored) {
         if (pick == null) return;
         var mc = Minecraft.getInstance();
         if (!pick.matches(mc) || !pick.player.isAlive()
@@ -106,7 +106,7 @@ final class ZeroDimensionWorldPick {
         return true;
     }
 
-    @SubscribeEvent public static void logout(ClientPlayerNetworkEvent.LoggingOut event) {
+    @SubscribeEvent public static void logout(ClientPlayerNetworkEvent.LoggingOut ignored) {
         pick = null;
         consumedType = null;
     }

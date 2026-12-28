@@ -1,25 +1,26 @@
 package org.academy.internal.common.ability.teleport;
 
+import io.netty.buffer.ByteBuf;
+import io.netty.buffer.Unpooled;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.network.codec.StreamCodec;
+import net.minecraft.resources.ResourceKey;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.level.ChunkPos;
+import net.minecraft.world.level.Level;
+import org.academy.api.common.ability.program.ProgramStructureReference;
+import org.academy.api.common.structure.StructureRef;
 import org.academy.internal.common.ability.teleport.chunk.ChunkLeapPackets;
 import org.academy.internal.common.ability.teleport.chunk.ChunkLeapRegion;
 import org.academy.internal.common.ability.teleport.chunk.ChunkLeapSelection;
 import org.academy.internal.common.ability.teleport.map.ChunkMapClientState;
 import org.academy.internal.common.ability.teleport.map.MapTileBuilder;
-
-import io.netty.buffer.Unpooled;
-import net.minecraft.core.registries.Registries;
-import net.minecraft.resources.ResourceLocation;
-import net.minecraft.resources.ResourceKey;
-import net.minecraft.world.level.Level;
 import org.junit.jupiter.api.Test;
 
 import java.util.List;
 import java.util.UUID;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertNull;
-import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.*;
 
 class ChunkLeapPacketsCodecTest {
     private static final ResourceKey<Level> OVERWORLD =
@@ -76,10 +77,11 @@ class ChunkLeapPacketsCodecTest {
     @Test
     void swapRequestPreservesShapeAndBothAnchors() {
         var source = ChunkLeapSelection.of(OVERWORLD, List.of(
-                new net.minecraft.world.level.ChunkPos(0, 0),
-                new net.minecraft.world.level.ChunkPos(3, 0),
-                new net.minecraft.world.level.ChunkPos(0, 5)));
+                new ChunkPos(0, 0),
+                new ChunkPos(3, 0),
+                new ChunkPos(0, 5)));
         var opId = UUID.randomUUID();
+        assertNotNull(source);
         var packet = new ChunkLeapPackets.SwapRequestPacket(opId, source, OVERWORLD, 100, -60, false);
         var decoded = roundTrip(packet, ChunkLeapPackets.SwapRequestPacket.CODEC);
         assertEquals(opId, decoded.opId());
@@ -94,7 +96,7 @@ class ChunkLeapPacketsCodecTest {
     @Test
     void swapRequestDerivesAnIdenticalTargetShape() {
         var source = ChunkLeapSelection.rectangle(OVERWORLD,
-                new net.minecraft.world.level.ChunkPos(0, 0), new net.minecraft.world.level.ChunkPos(3, 1));
+                new ChunkPos(0, 0), new ChunkPos(3, 1));
         var packet = new ChunkLeapPackets.SwapRequestPacket(UUID.randomUUID(), source, OVERWORLD, 40, 40, true);
         var decoded = roundTrip(packet, ChunkLeapPackets.SwapRequestPacket.CODEC);
         assertEquals(decoded.source().offsets(), decoded.target().offsets(),
@@ -130,9 +132,9 @@ class ChunkLeapPacketsCodecTest {
 
     @Test
     void structureMarkerAndTeleportPreserveWholeActivationAndDirectionFlag() {
-        var reference = new org.academy.api.common.structure.StructureRef(UUID.randomUUID(), OVERWORLD.location(),
+        var reference = new StructureRef(UUID.randomUUID(), OVERWORLD.location(),
                 ResourceLocation.parse("academy:sublevel"), 12);
-        var target = new org.academy.api.common.ability.program.ProgramStructureReference(reference, UUID.randomUUID());
+        var target = new ProgramStructureReference(reference, UUID.randomUUID());
         var marker = new ChunkLeapPackets.Marker(Integer.MAX_VALUE, ChunkLeapPackets.CAT_OTHER, -1, 30, -40, null, target);
         var markerDecoded = roundTrip(marker, ChunkLeapPackets.Marker.CODEC);
         assertEquals(marker, markerDecoded);
@@ -166,7 +168,7 @@ class ChunkLeapPacketsCodecTest {
         assertEquals(2, decoded.tiles().size());
         assertEquals(-5, decoded.tiles().getFirst().chunkX());
         assertEquals(9, decoded.tiles().getFirst().chunkZ());
-        assertTrue(java.util.Arrays.equals(texels, decoded.tiles().getFirst().texels()),
+        assertArrayEquals(texels, decoded.tiles().getFirst().texels(),
                 "a chunk's detail raster must survive the round trip unchanged");
     }
 
@@ -229,7 +231,7 @@ class ChunkLeapPacketsCodecTest {
         assertEquals(30, decoded.total());
     }
 
-    private static <P> P roundTrip(P packet, net.minecraft.network.codec.StreamCodec<io.netty.buffer.ByteBuf, P> codec) {
+    private static <P> P roundTrip(P packet, StreamCodec<ByteBuf, P> codec) {
         var buffer = Unpooled.buffer();
         try {
             codec.encode(buffer, packet);

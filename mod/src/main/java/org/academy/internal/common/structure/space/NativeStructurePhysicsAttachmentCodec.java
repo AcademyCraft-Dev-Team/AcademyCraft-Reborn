@@ -115,14 +115,14 @@ final class NativeStructurePhysicsAttachmentCodec {
 
     private static double number(CompoundTag parent, String key) throws IOException {
         requireType(parent, key, Tag.TAG_DOUBLE);
-        var value = TagValues.getDouble(parent, key).orElseThrow();
+        double value = TagValues.getDouble(parent, key).orElseThrow();
         if (!Double.isFinite(value)) throw new IOException("Non-finite saved physics field: " + key);
         return value;
     }
 
     private static boolean flag(CompoundTag parent, String key) throws IOException {
         requireType(parent, key, Tag.TAG_BYTE);
-        var value = TagValues.getByte(parent, key).orElseThrow();
+        byte value = TagValues.getByte(parent, key).orElseThrow();
         if (value != 0 && value != 1) throw new IOException("Invalid saved physics flag: " + key);
         return value == 1;
     }

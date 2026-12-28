@@ -6,6 +6,7 @@ import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.world.level.levelgen.Heightmap;
+import org.jspecify.annotations.Nullable;
 
 import java.util.function.IntPredicate;
 
@@ -97,7 +98,7 @@ public final class MapTileBuilder {
      *
      * @return false only when the chunk is not loaded, in which case {@code out} is left untouched
      */
-    public static boolean sampleChunk(ServerLevel level, int chunkX, int chunkZ, int[] out) {
+    public static boolean sampleChunk(@Nullable ServerLevel level, int chunkX, int chunkZ, int @Nullable [] out) {
         if (level == null || out == null || out.length < texelCount()) return false;
         var chunk = level.getChunkSource().getChunkNow(chunkX, chunkZ);
         if (chunk == null) return false;
@@ -346,7 +347,7 @@ public final class MapTileBuilder {
                 ? resolveCeilingDimensionSurfaceY(level, blockX, blockZ, minY, maxY)
                 : resolveSurfaceY(level, blockX, blockZ,
                 ceilingY(level, chunk, blockX & ~15, blockZ & ~15, minY, maxY), minY, maxY);
-        return surface < minY ? minY : surface;
+        return Math.max(surface, minY);
     }
 
     /**
@@ -378,6 +379,6 @@ public final class MapTileBuilder {
     }
 
     private static int channel(int rgb, int shift, float factor) {
-        return Math.max(0, Math.min(255, (int) (((rgb >> shift) & 0xFF) * factor)));
+        return Math.clamp((int) (((rgb >> shift) & 0xFF) * factor), 0, 255);
     }
 }

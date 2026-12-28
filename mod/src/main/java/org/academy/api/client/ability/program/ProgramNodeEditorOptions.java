@@ -67,7 +67,6 @@ public final class ProgramNodeEditorOptions {
         public Option {
             Objects.requireNonNull(value, "value");
             Objects.requireNonNull(label, "label");
-            value = value.deepCopy();
             label = label.copy();
         }
 

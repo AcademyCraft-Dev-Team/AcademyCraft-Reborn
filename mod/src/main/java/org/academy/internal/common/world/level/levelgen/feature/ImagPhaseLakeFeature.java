@@ -1,7 +1,5 @@
 package org.academy.internal.common.world.level.levelgen.feature;
 
-import net.minecraft.world.level.levelgen.feature.configurations.FeatureConfiguration;
-import net.minecraft.world.level.levelgen.feature.FeaturePlaceContext;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import net.minecraft.core.BlockPos;
@@ -13,6 +11,8 @@ import net.minecraft.world.level.block.MultifaceBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.level.levelgen.feature.Feature;
+import net.minecraft.world.level.levelgen.feature.FeaturePlaceContext;
+import net.minecraft.world.level.levelgen.feature.configurations.FeatureConfiguration;
 import net.minecraft.world.level.levelgen.synth.ImprovedNoise;
 import org.academy.AcademyCraftServer;
 import org.academy.internal.common.world.level.block.Blocks;
@@ -40,10 +40,9 @@ public final class ImagPhaseLakeFeature extends Feature<ImagPhaseLakeFeature.Con
         var smallRadius = largeRadius / 1.5;
         var smallSemiHeight = largeSemiHeight * 3.0 / 7.0;
 
-        var sizeX = (int) Math.ceil(largeRadius * 2.0);
-        var sizeZ = sizeX;
+        var horizontalSize = (int) Math.ceil(largeRadius * 2.0);
         var sizeY = (int) Math.ceil(smallSemiHeight + largeSemiHeight);
-        var volume = sizeX * sizeY * sizeZ;
+        var volume = horizontalSize * sizeY * horizontalSize;
         var smallEllipsoid = new boolean[volume];
         var largeEllipsoid = new boolean[volume];
 
@@ -55,9 +54,9 @@ public final class ImagPhaseLakeFeature extends Feature<ImagPhaseLakeFeature.Con
         generateHalfEllipsoid(
                 smallEllipsoid,
                 noise,
-                sizeX,
+                horizontalSize,
                 sizeY,
-                sizeZ,
+                horizontalSize,
                 smallRadius,
                 smallSemiHeight,
                 smallRadius,
@@ -70,9 +69,9 @@ public final class ImagPhaseLakeFeature extends Feature<ImagPhaseLakeFeature.Con
         generateHalfEllipsoid(
                 largeEllipsoid,
                 noise,
-                sizeX,
+                horizontalSize,
                 sizeY,
-                sizeZ,
+                horizontalSize,
                 largeRadius,
                 largeSemiHeight,
                 largeRadius,
@@ -90,9 +89,9 @@ public final class ImagPhaseLakeFeature extends Feature<ImagPhaseLakeFeature.Con
         var states = new @Nullable BlockState[volume];
 
         for (var y = 0; y < liquidHeight; y++) {
-            for (var x = 0; x < sizeX; x++) {
-                for (var z = 0; z < sizeZ; z++) {
-                    var index = index(x, y, z, sizeY, sizeZ);
+            for (var x = 0; x < horizontalSize; x++) {
+                for (var z = 0; z < horizontalSize; z++) {
+                    var index = index(x, y, z, sizeY, horizontalSize);
                     if (smallEllipsoid[index]) {
                         states[index] = imagPhase;
                     }
@@ -100,16 +99,16 @@ public final class ImagPhaseLakeFeature extends Feature<ImagPhaseLakeFeature.Con
             }
         }
 
-        buildLakeBedAndWalls(random, states, largeEllipsoid, sizeX, sizeY, sizeZ, imagPhase, vegetation, deepslate);
-        var liquidSurfaceY = findLiquidSurface(states, sizeX, sizeY, sizeZ, imagPhase, liquidHeight);
-        buildShore(random, states, sizeX, sizeY, sizeZ, liquidSurfaceY, largeRadius, vegetation, deepslate);
-        generateTreesAndLichen(random, states, sizeX, sizeY, sizeZ, liquidSurfaceY, vegetation, deepslate);
+        buildLakeBedAndWalls(random, states, largeEllipsoid, horizontalSize, sizeY, horizontalSize, imagPhase, vegetation, deepslate);
+        var liquidSurfaceY = findLiquidSurface(states, horizontalSize, sizeY, horizontalSize, imagPhase, liquidHeight);
+        buildShore(random, states, horizontalSize, sizeY, horizontalSize, liquidSurfaceY, largeRadius, vegetation, deepslate);
+        generateTreesAndLichen(random, states, horizontalSize, sizeY, horizontalSize, liquidSurfaceY, vegetation, deepslate);
 
         var placedAny = false;
         for (var y = 0; y < sizeY; y++) {
-            for (var x = 0; x < sizeX; x++) {
-                for (var z = 0; z < sizeZ; z++) {
-                    var index = index(x, y, z, sizeY, sizeZ);
+            for (var x = 0; x < horizontalSize; x++) {
+                for (var z = 0; z < horizontalSize; z++) {
+                    var index = index(x, y, z, sizeY, horizontalSize);
                     var state = states[index];
                     if (state == null && largeEllipsoid[index]) {
                         state = air;
@@ -157,7 +156,7 @@ public final class ImagPhaseLakeFeature extends Feature<ImagPhaseLakeFeature.Con
                     for (var direction : Direction.Plane.HORIZONTAL) {
                         var neighborX = x + direction.getStepX();
                         var neighborZ = z + direction.getStepZ();
-                        if (!inside(neighborX, y, neighborZ, sizeX, sizeY, sizeZ)) {
+                        if (outside(neighborX, y, neighborZ, sizeX, sizeY, sizeZ)) {
                             continue;
                         }
                         var neighbor = index(neighborX, y, neighborZ, sizeY, sizeZ);
@@ -259,7 +258,7 @@ public final class ImagPhaseLakeFeature extends Feature<ImagPhaseLakeFeature.Con
                     for (var face : Direction.Plane.HORIZONTAL) {
                         var lichenX = x + face.getStepX();
                         var lichenZ = z + face.getStepZ();
-                        if (!inside(lichenX, y, lichenZ, sizeX, sizeY, sizeZ)) {
+                        if (outside(lichenX, y, lichenZ, sizeX, sizeY, sizeZ)) {
                             continue;
                         }
                         var lichenIndex = index(lichenX, y, lichenZ, sizeY, sizeZ);
@@ -321,7 +320,7 @@ public final class ImagPhaseLakeFeature extends Feature<ImagPhaseLakeFeature.Con
                     var leafX = base.getX() + offsetX;
                     var leafY = centerY + offsetY;
                     var leafZ = base.getZ() + offsetZ;
-                    if (!inside(leafX, leafY, leafZ, sizeX, sizeY, sizeZ)) {
+                    if (outside(leafX, leafY, leafZ, sizeX, sizeY, sizeZ)) {
                         continue;
                     }
                     var leafIndex = index(leafX, leafY, leafZ, sizeY, sizeZ);
@@ -353,7 +352,7 @@ public final class ImagPhaseLakeFeature extends Feature<ImagPhaseLakeFeature.Con
             var neighborX = x + direction.getStepX();
             var neighborY = y + direction.getStepY();
             var neighborZ = z + direction.getStepZ();
-            if (!inside(neighborX, neighborY, neighborZ, sizeX, sizeY, sizeZ)) {
+            if (outside(neighborX, neighborY, neighborZ, sizeX, sizeY, sizeZ)) {
                 continue;
             }
             var neighbor = states[index(neighborX, neighborY, neighborZ, sizeY, sizeZ)];
@@ -412,8 +411,8 @@ public final class ImagPhaseLakeFeature extends Feature<ImagPhaseLakeFeature.Con
         }
     }
 
-    private static boolean inside(int x, int y, int z, int sizeX, int sizeY, int sizeZ) {
-        return x >= 0 && x < sizeX && y >= 0 && y < sizeY && z >= 0 && z < sizeZ;
+    private static boolean outside(int x, int y, int z, int sizeX, int sizeY, int sizeZ) {
+        return x < 0 || x >= sizeX || y < 0 || y >= sizeY || z < 0 || z >= sizeZ;
     }
 
     private static int index(int x, int y, int z, int sizeY, int sizeZ) {

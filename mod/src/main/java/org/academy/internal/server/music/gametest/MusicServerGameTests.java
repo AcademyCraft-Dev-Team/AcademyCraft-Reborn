@@ -1,6 +1,7 @@
 package org.academy.internal.server.music.gametest;
 
 import java.util.Collection;
+import net.minecraft.gametest.framework.GameTestAssertException;
 import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.minecraft.gametest.framework.TestFunction;
 import net.minecraft.gametest.framework.GameTestGenerator;
@@ -78,9 +79,8 @@ public final class MusicServerGameTests {
                 MusicRoomManager.create(player, "TestRoom");
                 // 回归：修复前 queueAdd 只入队不开播，房间会一直静默喵.
                 MusicRoomManager.queueAdd(player, track("1001", 120));
-                var timeline = MusicRoomManager.timelineOf(player).orElse(null);
-                helper.assertTrue(timeline != null,
-                        "Adding a track to an idle room must start playback");
+                var timeline = MusicRoomManager.timelineOf(player)
+                        .orElseThrow(() -> new GameTestAssertException("Adding a track to an idle room must start playback"));
                 helper.assertTrue("1001".equals(timeline.entry().trackId()),
                         "The queued track must become the current track");
                 helper.assertTrue(MusicRoomManager.queueOf(player).entries().isEmpty(),
@@ -102,9 +102,8 @@ public final class MusicServerGameTests {
             });
             case "jukebox_request_starts_playback" -> withPlayer(helper, "music-c", player -> {
                 ServerJukeboxManager.request(player, track("3001", 120));
-                var timeline = ServerJukeboxManager.timeline().orElse(null);
-                helper.assertTrue(timeline != null,
-                        "A jukebox request must start playback for the server");
+                var timeline = ServerJukeboxManager.timeline()
+                        .orElseThrow(() -> new GameTestAssertException("A jukebox request must start playback for the server"));
                 helper.assertTrue("3001".equals(timeline.entry().trackId()),
                         "The requested track must be the current jukebox track");
             });
@@ -115,7 +114,7 @@ public final class MusicServerGameTests {
                 var loaded = MusicRoomStore.load();
                 helper.assertTrue(!loaded.isEmpty(),
                         "Saving must produce a readable room snapshot");
-                var snapshot = loaded.get(0);
+                var snapshot = loaded.getFirst();
                 helper.assertTrue("PersistRoom".equals(snapshot.name()),
                         "The room name must survive a save/load round trip");
                 helper.assertTrue(snapshot.currentEntry() != null

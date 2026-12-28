@@ -1,21 +1,19 @@
 package org.academy.internal.client.renderer.blockentity;
 
-import net.minecraft.client.renderer.MultiBufferSource;
-import software.bernie.geckolib.renderer.GeoBlockRenderer;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
-import org.academy.api.client.render.state.SubmitNodeCollector;
-import org.academy.internal.client.render.overlay.WorldLineOverlayPass;
+import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.blockentity.BlockEntityRendererProvider;
 import net.minecraft.util.Mth;
 import net.minecraft.world.phys.AABB;
-import net.minecraft.world.phys.Vec3;
 import org.academy.AcademyCraft;
 import org.academy.api.client.render.Render;
+import org.academy.api.client.render.state.SubmitNodeCollector;
+import org.academy.internal.client.render.overlay.WorldLineOverlayPass;
 import org.academy.internal.client.renderer.RelayPlatformGeo;
 import org.academy.internal.common.world.level.block.entity.SatelliteLaunchPadBlockEntity;
 import org.joml.Matrix4f;
-import org.jspecify.annotations.Nullable;
+import software.bernie.geckolib.renderer.GeoBlockRenderer;
 
 public final class SatelliteLaunchPadRenderer
         extends GeoBlockRenderer<SatelliteLaunchPadBlockEntity> {
@@ -56,17 +54,16 @@ public final class SatelliteLaunchPadRenderer
         float z0 = WATER_INSET;
         float z1 = 1.0f - WATER_INSET;
         float y0 = 0.01f;
-        float y1 = height;
 
         var effects = WorldLineOverlayPass.blockEffects(renderTasks);
         effects.submitCustomGeometry(poseStack, Render.RenderTypes.POS_COLOR_QUADS_NO_DEPTH_WRITE, (pose, consumer) -> {
             Matrix4f matrix = pose.pose();
-            quad(consumer, matrix, r, g, b, x0, y1, z0, x1, y1, z0, x1, y1, z1, x0, y1, z1);
+            quad(consumer, matrix, r, g, b, x0, height, z0, x1, height, z0, x1, height, z1, x0, height, z1);
             quad(consumer, matrix, r, g, b, x0, y0, z1, x1, y0, z1, x1, y0, z0, x0, y0, z0);
-            quad(consumer, matrix, r, g, b, x0, y0, z0, x1, y0, z0, x1, y1, z0, x0, y1, z0);
-            quad(consumer, matrix, r, g, b, x1, y0, z0, x1, y0, z1, x1, y1, z1, x1, y1, z0);
-            quad(consumer, matrix, r, g, b, x1, y0, z1, x0, y0, z1, x0, y1, z1, x1, y1, z1);
-            quad(consumer, matrix, r, g, b, x0, y0, z1, x0, y0, z0, x0, y1, z0, x0, y1, z1);
+            quad(consumer, matrix, r, g, b, x0, y0, z0, x1, y0, z0, x1, height, z0, x0, height, z0);
+            quad(consumer, matrix, r, g, b, x1, y0, z0, x1, y0, z1, x1, height, z1, x1, height, z0);
+            quad(consumer, matrix, r, g, b, x1, y0, z1, x0, y0, z1, x0, height, z1, x1, height, z1);
+            quad(consumer, matrix, r, g, b, x0, y0, z1, x0, y0, z0, x0, height, z0, x0, height, z1);
         });
     }
 

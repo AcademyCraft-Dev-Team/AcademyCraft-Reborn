@@ -1,18 +1,16 @@
 package org.academy;
 
-import net.minecraft.client.player.AbstractClientPlayer;
-import net.minecraft.client.player.LocalPlayer;
-import net.minecraft.client.renderer.entity.player.PlayerRenderer;
 import com.mojang.brigadier.arguments.FloatArgumentType;
 import com.mojang.brigadier.arguments.StringArgumentType;
 import com.mojang.math.Axis;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.model.EntityModel;
 import net.minecraft.client.model.HumanoidModel;
-import net.minecraft.client.renderer.entity.LivingEntityRenderer;
-import org.academy.api.client.render.state.AvatarRenderState;
-import org.academy.api.client.render.state.LivingEntityRenderState;
+import net.minecraft.client.player.AbstractClientPlayer;
+import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.client.renderer.RenderType;
+import net.minecraft.client.renderer.entity.LivingEntityRenderer;
+import net.minecraft.client.renderer.entity.player.PlayerRenderer;
 import net.minecraft.commands.Commands;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
@@ -35,14 +33,16 @@ import org.academy.api.client.gui.imgui.ImGuiUtilApi;
 import org.academy.api.client.gui.screen.ScreenDispatcher;
 import org.academy.api.client.gui.text.atlas.AtlasManager;
 import org.academy.api.client.gui.text.font.FontRepository;
-import org.academy.api.client.gui.text.glyph.bitmap.BitmapFacePool;
 import org.academy.api.client.gui.text.glyph.GlyphPrewarm;
+import org.academy.api.client.gui.text.glyph.bitmap.BitmapFacePool;
 import org.academy.api.client.hud.HudLayoutConfig;
 import org.academy.api.client.hud.terminal.TerminalHud;
 import org.academy.api.client.input.InputSystem;
 import org.academy.api.client.render.Render;
 import org.academy.api.client.render.post.GlowEffect;
 import org.academy.api.client.render.post.PostEffect;
+import org.academy.api.client.render.state.AvatarRenderState;
+import org.academy.api.client.render.state.LivingEntityRenderState;
 import org.academy.api.client.render.vfxgraph.runtime.VfxGraphManager;
 import org.academy.api.client.renderer.CylinderRenderer;
 import org.academy.api.client.resources.sounds.SkillSoundClient;
@@ -119,7 +119,6 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 
 import static org.academy.AcademyCraft.academy;
-import static org.academy.AcademyCraft.vanilla;
 
 @EventBusSubscriber(Dist.CLIENT)
 @Mod(value = AcademyCraft.MOD_ID, dist = Dist.CLIENT)
@@ -230,7 +229,7 @@ public final class AcademyCraftClient {
     }
 
     @SubscribeEvent
-    public static void onClientTick(ClientTickEvent.Post event) {
+    public static void onClientTick(ClientTickEvent.Post ignored) {
         synchronizePlayerInput();
         InputSystem.tickMaintainedKeyBindings();
         AbilityControlTabletSpecialRenderer.tickHeldItems();
@@ -494,7 +493,7 @@ public final class AcademyCraftClient {
     }
 
     @SubscribeEvent
-    public static void onClientPauseChange(ClientPauseChangeEvent.Post event) {
+    public static void onClientPauseChange(ClientPauseChangeEvent.Post ignored) {
         Config.INSTANCE.save();
     }
 
@@ -514,7 +513,8 @@ public final class AcademyCraftClient {
     }
 
     @SubscribeEvent
-    public static void onClientLoggingOut(ClientPlayerNetworkEvent.LoggingOut event) {
+    public static void onClientLoggingOut(ClientPlayerNetworkEvent.LoggingOut ignored) {
+        InputSystem.cancelPendingTaps();
         inputPlayer = null;
         lastSentInput = PlayerInput.EMPTY;
         TemporalClientRuntime.reset();

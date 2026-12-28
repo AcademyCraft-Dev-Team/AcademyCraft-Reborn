@@ -1,5 +1,6 @@
 package org.academy.addon.common.darkmatter;
 
+import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.Test;
 
 import java.util.List;
@@ -9,8 +10,8 @@ import static org.junit.jupiter.api.Assertions.*;
 class TargetAssignmentSnapshotTest {
     private static final class Assignment {
         String owner;
-        Object target;
-        Assignment(String owner, Object target) { this.owner = owner; this.target = target; }
+        @Nullable Object target;
+        Assignment(String owner, @Nullable Object target) { this.owner = owner; this.target = target; }
     }
 
     @Test

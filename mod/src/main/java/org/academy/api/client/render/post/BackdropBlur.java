@@ -2,7 +2,6 @@ package org.academy.api.client.render.post;
 
 import org.academy.api.client.render.gpu.Graphics;
 import org.academy.api.client.render.gpu.RenderTargetDescriptor;
-import com.mojang.blaze3d.systems.RenderSystem;
 import org.academy.api.client.render.gpu.GpuFormat;
 import org.academy.api.client.render.gpu.FilterMode;
 import org.academy.api.client.render.gpu.GpuTextureView;

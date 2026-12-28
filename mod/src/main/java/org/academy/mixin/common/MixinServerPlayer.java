@@ -61,17 +61,17 @@ public abstract class MixinServerPlayer extends Player implements ImagineBreaker
         var context = (MinecraftServerContext) level().getServer();
         return context != null && context.hasAcademyCraftServer()
                 && ((TemporalRuntime) context.getAcademyCraftServer().getTemporalService())
-                .isPlayerSimulationPaused((ServerPlayer) (Object) this);
+                .isPlayerSimulationPaused(ServerPlayer.class.cast(this));
     }
 
     @Inject(method = "die", at = @At("TAIL"))
-    private void academy$confirmPlayerCutDeath(DamageSource source, CallbackInfo ci) {
-        EntityCutEffectRuntime.playerDeathAccepted((ServerPlayer) (Object) this);
+    private void academy$confirmPlayerCutDeath(DamageSource ignoredSource, CallbackInfo ignoredCi) {
+        EntityCutEffectRuntime.playerDeathAccepted(ServerPlayer.class.cast(this));
     }
 
     @Override
     public void imaginebreaker(float amount) {
-        VectorReflection.Server.imaginebreaker((ServerPlayer) (Object) this, amount);
+        VectorReflection.Server.imaginebreaker(ServerPlayer.class.cast(this), amount);
     }
 
     @Inject(
@@ -80,27 +80,27 @@ public abstract class MixinServerPlayer extends Player implements ImagineBreaker
             cancellable = true
     )
     private void academy$guardPlayerTeleportTransition(
-            DimensionTransition transition,
+            DimensionTransition ignoredTransition,
             CallbackInfoReturnable<Entity> cir
     ) {
-        if (EntityMotionGuard.shouldBlockTeleport((ServerPlayer) (Object) this)) {
+        if (EntityMotionGuard.shouldBlockTeleport(ServerPlayer.class.cast(this))) {
             cir.setReturnValue(null);
         }
     }
 
     @Inject(method = "teleportTo(DDD)V", at = @At("HEAD"), cancellable = true)
-    private void academy$guardSimplePlayerTeleport(double x, double y, double z, CallbackInfo ci) {
-        if (EntityMotionGuard.shouldBlockTeleport((ServerPlayer) (Object) this)) ci.cancel();
+    private void academy$guardSimplePlayerTeleport(double ignoredX, double ignoredY, double ignoredZ, CallbackInfo ci) {
+        if (EntityMotionGuard.shouldBlockTeleport(ServerPlayer.class.cast(this))) ci.cancel();
     }
 
     @Inject(method = "teleportRelative", at = @At("HEAD"), cancellable = true)
-    private void academy$guardRelativePlayerTeleport(double x, double y, double z, CallbackInfo ci) {
-        if (EntityMotionGuard.shouldBlockTeleport((ServerPlayer) (Object) this)) ci.cancel();
+    private void academy$guardRelativePlayerTeleport(double ignoredX, double ignoredY, double ignoredZ, CallbackInfo ci) {
+        if (EntityMotionGuard.shouldBlockTeleport(ServerPlayer.class.cast(this))) ci.cancel();
     }
 
     @Inject(method = "moveTo(DDD)V", at = @At("HEAD"), cancellable = true)
-    private void academy$guardPlayerPositionSnap(double x, double y, double z, CallbackInfo ci) {
-        if (EntityMotionGuard.shouldBlockPositionSnap((ServerPlayer) (Object) this)) ci.cancel();
+    private void academy$guardPlayerPositionSnap(double ignoredX, double ignoredY, double ignoredZ, CallbackInfo ci) {
+        if (EntityMotionGuard.shouldBlockPositionSnap(ServerPlayer.class.cast(this))) ci.cancel();
     }
 
     @Inject(
@@ -110,40 +110,40 @@ public abstract class MixinServerPlayer extends Player implements ImagineBreaker
     )
     private void academy$guardPlayerLevelTeleport(
             ServerLevel level,
-            double x,
-            double y,
-            double z,
-            Set<RelativeMovement> relatives,
-            float yRot,
-            float xRot,
+            double ignoredX,
+            double ignoredY,
+            double ignoredZ,
+            Set<RelativeMovement> ignoredRelatives,
+            float ignoredYRot,
+            float ignoredXRot,
             CallbackInfoReturnable<Boolean> cir
     ) {
         if (NativeStructureDimensions.blocksTravel(level(), level)
-                || EntityMotionGuard.shouldBlockTeleport((ServerPlayer) (Object) this)) {
+                || EntityMotionGuard.shouldBlockTeleport(ServerPlayer.class.cast(this))) {
             cir.setReturnValue(false);
         }
     }
 
     @Inject(method = "teleportTo(Lnet/minecraft/server/level/ServerLevel;DDDFF)V", at = @At("HEAD"), cancellable = true)
-    private void academy$guardPlayerLevelTeleport(ServerLevel level, double x, double y, double z,
-                                                   float yaw, float pitch, CallbackInfo ci) {
+    private void academy$guardPlayerLevelTeleport(ServerLevel level, double ignoredX, double ignoredY, double ignoredZ,
+                                                   float ignoredYaw, float ignoredPitch, CallbackInfo ci) {
         if (NativeStructureDimensions.blocksTravel(level(), level)
-                || EntityMotionGuard.shouldBlockTeleport((ServerPlayer) (Object) this)) ci.cancel();
+                || EntityMotionGuard.shouldBlockTeleport(ServerPlayer.class.cast(this))) ci.cancel();
     }
 
     @Inject(method = "indicateDamage(DD)V", at = @At("HEAD"), cancellable = true)
-    private void academy$suppressDefenseHurtShake(double xd, double zd, CallbackInfo ci) {
-        if (DefenseFeedbackSuppression.isSuppressed((ServerPlayer) (Object) this)) ci.cancel();
+    private void academy$suppressDefenseHurtShake(double ignoredXd, double ignoredZd, CallbackInfo ci) {
+        if (DefenseFeedbackSuppression.isSuppressed(ServerPlayer.class.cast(this))) ci.cancel();
     }
 
     @WrapMethod(method = "hurt")
     private boolean academy$vectorAttack(DamageSource source, float damage, Operation<Boolean> original) {
-        return VectorAttackScope.attack((ServerPlayer) (Object) this, source, () -> original.call(source, damage));
+        return VectorAttackScope.attack(ServerPlayer.class.cast(this), source, () -> original.call(source, damage));
     }
 
     @WrapMethod(method = "isInvulnerableTo")
     private boolean academy$vectorQuery(DamageSource source, Operation<Boolean> original) {
-        return VectorAttackScope.query((ServerPlayer) (Object) this, source, () -> original.call(source));
+        return VectorAttackScope.query(ServerPlayer.class.cast(this), source, () -> original.call(source));
     }
 
     @SuppressWarnings("UnnecessarySuperQualifier")
@@ -158,12 +158,12 @@ public abstract class MixinServerPlayer extends Player implements ImagineBreaker
         if (TrueDamageCompatibility.isHurtProbe(instance, source)) return super.hurt(source, damage);
         var pair = VectorReflection.Server.hurtServer(instance, ((ServerPlayer) instance).serverLevel(), source, damage);
         if (!pair.getLeft()) {
-            if (VectorReflection.Server.usesFullInstanceProtection((ServerPlayer) (Object) this)) return false;
+            if (VectorReflection.Server.usesFullInstanceProtection(ServerPlayer.class.cast(this))) return false;
             return super.hurt(source, pair.getRight());
         }
         var remainingDamage = pair.getRight();
         if (!(remainingDamage > 0.0f) || !Float.isFinite(remainingDamage)) return false;
-        return VectorReflection.Server.usesFullInstanceProtection((ServerPlayer) (Object) this)
+        return VectorReflection.Server.usesFullInstanceProtection(ServerPlayer.class.cast(this))
                 ? false : super.hurt(source, remainingDamage);
     }
 

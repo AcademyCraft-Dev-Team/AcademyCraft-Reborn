@@ -35,9 +35,7 @@ import org.misaka.MisakaNetworkClient;
 import java.util.*;
 
 public final class ChunkLeapScreen extends UiScreen {
-    private static final int PANEL_BORDER = SkillGuiTokens.BORDER_PRIMARY;
     private static final int BORDER_DIM = SkillGuiTokens.DIVIDER_INNER;
-    private static final int PANEL = SkillGuiTokens.SURFACE_PANEL;
     private static final int INSET = SkillGuiTokens.SURFACE_ROW;
     private static final int TEXT = SkillGuiTokens.TEXT_PRIMARY;
     private static final int DIM = SkillGuiTokens.TEXT_SECONDARY;
@@ -163,7 +161,7 @@ public final class ChunkLeapScreen extends UiScreen {
         if (result.isEmpty() && minecraft.level != null) {
             result.add(minecraft.level.dimension());
         }
-        result.sort((a, b) -> a.location().toString().compareTo(b.location().toString()));
+        result.sort(Comparator.comparing(dimension -> dimension.location().toString()));
         return result;
     }
 
@@ -295,7 +293,7 @@ public final class ChunkLeapScreen extends UiScreen {
                 mapFont.width(Component.translatable("chunk_leap.page.entities"))) * 2 + 16;
         var tabsLeft = (width - tabsWidth) / 2;
         var pickerRight = frame.right() - guideWidth - 2;
-        var pickerWidth = Math.min(142, Math.max(92, frame.width() / 4));
+        var pickerWidth = Math.clamp(frame.width() / 4, 92, 142);
         var pickerMinLeft = tabsLeft + tabsWidth + 4;
         var compactHeader = tabsLeft < titleRight || pickerRight - pickerMinLeft < 78;
         var titleY = SkillTypography.centerY(frame.y() + 5, CONTROL_H, mapFont);
@@ -307,7 +305,8 @@ public final class ChunkLeapScreen extends UiScreen {
         var titleBounds = new Rect(titleLeft, frame.y() + 5, Math.max(0, titleLimitRight - titleLeft), CONTROL_H);
         var headerBottom = frame.y() + (compactHeader ? 41 : 26);
         var footer = new Rect(frame.x(), frame.bottom() - FOOTER_H, frame.width(), FOOTER_H);
-        var sideWidth = Math.min(frame.width() - 92, Math.clamp(frame.width() * 31 / 100, 139, 300));
+        var preferredSideWidth = frame.width() * 31 / 100;
+        var sideWidth = Math.min(frame.width() - 92, Math.clamp(preferredSideWidth, 139, 300));
         var divider = frame.right() - sideWidth;
         var tools = new Rect(frame.x() + pad, headerBottom + 1, divider - frame.x() - 2 * pad, 22);
         var map = new Rect(tools.x(), tools.bottom(), tools.width(), Math.max(1, footer.y() - pad - tools.bottom()));
@@ -317,8 +316,8 @@ public final class ChunkLeapScreen extends UiScreen {
     }
 
     private static int loadableChunksPerAxis() {
-        return Math.max(4, Math.min(ChunkMapViewClient.MAX_REQUEST_SIDE,
-                ChunkLeapClientConfig.viewRadiusChunks() * 2));
+        int diameter = ChunkLeapClientConfig.viewRadiusChunks() * 2;
+        return Math.clamp(diameter, 4, ChunkMapViewClient.MAX_REQUEST_SIDE);
     }
 
     private double minZoom() {
@@ -397,7 +396,7 @@ public final class ChunkLeapScreen extends UiScreen {
             renderer.renderMap(graphics, g);
             graphics.fill(g.left(), g.top(), g.right(), g.bottom(), 0x26000000);
             renderer.renderGrid(graphics, g);
-            if (page == Page.BLOCKS) renderBlockSelection(graphics, g, mouseX, mouseY);
+            if (page == Page.BLOCKS) renderBlockSelection(renderer, graphics, g, mouseX, mouseY);
             if (ChunkLeapClientConfig.showEntities() || page == Page.ENTITIES) {
                 var hovered = hoveredEntityId(mouseX, mouseY);
                 renderer.renderMarkers(graphics, g, dimension, page == Page.ENTITIES ? selectedEntityId() : -1, hovered,
@@ -406,7 +405,7 @@ public final class ChunkLeapScreen extends UiScreen {
         }
         updateHoverInspection(g, mouseX, mouseY);
         renderCompass(graphics, g);
-        border(graphics, g.left(), g.top(), g.width(), g.height(), BORDER_DIM);
+        border(graphics, g.left(), g.top(), g.width(), g.height());
 
         renderSidePanel(graphics, mouseX, mouseY);
         if (coordinateBoxesVisible && coordinateXBox != null && coordinateZBox != null) {
@@ -426,8 +425,8 @@ public final class ChunkLeapScreen extends UiScreen {
 
     private int statusFrames;
 
-    private void renderBlockSelection(GuiGraphics graphics, ChunkMapRenderer.Geometry g,
-                                      int mouseX, int mouseY) {
+    private void renderBlockSelection(ChunkMapRenderer renderer, GuiGraphics graphics,
+                                      ChunkMapRenderer.Geometry g, int mouseX, int mouseY) {
         var candidate = blockGesture == null ? null : blockGesture.candidate;
         var draft = candidate == null ? selection.source() : candidate.replacement();
         var source = dimension.equals(draft.dimension()) ? draft.chunks() : Set.<ChunkPos>of();
@@ -863,8 +862,8 @@ public final class ChunkLeapScreen extends UiScreen {
         }
     }
 
-    private static void border(GuiGraphics graphics, int x, int y, int w, int h, int color) {
-        SkillChromeDraw.strokeRectExact(graphics, x, y, w, h, color);
+    private static void border(GuiGraphics graphics, int x, int y, int w, int h) {
+        SkillChromeDraw.strokeRectExact(graphics, x, y, w, h, BORDER_DIM);
     }
 
     private static boolean inside(double mouseX, double mouseY, int x, int y, int w, int h) {
@@ -1090,8 +1089,9 @@ public final class ChunkLeapScreen extends UiScreen {
             var gesture = blockGesture;
             updateBlockGesture(gesture, event);
             blockGesture = null;
-            if (gesture.candidate != null) {
-                applySourceGesture(gesture);
+            var candidate = gesture.candidate;
+            if (candidate != null) {
+                applySourceGesture(gesture, candidate);
             } else {
                 var g = geometry();
                 if (!gesture.dragged && inside(event.x(), event.y(), g.left(), g.top(), g.width(), g.height())
@@ -1105,8 +1105,7 @@ public final class ChunkLeapScreen extends UiScreen {
         return super.mouseReleased(event);
     }
 
-    private void applySourceGesture(BlockGesture gesture) {
-        var candidate = gesture.candidate;
+    private void applySourceGesture(BlockGesture gesture, ChunkMapSelection.Candidate candidate) {
         if (!candidate.valid()) {
             flash(rejectionMessage(candidate.rejection(), gesture.limit), DANGER);
             return;

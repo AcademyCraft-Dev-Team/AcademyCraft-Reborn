@@ -30,12 +30,12 @@ public final class SubLevelTerrainBreaker {
     private SubLevelTerrainBreaker() {
     }
 
-    public static void setNonPlayerPolicy(Predicate<Entity> policy) {
+    public static void setNonPlayerPolicy(@Nullable Predicate<Entity> policy) {
         nonPlayerPolicy = policy == null ? entity -> false : policy;
     }
 
-    public static void remember(ServerLevel host, SubLevelId id, Entity actor) {
-        if (host == null || id == null || actor == null || !(actor instanceof Player)) return;
+    public static void remember(ServerLevel host, SubLevelId id, @Nullable Entity actor) {
+        if (host == null || id == null || !(actor instanceof Player)) return;
         GRANTS.put(id, new Grant(actor.getUUID(), host.dimension(), host.getGameTime() + GRANT_TICKS));
         HOSTS.put(host, Boolean.TRUE);
     }
@@ -59,7 +59,7 @@ public final class SubLevelTerrainBreaker {
         HOSTS.clear();
     }
 
-    static boolean actorAllowed(ServerLevel host, Entity actor) {
+    static boolean actorAllowed(ServerLevel host, @Nullable Entity actor) {
         if (actor == null || actor.isRemoved() || actor.level() != host || !actor.isAlive()) return false;
         if (actor instanceof ServerPlayer player) {
             return player.connection != null && DestroyBlocksSetting.canDestroyBlocks(player);
@@ -109,7 +109,7 @@ public final class SubLevelTerrainBreaker {
         return new StructurePose(center.subtract(orientation.localToWorldDirection(localCenterOfMass)), rotation);
     }
 
-    public static void sweep(ServerLevel host, SubLevel subLevel, StructurePose previous, StructurePose current,
+    public static void sweep(ServerLevel host, SubLevel subLevel, @Nullable StructurePose previous, @Nullable StructurePose current,
                              List<AABB> localBoxes) {
         if (host == null || subLevel == null || previous == null || current == null || localBoxes.isEmpty()) return;
         if (previous.equals(current)) return;
@@ -118,7 +118,7 @@ public final class SubLevelTerrainBreaker {
         if (now < next) return;
         NEXT_SCAN.put(subLevel.id(), now + SCAN_INTERVAL_TICKS);
         var actor = resolveActor(host, subLevel.id(), now);
-        if (actor == null || !actorAllowed(host, actor)) return;
+        if (!actorAllowed(host, actor)) return;
         var reference = SubLevelStructureRefs.of(subLevel, host.dimension().location(),
                 SubLevelActivationRegistry.find(subLevel.id())
                         .map(SubLevelActivationRegistry.Activation::generation).orElse(0L));
@@ -148,7 +148,7 @@ public final class SubLevelTerrainBreaker {
             return null;
         }
         var player = host.getServer().getPlayerList().getPlayer(grant.actor());
-        if (player != null && player.serverLevel() == host) return player;
+        if (player != null && player.level() == host) return player;
         return host.getEntity(grant.actor());
     }
 

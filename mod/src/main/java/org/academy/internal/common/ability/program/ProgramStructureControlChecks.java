@@ -10,7 +10,7 @@ public final class ProgramStructureControlChecks {
         var handle = StructureSpaces.resolve(player.serverLevel().getServer(), control.reference()).orElse(null);
         if (handle == null || handle.lifecycle() != StructureLifecycle.ACTIVE
                 || !handle.runtimeId().equals(control.structureRuntimeId())
-                || !player.serverLevel().dimension().location().equals(control.reference().dimension())) {
+                || !player.level().dimension().location().equals(control.reference().dimension())) {
             return ProgramStructureOperationResult.rejected("structure_unavailable");
         }
         if (!StructureDirectControl.matches(control.reference(), player.getUUID(), control.controlId(), control.structureRuntimeId())) {

@@ -25,7 +25,7 @@ final class GpuRenderTarget extends TextureTarget {
             RenderSystem.recordRenderCall(() -> resize(width, height, checkError));
             return;
         }
-        try (var previous = new Bindings()) {
+        try (var ignoredPrevious = new Bindings()) {
             super.resize(width, height, checkError);
             if (color != null) allocateColor();
         }
@@ -52,7 +52,7 @@ final class GpuRenderTarget extends TextureTarget {
 
     @Override
     public void destroyBuffers() {
-        try (var previous = new Bindings()) {
+        try (var ignoredPrevious = new Bindings()) {
             super.destroyBuffers();
         }
     }

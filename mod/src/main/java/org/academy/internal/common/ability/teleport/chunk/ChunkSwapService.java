@@ -65,7 +65,7 @@ public final class ChunkSwapService {
     private ChunkSwapService() {
     }
 
-    public static void onSwapRequest(ServerPlayer player, ChunkLeapPackets.SwapRequestPacket packet) {
+    public static void onSwapRequest(@Nullable ServerPlayer player, ChunkLeapPackets.@Nullable SwapRequestPacket packet) {
         if (player == null || packet == null) return;
         var skill = Skills.CHUNK_LEAP.get();
         var server = player.serverLevel().getServer();
@@ -358,7 +358,7 @@ public final class ChunkSwapService {
         return List.copyOf(result);
     }
 
-    public static void onEntityTeleport(ServerPlayer player, ChunkLeapPackets.EntityTeleportPacket packet) {
+    public static void onEntityTeleport(@Nullable ServerPlayer player, ChunkLeapPackets.@Nullable EntityTeleportPacket packet) {
         if (player == null || packet == null) return;
         var skill = Skills.CHUNK_LEAP.get();
         var server = player.serverLevel().getServer();
@@ -525,7 +525,7 @@ public final class ChunkSwapService {
     }
 
     @SubscribeEvent
-    public static void onEntityTeleportStop(ServerStoppingEvent event) {
+    public static void onEntityTeleportStop(ServerStoppingEvent ignored) {
         ENTITY_PRELOADS.forEach(ChunkSwapService::releaseEntityPreload);
     }
 
@@ -569,7 +569,7 @@ public final class ChunkSwapService {
         return moved[0];
     }
 
-    public static void onPlayerTeleport(ServerPlayer player, ChunkLeapPackets.PlayerTeleportPacket packet) {
+    public static void onPlayerTeleport(@Nullable ServerPlayer player, ChunkLeapPackets.@Nullable PlayerTeleportPacket packet) {
         if (player == null || packet == null) return;
         var skill = Skills.CHUNK_LEAP.get();
         var server = player.serverLevel().getServer();
@@ -623,7 +623,7 @@ public final class ChunkSwapService {
         }
     }
 
-    public static void onInspectRequest(ServerPlayer player, ChunkLeapPackets.InspectRequestPacket packet) {
+    public static void onInspectRequest(@Nullable ServerPlayer player, ChunkLeapPackets.@Nullable InspectRequestPacket packet) {
         if (player == null || packet == null) return;
         var server = player.serverLevel().getServer();
         if (server == null) return;
@@ -709,7 +709,7 @@ public final class ChunkSwapService {
         return Math.clamp(player.requestedViewDistance(), 2, 8);
     }
 
-    public static void onGodViewRequest(ServerPlayer player, ChunkLeapPackets.GodViewRequestPacket packet) {
+    public static void onGodViewRequest(@Nullable ServerPlayer player, ChunkLeapPackets.@Nullable GodViewRequestPacket packet) {
         if (player == null || packet == null) return;
         if (!packet.enter()) {
             endGodView(player, packet.dimensionId());
@@ -815,7 +815,7 @@ public final class ChunkSwapService {
                 chunk, level.getLightEngine(), null, null));
     }
 
-    public static void forgetStreamedView(ServerPlayer player) {
+    public static void forgetStreamedView(@Nullable ServerPlayer player) {
         if (player == null) return;
         STREAMED.remove(player.getUUID());
         invalidateGodView(player);

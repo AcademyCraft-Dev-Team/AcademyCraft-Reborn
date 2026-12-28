@@ -5,6 +5,7 @@ import org.academy.api.client.render.cut.CutMesh;
 import org.academy.api.client.render.cut.CutTriangle;
 import org.academy.api.client.render.cut.CutVertex;
 import org.academy.api.common.geometry.MaterialGrid;
+import org.academy.api.common.geometry.MaterialHeat;
 import org.academy.internal.common.erosion.LivingErosion.Frame;
 import org.junit.jupiter.api.Test;
 
@@ -15,7 +16,7 @@ import static org.junit.jupiter.api.Assertions.*;
 class AnimatedMaterialSurfaceTest {
     @Test void frozenAndAnimatedRimsLoseColorAndEmissiveLightTogether() {
         var frame = new Frame(new Vec3(1,1,1),0);
-        var half = MaterialGrid.box(0,0,0,8,16,16).withHeat(org.academy.api.common.geometry.MaterialHeat.COLD.touch(MaterialGrid.FULL, 10));
+        var half = MaterialGrid.box(0,0,0,8,16,16).withHeat(MaterialHeat.COLD.touch(MaterialGrid.FULL, 10));
         var source = triangle(0);
         var frozen = MaterialSurface.freeze(source, frame, half, MaterialGrid.FULL);
         int previous = Integer.MAX_VALUE;
@@ -35,7 +36,7 @@ class AnimatedMaterialSurfaceTest {
         var frame = new Frame(new Vec3(1,1,1),0);
         var half = MaterialGrid.box(0,0,0,8,16,16);
         var first = AnimatedMaterialSurface.animate(frame,triangle(0),frame,half,MaterialGrid.FULL, 0);
-        var refreshed = half.withHeat(org.academy.api.common.geometry.MaterialHeat.COLD.touch(MaterialGrid.FULL, 1));
+        var refreshed = half.withHeat(MaterialHeat.COLD.touch(MaterialGrid.FULL, 1));
         var posed = AnimatedMaterialSurface.animate(frame,triangle(.25),frame,refreshed,MaterialGrid.FULL, 2401);
         assertFalse(first.isEmpty());
         var colors = first.triangles().stream().map(tri -> tri.a().color()).distinct().toList();

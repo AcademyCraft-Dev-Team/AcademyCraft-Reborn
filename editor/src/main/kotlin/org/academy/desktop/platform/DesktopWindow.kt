@@ -1,5 +1,6 @@
 package org.academy.desktop.platform
 
+import com.mojang.blaze3d.pipeline.RenderTarget
 import org.lwjgl.glfw.Callbacks
 import org.lwjgl.glfw.GLFW.*
 import org.lwjgl.opengl.GL
@@ -53,7 +54,7 @@ class DesktopWindow(
         }
     }
 
-    fun present(target: com.mojang.blaze3d.pipeline.RenderTarget) {
+    fun present(target: RenderTarget) {
         glBindFramebuffer(GL_READ_FRAMEBUFFER, target.frameBufferId)
         glBindFramebuffer(GL_DRAW_FRAMEBUFFER, 0)
         glBlitFramebuffer(

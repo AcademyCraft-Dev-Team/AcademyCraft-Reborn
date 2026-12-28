@@ -260,7 +260,7 @@ public final class MentaloutRosterPackets {
             var player = listener.getPlayer();
             if (!MentaloutRequestGuard.acceptRosterResync(
                     listener,
-                    player.level().getServer().getTickCount()
+                    player.serverLevel().getServer().getTickCount()
             )) return;
             MentaloutControlContext.handleResync(player, packet.clientRevision);
         }

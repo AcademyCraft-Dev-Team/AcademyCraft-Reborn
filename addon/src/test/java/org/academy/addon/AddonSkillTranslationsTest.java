@@ -2,19 +2,24 @@ package org.academy.addon;
 
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
+import org.academy.addon.registry.AddonAbilityProfiles;
 import org.academy.api.common.ability.SkillProficiencyProfile;
 import org.academy.api.common.ability.SkillProficiencyProfiles;
+import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 
+import java.io.IOException;
 import java.io.InputStreamReader;
+import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
+import java.util.Collections;
 
 import static org.junit.jupiter.api.Assertions.*;
 
 class AddonSkillTranslationsTest {
-    @org.junit.jupiter.api.BeforeAll
+    @BeforeAll
     static void setup() {
-        org.academy.addon.registry.AddonAbilityProfiles.register();
+        AddonAbilityProfiles.register();
         assertEquals(92, SkillProficiencyProfiles.declaredSkillPaths().size());
     }
 
@@ -100,7 +105,7 @@ class AddonSkillTranslationsTest {
         var path = "assets/academy/lang/" + language + ".json";
         var merged = new JsonObject();
         try {
-            var resources = java.util.Collections.list(AddonSkillTranslationsTest.class.getClassLoader().getResources(path));
+            var resources = Collections.list(AddonSkillTranslationsTest.class.getClassLoader().getResources(path));
             assertFalse(resources.isEmpty(), path);
             for (var resource : resources) {
                 try (var reader = new InputStreamReader(resource.openStream(), StandardCharsets.UTF_8)) {
@@ -108,8 +113,8 @@ class AddonSkillTranslationsTest {
                     pack.entrySet().forEach(entry -> merged.add(entry.getKey(), entry.getValue()));
                 }
             }
-        } catch (java.io.IOException exception) {
-            throw new java.io.UncheckedIOException(exception);
+        } catch (IOException exception) {
+            throw new UncheckedIOException(exception);
         }
         return merged;
     }

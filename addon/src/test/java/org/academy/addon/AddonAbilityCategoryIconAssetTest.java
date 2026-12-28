@@ -15,22 +15,17 @@ import static org.junit.jupiter.api.Assertions.*;
 class AddonAbilityCategoryIconAssetTest {
     @Test
     void developerUsesEachCategoryCanonicalSixtyFourPixelIcon() throws Exception {
-        var expectations = List.of(
-                new IconExpectation(new Mentalout(), AddonResources.textures.ability.mentalout.icon)
-        );
-
-        for (var expectation : expectations) {
-            assertEquals(expectation.icon(), expectation.category().getIcon());
-            var resourcePath = "/assets/" + expectation.icon().getNamespace()
-                    + "/" + expectation.icon().getPath();
-            try (var stream = getClass().getResourceAsStream(resourcePath)) {
-                assertNotNull(stream, "missing category icon " + resourcePath);
-                var image = ImageIO.read(stream);
-                assertNotNull(image, "invalid PNG category icon " + resourcePath);
-                assertEquals(64, image.getWidth(), "unexpected icon width " + resourcePath);
-                assertEquals(64, image.getHeight(), "unexpected icon height " + resourcePath);
-                assertTrue(image.getColorModel().hasAlpha(), "category icon must preserve transparency");
-            }
+        AbilityCategory category = new Mentalout();
+        var icon = AddonResources.textures.ability.mentalout.icon;
+        assertEquals(icon, category.getIcon());
+        var resourcePath = "/assets/" + icon.getNamespace() + "/" + icon.getPath();
+        try (var stream = getClass().getResourceAsStream(resourcePath)) {
+            assertNotNull(stream, "missing category icon " + resourcePath);
+            var image = ImageIO.read(stream);
+            assertNotNull(image, "invalid PNG category icon " + resourcePath);
+            assertEquals(64, image.getWidth(), "unexpected icon width " + resourcePath);
+            assertEquals(64, image.getHeight(), "unexpected icon height " + resourcePath);
+            assertTrue(image.getColorModel().hasAlpha(), "category icon must preserve transparency");
         }
     }
 
@@ -55,9 +50,6 @@ class AddonAbilityCategoryIconAssetTest {
             assertNotNull(stream, "missing category icon " + resourcePath);
             return stream.readAllBytes();
         }
-    }
-
-    private record IconExpectation(AbilityCategory category, ResourceLocation icon) {
     }
 
     private record IconAlias(ResourceLocation canonical, ResourceLocation legacy) {

@@ -79,15 +79,14 @@ public final class EntityExecutionClient {
         }
     }
 
-    private record LevelMirror(@Nullable ClientLevel level, Map<UUID, WeakReference<Entity>> terminal) {}
+    private record LevelMirror(@Nullable ClientLevel level, Map<UUID, WeakReference<@Nullable Entity>> terminal) {}
 
     private static Set<Entity> findSubjects(ClientLevel level, UUID targetId) {
         var subjects = Collections.newSetFromMap(new IdentityHashMap<Entity, Boolean>());
         Consumer<Entity> collect = entity -> {
             if (!(entity instanceof Player) && entity.getUUID().equals(targetId)) subjects.add(entity);
         };
-        var storage = level;
-        var manager = storage.entityStorage;
+        var manager = level.entityStorage;
         var lookup = manager.entityStorage;
         lookup.byId.values().forEach(collect);
         lookup.byUuid.values().forEach(collect);
@@ -97,7 +96,7 @@ public final class EntityExecutionClient {
             instances.allInstances.forEach(collect);
             for (var values : instances.byClass.values()) values.forEach(collect);
         }
-        var ticks = storage.tickingEntities;
+        var ticks = level.tickingEntities;
         ticks.active.values().forEach(collect);
         ticks.passive.values().forEach(collect);
         for (var part : level.getPartEntities()) collect.accept(part.getParent());
@@ -105,8 +104,7 @@ public final class EntityExecutionClient {
     }
 
     private static void cleanSubject(ClientLevel level, Entity target) {
-        var storage = level;
-        var manager = storage.entityStorage;
+        var manager = level.entityStorage;
         var lookup = manager.entityStorage;
         var idOccupant = lookup.byId.get(target.getId());
         var uuidOccupant = lookup.byUuid.get(target.getUUID());
@@ -120,7 +118,7 @@ public final class EntityExecutionClient {
         }
         EntityExecutionWorldCleanup.cleanLookup(manager.entityStorage, target);
         EntityExecutionWorldCleanup.cleanSections(manager.sectionStorage, target);
-        EntityExecutionWorldCleanup.cleanTickList(storage.tickingEntities, target);
+        EntityExecutionWorldCleanup.cleanTickList(level.tickingEntities, target);
         level.getPartEntities().removeIf(part -> part.getParent() == target);
         target.removalReason = Entity.RemovalReason.KILLED;
     }

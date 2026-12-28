@@ -1,21 +1,20 @@
 package org.academy.internal.client.renderer.entity;
 
-import net.minecraft.client.renderer.MultiBufferSource;
-import software.bernie.geckolib.renderer.GeoEntityRenderer;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.math.Axis;
-import org.academy.api.client.render.state.SubmitNodeCollector;
+import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.entity.EntityRendererProvider;
 import net.minecraft.util.Mth;
 import net.minecraft.world.phys.Vec3;
 import org.academy.AcademyCraft;
+import org.academy.api.client.render.state.SubmitNodeCollector;
 import org.academy.internal.client.renderer.RelayPlatformGeo;
 import org.academy.internal.common.world.entity.misaka.RelaySatelliteEntity;
 import org.joml.Matrix4f;
 import org.joml.Quaternionf;
 import org.joml.Vector3f;
-import org.jspecify.annotations.Nullable;
+import software.bernie.geckolib.renderer.GeoEntityRenderer;
 
 import static org.academy.api.client.render.Render.RenderTypes.POS_COLOR_QUADS_GLOW_ADDITIVE;
 
@@ -48,9 +47,9 @@ public final class RelaySatelliteRenderer
         Vector3f trail = motion.velocity().toVector3f();
 
         if (crashing) {
-            submitTrail(poseStack, collector, trail, 1.0f, 0.45f, 0.08f, 1.0f, 0.75f, 0.2f, 1.0f, 0.95f, 0.55f);
+            submitTrail(poseStack, collector, trail, 1.0f, 0.45f, 0.08f, 1.0f, 0.75f, 0.2f, 0.95f, 0.55f);
         } else if (launching) {
-            submitTrail(poseStack, collector, trail, 0.55f, 0.85f, 1.0f, 0.75f, 0.95f, 1.0f, 1.0f, 1.0f, 0.85f);
+            submitTrail(poseStack, collector, trail, 0.55f, 0.85f, 1.0f, 0.75f, 0.95f, 1.0f, 1.0f, 0.85f);
         }
         poseStack.pushPose();
         poseStack.translate(0.0, 0.15, 0.0);
@@ -86,7 +85,7 @@ public final class RelaySatelliteRenderer
             Vector3f velocity,
             float r0, float g0, float b0,
             float r1, float g1, float b1,
-            float r2, float g2, float b2
+            float g2, float b2
     ) {
         var speedSqr = velocity.lengthSquared();
         if (speedSqr < 1.0e-6f) {
@@ -113,7 +112,7 @@ public final class RelaySatelliteRenderer
             renderTrailQuad(matrix, consumer, ux, uy, uz, trailLen, side, r0, g0, b0, 0.5f);
             renderTrailQuad(matrix, consumer, ux, uy, uz, trailLen, up, r1, g1, b1, 0.38f);
             renderTrailQuad(matrix, consumer, ux, uy, uz, trailLen * 0.55f, side.mul(0.55f, new Vector3f()),
-                    r2, g2, b2, 0.65f);
+                    1.0f, g2, b2, 0.65f);
         });
         poseStack.popPose();
     }

@@ -1,17 +1,15 @@
 package org.academy.internal.client.renderer.blockentity;
 
-import org.academy.api.client.render.state.PoseTransforms;
-import net.minecraft.client.renderer.RenderType;
 import com.mojang.blaze3d.vertex.PoseStack;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
-import net.minecraft.client.resources.model.BakedModel;
-import net.minecraft.client.renderer.texture.OverlayTexture;
+import net.minecraft.client.renderer.RenderType;
 import net.minecraft.client.renderer.block.model.BakedQuad;
+import net.minecraft.client.renderer.texture.OverlayTexture;
+import net.minecraft.client.resources.model.BakedModel;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.SectionPos;
-import org.academy.api.client.render.state.LightCoordsUtil;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.block.state.BlockState;
@@ -22,6 +20,8 @@ import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.ClientPlayerNetworkEvent;
 import net.neoforged.neoforge.event.level.ChunkEvent;
 import org.academy.api.client.render.LevelRenderEvent;
+import org.academy.api.client.render.state.LightCoordsUtil;
+import org.academy.api.client.render.state.PoseTransforms;
 import org.academy.internal.common.world.level.block.Blocks;
 import org.academy.internal.common.world.level.block.ImaginaryDistrictPhase;
 import org.jspecify.annotations.Nullable;
@@ -72,7 +72,7 @@ public final class PhasedIronRenderer {
     }
 
     @SubscribeEvent
-    public static void logout(ClientPlayerNetworkEvent.LoggingOut event) {
+    public static void logout(ClientPlayerNetworkEvent.LoggingOut ignored) {
         CHUNKS.clear();
         MESHES.clear();
         trackedLevel = null;

@@ -109,7 +109,7 @@ public final class TemporalEntityTracking {
         var packets = new HashMap<ResourceKey<Level>, TemporalVisualFields>();
         for (var player : players) {
             if (canSend(player, TemporalVisualFields.TYPE)) {
-                PacketDistributor.sendToPlayer(player, packets.computeIfAbsent(player.serverLevel().dimension(), this::visualPacket));
+                PacketDistributor.sendToPlayer(player, packets.computeIfAbsent(player.level().dimension(), this::visualPacket));
             }
         }
     }
@@ -327,7 +327,7 @@ public final class TemporalEntityTracking {
             PacketDistributor.sendToPlayer(player, tracking.clockPacket(player.serverLevel()));
         }
         if (!tracking.visualFields.isEmpty() && canSend(player, TemporalVisualFields.TYPE)) {
-            PacketDistributor.sendToPlayer(player, tracking.visualPacket(player.serverLevel().dimension()));
+            PacketDistributor.sendToPlayer(player, tracking.visualPacket(player.level().dimension()));
         }
     }
 

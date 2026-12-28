@@ -226,10 +226,10 @@ public final class FleshRipping extends Skill {
                     || player.distanceToSqr(target) > range * range) return;
 
             skill.executeActive(player, (ctx, actualCost) -> {
-                if (!target.isAlive() || target.level() != player.serverLevel()
+                if (!target.isAlive() || target.level() != player.level()
                         || player.distanceToSqr(target) > range * range) return;
                 List<LivingEntity> victims = coordinated
-                        ? player.serverLevel().getEntitiesOfClass(LivingEntity.class,
+                        ? player.level().getEntitiesOfClass(LivingEntity.class,
                         target.getBoundingBox().inflate(5.0),
                         e -> e != player && e.isAlive() && !e.isRemoved()
                                 && e.getBoundingBox().getCenter().distanceToSqr(target.getBoundingBox().getCenter()) <= 25.0
@@ -237,7 +237,7 @@ public final class FleshRipping extends Skill {
                                 && !CoordinatedEmpowermentQuery.isCoordinatedAlly(player, e))
                         : List.of(target);
                 if (victims.isEmpty()) victims = List.of(target);
-                player.serverLevel().playSound(null, target.blockPosition(), SoundEvents.FLESH_RIPPING.get(),
+                player.level().playSound(null, target.blockPosition(), SoundEvents.FLESH_RIPPING.get(),
                         SoundSource.PLAYERS, 1.0f, 1.0f);
                 AbilityCastPresentation.triggerPose(player, SkillCastPoseId.TELEPORT_DART_FLICK, 9);
                 boolean refunded = false;
@@ -280,14 +280,14 @@ public final class FleshRipping extends Skill {
                     "armor_rend", 100, (float) -reduction);
             TimedSkillEffectRuntime.schedule(owner, 100, () -> {
                 if (TimedSkillEffectRuntime.get(owner.getUUID(), target.getUUID(),
-                        Skills.FLESH_RIPPING.get(), "armor_rend", owner.serverLevel().getGameTime()).isEmpty()) {
+                        Skills.FLESH_RIPPING.get(), "armor_rend", owner.level().getGameTime()).isEmpty()) {
                     var current = target.getAttribute(Attributes.ARMOR);
                     if (current != null) current.removeModifier(FLESH_RIPPING_ARMOR_ID);
                 }
             });
         }
 
-        public static float adjustHealing(LivingEntity target, float amount) {
+        public static float adjustHealing(@Nullable LivingEntity target, float amount) {
             if (target == null || !Float.isFinite(amount) || amount <= 0.0f) return amount;
             var armorReduction = TimedSkillEffectRuntime.maxValueForTarget(
                     target.getUUID(), Skills.FLESH_RIPPING.get(), "armor_rend",

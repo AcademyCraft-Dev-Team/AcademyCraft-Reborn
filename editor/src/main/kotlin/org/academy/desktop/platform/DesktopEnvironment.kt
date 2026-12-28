@@ -10,6 +10,7 @@ import org.academy.api.client.gui.environment.ResolvedTexture
 import org.academy.api.client.gui.environment.UiEnvironment
 import org.academy.api.client.gui.texture.IdentifierTextureSource
 import org.academy.api.client.gui.texture.TextureSource
+import org.academy.internal.client.gui.imgui.ImGuiBackend
 import java.io.InputStream
 import java.nio.file.Files
 import java.nio.file.Path
@@ -62,7 +63,7 @@ class DesktopEnvironment(
     var clipboardSetter: (String) -> Unit = {}
 
     @Volatile
-    var imguiBackend: org.academy.internal.client.gui.imgui.ImGuiBackend? = null
+    var imguiBackend: ImGuiBackend? = null
 
     override fun clipboard(): String = clipboardGetter()
     override fun setClipboard(text: String) {

@@ -6,6 +6,7 @@ import net.minecraft.world.entity.HumanoidArm;
 import net.minecraft.world.phys.Vec3;
 import org.academy.internal.common.world.entity.EntityTypes;
 import org.academy.internal.common.world.entity.skill.HighSpeedElectronBeam;
+import org.jspecify.annotations.Nullable;
 
 public final class ContinuousBeam {
     private static final float MAIN_HAND_VISUAL_OFFSET = 0.35f;
@@ -45,7 +46,17 @@ public final class ContinuousBeam {
 
     public static boolean followFromMainHand(ServerPlayer player, HighSpeedElectronBeam beam,
                                              float length, float forwardOffset) {
-        return follow(player, beam, length, Math.max(0.0f, forwardOffset));
+        if (!follow(player, beam, length, Math.max(0.0f, forwardOffset))) return false;
+        var origin = beam.position();
+        var right = Vec3.directionFromRotation(0, player.getYRot()).cross(new Vec3(0, 1, 0));
+        var muzzle = origin.add(right.scale(mainHandVisualSideOffset(player)));
+        var axis = origin.add(player.getLookAngle().scale(length)).subtract(muzzle);
+        beam.setVisualSideOffset(0);
+        beam.setPos(muzzle);
+        beam.setYRot((float) Math.toDegrees(Math.atan2(-axis.x, axis.z)));
+        beam.setXRot((float) Math.toDegrees(-Math.atan2(axis.y, axis.horizontalDistance())));
+        beam.setBeamLength((float) axis.length());
+        return true;
     }
 
     public static Vec3 mainHandOrigin(ServerPlayer player, float forwardOffset) {
@@ -61,7 +72,7 @@ public final class ContinuousBeam {
 
     private static boolean follow(ServerPlayer player, HighSpeedElectronBeam beam,
                                   float length, float forwardOffset) {
-        if (beam == null || beam.isRemoved() || beam.level() != player.serverLevel()) return false;
+        if (beam == null || beam.isRemoved() || beam.level() != player.level()) return false;
         beam.setPos(mainHandOrigin(player, forwardOffset));
         beam.setYRot(player.getYRot());
         beam.setXRot(player.getXRot());
@@ -69,7 +80,7 @@ public final class ContinuousBeam {
         return true;
     }
 
-    public static void kill(HighSpeedElectronBeam beam) {
+    public static void kill(@Nullable HighSpeedElectronBeam beam) {
         if (beam != null && !beam.isRemoved()) beam.discard();
     }
 }

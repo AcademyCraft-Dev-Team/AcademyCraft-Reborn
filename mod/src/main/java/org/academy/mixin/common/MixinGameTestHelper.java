@@ -12,7 +12,7 @@ public abstract class MixinGameTestHelper {
     @ModifyExpressionValue(method = {"absolutePos", "absoluteVec", "relativePos", "relativeVec"}, at = @At(value = "INVOKE",
             target = "Lnet/minecraft/gametest/framework/GameTestInfo;getStructureBlockPos()Lnet/minecraft/core/BlockPos;"))
     private BlockPos academy$structureOrigin(BlockPos structureBlock) {
-        var test = ((GameTestHelper) (Object) this).testInfo;
+        var test = GameTestHelper.class.cast(this).testInfo;
         return test.getTestFunction().function() instanceof GameTestData.Instance ? structureBlock.above() : structureBlock;
     }
 }

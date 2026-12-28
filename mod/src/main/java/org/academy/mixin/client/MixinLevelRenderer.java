@@ -27,13 +27,13 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 @Mixin(LevelRenderer.class)
 public abstract class MixinLevelRenderer {
     @Inject(method = "renderLevel", at = @At("HEAD"))
-    private void academy$beginDirectionalFields(CallbackInfo ci) {
+    private void academy$beginDirectionalFields(CallbackInfo ignoredCi) {
         ClientAddonHooks.runFrameStarts();
     }
 
     @Inject(method = "renderLevel", at = @At(value = "INVOKE",
             target = "Lnet/minecraft/client/multiplayer/ClientLevel;entitiesForRendering()Ljava/lang/Iterable;"))
-    private void academy$beginWorldEntities(CallbackInfo ci) {
+    private void academy$beginWorldEntities(CallbackInfo ignoredCi) {
         WorldLineOverlayPass.beginEntities();
     }
 
@@ -58,7 +58,7 @@ public abstract class MixinLevelRenderer {
 
     @Inject(method = "renderLevel", at = @At(value = "INVOKE", ordinal = 1,
             target = "Lnet/minecraft/client/renderer/LevelRenderer;checkPoseStack(Lcom/mojang/blaze3d/vertex/PoseStack;)V"))
-    private void academy$endBlockEntities(CallbackInfo ci) {
+    private void academy$endBlockEntities(CallbackInfo ignoredCi) {
         WorldLineOverlayPass.endBlockEntities();
     }
 }

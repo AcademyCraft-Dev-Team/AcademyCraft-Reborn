@@ -45,7 +45,7 @@ public final class BlockStructureCollisionGeometry {
                 : List.of(Direction.Axis.Y, Direction.Axis.X, Direction.Axis.Z);
     }
 
-    public static BlockStructureCollisionGeometry create(BlockStructureSnapshot snapshot) {
+    public static BlockStructureCollisionGeometry create(@Nullable BlockStructureSnapshot snapshot) {
         if (snapshot == null || snapshot.isEmpty()) return EMPTY;
         var partitions = new HashMap<Partition, List<AABB>>();
         for (var block : snapshot.blocks()) {
@@ -259,11 +259,11 @@ public final class BlockStructureCollisionGeometry {
     }
 
     public @Nullable BlockStructureSweepHit firstSweepHit(
-            AABB target,
+            @Nullable AABB target,
             Vec3 position,
             float yawDegrees,
             BlockStructureSnapshot snapshot,
-            Vec3 movement
+            @Nullable Vec3 movement
     ) {
         if (target == null || movement == null || movement.lengthSqr() <= 1.0e-14) return null;
         BlockStructureSweepHit earliest = null;

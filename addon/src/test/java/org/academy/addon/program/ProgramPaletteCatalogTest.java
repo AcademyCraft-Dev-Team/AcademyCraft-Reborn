@@ -5,34 +5,22 @@ import com.google.gson.JsonParser;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.MapCodec;
 import net.minecraft.resources.ResourceLocation;
+import org.academy.addon.AddonProgramTestSetup;
 import org.academy.api.client.ability.program.ProgramEditors;
 import org.academy.api.common.ability.accelerator.program.AcceleratorProgramNodeIds;
 import org.academy.api.common.ability.program.ProgramCatalogs.Entry;
 import org.academy.api.common.ability.program.ProgramCatalogs.Group;
 import org.academy.api.common.ability.program.ProgramCatalogs.PresentationStatus;
-import org.academy.api.common.ability.program.ProgramNodeEditorMetadata;
-import org.academy.api.common.ability.program.ProgramNodeExecution;
-import org.academy.api.common.ability.program.ProgramNodeExtension;
-import org.academy.api.common.ability.program.ProgramNodePurity;
-import org.academy.api.common.ability.program.ProgramNodeRole;
-import org.academy.api.common.ability.program.ProgramNodeSchema;
-import org.academy.api.common.ability.program.ProgramNodeScope;
-import org.academy.api.common.ability.program.ProgramNodeStep;
-import org.academy.api.common.ability.program.ProgramValueTypes;
+import org.academy.api.common.ability.program.*;
 import org.academy.api.common.ability.program.registry.CommonProgramNodeIds;
 import org.academy.api.common.ability.program.registry.PrecisionProgramNodeIds;
+import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.util.ArrayList;
-import java.util.HashSet;
-import java.util.LinkedHashMap;
-import java.util.List;
-import java.util.Map;
-import java.util.Optional;
-import java.util.Set;
+import java.util.*;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
@@ -40,16 +28,36 @@ import java.util.stream.Stream;
 import static org.academy.AcademyPresentation.PROGRAM_EDITORS;
 import static org.academy.AcademyServices.PROGRAM_CATALOGS;
 import static org.academy.AcademyServices.PROGRAM_RUNTIME;
+import static org.academy.addon.program.AddonProgramFixture.assertEntry;
+import static org.academy.addon.program.AddonProgramFixture.assertSchema;
 import static org.junit.jupiter.api.Assertions.*;
 
 class ProgramPaletteCatalogTest {
-    @org.junit.jupiter.api.BeforeAll
+    @BeforeAll
     static void registerAddonDefinitions() {
-        org.academy.addon.AddonProgramTestSetup.setup();
+        AddonProgramTestSetup.setup();
     }
     private static final Function<String, String> KEYS = Function.identity();
     private static final ResourceLocation FACTOR_VARIABLE = ResourceLocation.parse("academy:program/core/query/factor_shared_variable");
     private static final ResourceLocation VECTOR_OPERATION = ResourceLocation.parse("academy:program/core/spatial/factor_vector_operation");
+
+    @Test
+    void constructionAcceptsSavedDisguiseConnectionsOnTheJadeInput() {
+        var catalog = PROGRAM_CATALOGS.require(ResourceLocation.parse("academy:darkmatter")).editorCatalog();
+        var id = ResourceLocation.parse("academy:program/core/action/darkmatter_construct");
+        var entry = catalog.entry(id);
+        assertNotNull(entry);
+        assertTrue(entry.defaultSchema().input("jade_disguise").isPresent());
+        assertTrue(entry.defaultSchema().input("disguise_name").isEmpty());
+        var node = new ProgramGraph.Node(1, id, entry.type().schemaVersion(), entry.defaultConfiguration());
+        var source = new ProgramGraph.Endpoint(2, "value");
+        var old = new ProgramGraph.Edge(source, new ProgramGraph.Endpoint(1, "disguise_name"));
+        var unrelated = new ProgramGraph.Edge(source, new ProgramGraph.Endpoint(3, "disguise_name"));
+        var graph = new ProgramGraph(List.of(node), List.of(old, unrelated));
+        assertEquals(new ProgramGraph.Edge(source, new ProgramGraph.Endpoint(1, "jade_disguise")), graph.edges().getFirst());
+        assertEquals(unrelated, graph.edges().getLast());
+        assertEquals(graph, new ProgramGraph(graph.nodes(), graph.edges()));
+    }
 
     @Test
     void advancedListsOnlyAvailableEntriesFromTheRealCatalog() {
@@ -136,14 +144,14 @@ class ProgramPaletteCatalogTest {
         var catalog = PROGRAM_CATALOGS.require(ResourceLocation.parse("academy:electromaster")).editorCatalog();
         var retired = ResourceLocation.parse("academy:program/electromaster/action/current_recharge");
         var current = ResourceLocation.parse("academy:program/core/action/factor_current_recharge");
-        assertEquals(PresentationStatus.RETIRED, catalog.entry(retired).presentationStatus());
+        assertEquals(PresentationStatus.RETIRED, assertEntry(catalog, retired).presentationStatus());
         for (var layer : ProgramEditors.Layer.values()) {
             var entries = catalog.entries();
             var nodes = members(cards(entries, allCapabilities(entries), layer, ""));
             assertEquals(1, nodes.stream().filter(entry -> entry.id().equals(current)).count());
             assertTrue(nodes.stream().noneMatch(entry -> entry.id().equals(retired)));
         }
-        var entry = catalog.entry(current);
+        var entry = assertEntry(catalog, current);
         assertEquals(List.of("redstone", "energy", "entity"),
                 PROGRAM_EDITORS.options(entry, "mode", entry.defaultConfiguration().getAsJsonObject().get("mode"))
                         .stream().map(option -> option.value().getAsString()).toList());
@@ -184,7 +192,7 @@ class ProgramPaletteCatalogTest {
         var common = cards(entries, allCapabilities(entries), ProgramEditors.Layer.COMMON, "");
         assertEquals(List.of(Group.TARGET, Group.COLLECTION, Group.FLOW, Group.ACTION, Group.VALUE),
                 common.stream().map(ProgramEditors.Card::group).distinct().toList());
-        assertEquals(List.of("union", "intersection", "difference", "at", "single", "empty").stream()
+        assertEquals(Stream.of("union", "intersection", "difference", "at", "single", "empty")
                         .map(operation -> ResourceLocation.parse("academy:program/core/collection/factor_" + operation)).toList(),
                 family(common, "collections").members().stream().map(Entry::id).toList());
         assertEquals(List.of(ResourceLocation.parse("academy:program/core/action/accelerator_center_motion")),
@@ -308,7 +316,7 @@ class ProgramPaletteCatalogTest {
         var configuration = original.defaultConfiguration().getAsJsonObject();
         configuration.addProperty("operator", "scale");
         var preset = PROGRAM_CATALOGS.entry(original.id(), original.type(), configuration,
-                catalog.schema(original.id(), configuration), original.group(), original.displayName(),
+                assertSchema(catalog, original.id(), configuration), original.group(), original.displayName(),
                 original.translationKey(), original.portTranslationPrefix(), original.visible(), original.metadata());
         var extension = PROGRAM_CATALOGS.entry(ResourceLocation.parse("thirdparty:program/query/custom"), original.type(),
                 original.defaultConfiguration(), original.defaultSchema(), original.group(), "Plugin choice",
@@ -422,8 +430,9 @@ class ProgramPaletteCatalogTest {
                 }
             }
             assertEquals(1, members(cards(entries, capabilities, ProgramEditors.Layer.ADVANCED, "union")).size());
-            assertEquals(PresentationStatus.AVAILABLE,
-                    catalog.entry(PROGRAM_CATALOGS.variant(CommonProgramNodeIds.CASTER)).presentationStatus());
+            var caster = PROGRAM_CATALOGS.variant(CommonProgramNodeIds.CASTER);
+            assertNotNull(caster);
+            assertEquals(PresentationStatus.AVAILABLE, assertEntry(catalog, caster).presentationStatus());
         }
     }
 

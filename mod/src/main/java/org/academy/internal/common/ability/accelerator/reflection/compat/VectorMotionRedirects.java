@@ -71,7 +71,6 @@ public final class VectorMotionRedirects {
         });
         direct.hurtMarked = true;
         direct.hasImpulse = true;
-        direct.hasImpulse = true;
         var originalAttacker = plan.attack().attribution().originalAttacker();
         mark(
                 direct,

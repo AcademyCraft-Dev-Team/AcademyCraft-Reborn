@@ -12,6 +12,7 @@ import java.util.HashMap;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 
 public final class TemporalControlProvenance {
     private static final StackWalker WALKER = StackWalker.getInstance(StackWalker.Option.RETAIN_CLASS_REFERENCE);
@@ -30,6 +31,7 @@ public final class TemporalControlProvenance {
             return Map.copyOf(sources);
         }
     };
+    private static final Map<String, Boolean> SHOULDER_CAMERA_SOURCES = new ConcurrentHashMap<>();
     private static final Set<String> MUTATION_WRAPPERS = Set.of(
             "setCanceled", "setKeyBindingEnabled", "setPos", "setPosRaw", "setDeltaMovement", "addDeltaMovement",
             "setXRot", "setYRot", "setYHeadRot", "setYBodyRot", "setRot", "move", "push",
@@ -46,12 +48,12 @@ public final class TemporalControlProvenance {
                 .findFirst().map(frame -> !trusted(frame)).orElse(true));
     }
 
-    public static boolean isExternalCameraControl() {
+    public static boolean isExternalCameraControl(boolean shoulderView) {
         return WALKER.walk(frames -> frames.map(CallerAuthority::frame)
                 .filter(caller -> !cameraInfrastructure(caller))
                 .findFirst().map(caller -> !caller.isAcademy()
                         && (caller.merged() || !CallerAuthority.sameArtifact(caller, Entity.class))
-                        && !addonCamera(caller)).orElse(true));
+                        && !cameraProvider(caller, shoulderView)).orElse(true));
     }
 
     private static boolean cameraInfrastructure(CallerAuthority.Caller caller) {
@@ -66,15 +68,22 @@ public final class TemporalControlProvenance {
                 || type.equals("net.minecraft.client.Minecraft") && caller.method().equals("setCameraEntity");
     }
 
-    private static boolean addonCamera(CallerAuthority.Caller caller) {
+    private static boolean cameraProvider(CallerAuthority.Caller caller, boolean shoulderView) {
         var type = caller.declaringClass();
+        if (type == null) return false;
         var name = caller.merged() ? MIXIN_SOURCES.get(type).get(caller.method() + caller.descriptor()) : type.getName();
-        if (name == null || !name.startsWith("org.academy.addon.")) return false;
+        if (name == null) return false;
+        if (name.startsWith("org.academy.addon.")) return ownedBy(name, "academy_addon");
+        return shoulderView && caller.merged() && type.getName().equals("net.minecraft.client.Camera")
+                && SHOULDER_CAMERA_SOURCES.computeIfAbsent(name, source -> ownedBy(source, "shouldersurfing"));
+    }
+
+    private static boolean ownedBy(String name, String modId) {
         var mods = FMLLoader.getLoadingModList();
-        var addon = mods.getModFileById("academy_addon");
+        var owner = mods.getModFileById(modId);
         var path = name.replace('.', '/') + ".class";
-        return addon != null && Files.isRegularFile(addon.getFile().findResource(path))
-                && mods.getModFiles().stream().noneMatch(file -> file.getFile() != addon.getFile()
+        return owner != null && Files.isRegularFile(owner.getFile().findResource(path))
+                && mods.getModFiles().stream().noneMatch(file -> file.getFile() != owner.getFile()
                         && Files.isRegularFile(file.getFile().findResource(path)));
     }
 

@@ -112,8 +112,8 @@ public final class AeromanipProgramExecutionBridge {
                  AeromanipProgramNodeCatalog.PowerConfiguration configuration,
                  ProgramInputView inputs) -> {
                     var runtime = runtime(context);
-                    var target = entity(inputs, "entity");
-                    var direction = direction(inputs, "direction");
+                    var target = entity(inputs);
+                    var direction = direction(inputs);
                     var velocity = inputs.first("velocity");
                     stage(context, velocity.isPresent()
                             ? runtime.pushVelocity(target, direction, ((Number) velocity.get().value()).doubleValue(),
@@ -127,7 +127,7 @@ public final class AeromanipProgramExecutionBridge {
                  ProgramInputView inputs) -> {
                     var runtime = runtime(context);
                     var center = worldPosition(inputs, "center");
-                    var targets = entities(inputs, "entities");
+                    var targets = entities(inputs);
                     for (var index = 0;
                          index < Math.min(targets.size(), configuration.maximumTargets());
                          index++) {
@@ -149,7 +149,7 @@ public final class AeromanipProgramExecutionBridge {
                  ProgramInputView inputs) -> {
                     stage(context, runtime(context).laminarCut(
                             optionalWorldPosition(inputs, "origin"),
-                            direction(inputs, "direction"),
+                            direction(inputs),
                             configuration.power(),
                             chargeTier(configuration.chargeTier()),
                             configuration.chargeAcceleration().costMultiplier(),
@@ -178,11 +178,11 @@ public final class AeromanipProgramExecutionBridge {
                  ProgramInputView inputs) -> {
                     var target = configuration.targetType()
                             == AeromanipProgramNodeCatalog.NozzleTargetType.ENTITY
-                            ? entity(inputs, "entity")
+                            ? entity(inputs)
                             : blockPosition(inputs, "block");
                     stage(context, runtime(context).placeTemporaryJetNozzle(
                             target,
-                            direction(inputs, "direction"),
+                            direction(inputs),
                             configuration.targetType()));
                     return ProgramNodeStep.next("flow");
                 });
@@ -199,7 +199,7 @@ public final class AeromanipProgramExecutionBridge {
                         ProgramValueTypes.INTEGER,
                         runtime(context).ownedJetNozzleCount(
                                 worldPosition(inputs, "center"),
-                                floatValue(inputs, "radius"),
+                                floatValue(inputs),
                                 optionalDirection(inputs, "direction")
                         )
                 ));
@@ -209,7 +209,7 @@ public final class AeromanipProgramExecutionBridge {
                  ProgramInputView inputs) -> {
                     stage(context, runtime(context).launchBlockStructure(
                             blockPosition(inputs, "block"),
-                            direction(inputs, "direction"),
+                            direction(inputs),
                             configuration
                     ));
                     return ProgramNodeStep.next("flow");
@@ -229,7 +229,7 @@ public final class AeromanipProgramExecutionBridge {
         put(result, AeromanipProgramNodeIds.STRUCTURE_CONTROL,
                 (context, unused, inputs) -> structureResult(
                         runtime(context).controlStructure(
-                                structureReference(inputs, "structure")),
+                                structureReference(inputs)),
                         false,
                         true));
         put(result, AeromanipProgramNodeIds.STRUCTURE_MOVE,
@@ -237,8 +237,8 @@ public final class AeromanipProgramExecutionBridge {
                  AeromanipProgramNodeCatalog.MoveStructureConfiguration configuration,
                  ProgramInputView inputs) -> ProgramStructureMovementExecutors.run(context, runtime(context),
                         () -> new ProgramStructureMovementExecutors.Request(structureControl(inputs),
-                                optionalWorldPosition(inputs, "target"), optionalStructureAnchor(inputs, "anchor"),
-                                optionalFloat(inputs, "seconds", configuration.durationSeconds())),
+                                optionalWorldPosition(inputs, "target"), optionalStructureAnchor(inputs),
+                                optionalFloat(inputs, configuration.durationSeconds())),
                         request -> runtime(context).moveStructure(request.control(), request.target(),
                                 request.anchor(), request.seconds()).result()));
         put(result, AeromanipProgramNodeIds.STRUCTURE_MOVE_GROUP,
@@ -261,7 +261,7 @@ public final class AeromanipProgramExecutionBridge {
                  ProgramInputView inputs) -> structureResult(
                         runtime(context).launchStructure(
                                 structureControl(inputs),
-                                direction(inputs, "direction"),
+                                direction(inputs),
                                 configuration.power(),
                                 configuration.durationSeconds()),
                         false,
@@ -274,8 +274,8 @@ public final class AeromanipProgramExecutionBridge {
         put(result, AeromanipProgramNodeIds.STRUCTURE_STATICIZE,
                 (context, unused, inputs) -> structureResult(
                         runtime(context).staticizeStructure(
-                                structureReference(inputs, "structure"),
-                                optionalBlockPosition(inputs, "target")),
+                                structureReference(inputs),
+                                optionalBlockPosition(inputs)),
                         false,
                         false));
         return Map.copyOf(result);
@@ -290,21 +290,18 @@ public final class AeromanipProgramExecutionBridge {
         if (result.status() == ProgramStructureOperationResult.Status.PENDING) {
             return ProgramNodeStep.retry(1);
         }
-        if (result.status() != ProgramStructureOperationResult.Status.COMPLETED
-                && result.status() != ProgramStructureOperationResult.Status.PENDING) {
+        if (result.status() != ProgramStructureOperationResult.Status.COMPLETED) {
             throw new ProgramActionFailure(
                     ProgramVmDiagnostic.structureFailure(result),
                     statusDetail(result));
         }
-        if (result.status() == ProgramStructureOperationResult.Status.COMPLETED) {
-            if (includeStructure && operation.structure() == null) {
-                throw new ProgramActionFailure(ProgramVmDiagnostic.ACTION_REJECTED,
-                        statusDetail(result, "structure_missing"));
-            }
-            if (includeControl && operation.control() == null) {
-                throw new ProgramActionFailure(ProgramVmDiagnostic.ACTION_REJECTED,
-                        statusDetail(result, "control_missing"));
-            }
+        if (includeStructure && operation.structure() == null) {
+            throw new ProgramActionFailure(ProgramVmDiagnostic.ACTION_REJECTED,
+                    statusDetail(result, "structure_missing"));
+        }
+        if (includeControl && operation.control() == null) {
+            throw new ProgramActionFailure(ProgramVmDiagnostic.ACTION_REJECTED,
+                    statusDetail(result, "control_missing"));
         }
         var outputs = new HashMap<String, ProgramValue<?>>();
         outputs.put("result", new ProgramValue<>(
@@ -350,12 +347,12 @@ public final class AeromanipProgramExecutionBridge {
                 action, "Aeromanip runtime returned a null action"));
     }
 
-    private static Object entity(ProgramInputView inputs, String port) {
-        return inputs.requireCompatible(port, ProgramValueTypes.ENTITY_REFERENCE).value();
+    private static Object entity(ProgramInputView inputs) {
+        return inputs.requireCompatible("entity", ProgramValueTypes.ENTITY_REFERENCE).value();
     }
 
-    private static List<?> entities(ProgramInputView inputs, String port) {
-        var value = inputs.requireCompatible(port, ProgramValueTypes.ENTITY_SET).value();
+    private static List<?> entities(ProgramInputView inputs) {
+        var value = inputs.requireCompatible("entities", ProgramValueTypes.ENTITY_SET).value();
         if (!(value instanceof List<?> list)) {
             throw new IllegalArgumentException("Program entity set input is invalid");
         }
@@ -377,9 +374,9 @@ public final class AeromanipProgramExecutionBridge {
         return x * x + y * y + z * z;
     }
 
-    private static ProgramDirection direction(ProgramInputView inputs, String port) {
+    private static ProgramDirection direction(ProgramInputView inputs) {
         return (ProgramDirection) inputs.requireCompatible(
-                port, ProgramValueTypes.DIRECTION).value();
+                "direction", ProgramValueTypes.DIRECTION).value();
     }
 
     private static @Nullable ProgramDirection optionalDirection(ProgramInputView inputs, String port) {
@@ -388,8 +385,8 @@ public final class AeromanipProgramExecutionBridge {
                 .orElse(null);
     }
 
-    private static double floatValue(ProgramInputView inputs, String port) {
-        var value = inputs.requireCompatible(port, ProgramValueTypes.FLOAT).value();
+    private static double floatValue(ProgramInputView inputs) {
+        var value = inputs.requireCompatible("radius", ProgramValueTypes.FLOAT).value();
         if (!(value instanceof Number number) || !Double.isFinite(number.doubleValue())) {
             throw new IllegalArgumentException("Program float input is invalid");
         }
@@ -406,11 +403,10 @@ public final class AeromanipProgramExecutionBridge {
     }
 
     private static ProgramStructureReference structureReference(
-            ProgramInputView inputs,
-            String port
+            ProgramInputView inputs
     ) {
         return (ProgramStructureReference) inputs.requireCompatible(
-                port, ProgramValueTypes.STRUCTURE_REFERENCE).value();
+                "structure", ProgramValueTypes.STRUCTURE_REFERENCE).value();
     }
 
     private static ProgramStructureControl structureControl(ProgramInputView inputs) {
@@ -419,38 +415,26 @@ public final class AeromanipProgramExecutionBridge {
     }
 
     private static @Nullable ProgramStructureAnchor optionalStructureAnchor(
-            ProgramInputView inputs,
-            String port
+            ProgramInputView inputs
     ) {
-        return inputs.first(port)
+        return inputs.first("anchor")
                 .filter(value -> value.type().equals(ProgramValueTypes.STRUCTURE_ANCHOR))
                 .map(value -> (ProgramStructureAnchor) value.value())
                 .orElse(null);
     }
 
-    private static @Nullable ProgramStructurePose optionalStructurePose(
-            ProgramInputView inputs,
-            String port
-    ) {
-        return inputs.first(port)
-                .filter(value -> value.type().equals(ProgramValueTypes.STRUCTURE_POSE))
-                .map(value -> (ProgramStructurePose) value.value())
-                .orElse(null);
-    }
-
     private static @Nullable ProgramBlockPosition optionalBlockPosition(
-            ProgramInputView inputs,
-            String port
+            ProgramInputView inputs
     ) {
-        return inputs.first(port)
+        return inputs.first("target")
                 .filter(value -> ProgramValueTypes.canConnect(
                         value.type(), ProgramValueTypes.BLOCK_POSITION))
                 .map(value -> (ProgramBlockPosition) value.value())
                 .orElse(null);
     }
 
-    private static double optionalFloat(ProgramInputView inputs, String port, double fallback) {
-        return inputs.first(port)
+    private static double optionalFloat(ProgramInputView inputs, double fallback) {
+        return inputs.first("seconds")
                 .filter(value -> ProgramValueTypes.canConnect(
                         value.type(), ProgramValueTypes.FLOAT))
                 .map(value -> ((Number) value.value()).doubleValue())
@@ -461,11 +445,7 @@ public final class AeromanipProgramExecutionBridge {
             AeromanipProgramNodeCatalog.ChargeTier tier,
             AeromanipProgramNodeCatalog.ChargeAcceleration acceleration
     ) {
-        var baseTicks = switch (chargeTier(tier)) {
-            case INSTANT -> 0;
-            case HALF -> AeromanipChargeTier.HALF_CHARGE_TICKS;
-            case FULL -> AeromanipChargeTier.FULL_CHARGE_TICKS;
-        };
+        var baseTicks = chargeTier(tier).minimumTicks(true);
         return switch (acceleration) {
             case STANDARD -> baseTicks;
             case ACCELERATED -> (baseTicks + 1L) / 2L;

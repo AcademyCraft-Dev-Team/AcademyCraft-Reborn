@@ -18,7 +18,7 @@ abstract class MixinLevelBlockUpdateFlags {
             at = @At(value = "INVOKE", target = "Lnet/minecraft/world/level/chunk/LevelChunk;setBlockState(Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/block/state/BlockState;Z)Lnet/minecraft/world/level/block/state/BlockState;"))
     private @Nullable BlockState academy$forwardFlags(LevelChunk chunk, BlockPos pos, BlockState state,
                                                        boolean moved, Operation<BlockState> original,
-                                                       BlockPos changedPos, BlockState changedState, int flags, int limit) {
+                                                       BlockPos ignoredChangedPos, BlockState ignoredChangedState, int flags, int ignoredLimit) {
         if ((flags & BlockUpdateFlags.UPDATE_SKIP_ALL_SIDEEFFECTS) == 0 && !BlockUpdateFlags.CURRENT.isBound()) {
             return original.call(chunk, pos, state, moved);
         }

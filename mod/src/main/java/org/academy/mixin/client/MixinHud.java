@@ -43,7 +43,7 @@ public abstract class MixinHud {
     }
 
     @Inject(method = "renderCrosshair", at = @At("HEAD"), cancellable = true)
-    private void renderCrosshair(GuiGraphics graphics, DeltaTracker deltaTracker, CallbackInfo ci) {
+    private void renderCrosshair(GuiGraphics ignoredGraphics, DeltaTracker ignoredDeltaTracker, CallbackInfo ci) {
         if (TerminalHud.Companion.isActive()) ci.cancel();
     }
 }

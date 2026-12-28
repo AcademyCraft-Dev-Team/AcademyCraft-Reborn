@@ -246,8 +246,8 @@ public final class AutoCruiseBeamCannon extends Skill {
         private static void lockTarget(ServerPlayer owner, LivingEntity target, float playerMultiplier,
                                        float damageScale, int milestone) {
             var delay = attackDelay(SingleHighSpeedElectronBeam.getConfiguredAttackDelayTicks(owner), milestone);
-            var shot = new PendingShot(target.getUUID(), owner.serverLevel().dimension(), playerMultiplier, damageScale,
-                    milestone, owner.serverLevel().getGameTime() + delay);
+            var shot = new PendingShot(target.getUUID(), owner.level().dimension(), playerMultiplier, damageScale,
+                    milestone, owner.level().getGameTime() + delay);
             PENDING.computeIfAbsent(owner, ignored -> new ArrayList<>()).add(shot);
         }
 

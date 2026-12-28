@@ -45,7 +45,7 @@ public final class AcceleratorEntityMovementRuntime {
         Objects.requireNonNull(target, "target");
         Objects.requireNonNull(destination, "destination");
         if (!(target.level() instanceof ServerLevel level)
-                || (projection == null ? controller.serverLevel() != level
+                || (projection == null ? controller.level() != level
                 : !projection.permitsMovement(controller, target, destination, true))
                 || !target.isAlive()
                 || target.isRemoved()
@@ -69,7 +69,7 @@ public final class AcceleratorEntityMovementRuntime {
     }
 
     @SubscribeEvent
-    public static void onServerTick(ServerTickEvent.Pre event) {
+    public static void onServerTick(ServerTickEvent.Pre ignored) {
         for (var movement : List.copyOf(ACTIVE.values())) movement.tick();
     }
 
@@ -108,7 +108,7 @@ public final class AcceleratorEntityMovementRuntime {
             if (!active) return;
             if (controller.hasDisconnected()
                     || !controller.isAlive()
-                    || (projection == null ? controller.serverLevel() != level
+                    || (projection == null ? controller.level() != level
                     : !Skills.VECTOR_ACCEL.get().isEnabled(controller)
                     || !projection.permitsMovement(controller, target, destination, true))
                     || target.level() != level

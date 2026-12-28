@@ -22,7 +22,7 @@ public final class FlowObservationCache {
     public int size() { return markers.size(); }
     public void accept(FlowSensePacket packet, long tick) {
         if (packet.session < session || packet.session == session && (closed || packet.tick < lastServerTick)) return;
-        if (packet.session > session) { markers.clear(); session = packet.session; closed = false; lastServerTick = Long.MIN_VALUE; }
+        if (packet.session > session) { markers.clear(); session = packet.session; closed = false; }
         lastServerTick = packet.tick; range = packet.range;
         if (packet.clear) { markers.clear(); closed = true; return; }
         for (int id : packet.removed) markers.remove(id);

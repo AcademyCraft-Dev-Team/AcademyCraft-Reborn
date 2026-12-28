@@ -10,6 +10,7 @@ import java.nio.ByteBuffer;
 import java.util.HashSet;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class CurveToMeshBuilderTest {
@@ -69,7 +70,7 @@ class CurveToMeshBuilderTest {
         buffer.clear();
         var reused = ArcTestSupport.add(buffer);
         assertEquals(0, reused.maxTubeSegments(), "A later main column must not inherit attachment LOD");
-        assertTrue(!reused.endCap(), "Ordinary arcs must not inherit the beam's terminal disk");
+        assertFalse(reused.endCap(), "Ordinary arcs must not inherit the beam's terminal disk");
     }
 
     @Test
@@ -149,7 +150,8 @@ class CurveToMeshBuilderTest {
         var ny = buf.getFloat(16);
         var nz = buf.getFloat(20);
         var nlen = (float) Math.sqrt(nx * nx + ny * ny + nz * nz);
-        assertEquals(1.0f, nlen, 0.01f, "Normal should be unit length");
+        assertEquals(1.0f, nlen, 0.01f,
+                () -> "Normal should be unit length at vertex (" + px + ", " + py + ", " + pz + ")");
     }
 
     @Test

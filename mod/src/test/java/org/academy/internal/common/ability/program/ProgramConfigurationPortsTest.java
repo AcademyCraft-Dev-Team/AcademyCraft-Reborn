@@ -1,5 +1,6 @@
 package org.academy.internal.common.ability.program;
 
+import org.academy.api.common.ability.program.ProgramPortDefinition;
 import org.academy.internal.common.ability.program.registry.CommonProgramNodeCatalog;
 
 import com.mojang.serialization.Codec;
@@ -29,8 +30,8 @@ class ProgramConfigurationPortsTest {
         var schema = ProgramConfigurationPorts.attach(ProgramNodeSchema.EMPTY, ports);
 
         assertEquals(List.of("text", "count", "amount"),
-                schema.inputs().stream().map(port -> port.name()).toList());
-        assertTrue(schema.inputs().stream().noneMatch(port -> port.required()));
+                schema.inputs().stream().map(ProgramPortDefinition::name).toList());
+        assertTrue(schema.inputs().stream().noneMatch(ProgramPortDefinition::required));
         assertSame(configuration, ProgramConfigurationPorts.resolve(
                 TestConfiguration.CODEC, configuration, ports, new ProgramInputView(Map.of())));
     }

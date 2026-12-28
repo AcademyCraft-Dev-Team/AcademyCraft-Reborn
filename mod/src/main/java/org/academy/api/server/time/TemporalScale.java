@@ -20,7 +20,7 @@ public final class TemporalScale {
             if (boxedScale == null) {
                 throw new IllegalArgumentException("Temporal scale cannot be null.");
             }
-            var scale = boxedScale.doubleValue();
+            double scale = boxedScale;
             if (!Double.isFinite(scale) || scale < 0.0D) {
                 throw new IllegalArgumentException("Temporal scale must be finite and non-negative.");
             }

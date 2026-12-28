@@ -32,7 +32,7 @@ public final class MisakaComputeDevices {
         AcademyCraft.getLogger().debug("Registered Misaka compute device {}", device.id());
     }
 
-    public static @Nullable MisakaComputeDevice get(ResourceLocation id) {
+    public static @Nullable MisakaComputeDevice get(@Nullable ResourceLocation id) {
         return id == null ? null : BY_ID.get(id);
     }
 

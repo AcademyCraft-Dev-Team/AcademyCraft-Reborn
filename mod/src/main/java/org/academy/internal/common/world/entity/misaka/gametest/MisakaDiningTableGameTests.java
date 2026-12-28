@@ -1,17 +1,14 @@
 package org.academy.internal.common.world.entity.misaka.gametest;
 
-import org.academy.api.common.data.TagValues;
-import java.util.Collection;
-import net.neoforged.neoforge.gametest.GameTestHolder;
-import net.minecraft.gametest.framework.TestFunction;
-import net.minecraft.gametest.framework.GameTestGenerator;
-import org.academy.api.common.gametest.GameTestData;
 import com.mojang.authlib.GameProfile;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.component.DataComponents;
+import net.minecraft.gametest.framework.GameTestAssertException;
+import net.minecraft.gametest.framework.GameTestGenerator;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.gametest.framework.GameTestSequence;
+import net.minecraft.gametest.framework.TestFunction;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.item.ItemStack;
@@ -21,7 +18,10 @@ import net.minecraft.world.level.block.entity.HopperBlockEntity;
 import net.minecraft.world.phys.AABB;
 import net.neoforged.neoforge.capabilities.Capabilities;
 import net.neoforged.neoforge.common.util.FakePlayerFactory;
+import net.neoforged.neoforge.gametest.GameTestHolder;
 import org.academy.AcademyCraft;
+import org.academy.api.common.data.TagValues;
+import org.academy.api.common.gametest.GameTestData;
 import org.academy.internal.common.world.entity.EntityTypes;
 import org.academy.internal.common.world.entity.misaka.MisakaSisterEntity;
 import org.academy.internal.common.world.entity.misaka.MisakaSisterRosterSync;
@@ -30,7 +30,9 @@ import org.academy.internal.common.world.item.Items;
 import org.academy.internal.common.world.level.block.Blocks;
 import org.academy.internal.common.world.level.block.entity.MisakaDiningTableBlockEntity;
 
+import java.util.Collection;
 import java.util.Map;
+import java.util.Objects;
 import java.util.UUID;
 
 @GameTestHolder("academy")
@@ -53,7 +55,7 @@ public final class MisakaDiningTableGameTests {
 
     private static MisakaDiningTableBlockEntity place(GameTestHelper helper, BlockPos relative) {
         helper.setBlock(relative, Blocks.MISAKA_DINING_TABLE.get());
-        return (MisakaDiningTableBlockEntity) helper.getLevel().getBlockEntity(helper.absolutePos(relative));
+        return (MisakaDiningTableBlockEntity) Objects.requireNonNull(helper.getLevel().getBlockEntity(helper.absolutePos(relative)));
     }
 
     private static ItemStack meal(int count) {
@@ -73,7 +75,9 @@ public final class MisakaDiningTableGameTests {
             helper.assertFalse(HopperBlockEntity.addItem(null, table, bread.copy(), side).isEmpty(), "Bread " + side);
             helper.assertTrue(HopperBlockEntity.addItem(null, table, meal(1), side).isEmpty(), "Hopper " + side);
             var pipe = level.getCapability(Capabilities.ItemHandler.BLOCK, pos, side);
-            helper.assertTrue(pipe != null && pipe.getSlots() == 9, "Pipe missing on " + side);
+            if (pipe == null || pipe.getSlots() != 9) {
+                throw new GameTestAssertException("Pipe missing on " + side);
+            }
             helper.assertTrue(pipe.insertItem(0, promax.copy(), true).getCount() == 1
                     && pipe.insertItem(0, bread.copy(), true).getCount() == 1, "Pipe filter " + side);
             helper.assertTrue(pipe.extractItem(0, 1, true).is(food.getItem()), "Pipe extraction " + side);
@@ -81,7 +85,7 @@ public final class MisakaDiningTableGameTests {
         helper.assertTrue(table.getItem(0).getCount() == 6 && table.hasFood(), "Simulated pipe extractions");
         helper.setBlock(relative.above(), net.minecraft.world.level.block.Blocks.HOPPER.defaultBlockState()
                 .setValue(HopperBlock.FACING, Direction.DOWN));
-        var feeder = (HopperBlockEntity) level.getBlockEntity(pos.above());
+        var feeder = (HopperBlockEntity) Objects.requireNonNull(level.getBlockEntity(pos.above()));
         feeder.setItem(0, promax.copy());
         feeder.setItem(1, meal(2));
         HopperBlockEntity.pushItemsTick(level, pos.above(), feeder.getBlockState(), feeder);
@@ -91,10 +95,12 @@ public final class MisakaDiningTableGameTests {
         feeder.clearContent();
         helper.setBlock(relative.above(), net.minecraft.world.level.block.Blocks.AIR);
         var pipe = level.getCapability(Capabilities.ItemHandler.BLOCK, pos, null);
-        helper.assertTrue(pipe != null, "Unsided capability missing");
+        if (pipe == null) {
+            throw new GameTestAssertException("Unsided capability missing");
+        }
         helper.assertTrue(pipe.insertItem(0, food, false).isEmpty(), "Committed pipe insertion");
         helper.setBlock(relative.below(), net.minecraft.world.level.block.Blocks.HOPPER);
-        var hopper = (HopperBlockEntity) level.getBlockEntity(pos.below());
+        var hopper = (HopperBlockEntity) Objects.requireNonNull(level.getBlockEntity(pos.below()));
         helper.assertTrue(HopperBlockEntity.suckInItems(level, hopper) && hopper.getItem(0).getCount() == 1
                 && table.getItem(0).getCount() == 7, "Hopper below pulls exactly one serving");
         hopper.clearContent();
@@ -103,8 +109,10 @@ public final class MisakaDiningTableGameTests {
         var player = FakePlayerFactory.get(level, new GameProfile(UUID.randomUUID(), "dining-test"));
         player.setPos(pos.getX() + 0.5, pos.getY() + 1, pos.getZ() + 0.5);
         var menu = (MisakaDiningTableMenu) table.createMenu(1, player.getInventory(), player);
-        helper.assertTrue(menu != null && menu.stillValid(player) && menu.slots.size() == 45
-                && !menu.getSlot(0).mayPlace(promax) && !menu.getSlot(0).mayPlace(bread), "Menu layout and filter");
+        if (menu == null || !menu.stillValid(player) || menu.slots.size() != 45
+                || menu.getSlot(0).mayPlace(promax) || menu.getSlot(0).mayPlace(bread)) {
+            throw new GameTestAssertException("Menu layout and filter");
+        }
         player.getInventory().setItem(9, meal(3));
         menu.quickMoveStack(player, 9);
         helper.assertTrue(table.getItem(0).getCount() == 10 && player.getInventory().getItem(9).isEmpty(),
@@ -157,7 +165,7 @@ public final class MisakaDiningTableGameTests {
         var second = place(helper, new BlockPos(3, 2, 1));
         first.setItem(0, meal(3));
         second.setItem(0, meal(3));
-        int nutrition = meal(1).get(DataComponents.FOOD).nutrition();
+        int nutrition = Objects.requireNonNull(meal(1).get(DataComponents.FOOD)).nutrition();
         var sequence = helper.startSequence().thenWaitUntil(() -> helper.assertTrue(hungry.getFoodLevel() > 0, "First meal"))
                 .thenExecute(() -> {
                     helper.assertTrue(hungry.getFoodLevel() == nutrition && !record.starving && !hungry.isStarving(),

@@ -148,7 +148,7 @@ public class ElectricalContact extends Skill {
             }
             var milestone = skill.getEffectiveProficiencyMilestone(player);
             var interval = milestone >= 2 ? 15 : DAMAGE_INTERVAL;
-            if (player.serverLevel().getGameTime() % interval != 0) return;
+            if (player.level().getGameTime() % interval != 0) return;
 
             var level = player.serverLevel();
             var radius = skill.scaledRange(player, milestone >= 2 ? 3.0f : RADIUS);
@@ -158,7 +158,7 @@ public class ElectricalContact extends Skill {
                             && !TeamRelations.areAllied(player, e)
                             && !PvpSetting.shouldPrevent(player, e));
 
-            if (!(level instanceof ServerLevel serverLevel)) return;
+            if (!(level instanceof ServerLevel)) return;
             var damageSource = SkillDamageSource.of(player, skill,
                     DamageTypes.ELECTRO_DAMAGE);
             var system = AbilitySystemServer.getSystem(player);
@@ -186,23 +186,21 @@ public class ElectricalContact extends Skill {
             if (attacker instanceof LivingEntity livingAttacker && livingAttacker != player
                     && !TeamRelations.areAllied(player, livingAttacker)
                     && !PvpSetting.shouldPrevent(player, livingAttacker)) {
-                if (player.serverLevel() instanceof ServerLevel serverLevel) {
-                    DamageRecursionGuard.runGuarded(RETALIATION_RECURSION_GUARD, () -> {
-                        var system = AbilitySystemServer.getSystem(player);
-                        var damage = calculateDamage(
-                                system.getPlayerAbilityPowerMultiplier(player.getUUID()),
-                                system.getPlayerDamageMultiplier(player.getUUID())
-                        );
-                        SkillSounds.ELECTRICAL_CONTACT_COUNTER.pulse(player, livingAttacker.position(), 3);
-                        livingAttacker.hurt(SkillDamageSource.of(player, skill,
-                                        DamageTypes.ELECTRO_DAMAGE),
-                                damage);
-                        if (skill.hasProficiencyMilestone(player, 3)) {
-                            TimedSkillEffectRuntime.put(player, livingAttacker.getUUID(), skill,
-                                    "conductive", 80, 1.0f);
-                        }
-                    });
-                }
+                DamageRecursionGuard.runGuarded(RETALIATION_RECURSION_GUARD, () -> {
+                    var system = AbilitySystemServer.getSystem(player);
+                    var damage = calculateDamage(
+                            system.getPlayerAbilityPowerMultiplier(player.getUUID()),
+                            system.getPlayerDamageMultiplier(player.getUUID())
+                    );
+                    SkillSounds.ELECTRICAL_CONTACT_COUNTER.pulse(player, livingAttacker.position(), 3);
+                    livingAttacker.hurt(SkillDamageSource.of(player, skill,
+                                    DamageTypes.ELECTRO_DAMAGE),
+                            damage);
+                    if (skill.hasProficiencyMilestone(player, 3)) {
+                        TimedSkillEffectRuntime.put(player, livingAttacker.getUUID(), skill,
+                                "conductive", 80, 1.0f);
+                    }
+                });
             }
         }
 
@@ -214,8 +212,8 @@ public class ElectricalContact extends Skill {
                     || skillSource.getSkill().getCategory() != AbilityCategories.ELECTROMASTER.get()) return;
             var markSkill = Skills.ELECTRICAL_CONTACT.get();
             if (TimedSkillEffectRuntime.consume(attacker.getUUID(), target.getUUID(), markSkill,
-                    "conductive", attacker.serverLevel().getGameTime()).isEmpty()) return;
-            if (!(attacker.serverLevel() instanceof ServerLevel level)) return;
+                    "conductive", attacker.level().getGameTime()).isEmpty()) return;
+            var level = attacker.serverLevel();
             var chained = level.getEntitiesOfClass(LivingEntity.class,
                             target.getBoundingBox().inflate(markSkill.scaledRange(attacker, 4.0f)),
                             candidate -> candidate != target && candidate != attacker && candidate.isAlive()

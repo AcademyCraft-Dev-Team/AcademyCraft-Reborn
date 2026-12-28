@@ -77,8 +77,7 @@ final class MagneticWeaponPlayerState implements AutoCloseable {
         player.getInventory().selected = weaponSlot;
         applyWeaponModifiers();
 
-        var fullChargeTicks = Math.max(1, Mth.ceil(player.getCurrentItemAttackStrengthDelay()) + 1);
-        player.attackStrengthTicker = fullChargeTicks;
+        player.attackStrengthTicker = Math.max(1, Mth.ceil(player.getCurrentItemAttackStrengthDelay()) + 1);
     }
 
     private void applyWeaponModifiers() {

@@ -58,7 +58,7 @@ final class PlatinumExecutionCleanup {
         PENDING.clear();
     }
 
-    static boolean detachBossEvent(ServerBossEvent event) {
+    static boolean detachBossEvent(@Nullable ServerBossEvent event) {
         if (event == null) return true;
         try {
             event.setVisible(false);
@@ -195,7 +195,6 @@ final class PlatinumExecutionCleanup {
         }
     }
 
-    @SuppressWarnings({"rawtypes", "unchecked"})
     private static void purgeCollection(Collection<?> collection, PendingCleanup pending) {
         try {
             collection.removeIf(value -> matchesExecution(value, pending));

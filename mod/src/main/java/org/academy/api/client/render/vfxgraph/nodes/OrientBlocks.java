@@ -7,13 +7,13 @@ final class OrientBlocks {
     private OrientBlocks() {
     }
 
-    static SimNode faceCamera(VfxBlock block, PortValueSource ports) {
+    static SimNode faceCamera(VfxBlock ignoredBlock, PortValueSource ignoredPorts) {
         return (buf, ctx) -> {
             for (var i = 0; i < buf.count(); i++) buf.setRotation(i, 0f);
         };
     }
 
-    static SimNode velocity(VfxBlock block, PortValueSource ports) {
+    static SimNode velocity(VfxBlock block, PortValueSource ignoredPorts) {
         var offset = BlockProps.getFloat(block.properties(), "offset", 0f);
         return (buf, ctx) -> {
             for (var i = 0; i < buf.count(); i++) {
@@ -23,7 +23,7 @@ final class OrientBlocks {
         };
     }
 
-    static SimNode fixed(VfxBlock block, PortValueSource ports) {
+    static SimNode fixed(VfxBlock block, PortValueSource ignoredPorts) {
         var rotation = BlockProps.getFloat(block.properties(), "rotation", 0f);
         return (buf, ctx) -> {
             for (var i = 0; i < buf.count(); i++) {
@@ -32,7 +32,7 @@ final class OrientBlocks {
         };
     }
 
-    static SimNode spin(VfxBlock block, PortValueSource ports) {
+    static SimNode spin(VfxBlock block, PortValueSource ignoredPorts) {
         var speed = BlockProps.getFloat(block.properties(), "speed", 1f);
         return (buf, ctx) -> {
             for (var i = 0; i < buf.count(); i++) {

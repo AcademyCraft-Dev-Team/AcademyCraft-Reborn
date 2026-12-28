@@ -22,10 +22,12 @@ import org.academy.api.common.skilldata.OutputControlData;
 import org.academy.api.server.ability.AbilityResourceAccount;
 import org.academy.api.server.time.TemporalApi;
 import org.academy.api.server.time.TemporalChannel;
+import org.jspecify.annotations.Nullable;
 
 import java.lang.reflect.Field;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 
 import static org.academy.AcademyServices.ABILITIES;
 import static org.academy.AcademyServices.ABILITY_TESTS;
@@ -57,7 +59,7 @@ final class MindDestructionRegression {
     private static void verifyPulse(GameTestHelper helper, ServerPlayer controller, LivingEntity immune,
                                     LivingEntity resistant, LivingEntity plain) {
         var server = helper.getLevel().getServer();
-        immune.getAttribute(Attributes.MAX_HEALTH).setBaseValue(100);
+        Objects.requireNonNull(immune.getAttribute(Attributes.MAX_HEALTH)).setBaseValue(100);
         immune.setHealth(100);
         var effect = start(controller, immune, true);
         pulse(server, effect);
@@ -131,7 +133,7 @@ final class MindDestructionRegression {
         var stupor = (ControlHandle) value(effect, "stupor");
         helper.assertTrue(stupor != null && !stupor.isClosed(), "Tagged resistance allows initial stupor");
         pulse(server, effect);
-        helper.assertTrue(resistant.isAlive() && resistant.getHealth() == 1 && stupor.isClosed(),
+        helper.assertTrue(resistant.isAlive() && resistant.getHealth() == 1 && Objects.requireNonNull(stupor).isClosed(),
                 "Latent tagged resistance must be stripped and stupor released on a lethal pulse");
 
         plain.setHealth(5);
@@ -256,10 +258,10 @@ final class MindDestructionRegression {
     }
 
     private static Map<?, ?> effects() {
-        return (Map<?, ?>) value(MindDestruction.class, "ACTIVE");
+        return (Map<?, ?>) Objects.requireNonNull(value(MindDestruction.class, "ACTIVE"));
     }
 
-    private static Object value(Object instance, String name) {
+    private static @Nullable Object value(Object instance, String name) {
         try {
             return field(instance instanceof Class<?> type ? type : instance.getClass(), name)
                     .get(instance instanceof Class<?> ? null : instance);

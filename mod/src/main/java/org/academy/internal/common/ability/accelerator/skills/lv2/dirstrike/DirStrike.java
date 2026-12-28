@@ -334,7 +334,7 @@ public class DirStrike extends Skill {
                 var requiredBytes = (long) requiredVertices * VERTEX_STRIDE;
                 if (vertexData.capacity() >= requiredBytes) return;
                 var newCapacity = Math.max(requiredVertices,
-                        (int) (vertexData.capacity() / VERTEX_STRIDE) * 2);
+                        (vertexData.capacity() / VERTEX_STRIDE) * 2);
                 vertexData = BufferUtils.createByteBuffer(Math.toIntExact((long) newCapacity * VERTEX_STRIDE));
             }
 
@@ -944,65 +944,11 @@ public class DirStrike extends Skill {
 
         private static void executeStrike(ServerPlayer player, boolean airborne) {
             var skill = Skills.DIR_STRIKE.get();
-            skill.executeActive(player, (ctx, actualCost) -> {
-                var level = player.serverLevel();
-                var playerPos = player.blockPosition();
-                var baseRadius = skill.hasProficiencyMilestone(player, 2) ? 14 : ATTACK_RADIUS;
-                var radius = airborne ? baseRadius + AIRBORNE_RADIUS_BONUS : baseRadius;
-                var targetRadius = skill.scaledRange(player, radius);
-                var look = horizontalLook(player);
-                (airborne ? SkillSounds.DIR_STRIKE_AIR : SkillSounds.DIR_STRIKE_STOMP).play(player);
-                SkillSounds.DIR_STRIKE_SPREAD.play(player);
-                DirStrikeVisualPacket.broadcast(
-                        level, player.position(), playerPos, radius, airborne, look);
-
-                var minY = playerPos.getY() + EFFECT_MIN_Y_OFFSET;
-                var maxY = playerPos.getY() + EFFECT_MAX_Y_OFFSET + 1;
-                var center = player.position();
-                var area = new AABB(
-                        center.x - targetRadius, minY, center.z - targetRadius,
-                        center.x + targetRadius, maxY, center.z + targetRadius
-                );
-                var damage = getDamage(
-                        ctx.system().getPlayerAbilityPowerMultiplier(player.getUUID()),
-                        ctx.system().getPlayerDamageMultiplier(player.getUUID())
-                );
-                var source = SkillDamageSource.of(
-                        player,
-                        skill,
-                        DamageTypes.VEC
-                );
-                var targets = level.getEntitiesOfClass(LivingEntity.class, area,
-                        target -> target != player
-                                && target.isAlive()
-                                && !target.isSpectator()
-                                && !TeamRelations.areAllied(player, target)
-                                && !PvpSetting.shouldPrevent(player, target)
-                                && target.getY() >= minY
-                                && target.getY() <= maxY
-                                && isInsideStrikeArea(
-                                target.getX() - center.x,
-                                target.getZ() - center.z,
-                                targetRadius,
-                                airborne,
-                                look
-                        ));
-                for (var target : targets) {
-                    SkillDamageUtil.applyVerifiedTrueHealth(target, source, damage);
-                    var velocity = target.getDeltaMovement();
-                    var centerTarget = skill.hasProficiencyMilestone(player, 3)
-                            && target.distanceToSqr(center) <= 16.0;
-                    target.setDeltaMovement(velocity.x, centerTarget ? -0.35 : 0.5, velocity.z);
-                    target.hurtMarked = true;
-                    if (centerTarget) {
-                        TimedSkillEffectRuntime.schedule(player, 6, () -> {
-                            if (!target.isAlive() || target.level() != level) return;
-                            SkillDamageUtil.applyVerifiedTrueHealth(
-                                    target, source, damage * 0.4f);
-                        });
-                    }
-                }
-            });
+            skill.executeActive(player, (ctx, actualCost) ->
+                    strike(player, player.serverLevel(), airborne, skill.getEffectiveProficiencyMilestone(player),
+                            skill.scaledRange(player, 1), getDamage(ctx.system().getPlayerAbilityPowerMultiplier(player.getUUID()),
+                            ctx.system().getPlayerDamageMultiplier(player.getUUID())), target -> !TeamRelations.areAllied(player, target)
+                                    && !PvpSetting.shouldPrevent(player, target)));
         }
 
         private static boolean isInsideStrikeArea(double xOffset, double zOffset, double radius,

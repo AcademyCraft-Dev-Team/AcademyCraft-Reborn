@@ -24,7 +24,7 @@ public abstract class MixinTemporalWorldBorder implements TemporalDimensionClock
     }
 
     @Inject(method = "tick", at = @At("HEAD"))
-    private void academy$advanceBorderTime(CallbackInfo ci) {
+    private void academy$advanceBorderTime(CallbackInfo ignoredCi) {
         if (academy$logicalMillis != Long.MIN_VALUE) academy$logicalMillis += 50L;
     }
 }

@@ -262,7 +262,7 @@ public final class VectorReflectionRuntime {
             anchor.observerRebuildRequested = false;
             return;
         }
-        var now = player.serverLevel().getGameTime();
+        var now = player.level().getGameTime();
         if (now - anchor.lastObserverRebuildTick < OBSERVER_REBUILD_COOLDOWN) return;
 
         try {

@@ -260,7 +260,7 @@ public final class MisakaLifecycleGuard {
     }
 
     public static boolean mayStopTracking(ServerEntity sender, Entity entity, ServerPlayer player) {
-        if (!(entity instanceof MisakaSisterEntity sister)) return true;
+        if (!(entity instanceof MisakaSisterEntity)) return true;
         if (!(entity.level() instanceof ServerLevel level) || !level.getServer().isSameThread()) return false;
         var tracker = tracked(entity);
         if (tracker == null || tracker.academy$serverEntity() != sender || tracker.academy$trackedEntity() != entity) return false;
@@ -454,7 +454,7 @@ public final class MisakaLifecycleGuard {
     }
 
     public static @Nullable Entity finishTransfer(Entity source, @Nullable Entity result) {
-        if (!(source instanceof MisakaSisterEntity) || !(source.level() instanceof ServerLevel level)) return result;
+        if (!(source instanceof MisakaSisterEntity) || !(source.level() instanceof ServerLevel)) return result;
         synchronized (ENTRIES) {
             var entry = ENTRIES.get(source);
             if (entry == null) return result;
@@ -652,7 +652,7 @@ public final class MisakaLifecycleGuard {
     private static boolean visibleTo(MisakaTrackedEntityState tracker, Entity entity, ServerPlayer player, ServerLevel level) {
         var chunkMap = level.getChunkSource().chunkMap;
         double range = Math.min(tracker.academy$effectiveRange(), chunkMap.getPlayerViewDistance(player) * 16);
-        return player.serverLevel() == level && !player.hasDisconnected() && !player.isRemoved() && entity.broadcastToPlayer(player)
+        return player.level() == level && !player.hasDisconnected() && !player.isRemoved() && entity.broadcastToPlayer(player)
                 && chunkMap.isChunkTracked(player, entity.chunkPosition().x, entity.chunkPosition().z)
                 && entity.position().subtract(player.position()).horizontalDistanceSqr() <= range * range;
     }

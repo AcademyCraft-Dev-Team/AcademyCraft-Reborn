@@ -3,7 +3,9 @@ package org.academy.mixin.client;
 import com.llamalad7.mixinextras.injector.wrapmethod.WrapMethod;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
+import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.PoseStack;
+import com.mojang.blaze3d.vertex.VertexSorting;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.culling.Frustum;
@@ -23,17 +25,27 @@ import org.academy.internal.client.render.entitycut.VanillaEntitySnapshot;
 import org.academy.internal.common.attachment.AttachmentTypes;
 import org.academy.internal.common.erosion.LivingErosion;
 import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 @Mixin(EntityRenderDispatcher.class)
 public abstract class MixinEntityRenderDispatcher {
+    @Shadow private boolean shouldRenderShadow;
+
     @WrapMethod(method = "render")
     private void academy$render(Entity entity, double x, double y, double z, float yaw, float partialTick,
                                 PoseStack pose, MultiBufferSource buffers, int light, Operation<Void> original) {
         if (EntityRenderContext.isInventoryPreview(entity)) {
             original.call(entity, x, y, z, yaw, partialTick, pose, buffers, light);
+            return;
+        }
+        if (!shouldRenderShadow && entity instanceof LivingEntity living
+                && RenderSystem.getVertexSorting() == VertexSorting.ORTHOGRAPHIC_Z) {
+            try (var ignoredPreview = EntityRenderContext.inventoryPreview(living)) {
+                original.call(entity, x, y, z, yaw, partialTick, pose, buffers, light);
+            }
             return;
         }
         try (var context = new EntityRenderContext(entity, partialTick, light)) {
@@ -66,7 +78,7 @@ public abstract class MixinEntityRenderDispatcher {
     }
 
     @Inject(method = "shouldRender", at = @At("HEAD"), cancellable = true)
-    private void academy$hideGodViewPlayer(Entity entity, Frustum culler, double camX, double camY, double camZ,
+    private void academy$hideGodViewPlayer(Entity entity, Frustum ignoredCuller, double ignoredCamX, double ignoredCamY, double ignoredCamZ,
                                            CallbackInfoReturnable<Boolean> cir) {
         if (EntityCutClient.hides(entity)
                 || ChunkLeapGodView.isActive() && entity == Minecraft.getInstance().player) {

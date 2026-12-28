@@ -102,7 +102,7 @@ public final class ProgramActionTransaction {
         requireState(State.COMMITTED);
         state = State.RELEASED;
         for (var action : applied) {
-            try (var sound = ProgramActionSound.enter(action.muted)) {
+            try (var ignoredSound = ProgramActionSound.enter(action.muted)) {
                 action.undo.released();
             } catch (RuntimeException failure) {
                 AcademyCraft.LOGGER.warn("Failed to publish completed program action at node {}", action.nodeId, failure);
@@ -124,12 +124,12 @@ public final class ProgramActionTransaction {
     }
 
     private Result settle(StagedAction entry) {
-        try (var sound = ProgramActionSound.enter(entry.muted)) {
+        try (var ignoredSound = ProgramActionSound.enter(entry.muted)) {
             entry.action.validate();
         } catch (Exception exception) {
             return fail(entry, Phase.VALIDATE, exception);
         }
-        try (var sound = ProgramActionSound.enter(entry.muted)) {
+        try (var ignoredSound = ProgramActionSound.enter(entry.muted)) {
             var undo = Objects.requireNonNull(
                     entry.action.apply(),
                     "Program action returned a null compensator"
@@ -154,7 +154,7 @@ public final class ProgramActionTransaction {
         var failures = 0;
         for (var index = applied.size() - 1; index >= 0; index--) {
             var action = applied.get(index);
-            try (var sound = ProgramActionSound.enter(action.muted)) {
+            try (var ignoredSound = ProgramActionSound.enter(action.muted)) {
                 action.undo.close();
             } catch (Exception exception) {
                 failures++;

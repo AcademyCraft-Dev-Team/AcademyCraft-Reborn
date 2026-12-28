@@ -1,13 +1,12 @@
 package org.academy.internal.common.network;
 
-import org.academy.api.common.network.AcademyStreamCodecs;
 import io.netty.buffer.ByteBuf;
 import net.minecraft.client.multiplayer.ClientPacketListener;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.resources.ResourceLocation;
-import net.minecraft.world.phys.Vec3;
 import org.academy.api.common.effect.CutPlane;
 import org.academy.api.common.effect.EntityCutEffectRequest;
+import org.academy.api.common.network.AcademyStreamCodecs;
 import org.misaka.api.common.network.ThreadType;
 import org.misaka.api.common.network.annotation.PacketTarget;
 import org.misaka.api.common.network.packet.Packet;

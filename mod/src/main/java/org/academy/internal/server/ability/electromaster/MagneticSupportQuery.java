@@ -77,7 +77,7 @@ public final class MagneticSupportQuery {
      * Closest collision surface in any direction, reusing the previous reference while it still qualifies.
      */
     public @Nullable SupportReference nearest(ServerLevel level, AABB bounds, double radius) {
-        if (!usable(radius)) return null;
+        if (invalidRadius(radius)) return null;
         // A cheap six-face re-read of the remembered block usually still answers the question; only when the
         // world changed under it does the full probe run. The face may legitimately differ as the mover
         // rounds a corner, so distance alone decides here.
@@ -96,7 +96,7 @@ public final class MagneticSupportQuery {
      */
     public static @Nullable SupportReference probeAt(ServerLevel level, AABB bounds, double radius,
                                                      int maxSamples) {
-        if (!usable(radius)) return null;
+        if (invalidRadius(radius)) return null;
         return probe(level, bounds, radius, Math.max(16, maxSamples));
     }
 
@@ -108,7 +108,7 @@ public final class MagneticSupportQuery {
      * since risen underneath it. The probe stops at the first layer holding support, so it stays cheap.</p>
      */
     public @Nullable SupportReference groundBelow(ServerLevel level, AABB bounds, double radius) {
-        if (!usable(radius)) return null;
+        if (invalidRadius(radius)) return null;
         return searchGround(level, bounds, radius);
     }
 
@@ -139,14 +139,14 @@ public final class MagneticSupportQuery {
      */
     public static boolean holds(ServerLevel level, AABB bounds, @Nullable SupportReference reference,
                                 double radius) {
-        if (reference == null || !usable(radius)) return false;
+        if (reference == null || invalidRadius(radius)) return false;
         var measured = reference(level, bounds, reference.pos(), null, radius);
         // The face may legitimately change as the mover rounds a corner, so distance alone decides.
         return measured != null;
     }
 
-    private static boolean usable(double radius) {
-        return Double.isFinite(radius) && radius > 0 && radius <= MAX_RADIUS;
+    private static boolean invalidRadius(double radius) {
+        return !Double.isFinite(radius) || radius <= 0 || radius > MAX_RADIUS;
     }
 
     /**

@@ -1,12 +1,13 @@
 package org.academy.internal.client.ability.electromaster.mine;
 
-import net.minecraft.server.packs.resources.ResourceManagerReloadListener;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.packs.resources.ResourceManagerReloadListener;
+import net.minecraft.sounds.SoundSource;
 import net.minecraft.tags.TagKey;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockState;
@@ -85,7 +86,7 @@ public final class MineDetectClient {
         instance.scan.scan(instance.source, level.getGameTime(), start + 1_250_000, System::nanoTime);
         if (!instance.signaledOre && instance.scan.cells().stream().anyMatch(cell -> cell.count() > 0)) {
                 instance.signaledOre = true;
-                level.playLocalSound(center, SkillSounds.MINE_DETECT_ORE.event(), net.minecraft.sounds.SoundSource.PLAYERS, 0.8f, 1.0f, false);
+                level.playLocalSound(center, SkillSounds.MINE_DETECT_ORE.event(), SoundSource.PLAYERS, 0.8f, 1.0f, false);
             }
         instance.submitMeshes();
         instance.lastTickNanos = System.nanoTime() - start;
@@ -183,15 +184,13 @@ public final class MineDetectClient {
         instance = null;
     }
 
-    @SubscribeEvent public static void logout(ClientPlayerNetworkEvent.LoggingOut event) { reset(); }
-    @SubscribeEvent public static void stopped(GameShuttingDownEvent event) { reset(); }
+    @SubscribeEvent public static void logout(ClientPlayerNetworkEvent.LoggingOut ignored) { reset(); }
+    @SubscribeEvent public static void stopped(GameShuttingDownEvent ignored) { reset(); }
     @SubscribeEvent
     public static void resources(RegisterClientReloadListenersEvent event) {
-        event.registerReloadListener((ResourceManagerReloadListener) resources -> {
-            reset();
-        });
+        event.registerReloadListener((ResourceManagerReloadListener) resources -> reset());
     }
-    @SubscribeEvent public static void tags(TagsUpdatedEvent event) {
+    @SubscribeEvent public static void tags(TagsUpdatedEvent ignored) {
         Minecraft.getInstance().execute(MineDetectClient::reset);
     }
     @SubscribeEvent public static void chunkLoad(ChunkEvent.Load event) { chunkChanged(event); }

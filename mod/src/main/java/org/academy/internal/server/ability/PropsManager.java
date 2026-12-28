@@ -100,8 +100,8 @@ public final class PropsManager implements AbilitySubsystem {
 
         mirrorAttributes(player, storedPlayer);
         activity.put(player.getUUID(), ActivitySnapshot.capture(player));
-        lastSyncTick.put(player.getUUID(), player.serverLevel().getGameTime());
-        lastFullSyncTick.put(player.getUUID(), player.serverLevel().getGameTime());
+        lastSyncTick.put(player.getUUID(), player.level().getGameTime());
+        lastFullSyncTick.put(player.getUUID(), player.level().getGameTime());
         syncManager.schedulePlayerSync(player.getUUID(), SyncTypes.PROPS_DATA);
     }
 
@@ -123,9 +123,9 @@ public final class PropsManager implements AbilitySubsystem {
         var snapshot = activity.computeIfAbsent(player.getUUID(), unused -> ActivitySnapshot.capture(player));
         tickActivity(player, snapshot);
 
-        var gameTime = player.serverLevel().getGameTime();
+        var gameTime = player.level().getGameTime();
         if (storedPlayer != null && storedPlayer.getPropsData().isStarted()
-                && snapshot.structures.shouldCheck(gameTime, player.serverLevel().dimension().location(),
+                && snapshot.structures.shouldCheck(gameTime, player.level().dimension().location(),
                 player.blockPosition().asLong(), player.getUUID().hashCode())) {
             checkStructures(player);
         }
@@ -153,7 +153,7 @@ public final class PropsManager implements AbilitySubsystem {
         MisakaNetworkServer.send(player, new PropsPackets.SyncPacket(
                 data.copyValues(), data.getLockedMask(), data.isStarted()
         ));
-        lastSyncTick.put(player.getUUID(), player.serverLevel().getGameTime());
+        lastSyncTick.put(player.getUUID(), player.level().getGameTime());
     }
 
     public void requestSync(ServerPlayer player, PropsPackets.SyncPacket clientState) {
@@ -176,7 +176,7 @@ public final class PropsManager implements AbilitySubsystem {
         PlayerAttributeRuntime.syncPlayer(player);
         player.connection.send(new ClientboundUpdateAttributesPacket(
                 player.getId(), player.getAttributes().getSyncableAttributes()));
-        lastFullSyncTick.put(player.getUUID(), player.serverLevel().getGameTime());
+        lastFullSyncTick.put(player.getUUID(), player.level().getGameTime());
     }
 
     public void start(ServerPlayer player) {
@@ -234,7 +234,7 @@ public final class PropsManager implements AbilitySubsystem {
         if (storedPlayer == null) return;
         mirrorAttributes(player, storedPlayer);
         dirtySync.remove(player.getUUID());
-        lastSyncTick.put(player.getUUID(), player.serverLevel().getGameTime());
+        lastSyncTick.put(player.getUUID(), player.level().getGameTime());
         syncManager.schedulePlayerSync(player.getUUID(), SyncTypes.PROPS_DATA);
     }
 
@@ -272,7 +272,7 @@ public final class PropsManager implements AbilitySubsystem {
         }
 
         var completedJumps = PropsAcquisition.statIncrease(jumps, snapshot.jumpStat);
-        var gameTime = player.serverLevel().getGameTime();
+        var gameTime = player.level().getGameTime();
         if (PropsAcquisition.canRewardJump(completedJumps, gameTime, snapshot.lastJumpRewardTick)) {
             award(player, AbilityFactor.DEXTERITY, 0.1, false);
             snapshot.lastJumpRewardTick = gameTime;
@@ -422,7 +422,7 @@ public final class PropsManager implements AbilitySubsystem {
                 || !event.getItemStack().is(Items.GOLDEN_APPLE)
                 || !zombieVillager.hasEffect(MobEffects.WEAKNESS)) return;
         curingPlayers.put(zombieVillager.getUUID(), new CureAttribution(
-                player.getUUID(), player.serverLevel().getGameTime() + 12_000
+                player.getUUID(), player.level().getGameTime() + 12_000
         ));
     }
 

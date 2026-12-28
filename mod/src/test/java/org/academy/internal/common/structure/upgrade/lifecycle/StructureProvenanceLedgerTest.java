@@ -9,6 +9,7 @@ import org.junit.jupiter.api.io.TempDir;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.HashSet;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
@@ -105,16 +106,15 @@ class StructureProvenanceLedgerTest {
     @Test
     void boundedDiscoveryCanFinishWhileCapturesKeepAddingNewMarks() throws IOException {
         var ledger = new StructureProvenanceLedger(directory);
-        var original = new java.util.HashSet<StructureRef>();
+        var original = new HashSet<StructureRef>();
         for (int index = 0; index < 20; index++) {
             var ref = reference(0);
             original.add(ref);
             ledger.commit(ref, metadata());
         }
-        var found = new java.util.HashSet<StructureRef>();
-        var iterator = ledger.entries().iterator();
-        while (iterator.hasNext()) {
-            found.add(iterator.next().reference());
+        var found = new HashSet<StructureRef>();
+        for (var entry : ledger.entries()) {
+            found.add(entry.reference());
             if (found.size() <= 20) ledger.commit(reference(0), metadata());
             assertTrue(found.size() <= 40);
         }

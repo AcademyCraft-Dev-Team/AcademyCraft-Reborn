@@ -43,19 +43,19 @@ public final class ImpressionRidingManager {
             return;
         }
         var target = MultipartTargets.resolveLiving(event.getTarget());
-        if (target == null || !hasControllerImpression(player, target)) return;
+        if (target == null || lacksControllerImpression(player, target)) return;
         var result = requestMount(player, target);
         feedback(player, result.feedbackKey);
         event.setCanceled(true);
         event.setCancellationResult(InteractionResult.SUCCESS);
     }
 
-    public static MountResult requestMount(ServerPlayer rider, LivingEntity target) {
+    public static MountResult requestMount(@Nullable ServerPlayer rider, @Nullable LivingEntity target) {
         if (rider == null || target == null || rider == target
                 || !rider.isAlive() || rider.hasDisconnected()
                 || !target.isAlive() || target.isRemoved()
                 || rider.level() != target.level()
-                || !hasControllerImpression(rider, target)) {
+                || lacksControllerImpression(rider, target)) {
             return MountResult.NO_IMPRESSION;
         }
 
@@ -108,7 +108,7 @@ public final class ImpressionRidingManager {
         }
     }
 
-    public static Optional<PlayerControlSessionManager.MobDirectInput> directInput(Mob mount) {
+    public static Optional<PlayerControlSessionManager.MobDirectInput> directInput(@Nullable Mob mount) {
         if (mount == null) return Optional.empty();
         var session = BY_MOUNT.get(mount.getUUID());
         if (session == null || !session.active || session.rider.getVehicle() != mount
@@ -121,7 +121,7 @@ public final class ImpressionRidingManager {
         ));
     }
 
-    public static boolean validateControlledPlayerMovement(ServerPlayer player) {
+    public static boolean validateControlledPlayerMovement(@Nullable ServerPlayer player) {
         if (player == null) return false;
         var session = BY_MOUNT.get(player.getUUID());
         if (session == null || !session.active || session.mount != player || !isRetained(session)) {
@@ -136,13 +136,13 @@ public final class ImpressionRidingManager {
         return true;
     }
 
-    public static boolean blocksUntrustedWorldAction(ServerPlayer player) {
+    public static boolean blocksUntrustedWorldAction(@Nullable ServerPlayer player) {
         if (player == null) return false;
         var session = BY_MOUNT.get(player.getUUID());
         return session != null && session.active && session.mount == player && isRetained(session);
     }
 
-    public static void releaseEntity(UUID entityId) {
+    public static void releaseEntity(@Nullable UUID entityId) {
         if (entityId == null) return;
         var session = BY_RIDER.get(entityId);
         if (session == null) session = BY_MOUNT.get(entityId);
@@ -193,7 +193,7 @@ public final class ImpressionRidingManager {
         if (!rider.isAlive() || rider.hasDisconnected()
                 || !mount.isAlive() || mount.isRemoved()
                 || rider.level() != mount.level()
-                || !hasControllerImpression(rider, mount)
+                || lacksControllerImpression(rider, mount)
                 || controlLost) {
             return false;
         }
@@ -298,12 +298,12 @@ public final class ImpressionRidingManager {
         };
     }
 
-    private static boolean hasControllerImpression(ServerPlayer controller, LivingEntity target) {
+    private static boolean lacksControllerImpression(ServerPlayer controller, LivingEntity target) {
         return MentalControlApi.inspect(target, ControlCapability.RELATION_CONTROL)
                 .filter(inspection -> inspection.controllerId().equals(controller.getUUID()))
                 .filter(inspection -> inspection.directive()
                         instanceof ControlDirective.ImpressionAlliance)
-                .isPresent();
+                .isEmpty();
     }
 
     private static void stop(RideSession session, boolean notify) {

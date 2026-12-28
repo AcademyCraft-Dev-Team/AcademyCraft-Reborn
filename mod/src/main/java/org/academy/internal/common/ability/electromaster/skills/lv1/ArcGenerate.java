@@ -24,7 +24,6 @@ import org.academy.api.common.ability.SkillCastPoseId;
 import org.academy.api.common.damage.SkillDamageSource;
 import org.academy.api.common.gson.TypeHandler;
 import org.academy.api.server.ability.AbilityCastPresentation;
-import org.academy.api.server.ability.program.ProgramSkillCasting;
 import org.academy.api.server.vanilla.MinecraftServerContext;
 import org.academy.internal.common.ability.AbilityCategories;
 import org.academy.internal.common.ability.SkillNames;
@@ -64,6 +63,7 @@ public final class ArcGenerate extends Skill {
                         .of(AbilityCategories.ELECTROMASTER.get())
                         .damage()
                         .level(AbilityLevel.LEVEL1)
+                        .programCast(Server::tryAutomatedAttack)
                         .energyCost(5_000)
                         .cpCost(10)
                         .iterationTicks(5)
@@ -99,7 +99,6 @@ unused -> Client.handler());
     @Override
     public void initServer(MinecraftServerContext context) {
         MisakaNetworkServer.NETWORK_MANAGER.register(Server.class);
-        ProgramSkillCasting.register(this, Server::tryAutomatedAttack);
     }
 
     public static final class Client {

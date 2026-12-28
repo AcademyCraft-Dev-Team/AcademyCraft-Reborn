@@ -1,29 +1,30 @@
 package org.academy.internal.common.ability.accelerator.skills.lv5.wing;
 
-import java.util.Collection;
-import net.neoforged.neoforge.gametest.GameTestHolder;
-import net.minecraft.gametest.framework.TestFunction;
-import net.minecraft.gametest.framework.GameTestGenerator;
 import com.mojang.authlib.GameProfile;
+import net.minecraft.gametest.framework.GameTestGenerator;
 import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.gametest.framework.TestFunction;
 import net.minecraft.network.Connection;
 import net.minecraft.network.protocol.PacketFlow;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.network.CommonListenerCookie;
+import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Rotation;
 import net.minecraft.world.phys.Vec3;
+import net.neoforged.neoforge.gametest.GameTestHolder;
 import org.academy.AcademyCraft;
+import org.academy.api.common.gametest.GameTestData;
 import org.academy.internal.common.ability.AbilityCategories;
 import org.academy.internal.common.ability.Skills;
 import org.academy.internal.common.ability.accelerator.flight.WingControlIntent;
 import org.academy.internal.common.ability.accelerator.flight.WingFlightMotion;
 import org.academy.internal.common.ability.accelerator.flight.WingFlightRuntime;
-import org.academy.api.common.gametest.GameTestData;
 import org.academy.internal.common.ability.accelerator.skills.lv5.CrossingTheAbyss;
 import org.academy.internal.server.ability.AbilitySystemServer;
 
+import java.util.Collection;
 import java.util.List;
 import java.util.UUID;
 
@@ -116,7 +117,7 @@ public final class WingFlightNetworkGameTests {
 
         helper.assertValueEqual(abyss.getIterationTicks(player), 80, "Separation iteration points");
         helper.assertValueEqual(Skills.ZERO_DIMENSION_POINT.get().getIterationTicks(player), 50, "Zero dimension iteration points");
-        var target = helper.spawn(net.minecraft.world.entity.EntityType.COW, 2, 3, 2);
+        var target = helper.spawn(EntityType.COW, 2, 3, 2);
         player.moveTo(target.getX() + 1, target.getY(), target.getZ());
         var cast = CrossingTheAbyss.Server.tryProgramSeparation(player, target, 1);
         helper.assertTrue(cast != null && !abyss.isEnabled(player), "Precision cast must not require maintenance mode");

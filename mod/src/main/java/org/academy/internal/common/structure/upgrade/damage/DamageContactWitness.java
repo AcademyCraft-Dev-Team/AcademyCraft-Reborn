@@ -22,7 +22,7 @@ public final class DamageContactWitness {
     private DamageContactWitness() {}
 
     public static Optional<List<AABB>> resolve(ServerLevel host, ServerPlayer actor, StructureDamage.Cell cell, AABB area) {
-        if (!host.getServer().isSameThread() || actor.serverLevel() != host || !actor.isAlive() || actor.hasDisconnected()
+        if (!host.getServer().isSameThread() || actor.level() != host || !actor.isAlive() || actor.hasDisconnected()
                 || !DestroyBlocksSetting.canDestroyBlocks(actor)
                 || AbilityEffectPolicy.blockDestruction(host) == AbilityEffectPolicy.Decision.DENY) return Optional.empty();
         DamageDomain domain = null;

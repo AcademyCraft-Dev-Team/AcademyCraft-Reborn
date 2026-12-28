@@ -13,7 +13,7 @@ public final class VectorInterceptionTickets {
     public static boolean wasCommitted(ServerPlayer defender, long fingerprint) {
         var bucket = TICKETS.get(defender.getUUID());
         if (bucket == null) return false;
-        var gameTime = defender.serverLevel().getGameTime();
+        var gameTime = defender.level().getGameTime();
         if (bucket.gameTime != gameTime) {
             TICKETS.remove(defender.getUUID());
             return false;
@@ -22,7 +22,7 @@ public final class VectorInterceptionTickets {
     }
 
     public static void commit(ServerPlayer defender, long fingerprint) {
-        var gameTime = defender.serverLevel().getGameTime();
+        var gameTime = defender.level().getGameTime();
         var bucket = TICKETS.compute(defender.getUUID(), (unused, current) ->
                 current == null || current.gameTime != gameTime
                         ? new Ticket(gameTime, new HashSet<>())

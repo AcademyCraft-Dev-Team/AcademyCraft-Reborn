@@ -3,6 +3,7 @@ package org.academy.api.common.attribute;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class PropsMathTest {
     @Test
@@ -97,6 +98,6 @@ class PropsMathTest {
         var maximumJumpStrength = 0.42
                 * (1.0 + PropsMath.dexterityJumpStrengthBonus(2_000.0));
         var protectedDistance = 3.0 + PropsMath.dexteritySafeFallDistanceBonus(2_000.0);
-        assertEquals(true, protectedDistance >= PropsMath.jumpApexHeight(maximumJumpStrength));
+        assertTrue(protectedDistance >= PropsMath.jumpApexHeight(maximumJumpStrength));
     }
 }

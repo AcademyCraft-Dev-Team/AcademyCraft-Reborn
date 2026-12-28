@@ -157,7 +157,7 @@ public final class BreathingBubble extends Skill {
                 AbilitySystemServer.getSystem(player).releaseMaintenanceOccupation(player.getUUID(), skill.getKeyString());
                 return;
             }
-            if (!player.isAlive() || player.hasDisconnected() || player.serverLevel() != level || !skill.isEnabled(player)
+            if (!player.isAlive() || player.hasDisconnected() || player.level() != level || !skill.isEnabled(player)
                     || AbilitySystemServer.getSystem(player).getPlayerStatus(player.getUUID())
                     == AbilityData.Status.OVERLOAD) {
                 Server.stop(player);
@@ -177,14 +177,14 @@ public final class BreathingBubble extends Skill {
         }
 
         @SubscribeEvent
-        public static void stopped(ServerStoppedEvent event) {
+        public static void stopped(ServerStoppedEvent ignored) {
             Server.ACTIVE.clear();
             Server.PROTECTION.clear();
         }
 
         @SubscribeEvent
         public static void moved(EntityEvent.EnteringSection event) {
-            if (event.getEntity() instanceof ServerPlayer player && Server.ACTIVE.get(player) == player.serverLevel()) {
+            if (event.getEntity() instanceof ServerPlayer player && Server.ACTIVE.get(player) == player.level()) {
                 var eye = player.getEyePosition();
                 Server.PROTECTION.computeIfAbsent(player.serverLevel(), unused -> new SectionEntityIndex<>())
                         .update(player.getId(), eye.x, eye.y, eye.z, player);
@@ -236,11 +236,11 @@ public final class BreathingBubble extends Skill {
         }
 
         public static boolean isSustained(ServerPlayer player) {
-            return ACTIVE.get(player) == player.serverLevel();
+            return ACTIVE.get(player) == player.level();
         }
 
         public static boolean protects(LivingEntity target) {
-            if (target instanceof ServerPlayer self && ACTIVE.get(self) == self.serverLevel()) return true;
+            if (target instanceof ServerPlayer self && ACTIVE.get(self) == self.level()) return true;
             var index = PROTECTION.get(target.level());
             if (index == null) return false;
             var eye = target.getEyePosition();
@@ -278,7 +278,7 @@ public final class BreathingBubble extends Skill {
             WaterSuppression.refresh(player.serverLevel(), player.getUUID(), player.getEyePosition(), radius);
             player.setAirSupply(player.getMaxAirSupply());
             if (skill.hasProficiencyMilestone(player, 2)) {
-                for (var target : player.serverLevel().getEntitiesOfClass(LivingEntity.class,
+                for (var target : player.level().getEntitiesOfClass(LivingEntity.class,
                         player.getBoundingBox().inflate(radius), target -> isSupportedTarget(player, target)
                                 && target.getEyePosition().distanceToSqr(player.getEyePosition()) <= radius * radius)) {
                     target.setAirSupply(target.getMaxAirSupply());

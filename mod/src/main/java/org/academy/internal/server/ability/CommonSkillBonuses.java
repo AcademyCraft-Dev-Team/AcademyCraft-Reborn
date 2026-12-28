@@ -25,7 +25,7 @@ final class CommonSkillBonuses {
     private CommonSkillBonuses() {
     }
 
-    static Bonuses calculate(Map<String, SkillData> learnedSkills, int abilityLevel,
+    static Bonuses calculate(@Nullable Map<String, SkillData> learnedSkills, int abilityLevel,
                              boolean commonSkillsAvailable) {
         if (!commonSkillsAvailable || learnedSkills == null || learnedSkills.isEmpty()) return NONE;
 

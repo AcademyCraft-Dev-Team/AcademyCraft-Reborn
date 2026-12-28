@@ -14,6 +14,6 @@ public abstract class MixinMisakaDimensionExit {
     @Inject(method = "removeAfterChangingDimensions", at = @At("HEAD"), cancellable = true)
     private void academy$misakaDimensionExit(CallbackInfo ci) {
         if (MisakaProtectionRuntime.fallback() && !MisakaLifecycleGuard.allowRemoval(
-                (Entity) (Object) this, Entity.RemovalReason.CHANGED_DIMENSION)) ci.cancel();
+                Entity.class.cast(this), Entity.RemovalReason.CHANGED_DIMENSION)) ci.cancel();
     }
 }

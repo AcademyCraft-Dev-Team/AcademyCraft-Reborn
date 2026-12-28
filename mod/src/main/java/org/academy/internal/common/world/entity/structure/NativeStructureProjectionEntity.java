@@ -296,7 +296,7 @@ public final class NativeStructureProjectionEntity extends Entity implements Blo
                 worldCollisionBoxes(), entityBounds, tolerance);
     }
 
-    public OptionalDouble supportSurfaceY(AABB entityBounds, double tolerance) {
+    public OptionalDouble supportSurfaceY(@Nullable AABB entityBounds, double tolerance) {
         return clientOnly || entityBounds == null ? OptionalDouble.empty()
                 : NativeStructureCollisionBoxes.supportSurfaceY(worldCollisionBoxes(), entityBounds, tolerance);
     }

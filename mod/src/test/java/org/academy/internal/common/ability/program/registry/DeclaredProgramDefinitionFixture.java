@@ -1,22 +1,34 @@
 package org.academy.internal.common.ability.program.registry;
 
-import org.academy.api.common.ability.program.registry.PrecisionProgramNodeCatalog;
 import net.minecraft.resources.ResourceLocation;
-import org.academy.api.common.ability.program.ProgramLimits;
 import org.academy.api.common.ability.program.ProgramActionTransaction;
-import org.academy.internal.common.ability.program.ProgramExecutionFrame;
-import org.academy.internal.common.ability.program.ProgramVm;
+import org.academy.api.common.ability.program.ProgramLimits;
 import org.academy.api.common.ability.program.ProgramVmResult;
 import org.academy.api.common.ability.program.compile.CompiledProgram;
+import org.academy.api.common.ability.program.compile.ProgramCompileResult;
+import org.academy.api.common.ability.program.registry.PrecisionProgramNodeCatalog;
+import org.academy.internal.common.ability.program.ProgramExecutionFrame;
+import org.academy.internal.common.ability.program.ProgramVm;
 import org.academy.internal.common.ability.program.editor.DeclaredProgramCatalogFixture;
 
+import java.util.Collection;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
+
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 public final class DeclaredProgramDefinitionFixture {
     private static final Map<ResourceLocation, AbilityProgramDefinition> DEFINITIONS = new ConcurrentHashMap<>();
 
     private DeclaredProgramDefinitionFixture() {}
+
+    public static CompiledProgram assertCompiled(ProgramCompileResult result) {
+        assertTrue(result.valid(), () -> result.diagnostics().toString());
+        var program = result.program();
+        assertNotNull(program);
+        return program;
+    }
 
     public static AbilityProgramDefinition require(ResourceLocation category) {
         return DEFINITIONS.computeIfAbsent(category, id -> {
@@ -30,7 +42,7 @@ public final class DeclaredProgramDefinitionFixture {
         return require(PrecisionProgramNodeCatalog.CONTROL);
     }
 
-    public static java.util.Collection<AbilityProgramDefinition> all() {
+    public static Collection<AbilityProgramDefinition> all() {
         return AbilityProgramDefinitions.all().stream().map(definition -> require(definition.category())).toList();
     }
 

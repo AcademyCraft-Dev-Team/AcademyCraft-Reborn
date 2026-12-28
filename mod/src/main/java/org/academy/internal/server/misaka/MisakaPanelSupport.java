@@ -73,7 +73,7 @@ public final class MisakaPanelSupport {
             MisakaSisterEntity sister,
             MisakaSisterRecord record
     ) {
-        var level = (ServerLevel) player.serverLevel();
+        var level = player.serverLevel();
         var server = level.getServer();
         var overworld = server != null ? server.overworld() : level;
         String playerName = player.getGameProfile().getName();
@@ -136,10 +136,11 @@ public final class MisakaPanelSupport {
         return sister.rosterRecord().orElse(null);
     }
 
-    public static @Nullable SisterInteraction load(ServerPlayer player, UUID entityUuid) {
-        if (player == null || entityUuid == null || !(player.serverLevel() instanceof ServerLevel level)) {
+    public static @Nullable SisterInteraction load(@Nullable ServerPlayer player, @Nullable UUID entityUuid) {
+        if (player == null || entityUuid == null) {
             return null;
         }
+        var level = player.serverLevel();
         var sister = findLoadedEntity(level, entityUuid).orElse(null);
         if (sister == null) {
             return null;

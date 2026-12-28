@@ -20,7 +20,7 @@ final class MountedJetStructureControls {
 
     static void tick(ServerPlayer player) {
         var groups = new HashMap<StructureRef, List<HighSpeedJetNozzle.StructureMount>>();
-        var host = (ServerLevel) player.serverLevel();
+        var host = player.serverLevel();
         if (player.isAlive() && !player.hasDisconnected() && Skills.HIGH_SPEED_JET.get().isEnabled(player)) {
             for (var nozzle : HighSpeedJet.Server.ownedNozzles(host, player)) {
                 if (nozzle.isRemoved() || nozzle.activeTicks() <= 0) continue;

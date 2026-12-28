@@ -18,13 +18,13 @@ public abstract class MixinPlayerList {
     public abstract MinecraftServer getServer();
 
     @Inject(method = "placeNewPlayer", at = @At(value = "INVOKE", target = "Lnet/minecraft/server/network/ServerGamePacketListenerImpl;teleport(DDDFF)V"))
-    private void onPlayerConnect(Connection connection, ServerPlayer player, CommonListenerCookie cookie, CallbackInfo ci) {
+    private void onPlayerConnect(Connection ignoredConnection, ServerPlayer player, CommonListenerCookie ignoredCookie, CallbackInfo ignoredCi) {
         var context = getServer();
         context.getAcademyCraftServer().getAbilitySystemServer().onPlayerLogin(player);
     }
 
     @Inject(method = "remove", at = @At("HEAD"))
-    private void onPlayerDisconnect(ServerPlayer player, CallbackInfo ci) {
+    private void onPlayerDisconnect(ServerPlayer player, CallbackInfo ignoredCi) {
         VectorReflection.Server.clearProtection(player);
         var context = getServer();
         context.getAcademyCraftServer().getAbilitySystemServer().onPlayerLogout(player);

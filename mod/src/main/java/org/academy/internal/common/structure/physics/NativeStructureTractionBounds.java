@@ -1,6 +1,5 @@
 package org.academy.internal.common.structure.physics;
 
-import org.academy.nativebridge.physics.*;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import org.jspecify.annotations.Nullable;
@@ -11,7 +10,7 @@ final class NativeStructureTractionBounds {
     private NativeStructureTractionBounds() {}
 
     static boolean accepts(AABB region, AABB body, Vec3 point, Vec3 target, Vec3 velocity) {
-        if (!finite(point) || !finite(target) || !finite(velocity)) return false;
+        if (isInvalidVector(point) || isInvalidVector(target) || isInvalidVector(velocity)) return false;
         if (region.getXsize() <= MARGIN * 2 || region.getYsize() <= MARGIN * 2 || region.getZsize() <= MARGIN * 2) return false;
         var safe = region.deflate(MARGIN);
         if (safe.getXsize() <= 0 || safe.getYsize() <= 0 || safe.getZsize() <= 0) return false;
@@ -23,7 +22,7 @@ final class NativeStructureTractionBounds {
 
     static @Nullable AABB recentered(AABB region, AABB body, Vec3 point, Vec3 target, Vec3 velocity,
                                      double minimumY, double maximumY, AABB worldBorder) {
-        if (!finite(point) || !finite(target) || !finite(velocity)) return null;
+        if (isInvalidVector(point) || isInvalidVector(target) || isInvalidVector(velocity)) return null;
         double sizeX = region.getXsize(), sizeY = region.getYsize(), sizeZ = region.getZsize();
         if (worldBorder.getXsize() < sizeX || worldBorder.getZsize() < sizeZ
                 || maximumY - minimumY < sizeY) return null;
@@ -42,7 +41,7 @@ final class NativeStructureTractionBounds {
         return Math.max(minimum, Math.min(maximum, value));
     }
 
-    private static boolean finite(Vec3 vector) {
-        return vector != null && Double.isFinite(vector.x) && Double.isFinite(vector.y) && Double.isFinite(vector.z);
+    private static boolean isInvalidVector(Vec3 vector) {
+        return vector == null || !Double.isFinite(vector.x) || !Double.isFinite(vector.y) || !Double.isFinite(vector.z);
     }
 }

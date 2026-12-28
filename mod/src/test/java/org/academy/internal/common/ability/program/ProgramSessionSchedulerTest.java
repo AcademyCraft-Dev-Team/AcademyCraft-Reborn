@@ -15,6 +15,7 @@ import org.junit.jupiter.api.Test;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.concurrent.atomic.AtomicInteger;
 
@@ -181,10 +182,10 @@ class ProgramSessionSchedulerTest {
         for (var index = 0; index < flowNodes.size(); index++) {
             var id = index + 1;
             nodes.add(node(id, flowNodes.get(index)));
-            edges.add(edge(id - 1, "flow", id, "flow"));
+            edges.add(edge(id - 1, id));
         }
         if (flowNodes.size() == 1 && flowNodes.getFirst().equals(LOOP)) {
-            edges.add(edge(1, "flow", 1, "flow"));
+            edges.add(edge(1, 1));
         }
         var types = Map.<ResourceLocation, ProgramNodeType<?>>of(
                 ENTRY, type(ProgramNodeRole.ENTRY, false),
@@ -198,7 +199,7 @@ class ProgramSessionSchedulerTest {
                 types::get
         );
         assertTrue(result.valid(), () -> result.diagnostics().toString());
-        return result.program();
+        return Objects.requireNonNull(result.program());
     }
 
     private static Map<ResourceLocation, ProgramNodeExecutor<?>> executors() {
@@ -261,10 +262,10 @@ class ProgramSessionSchedulerTest {
         return new ProgramGraph.Node(id, type, 1, new JsonObject());
     }
 
-    private static ProgramGraph.Edge edge(int from, String output, int to, String input) {
+    private static ProgramGraph.Edge edge(int from, int to) {
         return new ProgramGraph.Edge(
-                new ProgramGraph.Endpoint(from, output),
-                new ProgramGraph.Endpoint(to, input)
+                new ProgramGraph.Endpoint(from, "flow"),
+                new ProgramGraph.Endpoint(to, "flow")
         );
     }
 

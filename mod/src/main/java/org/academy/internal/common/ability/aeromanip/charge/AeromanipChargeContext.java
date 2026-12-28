@@ -22,7 +22,7 @@ public abstract class AeromanipChargeContext extends ServerContext {
     private boolean released;
 
     protected AeromanipChargeContext(ServerPlayer player, Skill skill) {
-        this(player, skill, player.serverLevel().getGameTime());
+        this(player, skill, player.level().getGameTime());
     }
 
     protected AeromanipChargeContext(ServerPlayer player, Skill skill, long startGameTime) {
@@ -37,7 +37,7 @@ public abstract class AeromanipChargeContext extends ServerContext {
     }
 
     public final long chargeTicks() {
-        return elapsedTicks(startGameTime, player.serverLevel().getGameTime());
+        return elapsedTicks(startGameTime, level().getGameTime());
     }
 
     public final AeromanipChargeTier chargeTier() {
@@ -47,7 +47,7 @@ public abstract class AeromanipChargeContext extends ServerContext {
 
     public final void release() {
         if (ended) return;
-        if (player.hasDisconnected() || !player.isAlive() || player.serverLevel() != initialLevel || !skill.isEnabled(player)) {
+        if (player.hasDisconnected() || !player.isAlive() || level() != initialLevel || !skill.isEnabled(player)) {
             cancel();
             return;
         }
@@ -71,7 +71,7 @@ public abstract class AeromanipChargeContext extends ServerContext {
 
     private void onChargeTick() {
         if (ended || player.hasDisconnected() || !player.isAlive()
-                || player.serverLevel() != initialLevel || !skill.isEnabled(player)) {
+                || level() != initialLevel || !skill.isEnabled(player)) {
             cancel();
             return;
         }
@@ -121,7 +121,7 @@ public abstract class AeromanipChargeContext extends ServerContext {
 
     private final class ChargeTickListener {
         @SubscribeEvent
-        public void onTick(ServerTickEvent.Pre event) {
+        public void onTick(ServerTickEvent.Pre ignored) {
             onChargeTick();
         }
     }

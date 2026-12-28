@@ -32,7 +32,7 @@ public final class MisakaOrbitalCharge {
     private MisakaOrbitalCharge() {
     }
 
-    public static float chargeNeed(MinecraftServer server) {
+    public static float chargeNeed(@Nullable MinecraftServer server) {
         var academy = server == null ? null : server.getAcademyCraftServer();
         if (academy == null) {
             return 1000.0f;
@@ -40,7 +40,7 @@ public final class MisakaOrbitalCharge {
         return Math.max(1.0f, academy.getGenericConfig().misakaOrbitalStrikeChargeNeedMsk);
     }
 
-    public static float chargeRate(MinecraftServer server) {
+    public static float chargeRate(@Nullable MinecraftServer server) {
         var academy = server == null ? null : server.getAcademyCraftServer();
         if (academy == null) {
             return 200.0f;
@@ -52,13 +52,13 @@ public final class MisakaOrbitalCharge {
         return Math.max(0.0f, rate);
     }
 
-    public static void clear(UUID playerUuid) {
+    public static void clear(@Nullable UUID playerUuid) {
         if (playerUuid != null) {
             SESSIONS.remove(playerUuid);
         }
     }
 
-    public static void clear(ServerPlayer player) {
+    public static void clear(@Nullable ServerPlayer player) {
         if (player == null) {
             return;
         }
@@ -68,7 +68,7 @@ public final class MisakaOrbitalCharge {
 
     public static boolean tickCharge(
             ServerPlayer player,
-            UUID satelliteId,
+            @Nullable UUID satelliteId,
             InteractionContext aim
     ) {
         var server = player.serverLevel().getServer();

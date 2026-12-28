@@ -1,16 +1,16 @@
 package org.academy.internal.server.ability.gametest;
 
-import java.util.Collection;
-import net.neoforged.neoforge.gametest.GameTestHolder;
-import net.minecraft.gametest.framework.TestFunction;
 import net.minecraft.gametest.framework.GameTestGenerator;
 import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.gametest.framework.TestFunction;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.level.block.Rotation;
+import net.neoforged.neoforge.gametest.GameTestHolder;
 import org.academy.AcademyCraft;
+import org.academy.api.common.gametest.GameTestData;
 import org.academy.internal.common.ability.AbilityCategories;
 import org.academy.internal.common.ability.Skills;
 import org.academy.internal.common.ability.accelerator.reflection.VectorAttackScope;
@@ -18,9 +18,12 @@ import org.academy.internal.common.ability.accelerator.reflection.VectorHealthLe
 import org.academy.internal.common.ability.accelerator.skills.lv4.VectorReflection;
 import org.academy.internal.common.attachment.AttachmentTypes;
 import org.academy.internal.common.world.damagesource.TrueDamageCompatibility;
-import org.apache.commons.lang3.tuple.Pair;
-import org.academy.api.common.gametest.GameTestData;
 import org.academy.internal.server.ability.AbilitySystemServer;
+import org.apache.commons.lang3.tuple.Pair;
+
+import java.util.Collection;
+import java.util.Objects;
+import java.util.function.Supplier;
 
 import static org.academy.internal.server.ability.gametest.HostileTargetGameTests.check;
 import static org.academy.internal.server.ability.gametest.HostileTargetGameTests.player;
@@ -58,7 +61,7 @@ public final class VectorHealthProtectionGameTests {
         data.setAcademyMaxCp(1000);
         data.getCpData().setMaxCP(1000);
         data.getCpData().setAvailableCP(1000);
-        player.getAttribute(Attributes.MAX_HEALTH).setBaseValue(40);
+        Objects.requireNonNull(player.getAttribute(Attributes.MAX_HEALTH)).setBaseValue(40);
         player.setHealth(20);
 
         var skill = Skills.VECTOR_REFLECTION.get();
@@ -103,7 +106,7 @@ public final class VectorHealthProtectionGameTests {
         player.heal(4);
         near(helper, 40, player.getHealth(), "healing above maximum");
         near(helper, 40, player.getEntityData().get(healthId), "stored health after capped healing");
-        player.getAttribute(Attributes.MAX_HEALTH).setBaseValue(32);
+        Objects.requireNonNull(player.getAttribute(Attributes.MAX_HEALTH)).setBaseValue(32);
         VectorReflection.Server.maintainProtection(player);
         var atLimit = player.getData(AttachmentTypes.VECTOR_OWNER_HEALTH);
         check(helper, atLimit.newerThan(reduced, true) && atLimit.maximum() == 32 && atLimit.health() == 32,
@@ -150,7 +153,7 @@ public final class VectorHealthProtectionGameTests {
             near(helper, cp, system.getPlayerAvailableCP(victim.getUUID()), "probe or query charged CP");
             near(helper, 20, victim.getHealth(), "probe or query changed health");
             var calls = new int[1];
-            java.util.function.Supplier<Pair<Boolean, Float>> settle = () -> Pair.of(true, (float) ++calls[0]);
+            Supplier<Pair<Boolean, Float>> settle = () -> Pair.of(true, (float) ++calls[0]);
             VectorAttackScope.attack(victim, source, () -> {
                 var first = VectorAttackScope.resolve(victim, source, 20, settle);
                 check(helper, !VectorAttackScope.blockExternalIncrease(victim, 0, 1, 1), "partial admission was lost");

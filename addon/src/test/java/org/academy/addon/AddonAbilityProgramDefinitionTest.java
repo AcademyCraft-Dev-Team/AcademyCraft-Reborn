@@ -1,15 +1,16 @@
 package org.academy.addon;
 
 import com.google.gson.JsonObject;
+import com.google.gson.JsonPrimitive;
 import net.minecraft.resources.ResourceLocation;
 import org.academy.AcademyCraft;
 import org.academy.api.common.ability.program.*;
-import org.academy.api.common.ability.program.ProgramCatalogs;
 import org.academy.api.common.ability.program.migration.PrecisionProgramAliases;
 import org.academy.api.common.ability.program.precision.PrecisionGraph;
 import org.academy.api.common.ability.program.registry.CommonProgramNodeIds;
 import org.academy.api.common.ability.program.registry.PrecisionProgramNodeCatalog;
 import org.academy.api.common.ability.program.registry.PrecisionProgramNodeIds;
+import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 
 import java.util.*;
@@ -18,6 +19,7 @@ import java.util.stream.Collectors;
 import static org.academy.AcademyPresentation.PROGRAM_EDITORS;
 import static org.academy.AcademyServices.PROGRAM_CATALOGS;
 import static org.academy.AcademyServices.PROGRAM_RUNTIME;
+import static org.academy.addon.program.AddonProgramFixture.assertEntry;
 import static org.junit.jupiter.api.Assertions.*;
 
 class AddonAbilityProgramDefinitionTest {
@@ -39,11 +41,11 @@ class AddonAbilityProgramDefinitionTest {
     private static int precisionOptions(PrecisionGraph.NodeKind kind) {
         var catalog = PROGRAM_CATALOGS.precision().editorCatalog();
         return PROGRAM_EDITORS.options(
-                catalog.entry(PrecisionProgramNodeIds.id(kind)),
-                "parameter", new com.google.gson.JsonPrimitive(kind.defaultParameter())).size();
+                assertEntry(catalog, PrecisionProgramNodeIds.id(kind)),
+                "parameter", new JsonPrimitive(kind.defaultParameter())).size();
     }
 
-    @org.junit.jupiter.api.BeforeAll
+    @BeforeAll
     static void registerPrograms() {
         AddonPrograms.setup();
     }
@@ -65,12 +67,12 @@ class AddonAbilityProgramDefinitionTest {
         assertNotNull(definition.executors().find(CommonProgramNodeIds.BOOLEAN_CONSTANT));
         assertNotNull(definition.executors().find(
                 PrecisionProgramNodeIds.id(PrecisionGraph.NodeKind.CASTER)));
-        var expected = new java.util.HashSet<>(PROGRAM_CATALOGS.commonTypes().keySet());
+        var expected = new HashSet<>(PROGRAM_CATALOGS.commonTypes().keySet());
         expected.addAll(PROGRAM_CATALOGS.precision().categoryNodeTypes().keySet());
-        java.util.List.copyOf(expected).stream().map(PROGRAM_CATALOGS::variant)
-                .filter(java.util.Objects::nonNull).forEach(expected::add);
+        List.copyOf(expected).stream().map(PROGRAM_CATALOGS::variant)
+                .filter(Objects::nonNull).forEach(expected::add);
         assertEquals(expected, definition.editorCatalog().entries().stream()
-                .map(entry -> entry.id()).collect(java.util.stream.Collectors.toSet()));
+                .map(ProgramCatalogs.Entry::id).collect(Collectors.toSet()));
     }
 
     @Test
@@ -170,7 +172,7 @@ class AddonAbilityProgramDefinitionTest {
                 PrecisionGraph.NodeKind.POSITION_OFFSET
         )) {
             assertEquals(ProgramCatalogs.Group.TARGET,
-                    catalog.entry(PrecisionProgramNodeIds.id(kind)).group(), kind.name());
+                    assertEntry(catalog, PrecisionProgramNodeIds.id(kind)).group(), kind.name());
         }
         for (var kind : List.of(
                 PrecisionGraph.NodeKind.ENTITY_TO_SET,
@@ -179,19 +181,19 @@ class AddonAbilityProgramDefinitionTest {
                 PrecisionGraph.NodeKind.SUBTRACT_SET,
                 PrecisionGraph.NodeKind.ENTITY_POSITION
         )) {
-            assertFalse(catalog.entry(PrecisionProgramNodeIds.id(kind)).visible(), kind.name());
+            assertFalse(assertEntry(catalog, PrecisionProgramNodeIds.id(kind)).visible(), kind.name());
             assertNotNull(PrecisionProgramAliases.legacy(kind));
         }
-        assertFalse(catalog.entry(PrecisionProgramNodeIds.id(
+        assertFalse(assertEntry(catalog, PrecisionProgramNodeIds.id(
                 PrecisionGraph.NodeKind.CASTER)).visible());
-        assertTrue(catalog.entry(CommonProgramNodeIds.CASTER).visible());
-        assertTrue(catalog.entry(CommonProgramNodeIds.LOOK_TARGET).visible());
-        var controlledRoster = catalog.entry(PrecisionProgramNodeIds.id(
+        assertTrue(assertEntry(catalog, CommonProgramNodeIds.CASTER).visible());
+        assertTrue(assertEntry(catalog, CommonProgramNodeIds.LOOK_TARGET).visible());
+        var controlledRoster = assertEntry(catalog, PrecisionProgramNodeIds.id(
                 PrecisionGraph.NodeKind.ROSTER));
         assertTrue(controlledRoster.categoryRestricted());
         assertEquals(PrecisionProgramNodeCatalog.CONTROL,
                 controlledRoster.exclusiveCategory().orElseThrow());
-        var commonTargetQuery = catalog.entry(CommonProgramNodeIds.ENTITIES_AROUND);
+        var commonTargetQuery = assertEntry(catalog, CommonProgramNodeIds.ENTITIES_AROUND);
         assertFalse(commonTargetQuery.categoryRestricted());
         assertTrue(commonTargetQuery.exclusiveCategory().isEmpty());
     }

@@ -1,9 +1,8 @@
 package org.academy.internal.common.ability.electromaster.skystrike;
 
-import org.academy.api.common.network.AcademyStreamCodecs;
 import io.netty.buffer.Unpooled;
-import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.world.phys.Vec3;
+import org.academy.api.common.network.AcademyStreamCodecs;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;

@@ -6,11 +6,12 @@
   },
   "display": {
     "announce_to_chat": false,
-    "background": "academy:gui/advancements/ability_background",
+    "background": "academy:textures/gui/advancements/ability_background.png",
     "description": {
       "translate": "advancements.academy.ability.root.description"
     },
     "icon": {
+      "count": 1,
       "id": "academy:icon"
     },
     "show_toast": false,

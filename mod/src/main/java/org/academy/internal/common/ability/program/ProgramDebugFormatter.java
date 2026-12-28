@@ -3,6 +3,7 @@ package org.academy.internal.common.ability.program;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.world.entity.Entity;
 import org.academy.api.common.ability.program.*;
+import org.jspecify.annotations.Nullable;
 
 import java.math.BigDecimal;
 import java.util.ArrayList;
@@ -16,7 +17,7 @@ public final class ProgramDebugFormatter {
     private ProgramDebugFormatter() {
     }
 
-    public static String render(String text, Object value) {
+    public static String render(@Nullable String text, Object value) {
         var formatted = formatValue(value);
         var template = text == null ? "" : text.replace('\r', ' ').replace('\n', ' ');
         var result = template.contains("{value}")
@@ -28,24 +29,24 @@ public final class ProgramDebugFormatter {
     }
 
     public static String formatValue(Object value) {
-        if (value instanceof ProgramStructureReference structure) {
-            return structure.reference().backend() + " [" + structure.reference().id()
-                    + ", " + structure.reference().dimension() + ", runtime=" + structure.runtimeId() + "]";
+        if (value instanceof ProgramStructureReference(var reference, var runtimeId)) {
+            return reference.backend() + " [" + reference.id()
+                    + ", " + reference.dimension() + ", runtime=" + runtimeId + "]";
         }
         if (value instanceof Entity entity) {
             return entity.getDisplayName().getString()
                     + " [" + BuiltInRegistries.ENTITY_TYPE.getKey(entity.getType())
                     + ", " + entity.getStringUUID() + "]";
         }
-        if (value instanceof ProgramWorldPosition position) {
-            return position.dimension() + " @ " + vector(position.x(), position.y(), position.z());
+        if (value instanceof ProgramWorldPosition(var dimension, var x, var y, var z)) {
+            return dimension + " @ " + vector(x, y, z);
         }
-        if (value instanceof ProgramBlockPosition position) {
-            return position.dimension() + " @ (" + position.x() + ", "
-                    + position.y() + ", " + position.z() + ")";
+        if (value instanceof ProgramBlockPosition(var dimension, var x, var y, var z)) {
+            return dimension + " @ (" + x + ", "
+                    + y + ", " + z + ")";
         }
-        if (value instanceof ProgramDirection direction) {
-            return vector(direction.x(), direction.y(), direction.z());
+        if (value instanceof ProgramDirection(var x, var y, var z)) {
+            return vector(x, y, z);
         }
         if (value instanceof ProgramVector direction) {
             return vector(direction.x(), direction.y(), direction.z());

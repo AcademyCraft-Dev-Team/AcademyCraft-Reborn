@@ -57,7 +57,7 @@ public record VectorHealthSnapshot(UUID owner, int entityId, ResourceLocation di
         int now = player.tickCount;
         if (continuing && active && previous.health == health && previous.maximum == maximum
                 && now - previous.tick >= 0 && now - previous.tick < CALIBRATION_INTERVAL) return;
-        player.setData(type, new VectorHealthSnapshot(player.getUUID(), player.getId(), player.serverLevel().dimension().location(),
+        player.setData(type, new VectorHealthSnapshot(player.getUUID(), player.getId(), player.level().dimension().location(),
                 continuing ? previous.generation : NEXT_GENERATION.incrementAndGet(),
                 continuing ? previous.revision + 1 : 1, active && health > 0, health, maximum, now));
     }

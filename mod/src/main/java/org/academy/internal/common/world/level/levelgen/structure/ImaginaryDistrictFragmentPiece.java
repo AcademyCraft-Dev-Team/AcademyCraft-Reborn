@@ -1,9 +1,8 @@
 package org.academy.internal.common.world.level.levelgen.structure;
 
-import net.minecraft.nbt.NbtUtils;
-import org.academy.api.common.data.TagValues;
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.NbtUtils;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.Level;
@@ -16,6 +15,7 @@ import net.minecraft.world.level.chunk.ChunkGenerator;
 import net.minecraft.world.level.levelgen.structure.BoundingBox;
 import net.minecraft.world.level.levelgen.structure.StructurePiece;
 import net.minecraft.world.level.levelgen.structure.pieces.StructurePieceSerializationContext;
+import org.academy.api.common.data.TagValues;
 import org.academy.internal.common.attachment.AttachmentTypes;
 import org.academy.internal.common.world.level.material.Fluids;
 
@@ -82,7 +82,7 @@ final class ImaginaryDistrictFragmentPiece extends StructurePiece {
                 if (!layout.includes(localX, localZ)) continue;
                 int depth = layout.poolDepth(localX, localZ);
                 int ceiling = origin.getY() + layout.clearance(localX, localZ);
-                if (core && !acceptsColumn(level, cursor, x, z, origin.getY() - depth, ceiling + 1)) return;
+                if (core && isColumnBlocked(level, cursor, x, z, origin.getY() - depth, ceiling + 1)) return;
             }
         }
         for (int z = minZ; z <= maxZ; z++) {
@@ -93,7 +93,7 @@ final class ImaginaryDistrictFragmentPiece extends StructurePiece {
                 int floor = origin.getY();
                 int depth = layout.poolDepth(localX, localZ);
                 int ceiling = floor + layout.clearance(localX, localZ);
-                if (!core && !acceptsColumn(level, cursor, x, z, floor, ceiling + 1)) continue;
+                if (!core && isColumnBlocked(level, cursor, x, z, floor, ceiling + 1)) continue;
                 for (int y = floor + 1; y <= ceiling; y++) {
                     level.setBlock(cursor.set(x, y, z), CAVE_AIR, Block.UPDATE_CLIENTS);
                 }
@@ -120,13 +120,13 @@ final class ImaginaryDistrictFragmentPiece extends StructurePiece {
                 Optional.of(new ImaginaryDistrictFragmentChunk(origin, Set.copyOf(poolCells))));
     }
 
-    private static boolean acceptsColumn(
+    private static boolean isColumnBlocked(
             WorldGenLevel level, BlockPos.MutableBlockPos cursor, int x, int z, int minY, int maxY
     ) {
         for (int y = minY; y <= maxY; y++) {
             var state = level.getBlockState(cursor.set(x, y, z));
-            if (state.hasBlockEntity() || state.is(Blocks.BEDROCK) || !state.getFluidState().isEmpty()) return false;
+            if (state.hasBlockEntity() || state.is(Blocks.BEDROCK) || !state.getFluidState().isEmpty()) return true;
         }
-        return true;
+        return false;
     }
 }

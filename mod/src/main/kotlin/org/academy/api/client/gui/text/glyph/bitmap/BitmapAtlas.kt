@@ -8,7 +8,7 @@ import org.lwjgl.system.MemoryUtil
 import java.nio.ByteBuffer
 import java.util.concurrent.locks.ReentrantLock
 
-class BitmapAtlas private constructor(private val pageSize: Int, private val padding: Int) {
+class BitmapAtlas private constructor(private val padding: Int) {
     data class Reservation(val page: AtlasPage, val rect: AtlasRect, val inkRect: AtlasRect)
 
     private val pages = ArrayList<AtlasPage>()
@@ -24,7 +24,7 @@ class BitmapAtlas private constructor(private val pageSize: Int, private val pad
                 if (slot != null) return reservation(candidate, slot, width, height)
             }
 
-            val newPage = AtlasPage(pageSize, GpuFormat.R8_UNORM, "bitmap_atlas_page_" + pages.size)
+            val newPage = AtlasPage(AtlasSpec.BITMAP_ATLAS_SIZE, GpuFormat.R8_UNORM, "bitmap_atlas_page_" + pages.size)
             val newSlot = newPage.reserve(slotWidth, slotHeight)
             if (newSlot == null) {
                 newPage.close()
@@ -97,6 +97,6 @@ class BitmapAtlas private constructor(private val pageSize: Int, private val pad
 
     companion object {
         fun create(padding: Int = AtlasSpec.DEFAULT_ATLAS_PADDING): BitmapAtlas =
-            BitmapAtlas(AtlasSpec.BITMAP_ATLAS_SIZE, padding)
+            BitmapAtlas(padding)
     }
 }

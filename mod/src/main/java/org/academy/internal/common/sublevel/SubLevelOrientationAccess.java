@@ -30,7 +30,7 @@ public final class SubLevelOrientationAccess implements OrientationBackendAccess
         var id = new SubLevelId(reference.id());
         var subLevel = runtime.get(id).orElse(null);
         var activation = SubLevelActivationRegistry.find(id).orElse(null);
-        if (subLevel == null || !active(subLevel) || activation == null
+        if (subLevel == null || inactive(subLevel) || activation == null
                 || activation.generation() != reference.generation()) return Optional.empty();
         var snapshot = runtime.universe().angularMotion(id).orElse(null);
         var boxes = runtime.localCollisionBoxes(id);
@@ -56,7 +56,7 @@ public final class SubLevelOrientationAccess implements OrientationBackendAccess
         if (runtime == null || runtime.host() != host) return new Nearby(List.of(), true);
         var bodies = new ArrayList<Body>();
         for (var subLevel : runtime.subLevels()) {
-            if (!active(subLevel)) continue;
+            if (inactive(subLevel)) continue;
             var motion = runtime.universe().motion(subLevel.id()).orElse(null);
             if (motion == null) return new Nearby(bodies, false);
             var worldBounds = runtime.universe().isSimulationPaused(subLevel.id())
@@ -87,8 +87,8 @@ public final class SubLevelOrientationAccess implements OrientationBackendAccess
                 new PhysicsVector(angularVelocity.x, angularVelocity.y, angularVelocity.z));
     }
 
-    private static boolean active(SubLevel subLevel) {
-        return subLevel.state() == SubLevelState.ACTIVE || subLevel.state() == SubLevelState.SLEEPING;
+    private static boolean inactive(SubLevel subLevel) {
+        return subLevel.state() != SubLevelState.ACTIVE && subLevel.state() != SubLevelState.SLEEPING;
     }
 
     @Override public Optional<LinearBody> observeLinear(ServerLevel host, StructureRef reference) {

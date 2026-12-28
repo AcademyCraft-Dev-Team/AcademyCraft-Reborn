@@ -19,7 +19,7 @@ public final class ElectromasterSkillMigration {
         var shield = skills.remove(SHIELD);
         var sand = skills.get(IRON_SAND);
         if (shield == null && sand == null) return false;
-        if (sand == null || !(sand instanceof CommonSkillData)) {
+        if (!(sand instanceof CommonSkillData)) {
             var replacement = new CommonSkillData();
             if (sand != null) replacement.setProficiency(sand.getProficiency());
             sand = replacement;

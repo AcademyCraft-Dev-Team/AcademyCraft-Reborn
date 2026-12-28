@@ -1,4 +1,5 @@
 package org.academy.internal.common.ability.accelerator.reflection.compat;
+import org.jspecify.annotations.Nullable;
 
 import java.util.HashMap;
 import com.mojang.serialization.JsonOps;
@@ -48,7 +49,7 @@ public final class VectorCompatProfileRegistry extends SimpleJsonResourceReloadL
         return mode;
     }
 
-    public static void setMode(VectorCompatibilityMode newMode) {
+    public static void setMode(@Nullable VectorCompatibilityMode newMode) {
         mode = newMode == null ? VectorCompatibilityMode.SAFE : newMode;
     }
 

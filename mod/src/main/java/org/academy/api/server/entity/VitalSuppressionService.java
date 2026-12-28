@@ -17,7 +17,7 @@ public final class VitalSuppressionService {
     private VitalSuppressionService() {}
 
     public static float protectedHealth(LivingEntity subject) {
-        return provider.protectedHealth(subject);
+        return provider().protectedHealth(subject);
     }
 
     public static @Nullable VitalSuppressionLease suppressDamageIntent(LivingDamageIntentEvent event,
@@ -41,41 +41,41 @@ public final class VitalSuppressionService {
     }
 
     public static VitalSuppressionLease acquire(LivingEntity subject, ResourceLocation source, int durationTicks) {
-        return provider.acquire(subject, source, durationTicks);
+        return provider().acquire(subject, source, durationTicks);
     }
 
     public static VitalSuppressionLease acquireCommitted(LivingEntity subject, ResourceLocation source,
                                                          int durationTicks, float committedHealth) {
-        return provider.acquireCommitted(subject, source, durationTicks, committedHealth);
+        return provider().acquireCommitted(subject, source, durationTicks, committedHealth);
     }
 
     public static VitalSuppressionLease acquireExpected(LivingEntity subject, ResourceLocation source,
                                                         int durationTicks, float remainingHealth) {
-        return provider.acquireExpected(subject, source, durationTicks, remainingHealth);
+        return provider().acquireExpected(subject, source, durationTicks, remainingHealth);
     }
 
     public static float projectedHealth(LivingEntity subject, float observed) {
-        return provider.projectedHealth(subject, observed);
+        return provider().projectedHealth(subject, observed);
     }
 
     public static boolean isRawRead(LivingEntity subject) {
-        return provider.isRawRead(subject);
+        return provider().isRawRead(subject);
     }
 
     public static <T> T rawRead(LivingEntity subject, Supplier<T> reader) {
-        return provider.rawRead(subject, reader);
+        return provider().rawRead(subject, reader);
     }
 
     public static float clampHealthWrite(LivingEntity subject, float requested) {
-        return provider.clampHealthWrite(subject, requested);
+        return provider().clampHealthWrite(subject, requested);
     }
 
     public static boolean commitHealthWrite(LivingEntity subject, float requested, DoublePredicate writer) {
-        return provider.commitHealthWrite(subject, requested, writer);
+        return provider().commitHealthWrite(subject, requested, writer);
     }
 
     public static void recordCommittedHealth(LivingEntity subject, float health) {
-        provider.recordCommittedHealth(subject, health);
+        provider().recordCommittedHealth(subject, health);
     }
 
     public static boolean isSuppressed(LivingEntity subject) {
@@ -98,6 +98,10 @@ public final class VitalSuppressionService {
     }
 
     private static volatile @Nullable Provider provider;
+
+    private static Provider provider() {
+        return Objects.requireNonNull(provider, "VitalSuppressionService has not been initialized");
+    }
 
     public static synchronized void install(Provider implementation) {
         if (provider != null) throw new IllegalStateException("VitalSuppressionService already initialized");

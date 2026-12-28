@@ -2,6 +2,7 @@ package org.academy.addon.client.model;
 
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
+import com.mojang.blaze3d.vertex.PoseStack;
 import net.minecraft.client.model.geom.ModelPart;
 import org.academy.addon.client.renderer.entity.state.DarkmatterCreatureRenderState;
 import org.junit.jupiter.api.Test;
@@ -11,11 +12,7 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 
-import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertNotEquals;
-import static org.junit.jupiter.api.Assertions.assertTrue;
-import static org.junit.jupiter.api.Assertions.fail;
+import static org.junit.jupiter.api.Assertions.*;
 
 class DarkmatterCreatureModelTest {
     private static final Path SOURCE = Path.of("docs/models/darkmatter_creature/darkmatter_creature.bbmodel");
@@ -127,7 +124,7 @@ class DarkmatterCreatureModelTest {
         var low = DarkmatterCreatureModel.createLowDetailBodyLayer().bakeRoot();
         assertEquals(full.getAllParts().count(), low.getAllParts().count());
         var count = new int[1];
-        low.visit(new com.mojang.blaze3d.vertex.PoseStack(), (pose, path, index, cube) -> count[0]++);
+        low.visit(new PoseStack(), (pose, path, index, cube) -> count[0]++);
         assertEquals(95, count[0]);
     }
 

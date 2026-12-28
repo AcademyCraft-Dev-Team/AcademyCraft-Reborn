@@ -9,6 +9,7 @@ import net.neoforged.neoforge.client.event.ClientTickEvent;
 import org.academy.internal.common.network.SubLevelMiningProgressPacket;
 import org.academy.internal.common.structure.space.NativeStructureView;
 import org.academy.internal.common.sublevel.SubLevelId;
+import org.jspecify.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -25,7 +26,7 @@ public final class SubLevelMiningClient {
     }
 
     @SubscribeEvent
-    public static void beginTick(ClientTickEvent.Pre event) {
+    public static void beginTick(ClientTickEvent.Pre ignored) {
         ticks++;
         if (ticks % 20 == 0) purge();
     }
@@ -49,7 +50,7 @@ public final class SubLevelMiningClient {
         entry.updatedTick = ticks;
     }
 
-    public static Map<BlockPos, Integer> cracks(SubLevelId id, NativeStructureView view) {
+    public static Map<BlockPos, Integer> cracks(@Nullable SubLevelId id, @Nullable NativeStructureView view) {
         var result = new HashMap<BlockPos, Integer>();
         if (id == null || view == null) return result;
         for (var entry : ENTRIES.entrySet()) {

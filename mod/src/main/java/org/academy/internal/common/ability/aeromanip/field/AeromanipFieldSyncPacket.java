@@ -93,7 +93,7 @@ public final class AeromanipFieldSyncPacket extends Packet<ClientPacketListener,
         var trackingRadius = Math.max(32.0, field.radius() + field.length() + 8.0);
         var center = field.center();
         for (var viewer : server.getPlayerList().getPlayers()) {
-            if (viewer != owner && !viewer.serverLevel().dimension().equals(field.dimension())) continue;
+            if (viewer != owner && !viewer.level().dimension().equals(field.dimension())) continue;
             if (viewer == owner || viewer.distanceToSqr(center) <= trackingRadius * trackingRadius)
                 packet.sendTo(viewer);
         }

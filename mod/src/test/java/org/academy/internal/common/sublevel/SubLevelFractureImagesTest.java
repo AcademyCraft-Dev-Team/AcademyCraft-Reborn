@@ -2,12 +2,14 @@ package org.academy.internal.common.sublevel;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.IntArrayTag;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.resources.ResourceLocation;
 import org.academy.internal.common.structure.transaction.StructureTransactionJournal;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
+import java.io.IOException;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
@@ -58,7 +60,7 @@ class SubLevelFractureImagesTest {
             images.add(new StructureTransactionJournal.Cell(new BlockPos(i, 0, 0), payload));
         }
         var journal = StructureTransactionJournal.atomicOnly(directory);
-        var failure = assertThrows(java.io.IOException.class, () -> journal.persist(record(SubLevelFractures.envelope(images))));
+        var failure = assertThrows(IOException.class, () -> journal.persist(record(SubLevelFractures.envelope(images))));
         assertTrue(failure.getMessage().contains("too large"));
         assertTrue(journal.readSnapshot().records().isEmpty());
     }
@@ -68,7 +70,7 @@ class SubLevelFractureImagesTest {
         var legacy = new CompoundTag(); var images = new ListTag(); images.add(image); legacy.put("images", images);
         assertEquals(new BlockPos(2, 3, 4), SubLevelFractures.cells(record(List.of(new StructureTransactionJournal.Cell(BlockPos.ZERO, legacy)))).getFirst().position());
         var packed = SubLevelFractures.envelope(List.of(new StructureTransactionJournal.Cell(BlockPos.ZERO, new CompoundTag()))).getFirst().payload();
-        packed.put("indices", new net.minecraft.nbt.IntArrayTag(new int[] {-1}));
+        packed.put("indices", new IntArrayTag(new int[] {-1}));
         assertThrows(IllegalStateException.class, () -> SubLevelFractures.cells(record(List.of(new StructureTransactionJournal.Cell(BlockPos.ZERO, packed)))));
     }
 

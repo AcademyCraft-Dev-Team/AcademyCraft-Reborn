@@ -44,7 +44,7 @@ public final class HyperNetworkRelaySatelliteItem extends Item implements GeoIte
         return key;
     }
 
-    public static void setTargetDimension(ItemStack stack, ResourceKey<Level> dimension) {
+    public static void setTargetDimension(@Nullable ItemStack stack, @Nullable ResourceKey<Level> dimension) {
         if (stack == null || dimension == null || Level.OVERWORLD.equals(dimension)) {
             return;
         }

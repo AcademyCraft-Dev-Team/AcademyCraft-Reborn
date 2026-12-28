@@ -141,9 +141,9 @@ public final class DarkmatterVisualPacket extends Packet<ClientPacketListener, D
                                   @Nullable DirectionalArea area,
                                   float alpha, float beta, float gamma, int variant, Vec3 direction,
                                   @Nullable SurfaceContact surfaceContact, float roll) {
-        if (entityId < -1 || !Double.isFinite(position.lengthSqr()) || !finiteBound(width, 32)
-                || !finiteBound(height, 64) || !finiteBound(range, 512) || (parts & ~RepairVisualParts.ALL) != 0
-                || !finiteBound(alpha, 16) || !finiteBound(beta, 16) || !finiteBound(gamma, 16)
+        if (entityId < -1 || !Double.isFinite(position.lengthSqr()) || outOfBounds(width, 32)
+                || outOfBounds(height, 64) || outOfBounds(range, 512) || (parts & ~RepairVisualParts.ALL) != 0
+                || outOfBounds(alpha, 16) || outOfBounds(beta, 16) || outOfBounds(gamma, 16)
                 || variant < -1 || variant > 32
                 || !Float.isFinite(roll)) {
             throw new IllegalArgumentException("Invalid matter visual state");
@@ -162,7 +162,7 @@ public final class DarkmatterVisualPacket extends Packet<ClientPacketListener, D
         this.roll = kind == Kind.CUT || kind == Kind.WING_STRIKE ? roll : 0.0f;
     }
 
-    private static boolean finiteBound(float value, float max) { return Float.isFinite(value) && value >= 0 && value <= max; }
+    private static boolean outOfBounds(float value, float max) { return !Float.isFinite(value) || value < 0 || value > max; }
 
     private static Vec3 normalizedDirection(Vec3 vector) {
         if (vector == null || !Double.isFinite(vector.x) || !Double.isFinite(vector.y) || !Double.isFinite(vector.z)) {

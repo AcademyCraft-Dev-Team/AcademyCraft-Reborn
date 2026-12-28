@@ -511,11 +511,11 @@ public final class DarkmatterCreation extends Skill {
             return new ProgramCreationResult(SummonResult.SUMMONED, creature.getUUID());
         }
 
-        public static void discardProgramCreated(ServerPlayer player, UUID uuid) {
+        public static void discardProgramCreated(@Nullable ServerPlayer player, @Nullable UUID uuid) {
             if (player != null && uuid != null) discardOne(player, uuid);
         }
 
-        public static void removeOwned(ServerPlayer player, UUID uuid) {
+        public static void removeOwned(@Nullable ServerPlayer player, @Nullable UUID uuid) {
             if (player == null || uuid == null) return;
             var removed = new boolean[1];
             updateData(player, data -> removed[0] = data.removeSummon(uuid) > 0.0f);
@@ -524,8 +524,8 @@ public final class DarkmatterCreation extends Skill {
         }
 
         private static boolean discardOne(ServerPlayer player, UUID uuid) {
-            var server = player.level().getServer();
-            if (server != null) for (var level : server.getAllLevels()) {
+            var server = player.serverLevel().getServer();
+            for (var level : server.getAllLevels()) {
                 if (level.getEntity(uuid) instanceof DarkmatterBeetle creature
                         && creature.isOwnedBy(player)) {
                     creature.discard();
@@ -578,8 +578,7 @@ public final class DarkmatterCreation extends Skill {
                 discardAll(player);
                 return;
             }
-            var server = player.level().getServer();
-            if (server == null) return;
+            var server = player.serverLevel().getServer();
             for (var record : records)
                 record.uuid().ifPresent(uuid -> {
                     DarkmatterBeetle loaded = null;
@@ -755,7 +754,7 @@ public final class DarkmatterCreation extends Skill {
     }
 
     private static int decodeBoundedCount(ByteBuf buf, int maximum, String field) {
-        var count = ByteBufCodecs.VAR_INT.decode(buf);
+        int count = ByteBufCodecs.VAR_INT.decode(buf);
         if (count < 0 || count > maximum) {
             throw new DecoderException(field + " count " + count + " is outside 0.." + maximum);
         }
@@ -996,7 +995,7 @@ public final class DarkmatterCreation extends Skill {
                 });
         public final SummonResult result;
 
-        public SummonResultPacket(SummonResult result) {
+        public SummonResultPacket(@Nullable SummonResult result) {
             this.result = result == null ? SummonResult.SPAWN_FAILED : result;
         }
 

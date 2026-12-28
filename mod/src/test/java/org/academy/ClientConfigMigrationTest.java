@@ -1,5 +1,6 @@
 package org.academy;
 
+import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import com.mojang.blaze3d.platform.InputConstants;
 import org.academy.api.client.input.InputSystem;
@@ -63,7 +64,7 @@ class ClientConfigMigrationTest {
                 """).getAsJsonObject();
         var section = config.getAsJsonObject("custom");
         var keys = section.getAsJsonObject("keyBindings");
-        var fingerprints = new com.google.gson.JsonObject();
+        var fingerprints = new JsonObject();
         fingerprints.addProperty("pair", "[" + keys.get("pair") + "]");
         section.add("defaultMigrations", fingerprints);
         assertTrue(ClientConfigMigration.migrate(config));

@@ -248,7 +248,7 @@ public final class JetStrike extends Skill {
                             candidate.y - player.getY(),
                             candidate.z - player.getZ()
                     );
-                    if (player.serverLevel().noCollision(player, moved)) return candidate;
+                    if (player.level().noCollision(player, moved)) return candidate;
                 }
             }
             return null;
@@ -270,8 +270,8 @@ public final class JetStrike extends Skill {
         }
 
         @SubscribeEvent
-        public void onTick(ServerTickEvent.Pre event) {
-            if (player.serverLevel() != initialLevel || player.hasDisconnected() || !player.isAlive() || ticks-- <= 0) {
+        public void onTick(ServerTickEvent.Pre ignored) {
+            if (level() != initialLevel || player.hasDisconnected() || !player.isAlive() || ticks-- <= 0) {
                 unregister();
                 return;
             }

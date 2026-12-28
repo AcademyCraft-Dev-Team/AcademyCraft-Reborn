@@ -46,15 +46,15 @@ public abstract class MixinItemRenderer {
     }
 
     @Inject(method = "renderQuadList", at = @At("HEAD"))
-    private void academy$collectQuads(PoseStack pose, VertexConsumer consumer, List<BakedQuad> quads,
-                                      ItemStack stack, int light, int overlay, CallbackInfo ci) {
+    private void academy$collectQuads(PoseStack ignoredPose, VertexConsumer ignoredConsumer, List<BakedQuad> quads,
+                                      ItemStack ignoredStack, int ignoredLight, int ignoredOverlay, CallbackInfo ignoredCi) {
         if (academy$quads != null) academy$quads.addAll(quads);
     }
 
     @Inject(method = "render", at = @At(value = "INVOKE", target = "Lcom/mojang/blaze3d/vertex/PoseStack;popPose()V"))
-    private void academy$captureItem(ItemStack stack, ItemDisplayContext display, boolean left, PoseStack pose,
-                                      MultiBufferSource buffers, int light, int overlay, BakedModel model,
-                                      CallbackInfo ci) {
+    private void academy$captureItem(ItemStack ignoredStack, ItemDisplayContext display, boolean left, PoseStack pose,
+                                      MultiBufferSource ignoredBuffers, int ignoredLight, int ignoredOverlay, BakedModel ignoredModel,
+                                      CallbackInfo ignoredCi) {
         var quads = academy$quads;
         if (quads == null) return;
         if (display.firstPerson()) {

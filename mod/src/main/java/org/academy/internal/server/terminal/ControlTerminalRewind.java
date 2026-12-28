@@ -56,9 +56,9 @@ final class ControlTerminalRewind {
     private static Timeline describe(ServerLevel level, TemporalTimeline session) {
         Scope scope;
         String subject;
-        if (session.scope() instanceof TemporalScope.Entities entities) {
+        if (session.scope() instanceof TemporalScope.Entities(var entityIds)) {
             scope = Scope.ENTITY;
-            var id = entities.entityIds().iterator().next();
+            var id = entityIds.iterator().next();
             var entity = level.getEntity(id);
             subject = entity == null ? id.toString() : entity.getName().getString(64);
         } else if (session.scope() instanceof TemporalScope.Sphere sphere) {

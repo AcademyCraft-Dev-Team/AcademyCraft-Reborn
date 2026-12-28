@@ -14,7 +14,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 @Mixin(Block.class)
 public abstract class MixinModelBlockRenderer {
     @Inject(method = "shouldRenderFace", at = @At("HEAD"), cancellable = true)
-    private static void academy$faceThroughBore(BlockState state, BlockGetter level, BlockPos pos, Direction direction,
+    private static void academy$faceThroughBore(BlockState ignoredState, BlockGetter level, BlockPos ignoredPos, Direction ignoredDirection,
                                                BlockPos neighbor, CallbackInfoReturnable<Boolean> result) {
         if (ErodedTerrainModel.cell(neighbor, level.getBlockState(neighbor)) != null) {
             result.setReturnValue(true);

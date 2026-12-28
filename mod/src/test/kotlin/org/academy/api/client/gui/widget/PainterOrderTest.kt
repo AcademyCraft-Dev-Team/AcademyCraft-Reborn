@@ -29,9 +29,10 @@ class PainterOrderTest {
         }
     }
 
-    private fun FrameLayoutWidget.measureAndLayout(w: Float, h: Float) {
-        measure(MeasureSpec(MeasureSpec.Mode.EXACTLY, w), MeasureSpec(MeasureSpec.Mode.EXACTLY, h))
-        layout(0f, 0f, w, h)
+    private fun FrameLayoutWidget.measureAndLayoutFixture() {
+        val size = 300f
+        measure(MeasureSpec(MeasureSpec.Mode.EXACTLY, size), MeasureSpec(MeasureSpec.Mode.EXACTLY, size))
+        layout(0f, 0f, size, size)
     }
 
     @Test
@@ -48,7 +49,7 @@ class PainterOrderTest {
         val b = FrameLayoutWidget()
         b.addChild("c", TaggedFill("C"))
         root.addChild("b", b)
-        root.measureAndLayout(300f, 300f)
+        root.measureAndLayoutFixture()
 
         val ctx = Canvas()
         root.render(ctx)
@@ -79,26 +80,26 @@ class PainterOrderTest {
         return stack.last()
     }
 
-    private fun op(width: Float, x: Float, overlap: Boolean = false): SubmittedCommand =
-        SubmittedCommand(TestRect(width, width, overlap), poseAt(x, 0f), null, 0)
+    private fun op(x: Float, overlap: Boolean = false): SubmittedCommand =
+        SubmittedCommand(TestRect(10f, 10f, overlap), poseAt(x, 0f), null, 0)
 
     @Test
     fun `non-overlapping same pipeline merge into one batch`() {
-        val commands = mutableListOf(op(10f, 0f), op(10f, 100f))
+        val commands = mutableListOf(op(0f), op(100f))
         val batches = BatchProcessor.process(commands, NoopUploader)
         assertEquals(1, batches.size)
     }
 
     @Test
     fun `overlapping non-text ops become separate ordered batches`() {
-        val commands = mutableListOf(op(10f, 0f), op(10f, 0f))
+        val commands = mutableListOf(op(0f), op(0f))
         val batches = BatchProcessor.process(commands, NoopUploader)
         assertEquals(2, batches.size)
     }
 
     @Test
     fun `overlap-allowed ops merge even when overlapping`() {
-        val commands = mutableListOf(op(10f, 0f, overlap = true), op(10f, 0f, overlap = true))
+        val commands = mutableListOf(op(0f, overlap = true), op(0f, overlap = true))
         val batches = BatchProcessor.process(commands, NoopUploader)
         assertEquals(1, batches.size)
     }

@@ -126,7 +126,7 @@ public final class DarkmatterEquipmentEvents {
                     : DarkmatterShaping.Server.enchantmentDamage(alpha))
                     * ABILITIES.system(player)
                     .getPlayerDamageMultiplier(player.getUUID());
-            hurtWithPenetration(level, target,
+            hurtWithPenetration(target,
                     SkillDamageSource.of(player, AddonSkills.DARKMATTER_SHAPING.get()),
                     damage, DarkmatterShaping.Server.penetration(shape, beta));
             if (nativeEffects && shape != DarkmatterShape.MACE) event.setCanceled(true);
@@ -134,7 +134,7 @@ public final class DarkmatterEquipmentEvents {
             if (held.is(AddonItems.DARKMATTER_SPEAR.get())) {
                 for (var other : DarkmatterSpearItem.targets(level, player)) {
                     if (other == target) continue;
-                    hurtWithPenetration(level, other,
+                    hurtWithPenetration(other,
                             SkillDamageSource.of(player, AddonSkills.DARKMATTER_SHAPING.get()),
                             damage, DarkmatterShaping.Server.penetration(shape, beta));
                     other.knockback(.38, player.getX() - other.getX(), player.getZ() - other.getZ());
@@ -159,7 +159,7 @@ public final class DarkmatterEquipmentEvents {
                                 candidate != target && candidate != player
                                         && candidate.isAlive() && !COMBAT.areAllied(player, candidate))) {
                     if (processed++ >= count) break;
-                    hurtWithPenetration(level, nearby, source,
+                    hurtWithPenetration(nearby, source,
                             pursuitDamage, phase.beta() * 0.10f);
                 }
             }
@@ -361,7 +361,7 @@ public final class DarkmatterEquipmentEvents {
                     * DarkmatterShaping.Server.gammaShapingMultiplier(shapingMilestone);
             var range = (2.0 + gamma) * DarkmatterSixWings.Server.areaMultiplier(sixMilestone);
             for (var item : player.level().getEntitiesOfClass(ItemEntity.class,
-                    player.getBoundingBox().inflate(range), candidate -> candidate.isAlive())) {
+                    player.getBoundingBox().inflate(range), ItemEntity::isAlive)) {
                 var delta = player.getEyePosition().subtract(item.position());
                 if (delta.lengthSqr() < 0.04) continue;
                 item.setDeltaMovement(item.getDeltaMovement().scale(0.55)
@@ -391,15 +391,17 @@ public final class DarkmatterEquipmentEvents {
             return changed;
         }
 
-        private static boolean hurtWithPenetration(
-                ServerLevel level,
+        private static void hurtWithPenetration(
                 LivingEntity target,
                 DamageSource source,
                 float damage,
                 float penetration
         ) {
             var armor = target.getAttribute(Attributes.ARMOR);
-            if (armor == null || penetration <= 0.0f) return target.hurt(source, damage);
+            if (armor == null || penetration <= 0.0f) {
+                target.hurt(source, damage);
+                return;
+            }
             var existing = armor.getModifier(ENCHANTMENT_PENETRATION_ID);
             if (existing != null) armor.removeModifier(ENCHANTMENT_PENETRATION_ID);
             armor.addTransientModifier(new AttributeModifier(
@@ -407,7 +409,7 @@ public final class DarkmatterEquipmentEvents {
                     -Math.clamp(penetration, 0.0f, 0.50f),
                     AttributeModifier.Operation.ADD_MULTIPLIED_BASE));
             try {
-                return target.hurt(source, damage);
+                target.hurt(source, damage);
             } finally {
                 armor.removeModifier(ENCHANTMENT_PENETRATION_ID);
                 if (existing != null) armor.addTransientModifier(existing);

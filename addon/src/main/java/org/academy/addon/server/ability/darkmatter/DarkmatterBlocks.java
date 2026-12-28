@@ -220,7 +220,7 @@ public final class DarkmatterBlocks {
                             DarkmatterBlockBehavior.Trigger trigger, @Nullable Entity actor, @Nullable Entity hit) {
         if (owner == null || !behavior.listensTo(trigger) || !level.hasChunkAt(pos)) return;
         var caster = level.getServer().getPlayerList().getPlayer(owner);
-        if (caster == null || caster.serverLevel() != level || !caster.isAlive() || caster.isSpectator()
+        if (caster == null || caster.level() != level || !caster.isAlive() || caster.isSpectator()
                 || !level.mayInteract(caster, pos) || !caster.mayInteract(level, pos)) return;
         var snapshot = new Event(level.dimension().location(), pos.immutable(), behavior.range(), trigger,
                 actor == null ? null : actor.getUUID(), hit == null ? null : hit.getUUID(), endpoint);

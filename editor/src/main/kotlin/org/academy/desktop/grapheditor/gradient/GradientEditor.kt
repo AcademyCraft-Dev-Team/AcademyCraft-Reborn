@@ -7,6 +7,7 @@ import imgui.flag.ImGuiWindowFlags
 import org.academy.api.client.render.graph.type.Gradient
 import org.academy.api.client.render.graph.type.Gradient.ColorStop
 import org.academy.api.client.render.graph.type.GradientSampler
+import org.joml.Vector4f
 
 /**
  * 渐变 ramp 编辑器（M12-04）：色带 + 停靠点拖拽、双击加点、Delete 删点、颜色编辑。
@@ -39,7 +40,6 @@ class GradientEditor {
         val wx = ImGui.getWindowPosX()
         val wy = ImGui.getWindowPosY()
         val ww = ImGui.getWindowSizeX()
-        val wh = ImGui.getWindowSizeY()
         barX = wx + PAD
         barY = wy + PAD
         barW = ww - PAD * 2
@@ -195,7 +195,7 @@ class GradientEditor {
 
     private fun inversePos(x: Float): Float = (x - barX) / barW
 
-    private fun colorToU32(c: org.joml.Vector4f): Int {
+    private fun colorToU32(c: Vector4f): Int {
         val r = (c.x * 255f).toInt().coerceIn(0, 255)
         val g = (c.y * 255f).toInt().coerceIn(0, 255)
         val b = (c.z * 255f).toInt().coerceIn(0, 255)
@@ -205,6 +205,6 @@ class GradientEditor {
 
     companion object {
         private const val PAD = 20f
-        private val CHILD_FLAGS = ImGuiWindowFlags.NoScrollbar or ImGuiWindowFlags.NoScrollWithMouse
+        private const val CHILD_FLAGS = ImGuiWindowFlags.NoScrollbar or ImGuiWindowFlags.NoScrollWithMouse
     }
 }

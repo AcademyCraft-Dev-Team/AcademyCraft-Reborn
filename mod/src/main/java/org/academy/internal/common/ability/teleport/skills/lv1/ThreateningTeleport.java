@@ -244,7 +244,7 @@ public final class ThreateningTeleport extends Skill {
 
             skill.executeActive(player, (ctx, actualCost) -> {
                 if (lockedTarget != null && (!lockedTarget.isAlive()
-                        || lockedTarget.level() != player.serverLevel()
+                        || lockedTarget.level() != player.level()
                         || player.distanceToSqr(lockedTarget) > targetRange * targetRange)) {
                     return;
                 }
@@ -284,7 +284,7 @@ public final class ThreateningTeleport extends Skill {
                 hit(player, lockedTarget, teleported, recall, effectiveSource, damage);
                 if (coordinated) {
                     var center = lockedTarget.getBoundingBox().getCenter();
-                    for (var nearby : player.serverLevel().getEntitiesOfClass(LivingEntity.class,
+                    for (var nearby : player.level().getEntitiesOfClass(LivingEntity.class,
                             lockedTarget.getBoundingBox().inflate(5.0),
                             e -> e != player && e != lockedTarget && e.isAlive() && !e.isRemoved()
                                     && e.getBoundingBox().getCenter().distanceToSqr(center) <= 25.0

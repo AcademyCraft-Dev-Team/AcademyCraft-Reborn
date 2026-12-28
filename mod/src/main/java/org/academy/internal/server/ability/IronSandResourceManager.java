@@ -85,7 +85,7 @@ public final class IronSandResourceManager implements AbilitySubsystem, IronSand
         var previous = recoveryTicks.put(player.getUUID(), now);
         if (previous == null || previous != now) {
             account(player).recover(IronSandTuning.recoveryPerTick(cpManager.getAbilityPowerMultiplier(player.getUUID()),
-                    player.serverLevel().getBiome(player.blockPosition()).is(RICH_BIOMES)));
+                    player.level().getBiome(player.blockPosition()).is(RICH_BIOMES)));
         }
         if (isDefenseActive(player)) {
             if (!maintainDefense(player)) setDefense(player, false);

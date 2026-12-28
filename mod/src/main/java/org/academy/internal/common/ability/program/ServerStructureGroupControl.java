@@ -30,7 +30,7 @@ import static org.academy.api.common.ability.program.ProgramStructureOrientation
 @EventBusSubscriber
 public final class ServerStructureGroupControl implements ProgramStructureGroupRuntime {
     private static final int MAX_SERVER_MEMBERS = 256;
-    private static final Set<ServerStructureGroupControl> ACTIVE = new HashSet<>();
+    private static final Set<Submission> ACTIVE = new HashSet<>();
     private final ServerPlayer player;
     private final ProgramReach reach;
     private final Skill skill;
@@ -38,10 +38,21 @@ public final class ServerStructureGroupControl implements ProgramStructureGroupR
     private final Runnable requireReady;
     private final Function<ProgramStructureReference, @Nullable String> eligibility;
     private final Function<ProgramStructureReference, ServerStructureGroupMovement.Profile> movementProfile;
-    private @Nullable ProgramStructureGroupControl group;
-    private @Nullable ServerLevel host;
-    private @Nullable Operation lastResult;
-    private long deadline;
+    private @Nullable Submission current;
+
+    private final class Submission {
+        private final ServerStructureGroupControl owner = ServerStructureGroupControl.this;
+        private final ServerLevel host = player.serverLevel();
+        private final ProgramStructureGroupControl group;
+        private final long deadline;
+        private @Nullable Operation lastResult;
+
+        private Submission(List<ProgramStructureReference> targets, int timeoutTicks, @Nullable Command command,
+                           @Nullable ProgramStructureMoveRequest movement) {
+            deadline = host.getGameTime() + timeoutTicks + 2L;
+            group = new ProgramStructureGroupControl(targets, new Backend(host, command, movement));
+        }
+    }
 
     public ServerStructureGroupControl(ServerPlayer player, ProgramReach reach, Skill skill, float costPerMember,
                                        Runnable requireReady, Function<ProgramStructureReference, @Nullable String> eligibility,
@@ -93,37 +104,34 @@ public final class ServerStructureGroupControl implements ProgramStructureGroupR
         final List<ProgramStructureReference> targets;
         try { targets = ProgramStructureGroupControl.canonical(supplied); }
         catch (IllegalArgumentException error) { return Operation.rejected(error.getMessage()); }
-        if (group != null) return Operation.rejected("group_receipt_pending");
+        if (current != null) return Operation.rejected("group_receipt_pending");
         if (targets.isEmpty()) return Operation.completed("group_empty");
         int actorMembers = 0, serverMembers = 0;
         for (var active : ACTIVE) {
             if (active.host.getServer() != player.serverLevel().getServer()) continue;
             serverMembers += active.group.members().size();
-            if (active.player.getUUID().equals(player.getUUID())) actorMembers += active.group.members().size();
+            if (active.owner.player.getUUID().equals(player.getUUID())) actorMembers += active.group.members().size();
         }
         if (actorMembers + targets.size() > ProgramStructureGroupControl.MAX_MEMBERS) return Operation.rejected("actor_group_budget");
         if (serverMembers + targets.size() > MAX_SERVER_MEMBERS) return Operation.rejected("server_group_budget");
-        host = player.serverLevel();
-        deadline = host.getGameTime() + timeoutTicks + 2L;
-        var backend = new Backend(host, command, movement);
-        group = new ProgramStructureGroupControl(targets, backend);
-
-        ACTIVE.add(this);
+        var submission = new Submission(targets, timeoutTicks, command, movement);
+        var group = submission.group;
+        current = submission;
+        ACTIVE.add(submission);
         try {
-            lastResult = StructureProgramActions.execute(player, skill, costPerMember * targets.size(),
-                    this::startOwnedGroup, result -> group.workStarted() || ProgramStructureGroupControl.accepted(result));
-            if (group.finished()) { ACTIVE.remove(this); group = null; }
-            return lastResult;
+            submission.lastResult = StructureProgramActions.execute(player, skill, costPerMember * targets.size(),
+                    () -> startOwnedGroup(group), result -> group.workStarted() || ProgramStructureGroupControl.accepted(result));
+            if (group.finished()) detach(submission);
+            return submission.lastResult;
         } catch (RuntimeException | Error failure) {
-            try { closeStructureGroups(); } catch (RuntimeException cleanup) { failure.addSuppressed(cleanup); }
+            try { close(submission); } catch (RuntimeException cleanup) { failure.addSuppressed(cleanup); }
             throw failure;
         }
     }
 
-    private Operation startOwnedGroup() {
+    private static Operation startOwnedGroup(ProgramStructureGroupControl group) {
         try { return group.start(); }
         catch (RuntimeException failure) {
-
             AcademyCraft.LOGGER.warn("Structure group {} rejected during submission", group.receipt(), failure);
             return Operation.rejected("group_backend_exception");
         }
@@ -131,47 +139,64 @@ public final class ServerStructureGroupControl implements ProgramStructureGroupR
 
     @Override public Operation structureGroupStatus(UUID receipt) {
         requireThread();
-        if (group == null || !group.receipt().equals(receipt)) return Operation.rejected("group_receipt_not_owned");
-        advance();
-        var result = Objects.requireNonNull(lastResult);
-        if (group.finished()) group = null;
-        return result;
+        var submission = current;
+        if (submission == null || !submission.group.receipt().equals(receipt)) {
+            return Operation.rejected("group_receipt_not_owned");
+        }
+        advance(submission);
+        if (submission.group.finished()) detach(submission);
+        return Objects.requireNonNull(submission.lastResult);
     }
 
-    private void advance() {
-        if (group == null || group.finished()) return;
+    private static void advance(Submission submission) {
+        var group = submission.group;
+        if (group.finished()) return;
         try {
-            if (host.getGameTime() > deadline) {
-                group.close(); lastResult = Operation.rejected("group_timeout");
-            } else lastResult = group.poll();
+            if (submission.host.getGameTime() > submission.deadline) {
+                group.close(); submission.lastResult = Operation.rejected("group_timeout");
+            } else submission.lastResult = group.poll();
         } catch (RuntimeException failure) {
-            lastResult = Operation.rejected("group_backend_exception");
+            submission.lastResult = Operation.rejected("group_backend_exception");
             try { group.close(); } catch (RuntimeException cleanup) { failure.addSuppressed(cleanup); }
             AcademyCraft.LOGGER.warn("Structure group {} stopped after a backend failure", group.receipt(), failure);
-        } finally { if (group.finished()) ACTIVE.remove(this); }
+        } finally { if (group.finished()) ACTIVE.remove(submission); }
     }
 
     @Override public void closeStructureGroups() {
         requireThread();
-        try { if (group != null) group.close(); }
-        finally { ACTIVE.remove(this); group = null; lastResult = null; }
+        if (current != null) close(current);
     }
+
+    private void close(Submission submission) {
+        try { submission.group.close(); }
+        finally { detach(submission); }
+    }
+
+    private void detach(Submission submission) {
+        ACTIVE.remove(submission);
+        if (current == submission) current = null;
+    }
+
     private void requireThread() {
         if (!player.serverLevel().getServer().isSameThread()) throw new IllegalStateException("Structure groups are server-thread confined");
     }
 
     @SubscribeEvent public static void tick(ServerTickEvent.Post event) {
-        for (var active : List.copyOf(ACTIVE)) if (active.host.getServer() == event.getServer()) active.advance();
+        for (var active : List.copyOf(ACTIVE)) if (active.host.getServer() == event.getServer()) advance(active);
     }
     @SubscribeEvent public static void stop(ServerStoppedEvent event) {
         for (var active : List.copyOf(ACTIVE)) if (active.host.getServer() == event.getServer()) {
-            try { active.closeStructureGroups(); }
-            catch (RuntimeException failure) { AcademyCraft.LOGGER.warn("Could not close structure group during shutdown", failure); }
+            try {
+                if (active.owner.current == active) active.owner.closeStructureGroups();
+            } catch (RuntimeException failure) {
+                AcademyCraft.LOGGER.warn("Could not close structure group during shutdown", failure);
+            }
         }
     }
 
     static List<ProgramStructureGroupControl.Member> members(ServerPlayer actor) {
-        return ACTIVE.stream().filter(value -> value.player == actor).flatMap(value -> value.group.members().stream()).toList();
+        return ACTIVE.stream().filter(value -> value.owner.player == actor)
+                .flatMap(value -> value.group.members().stream()).toList();
     }
 
     public static @Nullable String magneticRejection(ServerPlayer player, ProgramStructureReference target) {
@@ -204,7 +229,7 @@ public final class ServerStructureGroupControl implements ProgramStructureGroupR
             this.level = level; this.command = command; this.movement = movement;
         }
         @Override public @Nullable String rejection(ProgramStructureGroupControl.Member member, boolean acquired) {
-            if (player.serverLevel() != level || player.hasDisconnected() || !player.isAlive() || player.isRemoved() || player.isSpectator()) {
+            if (player.level() != level || player.hasDisconnected() || !player.isAlive() || player.isRemoved() || player.isSpectator()) {
                 return "group_actor_unavailable";
             }
             try { requireReady.run(); } catch (RuntimeException unavailable) { return "group_skill_unavailable"; }

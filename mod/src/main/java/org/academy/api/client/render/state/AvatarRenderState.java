@@ -8,8 +8,10 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.player.PlayerModelPart;
 import org.jspecify.annotations.Nullable;
 
+import java.util.UUID;
+
 public class AvatarRenderState extends HumanoidRenderState {
-    public PlayerSkin skin = DefaultPlayerSkin.get(new java.util.UUID(0, 0));
+    public PlayerSkin skin = DefaultPlayerSkin.get(new UUID(0, 0));
     public boolean showLeftSleeve;
     public boolean showRightSleeve;
     public boolean isSpectator;

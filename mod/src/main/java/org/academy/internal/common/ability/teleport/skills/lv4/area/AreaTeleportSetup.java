@@ -47,7 +47,7 @@ public final class AreaTeleportSetup {
             }
             var pos = AreaTeleportSelect.Server.pickBlock(player);
             if (pos == null) return;
-            AreaTeleportState.setDestination(player.getUUID(), player.serverLevel().dimension(), pos);
+            AreaTeleportState.setDestination(player.getUUID(), player.level().dimension(), pos);
             SkillSounds.AREA_TELEPORT_SELECT_ANCHOR.play(player);
             AreaTeleportSelect.Server.sync(player);
         }

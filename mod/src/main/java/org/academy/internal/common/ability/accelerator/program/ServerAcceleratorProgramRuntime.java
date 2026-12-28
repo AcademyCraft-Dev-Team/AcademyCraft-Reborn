@@ -776,9 +776,9 @@ public final class ServerAcceleratorProgramRuntime implements AcceleratorProgram
                 return StructureOperation.result(operationResult(result));
             }
             pendingExtraction = VectorStructureService.diagnostic(player)
-                    .map(state -> state.reference()).orElse(null);
+                    .map(VectorStructureService.Diagnostic::reference).orElse(null);
             pendingExtractionTransaction = VectorStructureService.pendingProgramCapture(player).orElse(null);
-            pendingExtractionHost = (ServerLevel) player.serverLevel();
+            pendingExtractionHost = player.serverLevel();
             captureMonitor.track(Optional.ofNullable(pendingExtractionTransaction));
             pendingExtractionTier = tier;
             extractionDeadline = player.serverLevel().getGameTime() + (StructureCaptureExtractions.enabled() ? 800 : 400);
@@ -809,7 +809,7 @@ public final class ServerAcceleratorProgramRuntime implements AcceleratorProgram
         if (reference == null || state.stage() == VectorStructureService.Stage.CAPTURING
                 || state.stage() == VectorStructureService.Stage.AWAITING_PHYSICS
                 || StructureDynamics.motion(
-                        (ServerLevel) player.serverLevel(), reference).isEmpty()) {
+                        player.serverLevel(), reference).isEmpty()) {
             return StructureOperation.result(ProgramStructureOperationResult.pending("capture_pending"));
         }
         var extraction = ProgramStructureExtraction.poll(player, reference);
@@ -1179,28 +1179,6 @@ public final class ServerAcceleratorProgramRuntime implements AcceleratorProgram
         return entity.level() == level() && entity.isAlive() && !entity.isRemoved();
     }
 
-    private Vec3 requireLocalPosition(ProgramWorldPosition position) {
-        Objects.requireNonNull(position, "position");
-        if (!position.dimension().equals(level().dimension().location())) {
-            throw new IllegalArgumentException("Position is in another dimension");
-        }
-        var value = new Vec3(position.x(), position.y(), position.z());
-        if (!Double.isFinite(value.x)
-                || !Double.isFinite(value.y)
-                || !Double.isFinite(value.z)) {
-            throw new IllegalArgumentException("Position is not finite");
-        }
-        return targets.requireLocalPosition(position);
-    }
-
-    private BlockPos requireLocalBlock(ProgramBlockPosition position) {
-        Objects.requireNonNull(position, "position");
-        if (!position.dimension().equals(level().dimension().location())) {
-            throw new IllegalArgumentException("Block is in another dimension");
-        }
-        return new BlockPos(position.x(), position.y(), position.z());
-    }
-
     private BlockPos requireStructureHost(ProgramBlockPosition block) {
         if (block == null) {
             throw new IllegalArgumentException("Structure host block is missing");
@@ -1284,11 +1262,6 @@ public final class ServerAcceleratorProgramRuntime implements AcceleratorProgram
             case STANDARD -> 1.0;
             case MAXIMUM -> 1.5;
         };
-    }
-
-    private ProgramWorldPosition worldPosition(Vec3 position) {
-        return new ProgramWorldPosition(
-                level().dimension().location(), position.x, position.y, position.z);
     }
 
     private ServerLevel level() {

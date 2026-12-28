@@ -2,7 +2,7 @@ package org.academy.internal.client.ability.program
 
 import com.google.gson.JsonPrimitive
 import net.minecraft.network.chat.Component
-import org.academy.internal.client.ability.program.ProgramConfigurationOptions
+import org.academy.AcademyCraft
 import org.academy.api.client.gui.layout.ProgramEditorBounds
 import org.academy.internal.common.ability.program.registry.AbilityProgramDefinitions
 import org.academy.api.common.ability.program.registry.CommonProgramNodeIds
@@ -26,7 +26,7 @@ class ProgramOptionPickerTest {
 
     @Test
     fun `variable types open a picker and short shared types keep step buttons`() {
-        val catalog = AbilityProgramDefinitions.require(org.academy.AcademyCraft.academy("accelerator")).editorCatalog()
+        val catalog = AbilityProgramDefinitions.require(AcademyCraft.academy("accelerator")).editorCatalog()
         val variable = catalog.entry(CommonProgramNodeIds.VARIABLE_SET)!!
         val shared = catalog.entry(CommonProgramNodeIds.SHARED_VARIABLE_SET)!!
         val long = ProgramConfigurationOptions.options(variable, "type", variable.defaultConfiguration().asJsonObject["type"])

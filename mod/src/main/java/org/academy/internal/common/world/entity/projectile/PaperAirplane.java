@@ -73,7 +73,7 @@ public final class PaperAirplane extends AbstractArrow implements ItemSupplier {
         builder.define(BOOSTED, false);
     }
 
-    public boolean boost(ServerPlayer booster, Vec3 direction) {
+    public boolean boost(ServerPlayer booster, @Nullable Vec3 direction) {
         if (booster == null || booster.isRemoved() || attachedEntityId() >= 0) return false;
         var resolvedDirection = direction != null && direction.lengthSqr() > 1.0e-8
                 ? direction.normalize() : booster.getLookAngle();
@@ -170,7 +170,7 @@ public final class PaperAirplane extends AbstractArrow implements ItemSupplier {
     }
 
     private void dropAndDiscard() {
-        if (level() instanceof ServerLevel serverLevel) {
+        if (level() instanceof ServerLevel) {
             spawnAtLocation(getDefaultPickupItem(), 0.1f);
         }
         discard();

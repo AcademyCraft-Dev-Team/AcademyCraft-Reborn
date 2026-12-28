@@ -59,7 +59,7 @@ public final class ZeroDimensionTransferServer {
         var saved = TagValues.getString(player.getPersistentData(), PROFILE).orElse("");
         if (!saved.isEmpty() && saved.length() <= 16384) {
             try {
-                var result = JSON.fromJson(saved, Profile.class);
+                var result = JSON.<@Nullable Profile>fromJson(saved, Profile.class);
                 if (result != null) return result;
             } catch (RuntimeException invalid) { AcademyCraft.LOGGER.warn("Invalid zero dimension profile for {}", player.getUUID()); }
         }
@@ -228,7 +228,7 @@ public final class ZeroDimensionTransferServer {
         if (front.lengthSqr() < 1.0e-8) front = Vec3.directionFromRotation(0, player.getYRot());
         front = front.normalize();
         var right = front.cross(new Vec3(0, 1, 0));
-        return new EntitySpatialTransfers.Address(player.serverLevel().dimension(), player.position().add(front.scale(settings.forward()))
+        return new EntitySpatialTransfers.Address(player.level().dimension(), player.position().add(front.scale(settings.forward()))
                 .add(right.scale(settings.side())).add(0, settings.up(), 0));
     }
 
@@ -247,7 +247,7 @@ public final class ZeroDimensionTransferServer {
             } else {
                 var first = settings.first() == null ? aimedBlock(player) : settings.first();
                 var second = settings.second() == null ? first : settings.second();
-                if (!first.dimension().equals(player.serverLevel().dimension().location().toString()) || !first.dimension().equals(second.dimension())) {
+                if (!first.dimension().equals(player.level().dimension().location().toString()) || !first.dimension().equals(second.dimension())) {
                     throw new IllegalArgumentException("selection_dimension");
                 }
                 blocks = selection(first.block(), second.block(), maximumSpan(player));
@@ -271,7 +271,7 @@ public final class ZeroDimensionTransferServer {
             }
             if (selected == null) throw new IllegalArgumentException("source_empty");
             entity = selected.getUUID();
-            source = new EntitySpatialTransfers.Address(player.serverLevel().dimension(), selected.position());
+            source = new EntitySpatialTransfers.Address(player.level().dimension(), selected.position());
         }
         return new SpatialTransferOperations.Request(settings.target() == Target.BLOCKS
                 ? SpatialTransferOperations.Kind.BLOCKS : SpatialTransferOperations.Kind.ENTITY,
@@ -306,19 +306,19 @@ public final class ZeroDimensionTransferServer {
     }
 
     private static Point point(ServerPlayer player) {
-        return new Point(player.serverLevel().dimension().location().toString(), player.getX(), player.getY(), player.getZ());
+        return new Point(player.level().dimension().location().toString(), player.getX(), player.getY(), player.getZ());
     }
 
     private static Point aimed(ServerPlayer player) {
         var hit = WorldBlockTargets.clip(player, player.getEyePosition(), player.getEyePosition().add(player.getLookAngle().scale(32)), ClipContext.Block.OUTLINE);
-        return new Point(player.serverLevel().dimension().location().toString(), hit.position().x, hit.position().y, hit.position().z);
+        return new Point(player.level().dimension().location().toString(), hit.position().x, hit.position().y, hit.position().z);
     }
 
     private static Point aimedBlock(ServerPlayer player) {
         var hit = WorldBlockTargets.clip(player, player.getEyePosition(), player.getEyePosition().add(player.getLookAngle().scale(32)), ClipContext.Block.OUTLINE);
         if (!hit.hit() || hit.source() != WorldBlockTargets.Source.TERRAIN) throw new IllegalArgumentException("terrain_required");
         var position = BlockPos.containing(hit.position().add(player.getLookAngle().scale(.001)));
-        return new Point(player.serverLevel().dimension().location().toString(), position.getX(), position.getY(), position.getZ());
+        return new Point(player.level().dimension().location().toString(), position.getX(), position.getY(), position.getZ());
     }
 
     public static void send(ServerPlayer player, boolean open, String message, SpatialTransferOperations.@Nullable Handle handle) {

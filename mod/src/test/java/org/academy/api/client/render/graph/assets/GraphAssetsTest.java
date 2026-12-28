@@ -62,6 +62,7 @@ class GraphAssetsTest {
                 """;
 
         var graph = assets.load("legacy", legacyJson);
+        assertNotNull(graph);
         assertEquals("legacy", graph.id());
     }
 }
