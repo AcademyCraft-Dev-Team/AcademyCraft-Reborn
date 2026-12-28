@@ -58,7 +58,7 @@ public final class OmniCraftingMenu extends AbstractContainerMenu {
                 return 1;
             }
         });
-        addSlot(new OmniResultSlot(playerInventory.player, 134, 29));
+        addSlot(new OmniResultSlot(playerInventory.player));
 
         for (var row = 0; row < 3; ++row) {
             for (var column = 0; column < 3; ++column) {
@@ -192,8 +192,8 @@ public final class OmniCraftingMenu extends AbstractContainerMenu {
     }
 
     private final class OmniResultSlot extends ResultSlot {
-        private OmniResultSlot(Player player, int x, int y) {
-            super(player, craftSlots, resultSlots, 0, x, y);
+        private OmniResultSlot(Player player) {
+            super(player, craftSlots, resultSlots, 0, 134, 29);
         }
 
         @Override

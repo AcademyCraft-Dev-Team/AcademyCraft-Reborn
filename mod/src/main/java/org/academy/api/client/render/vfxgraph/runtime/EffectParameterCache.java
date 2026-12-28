@@ -23,15 +23,15 @@ public final class EffectParameterCache {
     public void invalidate() { values.clear(); }
     public boolean putFloat(String id, float value) {
         var old = values.get(id);
-        if (old instanceof Value.FloatVal scalar && Float.floatToIntBits(scalar.value()) == Float.floatToIntBits(value)) return false;
+        if (old instanceof Value.FloatVal(var scalar) && Float.floatToIntBits(scalar) == Float.floatToIntBits(value)) return false;
         return put(id, Value.of(value));
     }
     public boolean putInt(String id, int value) {
-        if (values.get(id) instanceof Value.IntVal scalar && scalar.value() == value) return false;
+        if (values.get(id) instanceof Value.IntVal(var scalar) && scalar == value) return false;
         return put(id, Value.of(value));
     }
     public boolean putVec3(String id, Vector3fc value) {
-        if (values.get(id) instanceof Value.Vec3Val vector && vector.x() == value.x() && vector.y() == value.y() && vector.z() == value.z()) return false;
+        if (values.get(id) instanceof Value.Vec3Val(var x, var y, var z) && x == value.x() && y == value.y() && z == value.z()) return false;
         return put(id, new Value.Vec3Val(value.x(), value.y(), value.z()));
     }
     private boolean put(String id, Value value) {

@@ -7,6 +7,7 @@ import com.mojang.serialization.MapCodec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import io.netty.channel.embedded.EmbeddedChannel;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.core.Holder;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.Registries;
@@ -31,6 +32,7 @@ import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 import net.minecraft.world.item.ProjectileWeaponItem;
 import net.minecraft.world.item.enchantment.Enchantments;
 import net.minecraft.world.level.GameType;
@@ -76,9 +78,7 @@ import org.academy.api.server.ability.AbilityTests;
 import java.util.*;
 import java.util.concurrent.atomic.AtomicInteger;
 
-import static org.academy.AcademyServices.ABILITIES;
-import static org.academy.AcademyServices.ABILITY_TESTS;
-import static org.academy.AcademyServices.COMBAT;
+import static org.academy.AcademyServices.*;
 
 @EventBusSubscriber
 public final class DarkmatterResourceGameTests {
@@ -565,7 +565,7 @@ public final class DarkmatterResourceGameTests {
                             origin.east(offset).below(), Blocks.STONE.defaultBlockState());
                 }
                 helper.assertTrue(DarkmatterDisassemble.Server.tryDestroyBlock(
-                                player, origin, net.minecraft.core.Direction.UP),
+                                player, origin, Direction.UP),
                         "Server rejected a valid high-alpha disassemble cast");
                 for (var offset = 0; offset < 11; offset++) {
                     helper.assertTrue(helper.getLevel().getBlockState(origin.east(offset)).isAir(),
@@ -668,12 +668,12 @@ public final class DarkmatterResourceGameTests {
                             origin.east(offset), Blocks.STONE.defaultBlockState());
                 }
                 helper.assertTrue(DarkmatterDisassemble.Server.tryDestroyBlock(
-                                player, origin, net.minecraft.core.Direction.UP),
+                                player, origin, Direction.UP),
                         "M3 block disassembly was rejected");
                 var cobblestone = 0;
                 for (var slot = 0; slot < player.getInventory().getContainerSize(); slot++) {
                     var stack = player.getInventory().getItem(slot);
-                    if (stack.is(net.minecraft.world.item.Items.COBBLESTONE)) {
+                    if (stack.is(Items.COBBLESTONE)) {
                         cobblestone += stack.getCount();
                     }
                 }

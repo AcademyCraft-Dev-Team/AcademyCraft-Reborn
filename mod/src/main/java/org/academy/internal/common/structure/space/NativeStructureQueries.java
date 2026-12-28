@@ -111,7 +111,7 @@ public final class NativeStructureQueries {
                 return RayObservation.unavailable();
             }
             for (var snapshot : snapshots) if (!snapshot.isCurrent()) return RayObservation.unavailable();
-            if (!observations.stillValid()) return RayObservation.unavailable();
+            if (observations.isStale()) return RayObservation.unavailable();
             return new RayObservation(true, hostHit.getType() == HitResult.Type.MISS, Optional.ofNullable(nearest));
         } catch (UnavailableRay | IllegalStateException unavailable) {
             return RayObservation.unavailable();
@@ -198,7 +198,7 @@ public final class NativeStructureQueries {
             var observations = new HostObservations(host);
             var historyHit = raycast(host, trustedWorldFrom, trustedWorldTo,
                     handle.reference(), previous, observations).orElse(null);
-            if (!sameSurface(historyHit, proposed)
+            if (differentSurface(historyHit, proposed)
                     || historyHit.worldPoint().distanceToSqr(proposed.worldPoint()) > HIT_POINT_TOLERANCE_SQUARED) {
                 return StructureHitValidation.failure(StructureHitValidation.Status.NOT_VISIBLE);
             }
@@ -215,12 +215,12 @@ public final class NativeStructureQueries {
                     .scale(Math.min(reach, distance + 1.0E-5) / distance));
             var current = raycast(host, trustedWorldFrom, end, null, null, observations).orElse(null);
 
-            if (!sameSurface(current, historyHit) || current.worldPoint().distanceToSqr(target) > HIT_POINT_TOLERANCE_SQUARED) {
+            if (differentSurface(current, historyHit) || current.worldPoint().distanceToSqr(target) > HIT_POINT_TOLERANCE_SQUARED) {
                 return StructureHitValidation.failure(StructureHitValidation.Status.NOT_VISIBLE);
             }
             if (handle.geometryRevision() != revision || !handle.pose().equals(pose)
                     || runtime.previousPhysicalPose(proposed).filter(previous::equals).isEmpty()
-                    || !observations.stillValid()) {
+                    || observations.isStale()) {
                 return StructureHitValidation.failure(StructureHitValidation.Status.STALE);
             }
             return StructureHitValidation.valid(current);
@@ -229,10 +229,10 @@ public final class NativeStructureQueries {
         }
     }
 
-    private static boolean sameSurface(@Nullable StructureHit actual, StructureHit expected) {
-        return actual != null && actual.block().equals(expected.block()) && actual.runtimeId().equals(expected.runtimeId())
-                && actual.localFace() == expected.localFace() && actual.inside() == expected.inside()
-                && actual.localPoint().distanceToSqr(expected.localPoint()) <= HIT_POINT_TOLERANCE_SQUARED;
+    private static boolean differentSurface(@Nullable StructureHit actual, StructureHit expected) {
+        return actual == null || !actual.block().equals(expected.block()) || !actual.runtimeId().equals(expected.runtimeId())
+                || actual.localFace() != expected.localFace() || actual.inside() != expected.inside()
+                || !(actual.localPoint().distanceToSqr(expected.localPoint()) <= HIT_POINT_TOLERANCE_SQUARED);
     }
 
     static boolean equivalentPose(StructurePose first, StructurePose second) {
@@ -369,23 +369,23 @@ public final class NativeStructureQueries {
             return entity;
         }
 
-        private boolean stillValid() {
-            if (host.getServer().getLevel(host.dimension()) != host) return false;
+        private boolean isStale() {
+            if (host.getServer().getLevel(host.dimension()) != host) return true;
             for (var entry : chunks.entrySet()) {
                 var key = entry.getKey();
-                if (host.getChunkSource().getChunkNow(key.x, key.z) != entry.getValue()) return false;
+                if (host.getChunkSource().getChunkNow(key.x, key.z) != entry.getValue()) return true;
             }
             for (var entry : states.entrySet()) {
                 var position = entry.getKey();
                 var chunk = chunks.get(new ChunkKey(position.getX() >> 4, position.getZ() >> 4));
-                if (chunk == null || chunk.getBlockState(position) != entry.getValue()) return false;
+                if (chunk == null || chunk.getBlockState(position) != entry.getValue()) return true;
             }
             for (var entry : blockEntities.entrySet()) {
                 var position = entry.getKey();
                 var chunk = chunks.get(new ChunkKey(position.getX() >> 4, position.getZ() >> 4));
-                if (chunk == null || chunk.getBlockEntities().get(position) != entry.getValue()) return false;
+                if (chunk == null || chunk.getBlockEntities().get(position) != entry.getValue()) return true;
             }
-            return true;
+            return false;
         }
     }
 

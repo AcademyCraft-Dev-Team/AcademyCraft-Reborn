@@ -5,6 +5,7 @@ import net.minecraft.world.entity.LivingEntity;
 import org.academy.addon.common.darkmatter.skills.lv1.DarkmatterDisassemble;
 import org.academy.addon.registry.AddonAbilityCategories;
 import org.academy.addon.registry.AddonSkills;
+import org.jspecify.annotations.Nullable;
 
 import static org.academy.AcademyServices.ABILITIES;
 import static org.academy.AcademyServices.SKILL_ACTIONS;
@@ -29,7 +30,7 @@ final class ControlledPlayerCombat {
         return 0.0;
     }
 
-    static boolean tryAbilityAttack(ServerPlayer player, LivingEntity target) {
+    static boolean tryAbilityAttack(@Nullable ServerPlayer player, @Nullable LivingEntity target) {
         if (player == null || target == null || !MentalControlRuntime.canForceAttack(player, target)
                 || target.level() != player.level() || !player.hasLineOfSight(target)) return false;
         var range = abilityRange(player);

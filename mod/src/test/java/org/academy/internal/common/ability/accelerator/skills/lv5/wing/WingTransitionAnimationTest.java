@@ -1,3 +1,5 @@
+package org.academy.internal.common.ability.accelerator.skills.lv5.wing;
+
 import org.academy.internal.common.ability.accelerator.Accelerator;
 import org.junit.jupiter.api.Test;
 

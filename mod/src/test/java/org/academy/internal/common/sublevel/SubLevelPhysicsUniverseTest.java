@@ -1,10 +1,7 @@
 package org.academy.internal.common.sublevel;
 
-import org.academy.nativebridge.physics.NativePhysicsLibrary;
-import org.academy.nativebridge.physics.PhysicsBox;
-import org.academy.nativebridge.physics.PhysicsPose;
-import org.academy.nativebridge.physics.PhysicsQuaternion;
-import org.academy.nativebridge.physics.PhysicsVector;
+import org.academy.nativebridge.physics.*;
+import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -13,13 +10,14 @@ import org.junit.jupiter.api.Timeout;
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Objects;
 import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.*;
 
 @Timeout(30)
 final class SubLevelPhysicsUniverseTest {
-    private NativePhysicsLibrary library;
+    private @Nullable NativePhysicsLibrary library;
 
     @BeforeEach
     void loadRealEngine() throws IOException {
@@ -33,7 +31,7 @@ final class SubLevelPhysicsUniverseTest {
 
     @Test
     void sixtyFourBodiesStepInOneSharedWorld() {
-        try (var world = library.createWorld(PhysicsVector.ZERO, new PhysicsVector(0, -9.81, 0))) {
+        try (var world = Objects.requireNonNull(library).createWorld(PhysicsVector.ZERO, new PhysicsVector(0, -9.81, 0))) {
             var universe = new SubLevelPhysicsUniverse(world);
             var box = new PhysicsBox(PhysicsVector.ZERO, PhysicsQuaternion.IDENTITY,
                     new PhysicsVector(0.5, 0.5, 0.5));
@@ -42,7 +40,7 @@ final class SubLevelPhysicsUniverseTest {
                 var id = SubLevelId.random();
                 ids.add(id);
                 universe.add(id, new PhysicsPose(
-                                new PhysicsVector((index % 8) * 3.0, 20 + (index / 8) * 3.0, 0),
+                                new PhysicsVector((index % 8) * 3.0, 20 + Math.floorDiv(index, 8) * 3.0, 0),
                                 PhysicsQuaternion.IDENTITY), List.of(box));
             }
             assertEquals(64, universe.activeCount());
@@ -52,7 +50,7 @@ final class SubLevelPhysicsUniverseTest {
             long elapsedNanos = System.nanoTime() - started;
             for (var id : ids) {
                 var motion = universe.motion(id).orElseThrow();
-                assertTrue(motion.pose().position().y() < 20 + (ids.indexOf(id) / 8) * 3.0 + 1.0);
+                assertTrue(motion.pose().position().y() < 20 + Math.floorDiv(ids.indexOf(id), 8) * 3.0 + 1.0);
                 assertTrue(Double.isFinite(motion.linearVelocity().x()));
                 assertTrue(motion.mass() > 0);
             }
@@ -66,14 +64,14 @@ final class SubLevelPhysicsUniverseTest {
 
     @Test
     void sixtyFourActiveBodiesWithTerrainSectionsStayWithinBudget() {
-        try (var world = library.createWorld(PhysicsVector.ZERO, new PhysicsVector(0, -9.81, 0))) {
+        try (var world = Objects.requireNonNull(library).createWorld(PhysicsVector.ZERO, new PhysicsVector(0, -9.81, 0))) {
             var terrainBoxes = new ArrayList<PhysicsBox>(256);
             for (int index = 0; index < 256; index++) {
-                terrainBoxes.add(new PhysicsBox(new PhysicsVector((index % 16) + 0.5, 40.5, (index / 16) + 0.5),
+                terrainBoxes.add(new PhysicsBox(new PhysicsVector((index % 16) + 0.5, 40.5, Math.floorDiv(index, 16) + 0.5),
                         PhysicsQuaternion.IDENTITY, new PhysicsVector(0.5, 0.5, 0.5)));
             }
             for (int section = 0; section < 16; section++) {
-                world.createBody(org.academy.nativebridge.physics.BodyType.FIXED,
+                world.createBody(BodyType.FIXED,
                         new PhysicsPose(new PhysicsVector(section * 32.0, 0, 0), PhysicsQuaternion.IDENTITY),
                         terrainBoxes, 0.0, 0.6, 0.0, false);
             }
@@ -84,7 +82,7 @@ final class SubLevelPhysicsUniverseTest {
                 var id = SubLevelId.random();
                 ids.add(id);
                 universe.add(id, new PhysicsPose(
-                        new PhysicsVector((index % 8) * 3.0, 20 + (index / 8) * 3.0, 0), PhysicsQuaternion.IDENTITY),
+                        new PhysicsVector((index % 8) * 3.0, 20 + Math.floorDiv(index, 8) * 3.0, 0), PhysicsQuaternion.IDENTITY),
                         List.of(box));
             }
             long started = System.nanoTime();
@@ -99,11 +97,11 @@ final class SubLevelPhysicsUniverseTest {
 
     @Test
     void largeStructureIsSplitIntoFixedJointedBodies() {
-        try (var world = library.createWorld(PhysicsVector.ZERO, PhysicsVector.ZERO)) {
+        try (var world = Objects.requireNonNull(library).createWorld(PhysicsVector.ZERO, PhysicsVector.ZERO)) {
             var universe = new SubLevelPhysicsUniverse(world);
             var boxes = new ArrayList<PhysicsBox>(300);
             for (int index = 0; index < 300; index++) {
-                boxes.add(new PhysicsBox(new PhysicsVector((index % 10) + 0.5, (index / 10) + 0.5, 0.5),
+                boxes.add(new PhysicsBox(new PhysicsVector((index % 10) + 0.5, Math.floorDiv(index, 10) + 0.5, 0.5),
                         PhysicsQuaternion.IDENTITY, new PhysicsVector(0.5, 0.5, 0.5)));
             }
             var id = SubLevelId.random();
@@ -117,11 +115,11 @@ final class SubLevelPhysicsUniverseTest {
 
     @Test
     void velocityAndPoseCommandsMoveEveryWeldedBodyWithoutLosingSpeed() {
-        try (var world = library.createWorld(PhysicsVector.ZERO, PhysicsVector.ZERO)) {
+        try (var world = Objects.requireNonNull(library).createWorld(PhysicsVector.ZERO, PhysicsVector.ZERO)) {
             var universe = new SubLevelPhysicsUniverse(world);
             var boxes = new ArrayList<PhysicsBox>(300);
             for (int index = 0; index < 300; index++) {
-                boxes.add(new PhysicsBox(new PhysicsVector((index % 10) + 0.5, (index / 10) + 0.5, 0.5),
+                boxes.add(new PhysicsBox(new PhysicsVector((index % 10) + 0.5, Math.floorDiv(index, 10) + 0.5, 0.5),
                         PhysicsQuaternion.IDENTITY, new PhysicsVector(0.5, 0.5, 0.5)));
             }
             var id = SubLevelId.random();
@@ -145,11 +143,11 @@ final class SubLevelPhysicsUniverseTest {
 
     @Test
     void angularCorrectionPreservesWeldedComTranslationAndDoesNotFightItsJoints() {
-        try (var world = library.createWorld(PhysicsVector.ZERO, PhysicsVector.ZERO)) {
+        try (var world = Objects.requireNonNull(library).createWorld(PhysicsVector.ZERO, PhysicsVector.ZERO)) {
             var universe = new SubLevelPhysicsUniverse(world);
             var boxes = new ArrayList<PhysicsBox>(300);
             for (int index = 0; index < 300; index++) {
-                boxes.add(new PhysicsBox(new PhysicsVector((index % 10) + 0.5, (index / 10) + 0.5, 0.5),
+                boxes.add(new PhysicsBox(new PhysicsVector((index % 10) + 0.5, Math.floorDiv(index, 10) + 0.5, 0.5),
                         PhysicsQuaternion.IDENTITY, new PhysicsVector(0.5, 0.5, 0.5)));
             }
             var id = SubLevelId.random();
@@ -180,7 +178,7 @@ final class SubLevelPhysicsUniverseTest {
 
     @Test
     void substepHookSeesFreshSolverMotionAndCannotWriteTerrainPausedAssemblies() {
-        try (var world = library.createWorld(PhysicsVector.ZERO, PhysicsVector.ZERO)) {
+        try (var world = Objects.requireNonNull(library).createWorld(PhysicsVector.ZERO, PhysicsVector.ZERO)) {
             var universe = new SubLevelPhysicsUniverse(world);
             var box = new PhysicsBox(PhysicsVector.ZERO, PhysicsQuaternion.IDENTITY, new PhysicsVector(0.5, 0.5, 0.5));
             var moving = SubLevelId.random();
@@ -212,7 +210,7 @@ final class SubLevelPhysicsUniverseTest {
 
     @Test
     void sleepingAssemblyCanBeWokenByItsFirstAngularSubstep() {
-        try (var world = library.createWorld(PhysicsVector.ZERO, PhysicsVector.ZERO)) {
+        try (var world = Objects.requireNonNull(library).createWorld(PhysicsVector.ZERO, PhysicsVector.ZERO)) {
             var universe = new SubLevelPhysicsUniverse(world);
             var id = SubLevelId.random();
             universe.add(id, new PhysicsPose(PhysicsVector.ZERO, PhysicsQuaternion.IDENTITY), List.of(

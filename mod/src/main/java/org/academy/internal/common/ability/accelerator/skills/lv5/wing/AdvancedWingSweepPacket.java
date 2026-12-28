@@ -90,12 +90,12 @@ public final class AdvancedWingSweepPacket extends Packet<ClientPacketListener, 
         }
 
         @SubscribeEvent
-        public static void onClientTick(ClientTickEvent.Post event) {
+        public static void onClientTick(ClientTickEvent.Post ignored) {
             Accelerator.Client.WingVfx.clientTick();
         }
 
         @SubscribeEvent
-        public static void onLogout(ClientPlayerNetworkEvent.LoggingOut event) {
+        public static void onLogout(ClientPlayerNetworkEvent.LoggingOut ignored) {
             Accelerator.Client.WingVfx.clearSweeps();
         }
 

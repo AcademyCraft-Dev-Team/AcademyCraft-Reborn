@@ -83,21 +83,21 @@ public final class MisakaComputeIndex extends SavedData {
         MisakaNetworkCoverage.invalidate();
     }
 
-    public void putPlayerName(String name, UUID uuid) {
+    public void putPlayerName(@Nullable String name, @Nullable UUID uuid) {
         if (name == null || name.isEmpty() || uuid == null) {
             return;
         }
         playerNameToUuid.put(name, uuid);
     }
 
-    public void removePlayerName(String name) {
+    public void removePlayerName(@Nullable String name) {
         if (name == null || name.isEmpty()) {
             return;
         }
         playerNameToUuid.remove(name);
     }
 
-    public @Nullable UUID resolvePlayerUuid(String name) {
+    public @Nullable UUID resolvePlayerUuid(@Nullable String name) {
         if (name == null || name.isEmpty()) {
             return null;
         }
@@ -173,23 +173,20 @@ public final class MisakaComputeIndex extends SavedData {
         return Map.copyOf(groupMskPerSecond);
     }
 
-    public @Nullable String reconstructionPrivilege(UUID networkId) {
+    public @Nullable String reconstructionPrivilege(@Nullable UUID networkId) {
         return networkId == null ? null : networkReconstructionPrivilege.get(networkId);
     }
 
-    public @Nullable UUID reconstructionSisterUuid(UUID networkId) {
+    public @Nullable UUID reconstructionSisterUuid(@Nullable UUID networkId) {
         return networkId == null ? null : networkReconstructionSister.get(networkId);
     }
 
     public boolean hasOtherReconstruction(UUID networkId, @Nullable UUID except) {
         UUID holder = reconstructionSisterUuid(networkId);
-        if (holder == null) {
-            return false;
-        }
-        return except == null || !holder.equals(except);
+        return holder != null && !holder.equals(except);
     }
 
-    public int networkSisterCount(UUID networkId) {
+    public int networkSisterCount(@Nullable UUID networkId) {
         if (networkId == null) {
             return 0;
         }
@@ -197,7 +194,7 @@ public final class MisakaComputeIndex extends SavedData {
         return list == null ? 0 : list.size();
     }
 
-    public List<UUID> pageSisters(UUID networkId, int offset, int limit) {
+    public List<UUID> pageSisters(@Nullable UUID networkId, int offset, int limit) {
         if (networkId == null || limit <= 0) {
             return List.of();
         }
@@ -210,11 +207,11 @@ public final class MisakaComputeIndex extends SavedData {
         return List.copyOf(list.subList(from, to));
     }
 
-    public @Nullable Boolean lastCoverageContributing(UUID misakaUuid) {
+    public @Nullable Boolean lastCoverageContributing(@Nullable UUID misakaUuid) {
         return misakaUuid == null ? null : coverageContributing.get(misakaUuid);
     }
 
-    public void seedCoverageContributing(UUID misakaUuid, boolean inCoverage) {
+    public void seedCoverageContributing(@Nullable UUID misakaUuid, boolean inCoverage) {
         if (misakaUuid != null) {
             coverageContributing.put(misakaUuid, inCoverage);
         }
@@ -222,7 +219,7 @@ public final class MisakaComputeIndex extends SavedData {
 
     public void adjustCoverageContribution(
             MinecraftServer server,
-            MisakaSisterRecord record,
+            @Nullable MisakaSisterRecord record,
             boolean wasIn,
             boolean nowIn
     ) {
@@ -285,7 +282,7 @@ public final class MisakaComputeIndex extends SavedData {
         return Arrays.asList(key.split(GROUP_KEY_SEP, -1));
     }
 
-    public static String encodeGroupKey(List<String> names) {
+    public static String encodeGroupKey(@Nullable List<String> names) {
         if (names == null || names.isEmpty()) {
             return UNASSIGNED;
         }
@@ -410,9 +407,9 @@ public final class MisakaComputeIndex extends SavedData {
     }
 
     public record NetworkGroupKey(UUID networkId, String groupKey) {
-        public NetworkGroupKey {
-            networkId = networkId == null ? new UUID(0L, 0L) : networkId;
-            groupKey = groupKey == null ? UNASSIGNED : groupKey;
+        public NetworkGroupKey(@Nullable UUID networkId, @Nullable String groupKey) {
+            this.networkId = networkId == null ? new UUID(0L, 0L) : networkId;
+            this.groupKey = groupKey == null ? UNASSIGNED : groupKey;
         }
 
         public List<String> groupNames() {

@@ -173,7 +173,7 @@ public final class AbilityDeveloperBlockEntity extends MultiBlockEntity implemen
         var energyStoredDouble = getEnergyStored();
         var maxCanReceive = Math.max(0, maxEnergyCanStore - energyStoredDouble);
         var energyToReceive = Math.min(maxReceive, maxCanReceive);
-        if (energyToReceive <= 0) return 0;
+        if (energyToReceive == 0) return 0;
         if (!simulate) setEnergyStored(getEnergyStored() + energyToReceive);
         return energyToReceive;
     }

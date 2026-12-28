@@ -44,7 +44,7 @@ public final class DarkmatterBlockEntity extends BlockEntity {
         return profile;
     }
 
-    public void setProfile(DarkmatterBlockProfile profile) {
+    public void setProfile(@Nullable DarkmatterBlockProfile profile) {
         this.profile = profile == null ? DarkmatterBlockProfile.DEFAULT : profile;
         syncProfileState();
         setChanged();

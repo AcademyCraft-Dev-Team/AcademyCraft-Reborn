@@ -20,6 +20,7 @@ import org.academy.internal.common.ability.meltdowner.beam.MeltdownerBeamDamage;
 import org.academy.internal.common.ability.meltdowner.targeting.MeltdownerTargeting;
 
 import java.util.List;
+import org.academy.internal.common.sounds.SkillSounds;
 
 public final class RadiationIntensify extends Skill {
     public static final float MARK_DAMAGE_MULTIPLIER = 1.5f;
@@ -56,6 +57,7 @@ public final class RadiationIntensify extends Skill {
         var skill = Skills.RADIATION_INTENSIFY.get();
         var milestone = skill.getEffectiveProficiencyMilestone(owner);
         var duration = milestone >= 1 ? 240 : (int) MARK_DURATION_TICKS;
+        (isMarked(target, gameTime) ? SkillSounds.RADIATION_INTENSIFY_BOOST : SkillSounds.RADIATION_INTENSIFY_MARK).pulse(owner, target.position(), 5);
         target.addEffect(new MobEffectInstance(MobEffects.WEAKNESS, duration / 2, 0, false, false, true));
         target.addEffect(new MobEffectInstance(MobEffects.SLOWNESS, duration / 2, 0, false, false, true));
         target.getPersistentData().putLong(TARGET_MARK_UNTIL_KEY,

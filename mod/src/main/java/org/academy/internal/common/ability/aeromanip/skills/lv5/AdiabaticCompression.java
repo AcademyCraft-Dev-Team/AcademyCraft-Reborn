@@ -49,6 +49,7 @@ import org.academy.internal.common.ability.proficiency.ProficiencyPolicy;
 import org.academy.internal.common.ability.program.ProgramDamage;
 import org.academy.internal.common.ability.program.ProgramProjection;
 import org.academy.internal.common.network.PacketTypes;
+import org.academy.internal.common.sounds.SkillSounds;
 import org.academy.internal.common.world.damagesource.DamageTypes;
 import org.academy.internal.server.ability.AbilitySystemServer;
 import org.academy.internal.server.damage.AbilityDamageService;
@@ -100,12 +101,13 @@ public final class AdiabaticCompression extends Skill {
     }
 
     static int nextStackCount(int current) {
-        return current >= Integer.MAX_VALUE ? Integer.MAX_VALUE : Math.max(0, current) + 1;
+        return current == Integer.MAX_VALUE ? Integer.MAX_VALUE : Math.max(0, current) + 1;
     }
 
     static float damageForStacks(int stacks, float damagePerStack, int milestone) {
         var milestoneMultiplier = milestone >= 3 ? 1.25 : 1.0;
-        var damage = Math.max(0, stacks) * Math.max(0.0, damagePerStack) * milestoneMultiplier;
+        if (stacks <= 0 || !(damagePerStack > 0.0f)) return 0.0f;
+        var damage = Math.max(3.0, stacks * (double) damagePerStack) * milestoneMultiplier;
         return (float) Math.min(Float.MAX_VALUE, damage);
     }
 
@@ -219,7 +221,7 @@ public final class AdiabaticCompression extends Skill {
 
         public static @Nullable Runnable startAt(ServerPlayer player, Vec3 center, int durationTicks,
                                                 Predicate<Vec3> reachable) {
-            if (durationTicks < 20 || durationTicks > 60 || !reachable.test(center) || !pointVisible(player, center)) return null;
+            if (durationTicks < 20 || durationTicks > 60 || !reachable.test(center) || pointObscured(player, center)) return null;
             var context = start(player, center, durationTicks, reachable);
             return context == null ? null : context::end;
         }
@@ -253,6 +255,7 @@ public final class AdiabaticCompression extends Skill {
             ACTIVE.put(player, context);
             AbilitySystemServer.registerContext(context);
             skill.reportTrigger(player);
+            SkillSounds.ADIABATIC_COMPRESSION_START.play(player);
             return context;
         }
 
@@ -264,10 +267,10 @@ public final class AdiabaticCompression extends Skill {
                     (_, _) -> { }, true);
         }
 
-        private static boolean pointVisible(ServerPlayer player, Vec3 center) {
+        private static boolean pointObscured(ServerPlayer player, Vec3 center) {
             var eye = player.getEyePosition();
             var hit = WorldBlockTargets.clip(player, eye, center, ClipContext.Block.COLLIDER);
-            return !hit.hit() || hit.position().distanceToSqr(center) <= 1.0e-6;
+            return hit.hit() && !(hit.position().distanceToSqr(center) <= 1.0e-6);
         }
 
         @SubscribePacket
@@ -314,7 +317,7 @@ public final class AdiabaticCompression extends Skill {
             }
 
             @SubscribeEvent
-            public void onTick(ServerTickEvent.Pre event) {
+            public void onTick(ServerTickEvent.Pre ignored) {
                 var skill = Skills.ADIABATIC_COMPRESSION.get();
                 if (ended || player.hasDisconnected() || !player.isAlive()
                         || !player.level().dimension().equals(dimension) || !skill.isEnabled(player)) {
@@ -323,7 +326,7 @@ public final class AdiabaticCompression extends Skill {
                 }
                 var center = lockedTarget == null ? lockedPoint : lockedTarget.getBoundingBox().getCenter();
                 if (!reachable.test(center)
-                        || projection == null && durationTicks != Integer.MAX_VALUE && !pointVisible(player, center)
+                        || projection == null && durationTicks != Integer.MAX_VALUE && pointObscured(player, center)
                         || (lockedTarget != null && (lockedTarget.level() != player.level()
                         || !canAffect(lockedTarget) || !player.hasLineOfSight(lockedTarget)))) {
                     end();
@@ -354,11 +357,16 @@ public final class AdiabaticCompression extends Skill {
                 }
                 affectArea(skill, center, milestone);
                 skill.reportActivity(player, true);
+                SkillSounds.ADIABATIC_COMPRESSION_HEAT.loop(player);
                 if (activeTicks >= durationTicks) end();
             }
 
             private void affectArea(AdiabaticCompression skill, Vec3 center, int milestone) {
                 var level = projection == null ? player.level() : projection.level();
+                if (activeTicks % DAMAGE_INTERVAL_TICKS == 0) {
+                        var pulse = activeTicks <= 20 ? SkillSounds.ADIABATIC_COMPRESSION_LOW : activeTicks <= 40 ? SkillSounds.ADIABATIC_COMPRESSION_MID : SkillSounds.ADIABATIC_COMPRESSION_HIGH;
+                        pulse.play(level, center);
+                    }
                 var radius = radiusForMilestone(milestone)
                         * AeromanipConfig.rangeMultiplier(
                         player, SkillNames.ADIABATIC_COMPRESSION);
@@ -436,6 +444,8 @@ public final class AdiabaticCompression extends Skill {
             protected void onUnregistered() {
                 AbilityCastPresentation.endChargePose(player, SkillCastPoseId.AERO_VORTEX_WEAVE,
                         AdiabaticCompression.class);
+                        SkillSounds.ADIABATIC_COMPRESSION_HEAT.stop(player);
+                        SkillSounds.ADIABATIC_COMPRESSION_END.play(player);
                 usageLease.close();
                 ACTIVE.remove(player, this);
             }
@@ -476,7 +486,7 @@ public final class AdiabaticCompression extends Skill {
         }
 
         @SubscribeEvent
-        public static void onServerTick(ServerTickEvent.Post event) {
+        public static void onServerTick(ServerTickEvent.Post ignored) {
             serverTicks++;
             var iterator = SLOWED_TARGETS.values().iterator();
             while (iterator.hasNext()) {

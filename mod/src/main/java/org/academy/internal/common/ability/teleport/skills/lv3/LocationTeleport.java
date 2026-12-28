@@ -48,6 +48,7 @@ import org.academy.internal.common.ability.teleport.targeting.TeleportSync;
 import org.academy.internal.common.network.PacketTypes;
 import org.academy.internal.common.skilldata.LocationTeleportData;
 import org.academy.internal.common.skilldata.LocationTeleportData.Mark;
+import org.academy.internal.common.sounds.SkillSounds;
 import org.academy.internal.server.ability.AbilitySystemServer;
 import org.jspecify.annotations.Nullable;
 import org.misaka.MisakaNetworkClient;
@@ -234,6 +235,7 @@ public final class LocationTeleport extends Skill {
             data.addMark(new Mark(name, player.level().dimension().identifier().toString(),
                     pos.getX(), pos.getY(), pos.getZ()));
             dirtyAndSync(player, data);
+            SkillSounds.LOCATION_TELEPORT_SAVE.play(player);
         }
 
         @SubscribePacket
@@ -298,6 +300,7 @@ public final class LocationTeleport extends Skill {
                 }
                 SpatialSynergy.Server.teleportNearbyTeam(player, level, destination);
                 if (TeleportSync.teleportInstantly(player, level, destination)) {
+                    (originDimension.equals(level.dimension()) ? SkillSounds.LOCATION_TELEPORT_JUMP : SkillSounds.LOCATION_TELEPORT_ARRIVE).play(player);
                     AbilityCastPresentation.triggerPose(player, SkillCastPoseId.TELEPORT_SNAP_BLINK, 9);
                 }
                 player.resetFallDistance();
@@ -315,7 +318,7 @@ public final class LocationTeleport extends Skill {
             return Skills.LOCATION_TELEPORT.get().<LocationTeleportData>getRuntimeData(player).orElse(null);
         }
 
-        @Deprecated(forRemoval = false)
+        @Deprecated
         public static @Nullable Mark getSelectedMark(ServerPlayer player) {
             return getQuickMark(player);
         }

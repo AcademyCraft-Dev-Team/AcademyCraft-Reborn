@@ -146,7 +146,7 @@ final class StandardMobControlBindings {
             reassertCombatIntent();
             observeAdapterAttack();
 
-            if (!canExecuteCombat()) {
+            if (isCombatBlocked()) {
                 navigator.stop();
                 return;
             }
@@ -160,13 +160,13 @@ final class StandardMobControlBindings {
 
         @Override
         public void beforeNavigationTick() {
-            if (!canExecuteCombat() || destination == null || isInAttackPosition()) return;
+            if (isCombatBlocked() || destination == null || isInAttackPosition()) return;
             navigator.advance(destination, 1.1, true);
         }
 
         @Override
         public void beforeMoveControlTick() {
-            if (!canExecuteCombat() || destination == null || isInAttackPosition()) return;
+            if (isCombatBlocked() || destination == null || isInAttackPosition()) return;
             navigator.reassert(destination, 1.1, true);
             reassertCombatIntent();
         }
@@ -176,13 +176,13 @@ final class StandardMobControlBindings {
             reassertCombatIntent();
         }
 
-        private boolean canExecuteCombat() {
+        private boolean isCombatBlocked() {
             if (target == null || !target.isAlive() || target.isRemoved()
-                    || target.level() != mob.level() || MentalControlRuntime.isFrozen(mob)) return false;
+                    || target.level() != mob.level() || MentalControlRuntime.isFrozen(mob)) return true;
 
-            return MentalControlRuntime.effectiveDirective(mob, ControlCapability.PATH_CONTROL).isEmpty()
-                    && MentalControlRuntime.effectiveDirective(mob, ControlCapability.DIRECT_CONTROL).isEmpty()
-                    && MentalControlRuntime.effectiveDirective(mob, ControlCapability.GUARD_CONTROL).isEmpty();
+            return MentalControlRuntime.effectiveDirective(mob, ControlCapability.PATH_CONTROL).isPresent()
+                    || MentalControlRuntime.effectiveDirective(mob, ControlCapability.DIRECT_CONTROL).isPresent()
+                    || MentalControlRuntime.effectiveDirective(mob, ControlCapability.GUARD_CONTROL).isPresent();
         }
 
         private boolean isInAttackPosition() {
@@ -730,7 +730,6 @@ final class StandardMobControlBindings {
                     : navigation.createPath(targetBlock, reachRange);
             nextPathAttemptTime = gameTime + REPATH_INTERVAL_TICKS;
             if (activePath == null) {
-                activePath = null;
                 if (isCubeMob()) return advanceDirect(target, speed);
                 if (hasClearDirectApproach(target.position())) {
                     return advanceDirect(target, speed);

@@ -155,7 +155,7 @@ public final class ServerAeromanipProgramRuntime implements AeromanipProgramRunt
             var cap = airflowPushSpeed(power) * multiplier;
             var delta = vector(direction).scale(Math.clamp(speed / 20, -64, 64));
             var projection = entityReference instanceof ProgramProjection handle ? handle : null;
-            if (projection == null && (target.level() != targets.level() || !actionReach.contains(target.position()))
+            if (projection == null && (target.level() != player.level() || !actionReach.contains(target.position()))
                     && ProgramSpacePolicy.canProject(player)
                     && target.level() instanceof ServerLevel targetLevel) {
                 projection = ProgramProjection.targetAny(player, targetLevel, target.position(), target);
@@ -266,7 +266,7 @@ public final class ServerAeromanipProgramRuntime implements AeromanipProgramRunt
                 if (activeProjection == null && targetType == AeromanipProgramNodeCatalog.NozzleTargetType.ENTITY
                         && targetReference instanceof Entity raw && raw.isAlive() && !raw.isRemoved()
                         && !(raw instanceof HighSpeedJetNozzle)
-                        && (raw.level() != targets.level() || !actionReach.contains(raw.position()))
+                        && (raw.level() != player.level() || !actionReach.contains(raw.position()))
                         && ProgramSpacePolicy.canProject(player)
                         && raw.level() instanceof ServerLevel rawLevel) {
                     activeProjection = ProgramProjection.targetAny(player, rawLevel, raw.position(), raw);
@@ -391,22 +391,19 @@ public final class ServerAeromanipProgramRuntime implements AeromanipProgramRunt
             AeromanipProgramNodeCatalog.BlockStructureLaunchConfiguration configuration
     ) {
         return new ProgramActionTransaction.ProgramAction() {
-            private BlockPos seed;
-            private Vec3 launchDirection;
-
             @Override
             public void validate() {
                 requireCasterReady(Skills.HIGH_SPEED_JET.get());
-                seed = requireLaunchSeed(seedReference);
-                launchDirection = normalizedVector(direction);
+                requireLaunchSeed(seedReference);
+                normalizedVector(direction);
                 Objects.requireNonNull(configuration, "configuration");
             }
 
             @Override
             public ProgramActionTransaction.Undo apply() {
                 requireCasterReady(Skills.HIGH_SPEED_JET.get());
-                seed = requireLaunchSeed(seedReference);
-                launchDirection = normalizedVector(direction);
+                var seed = requireLaunchSeed(seedReference);
+                var launchDirection = normalizedVector(direction);
                 var launched = HighSpeedJetStructureService.launch(
                         player,
                         new HighSpeedJetStructureService.LaunchRequest(
@@ -441,10 +438,10 @@ public final class ServerAeromanipProgramRuntime implements AeromanipProgramRunt
                 return StructureOperation.result(operationResult(result));
             }
             pendingExtraction = HighSpeedJetStructureService.diagnostic(player)
-                    .map(state -> state.reference()).orElse(null);
+                    .map(HighSpeedJetStructureService.Diagnostic::reference).orElse(null);
             pendingCaptureOperation = HighSpeedJetStructureService.pendingProgramCapture(player).orElse(null);
             captureMonitor.track(Optional.ofNullable(pendingCaptureOperation));
-            extractionHost = (ServerLevel) player.level();
+            extractionHost = player.level();
             extractionDeadline = player.level().getGameTime() + (StructureCaptureExtractions.enabled() ? 800 : 400);
             if (pendingExtraction == null && pendingCaptureOperation == null) {
                 clearPendingExtraction(true);
@@ -475,7 +472,7 @@ public final class ServerAeromanipProgramRuntime implements AeromanipProgramRunt
         var reference = pendingExtraction;
         if (state.stage() == HighSpeedJetStructureService.Stage.CAPTURING
                 || StructureDynamics.motion(
-                        (ServerLevel) player.level(), reference).isEmpty()) {
+                        player.level(), reference).isEmpty()) {
             return StructureOperation.result(ProgramStructureOperationResult.pending("capture_pending"));
         }
         var extraction = ProgramStructureExtraction.poll(player, reference);
@@ -771,7 +768,7 @@ public final class ServerAeromanipProgramRuntime implements AeromanipProgramRunt
         if (projection != null) {
             value = projection.requireEntity(player);
         } else if (value instanceof Entity raw && raw.isAlive() && !raw.isRemoved()
-                && (raw.level() != targets.level() || !actionReach.contains(raw.position()))
+                && (raw.level() != player.level() || !actionReach.contains(raw.position()))
                 && ProgramSpacePolicy.canProject(player)
                 && raw.level() instanceof ServerLevel rawLevel) {
             projection = ProgramProjection.targetAny(player, rawLevel, raw.position(), raw);
@@ -908,16 +905,16 @@ public final class ServerAeromanipProgramRuntime implements AeromanipProgramRunt
             }
             return entity;
         }
-        if (!(targetReference instanceof ProgramBlockPosition block)) {
+        if (!(targetReference instanceof ProgramBlockPosition(var dimension, var x, var y, var z))) {
             throw new IllegalArgumentException("Temporary nozzle block target is invalid");
         }
         var center = targets.requireSameDimensionPosition(new ProgramWorldPosition(
-                block.dimension(), block.x() + 0.5, block.y() + 0.5, block.z() + 0.5));
+                dimension, x + 0.5, y + 0.5, z + 0.5));
         if (!actionReach.contains(center)) {
             throw new IllegalArgumentException("Temporary nozzle block is outside program range");
         }
-        var pos = new BlockPos(block.x(), block.y(), block.z());
-        if (!targets.level().hasChunkAt(pos)) {
+        var pos = new BlockPos(x, y, z);
+        if (!player.level().hasChunkAt(pos)) {
             throw new IllegalArgumentException("Temporary nozzle block is not loaded");
         }
         return pos;
@@ -933,8 +930,8 @@ public final class ServerAeromanipProgramRuntime implements AeromanipProgramRunt
             throw new IllegalArgumentException("Block structure seed is outside program range");
         }
         var position = new BlockPos(block.x(), block.y(), block.z());
-        if (!targets.level().hasChunkAt(position)
-                || !targets.level().isInWorldBounds(position)) {
+        if (!player.level().hasChunkAt(position)
+                || !player.level().isInWorldBounds(position)) {
             throw new IllegalArgumentException("Block structure seed is unavailable");
         }
         return position;
@@ -948,7 +945,7 @@ public final class ServerAeromanipProgramRuntime implements AeromanipProgramRunt
     }
 
     private ProgramStructureReference programReference(StructureRef reference) {
-        var handle = StructureSpaces.resolve(targets.level().getServer(), reference).orElseThrow(() ->
+        var handle = StructureSpaces.resolve(player.level().getServer(), reference).orElseThrow(() ->
                 new IllegalStateException("Committed structure handle is unavailable"));
         return new ProgramStructureReference(reference, handle.runtimeId());
     }

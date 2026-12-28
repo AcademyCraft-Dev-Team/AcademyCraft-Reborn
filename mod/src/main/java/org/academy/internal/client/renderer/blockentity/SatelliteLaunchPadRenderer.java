@@ -2,7 +2,6 @@ package org.academy.internal.client.renderer.blockentity;
 
 import com.geckolib.constant.dataticket.DataTicket;
 import com.geckolib.renderer.GeoBlockRenderer;
-import com.geckolib.renderer.base.GeoRenderState;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import net.minecraft.client.renderer.SubmitNodeCollector;
@@ -53,16 +52,15 @@ public final class SatelliteLaunchPadRenderer
             ModelFeatureRenderer.@Nullable CrumblingOverlay crumblingOverlay
     ) {
         super.extractRenderState(blockEntity, renderState, partialTick, cameraPos, crumblingOverlay);
-        var geo = asGeo(renderState);
-        geo.addGeckolibData(HAS_SATELLITE, blockEntity.hasSeatedSatellite());
+        renderState.addGeckolibData(HAS_SATELLITE, blockEntity.hasSeatedSatellite());
         float fill = blockEntity.getWaterMb() / (float) SatelliteLaunchPadBlockEntity.WATER_CAPACITY_MB;
-        geo.addGeckolibData(WATER_FILL, Mth.clamp(fill, 0.0f, 1.0f));
+        renderState.addGeckolibData(WATER_FILL, Mth.clamp(fill, 0.0f, 1.0f));
         int color = 0x3F76E4;
         var level = blockEntity.getLevel();
         if (level != null) {
             color = level.getBiome(blockEntity.getBlockPos()).value().getWaterColor();
         }
-        geo.addGeckolibData(WATER_COLOR, color);
+        renderState.addGeckolibData(WATER_COLOR, color);
         satelliteRenderer.extractRenderState(blockEntity, renderState, partialTick, cameraPos, crumblingOverlay);
     }
 
@@ -75,7 +73,7 @@ public final class SatelliteLaunchPadRenderer
     ) {
         super.submit(renderState, poseStack, renderTasks, cameraRenderState);
         submitWater(renderState, poseStack, renderTasks);
-        if (Boolean.TRUE.equals(asGeo(renderState).getOrDefaultGeckolibData(HAS_SATELLITE, false))) {
+        if (Boolean.TRUE.equals(renderState.getOrDefaultGeckolibData(HAS_SATELLITE, false))) {
             satelliteRenderer.submit(renderState, poseStack, renderTasks, cameraRenderState);
         }
     }
@@ -85,12 +83,12 @@ public final class SatelliteLaunchPadRenderer
             PoseStack poseStack,
             SubmitNodeCollector renderTasks
     ) {
-        float fill = asGeo(renderState).getOrDefaultGeckolibData(WATER_FILL, 0.0f);
+        float fill = renderState.getOrDefaultGeckolibData(WATER_FILL, 0.0f);
         if (fill <= 0.001f) {
             return;
         }
         float height = fill * WATER_MAX_HEIGHT;
-        int argb = asGeo(renderState).getOrDefaultGeckolibData(WATER_COLOR, 0x3F76E4);
+        int argb = renderState.getOrDefaultGeckolibData(WATER_COLOR, 0x3F76E4);
         int r = (argb >> 16) & 0xFF;
         int g = (argb >> 8) & 0xFF;
         int b = argb & 0xFF;
@@ -99,17 +97,16 @@ public final class SatelliteLaunchPadRenderer
         float z0 = WATER_INSET;
         float z1 = 1.0f - WATER_INSET;
         float y0 = 0.01f;
-        float y1 = height;
 
         var effects = WorldLineOverlayPass.blockEffects(renderTasks);
         effects.submitCustomGeometry(poseStack, Render.RenderTypes.POS_COLOR_QUADS_NO_DEPTH_WRITE, (pose, consumer) -> {
             Matrix4f matrix = pose.pose();
-            quad(consumer, matrix, r, g, b, x0, y1, z0, x1, y1, z0, x1, y1, z1, x0, y1, z1);
+            quad(consumer, matrix, r, g, b, x0, height, z0, x1, height, z0, x1, height, z1, x0, height, z1);
             quad(consumer, matrix, r, g, b, x0, y0, z1, x1, y0, z1, x1, y0, z0, x0, y0, z0);
-            quad(consumer, matrix, r, g, b, x0, y0, z0, x1, y0, z0, x1, y1, z0, x0, y1, z0);
-            quad(consumer, matrix, r, g, b, x1, y0, z0, x1, y0, z1, x1, y1, z1, x1, y1, z0);
-            quad(consumer, matrix, r, g, b, x1, y0, z1, x0, y0, z1, x0, y1, z1, x1, y1, z1);
-            quad(consumer, matrix, r, g, b, x0, y0, z1, x0, y0, z0, x0, y1, z0, x0, y1, z1);
+            quad(consumer, matrix, r, g, b, x0, y0, z0, x1, y0, z0, x1, height, z0, x0, height, z0);
+            quad(consumer, matrix, r, g, b, x1, y0, z0, x1, y0, z1, x1, height, z1, x1, height, z0);
+            quad(consumer, matrix, r, g, b, x1, y0, z1, x0, y0, z1, x0, height, z1, x1, height, z1);
+            quad(consumer, matrix, r, g, b, x0, y0, z1, x0, y0, z0, x0, height, z0, x0, height, z1);
         });
     }
 
@@ -146,9 +143,5 @@ public final class SatelliteLaunchPadRenderer
     @Override
     public AABB getRenderBoundingBox(SatelliteLaunchPadBlockEntity blockEntity) {
         return blockEntity.getRenderBoundingBox();
-    }
-
-    private static GeoRenderState asGeo(BlockEntityRenderState state) {
-        return (GeoRenderState) (Object) state;
     }
 }

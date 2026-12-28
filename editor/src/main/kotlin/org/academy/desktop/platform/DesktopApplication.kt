@@ -114,7 +114,7 @@ object DesktopApplication {
     }
 
     private fun createGraphicsBackend(): Pair<GpuBackend, GpuDevice>? {
-        for (candidate in preferredGraphicsApi().getBackendsToTry()) {
+        for (candidate in preferredGraphicsApi().backendsToTry) {
             var libraryLoaded = false
             try {
                 candidate.loadLibrary()

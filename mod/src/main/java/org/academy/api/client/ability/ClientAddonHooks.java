@@ -9,6 +9,8 @@ import net.minecraft.world.entity.Avatar;
 import net.minecraft.world.entity.LivingEntity;
 import org.academy.api.client.gui.widget.WidgetContainer;
 import org.academy.api.common.ability.WingPose;
+import org.academy.api.client.render.post.DirectionalFieldRenderer;
+import org.academy.api.client.render.post.DirectionalFieldStyle;
 import org.academy.api.common.util.DirectionalArea;
 import org.jspecify.annotations.Nullable;
 
@@ -46,6 +48,8 @@ public final class ClientAddonHooks {
     private static final List<Runnable> FRAME_STARTS = new CopyOnWriteArrayList<>();
     private static final List<Function<LivingEntity, @Nullable Integer>> ENTITY_OUTLINES = new CopyOnWriteArrayList<>();
     private static final List<BooleanSupplier> HAS_OUTLINED_TARGETS = new CopyOnWriteArrayList<>();
+    private static final List<Supplier<List<DirectionalFieldRenderer.Field>>> INTERFERENCE_FIELDS =
+            new CopyOnWriteArrayList<>();
     private static final List<Supplier<List<DirectionalArea>>> INTERFERENCE_AREAS =
             new CopyOnWriteArrayList<>();
     private static final Map<Identifier, Supplier<String>> CATEGORY_HUD_BADGES = new ConcurrentHashMap<>();
@@ -112,6 +116,11 @@ public final class ClientAddonHooks {
         if (!HAS_OUTLINED_TARGETS.contains(supplier)) HAS_OUTLINED_TARGETS.add(supplier);
     }
 
+    public static void registerInterferenceFields(Supplier<List<DirectionalFieldRenderer.Field>> provider) {
+        Objects.requireNonNull(provider, "provider");
+        if (!INTERFERENCE_FIELDS.contains(provider)) INTERFERENCE_FIELDS.add(provider);
+    }
+
     public static void registerInterferenceAreas(Supplier<List<DirectionalArea>> provider) {
         Objects.requireNonNull(provider, "provider");
         if (!INTERFERENCE_AREAS.contains(provider)) INTERFERENCE_AREAS.add(provider);
@@ -165,11 +174,17 @@ public final class ClientAddonHooks {
     }
 
     public static List<DirectionalArea> collectInterferenceAreas() {
-        if (INTERFERENCE_AREAS.isEmpty()) return List.of();
-        var result = new ArrayList<DirectionalArea>();
+        return collectInterferenceFields().stream().map(DirectionalFieldRenderer.Field::area).toList();
+    }
+
+    public static List<DirectionalFieldRenderer.Field> collectInterferenceFields() {
+        if (INTERFERENCE_FIELDS.isEmpty() && INTERFERENCE_AREAS.isEmpty()) return List.of();
+        var result = new ArrayList<DirectionalFieldRenderer.Field>();
+        for (var provider : INTERFERENCE_FIELDS) result.addAll(provider.get());
         for (var provider : INTERFERENCE_AREAS) {
-            var areas = provider.get();
-            if (!areas.isEmpty()) result.addAll(areas);
+            for (var area : provider.get()) {
+                result.add(new DirectionalFieldRenderer.Field(area, DirectionalFieldStyle.DEFAULT));
+            }
         }
         return result;
     }

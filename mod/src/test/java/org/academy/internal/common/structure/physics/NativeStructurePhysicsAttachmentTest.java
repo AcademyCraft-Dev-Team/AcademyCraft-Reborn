@@ -1,6 +1,5 @@
 package org.academy.internal.common.structure.physics;
 
-import org.academy.nativebridge.physics.*;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import org.junit.jupiter.api.Test;
@@ -23,7 +22,7 @@ class NativeStructurePhysicsAttachmentTest {
         assertEquals(BOUNDS, blocked.bounds());
         assertEquals(REGION_ID, blocked.regionId());
         assertSame(motion, blocked.motion());
-        assertTrue(blocked.motion().sleeping());
+        assertTrue(motion.sleeping());
         assertFalse(blocked.resumeAllowed());
         assertTrue(attachment.resumeAllowed());
         assertNull(new NativeStructurePhysicsAttachment(REGION_ID, BOUNDS, null, true).motion());

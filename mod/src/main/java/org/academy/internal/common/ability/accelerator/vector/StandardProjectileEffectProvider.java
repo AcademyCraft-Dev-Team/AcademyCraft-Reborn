@@ -39,7 +39,7 @@ final class StandardProjectileEffectProvider implements ExternalEffectProvider {
                         && firstDeclaration(type, "setOwner", EntityReference.class) == Projectile.class
                         && type.getMethod("getDeltaMovement").getDeclaringClass() == Entity.class
                         && type.getMethod("setDeltaMovement", Vec3.class).getDeclaringClass() == Entity.class
-                        && vanillaDeclared(type, "canHitEntity", Entity.class);
+                        && usesVanillaCanHitEntity(type);
             } catch (ReflectiveOperationException | SecurityException failure) {
                 return false;
             }
@@ -55,9 +55,9 @@ final class StandardProjectileEffectProvider implements ExternalEffectProvider {
         return method.getDeclaringClass() == Projectile.class || method.getDeclaringClass() == AbstractArrow.class;
     }
 
-    private static boolean vanillaDeclared(Class<?> type, String name, Class<?> parameter)
+    private static boolean usesVanillaCanHitEntity(Class<?> type)
             throws NoSuchMethodException {
-        return firstDeclaration(type, name, parameter).getName().startsWith("net.minecraft.world.entity.");
+        return firstDeclaration(type, "canHitEntity", Entity.class).getName().startsWith("net.minecraft.world.entity.");
     }
 
     private static Class<?> firstDeclaration(Class<?> type, String name, Class<?> parameter)

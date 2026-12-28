@@ -53,6 +53,7 @@ import org.academy.internal.server.world.level.storage.MisakaSisterRoster;
 import org.jspecify.annotations.Nullable;
 import org.misaka.MisakaNetworkClient;
 
+import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -270,7 +271,7 @@ public class MisakaSisterEntity extends PathfinderMob implements GeoEntity {
 
         MisakaSisterRosterSync.updateLastKnownChunk(this);
         BlockPos here = blockPosition();
-        if (!here.equals(lastCoverageSamplePos) || tickCount % 100 == 0) {
+        if (!Objects.equals(here, lastCoverageSamplePos) || tickCount % 100 == 0) {
             lastCoverageSamplePos = here.immutable();
             MisakaSisterRosterSync.recheckNetworkCoverage(this);
         }
@@ -876,10 +877,12 @@ public class MisakaSisterEntity extends PathfinderMob implements GeoEntity {
 
     public Optional<MisakaSisterRecord> rosterRecord() {
         UUID identity = getMisakaUuid();
-        if (identity == null || level().getServer() == null) {
+        if (identity == null) return Optional.empty();
+        var server = level().getServer();
+        if (server == null) {
             return Optional.empty();
         }
-        return MisakaSisterRoster.get(level().getServer()).get(identity);
+        return MisakaSisterRoster.get(server).get(identity);
     }
 
     public @Nullable MisakaFollowGoal followGoal() {

@@ -36,11 +36,11 @@ public final class SubLevelTraction {
         requireThread(server);
         var reference = proposed.block().structure();
         var handle = SubLevelQueries.resolve(server, reference).orElse(null);
-        if (handle == null || !handle.runtimeId().equals(proposed.runtimeId()) || !liveActor(host, actor)) {
+        if (handle == null || !handle.runtimeId().equals(proposed.runtimeId()) || invalidActor(host, actor)) {
             return failed(NOT_AVAILABLE);
         }
         if (!permission.test(actor, handle)) return failed(DENIED);
-        if (!liveActor(host, actor) || SubLevelQueries.resolve(server, reference)
+        if (invalidActor(host, actor) || SubLevelQueries.resolve(server, reference)
                 .filter(current -> current.runtimeId().equals(proposed.runtimeId())).isEmpty()) return failed(NOT_AVAILABLE);
         var eye = actor.getEyePosition();
         var direction = SubLevelMotionController.normalized(actor.getLookAngle());
@@ -53,7 +53,7 @@ public final class SubLevelTraction {
         if (motion.mass() > settings.maxMass()) return failed(TOO_HEAVY);
         var body = SubLevelServer.runtime(host).flatMap(runtime -> runtime.get(new SubLevelId(reference.id()))).orElse(null);
         if (body == null || !body.localBounds().inflate(1.0E-6).contains(hit.localPoint())) return failed(INVALID_TARGET);
-        if (!acceptsTarget(host, body, hit.worldPoint(), hit.worldPoint(), Vec3.ZERO)) return failed(OUT_OF_BOUNDS);
+        if (rejectsTarget(host, body, hit.worldPoint(), hit.worldPoint(), Vec3.ZERO)) return failed(OUT_OF_BOUNDS);
 
         var token = UUID.randomUUID();
         var acquired = StructureDirectControl.acquire(host, reference, actor, token);
@@ -141,7 +141,7 @@ public final class SubLevelTraction {
         @Override public StructureTraction.Status status() {
             requireThread(host.getServer());
             if (state != ACTIVE) return state;
-            if (host.getGameTime() >= expiresAt || !actorId.equals(actor.getUUID()) || !liveActor(host, actor)
+            if (host.getGameTime() >= expiresAt || !actorId.equals(actor.getUUID()) || invalidActor(host, actor)
                     || SubLevelQueries.resolve(host.getServer(), reference)
                     .filter(handle -> handle.runtimeId().equals(runtimeId)).isEmpty()
                     || StructureDirectControl.validate(host, reference, actor, token) != StructureDirectControl.Status.ACTIVE) {
@@ -177,7 +177,7 @@ public final class SubLevelTraction {
                 if (motion.mass() > settings.maxMass()) return finish(TOO_HEAVY);
                 var body = SubLevelServer.runtime(host)
                         .flatMap(runtime -> runtime.get(new SubLevelId(reference.id()))).orElse(null);
-                if (body == null || !acceptsTarget(host, body, point, position, velocity)) return finish(OUT_OF_BOUNDS);
+                if (body == null || rejectsTarget(host, body, point, position, velocity)) return finish(OUT_OF_BOUNDS);
                 observedPoint = point;
                 target = position;
                 targetVelocity = velocity;
@@ -212,24 +212,24 @@ public final class SubLevelTraction {
         @Override public void close() { requireThread(host.getServer()); finish(CLOSED); }
     }
 
-    private static boolean liveActor(ServerLevel host, Entity actor) {
+    private static boolean invalidActor(ServerLevel host, Entity actor) {
         if (!actor.isAlive() || actor.isRemoved() || actor.level() != host
-                || host.getServer().getLevel(host.dimension()) != host || host.getEntity(actor.getUUID()) != actor) return false;
-        return !(actor instanceof ServerPlayer player)
-                || host.getServer().getPlayerList().getPlayer(actor.getUUID()) == player
-                && player.connection != null && player.connection.isAcceptingMessages() && !player.hasDisconnected();
+                || host.getServer().getLevel(host.dimension()) != host || host.getEntity(actor.getUUID()) != actor) return true;
+        return (actor instanceof ServerPlayer player)
+                && (host.getServer().getPlayerList().getPlayer(actor.getUUID()) != player
+                || player.connection == null || !player.connection.isAcceptingMessages() || player.hasDisconnected());
     }
 
-    private static boolean acceptsTarget(ServerLevel host, SubLevel body, Vec3 point, Vec3 target, Vec3 velocity) {
+    private static boolean rejectsTarget(ServerLevel host, SubLevel body, Vec3 point, Vec3 target, Vec3 velocity) {
         var runtime = SubLevelServer.runtime(host).orElse(null);
-        if (runtime == null) return false;
+        if (runtime == null) return true;
         var origin = runtime.universe().world().origin();
         var border = host.getWorldBorder();
         var limits = new AABB(Math.max(border.getMinX(), origin.x() - 999_999.75),
                 Math.max(host.getMinY(), origin.y() - 999_999.75), Math.max(border.getMinZ(), origin.z() - 999_999.75),
                 Math.min(border.getMaxX(), origin.x() + 999_999.75), Math.min(host.getMaxY(), origin.y() + 999_999.75),
                 Math.min(border.getMaxZ(), origin.z() + 999_999.75));
-        return fitsTarget(limits, body.worldBounds(), point, target, velocity);
+        return !fitsTarget(limits, body.worldBounds(), point, target, velocity);
     }
 
     static boolean fitsTarget(AABB limits, AABB body, Vec3 point, Vec3 target, Vec3 velocity) {

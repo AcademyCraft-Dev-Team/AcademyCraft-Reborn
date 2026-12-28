@@ -34,6 +34,7 @@ import org.academy.internal.common.ability.proficiency.ProficiencyPolicy;
 import org.academy.internal.common.ability.teleport.area.AreaTeleportState;
 import org.academy.internal.common.ability.teleport.skills.lv3.LocationTeleport;
 import org.academy.internal.common.network.PacketTypes;
+import org.academy.internal.common.sounds.SkillSounds;
 import org.jspecify.annotations.Nullable;
 import org.misaka.MisakaNetworkClient;
 import org.misaka.MisakaNetworkServer;
@@ -201,12 +202,13 @@ public final class AreaTeleportSelect extends Skill {
                     maximumAxis(player)) == null) {
                 AreaTeleportState.setFirstCorner(uuid, player.level().dimension(), pos);
             }
+            (AreaTeleportState.hasPending(uuid) ? SkillSounds.AREA_TELEPORT_SELECT_FIRST : SkillSounds.AREA_TELEPORT_SELECT_SECOND).play(player);
             sync(player);
         }
 
         private static int maximumAxis(ServerPlayer player) {
             var milestone = Skills.AREA_TELEPORT_SELECT.get().getEffectiveProficiencyMilestone(player);
-            var designed = milestone >= 3 ? 40 : milestone >= 2 ? 36 : 32;
+            var designed = milestone >= 3 ? 40 : milestone == 2 ? 36 : 32;
             return Math.min(designed, ProficiencyPolicy.server(player).maxAreaTeleportAxis());
         }
 

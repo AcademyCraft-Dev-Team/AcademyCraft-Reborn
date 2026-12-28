@@ -12,13 +12,13 @@ import org.spongepowered.asm.mixin.injection.At;
 public abstract class MixinPlayerShieldSuppression {
     @ModifyReturnValue(method = "getAbsorptionAmount", at = @At("RETURN"))
     private float academy$projectShield(float observed) {
-        float projected = ShieldSuppressionService.projectedAbsorption((Player) (Object) this, observed);
+        float projected = ShieldSuppressionService.projectedAbsorption(Player.class.cast(this), observed);
         return Float.isFinite(projected) ? projected : observed;
     }
 
     @WrapMethod(method = "internalSetAbsorptionAmount")
     private void academy$commitShield(float requested, Operation<Void> original) {
-        ShieldSuppressionService.writeAbsorption((Player) (Object) this, requested,
+        ShieldSuppressionService.writeAbsorption(Player.class.cast(this), requested,
                 amount -> original.call((float) amount));
     }
 }

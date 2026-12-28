@@ -17,8 +17,8 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 @Mixin(FlowingFluid.class)
 public abstract class MixinFlowingFluidWaterSuppression {
     @Inject(method = "spreadTo", at = @At("HEAD"), cancellable = true)
-    private void academy$suppressWater(LevelAccessor level, BlockPos pos, BlockState state,
-                                       Direction direction, FluidState fluid, CallbackInfo ci) {
+    private void academy$suppressWater(LevelAccessor level, BlockPos pos, BlockState ignoredState,
+                                       Direction ignoredDirection, FluidState fluid, CallbackInfo ci) {
         if (level instanceof ServerLevel serverLevel && fluid.is(FluidTags.WATER)
                 && WaterSuppression.contains(serverLevel, pos)) ci.cancel();
     }

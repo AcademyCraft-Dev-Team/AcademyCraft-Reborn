@@ -46,5 +46,5 @@ public final class WorkEntityIndex {
         }
     }
     @SubscribeEvent public static void unloaded(LevelEvent.Unload event) { LEVELS.remove(event.getLevel()); }
-    @SubscribeEvent public static void stopped(ServerStoppedEvent event) { LEVELS.clear(); }
+    @SubscribeEvent public static void stopped(ServerStoppedEvent ignored) { LEVELS.clear(); }
 }

@@ -87,9 +87,8 @@ public final class MisakaHotSpring {
     }
 
     private static boolean isPassable(BlockState state, Level level, BlockPos pos, CollisionContext context) {
-        return !state.isAir() && !state.is(Blocks.WATER)
-                ? state.getCollisionShape(level, pos, context).isEmpty()
-                : true;
+        return state.isAir() || state.is(Blocks.WATER)
+                || state.getCollisionShape(level, pos, context).isEmpty();
     }
 
     public static boolean areSoakingTogether(LivingEntity a, LivingEntity b) {

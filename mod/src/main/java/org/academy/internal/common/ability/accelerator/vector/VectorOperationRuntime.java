@@ -63,7 +63,7 @@ public final class VectorOperationRuntime {
     }
 
     @SubscribeEvent
-    public static synchronized void onReady(AcademyRegistrationsReadyEvent event) { frozen = true; }
+    public static synchronized void onReady(AcademyRegistrationsReadyEvent ignored) { frozen = true; }
 
     private static ServerLevel requireServer(Projectile projectile) {
         Objects.requireNonNull(projectile);
@@ -231,7 +231,6 @@ public final class VectorOperationRuntime {
             projectile.setOwner(actor.subject());
             projectile.needsSync = true;
             projectile.syncPosition = true;
-            projectile.needsSync = true;
             var delegate = Objects.requireNonNull(pending.provider.start(actor, projectile, pending.request), "Provider returned no handle");
             claim.lease = new VectorControlLease(server.getTickCount(), pending.request.durationTicks(),
                     () -> { requireThread(server); return server.getTickCount(); },

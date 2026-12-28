@@ -6,7 +6,7 @@ import java.util.Optional;
 public record PhysicsResult<T>(Status status, Optional<T> value, String reason) {
     public PhysicsResult {
         Objects.requireNonNull(status, "status");
-        value = Objects.requireNonNull(value, "value");
+        Objects.requireNonNull(value, "value");
         Objects.requireNonNull(reason, "reason");
         if ((status == Status.COMPLETED) != value.isPresent()) {
             throw new IllegalArgumentException("Only completed results carry a value");

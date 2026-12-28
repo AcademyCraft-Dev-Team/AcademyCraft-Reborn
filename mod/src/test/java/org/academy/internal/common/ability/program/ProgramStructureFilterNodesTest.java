@@ -10,11 +10,15 @@ import org.academy.api.common.structure.StructureRef;
 import org.academy.api.common.structure.upgrade.StructureProvenance;
 import org.academy.api.common.ability.program.compile.ProgramBookCodec;
 import org.academy.internal.common.ability.program.registry.*;
+import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.Test;
 
 import java.lang.reflect.Proxy;
 import java.util.*;
 
+import static org.academy.internal.common.ability.program.editor.DeclaredProgramCatalogFixture.assertEntry;
+import static org.academy.internal.common.ability.program.editor.DeclaredProgramCatalogFixture.assertNode;
+import static org.academy.internal.common.ability.program.registry.DeclaredProgramDefinitionFixture.assertCompiled;
 import static org.junit.jupiter.api.Assertions.*;
 
 class ProgramStructureFilterNodesTest {
@@ -71,7 +75,7 @@ class ProgramStructureFilterNodesTest {
 
     @Test void connectedConfigurationInputsUseTheSameWireNamesAndValidation() {
         @SuppressWarnings("unchecked") var type = (ProgramNodeType<ProgramStructureFilters.Source>)
-                CommonProgramNodeCatalog.INSTANCE.find(CommonProgramNodeIds.FILTER_STRUCTURE_SOURCE);
+                assertNode(CommonProgramNodeCatalog.INSTANCE, CommonProgramNodeIds.FILTER_STRUCTURE_SOURCE);
         var stored = new ProgramStructureFilters.Source("owned_by_caster", SKILL.toString());
         assertTrue(type.resolvedSchema(stored).input("source_mode").isPresent());
         var inputs = new ProgramInputView(Map.of("source_mode", List.of(new ProgramValue<>(ProgramValueTypes.TEXT, "unmarked"))));
@@ -112,13 +116,15 @@ class ProgramStructureFilterNodesTest {
                         edge(5, "body", 6, "flow"), edge(5, "value", 6, "structure")));
                 var program = new AbilityProgram(1, UUID.randomUUID(), "filters", definition.category(), graph, ProgramEditorLayout.EMPTY);
                 var decoded = ProgramBookCodec.decodeProgram(ProgramBookCodec.encodeProgram(program));
-                assertTrue(decoded.valid()); assertEquals(program, decoded.program());
+                assertTrue(decoded.valid());
+                var restored = decoded.program();
+                assertNotNull(restored);
+                assertEquals(program, restored);
                 var capability = Identifier.parse("academy:" + switch (category) {
                     case "accelerator" -> "kinetic_throw"; case "electromaster" -> "magnet_manipulation"; default -> "high_speed_jet";
                 });
-                var compiled = definition.compile(decoded.program().graph(), Set.of(capability));
-                assertTrue(compiled.valid(), () -> compiled.diagnostics().toString());
-                var result = new ProgramVm.Session(compiled.program()).run(0, 1000, definition.executors(),
+                var compiled = assertCompiled(definition.compile(restored.graph(), Set.of(capability)));
+                var result = new ProgramVm.Session(compiled).run(0, 1000, definition.executors(),
                         new ProgramExecutionFrame(new ProgramActionTransaction(), runtime));
                 assertEquals(mode.equals("fragment") ? ProgramVmResult.Status.COMPLETED : ProgramVmResult.Status.FAILED,
                         result.status(), result::toString);
@@ -130,7 +136,7 @@ class ProgramStructureFilterNodesTest {
             }
             for (var id : List.of(CommonProgramNodeIds.FILTER_STRUCTURE_BLOCKS, CommonProgramNodeIds.FILTER_STRUCTURE_SOURCE,
                     CommonProgramNodeIds.FILTER_STRUCTURE_VALID, CommonProgramNodeIds.STRUCTURE_VALID)) {
-                var entry = definition.editorCatalog().entry(id);
+                var entry = assertEntry(definition.editorCatalog(), id);
                 assertTrue(entry.visible());
                 assertNotNull(definition.editorCatalog().schema(id, entry.defaultConfiguration()));
             }
@@ -143,9 +149,10 @@ class ProgramStructureFilterNodesTest {
     }
     private static JsonObject sourceConfig(String mode) { var config = new JsonObject(); config.addProperty("source_mode", mode); return config; }
     private static ProgramNodeStep execute(Identifier id, JsonObject config, ProgramInputView inputs, Object resolver) {
-        var type = CommonProgramNodeCatalog.INSTANCE.find(id);
+        var type = assertNode(CommonProgramNodeCatalog.INSTANCE, id);
         var parsed = type.configurationCodec().parse(JsonOps.INSTANCE, config).getOrThrow();
         @SuppressWarnings("unchecked") var executor = (ProgramNodeExecutor<Object>) CommonProgramExecutors.INSTANCE.find(id);
+        assertNotNull(executor, id.toString());
         return executor.execute(new ProgramVmContext(0, new HashMap<>(), new HashMap<>(), resolver), parsed, inputs);
     }
     private static ProgramInputView inputs(String name, Object value) {
@@ -166,8 +173,8 @@ class ProgramStructureFilterNodesTest {
             return Optional.of(new ProgramStructureSource(reference.equals(UNMARKED) ? Optional.empty() : Optional.of(METADATA), reference.equals(OWN)));
         }
         @Override public List<ProgramStructureReference> structuresAround(ProgramWorldPosition center, double radius) { return List.of(OTHER, UNKNOWN, OWN, UNMARKED); }
-        @Override public Optional<ProgramWorldPosition> positionOf(Object target) { return Optional.empty(); }
-        @Override public Optional<ProgramDirection> lookDirectionOf(Object target) { return Optional.empty(); }
+        @Override public Optional<ProgramWorldPosition> positionOf(@Nullable Object target) { return Optional.empty(); }
+        @Override public Optional<ProgramDirection> lookDirectionOf(@Nullable Object target) { return Optional.empty(); }
         @Override public List<?> entitiesAround(ProgramWorldPosition center, double radius) { return List.of(); }
         @Override public Optional<ProgramBlockPosition> raycastBlock(ProgramWorldPosition origin, ProgramDirection direction, double range) { return Optional.empty(); }
     }

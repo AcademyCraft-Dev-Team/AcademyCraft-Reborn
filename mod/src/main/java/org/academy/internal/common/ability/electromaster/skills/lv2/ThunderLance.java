@@ -6,7 +6,6 @@ import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.network.ServerGamePacketListenerImpl;
-import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.phys.Vec3;
@@ -34,7 +33,7 @@ import org.academy.internal.common.ability.shared.linear.LinearAttackPayload;
 import org.academy.internal.common.ability.shared.linear.LinearReflectionResolver;
 import org.academy.internal.common.ability.shared.linear.LinearSegment;
 import org.academy.internal.common.network.PacketTypes;
-import org.academy.internal.common.sounds.SoundEvents;
+import org.academy.internal.common.sounds.SkillSounds;
 import org.academy.internal.common.world.damagesource.PvpSetting;
 import org.academy.internal.server.ability.AbilitySystemServer;
 import org.academy.internal.server.ability.ElectromasterGraphEffects;
@@ -187,7 +186,7 @@ public final class ThunderLance extends Skill {
                     ElectromasterGraphEffects.BoltStyle.LANCE);
             resolved.returnSegment().ifPresent(segment -> ElectromasterGraphEffects.spawnBolt(
                     level, segment.start(), segment.end(), ElectromasterGraphEffects.BoltStyle.LANCE));
-            level.playSound(null, handPos.x, handPos.y, handPos.z, SoundEvents.ARC_WEAK.get(), SoundSource.PLAYERS, 1, 1);
+            SkillSounds.THUNDER_LANCE_BOLT.play(level, handPos);
 
             var result = LinearAttackExecutor.execute(level, resolved, payload);
             if (milestone >= 3) branchDoubleHit(player, level, result, source, damage);
@@ -210,7 +209,11 @@ public final class ThunderLance extends Skill {
                                     && !TeamRelations.areAllied(player, candidate)
                                     && !PvpSetting.shouldPrevent(player, candidate))
                     .stream().min(Comparator.comparingDouble(origin::distanceToSqr))
-                    .ifPresent(target -> ElectromasterArcActions.strikeChain(level, player, source, origin, target, damage * 0.4f));
+                    .ifPresent(target -> {
+                            if (ElectromasterArcActions.strikeChain(level, player, source, origin, target, damage * 0.4f)) {
+                                SkillSounds.THUNDER_LANCE_BRANCH.play(target);
+                            }
+                        });
         }
     }
 

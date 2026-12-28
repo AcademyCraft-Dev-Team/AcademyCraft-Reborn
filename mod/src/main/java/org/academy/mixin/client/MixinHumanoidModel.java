@@ -27,11 +27,11 @@ public abstract class MixinHumanoidModel {
             method = "setupAnim(Lnet/minecraft/client/renderer/entity/state/HumanoidRenderState;)V",
             at = @At("HEAD")
     )
-    private void academy$clearCurvedJointBends(HumanoidRenderState state, CallbackInfo ci) {
-        KinematicPlayerRig.clearBends((HumanoidModel<?>) (Object) this);
+    private void academy$clearCurvedJointBends(HumanoidRenderState state, CallbackInfo ignoredCi) {
+        KinematicPlayerRig.clearBends(HumanoidModel.class.cast(this));
         if (state instanceof ZombieRenderState) {
             var wounds = state.getRenderData(ErodedZombieModel.WOUNDS);
-            ErodedZombieModel.apply((HumanoidModel<?>) (Object) this,
+            ErodedZombieModel.apply(HumanoidModel.class.cast(this),
                     wounds == null ? Map.of() : wounds);
         }
     }
@@ -42,16 +42,16 @@ public abstract class MixinHumanoidModel {
     )
     private void academy$applyWingFlightAnimation(
             HumanoidRenderState state,
-            CallbackInfo ci
+            CallbackInfo ignoredCi
     ) {
         if (!(state instanceof AvatarRenderState avatarState)) return;
         var snapshots = WingFlightAnimationClient.bonePose(avatarState);
         if (snapshots == null) {
-            HumanoidSurfacePose.capture(avatarState.id, (HumanoidModel<?>) (Object) this);
+            HumanoidSurfacePose.capture(avatarState.id, HumanoidModel.class.cast(this));
             return;
         }
 
-        var model = (HumanoidModel<?>) (Object) this;
+        HumanoidModel<?> model = HumanoidModel.class.cast(this);
         var mainArm = state.mainArm;
         var vanillaMainArmPose = model.getArm(mainArm).storePose();
         var vanillaOffhandArmPose = model.getArm(mainArm.getOpposite()).storePose();
@@ -93,11 +93,11 @@ public abstract class MixinHumanoidModel {
             at = @At("RETURN"),
             order = 1500
     )
-    private void academy$applySkillCastPose(HumanoidRenderState state, CallbackInfo ci) {
+    private void academy$applySkillCastPose(HumanoidRenderState state, CallbackInfo ignoredCi) {
         if (!(state instanceof AvatarRenderState avatarState)) {
             return;
         }
-        var model = (HumanoidModel<?>) (Object) this;
+        HumanoidModel<?> model = HumanoidModel.class.cast(this);
         if (SkillCastAnimationClient.applyUpperBodyOverlay(model, avatarState)) {
             HumanoidSurfacePose.capture(avatarState.id, model);
         }
@@ -108,7 +108,7 @@ public abstract class MixinHumanoidModel {
             at = @At("RETURN"),
             order = 2000
     )
-    private void academy$applyMisakaCarryArmPose(HumanoidRenderState state, CallbackInfo ci) {
+    private void academy$applyMisakaCarryArmPose(HumanoidRenderState state, CallbackInfo ignoredCi) {
         if (!(state instanceof AvatarRenderState avatarState)) {
             return;
         }
@@ -118,7 +118,7 @@ public abstract class MixinHumanoidModel {
         if (state.isUsingItem || state.swingAnimation > 0.0f) {
             return;
         }
-        var model = (HumanoidModel<?>) (Object) this;
+        HumanoidModel<?> model = HumanoidModel.class.cast(this);
         MisakaCarryClient.applyCarryArmPose(model);
         HumanoidSurfacePose.capture(avatarState.id, model);
     }

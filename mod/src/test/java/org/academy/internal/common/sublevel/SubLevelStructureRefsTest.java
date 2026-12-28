@@ -4,12 +4,13 @@ import net.minecraft.resources.Identifier;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import org.academy.api.common.structure.StructurePose;
+import org.academy.api.common.structure.StructureRef;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertTrue;
+import java.util.UUID;
+
+import static org.junit.jupiter.api.Assertions.*;
 
 class SubLevelStructureRefsTest {
     private static final Identifier OVERWORLD = Identifier.fromNamespaceAndPath("minecraft", "overworld");
@@ -38,7 +39,7 @@ class SubLevelStructureRefsTest {
 
     @Test
     void rejectsForeignBackend() {
-        var foreign = new org.academy.api.common.structure.StructureRef(java.util.UUID.randomUUID(),
+        var foreign = new StructureRef(UUID.randomUUID(),
                 OVERWORLD, Identifier.fromNamespaceAndPath("academy", "native"), 1);
         assertFalse(SubLevelStructureRefs.isSubLevel(foreign));
         assertTrue(SubLevelStructureRefs.id(foreign).isEmpty());
@@ -52,7 +53,7 @@ class SubLevelStructureRefsTest {
 
         assertEquals(1, first.generation());
         assertEquals(2, second.generation());
-        assertFalse(first.runtimeId().equals(second.runtimeId()));
+        assertNotEquals(first.runtimeId(), second.runtimeId());
         assertTrue(SubLevelActivationRegistry.matches(id, second.runtimeId(), 2));
         assertFalse(SubLevelActivationRegistry.matches(id, first.runtimeId(), 1));
     }

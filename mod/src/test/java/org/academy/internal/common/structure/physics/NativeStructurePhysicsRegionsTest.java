@@ -1,6 +1,5 @@
 package org.academy.internal.common.structure.physics;
 
-import org.academy.nativebridge.physics.*;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
@@ -44,7 +43,9 @@ class NativeStructurePhysicsRegionsTest {
         assertEquals(List.of(expectedSecond, expectedFirst),
                 NativeStructurePhysics.describeSaved(List.of(other, inactiveFailed, active)));
         assertThrows(UnsupportedOperationException.class, descriptions::clear);
-        assertTrue(active.physicsAttachment().resumeAllowed());
+        var activePhysics = active.physicsAttachment();
+        assertNotNull(activePhysics);
+        assertTrue(activePhysics.resumeAllowed());
         assertFalse(inactiveFailed.active());
     }
 

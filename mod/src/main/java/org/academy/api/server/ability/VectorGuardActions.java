@@ -33,52 +33,52 @@ public final class VectorGuardActions {
     }
 
     public static boolean suppressesHurtFeedback(LivingEntity target) {
-        return provider.suppressesHurtFeedback(target);
+        return provider().suppressesHurtFeedback(target);
     }
 
     public static boolean canRenewTargets(Protection protection) {
-        return provider.canRenewTargets(protection);
+        return provider().canRenewTargets(protection);
     }
 
     public static @Nullable AbilityExecutionHandle renewTargets(Protection protection, Collection<LivingEntity> targets) {
-        return provider.renewTargets(protection, targets);
+        return provider().renewTargets(protection, targets);
     }
 
     public static @Nullable AbilityExecutionHandle renewTargets(Protection protection, Collection<LivingEntity> targets,
                                                                 Map<LivingEntity, PrecisionTarget> bindings) {
-        return provider.renewTargets(protection, targets, bindings);
+        return provider().renewTargets(protection, targets, bindings);
     }
 
     public static Protection protectArea(AbilityActorContext actor, Predicate<LivingEntity> friendly,
                                          BooleanSupplier enabled, VectorOperationAuthority authority,
                                          Consumer<GuardImpact> impacts) {
-        return provider.protectArea(actor, friendly, enabled, authority, impacts);
+        return provider().protectArea(actor, friendly, enabled, authority, impacts);
     }
 
     public static Protection protectTargets(AbilityActorContext actor, Collection<LivingEntity> targets,
                                             BooleanSupplier enabled, VectorOperationAuthority authority,
                                             Consumer<GuardImpact> impacts) {
-        return provider.protectTargets(actor, targets, enabled, authority, impacts);
+        return provider().protectTargets(actor, targets, enabled, authority, impacts);
     }
 
     public static Protection protectTargets(AbilityActorContext actor, Collection<LivingEntity> targets,
                                             BooleanSupplier enabled, VectorOperationAuthority authority,
                                             Consumer<GuardImpact> impacts, Map<LivingEntity, PrecisionTarget> bindings) {
-        return provider.protectTargets(actor, targets, enabled, authority, impacts, bindings);
+        return provider().protectTargets(actor, targets, enabled, authority, impacts, bindings);
     }
 
     public static AbilityExecutionHandle protect(AbilityActorContext actor, @Nullable LivingEntity ally,
                                                   Predicate<LivingEntity> friendly, VectorOperationAuthority authority,
                                                   Consumer<GuardImpact> impacts) {
-        return provider.protect(actor, ally, friendly, authority, impacts);
+        return provider().protect(actor, ally, friendly, authority, impacts);
     }
 
     public static boolean intercept(Projectile projectile) {
-        return provider.intercept(projectile);
+        return provider().intercept(projectile);
     }
 
     public static boolean intercept(Projectile projectile, LivingEntity target) {
-        return provider.intercept(projectile, target);
+        return provider().intercept(projectile, target);
     }
 
     public interface Provider {
@@ -104,6 +104,10 @@ public final class VectorGuardActions {
     }
 
     private static volatile @Nullable Provider provider;
+
+    private static Provider provider() {
+        return Objects.requireNonNull(provider, "VectorGuardActions has not been initialized");
+    }
 
     public static synchronized void install(Provider implementation) {
         if (provider != null) throw new IllegalStateException("VectorGuardActions already initialized");

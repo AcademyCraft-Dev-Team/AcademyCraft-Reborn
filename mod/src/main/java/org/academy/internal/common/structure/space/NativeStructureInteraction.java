@@ -44,7 +44,7 @@ public final class NativeStructureInteraction {
     private static Result use(ServerPlayer player, StructureHit proposed, InteractionHand hand, boolean leverOnly) {
         var server = player.level().getServer();
         if (!server.isSameThread()) throw new IllegalStateException("Structure interaction requires server thread");
-        if (!canUseMenu(player) || leverOnly && !emptyHands(player)) return Result.DENIED;
+        if (!canUseMenu(player) || leverOnly && isHoldingItem(player)) return Result.DENIED;
         synchronized (LAST_USE) {
             int tick = server.getTickCount();
             var last = LAST_USE.put(player, tick);
@@ -72,7 +72,7 @@ public final class NativeStructureInteraction {
             if (action == null) return Result.UNSUPPORTED;
             boolean denied = StructureContexts.call(handle, context ->
                     NeoForge.EVENT_BUS.post(new StructureInteractionEvent(player, initial, context, action)).isCanceled());
-            if (denied || !canUseMenu(player) || leverOnly && !emptyHands(player)) return Result.DENIED;
+            if (denied || !canUseMenu(player) || leverOnly && isHoldingItem(player)) return Result.DENIED;
 
             if (!runtime.isPresented(handle.reference())) return Result.STALE;
             var current = observation.revalidate();
@@ -101,17 +101,16 @@ public final class NativeStructureInteraction {
         }
     }
 
-    private static boolean emptyHands(ServerPlayer player) {
-        return player.getMainHandItem().isEmpty() && player.getOffhandItem().isEmpty();
+    private static boolean isHoldingItem(ServerPlayer player) {
+        return !player.getMainHandItem().isEmpty() || !player.getOffhandItem().isEmpty();
     }
 
     public static boolean canMaintainMenu(ServerPlayer player) {
 
-        if (!player.isAlive() || player.isRemoved() || player.isSpectator() || player.isPassenger() || !player.getAbilities().mayBuild
-                || player.connection == null || !player.connection.hasClientLoaded()
-                || player.connection.awaitingPositionFromClient != null
-                || ServerAddonHooks.blocksPlayerWorldAction(player) || AbilityHitEffects.isParalyzed(player)) return false;
-        return true;
+        return player.isAlive() && !player.isRemoved() && !player.isSpectator() && !player.isPassenger()
+                && player.getAbilities().mayBuild && player.connection != null && player.connection.hasClientLoaded()
+                && player.connection.awaitingPositionFromClient == null
+                && !ServerAddonHooks.blocksPlayerWorldAction(player) && !AbilityHitEffects.isParalyzed(player);
     }
 
     public static boolean canUseMenu(ServerPlayer player) {

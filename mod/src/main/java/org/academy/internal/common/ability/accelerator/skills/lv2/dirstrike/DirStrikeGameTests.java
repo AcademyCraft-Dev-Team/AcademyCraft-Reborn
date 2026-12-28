@@ -22,6 +22,7 @@ import org.academy.AcademyCraft;
 import org.academy.api.common.gametest.GameTestData;
 
 import java.util.List;
+import java.util.Objects;
 
 @EventBusSubscriber
 public final class DirStrikeGameTests extends GameTestInstance {
@@ -52,12 +53,12 @@ public final class DirStrikeGameTests extends GameTestInstance {
         for (var cover : List.of(Blocks.LEAF_LITTER, Blocks.SHORT_GRASS, Blocks.PINK_PETALS, Blocks.FERN)) {
             helper.setBlock(ground.above(), cover);
             helper.assertBlockPresent(cover, ground.above());
-            if (!origin.equals(DirStrike.findSurface(helper.getLevel(), origin, 0, 0))) {
+            if (!Objects.equals(origin, DirStrike.findSurface(helper.getLevel(), origin, 0, 0))) {
                 helper.fail(Component.literal("Expected the grass block under " + cover));
             }
         }
         helper.setBlock(ground.above(), Blocks.STONE);
-        if (!origin.above().equals(DirStrike.findSurface(helper.getLevel(), origin, 0, 0))) {
+        if (!Objects.equals(origin.above(), DirStrike.findSurface(helper.getLevel(), origin, 0, 0))) {
             helper.fail(Component.literal("Expected the solid upper surface"));
         }
         helper.setBlock(ground.above(), Blocks.LEAF_LITTER);

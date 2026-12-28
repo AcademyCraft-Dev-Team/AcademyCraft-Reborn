@@ -153,7 +153,7 @@ public final class DarkmatterModifierRuntime {
                 var feather = AddonEntityTypes.DARKMATTER_FEATHER_PROJECTILE.get().create(
                                 level, EntitySpawnReason.TRIGGERED);
                 if (feather == null) continue;
-                var angle = Math.PI * 2.0 * index / Math.max(1, feathers);
+                var angle = Math.PI * 2.0 * index / feathers;
                 feather.configure(attacker, target,
                         new Vec3(Math.cos(angle), 0.1, Math.sin(angle)),
                         0.5f + 0.35f * DarkmatterItemUtil.effectAlphaPower(weapon),
@@ -258,14 +258,13 @@ public final class DarkmatterModifierRuntime {
         return ItemStack.EMPTY;
     }
 
-    private static boolean randomTeleport(LivingEntity entity, int maximumRange) {
+    private static void randomTeleport(LivingEntity entity, int maximumRange) {
         for (var attempt = 0; attempt < 16; attempt++) {
             var x = entity.getX() + (entity.getRandom().nextDouble() - 0.5) * maximumRange * 2.0;
             var y = entity.getY() + entity.getRandom().nextIntBetweenInclusive(-8, 8);
             var z = entity.getZ() + (entity.getRandom().nextDouble() - 0.5) * maximumRange * 2.0;
-            if (entity.randomTeleport(x, y, z, true, state -> false)) return true;
+            if (entity.randomTeleport(x, y, z, true, state -> false)) return;
         }
-        return false;
     }
 
     @EventBusSubscriber
@@ -452,10 +451,9 @@ public final class DarkmatterModifierRuntime {
                                    InteractionHand hand, BlockPos center,
                                    int level, BlockHitResult originalHit) {
         var changed = false;
-        var radius = level;
         var world = player.level();
-        for (var x = -radius; x <= radius; x++)
-            for (var z = -radius; z <= radius; z++) {
+        for (var x = -level; x <= level; x++)
+            for (var z = -level; z <= level; z++) {
                 var pos = center.offset(x, 0, z);
                 var state = world.getBlockState(pos);
                 if (state.is(INTERACT_HARVESTABLES)) {

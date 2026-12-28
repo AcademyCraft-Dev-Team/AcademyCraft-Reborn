@@ -1,12 +1,6 @@
 package org.academy.internal.client.render.vfxgraph.arc;
 
 import org.academy.VfxSeriesTestRegistration;
-import org.academy.internal.client.render.vfxgraph.arc.CurveGenerator;
-import org.academy.internal.client.render.vfxgraph.arc.BlenderCurves;
-import org.academy.internal.client.render.vfxgraph.arc.NoiseAnimator;
-import org.academy.internal.client.render.vfxgraph.arc.SurfaceConstraint;
-import org.academy.internal.client.render.vfxgraph.arc.BlenderArcReference;
-
 import org.academy.api.client.render.graph.registry.SimpleNodeRegistry;
 import org.academy.api.client.render.vfxgraph.model.*;
 import org.academy.api.client.render.vfxgraph.nodes.VfxBlockRegistry;
@@ -31,13 +25,12 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class M30FaithfulReplicationTest {
     private VfxBlockRegistry blocks;
     private VfxOperatorRegistry ops;
-    private SimpleNodeRegistry metadata;
 
     @BeforeEach
     void setUp() {
         blocks = new VfxBlockRegistry();
         ops = new VfxOperatorRegistry();
-        metadata = new SimpleNodeRegistry();
+        var metadata = new SimpleNodeRegistry();
         VfxSeriesTestRegistration.registerAll(metadata, blocks);
         VfxOperators.registerAll(metadata, ops);
     }

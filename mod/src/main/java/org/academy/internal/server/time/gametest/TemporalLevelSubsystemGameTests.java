@@ -277,11 +277,10 @@ public final class TemporalLevelSubsystemGameTests {
             String description
     ) {
         var blockEntity = helper.getLevel().getBlockEntity(position);
-        helper.assertTrue(
-                blockEntity instanceof ShulkerBoxBlockEntity,
-                "Missing " + description + " shulker box block entity"
-        );
-        return (ShulkerBoxBlockEntity) blockEntity;
+        if (!(blockEntity instanceof ShulkerBoxBlockEntity shulker)) {
+            throw helper.assertionException(Component.literal("Missing " + description + " shulker box block entity"));
+        }
+        return shulker;
     }
 
     private static void cleanup(

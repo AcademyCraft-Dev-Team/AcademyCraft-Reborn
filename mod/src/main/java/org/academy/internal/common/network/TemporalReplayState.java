@@ -44,7 +44,7 @@ public record TemporalReplayState(Identifier dimension, UUID id, TemporalTimelin
     private void write(FriendlyByteBuf buf) {
         buf.writeIdentifier(dimension);
         UUIDUtil.STREAM_CODEC.encode(buf, id);
-        buf.writeEnum(mode);
+        buf.writeVarInt(mode.ordinal());
         buf.writeVarLong(firstTick);
         buf.writeDouble(time);
         buf.writeBoolean(subject != null);
@@ -56,20 +56,20 @@ public record TemporalReplayState(Identifier dimension, UUID id, TemporalTimelin
             buf.writeDouble(radius);
         }
 
-        if (profile != Profile.MOTION) buf.writeEnum(profile);
+        if (profile != Profile.MOTION) buf.writeVarInt(profile.ordinal());
     }
 
     private static TemporalReplayState read(FriendlyByteBuf buf) {
         var dimension = buf.readIdentifier();
         var id = UUIDUtil.STREAM_CODEC.decode(buf);
-        var mode = buf.readEnum(TemporalTimeline.Mode.class);
+        var mode = TemporalTimeline.Mode.values()[buf.readVarInt()];
         long first = buf.readVarLong();
         double time = buf.readDouble();
         boolean entity = buf.readBoolean();
         return new TemporalReplayState(dimension, id, mode, first, time,
                 entity ? UUIDUtil.STREAM_CODEC.decode(buf) : null,
                 entity ? Vec3.ZERO : new Vec3(buf.readDouble(), buf.readDouble(), buf.readDouble()),
-                entity ? 0 : buf.readDouble(), buf.isReadable() ? buf.readEnum(Profile.class) : Profile.MOTION);
+                entity ? 0 : buf.readDouble(), buf.isReadable() ? Profile.values()[buf.readVarInt()] : Profile.MOTION);
     }
 
     @Override

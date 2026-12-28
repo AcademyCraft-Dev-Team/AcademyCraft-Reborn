@@ -21,7 +21,7 @@ public abstract class MixinThrownTridentVectorPickup {
             boolean currentOwner,
             @Local(argsOnly = true) Player player
     ) {
-        var trident = (ThrownTrident) (Object) this;
+        var trident = ThrownTrident.class.cast(this);
         return currentOwner || VectorProjectileRedirects.allowsOriginalOwnerPickup(trident, player);
     }
 }

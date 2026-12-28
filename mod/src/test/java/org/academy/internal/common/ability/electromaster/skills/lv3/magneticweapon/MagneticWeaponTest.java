@@ -27,7 +27,9 @@ class MagneticWeaponTest {
     }
 
     private static BladePath buildPath() {
-        return MagneticWeaponBladeMotion.build(ORIGIN, TARGET, IDLE, SWEEP, null, null);
+        var path = MagneticWeaponBladeMotion.build(ORIGIN, TARGET, IDLE, SWEEP, null, null);
+        assertNotNull(path);
+        return path;
     }
 
     private static Vec3 facingAt(BladePath path, Timing timing, double elapsed) {
@@ -77,13 +79,25 @@ class MagneticWeaponTest {
     }
 
     @Test
-    void attackTimingScalesWithDistance() {
-        var near = Timing.forDistance(2.0);
-        var far = Timing.forDistance(16.0);
+    void attackHitsOnTickFiveAndReturnsOnTickTen() {
+        var timing = MagneticWeaponBladeMotion.ATTACK_TIMING;
+        var timeline = new MagneticWeaponAttackTimeline(timing);
+        assertEquals(1, timeline.elapsed());
+        assertEquals(2, MagneticWeaponBladeMotion.PREP_TICKS);
+        for (int tick = 2; tick <= 10; tick++) {
+            assertEquals(tick, timeline.advance());
+            assertEquals(tick == 5, timeline.claimImpact());
+            assertFalse(timeline.isFinished());
+        }
+        timeline.advance();
+        assertTrue(timeline.isFinished());
+    }
 
-        assertEquals(MagneticWeaponBladeMotion.MIN_STRIKE_TICKS, near.strikeTicks());
-        assertTrue(far.strikeTicks() > near.strikeTicks());
-        assertTrue(far.totalTicks() > far.strikeTicks());
+    @Test
+    void maceUsesRemoteDistanceAsFallHeight() {
+        assertEquals(7.5f, MagneticWeapon.maceFallDistance(7.5));
+        assertEquals(0.0f, MagneticWeapon.maceFallDistance(-1.0));
+        assertEquals(0.0f, MagneticWeapon.maceFallDistance(Double.NaN));
     }
 
     @Test
@@ -149,7 +163,7 @@ class MagneticWeaponTest {
         var previous = facingAt(path, timing, 0.0);
         for (var elapsed = 1.0 / 60.0; elapsed <= end; elapsed += 1.0 / 60.0) {
             var current = facingAt(path, timing, elapsed);
-            var dot = Math.max(-1.0, Math.min(1.0, previous.dot(current)));
+            var dot = Math.clamp(previous.dot(current), -1.0, 1.0);
             assertTrue(Math.acos(dot) < 0.6, "orientation jump at elapsed=" + elapsed);
             previous = current;
         }

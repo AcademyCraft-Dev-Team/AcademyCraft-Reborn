@@ -40,7 +40,7 @@ public final class DarkmatterTargeting {
         return second instanceof DarkmatterBeetle beetle && beetle.isOwnerAlly(first);
     }
 
-    public static boolean isAttackableBy(ServerPlayer owner, LivingEntity target) {
+    public static boolean isAttackableBy(@Nullable ServerPlayer owner, @Nullable LivingEntity target) {
         if (owner == null || target == null || target == owner || !target.isAlive()
                 || target.isRemoved() || isNetworkMember(target)) return false;
         if (target instanceof Player player && (player.isCreative() || player.isSpectator())) {
@@ -51,12 +51,12 @@ public final class DarkmatterTargeting {
         return !(target instanceof TamableAnimal tame && tame.isOwnedBy(owner));
     }
 
-    public static boolean isAttackableBy(LivingEntity attacker, LivingEntity target) {
+    public static boolean isAttackableBy(LivingEntity attacker, @Nullable LivingEntity target) {
         if (attacker instanceof ServerPlayer player) return isAttackableBy(player, target);
         return target != null && target.isAlive() && allowsMobWeaponHit(attacker, target);
     }
 
-    public static boolean allowsMobWeaponHit(LivingEntity attacker, LivingEntity target) {
+    public static boolean allowsMobWeaponHit(@Nullable LivingEntity attacker, @Nullable LivingEntity target) {
         if (attacker == null || attacker instanceof Player || target == null || attacker.level() != target.level()
                 || target.isRemoved() || isNetworkMember(target)
                 || areAllied(attacker, target)) return false;
@@ -125,7 +125,7 @@ public final class DarkmatterTargeting {
         return target.hurtServer(level, source, amount);
     }
 
-    public static boolean shouldBypassPvpCheck(ServerPlayer victim, Player attacker) {
+    public static boolean shouldBypassPvpCheck(@Nullable ServerPlayer victim, @Nullable Player attacker) {
         var bypass = PVP_BYPASS.get();
         return bypass != null && victim != null && attacker != null
                 && bypass.victim().equals(victim.getUUID())

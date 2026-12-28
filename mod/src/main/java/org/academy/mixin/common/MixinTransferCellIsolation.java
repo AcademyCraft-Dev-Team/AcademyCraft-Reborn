@@ -12,7 +12,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 @Mixin(LevelChunk.class)
 public abstract class MixinTransferCellIsolation {
     @Inject(method = "setBlockState", at = @At("HEAD"), cancellable = true)
-    private void academy$pendingImage(BlockPos pos, BlockState state, int flags, CallbackInfoReturnable<BlockState> result) {
-        if (PayloadIsolation.denied(((LevelChunk) (Object) this).getLevel(), pos)) result.setReturnValue(null);
+    private void academy$pendingImage(BlockPos pos, BlockState ignoredState, int ignoredFlags, CallbackInfoReturnable<BlockState> result) {
+        if (PayloadIsolation.denied(LevelChunk.class.cast(this).getLevel(), pos)) result.setReturnValue(null);
     }
 }

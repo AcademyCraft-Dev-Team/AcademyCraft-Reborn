@@ -28,7 +28,7 @@ public final class SubLevelContactResolver implements StructureContactResolver {
     private static final double SUPPORT_TOLERANCE = 0.08;
     private static final double MAX_CARRY_DISTANCE_SQUARED = 16.0;
 
-    public static Vec3 resolveMovement(Entity entity, Vec3 requested, Vec3 vanilla) {
+    public static Vec3 resolveMovement(@Nullable Entity entity, Vec3 requested, Vec3 vanilla) {
         if (entity == null || entity.noPhysics || entity.isRemoved()) return vanilla;
         if (requested.lengthSqr() <= 1.0E-12 && vanilla.lengthSqr() <= 1.0E-12) return vanilla;
         var level = entity.level();
@@ -137,7 +137,7 @@ public final class SubLevelContactResolver implements StructureContactResolver {
 
     }
 
-    public static Vec3 carry(Level host, Entity entity, StructurePose previousPose, StructurePose currentPose,
+    public static Vec3 carry(Level host, @Nullable Entity entity, StructurePose previousPose, StructurePose currentPose,
                              List<AABB> localBoxes, Set<Entity> applied, @Nullable Limits limits) {
         if (entity == null || entity.isRemoved() || entity.noPhysics || entity.isPassenger()
                 || entity.isSpectator() || !entity.isAlive()) return Vec3.ZERO;

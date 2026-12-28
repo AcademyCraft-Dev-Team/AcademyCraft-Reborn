@@ -5,6 +5,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.resources.Identifier;
 import org.junit.jupiter.api.Test;
 
+import java.util.Objects;
 import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -70,7 +71,7 @@ class DarkmatterEntanglementDataTest {
         assertEquals(FIRST, reloaded.find(OWNER, overworld));
         assertEquals(THIRD, reloaded.find(OWNER, nether));
         assertNull(reloaded.find(OTHER, nether));
-        assertTrue(reloaded.collect(OWNER, reloaded.find(OWNER, nether), 4, 2,
+        assertTrue(reloaded.collect(OWNER, Objects.requireNonNull(reloaded.find(OWNER, nether)), 4, 2,
                 balance -> balance.cp() == 4 && balance.mp() == 2));
         assertEquals(new DarkmatterEntanglementData.Balance(0, 0, 0), reloaded.read(OWNER));
     }

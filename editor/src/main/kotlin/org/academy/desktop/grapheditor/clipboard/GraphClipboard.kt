@@ -13,7 +13,7 @@ import org.academy.desktop.grapheditor.canvas.GraphEditorModel
  * 节点剪贴板：把选中节点（含内部边）序列化为 JSON snippet（复用 [JsonGraphCodec]），
  * 支持粘贴到指定坐标 / 偏移复制（Duplicate）。复制与粘贴均可整体撤销。
  */
-class GraphClipboard(private val registry: NodeRegistry) {
+class GraphClipboard(registry: NodeRegistry) {
     private val codec = JsonGraphCodec(registry)
     private val gson = Gson()
 

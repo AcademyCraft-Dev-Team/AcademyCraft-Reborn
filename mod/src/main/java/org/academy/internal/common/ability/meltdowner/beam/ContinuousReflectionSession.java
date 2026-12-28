@@ -48,7 +48,7 @@ public final class ContinuousReflectionSession {
         return true;
     }
 
-    public boolean isActiveFor(UUID candidateId) {
+    public boolean isActiveFor(@Nullable UUID candidateId) {
         return candidateId != null && candidateId.equals(reflectorId);
     }
 

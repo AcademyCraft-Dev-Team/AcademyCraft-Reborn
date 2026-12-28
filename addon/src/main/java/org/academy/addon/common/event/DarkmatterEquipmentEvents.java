@@ -352,7 +352,7 @@ public final class DarkmatterEquipmentEvents {
                     * DarkmatterShaping.Server.gammaShapingMultiplier(shapingMilestone);
             var range = (2.0 + gamma) * DarkmatterSixWings.Server.areaMultiplier(sixMilestone);
             for (var item : player.level().getEntitiesOfClass(ItemEntity.class,
-                    player.getBoundingBox().inflate(range), candidate -> candidate.isAlive())) {
+                    player.getBoundingBox().inflate(range), ItemEntity::isAlive)) {
                 var delta = player.getEyePosition().subtract(item.position());
                 if (delta.lengthSqr() < 0.04) continue;
                 item.setDeltaMovement(item.getDeltaMovement().scale(0.55)
@@ -382,7 +382,7 @@ public final class DarkmatterEquipmentEvents {
             return changed;
         }
 
-        private static boolean hurtWithPenetration(
+        private static void hurtWithPenetration(
                 ServerLevel level,
                 LivingEntity target,
                 DamageSource source,
@@ -390,7 +390,10 @@ public final class DarkmatterEquipmentEvents {
                 float penetration
         ) {
             var armor = target.getAttribute(Attributes.ARMOR);
-            if (armor == null || penetration <= 0.0f) return target.hurtServer(level, source, damage);
+            if (armor == null || penetration <= 0.0f) {
+                target.hurtServer(level, source, damage);
+                return;
+            }
             var existing = armor.getModifier(ENCHANTMENT_PENETRATION_ID);
             if (existing != null) armor.removeModifier(ENCHANTMENT_PENETRATION_ID);
             armor.addTransientModifier(new AttributeModifier(
@@ -398,7 +401,7 @@ public final class DarkmatterEquipmentEvents {
                     -Math.clamp(penetration, 0.0f, 0.50f),
                     AttributeModifier.Operation.ADD_MULTIPLIED_BASE));
             try {
-                return target.hurtServer(level, source, damage);
+                target.hurtServer(level, source, damage);
             } finally {
                 armor.removeModifier(ENCHANTMENT_PENETRATION_ID);
                 if (existing != null) armor.addTransientModifier(existing);

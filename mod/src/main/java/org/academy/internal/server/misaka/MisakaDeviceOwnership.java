@@ -4,6 +4,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import org.academy.internal.common.world.level.block.entity.OwnedDevice;
+import org.jspecify.annotations.Nullable;
 
 public final class MisakaDeviceOwnership {
 
@@ -22,9 +23,9 @@ public final class MisakaDeviceOwnership {
 
     public static Result transfer(
             ServerLevel level,
-            BlockPos devicePos,
+            @Nullable BlockPos devicePos,
             ServerPlayer actor,
-            String targetName
+            @Nullable String targetName
     ) {
         if (level == null || devicePos == null || actor == null) {
             return Result.NO_DEVICE;

@@ -28,7 +28,7 @@ class PainSuppressionTest {
                 "/assets/academy/gui/ability_developer_extension.txt"))) {
             layout = new String(stream.readAllBytes(), StandardCharsets.UTF_8);
         }
-        var mental = layout.split("\\[academy:mentalout\\]")[1].split("\\[")[0];
+        var mental = layout.split("\\[academy:mentalout]")[1].split("\\[")[0];
         assertTrue(mental.contains("academy:pain_suppression=205.5,90.0"));
         assertTrue(PainSuppression.NODE_X >= 0 && PainSuppression.NODE_X + 16 <= 257);
         assertTrue(PainSuppression.NODE_Y >= 0 && PainSuppression.NODE_Y + 16 <= 139);

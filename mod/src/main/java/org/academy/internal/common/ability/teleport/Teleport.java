@@ -55,12 +55,12 @@ public final class Teleport extends AbilityCategory {
                     new Point(-17, 0, 0), new Point(-7, 31, 10),
                     new Point(0, 17, 17), new Point(0, -45, 0),
                     faces(
-                            face(Direction.NORTH, 0, 17, 14, 48),
-                            face(Direction.EAST, 0, 17, 14, 48),
-                            face(Direction.SOUTH, 0, 17, 14, 48),
-                            face(Direction.WEST, 0, 17, 14, 48),
-                            face(Direction.UP, 15, 17, 29, 31),
-                            face(Direction.DOWN, 15, 17, 29, 31)
+                            face(Direction.NORTH, 0, 14, 48),
+                            face(Direction.EAST, 0, 14, 48),
+                            face(Direction.SOUTH, 0, 14, 48),
+                            face(Direction.WEST, 0, 14, 48),
+                            face(Direction.UP, 15, 29, 31),
+                            face(Direction.DOWN, 15, 29, 31)
                     ),
                     true
             );
@@ -264,8 +264,8 @@ public final class Teleport extends AbilityCategory {
             }
 
             private static Map.Entry<Direction, FaceUv> face(Direction direction,
-                                                             float u0, float v0, float u1, float v1) {
-                return face(direction, new FaceUv(u0, v0, u1, v1));
+                                                             float u0, float u1, float v1) {
+                return face(direction, new FaceUv(u0, 17.0f, u1, v1));
             }
 
             private static Map.Entry<Direction, FaceUv> face(Direction direction, FaceUv uv) {

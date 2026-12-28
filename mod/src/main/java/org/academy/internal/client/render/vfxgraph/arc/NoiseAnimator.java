@@ -35,16 +35,15 @@ public final class NoiseAnimator {
         if (noiseStrength < 1e-6f) return;
 
         // Blender: noise Vector = Position + SceneTime.Seconds×(1,1,1)（三轴同向漂移，随场景时间流动）
-        var t = time;
         for (var i = 0; i < arc.size(); i++) {
             var px = arc.baseX(i);
             var py = arc.baseY(i);
             var pz = arc.baseZ(i);
 
             // 3D 值噪声（Scale=2, Detail=2, Roughness=0.5），输入 = 基准位置 + 场景秒
-            var nx = valueNoise3D(px * noiseScale + t, py * noiseScale + t, pz * noiseScale + t, seed);
-            var ny = valueNoise3D(px * noiseScale + t, py * noiseScale + t, pz * noiseScale + t, seed + 1000);
-            var nz = valueNoise3D(px * noiseScale + t, py * noiseScale + t, pz * noiseScale + t, seed + 2000);
+            var nx = valueNoise3D(px * noiseScale + time, py * noiseScale + time, pz * noiseScale + time, seed);
+            var ny = valueNoise3D(px * noiseScale + time, py * noiseScale + time, pz * noiseScale + time, seed + 1000);
+            var nz = valueNoise3D(px * noiseScale + time, py * noiseScale + time, pz * noiseScale + time, seed + 2000);
 
             // 位移 = (noise−0.5) × pa(逐点) × 噪波强度；pa 端点 0（表面/接触弧）→ 端点不动，
             // 与 Blender Set Position.001 Selection=NOT(Endpoint) 一致；位移相对基准，逐帧不累积

@@ -1,12 +1,16 @@
 package org.academy.internal.common.ability.program;
 
-import org.academy.api.common.ability.program.*;
 import net.minecraft.resources.Identifier;
+import org.academy.api.common.ability.program.*;
 import org.academy.api.common.structure.StructureRef;
 import org.junit.jupiter.api.Test;
-import java.util.*;
-import java.util.concurrent.atomic.AtomicLong;
+
+import java.util.HashMap;
+import java.util.UUID;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicLong;
+
 import static org.junit.jupiter.api.Assertions.*;
 
 class ProgramStructureMovementExecutorTest {
@@ -43,7 +47,7 @@ class ProgramStructureMovementExecutorTest {
         assertEquals(1,starts.get()); assertEquals(1,stops.get()); assertTrue(state.isEmpty());
     }
     @Test void lostControlRejectsWithoutFinishingOrResubmittingAndInvalidDurationNeverStarts() {
-        var state = new HashMap<String,Object>(); var lost = new java.util.concurrent.atomic.AtomicBoolean();
+        var state = new HashMap<String,Object>(); var lost = new AtomicBoolean();
         var runtime = new ProgramStructureControlRuntime() {
             @Override public ProgramStructureOperationResult structureControlStatus(ProgramStructureControl control) {
                 return lost.get()?ProgramStructureOperationResult.rejected("control_lease_lost"):ProgramStructureOperationResult.completed("active");

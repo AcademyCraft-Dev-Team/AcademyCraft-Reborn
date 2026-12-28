@@ -14,7 +14,6 @@ import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.network.ServerGamePacketListenerImpl;
-import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.phys.Vec3;
@@ -38,6 +37,7 @@ import org.academy.addon.server.ability.MentaloutVisualEffects;
 import org.academy.api.client.ability.AbilitySystemClient;
 import org.academy.api.client.config.KeyBindingConfig;
 import org.academy.api.client.input.InputSystem;
+import org.academy.api.client.resources.sounds.SkillSoundClient;
 import org.academy.api.client.util.ClientUtil;
 import org.academy.api.common.ability.AbilityLevel;
 import org.academy.api.common.ability.DevCondition;
@@ -47,7 +47,6 @@ import org.academy.api.common.ability.data.SkillDataSerializer;
 import org.academy.api.common.entitycontrol.*;
 import org.academy.api.common.gson.TypeHandler;
 import org.academy.api.server.ability.AbilityCastPresentation;
-import org.academy.api.server.ability.AbilitySoundFeedback;
 import org.academy.api.server.vanilla.MinecraftServerContext;
 import org.jspecify.annotations.Nullable;
 import org.misaka.MisakaNetworkClient;
@@ -187,6 +186,7 @@ public final class WideAreaInterference extends Skill {
             if (minecraft.player == null || minecraft.gui.screen() != null
                     || !AbilitySystemClient.canUseSkill(AddonSkills.WIDE_AREA_INTERFERENCE.get())) return;
             minecraft.gui.setScreen(new WideAreaInterferenceScreen());
+            SkillSoundClient.playLocal(AddonSkillSounds.WIDE_AREA_INTERFERENCE_OPEN);
         }
 
         public static final class Config extends KeyBindingConfig {
@@ -224,7 +224,7 @@ public final class WideAreaInterference extends Skill {
                     packet.sequence
             )) return;
             var controller = listener.getPlayer();
-            if (!available(controller)) return;
+            if (unavailable(controller)) return;
             var candidates = new ArrayList<LivingEntity>();
             for (var id : packet.targets) {
                 var entity = controller.level().getEntity(id);
@@ -252,7 +252,7 @@ public final class WideAreaInterference extends Skill {
                     packet.sequence
             )) return;
             var controller = listener.getPlayer();
-            if (!available(controller)) return;
+            if (unavailable(controller)) return;
             if (packet.action == Action.COORDINATED_EMPOWER) {
                 LivingEntity target = null;
                 if (!packet.targets.isEmpty()) {
@@ -519,9 +519,9 @@ public final class WideAreaInterference extends Skill {
                     > MAX_COMMAND_RANGE * MAX_COMMAND_RANGE;
         }
 
-        private static boolean available(ServerPlayer player) {
-            return player != null && player.isAlive()
-                    && AddonSkills.WIDE_AREA_INTERFERENCE.get().isEnabled(player);
+        private static boolean unavailable(ServerPlayer player) {
+            return player == null || !player.isAlive()
+                    || !AddonSkills.WIDE_AREA_INTERFERENCE.get().isEnabled(player);
         }
 
         private static void cancelPositioning(UUID controllerId, Set<UUID> subjectIds) {
@@ -577,7 +577,7 @@ public final class WideAreaInterference extends Skill {
         }
 
         private static void playCommandSound(ServerPlayer player) {
-            AbilitySoundFeedback.play(player, AddonSoundEvents.MENTAL_REMOTE_CLICK.get(), SoundSource.PLAYERS, 1.0f, 1.15f);
+            AddonSkillSounds.WIDE_AREA_INTERFERENCE_SEND.pulse(player, player.position(), 3);
             AbilityCastPresentation.triggerPose(player, SkillCastPoseId.MENTAL_REMOTE_CLICK, 10);
             MentaloutVisualEffects.remotePulse(player);
         }
@@ -662,7 +662,7 @@ public final class WideAreaInterference extends Skill {
         }
 
         @SubscribeEvent
-        public static void onServerStopped(ServerStoppedEvent event) {
+        public static void onServerStopped(ServerStoppedEvent ignored) {
             Server.clearPositioning();
         }
     }
@@ -677,7 +677,7 @@ public final class WideAreaInterference extends Skill {
     }
 
     private static List<UUID> decodeTargets(ByteBuf buf) {
-        var size = ByteBufCodecs.VAR_INT.decode(buf);
+        int size = ByteBufCodecs.VAR_INT.decode(buf);
         if (size < 0 || size > MAX_TARGETS) {
             throw new DecoderException("Invalid wide-area target count: " + size);
         }
@@ -762,7 +762,7 @@ public final class WideAreaInterference extends Skill {
         }
 
         public CommandPacket(long sequence, Action action, List<UUID> targets, BlockPos first,
-                             BlockPos second, @Nullable UUID entityTarget, String workData) {
+                             BlockPos second, @Nullable UUID entityTarget, @Nullable String workData) {
             this.workData = workData == null ? "" : workData;
             if (this.workData.length() > 8192) throw new IllegalArgumentException("Work configuration too large");
             this.sequence = sequence;
@@ -803,7 +803,7 @@ public final class WideAreaInterference extends Skill {
         private final int failed;
         private final String detail;
 
-        public FeedbackPacket(FeedbackCode code, int applied, int skipped, int failed, String detail) {
+        public FeedbackPacket(FeedbackCode code, int applied, int skipped, int failed, @Nullable String detail) {
             this.code = Objects.requireNonNull(code, "code");
             this.applied = Math.max(0, applied);
             this.skipped = Math.max(0, skipped);

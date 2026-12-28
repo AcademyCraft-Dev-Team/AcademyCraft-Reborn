@@ -17,6 +17,7 @@ class TemporalUiCancellationTest {
     @Test void guiHudScopeForwardsCancellationAndRestoresNestedScopeAfterFailure() {
         var original = new CallbackInfo("keyPress", true);
         var proxy = TemporalBoundaryProtection.protectCallback(original, true, UiInputContext::isActive);
+        assertNotNull(proxy);
         proxy.cancel();
         assertFalse(original.isCancelled());
         assertThrows(IllegalStateException.class, () -> UiInputContext.run(() -> {

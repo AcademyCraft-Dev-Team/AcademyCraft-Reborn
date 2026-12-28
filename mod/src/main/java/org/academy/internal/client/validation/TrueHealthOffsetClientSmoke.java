@@ -18,6 +18,8 @@ import org.academy.internal.common.world.damagesource.SkillDamageUtil;
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 
+import java.util.Objects;
+
 /**
  * Opt-in integrated-client test; only use with an isolated quick-play world.
  */
@@ -35,7 +37,7 @@ public final class TrueHealthOffsetClientSmoke {
     }
 
     @SubscribeEvent
-    public static void tick(ClientTickEvent.Post event) {
+    public static void tick(ClientTickEvent.Post ignored) {
         if (!Boolean.getBoolean("academy.trueHealthSmoke")) return;
         var minecraft = Minecraft.getInstance();
         if (minecraft.level == null || minecraft.player == null) return;
@@ -50,7 +52,7 @@ public final class TrueHealthOffsetClientSmoke {
                     if (player == null) throw new IllegalStateException("Missing integrated player");
                     var level = player.level();
                     var cow = new LockedCow(level);
-                    cow.getAttribute(Attributes.MAX_HEALTH).setBaseValue(100);
+                    Objects.requireNonNull(cow.getAttribute(Attributes.MAX_HEALTH)).setBaseValue(100);
                     cow.setHealth(100);
                     cow.locked = true;
                     cow.setNoAi(true);

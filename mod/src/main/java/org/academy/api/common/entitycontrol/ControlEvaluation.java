@@ -16,7 +16,7 @@ public record ControlEvaluation(
         Objects.requireNonNull(capability, "capability");
         Objects.requireNonNull(support, "support");
         Objects.requireNonNull(reason, "reason");
-        adapterId = Objects.requireNonNull(adapterId, "adapterId");
+        Objects.requireNonNull(adapterId, "adapterId");
     }
 
     public boolean supported() {

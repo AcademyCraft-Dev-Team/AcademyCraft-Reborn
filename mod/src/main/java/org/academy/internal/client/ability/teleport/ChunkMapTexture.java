@@ -47,19 +47,17 @@ public final class ChunkMapTexture {
         dirty = true;
     }
 
-    public void setChunk(int chunkX, int chunkZ, int[] texels) {
+    public void setChunk(int chunkX, int chunkZ, int @Nullable [] texels) {
         if (texels == null || texels.length < MapTileBuilder.texelCount()) return;
         var detail = MapTileBuilder.DETAIL;
         var baseX = (chunkX - originChunkX) * detail;
         var baseZ = (chunkZ - originChunkZ) * detail;
-        if (baseX + detail <= 0 || baseZ + detail <= 0 || baseX >= SIZE || baseZ >= SIZE) return;
+        if (baseX < 0 || baseZ < 0 || baseX > SIZE - detail || baseZ > SIZE - detail) return;
         for (var subZ = 0; subZ < detail; subZ++) {
             var z = baseZ + subZ;
-            if (z < 0 || z >= SIZE) continue;
             var rowStart = subZ * detail;
             for (var subX = 0; subX < detail; subX++) {
                 var x = baseX + subX;
-                if (x < 0 || x >= SIZE) continue;
                 image.setPixel(x, z, texels[rowStart + subX]);
             }
         }

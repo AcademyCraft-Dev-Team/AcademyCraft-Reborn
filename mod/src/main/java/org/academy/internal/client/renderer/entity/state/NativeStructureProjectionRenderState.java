@@ -66,7 +66,7 @@ public final class NativeStructureProjectionRenderState extends EntityRenderStat
                     if (NativeStructureView.isSingleChestState(cell.state())) {
                         chests.add(new ChestRenderData(cell.position(), cell.state().getValue(ChestBlock.FACING)));
                     } else {
-                        blocks.add(new BlockRenderData(cell.position(), new LocalMovingBlockRenderState(view, cell)));
+                        blocks.add(new BlockRenderData(cell.position(), new LocalMovingBlockRenderState(view, cell, level)));
                     }
                 }
             }
@@ -236,8 +236,9 @@ public final class NativeStructureProjectionRenderState extends EntityRenderStat
         private ClientLevel host;
         private StructurePose pose = StructurePose.identity(Vec3.ZERO);
 
-        private LocalMovingBlockRenderState(NativeStructureView view, NativeStructureView.Cell cell) {
+        private LocalMovingBlockRenderState(NativeStructureView view, NativeStructureView.Cell cell, ClientLevel host) {
             this.view = view;
+            this.host = host;
             blockPos = cell.position();
             randomSeedPos = cell.position();
             blockState = cell.state();

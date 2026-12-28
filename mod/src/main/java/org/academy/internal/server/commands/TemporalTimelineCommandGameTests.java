@@ -20,6 +20,7 @@ import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.RegisterGameTestsEvent;
 import net.neoforged.neoforge.registries.RegisterEvent;
 import org.academy.AcademyCraft;
+import org.academy.api.common.gametest.GameTestData;
 import org.academy.api.server.time.TemporalApi;
 import org.academy.api.server.time.TemporalChannel;
 import org.academy.api.server.time.TemporalScope;
@@ -40,7 +41,7 @@ public final class TemporalTimelineCommandGameTests {
 
     @SubscribeEvent public static void registerTests(RegisterGameTestsEvent event) {
         var environment = event.registerEnvironment(TYPE, new TestEnvironmentDefinition.AllOf(List.of()));
-        event.registerTest(AcademyCraft.academy("time_timeline_commands"), new Instance(org.academy.api.common.gametest.GameTestData.of(
+        event.registerTest(AcademyCraft.academy("time_timeline_commands"), new Instance(GameTestData.of(
                 environment, Identifier.withDefaultNamespace("empty"), 40, 0, true,
                 Rotation.NONE, false, 1, 1, false, 16)));
     }

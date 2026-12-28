@@ -100,6 +100,7 @@ public final class OreScanCache {
     public int y() { return y; }
     public int z() { return z; }
     public int radius() { return radius; }
+    int radiusSquared() { return radius * radius; }
 
     public @Nullable OreGeometry oreAt(int bx, int by, int bz) {
         var cell = cells.get(CellPos.at(bx, by, bz));
@@ -144,7 +145,7 @@ public final class OreScanCache {
                 if (tick < sweepAfter) break;
                 var offset = OUTER.get(outerCursor++);
                 var pos = new CellPos(anchor.x + offset.x * 8, anchor.y + offset.y * 8, anchor.z + offset.z * 8);
-                if (pos.distanceSquared(x, y, z) > radius * radius || !source.loaded(pos)) continue;
+                if (pos.distanceSquared(x, y, z) > radiusSquared() || !source.loaded(pos)) continue;
                 var cell = cell(pos);
                 if (tick - cell.scannedAt < REFRESH_TICKS) continue;
                 if (source.empty(pos)) {
@@ -156,7 +157,7 @@ public final class OreScanCache {
                 currentFlip = (x >= pos.x + 4 ? 7 : 0) | (y >= pos.y + 4 ? 56 : 0) | (z >= pos.z + 4 ? 448 : 0);
             }
             var pos = current.pos;
-            if (!source.loaded(pos) || pos.distanceSquared(x, y, z) > radius * radius) {
+            if (!source.loaded(pos) || pos.distanceSquared(x, y, z) > radiusSquared()) {
                 cells.remove(pos);
                 current = null;
                 continue;
@@ -177,7 +178,7 @@ public final class OreScanCache {
         for (int n = 0; n < 32 && !maintenance.isEmpty(); n++) {
             if (maintenanceCursor >= maintenance.size()) maintenanceCursor = 0;
             var pos = maintenance.get(maintenanceCursor);
-            if (!cells.containsKey(pos) || pos.distanceSquared(x, y, z) > radius * radius || !source.loaded(pos)) {
+            if (!cells.containsKey(pos) || pos.distanceSquared(x, y, z) > radiusSquared() || !source.loaded(pos)) {
                 cells.remove(pos);
                 maintenanceKeys.remove(pos);
                 var last = maintenance.removeLast();
@@ -196,7 +197,7 @@ public final class OreScanCache {
 
     public void update(int bx, int by, int bz, @Nullable OreGeometry ore) {
         var pos = CellPos.at(bx, by, bz);
-        if (pos.distanceSquared(x, y, z) <= radius * radius) cell(pos).put(index(bx, by, bz), ore);
+        if (pos.distanceSquared(x, y, z) <= radiusSquared()) cell(pos).put(index(bx, by, bz), ore);
     }
 
     public void invalidateChunk(int chunkX, int chunkZ) {

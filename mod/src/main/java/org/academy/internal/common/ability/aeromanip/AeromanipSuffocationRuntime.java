@@ -12,7 +12,6 @@ import net.neoforged.neoforge.event.server.ServerStoppedEvent;
 import net.neoforged.neoforge.event.tick.ServerTickEvent;
 import org.academy.api.common.ability.Skill;
 import org.academy.api.common.damage.AsphyxiationDamageSource;
-import org.academy.api.common.damage.DamageComposition;
 import org.academy.api.common.damage.SkillDamageSource;
 import org.academy.api.server.ability.CoordinatedEmpowermentQuery;
 import org.academy.internal.common.ability.AbilityCategories;
@@ -60,7 +59,7 @@ public final class AeromanipSuffocationRuntime {
         long now = level.getServer().getTickCount();
         var state = STATES.get(target.getUUID());
         if (state == null || !state.dimension.equals(level.dimension())) {
-            state = new State(level.dimension(), owner == null ? null : owner.getUUID(), 0.0f, now);
+            state = new State(level.dimension(), owner == null ? null : owner.getUUID(), now);
             STATES.put(target.getUUID(), state);
         } else if (owner != null) {
             state.ownerId = owner.getUUID();
@@ -128,13 +127,14 @@ public final class AeromanipSuffocationRuntime {
         if (!isAeromanipSkill(skill) || target == null || !Float.isFinite(amount) || amount <= 0.0f) {
             return amount;
         }
-        float multiplier = damageMultiplier(target);
+        if (maximumHealthPart >= amount) return amount;
+        float scaled = amount * damageMultiplier(target);
         if (owner != null && CoordinatedEmpowermentQuery.isCoordinated(owner)
                 && value(target) >= MAX_VALUE
                 && skill != Skills.TURBULENT_CAVITATION.get()) {
-            multiplier *= 1.25f;
+            scaled *= 1.25f;
         }
-        return DamageComposition.scaleFixedPart(amount, maximumHealthPart, multiplier);
+        return scaled;
     }
 
     public static void applyActiveSkillBuildup(@Nullable ServerPlayer owner,
@@ -179,7 +179,7 @@ public final class AeromanipSuffocationRuntime {
     }
 
     @SubscribeEvent
-    public static void onServerStopped(ServerStoppedEvent event) {
+    public static void onServerStopped(ServerStoppedEvent ignored) {
         STATES.clear();
     }
 
@@ -189,10 +189,9 @@ public final class AeromanipSuffocationRuntime {
         private float value;
         private long lastAppliedTick;
 
-        private State(ResourceKey<Level> dimension, @Nullable UUID ownerId, float value, long lastAppliedTick) {
+        private State(ResourceKey<Level> dimension, @Nullable UUID ownerId, long lastAppliedTick) {
             this.dimension = dimension;
             this.ownerId = ownerId;
-            this.value = value;
             this.lastAppliedTick = lastAppliedTick;
         }
     }

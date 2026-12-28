@@ -5,6 +5,7 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.ai.attributes.AttributeModifier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import org.academy.AcademyCraft;
+import org.jspecify.annotations.Nullable;
 
 public final class DarkmatterAbsorption {
     private static final Identifier CAPACITY_ID = AcademyCraft.academy("darkmatter_absorption_capacity");
@@ -12,7 +13,7 @@ public final class DarkmatterAbsorption {
     private DarkmatterAbsorption() {
     }
 
-    public static void grantAtLeast(ServerPlayer player, float amount) {
+    public static void grantAtLeast(@Nullable ServerPlayer player, float amount) {
         if (player == null || !Float.isFinite(amount) || amount <= 0.0f) return;
         var attribute = player.getAttribute(Attributes.MAX_ABSORPTION);
         if (attribute == null) return;

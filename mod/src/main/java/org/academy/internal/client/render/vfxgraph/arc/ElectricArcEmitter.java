@@ -41,7 +41,7 @@ public final class ElectricArcEmitter {
                 number("hint", 0), number("flicker_rate", 18), number("opacity", 1));
     }
 
-    public static SimNode bolt(VfxBlock block, PortValueSource ports) {
+    public static SimNode bolt(VfxBlock block, PortValueSource ignoredPorts) {
         var group = SkyDischargeEmitter.newGroup();
         float[] epoch = {Float.NaN};
         var path = new ArcCurve();
@@ -106,7 +106,7 @@ public final class ElectricArcEmitter {
      * A forward delta: a single root point at the caster that grows along +Y and fans into more,
      * thinner branches the further it advances, instead of a trunk spanning two endpoints.
      */
-    public static SimNode tree(VfxBlock block, PortValueSource ports) {
+    public static SimNode tree(VfxBlock block, PortValueSource ignoredPorts) {
         var group = SkyDischargeEmitter.newGroup();
         float[] epoch = {Float.NaN};
         var path = new ArcCurve();
@@ -135,9 +135,8 @@ public final class ElectricArcEmitter {
             var split = Math.clamp(Math.round(value(block, ctx, "split", 2, 1, 4)), 1, 4);
             var seed = (long) ctx.paramFloat("seed", 42);
             budget[0] = 64;
-            var baseRandom = seed;
             for (var s = 0; s < roots && budget[0] > 0; s++) {
-                var random = baseRandom + s * 317L + 7L;
+                var random = seed + s * 317L + 7L;
                 var px = (unit(random, 11) - 0.5f) * width * 2f;
                 var pz = (unit(random, 23) - 0.5f) * width * 2f;
                 var angle = unit(random, 130) * 6.2832f;
@@ -211,7 +210,7 @@ public final class ElectricArcEmitter {
         }
     }
 
-    public static SimNode orbit(VfxBlock block, PortValueSource ports) {
+    public static SimNode orbit(VfxBlock block, PortValueSource ignoredPorts) {
         var group = SkyDischargeEmitter.newGroup();
         float[] epoch = {Float.NaN};
         var path = new ArcCurve();

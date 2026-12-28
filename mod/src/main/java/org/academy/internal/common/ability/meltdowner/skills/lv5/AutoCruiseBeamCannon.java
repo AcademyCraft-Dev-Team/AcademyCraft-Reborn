@@ -38,7 +38,7 @@ import org.academy.internal.common.ability.meltdowner.skills.lv1.RadiationIntens
 import org.academy.internal.common.ability.meltdowner.skills.lv1.SingleHighSpeedElectronBeam;
 import org.academy.internal.common.ability.meltdowner.skills.lv2.ScatterBomb;
 import org.academy.internal.common.network.PacketTypes;
-import org.academy.internal.common.sounds.SoundEvents;
+import org.academy.internal.common.sounds.SkillSounds;
 import org.academy.internal.server.ability.SkillVfxRuntime;
 import org.academy.internal.server.ability.AbilitySystemServer;
 import org.academy.internal.server.ability.HostileTargets;
@@ -144,7 +144,9 @@ public final class AutoCruiseBeamCannon extends Skill {
         public static void handleToggle(TogglePacket packet) {
             var player = packet.getPacketListener().getPlayer();
             var skill = Skills.AUTO_CRUISE_BEAM_CANNON.get();
+            var wasEnabled = skill.isEnabled(player);
             skill.toggle(player);
+            if (wasEnabled != skill.isEnabled(player)) (wasEnabled ? SkillSounds.AUTO_CRUISE_BEAM_CANNON_STOP : SkillSounds.AUTO_CRUISE_BEAM_CANNON_DEPLOY).play(player);
             if (!skill.isEnabled(player)) Events.STATES.remove(player);
         }
     }
@@ -226,7 +228,7 @@ public final class AutoCruiseBeamCannon extends Skill {
             var direction = delta.normalize();
             var origin = eye.add(direction.scale(Math.min(1, delta.length() * 0.5)));
             SkillVfxRuntime.emitBeamFlash(level, origin, center);
-            level.playSound(null, owner.blockPosition(), SoundEvents.SINGLE_HIGH_SPEED_ELECTRON_BEAM.get(),
+            level.playSound(null, owner.blockPosition(), SkillSounds.AUTO_CRUISE_BEAM_CANNON_FIRE.event(),
                     SoundSource.PLAYERS, 0.28f, 1.35f);
             var state = STATES.get(owner);
             var now = level.getGameTime();
@@ -282,6 +284,7 @@ public final class AutoCruiseBeamCannon extends Skill {
                         .getPlayerDamageMultiplier(player.getUUID());
                 if (skill.executeContinuous(player, (_, _) -> {
                     lockTarget(player, target, multiplier, 1.0f, milestone);
+                    SkillSounds.AUTO_CRUISE_BEAM_CANNON_LOCK.play(player);
                     if (milestone >= 3) {
                         if (target.getUUID().equals(consecutiveTarget)) consecutiveShots++;
                         else {

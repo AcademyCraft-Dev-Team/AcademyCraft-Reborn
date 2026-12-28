@@ -65,7 +65,7 @@ public final class PerceptionService {
         boolean wasReconstruction = record.isReconstruction || record.perception >= 101;
         int next = Math.min(record.perceptionCap, record.perception + amount);
         if (next >= 101 && hasOtherReconstructionWork(server, record)) {
-            next = Math.min(next, 100);
+            next = 100;
         }
         int gained = next - record.perception;
         record.perception = next;
@@ -86,7 +86,7 @@ public final class PerceptionService {
         return gained;
     }
 
-    public static void tryIntegrateIfEligible(@Nullable MinecraftServer server, MisakaSisterRecord record) {
+    public static void tryIntegrateIfEligible(@Nullable MinecraftServer server, @Nullable MisakaSisterRecord record) {
         if (server == null || record == null) {
             return;
         }
@@ -132,9 +132,6 @@ public final class PerceptionService {
         int loss = 1 + (record.perception / 20);
         int floor = record.isReconstruction || record.highTierUnlocked ? 101 : 1;
         record.perception = Math.max(floor, record.perception - loss);
-        if (record.perception < 101) {
-            record.isReconstruction = false;
-        }
     }
 
     private static boolean hasOtherReconstructionWork(MinecraftServer server, MisakaSisterRecord record) {

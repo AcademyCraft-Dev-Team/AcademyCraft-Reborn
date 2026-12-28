@@ -2,8 +2,11 @@ package org.academy.internal.client.time;
 
 import net.minecraft.client.renderer.entity.state.HumanoidRenderState;
 import net.minecraft.client.renderer.state.level.CameraEntityRenderState;
+import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.HumanoidArm;
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Pose;
+import net.minecraft.world.item.component.SwingAnimation;
 import org.academy.api.server.time.TemporalTimeline;
 import org.academy.internal.client.time.TemporalAnimationHistory.CameraPose;
 import org.academy.internal.client.time.TemporalAnimationHistory.Frame;
@@ -33,7 +36,10 @@ class TemporalAnimationHistoryTest {
         later.camera = CameraPose.capture(camera, 1.2F);
         history.store(later);
 
-        var sample = history.sample(5.75, 0).camera();
+        var laterSample = history.sample(5.75, 0);
+        assertNotNull(laterSample);
+        var sample = laterSample.camera();
+        assertNotNull(sample);
         sample.apply(camera);
         assertEquals(1.3F, sample.eyeHeight(), 1.0E-6F);
         assertEquals(5.5F, camera.backwardsInterpolatedWalkDistance);
@@ -42,7 +48,11 @@ class TemporalAnimationHistoryTest {
         assertEquals(10, camera.hurtDuration);
         assertEquals(60, camera.hurtDir);
         assertTrue(camera.preventFlinch);
-        history.sample(5.25, 0).camera().apply(camera);
+        var earlierSample = history.sample(5.25, 0);
+        assertNotNull(earlierSample);
+        var earlierCamera = earlierSample.camera();
+        assertNotNull(earlierCamera);
+        earlierCamera.apply(camera);
         assertTrue(camera.hurtTime < 0);
         assertFalse(camera.preventFlinch);
     }
@@ -52,8 +62,8 @@ class TemporalAnimationHistoryTest {
         var history = new History();
         var pose = new HumanoidRenderState();
         pose.mainArm = HumanoidArm.RIGHT;
-        pose.currentSwing = new net.minecraft.world.entity.LivingEntity.SwingDescription(
-                net.minecraft.world.InteractionHand.OFF_HAND, net.minecraft.world.item.component.SwingAnimation.DEFAULT, 6);
+        pose.currentSwing = new LivingEntity.SwingDescription(
+                InteractionHand.OFF_HAND, SwingAnimation.DEFAULT, 6);
         pose.pose = Pose.CROUCHING;
         pose.isCrouching = true;
         pose.ageInTicks = 40;
@@ -78,19 +88,27 @@ class TemporalAnimationHistoryTest {
         history.store(later);
 
         var output = new HumanoidRenderState();
-        history.sample(5.75, 0).apply(output);
+        var late = history.sample(5.75, 0);
+        assertNotNull(late);
+        late.apply(output);
         assertEquals(41.5F, output.ageInTicks);
         assertFalse(output.hasRedOverlay);
-        history.sample(5.25, 0).apply(output);
+        var early = history.sample(5.25, 0);
+        assertNotNull(early);
+        early.apply(output);
         assertEquals(40.5F, output.ageInTicks);
         assertEquals(9, output.walkAnimationPos);
         assertEquals(0.625F, output.walkAnimationSpeed);
         assertEquals(0.3F, output.swingAnimation, 1.0E-6F);
-        assertEquals(HumanoidArm.LEFT, output.currentSwing.hand().asArm(output.mainArm));
+        var swing = output.currentSwing;
+        assertNotNull(swing);
+        assertEquals(HumanoidArm.LEFT, swing.hand().asArm(output.mainArm));
         assertEquals(Pose.CROUCHING, output.pose);
         assertTrue(output.isCrouching);
         assertTrue(output.hasRedOverlay);
-        history.sample(5.25, 0).apply(output);
+        var repeated = history.sample(5.25, 0);
+        assertNotNull(repeated);
+        repeated.apply(output);
         assertEquals(9, output.walkAnimationPos);
     }
 
@@ -101,8 +119,12 @@ class TemporalAnimationHistoryTest {
         frame.attack = 0.8F;
         history.store(frame);
         history.store(new Frame(11));
-        assertEquals(0, history.sample(11, 0).swing());
-        assertEquals(0.9F, history.sample(10.5, 0).swing(), 1.0E-6F);
+        var end = history.sample(11, 0);
+        assertNotNull(end);
+        assertEquals(0, end.swing());
+        var middle = history.sample(10.5, 0);
+        assertNotNull(middle);
+        assertEquals(0.9F, middle.swing(), 1.0E-6F);
     }
 
     @Test
@@ -131,7 +153,9 @@ class TemporalAnimationHistoryTest {
         var later = new Frame(5);
         later.age = 34;
         history.store(later);
-        assertEquals(32, history.sample(4, 3).age());
+        var bridged = history.sample(4, 3);
+        assertNotNull(bridged);
+        assertEquals(32, bridged.age());
         assertNull(history.sample(3, 4));
         assertNull(history.sample(20, 3));
     }

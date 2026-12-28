@@ -5,7 +5,7 @@ import org.academy.internal.common.world.entity.skill.MagneticWeaponBladeMotion;
 final class MagneticWeaponAttackTimeline {
     private final int strikeTicks;
     private final int returnTicks;
-    private int elapsed;
+    private int elapsed = 1;
     private boolean cancelled;
     private boolean impactClaimed;
 
@@ -27,7 +27,7 @@ final class MagneticWeaponAttackTimeline {
     }
 
     boolean isFinished() {
-        return elapsed > strikeTicks + returnTicks + (int) Math.ceil(MagneticWeaponBladeMotion.RETURN_GRACE_TICKS);
+        return elapsed > strikeTicks + returnTicks;
     }
 
     void cancel() {

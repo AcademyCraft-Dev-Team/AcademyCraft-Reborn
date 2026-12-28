@@ -25,12 +25,13 @@ public final class MisakaNetworkRegistry extends SavedData {
     public static final AtomicReference<@Nullable MisakaNetworkRegistry> TESTING_OVERRIDE = new AtomicReference<>();
 
     public record NetworkMeta(UUID networkId, String name) {
-        public NetworkMeta(UUID networkId) {
+        public NetworkMeta(@Nullable UUID networkId) {
             this(networkId, "");
         }
 
-        public NetworkMeta {
-            networkId = networkId == null ? new UUID(0L, 0L) : networkId;
+        public NetworkMeta(@Nullable UUID networkId, String name) {
+            this.networkId = networkId == null ? new UUID(0L, 0L) : networkId;
+            this.name = name;
         }
 
         public static final Codec<NetworkMeta> CODEC = RecordCodecBuilder.create(instance -> instance.group(
@@ -91,7 +92,7 @@ public final class MisakaNetworkRegistry extends SavedData {
         return server.overworld().getDataStorage().computeIfAbsent(SAVED_DATA_TYPE);
     }
 
-    public Optional<UUID> get(BlockPos node) {
+    public Optional<UUID> get(@Nullable BlockPos node) {
         if (node == null) {
             return Optional.empty();
         }
@@ -130,7 +131,7 @@ public final class MisakaNetworkRegistry extends SavedData {
         return true;
     }
 
-    public UUID resolveOrCreate(ServerLevel level, BlockPos anyNodeInComponent) {
+    public UUID resolveOrCreate(ServerLevel level, @Nullable BlockPos anyNodeInComponent) {
         if (anyNodeInComponent == null) {
             return new UUID(0L, 0L);
         }
@@ -141,7 +142,7 @@ public final class MisakaNetworkRegistry extends SavedData {
         return assignComponent(component);
     }
 
-    public void reconcileTopology(ServerLevel level) {
+    public void reconcileTopology(@Nullable ServerLevel level) {
         if (level == null) {
             return;
         }
@@ -166,7 +167,7 @@ public final class MisakaNetworkRegistry extends SavedData {
         dataVersion = CURRENT_DATA_VERSION;
     }
 
-    public UUID assignComponent(Set<BlockPos> component) {
+    public UUID assignComponent(@Nullable Set<BlockPos> component) {
         if (component == null || component.isEmpty()) {
             return new UUID(0L, 0L);
         }
@@ -256,7 +257,7 @@ public final class MisakaNetworkRegistry extends SavedData {
         return Integer.compare(a.getZ(), b.getZ());
     }
 
-    public static Set<BlockPos> collectComponent(ServerLevel level, BlockPos nodePos) {
+    public static Set<BlockPos> collectComponent(@Nullable ServerLevel level, @Nullable BlockPos nodePos) {
         if (level == null || nodePos == null) {
             return new HashSet<>();
         }

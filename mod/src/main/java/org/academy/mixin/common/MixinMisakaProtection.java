@@ -14,16 +14,16 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 public abstract class MixinMisakaProtection {
     @Inject(method = "remove", at = @At("HEAD"), cancellable = true)
     private void academy$misakaRemove(Entity.RemovalReason reason, CallbackInfo ci) {
-        if (MisakaProtectionRuntime.fallback() && !MisakaLifecycleGuard.allowRemoval((Entity) (Object) this, reason)) ci.cancel();
+        if (MisakaProtectionRuntime.fallback() && !MisakaLifecycleGuard.allowRemoval(Entity.class.cast(this), reason)) ci.cancel();
     }
 
     @Inject(method = "kill", at = @At("HEAD"), cancellable = true)
     private void academy$misakaKill(CallbackInfo ci) {
-        if (MisakaProtectionRuntime.fallback() && MisakaProtectionRuntime.blocksDeath((Entity) (Object) this)) ci.cancel();
+        if (MisakaProtectionRuntime.fallback() && MisakaProtectionRuntime.blocksDeath(Entity.class.cast(this))) ci.cancel();
     }
 
     @ModifyReturnValue(method = "isAlive", at = @At("RETURN"))
     private boolean academy$misakaAlive(boolean vanilla) {
-        return MisakaProtectionRuntime.fallback() ? MisakaLifecycleGuard.isAlive((Entity) (Object) this, vanilla) : vanilla;
+        return MisakaProtectionRuntime.fallback() ? MisakaLifecycleGuard.isAlive(Entity.class.cast(this), vanilla) : vanilla;
     }
 }

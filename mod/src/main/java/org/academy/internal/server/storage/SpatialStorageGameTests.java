@@ -38,6 +38,7 @@ import org.academy.internal.common.world.item.Items;
 import org.academy.internal.server.ability.AbilityBlockDrops;
 
 import java.util.List;
+import java.util.Objects;
 import java.util.UUID;
 
 /**
@@ -103,7 +104,7 @@ public final class SpatialStorageGameTests {
 
                 var barrelPos = helper.absolutePos(new BlockPos(4, 2, 2));
                 level.setBlockAndUpdate(barrelPos, Blocks.BARREL.defaultBlockState());
-                var barrel = (Container) level.getBlockEntity(barrelPos);
+                var barrel = (Container) Objects.requireNonNull(level.getBlockEntity(barrelPos));
                 barrel.setItem(0, new ItemStack(net.minecraft.world.item.Items.DIAMOND, 7));
                 AbilityBlockDrops.destroyBlock(level, barrelPos, true, player);
                 helper.assertTrue(data.count(id) == 9, "Broken container contents or block loot were lost");
@@ -116,7 +117,7 @@ public final class SpatialStorageGameTests {
                 player.setItemInHand(InteractionHand.MAIN_HAND, second);
                 data.store(secondId, new ItemStack(net.minecraft.world.item.Items.STONE, 12));
                 level.setBlockAndUpdate(barrelPos, Blocks.BARREL.defaultBlockState());
-                barrel = (Container) level.getBlockEntity(barrelPos);
+                barrel = (Container) Objects.requireNonNull(level.getBlockEntity(barrelPos));
                 for (var slot = 0; slot < barrel.getContainerSize(); slot++) {
                     barrel.setItem(slot, new ItemStack(net.minecraft.world.item.Items.STONE, slot == 0 ? 60 : 64));
                 }

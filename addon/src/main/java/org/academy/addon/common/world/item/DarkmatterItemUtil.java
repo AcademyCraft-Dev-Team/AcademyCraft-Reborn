@@ -67,7 +67,7 @@ public final class DarkmatterItemUtil {
         var item = stack.getItem();
         if (item instanceof ArrowItem) return DarkmatterShape.ARROW;
         if (item instanceof CrossbowItem) return DarkmatterShape.CROSSBOW;
-        if (item instanceof BowItem || item instanceof ProjectileWeaponItem) return DarkmatterShape.BOW;
+        if (item instanceof ProjectileWeaponItem) return DarkmatterShape.BOW;
         if (item instanceof TridentItem) return DarkmatterShape.TRIDENT;
         if (item instanceof MaceItem) return DarkmatterShape.MACE;
         return DarkmatterShape.TOOL;

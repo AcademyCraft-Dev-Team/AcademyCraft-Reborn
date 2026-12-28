@@ -37,8 +37,8 @@ public record ChunkLeapRegion(ResourceKey<Level> dimension, int minChunkX, int m
             });
 
     public ChunkLeapRegion {
-        width = Math.max(1, Math.min(MAX_SIDE, width));
-        height = Math.max(1, Math.min(MAX_SIDE, height));
+        width = Math.clamp(width, 1, MAX_SIDE);
+        height = Math.clamp(height, 1, MAX_SIDE);
     }
 
     public static ChunkLeapRegion of(ResourceKey<Level> dimension, ChunkPos from, ChunkPos to) {
@@ -65,7 +65,7 @@ public record ChunkLeapRegion(ResourceKey<Level> dimension, int minChunkX, int m
         return (long) width * height;
     }
 
-    public boolean sameShape(ChunkLeapRegion other) {
+    public boolean sameShape(@Nullable ChunkLeapRegion other) {
         return other != null && width == other.width && height == other.height;
     }
 
@@ -123,7 +123,7 @@ public record ChunkLeapRegion(ResourceKey<Level> dimension, int minChunkX, int m
         return new ChunkLeapRegion(dimension, newMinX, newMinZ, width, height);
     }
 
-    public @Nullable ServerLevel resolve(MinecraftServer server) {
+    public @Nullable ServerLevel resolve(@Nullable MinecraftServer server) {
         return server == null ? null : server.getLevel(dimension);
     }
 

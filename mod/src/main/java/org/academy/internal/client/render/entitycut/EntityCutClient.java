@@ -213,7 +213,7 @@ public final class EntityCutClient {
     }
 
     @SubscribeEvent
-    public static void tick(ClientTickEvent.Post event) {
+    public static void tick(ClientTickEvent.Post ignored) {
         updateScene();
         if (scene == null || Minecraft.getInstance().isPaused()) return;
         long now = scene.getGameTime();
@@ -278,7 +278,7 @@ public final class EntityCutClient {
             if (effect.presentation.failed()) continue;
             if (!effect.split() || !effect.presentation.ready()) effect.frozen.render(event, false, 0);
             if (!effect.split()) continue;
-            float age = (float) (scene.getGameTime() - effect.splitStarted + event.getPartialTick()) / 20;
+            float age = (scene.getGameTime() - effect.splitStarted + event.getPartialTick()) / 20;
             submitHalf(event, effect, effect.positive, age, 0);
             submitHalf(event, effect, effect.negative, age, effect.positive.groups.size());
         }
@@ -331,7 +331,7 @@ public final class EntityCutClient {
         if (level != scene) { clear(); scene = level; }
     }
 
-    @SubscribeEvent public static void logout(ClientPlayerNetworkEvent.LoggingOut event) { clear(); scene = null; }
+    @SubscribeEvent public static void logout(ClientPlayerNetworkEvent.LoggingOut ignored) { clear(); scene = null; }
 
     @SubscribeEvent
     public static void playerJoined(EntityJoinLevelEvent event) {

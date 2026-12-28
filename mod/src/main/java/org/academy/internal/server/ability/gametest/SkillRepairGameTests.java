@@ -56,6 +56,7 @@ import org.academy.internal.common.ability.teleport.targeting.TeleportTargeting;
 import org.academy.internal.server.ability.AbilitySystemServer;
 
 import java.util.List;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -176,7 +177,7 @@ public final class SkillRepairGameTests {
         for (var skill : category.getSkills()) system.addPlayerSkill(player, skill.getKeyString());
         var pos = helper.absolutePos(new BlockPos(5, 3, 5));
         level.setBlockAndUpdate(pos, Blocks.CHEST.defaultBlockState());
-        var chest = (ChestBlockEntity) level.getBlockEntity(pos);
+        var chest = (ChestBlockEntity) Objects.requireNonNull(level.getBlockEntity(pos));
         chest.setItem(0, new ItemStack(Items.DIAMOND, 17));
         chest.setChanged();
         var inventory = player.getInventory();
@@ -201,7 +202,7 @@ public final class SkillRepairGameTests {
                 }
                 helper.assertTrue(rejected, "Full inventory must reject collection");
                 helper.assertTrue(level.getBlockState(pos).is(Blocks.CHEST), "Failed collection must restore the chest");
-                var restored = (ChestBlockEntity) level.getBlockEntity(pos);
+                var restored = (ChestBlockEntity) Objects.requireNonNull(level.getBlockEntity(pos));
                 helper.assertTrue(restored.getItem(0).getCount() == 17, "Failed collection must restore exactly 17 diamonds");
                 for (var slot = 0; slot < inventory.getContainerSize(); slot++)
                     helper.assertTrue(inventory.getItem(slot).is(Items.STONE)

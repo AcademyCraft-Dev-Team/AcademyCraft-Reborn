@@ -8,7 +8,6 @@ import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.network.ServerGamePacketListenerImpl;
-import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.TamableAnimal;
 import net.minecraft.world.entity.player.Player;
@@ -49,7 +48,7 @@ import org.academy.internal.common.ability.aeromanip.vfx.AeromanipVfx;
 import org.academy.internal.common.ability.program.ProgramProjection;
 import org.academy.internal.common.ability.program.ProgramReach;
 import org.academy.internal.common.network.PacketTypes;
-import org.academy.internal.common.sounds.SoundEvents;
+import org.academy.internal.common.sounds.SkillSounds;
 import org.academy.internal.common.world.level.block.Blocks;
 import org.academy.internal.server.ability.AbilitySystemServer;
 import org.academy.internal.server.team.TeamRelations;
@@ -229,6 +228,7 @@ public final class LaminarBuffer extends Skill {
         private static final class ChargeContext extends AeromanipChargeContext {
             private ChargeContext(ServerPlayer player) {
                 super(player, Skills.LAMINAR_BUFFER.get());
+                SkillSounds.LAMINAR_BUFFER_CHARGE.start(player);
             }
 
             @Override
@@ -243,19 +243,19 @@ public final class LaminarBuffer extends Skill {
                         }
                         skill.executeActiveWithResource(
                                 player,
-                                _ -> cpCost(player, HOVER_CP_COST),
+                                _ -> HOVER_CP_COST,
                                 _ -> HOVER_AIR_COST,
                                 (_, _) -> beginHover(player, skill));
                     }
                     case FULL -> {
                         var platformPos = platformPosition(player);
-                        if (!canPlacePlatform(player.level(), platformPos)) {
+                        if (isPlatformObstructed(player.level(), platformPos)) {
                             player.sendSystemMessage(Component.translatable("message.academy.aeromanip.platform_blocked"));
                             return;
                         }
                         skill.executeActiveWithResource(
                                 player,
-                                _ -> cpCost(player, PLATFORM_CP_COST),
+                                _ -> PLATFORM_CP_COST,
                                 _ -> PLATFORM_AIR_COST,
                                 (_, _) -> placePlatform(player, skill, platformPos));
                     }
@@ -264,9 +264,7 @@ public final class LaminarBuffer extends Skill {
 
             @Override
             protected void onTierReached(AeromanipChargeTier tier) {
-                player.level().playSound(null, player.blockPosition(), SoundEvents.AIRFLOW_JET.get(),
-                        SoundSource.PLAYERS, 0.35f,
-                        tier == AeromanipChargeTier.FULL ? 1.65f : 1.4f);
+                (tier == AeromanipChargeTier.FULL ? SkillSounds.LAMINAR_BUFFER_FULL : SkillSounds.LAMINAR_BUFFER_HALF).play(player);
                 AeromanipVfx.field(player.level(),
                         new Vec3(player.getX(), player.getBoundingBox().minY + 0.05, player.getZ()),
                         tier == AeromanipChargeTier.FULL ? 1.25 : 0.72);
@@ -274,12 +272,9 @@ public final class LaminarBuffer extends Skill {
 
             @Override
             protected void onChargeEnded(boolean released) {
+                SkillSounds.LAMINAR_BUFFER_CHARGE.stop(player);
                 CHARGES.remove(player, this);
             }
-        }
-
-        private static float cpCost(ServerPlayer player, float baseCost) {
-            return baseCost;
         }
 
         private static void toggleBuffer(ServerPlayer player, LaminarBuffer skill) {
@@ -287,12 +282,14 @@ public final class LaminarBuffer extends Skill {
             if (isBufferActive(player)) {
                 system.releaseMaintenanceOccupation(player.getUUID(), skill.getKeyString());
                 skill.reportTrigger(player);
+                SkillSounds.LAMINAR_BUFFER_EXPIRE.play(player);
                 return;
             }
             if (system.ensurePermanentOccupation(
-                    player.getUUID(), cpCost(player, TOGGLE_CP_OCCUPATION), skill)) {
+                    player.getUUID(), TOGGLE_CP_OCCUPATION, skill)) {
                 skill.reportTrigger(player);
                 AbilityCastPresentation.triggerPose(player, SkillCastPoseId.AERO_DOME_HOLD, 10);
+                SkillSounds.LAMINAR_BUFFER_FIELD.play(player);
                 AeromanipVfx.burst(player.level(),
                         player.position().add(0.0, player.getBbHeight() * 0.45, 0.0), 0.75);
             }
@@ -308,6 +305,7 @@ public final class LaminarBuffer extends Skill {
             HOVERS.put(player, hover);
             AbilitySystemServer.registerContext(hover);
             AbilityCastPresentation.triggerPose(player, SkillCastPoseId.AERO_DOME_HOLD, 10);
+            SkillSounds.LAMINAR_BUFFER_HOVER.play(player);
         }
 
         private static BlockPos platformPosition(ServerPlayer player) {
@@ -317,8 +315,8 @@ public final class LaminarBuffer extends Skill {
                     player.getZ());
         }
 
-        private static boolean canPlacePlatform(ServerLevel level, BlockPos pos) {
-            return level.getBlockState(pos).isAir() && level.getFluidState(pos).isEmpty();
+        private static boolean isPlatformObstructed(ServerLevel level, BlockPos pos) {
+            return !level.getBlockState(pos).isAir() || !level.getFluidState(pos).isEmpty();
         }
 
         public static boolean tryPlacePlatform(ServerPlayer player, BlockPos pos) {
@@ -345,15 +343,15 @@ public final class LaminarBuffer extends Skill {
                     || !level.hasChunkAt(pos) || !level.isInWorldBounds(pos) || !level.getWorldBorder().isWithinBounds(pos)
                     || !player.mayBuild() || !level.mayInteract(player, pos)
                     || player.blockActionRestricted(level, pos, player.gameMode.getGameModeForPlayer())
-                    || !canPlacePlatform(level, pos)) return false;
+                    || isPlatformObstructed(level, pos)) return false;
             var skill = Skills.LAMINAR_BUFFER.get();
             return skill.executeActiveWithResource(
-                    player, _ -> cpCost(player, PLATFORM_CP_COST), _ -> PLATFORM_AIR_COST,
+                    player, _ -> PLATFORM_CP_COST, _ -> PLATFORM_AIR_COST,
                     (_, _) -> placePlatform(player, skill, level, pos));
         }
 
         private static void placePlatform(ServerPlayer player, LaminarBuffer skill, ServerLevel level, BlockPos pos) {
-            if (!canPlacePlatform(level, pos)) return;
+            if (isPlatformObstructed(level, pos)) return;
             level.setBlockAndUpdate(pos, Blocks.COMPRESSED_AIR_PLATFORM.get().defaultBlockState());
             AbilityCastPresentation.triggerPose(player, SkillCastPoseId.AERO_DOME_HOLD, 10);
             var baseDuration = platformDuration(skill.hasProficiencyMilestone(player, 3));
@@ -362,12 +360,11 @@ public final class LaminarBuffer extends Skill {
             level.scheduleTick(pos, Blocks.COMPRESSED_AIR_PLATFORM.get(), duration);
             AeromanipVfx.field(level,
                     new Vec3(pos.getX() + 0.5, pos.getY() + 1.0, pos.getZ() + 0.5), 0.82);
-            level.playSound(null, pos, SoundEvents.AIRFLOW_JET.get(),
-                    SoundSource.PLAYERS, 0.65f, 0.75f);
+            SkillSounds.LAMINAR_BUFFER_STAND.play(level, Vec3.atCenterOf(pos));
         }
         private static void placePlatform(ServerPlayer player, LaminarBuffer skill, BlockPos pos) {
             var level = player.level();
-            if (!canPlacePlatform(level, pos)) return;
+            if (isPlatformObstructed(level, pos)) return;
             level.setBlockAndUpdate(pos, Blocks.COMPRESSED_AIR_PLATFORM.get().defaultBlockState());
             var baseDuration = platformDuration(skill.hasProficiencyMilestone(player, 3));
             var duration = Math.max(1, Math.round(baseDuration
@@ -375,8 +372,7 @@ public final class LaminarBuffer extends Skill {
             level.scheduleTick(pos, Blocks.COMPRESSED_AIR_PLATFORM.get(), duration);
             AeromanipVfx.field(level,
                     new Vec3(pos.getX() + 0.5, pos.getY() + 1.0, pos.getZ() + 0.5), 0.82);
-            level.playSound(null, pos, SoundEvents.AIRFLOW_JET.get(),
-                    SoundSource.PLAYERS, 0.65f, 0.75f);
+            SkillSounds.LAMINAR_BUFFER_STAND.play(level, Vec3.atCenterOf(pos));
         }
 
         private static final class HoverContext extends ServerContext {
@@ -404,7 +400,7 @@ public final class LaminarBuffer extends Skill {
             }
 
             @SubscribeEvent
-            public void onTick(ServerTickEvent.Pre event) {
+            public void onTick(ServerTickEvent.Pre ignored) {
                 if (ended || ticks >= durationTicks || player.hasDisconnected() || !player.isAlive()
                         || player.level() != initialLevel || !skill.isEnabled(player)
                         || AirMobility.hasMovementPriority(player)) {
@@ -425,6 +421,7 @@ public final class LaminarBuffer extends Skill {
 
             @Override
             protected void onUnregistered() {
+                SkillSounds.LAMINAR_BUFFER_EXPIRE.play(player);
                 ended = true;
                 usageLease.close();
                 HOVERS.remove(player, this);

@@ -10,6 +10,7 @@ import org.academy.internal.common.music.SharedTrackEntry;
 import org.academy.internal.server.music.PresetPlaylistStore;
 import org.academy.internal.server.music.ResolveService;
 import org.academy.internal.server.music.SharedAccountService;
+import org.jspecify.annotations.Nullable;
 import org.misaka.MisakaNetworkServer;
 import org.misaka.api.common.network.ThreadType;
 import org.misaka.api.common.network.annotation.PacketTarget;
@@ -52,7 +53,7 @@ public final class MusicAccountPackets {
         private final String provider;
         private final String trackId;
 
-        public ResolveRequestPacket(String provider, String trackId) {
+        public ResolveRequestPacket(@Nullable String provider, @Nullable String trackId) {
             this.provider = provider == null ? "" : provider;
             this.trackId = trackId == null ? "" : trackId;
         }
@@ -101,7 +102,7 @@ public final class MusicAccountPackets {
         private final String error;
         private final List<String> urls;
 
-        public ResolveResponsePacket(String provider, String trackId, String error, List<String> urls) {
+        public ResolveResponsePacket(@Nullable String provider, @Nullable String trackId, @Nullable String error, List<String> urls) {
             this.provider = provider == null ? "" : provider;
             this.trackId = trackId == null ? "" : trackId;
             this.error = error == null ? "" : error;
@@ -162,7 +163,7 @@ public final class MusicAccountPackets {
         private final String provider;
         private final String payload;
 
-        public AccountActionPacket(AccountAction action, String provider, String payload) {
+        public AccountActionPacket(AccountAction action, @Nullable String provider, @Nullable String payload) {
             this.action = action;
             this.provider = provider == null ? "" : provider;
             this.payload = payload == null ? "" : payload;
@@ -219,12 +220,12 @@ public final class MusicAccountPackets {
 
         public AccountStatusPacket(
                 boolean sharedEnabled,
-                String provider,
+                @Nullable String provider,
                 boolean hasCredential,
                 boolean valid,
                 long expiresAtEpochSeconds,
                 boolean success,
-                String messageKey
+                @Nullable String messageKey
         ) {
             this.sharedEnabled = sharedEnabled;
             this.provider = provider == null ? "" : provider;
@@ -296,7 +297,7 @@ public final class MusicAccountPackets {
         private final String mode;
         private final List<SharedTrackEntry> tracks;
 
-        public ServerPlaylistPacket(boolean enabled, String mode, List<SharedTrackEntry> tracks) {
+        public ServerPlaylistPacket(boolean enabled, @Nullable String mode, List<SharedTrackEntry> tracks) {
             this.enabled = enabled;
             this.mode = mode == null ? "" : mode;
             this.tracks = List.copyOf(tracks);

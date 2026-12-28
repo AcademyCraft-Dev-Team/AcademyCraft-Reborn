@@ -28,15 +28,12 @@ import net.neoforged.neoforge.event.EventHooks;
 import net.neoforged.neoforge.event.RegisterGameTestsEvent;
 import net.neoforged.neoforge.registries.RegisterEvent;
 import org.academy.AcademyCraft;
+import org.academy.api.common.gametest.GameTestData;
 import org.academy.internal.common.attachment.AttachmentTypes;
 import org.academy.internal.common.world.level.block.ImaginaryDistrictPhase;
 import org.academy.internal.common.world.level.levelgen.structure.ImaginaryDistrictFragmentChunk;
 
-import java.util.ArrayList;
-import java.util.Arrays;
-import java.util.List;
-import java.util.Optional;
-import java.util.Set;
+import java.util.*;
 
 @EventBusSubscriber
 public final class ImaginaryDistrictExplosionGameTests {
@@ -52,7 +49,7 @@ public final class ImaginaryDistrictExplosionGameTests {
     @SubscribeEvent
     public static void registerTests(RegisterGameTestsEvent event) {
         var environment = event.registerEnvironment(ID, new TestEnvironmentDefinition.AllOf(List.of()));
-        var data = org.academy.api.common.gametest.GameTestData.of(environment, Identifier.withDefaultNamespace("empty"),
+        var data = GameTestData.of(environment, Identifier.withDefaultNamespace("empty"),
                 40, 0, true, Rotation.NONE, false, 1, 1, false, 16);
         event.registerTest(ID, new Instance(data));
     }

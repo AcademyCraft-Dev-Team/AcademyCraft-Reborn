@@ -3,7 +3,10 @@ package org.academy.internal.server.time.gametest;
 import com.mojang.serialization.MapCodec;
 import net.minecraft.core.Holder;
 import net.minecraft.core.registries.Registries;
-import net.minecraft.gametest.framework.*;
+import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.gametest.framework.GameTestInstance;
+import net.minecraft.gametest.framework.TestData;
+import net.minecraft.gametest.framework.TestEnvironmentDefinition;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.resources.Identifier;
@@ -15,12 +18,14 @@ import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.RegisterGameTestsEvent;
 import net.neoforged.neoforge.registries.RegisterEvent;
 import org.academy.AcademyCraft;
+import org.academy.api.common.gametest.GameTestData;
 import org.academy.api.server.time.*;
 import org.jspecify.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
+import java.util.stream.Stream;
 
 @EventBusSubscriber
 public final class TemporalReplayAdapterGameTests {
@@ -34,7 +39,7 @@ public final class TemporalReplayAdapterGameTests {
 
     @SubscribeEvent public static void registerTests(RegisterGameTestsEvent event) {
         var environment = event.registerEnvironment(TYPE, new TestEnvironmentDefinition.AllOf(List.of()));
-        event.registerTest(AcademyCraft.academy("time_replay_adapters"), new Instance(org.academy.api.common.gametest.GameTestData.of(
+        event.registerTest(AcademyCraft.academy("time_replay_adapters"), new Instance(GameTestData.of(
                 environment, Identifier.withDefaultNamespace("empty"), 40, 0, true,
                 Rotation.NONE, false, 1, 1, false, 16)));
     }
@@ -81,11 +86,11 @@ public final class TemporalReplayAdapterGameTests {
         registrations.add(service.registerReplayAdapter(AcademyCraft.academy("test/value"), EntityTypes.HUSK, normal));
         registrations.add(service.registerReplayAdapter(AcademyCraft.academy("test/gap"), EntityTypes.HUSK, gap));
         registrations.add(service.registerReplayAdapter(AcademyCraft.academy("test/conflict"), EntityTypes.HUSK, conflict));
-        try (var motion = service.record(single, 8)) {
+        try (var _ = service.record(single, 8)) {
             helper.assertTrue(normal.reads == 0, "Motion profile called a world adapter");
         }
         var session = service.record(single, 16, TemporalTimeline.Profile.WORLD);
-        helper.runAtTickTime(38, () -> session.close());
+        helper.runAtTickTime(38, session::close);
         helper.startSequence()
                 .thenExecuteAfter(1, () -> normal.value[0] = gap.value[0] = conflict.value[0] = removed.value[0] = 2)
                 .thenExecuteAfter(1, () -> gap.value[0] = -1)
@@ -121,7 +126,7 @@ public final class TemporalReplayAdapterGameTests {
 
     private static void verifyOwnership(GameTestHelper helper, TemporalReplayAdapter.Registration registration) {
         try {
-            java.util.stream.Stream.empty().onClose(registration::close).close();
+            Stream.empty().onClose(registration::close).close();
         } catch (SecurityException expected) {
             return;
         }
@@ -140,9 +145,9 @@ public final class TemporalReplayAdapterGameTests {
             }
         };
         var good = new Channel();
-        try (var a = service.registerReplayAdapter(AcademyCraft.academy("test/error"), EntityTypes.HUSK, broken);
-             var b = service.registerReplayAdapter(AcademyCraft.academy("test/limit"), EntityTypes.HUSK, oversized);
-             var c = service.registerReplayAdapter(AcademyCraft.academy("test/good"), EntityTypes.HUSK, good);
+        try (var _ = service.registerReplayAdapter(AcademyCraft.academy("test/error"), EntityTypes.HUSK, broken);
+             var _ = service.registerReplayAdapter(AcademyCraft.academy("test/limit"), EntityTypes.HUSK, oversized);
+             var _ = service.registerReplayAdapter(AcademyCraft.academy("test/good"), EntityTypes.HUSK, good);
              var session = service.record(single, 4, TemporalTimeline.Profile.WORLD)) {
             helper.assertTrue(good.reads == 1 && session.skippedChanges() == 2
                     && session.mode() == TemporalTimeline.Mode.RECORDING, "Adapter failures escaped their channel");

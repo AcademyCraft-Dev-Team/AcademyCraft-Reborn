@@ -1,6 +1,8 @@
 package org.academy.addon.common.mentalout.skills.lv5;
 
+import org.academy.addon.AddonProgramTestSetup;
 import org.academy.api.common.ability.program.precision.PrecisionGraph;
+import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 
 import java.util.ArrayList;
@@ -10,9 +12,9 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 
 class PrecisionOperationDataTest {
-    @org.junit.jupiter.api.BeforeAll
+    @BeforeAll
     static void registerPrograms() {
-        org.academy.addon.AddonProgramTestSetup.setup();
+        AddonProgramTestSetup.setup();
     }
 
     private static PrecisionGraph validGraph() {

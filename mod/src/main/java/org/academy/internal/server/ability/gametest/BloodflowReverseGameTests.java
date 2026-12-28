@@ -31,6 +31,7 @@ import org.academy.internal.common.core.particles.ParticleTypes;
 import org.academy.api.common.gametest.GameTestData;
 
 import java.util.List;
+import java.util.Objects;
 
 import static org.academy.internal.server.ability.gametest.HostileTargetGameTests.check;
 import static org.academy.internal.server.ability.gametest.HostileTargetGameTests.player;
@@ -90,13 +91,13 @@ public final class BloodflowReverseGameTests {
                     for (int y = 3; y <= 6; y++) helper.setBlock(x, y, 10, Blocks.STONE);
                 }
                 var cow = helper.spawn(EntityTypes.COW, 5, 3, 8);
-                cow.getAttribute(Attributes.MAX_HEALTH).setBaseValue(500);
+                Objects.requireNonNull(cow.getAttribute(Attributes.MAX_HEALTH)).setBaseValue(500);
                 cow.setHealth(500);
                 hit(helper, actor, cow, false);
                 cow.discard();
                 var exact = helper.spawn(EntityTypes.COW, 5, 3, 8);
                 var fullHealth = 200.0f / 0.95f;
-                exact.getAttribute(Attributes.MAX_HEALTH).setBaseValue(fullHealth);
+                Objects.requireNonNull(exact.getAttribute(Attributes.MAX_HEALTH)).setBaseValue(fullHealth);
                 exact.setHealth(fullHealth);
                 check(helper, BloodflowReverse.Server.calculateDamage(exact.getMaxHealth()) == exact.getHealth(),
                         "Exact full-health damage fixture");
@@ -114,7 +115,7 @@ public final class BloodflowReverseGameTests {
                 system.setPlayerAvailableCP(id, 4000);
                 check(helper, system.getPlayerDamageMultiplier(id) == 3f, "Two points of ability power");
                 var powered = helper.spawn(EntityTypes.COW, 5, 3, 8);
-                powered.getAttribute(Attributes.MAX_HEALTH).setBaseValue(1000);
+                Objects.requireNonNull(powered.getAttribute(Attributes.MAX_HEALTH)).setBaseValue(1000);
                 powered.setHealth(1000);
                 BloodflowReverse.Server.applyHit(actor, powered, 2);
                 check(helper, Math.abs(powered.getHealth() - 350f) < 0.001f,

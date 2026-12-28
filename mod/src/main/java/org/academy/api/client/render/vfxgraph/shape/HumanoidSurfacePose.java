@@ -41,13 +41,24 @@ public final class HumanoidSurfacePose {
         ROOTS.put(entityId, new Matrix4f(root));
     }
 
+    public interface ChestAttachment {
+        void academy$applyChestBend(PoseStack pose);
+    }
+
+    public static void applyChestPose(ModelPart body, PoseStack pose) {
+        body.translateAndRotate(pose);
+        if ((Object) body instanceof ChestAttachment attachment) attachment.academy$applyChestBend(pose);
+    }
+
     public static void capture(int entityId, HumanoidModel<?> model) {
+        if (!model.body.visible && !model.head.visible) return;
         var parts = new ModelPart[]{model.body, model.head, model.rightArm, model.leftArm, model.rightLeg, model.leftLeg};
         var matrices = new Matrix4f[parts.length];
         for (var i = 0; i < parts.length; i++) {
             var pose = new PoseStack();
             model.root().translateAndRotate(pose);
-            parts[i].translateAndRotate(pose);
+            if (i == BODY) applyChestPose(parts[i], pose);
+            else parts[i].translateAndRotate(pose);
             matrices[i] = new Matrix4f(pose.last().pose());
         }
         POSES.put(entityId, matrices);

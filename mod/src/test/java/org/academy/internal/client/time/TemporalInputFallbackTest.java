@@ -101,12 +101,14 @@ class TemporalInputFallbackTest {
         var original = new CallbackInfo("tick", true);
         assertTrue(TemporalBoundaryProtection.useMixinBoundary());
         var fallback = TemporalBoundaryProtection.protectCallback(original, true);
+        assertNotNull(fallback);
         fallback.cancel();
         assertFalse(original.isCancelled());
         TemporalBoundaryProtection.markBoundaryHookActive();
         assertTrue(TemporalClientRuntime.useMixinInput());
         assertFalse(TemporalBoundaryProtection.useMixinBoundary());
         var enhanced = TemporalBoundaryProtection.protectCallback(original, true);
+        assertNotNull(enhanced);
         assertSame(enhanced, TemporalClientRuntime.protectInputFallback(enhanced));
         assertSame(enhanced, TemporalBoundaryProtection.protectCallback(enhanced, true));
         enhanced.cancel();

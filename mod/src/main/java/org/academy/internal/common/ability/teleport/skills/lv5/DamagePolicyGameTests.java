@@ -50,6 +50,7 @@ import org.jspecify.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Objects;
 import java.util.UUID;
 
 @EventBusSubscriber
@@ -107,7 +108,7 @@ public final class DamagePolicyGameTests {
                 for (var purePercentage : List.of(false, true)) {
                     var target = helper.spawn(EntityTypes.COW, 3, 2, 5);
                     target.setNoAi(true);
-                    target.getAttribute(Attributes.MAX_HEALTH).setBaseValue(1000.0);
+                    Objects.requireNonNull(target.getAttribute(Attributes.MAX_HEALTH)).setBaseValue(1000.0);
                     target.setHealth(1000.0f);
                     targetId = target.getUUID();
                     var source = SkillDamageSource.of(player, Skills.ELECTRICAL_CONTACT.get(), type);
@@ -119,7 +120,7 @@ public final class DamagePolicyGameTests {
                                     : target.hurtServer(level, source, total));
                     var expected = purePercentage ? 950.0f : 940.0f;
                     helper.assertTrue(Math.abs(target.getHealth() - expected) < 0.01f,
-                            type.toString() + " percentageOnly=" + purePercentage
+                            type + " percentageOnly=" + purePercentage
                                     + " expected health " + expected + " actual " + target.getHealth());
                     helper.assertTrue(target.getLastDamageSource() != null && target.getLastDamageSource().is(type),
                             "Amplification must retain the original special damage type");
@@ -129,7 +130,7 @@ public final class DamagePolicyGameTests {
 
             targetId = null;
             verifyCategoryEffects(helper, player);
-            var resistance = player.getAttribute(PlayerAttributes.TRUE_RESISTANCE);
+            var resistance = Objects.requireNonNull(player.getAttribute(PlayerAttributes.TRUE_RESISTANCE));
             resistance.setBaseValue(1.0);
             Flashing.Server.beginDashInvulnerability(player);
             helper.assertTrue(resistance.getValue() == 8.0, "Dash must immediately provide 8 true resistance");
@@ -153,7 +154,7 @@ public final class DamagePolicyGameTests {
         var level = helper.getLevel();
         var electric = helper.spawn(EntityTypes.COW, 3, 2, 5);
         electric.setNoAi(true);
-        electric.getAttribute(Attributes.MAX_HEALTH).setBaseValue(1000);
+        Objects.requireNonNull(electric.getAttribute(Attributes.MAX_HEALTH)).setBaseValue(1000);
         electric.setHealth(1000);
         var arc = SkillDamageSource.of(player, Skills.ARC_GENERATE.get());
         for (var hit = 0; hit < 4; hit++) {
@@ -197,7 +198,7 @@ public final class DamagePolicyGameTests {
         electric.discard();
 
         var blocked = helper.spawn(EntityTypes.COW, 3, 2, 5);
-        blocked.getAttribute(Attributes.MAX_ABSORPTION).setBaseValue(100);
+        Objects.requireNonNull(blocked.getAttribute(Attributes.MAX_ABSORPTION)).setBaseValue(100);
         blocked.setAbsorptionAmount(100);
         blocked.hurtServer(level, arc, 5);
         helper.assertTrue(AbilityCategories.ELECTROMASTER.get().electricalCharge(blocked) == 0,
@@ -205,7 +206,7 @@ public final class DamagePolicyGameTests {
         blocked.discard();
 
         var irradiated = helper.spawn(EntityTypes.COW, 3, 2, 5);
-        irradiated.getAttribute(Attributes.MAX_HEALTH).setBaseValue(1000);
+        Objects.requireNonNull(irradiated.getAttribute(Attributes.MAX_HEALTH)).setBaseValue(1000);
         irradiated.setHealth(1000);
         irradiated.addEffect(new MobEffectInstance(
                 MobEffects.RESISTANCE, 400, 4));
@@ -221,15 +222,16 @@ public final class DamagePolicyGameTests {
                 MobEffects.WEAKNESS)) {
             helper.assertTrue(irradiated.hasEffect(effect), "Successful melt hit must apply all radiation effects");
         }
-        helper.assertTrue(irradiated.getEffect(MobEffects.NAUSEA).getAmplifier() == 2,
+        var nausea = irradiated.getEffect(MobEffects.NAUSEA);
+        helper.assertTrue(nausea != null && nausea.getAmplifier() == 2,
                 "Radiation must preserve a stronger existing debuff");
         irradiated.discard();
 
         var lawTarget = helper.spawn(EntityTypes.COW, 3, 2, 5);
-        lawTarget.getAttribute(Attributes.MAX_HEALTH).setBaseValue(1000);
+        Objects.requireNonNull(lawTarget.getAttribute(Attributes.MAX_HEALTH)).setBaseValue(1000);
         lawTarget.setHealth(1000);
-        lawTarget.getAttribute(Attributes.ARMOR).setBaseValue(1000);
-        lawTarget.getAttribute(Attributes.MAX_ABSORPTION).setBaseValue(1000);
+        Objects.requireNonNull(lawTarget.getAttribute(Attributes.ARMOR)).setBaseValue(1000);
+        Objects.requireNonNull(lawTarget.getAttribute(Attributes.MAX_ABSORPTION)).setBaseValue(1000);
         lawTarget.setAbsorptionAmount(1000);
         lawTarget.addEffect(new MobEffectInstance(
                 MobEffects.RESISTANCE, 400, 4));
@@ -238,12 +240,13 @@ public final class DamagePolicyGameTests {
                 "Law detonation must accept an attributed skill hit");
         helper.assertTrue(Math.abs(lawTarget.getHealth() - 990) < 0.01,
                 "Law detonation must subtract health through armor, resistance and absorption");
-        helper.assertTrue(lawTarget.getLastDamageSource().is(DamageTypes.DM_DAMAGE),
+        var lawSource = lawTarget.getLastDamageSource();
+        helper.assertTrue(lawSource != null && lawSource.is(DamageTypes.DM_DAMAGE),
                 "Law detonation must retain the original category identity");
         lawTarget.discard();
 
         var armored = helper.spawn(EntityTypes.COW, 3, 2, 5);
-        armored.getAttribute(Attributes.MAX_HEALTH).setBaseValue(1000);
+        Objects.requireNonNull(armored.getAttribute(Attributes.MAX_HEALTH)).setBaseValue(1000);
         armored.setHealth(1000);
         var chest = new ItemStack(Items.DIAMOND_CHESTPLATE);
         armored.setItemSlot(EquipmentSlot.CHEST, chest);
@@ -269,9 +272,9 @@ public final class DamagePolicyGameTests {
         try {
             PvpSetting.trySetPvpEnabled(player, true);
             PvpSetting.trySetPvpEnabled(defender, true);
-            defender.getAttribute(Attributes.MAX_HEALTH).setBaseValue(1000);
+            Objects.requireNonNull(defender.getAttribute(Attributes.MAX_HEALTH)).setBaseValue(1000);
             defender.setHealth(1000);
-            defender.getAttribute(PlayerAttributes.TRUE_RESISTANCE).setBaseValue(8);
+            Objects.requireNonNull(defender.getAttribute(PlayerAttributes.TRUE_RESISTANCE)).setBaseValue(8);
             defender.addEffect(new MobEffectInstance(
                     MobEffects.RESISTANCE, 400, 4));
             SkillDamageUtil.apply(player, defender, Skills.SINGLE_HIGH_SPEED_ELECTRON_BEAM.get(),

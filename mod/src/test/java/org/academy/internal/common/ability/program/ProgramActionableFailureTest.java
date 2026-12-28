@@ -17,6 +17,7 @@ import org.academy.api.common.ability.program.ProgramValueTypes;
 import org.academy.api.common.ability.program.registry.CommonProgramNodeIds;
 import org.academy.internal.common.ability.program.registry.ProgramNodeExecutor;
 import org.academy.internal.common.ability.program.registry.CommonProgramNodeCatalog;
+import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.Test;
 
 import java.util.List;
@@ -77,7 +78,7 @@ class ProgramActionableFailureTest {
                 throw new AssertionError("distance sorting should only query position");
             }
 
-            @Override public Optional<ProgramWorldPosition> positionOf(Object entity) {
+            @Override public Optional<ProgramWorldPosition> positionOf(@Nullable Object entity) {
                 return "near".equals(entity) ? Optional.of(origin) : Optional.empty();
             }
         };
@@ -129,7 +130,7 @@ class ProgramActionableFailureTest {
         return executor.execute(null, configuration, inputs);
     }
 
-    private static void assertFailure(ProgramVmDiagnostic diagnostic, String port, Runnable action) {
+    private static void assertFailure(ProgramVmDiagnostic diagnostic, @Nullable String port, Runnable action) {
         var failure = assertThrows(ProgramActionFailure.class, action::run);
         assertEquals(diagnostic, failure.diagnostic());
         assertEquals(port, failure.port());

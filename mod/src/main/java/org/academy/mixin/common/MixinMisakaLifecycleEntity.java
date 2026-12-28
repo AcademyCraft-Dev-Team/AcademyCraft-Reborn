@@ -25,7 +25,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 public abstract class MixinMisakaLifecycleEntity {
     @Inject(method = "canAddPassenger", at = @At("HEAD"), cancellable = true)
     private void academy$misakaPassenger(Entity passenger, CallbackInfoReturnable<Boolean> cir) {
-        if (passenger instanceof MisakaSisterEntity && (Object) this instanceof Player player) {
+        if (passenger instanceof MisakaSisterEntity && Entity.class.cast(this) instanceof Player player) {
             cir.setReturnValue(player.getPassengers().isEmpty());
         }
     }
@@ -38,23 +38,23 @@ public abstract class MixinMisakaLifecycleEntity {
 
     @Inject(method = "setRemoved", at = @At("HEAD"), cancellable = true)
     private void academy$misakaSetRemoved(Entity.RemovalReason reason, CallbackInfo ci) {
-        if (MisakaProtectionRuntime.fallback() && !MisakaLifecycleGuard.allowRemoval((Entity) (Object) this, reason)) ci.cancel();
+        if (MisakaProtectionRuntime.fallback() && !MisakaLifecycleGuard.allowRemoval(Entity.class.cast(this), reason)) ci.cancel();
     }
 
     @ModifyReturnValue(method = "isRemoved", at = @At("RETURN"))
     private boolean academy$misakaRemoved(boolean vanilla) {
-        return MisakaProtectionRuntime.fallback() ? MisakaLifecycleGuard.isRemoved((Entity) (Object) this, vanilla) : vanilla;
+        return MisakaProtectionRuntime.fallback() ? MisakaLifecycleGuard.isRemoved(Entity.class.cast(this), vanilla) : vanilla;
     }
 
     @ModifyReturnValue(method = "getRemovalReason", at = @At("RETURN"))
     private Entity.@Nullable RemovalReason academy$misakaReason(Entity.@Nullable RemovalReason reason) {
-        return MisakaProtectionRuntime.fallback() ? MisakaLifecycleGuard.removalReason((Entity) (Object) this, reason) : reason;
+        return MisakaProtectionRuntime.fallback() ? MisakaLifecycleGuard.removalReason(Entity.class.cast(this), reason) : reason;
     }
 
     @ModifyExpressionValue(method = {"shouldBeSaved", "saveAsPassenger"}, at = @At(value = "FIELD",
             target = "Lnet/minecraft/world/entity/Entity;removalReason:Lnet/minecraft/world/entity/Entity$RemovalReason;"))
     private Entity.@Nullable RemovalReason academy$misakaSaveReason(Entity.@Nullable RemovalReason reason) {
-        return MisakaProtectionRuntime.fallback() ? MisakaLifecycleGuard.removalReason((Entity) (Object) this, reason) : reason;
+        return MisakaProtectionRuntime.fallback() ? MisakaLifecycleGuard.removalReason(Entity.class.cast(this), reason) : reason;
     }
 
     @WrapOperation(method = "teleport", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/entity/Entity;teleportCrossDimension(Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/world/level/portal/TeleportTransition;)Lnet/minecraft/world/entity/Entity;"))
@@ -74,12 +74,12 @@ public abstract class MixinMisakaLifecycleEntity {
     }
     @Inject(method = "setLevelCallback", at = @At("HEAD"), cancellable = true)
     private void academy$guardMisakaCallback(EntityInLevelCallback callback, CallbackInfo ci) {
-        if (!MisakaLifecycleGuard.allowLevelCallback((Entity) (Object) this, callback)) ci.cancel();
+        if (!MisakaLifecycleGuard.allowLevelCallback(Entity.class.cast(this), callback)) ci.cancel();
     }
 
     @Inject(method = "onRemoval", at = @At("RETURN"))
-    private void academy$finishMisakaRemoval(Entity.RemovalReason reason, CallbackInfo ci) {
-        MisakaLifecycleGuard.onRemoval((Entity) (Object) this, reason);
+    private void academy$finishMisakaRemoval(Entity.RemovalReason reason, CallbackInfo ignoredCi) {
+        MisakaLifecycleGuard.onRemoval(Entity.class.cast(this), reason);
     }
 
 }

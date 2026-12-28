@@ -28,15 +28,15 @@ public abstract class MixinAvatarRenderer {
     private void alignWithAbilityDeveloperPod(
             AvatarRenderState state,
             PoseStack poseStack,
-            float bodyRot,
-            float entityScale,
-            CallbackInfo ci
+            float ignoredBodyRot,
+            float ignoredEntityScale,
+            CallbackInfo ignoredCi
     ) {
         AbilityDeveloperSleepClient.applyModelTransform(state, poseStack);
     }
 
     @Inject(method = "setupRotations*", at = @At("RETURN"))
-    private void captureModelRootMatrix(AvatarRenderState state, PoseStack poseStack, float bodyRot, float entityScale, CallbackInfo ci) {
+    private void captureModelRootMatrix(AvatarRenderState state, PoseStack poseStack, float ignoredBodyRot, float ignoredEntityScale, CallbackInfo ignoredCi) {
         var matrix = new Matrix4f(poseStack.last().pose());
         matrix.scale(-1.0f, -1.0f, 1.0f);
         matrix.scale(0.9375f);
@@ -47,12 +47,12 @@ public abstract class MixinAvatarRenderer {
     @Inject(method = "renderHand", at = @At("RETURN"))
     private void academy$captureFirstPersonArm(
             PoseStack poseStack,
-            SubmitNodeCollector submitNodeCollector,
-            int lightCoords,
-            Identifier skinTexture,
+            SubmitNodeCollector ignoredSubmitNodeCollector,
+            int ignoredLightCoords,
+            Identifier ignoredSkinTexture,
             ModelPart arm,
-            boolean hasSleeve,
-            CallbackInfo ci
+            boolean ignoredHasSleeve,
+            CallbackInfo ignoredCi
     ) {
         var model = ((AvatarRenderer<?>) (Object) this).getModel();
         var side = arm == model.rightArm ? HumanoidArm.RIGHT
@@ -72,7 +72,7 @@ public abstract class MixinAvatarRenderer {
             at = @At("RETURN")
     )
     private void hideMagneticWeaponInMainHand(
-            Avatar avatar, AvatarRenderState state, float partialTick, CallbackInfo ci
+            Avatar avatar, AvatarRenderState state, float ignoredPartialTick, CallbackInfo ignoredCi
     ) {
         var data = avatar.getData(AttachmentTypes.MAGNETIC_WEAPON_DATA.get());
         if (!data.active() || !data.hideMainHand()) return;

@@ -14,7 +14,6 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.util.HashMap;
 import java.util.Map;
-import java.util.Objects;
 import java.util.UUID;
 
 public final class WorldData implements AbilitySave {
@@ -38,7 +37,7 @@ public final class WorldData implements AbilitySave {
                 throw new IllegalStateException("Invalid Academy world data: " + file);
             }
             var worldData = gson.fromJson(root, WorldData.class);
-            if (worldData.players.values().stream().anyMatch(Objects::isNull)) {
+            if (worldData.players.containsValue(null)) {
                 throw new IllegalStateException("Invalid Academy player record: " + file);
             }
             worldData.migrateLegacyData();

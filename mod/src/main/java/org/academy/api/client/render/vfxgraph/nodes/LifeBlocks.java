@@ -9,7 +9,7 @@ final class LifeBlocks {
     private LifeBlocks() {
     }
 
-    static SimNode color(VfxBlock block, PortValueSource ports) {
+    static SimNode color(VfxBlock block, PortValueSource ignoredPorts) {
         var properties = block.properties();
         var gradientId = BlockProps.getString(properties, "gradient", "");
         var filter = BlockSim.layerFilter(properties);
@@ -24,7 +24,7 @@ final class LifeBlocks {
         };
     }
 
-    static SimNode alpha(VfxBlock block, PortValueSource ports) {
+    static SimNode alpha(VfxBlock block, PortValueSource ignoredPorts) {
         var properties = block.properties();
         var curveId = BlockProps.getString(properties, "curve", "");
         var filter = BlockSim.layerFilter(properties);
@@ -38,7 +38,7 @@ final class LifeBlocks {
         };
     }
 
-    static SimNode size(VfxBlock block, PortValueSource ports) {
+    static SimNode size(VfxBlock block, PortValueSource ignoredPorts) {
         var properties = block.properties();
         var curveId = BlockProps.getString(properties, "curve", "");
         var filter = BlockSim.layerFilter(properties);
@@ -52,7 +52,7 @@ final class LifeBlocks {
         };
     }
 
-    static SimNode velocity(VfxBlock block, PortValueSource ports) {
+    static SimNode velocity(VfxBlock block, PortValueSource ignoredPorts) {
         var properties = block.properties();
         var curveId = BlockProps.getString(properties, "curve", "");
         var filter = BlockSim.layerFilter(properties);

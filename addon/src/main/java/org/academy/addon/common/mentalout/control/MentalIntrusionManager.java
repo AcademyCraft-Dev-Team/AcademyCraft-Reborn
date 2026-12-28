@@ -20,6 +20,7 @@ import org.academy.addon.common.mentalout.skills.lv1.MentalIntervention;
 import org.academy.addon.common.mentalout.skills.lv2.SensoryDistortion;
 import org.academy.addon.common.mentalout.targeting.MentaloutTargeting;
 import org.academy.addon.registry.AddonPacketTypes;
+import org.academy.addon.registry.AddonSkillSounds;
 import org.academy.addon.registry.AddonSkills;
 import org.academy.addon.registry.AddonSoundEvents;
 import org.academy.api.common.ability.SkillCastPoseId;
@@ -71,7 +72,7 @@ public final class MentalIntrusionManager {
 
     public static StartResult toggle(ServerPlayer player) {
         if (SESSIONS.containsKey(player.getUUID())) {
-            stop(player.getUUID(), true);
+            stop(player.getUUID());
             return StartResult.STOPPED;
         }
         var skill = AddonSkills.MENTAL_INTRUSION.get();
@@ -119,6 +120,7 @@ public final class MentalIntrusionManager {
                 true
         );
         SESSIONS.put(player.getUUID(), session);
+        AddonSkillSounds.MENTAL_INTRUSION_KEY.play(player);
         AbilityCastPresentation.setLoopPose(player, SkillCastPoseId.MENTAL_TEMPLE_FOCUS, MentalIntrusionManager.class, true);
         if (target instanceof ServerPlayer) {
             PLAYER_COOLDOWNS.put(cooldownKey, now + MentaloutConfig.playerIntrusionCooldown(player));
@@ -187,7 +189,7 @@ public final class MentalIntrusionManager {
     public static void stopPrecision(ServerPlayer player, UUID sessionId) {
         var session = SESSIONS.get(player.getUUID());
         if (session != null && !session.ownsOccupation && session.id.equals(sessionId)) {
-            stop(player.getUUID(), true);
+            stop(player.getUUID());
         }
     }
 
@@ -197,7 +199,7 @@ public final class MentalIntrusionManager {
     }
 
     public static void stopAny(ServerPlayer player) {
-        stop(player.getUUID(), true);
+        stop(player.getUUID());
     }
 
     public static DistortionResult toggleDistortion(ServerPlayer player) {
@@ -250,6 +252,7 @@ public final class MentalIntrusionManager {
                 session.afterimageUntil = player.level().getGameTime() + 60L;
             }
             DISTORTIONS.put(player.getUUID(), session);
+            AddonSkillSounds.SENSORY_DISTORTION_KEY.play(player);
             player.level().playSound(null, player.blockPosition(),
                     AddonSoundEvents.SENSORY_DISTORTION.get(),
                     SoundSource.PLAYERS, 0.65f, 1.0f);
@@ -296,9 +299,10 @@ public final class MentalIntrusionManager {
                     || !session.confirmed && now >= session.readyDeadline
                     || now >= session.maximumEnd) {
                 if (protectedTarget) MentalControlRuntime.notifyProtectionBlocked(player, target);
-                stop(player.getUUID(), true);
+                stop(player.getUUID());
             } else {
                 if (session.confirmed) {
+                    if (session.ownsOccupation) AddonSkillSounds.MENTAL_INTRUSION_OBSERVE.loop(player);
                     MentalResistanceManager.markAffected(player, target, false);
                 }
                 AddonSkills.MENTAL_INTRUSION.get().reportActivity(player, session.confirmed);
@@ -366,7 +370,7 @@ public final class MentalIntrusionManager {
         MentalPerceptionRuntime.releaseEntity(entityId);
         for (var session : List.copyOf(SESSIONS.values())) {
             if (session.player.getUUID().equals(entityId) || session.target.getUUID().equals(entityId)) {
-                stop(session.player.getUUID(), true);
+                stop(session.player.getUUID());
             }
         }
         for (var session : List.copyOf(DISTORTIONS.values())) {
@@ -378,7 +382,7 @@ public final class MentalIntrusionManager {
 
     public static void releaseTarget(UUID targetId) {
         for (var session : List.copyOf(SESSIONS.values())) {
-            if (session.target.getUUID().equals(targetId)) stop(session.player.getUUID(), true);
+            if (session.target.getUUID().equals(targetId)) stop(session.player.getUUID());
         }
         for (var session : List.copyOf(DISTORTIONS.values())) {
             if (session.target.getUUID().equals(targetId)) stopDistortion(session.player.getUUID());
@@ -386,13 +390,13 @@ public final class MentalIntrusionManager {
     }
 
     public static void releaseController(UUID controllerId) {
-        stop(controllerId, true);
+        stop(controllerId);
         stopDistortion(controllerId);
         MentalPerceptionRuntime.releaseController(controllerId);
     }
 
     public static void clear() {
-        List.copyOf(SESSIONS.keySet()).forEach(id -> stop(id, true));
+        List.copyOf(SESSIONS.keySet()).forEach(MentalIntrusionManager::stop);
         List.copyOf(DISTORTIONS.keySet()).forEach(MentalIntrusionManager::stopDistortion);
         SESSIONS.clear();
         DISTORTIONS.clear();
@@ -422,7 +426,7 @@ public final class MentalIntrusionManager {
         var session = SESSIONS.get(player.getUUID());
         if (session == null || !session.id.equals(sessionId) || session.revision != revision) return;
         if (!ready) {
-            stop(player.getUUID(), true);
+            stop(player.getUUID());
             return;
         }
         session.confirmed = true;
@@ -431,21 +435,21 @@ public final class MentalIntrusionManager {
     private static void stopFromClient(ServerPlayer player, UUID sessionId, long revision) {
         var session = SESSIONS.get(player.getUUID());
         if (session == null || !session.id.equals(sessionId) || session.revision != revision) return;
-        stop(player.getUUID(), true);
+        stop(player.getUUID());
     }
 
-    private static void stop(UUID controllerId, boolean notifyClient) {
+    private static void stop(UUID controllerId) {
         var session = SESSIONS.remove(controllerId);
         if (session == null) return;
         AbilityCastPresentation.clearPose(session.player, SkillCastPoseId.MENTAL_TEMPLE_FOCUS, MentalIntrusionManager.class);
         var system = ABILITIES.system(session.player);
         if (session.ownsOccupation) {
+            AddonSkillSounds.MENTAL_INTRUSION_OBSERVE.stop(session.player);
+            AddonSkillSounds.MENTAL_INTRUSION_CLEAR.play(session.player);
             system.releaseMaintenanceOccupation(controllerId, AddonSkills.MENTAL_INTRUSION.get().getKeyString());
         }
-        if (notifyClient) {
-            var revision = nextRevision(SESSION_REVISIONS, controllerId);
-            MisakaNetworkServer.send(session.player, new EndPacket(session.id, revision));
-        }
+        var revision = nextRevision(SESSION_REVISIONS, controllerId);
+        MisakaNetworkServer.send(session.player, new EndPacket(session.id, revision));
     }
 
     private static void stopDistortion(UUID controllerId) {
@@ -453,6 +457,7 @@ public final class MentalIntrusionManager {
         if (session == null) return;
         AbilityCastPresentation.setLoopPose(session.player, SkillCastPoseId.MENTAL_TEMPLE_FOCUS,
                 SensoryDistortion.class, false);
+        AddonSkillSounds.SENSORY_DISTORTION_CLEAR.play(session.player);
         session.closeAfterimageMovement();
         session.handle.close();
         ABILITIES.system(session.player).releaseMaintenanceOccupation(
@@ -518,10 +523,6 @@ public final class MentalIntrusionManager {
             switch (MentalIntrusionManager.toggle(player)) {
                 case INVALID_TARGET -> feedback(player, "message.academy.mentalout.invalid_target");
                 case PROTECTED -> feedback(player, "message.academy.mentalout.protected_target");
-                case PROTECTED_NOTIFIED -> {
-                }
-                case PVP_NOTIFIED -> {
-                }
                 case COOLDOWN -> feedback(player, "message.academy.mentalout.intrusion_cooldown");
                 case INSUFFICIENT_CP -> feedback(player, "message.academy.mentalout.insufficient_cp");
                 case UNAVAILABLE -> feedback(player, "message.academy.mentalout.skill_unavailable");
@@ -541,10 +542,6 @@ public final class MentalIntrusionManager {
             switch (MentalIntrusionManager.toggleDistortion(player)) {
                 case INVALID_TARGET -> feedback(player, "message.academy.mentalout.invalid_target");
                 case PROTECTED -> feedback(player, "message.academy.mentalout.protected_target");
-                case PROTECTED_NOTIFIED -> {
-                }
-                case PVP_NOTIFIED -> {
-                }
                 case INSUFFICIENT_CP -> feedback(player, "message.academy.mentalout.insufficient_cp");
                 case UNAVAILABLE -> feedback(player, "message.academy.mentalout.skill_unavailable");
                 default -> {

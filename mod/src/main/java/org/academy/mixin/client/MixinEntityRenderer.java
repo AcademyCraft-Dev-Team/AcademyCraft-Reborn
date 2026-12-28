@@ -15,8 +15,8 @@ public abstract class MixinEntityRenderer<T extends Entity, S extends EntityRend
     private void academy$highlightHighSpeedJetSupport(
             T entity,
             S state,
-            float partialTicks,
-            CallbackInfo ci
+            float ignoredPartialTicks,
+            CallbackInfo ignoredCi
     ) {
         if (HighSpeedJetHighlightClient.shouldHighlightEntity(entity)) {
             state.outlineColor = HighSpeedJetHighlightClient.WHITE_OUTLINE;

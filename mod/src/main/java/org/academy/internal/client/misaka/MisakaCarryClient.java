@@ -7,6 +7,7 @@ import net.minecraft.client.model.HumanoidModel;
 import net.minecraft.world.entity.HumanoidArm;
 import net.minecraft.world.entity.player.Player;
 import org.academy.internal.common.world.entity.misaka.MisakaSisterEntity;
+import org.jspecify.annotations.Nullable;
 
 public final class MisakaCarryClient {
     private MisakaCarryClient() {
@@ -21,7 +22,7 @@ public final class MisakaCarryClient {
         return entity instanceof Player player && isCarryingSister(player);
     }
 
-    public static boolean isCarryingSister(Player player) {
+    public static boolean isCarryingSister(@Nullable Player player) {
         if (player == null) {
             return false;
         }

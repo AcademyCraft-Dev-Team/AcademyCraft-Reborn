@@ -33,7 +33,7 @@ class SubLevelTerrainCoveragePhysicsTest {
             for (int tick = 0; tick < 100; tick++) assertFalse(universe.stepCovered(0.05, 2, true, false));
             assertEquals(held, universe.motion(id).orElseThrow());
             assertEquals(revision, universe.revision());
-            try (var floor = world.createBody(BodyType.FIXED,
+            try (var _ = world.createBody(BodyType.FIXED,
                     new PhysicsPose(new PhysicsVector(0, -0.5, 0), PhysicsQuaternion.IDENTITY),
                     List.of(new PhysicsBox(PhysicsVector.ZERO, PhysicsQuaternion.IDENTITY,
                             new PhysicsVector(8, 0.5, 8))), 0, 0.6, 0, false)) {
@@ -59,7 +59,7 @@ class SubLevelTerrainCoveragePhysicsTest {
             universe.setVelocity(distant, new PhysicsVector(4, -3, 0), new PhysicsVector(0, 1, 0));
             universe.setVelocity(local, PhysicsVector.ZERO, new PhysicsVector(0, 2, 0));
             var held = universe.motion(distant).orElseThrow();
-            try (var floor = world.createBody(BodyType.FIXED,
+            try (var _ = world.createBody(BodyType.FIXED,
                     new PhysicsPose(new PhysicsVector(0, -0.5, 0), PhysicsQuaternion.IDENTITY),
                     List.of(new PhysicsBox(PhysicsVector.ZERO, PhysicsQuaternion.IDENTITY, new PhysicsVector(8, 0.5, 8))),
                     0, 0.6, 0, false)) {
@@ -120,8 +120,8 @@ class SubLevelTerrainCoveragePhysicsTest {
             var universe = new SubLevelPhysicsUniverse(world);
             var boxes = new ArrayList<PhysicsBox>();
             for (int index = 0; index < 257; index++) {
-                boxes.add(new PhysicsBox(new PhysicsVector(index % 8 + 0.5, index / 64 + 0.5,
-                                index / 8 % 8 + 0.5), PhysicsQuaternion.IDENTITY, new PhysicsVector(0.5, 0.5, 0.5)));
+                boxes.add(new PhysicsBox(new PhysicsVector(index % 8 + 0.5, Math.floorDiv(index, 64) + 0.5,
+                                Math.floorDiv(index, 8) % 8 + 0.5), PhysicsQuaternion.IDENTITY, new PhysicsVector(0.5, 0.5, 0.5)));
             }
             var assembly = SubLevelId.random();
             var independent = SubLevelId.random();

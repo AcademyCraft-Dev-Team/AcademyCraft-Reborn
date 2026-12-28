@@ -54,7 +54,6 @@ public final class CurveGenerator {
             t1x = 1;
             t1y = 0;
             t1z = 0;
-            t1l = 1;
         } else {
             t1x /= t1l;
             t1y /= t1l;
@@ -187,8 +186,7 @@ public final class CurveGenerator {
             generateBranchesRecursive(arc, 0, branchDepth, branchCount,
                     branchAngle, branchLengthScale, branchWidthScale,
                     branchBrightnessScale, segments,
-                    fromX, fromY, fromZ, toX, toY, toZ, nx, ny, nz,
-                    r, g, b, a, random, segmentCounter);
+                    fromX, fromY, fromZ, toX, toY, toZ, r, g, b, a, random, segmentCounter);
         }
     }
 
@@ -321,7 +319,6 @@ public final class CurveGenerator {
                                                   float brightnessScale, int segments,
                                                   float fromX, float fromY, float fromZ,
                                                   float toX, float toY, float toZ,
-                                                  float nx, float ny, float nz,
                                                   float r, float g, float b, float a,
                                                   Random random, int[] segmentCounter) {
         if (currentGen >= maxDepth) return;
@@ -354,7 +351,7 @@ public final class CurveGenerator {
 
         for (var bi = 0; bi < attachCount; bi++) {
             var t = 0.2f + 0.6f * (float) bi / Math.max(1, attachCount - 1);
-            var idx = Math.max(1, Math.min(total - 2, Math.round(t * (total - 1))));
+            var idx = Math.clamp(Math.round(t * (total - 1)), 1, total - 2);
             var pointIdx = genPoints.get(idx)[0];
 
             var bx = arc.x(pointIdx);
@@ -383,8 +380,7 @@ public final class CurveGenerator {
             generateBranchesRecursive(arc, (int) childGen, maxDepth,
                     branchCount, branchAngle, lengthScale, widthScale,
                     brightnessScale, segments,
-                    bx, by, bz, eX, eY, eZ, branchNx, branchNy, branchNz,
-                    r, g, b, a, random, segmentCounter);
+                    bx, by, bz, eX, eY, eZ, r, g, b, a, random, segmentCounter);
         }
     }
 }

@@ -13,7 +13,7 @@ public abstract class MixinServerClockManager {
 
     @Inject(method = "getGameTime", at = @At("RETURN"), cancellable = true)
     private void academy$useGlobalClockCursor(CallbackInfoReturnable<Long> cir) {
-        var context = (MinecraftServerContext) ((ServerClockManager) (Object) this).server;
+        var context = (MinecraftServerContext) ServerClockManager.class.cast(this).server;
         if (context.hasAcademyCraftServer()) {
             var runtime = (TemporalRuntime) context.getAcademyCraftServer().getTemporalService();
             cir.setReturnValue(runtime.serverClockTime(cir.getReturnValueJ()));

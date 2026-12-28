@@ -25,7 +25,7 @@ class SurfaceConstraintTest {
         t = tri(tris, t, -1, -1, 1, 1, -1, 1, 1, 1, 1);
         t = tri(tris, t, -1, -1, 1, 1, 1, 1, -1, 1, 1);
         t = tri(tris, t, -1, 1, -1, 1, 1, -1, -1, -1, -1);
-        t = tri(tris, t, -1, 1, -1, -1, -1, -1, 1, 1, -1);
+        tri(tris, t, -1, 1, -1, -1, -1, -1, 1, 1, -1);
         return tris;
     }
 

@@ -44,7 +44,6 @@ import org.academy.api.common.entitycontrol.ControlRequest;
 import org.academy.api.common.entitycontrol.MentalControlApi;
 import org.academy.api.common.gson.TypeHandler;
 import org.academy.api.server.ability.AbilityCastPresentation;
-import org.academy.api.server.ability.AbilitySoundFeedback;
 import org.academy.api.server.ability.CoordinatedEmpowermentQuery;
 import org.academy.api.server.vanilla.MinecraftServerContext;
 import org.jspecify.annotations.Nullable;
@@ -138,9 +137,12 @@ public final class MindDestruction extends Skill {
             if (controller == null || target == null || !target.isAlive() || target.isRemoved()
                     || controller.level() != target.level() || now > effect.expiresAt
                     || MentalResistanceManager.isAutomaticallyResistant(target)) {
+                if (target != null) AddonSkillSounds.MIND_DESTRUCTION_PRESSURE.stop(target);
+                    if (controller != null && !controller.hasDisconnected()) AddonSkillSounds.MIND_DESTRUCTION_END.pulse(controller, controller.position(), 4);
                 close(effect);
                 continue;
             }
+            AddonSkillSounds.MIND_DESTRUCTION_PRESSURE.loop(target);
             MentalResistanceManager.markTaggedAffected(controller, target);
             if (target instanceof ServerPlayer subject
                     && effect.stupor != null && !effect.stupor.isClosed()) {
@@ -169,21 +171,24 @@ public final class MindDestruction extends Skill {
             );
             var result = MentaloutEffects.resolveMentalHit(controller, target, true, pulse);
             if (result.preventedDeath()) {
-                AbilitySoundFeedback.play(target, AddonSoundEvents.MENTAL_MIND_DESTRUCTION.get(),
-                        SoundSource.PLAYERS, 1.0f, 0.75f);
+                AddonSkillSounds.MIND_DESTRUCTION_COLLAPSE.play(target);
+                AddonSkillSounds.MIND_DESTRUCTION_PRESSURE.stop(target);
                 close(effect);
                 continue;
             }
             var damaged = result.value();
             if (damaged) {
-                AbilitySoundFeedback.playThrottled(controller, target.position(), "academy:mind_destruction_pulse", 20,
-                        AddonSoundEvents.MENTAL_MIND_DESTRUCTION.get(), SoundSource.PLAYERS, 0.55f, 1.05f);
+                AddonSkillSounds.MIND_DESTRUCTION_PULSE.pulse(controller, target.position(), 20);
             }
             if (damaged && target.getHealth() < healthBeforePulse && target.isAlive() && effect.reaction == null) {
                 effect.reaction = ReactionSlowdown.acquire(target);
             }
             emitPulseIfDue(effect, controller, target, now);
-            if (effect.pulsesRemaining <= 0) close(effect);
+            if (effect.pulsesRemaining <= 0) {
+                    AddonSkillSounds.MIND_DESTRUCTION_PRESSURE.stop(target);
+                    AddonSkillSounds.MIND_DESTRUCTION_END.play(target);
+                    close(effect);
+                }
         }
     }
 
@@ -199,7 +204,7 @@ public final class MindDestruction extends Skill {
         }
     }
 
-    public static void releaseEntity(UUID entityId) {
+    public static void releaseEntity(@Nullable UUID entityId) {
         if (entityId == null) return;
         for (var effect : List.copyOf(ACTIVE.values())) {
             if (effect.key.controllerId.equals(entityId) || effect.key.targetId.equals(entityId)) {
@@ -244,10 +249,8 @@ public final class MindDestruction extends Skill {
         }
         var effect = new ActiveEffect(
                 key,
-                controller,
                 now + DURATION_TICKS,
                 now + DAMAGE_INTERVAL_TICKS,
-                DURATION_TICKS / DAMAGE_INTERVAL_TICKS,
                 stupor,
                 stacks
         );
@@ -352,7 +355,7 @@ public final class MindDestruction extends Skill {
             }
             if (packet.areaMode) {
                 var center = resolveAreaCenter(player);
-                var targets = collectHostileAreaTargets(player, center, AREA_RADIUS);
+                var targets = collectHostileAreaTargets(player, center);
                 if (targets.isEmpty()) {
                     feedback(player, "message.academy.mentalout.invalid_target");
                     return;
@@ -405,10 +408,9 @@ public final class MindDestruction extends Skill {
         }
 
         private static List<LivingEntity> collectHostileAreaTargets(ServerPlayer player,
-                                                                    Vec3 center,
-                                                                    double radius) {
-            var box = AABB.ofSize(center, radius * 2.0, radius * 2.0, radius * 2.0);
-            var radiusSq = radius * radius;
+                                                                    Vec3 center) {
+            var box = AABB.ofSize(center, AREA_RADIUS * 2.0, AREA_RADIUS * 2.0, AREA_RADIUS * 2.0);
+            var radiusSq = AREA_RADIUS * AREA_RADIUS;
             var roster = MentaloutControlContext.get(player);
             var candidates = player.level().getEntitiesOfClass(LivingEntity.class, box, entity ->
                     entity != player && entity.isAlive() && !entity.isRemoved()
@@ -424,7 +426,7 @@ public final class MindDestruction extends Skill {
             return candidates.size() > MAX_AREA_TARGETS ? candidates.subList(0, MAX_AREA_TARGETS) : candidates;
         }
 
-        public static boolean isHostileTarget(ServerPlayer player, LivingEntity candidate) {
+        public static boolean isHostileTarget(ServerPlayer player, @Nullable LivingEntity candidate) {
             if (candidate == null || candidate == player || !candidate.isAlive()) return false;
             if (candidate instanceof Mob mob) {
                 var target = mob.getTarget();
@@ -479,7 +481,6 @@ public final class MindDestruction extends Skill {
 
     private static final class ActiveEffect {
         private final EffectKey key;
-        private final ServerPlayer controller;
         private final long expiresAt;
         private long nextDamageTick;
         private long nextVisualTick;
@@ -490,20 +491,17 @@ public final class MindDestruction extends Skill {
 
         private ActiveEffect(
                 EffectKey key,
-                ServerPlayer controller,
                 long expiresAt,
                 long nextDamageTick,
-                int pulsesRemaining,
                 @Nullable ControlHandle stupor,
                 int stacks
         ) {
             this.key = key;
-            this.controller = controller;
             this.expiresAt = expiresAt;
             this.nextDamageTick = nextDamageTick;
-            this.pulsesRemaining = pulsesRemaining;
+            this.pulsesRemaining = DURATION_TICKS / DAMAGE_INTERVAL_TICKS;
             this.stupor = stupor;
-            this.stacks = Math.max(1, Math.min(MAX_DOT_STACKS, stacks));
+            this.stacks = Math.clamp(stacks, 1, MAX_DOT_STACKS);
         }
     }
 }

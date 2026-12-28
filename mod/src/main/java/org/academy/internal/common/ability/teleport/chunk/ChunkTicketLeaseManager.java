@@ -96,7 +96,7 @@ public final class ChunkTicketLeaseManager {
 
     private static Lease acquireChunks(ServerLevel level, String owner, List<ChunkPos> chunks, int radius, TicketType type) {
         release(owner);
-        var safeRadius = Math.max(0, Math.min(2, radius));
+        var safeRadius = Math.clamp(radius, 0, 2);
         for (var pos : chunks) {
             acquireTicket(level, pos, safeRadius, type);
         }
@@ -195,7 +195,7 @@ public final class ChunkTicketLeaseManager {
         }
     }
 
-    public static synchronized void requestViewLease(ServerLevel level, String owner, ChunkLeapRegion region) {
+    public static synchronized void requestViewLease(@Nullable ServerLevel level, String owner, @Nullable ChunkLeapRegion region) {
         if (level == null || owner == null || owner.isBlank() || region == null) return;
         var existing = VIEW_LEASES.get(owner);
         if (existing != null && existing.level == level) {
@@ -269,14 +269,14 @@ public final class ChunkTicketLeaseManager {
             for (var posLong : List.copyOf(lease.held)) {
                 if (removals <= 0) break;
                 if (desired.contains(posLong)) continue;
-                releaseTicket(lease.level, ChunkPos.unpack(posLong), 0);
+                releaseTicket(lease.level, ChunkPos.unpack(posLong));
                 lease.held.remove(posLong);
                 removals--;
             }
             for (var posLong : desired) {
                 if (additions <= 0) break;
                 if (!lease.held.add(posLong)) continue;
-                acquireTicket(lease.level, ChunkPos.unpack(posLong), 0);
+                acquireTicket(lease.level, ChunkPos.unpack(posLong));
                 additions--;
             }
 
@@ -286,8 +286,8 @@ public final class ChunkTicketLeaseManager {
         }
     }
 
-    private static void acquireTicket(ServerLevel level, ChunkPos pos, int radius) {
-        acquireTicket(level, pos, radius, ChunkLeapTickets.MAP_VIEW.get());
+    private static void acquireTicket(ServerLevel level, ChunkPos pos) {
+        acquireTicket(level, pos, 0, ChunkLeapTickets.MAP_VIEW.get());
     }
 
     private static void acquireTicket(ServerLevel level, ChunkPos pos, int radius, TicketType type) {
@@ -301,8 +301,8 @@ public final class ChunkTicketLeaseManager {
         }
     }
 
-    private static void releaseTicket(ServerLevel level, ChunkPos pos, int radius) {
-        releaseTicket(level, pos, radius, ChunkLeapTickets.MAP_VIEW.get());
+    private static void releaseTicket(ServerLevel level, ChunkPos pos) {
+        releaseTicket(level, pos, 0, ChunkLeapTickets.MAP_VIEW.get());
     }
 
     private static void releaseTicket(ServerLevel level, ChunkPos pos, int radius, TicketType type) {
@@ -325,7 +325,7 @@ public final class ChunkTicketLeaseManager {
 
         for (var lease : VIEW_LEASES.values()) {
             for (var posLong : List.copyOf(lease.held)) {
-                releaseTicket(lease.level, ChunkPos.unpack(posLong), 0);
+                releaseTicket(lease.level, ChunkPos.unpack(posLong));
                 lease.held.remove(posLong);
             }
         }

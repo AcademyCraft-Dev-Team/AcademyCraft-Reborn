@@ -21,7 +21,9 @@ class ProgramNodePaletteTest {
         long registered = ProgramNodePalette.registrationRevision();
         config.addProperty("package_id", "forged");
         assertEquals("one", ProgramNodePalette.presets(id).getFirst().configuration().getAsJsonObject().get("package_id").getAsString());
-        assertEquals("Named spell", ProgramNodePalette.label(id, preset.configuration()).getString());
+        var label = ProgramNodePalette.label(id, preset.configuration());
+        assertNotNull(label);
+        assertEquals("Named spell", label.getString());
         current.set(List.of());
         assertEquals(registered, ProgramNodePalette.registrationRevision(),
                 "A registration revision does not freeze the live supplier's values");

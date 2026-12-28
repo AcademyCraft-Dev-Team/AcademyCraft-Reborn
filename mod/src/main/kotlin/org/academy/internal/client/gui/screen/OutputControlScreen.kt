@@ -117,7 +117,6 @@ class OutputControlScreen(
                         "screen.academy.output_control.ability_output",
                         ProgramPowerScale.MIN,
                         ProgramPowerScale.MAX,
-                        1.0f,
                         abilityOutput,
                         { value -> abilityValue(value) },
                         { value -> abilityOutput = value }
@@ -127,21 +126,17 @@ class OutputControlScreen(
                         "screen.academy.output_control.movement_speed",
                         0f,
                         1f,
-                        1.0f,
                         movementSpeed,
-                        ::multiplierValue,
-                        { value -> movementSpeed = value }
-                    ))
+                        ::multiplierValue
+                    ) { value -> movementSpeed = value })
                 addChild(
                     "jump_height", createParameterRow(
                         "screen.academy.output_control.jump_height",
                         0f,
                         1f,
-                        1.0f,
                         jumpHeight,
-                        ::multiplierValue,
-                        { value -> jumpHeight = value }
-                    ))
+                        ::multiplierValue
+                    ) { value -> jumpHeight = value })
             }
         }
     }
@@ -177,7 +172,6 @@ class OutputControlScreen(
         labelKey: String,
         min: Float,
         max: Float,
-        defaultValue: Float,
         initialValue: Float,
         formatter: (Float) -> String,
         onValueChanged: (Float) -> Unit
@@ -193,7 +187,7 @@ class OutputControlScreen(
             sendSettings(forceSend)
         }
 
-        val resetToDefault = { applyValue(defaultValue, forceSend = true) }
+        val resetToDefault = { applyValue(1.0f, forceSend = true) }
 
         val row = object : FrameLayoutWidget() {
             override fun onMouseScrolled(event: MouseEvent) {

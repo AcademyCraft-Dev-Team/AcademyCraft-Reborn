@@ -53,11 +53,11 @@ public final class SubLevelInteractionService {
         if (runtime == null) return false;
         var subLevel = runtime.get(id).orElse(null);
         if (subLevel == null) return false;
-        return validateUseAtPose(subLevel, local, point, player, subLevel.pose())
-                || validateUseAtPose(subLevel, local, point, player, subLevel.previousPose());
+        return validateUseAtPose(local, point, player, subLevel.pose())
+                || validateUseAtPose(local, point, player, subLevel.previousPose());
     }
 
-    private static boolean validateUseAtPose(SubLevel subLevel, BlockPos local, Vec3 point,
+    private static boolean validateUseAtPose(BlockPos local, Vec3 point,
                                              ServerPlayer player, StructurePose pose) {
         var eye = player.getEyePosition();
         var center = pose.localToWorldPoint(Vec3.atCenterOf(local));
@@ -86,12 +86,11 @@ public final class SubLevelInteractionService {
             AcademyCraft.LOGGER.info("SubLevel ray rejected distance local={} eye={} point={} reach={}", local, eye, point, reach);
             return false;
         }
-        return validateRayAtPose(player, subLevel, runtime.view(id), local, point, eye, reach, subLevel.pose())
-                || validateRayAtPose(player, subLevel, runtime.view(id), local, point, eye, reach, subLevel.previousPose());
+        return validateRayAtPose(player, runtime.view(id), local, point, eye, reach, subLevel.pose())
+                || validateRayAtPose(player, runtime.view(id), local, point, eye, reach, subLevel.previousPose());
     }
 
-    private static boolean validateRayAtPose(ServerPlayer player, SubLevel subLevel,
-                                             NativeStructureView view,
+    private static boolean validateRayAtPose(ServerPlayer player, NativeStructureView view,
                                              BlockPos local, Vec3 point, Vec3 eye, double reach,
                                              StructurePose pose) {
         var localPoint = pose.worldToLocalPoint(point);

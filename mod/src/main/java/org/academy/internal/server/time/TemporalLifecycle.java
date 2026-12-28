@@ -47,25 +47,25 @@ final class TemporalLifecycle {
 
     boolean pending(@Nullable UUID id) {
         var death = deaths.get(id);
-        return death != null && !immune(death.actor);
+        return death != null && susceptible(death.actor);
     }
 
-    private boolean immune(Entity entity) {
-        return runtime.isImmune(entity, TemporalPauseSource.ACADEMY_PAUSE)
-                || runtime.isRateImmune(entity, TemporalPauseSource.ACADEMY_PAUSE);
+    private boolean susceptible(Entity entity) {
+        return !runtime.isImmune(entity, TemporalPauseSource.ACADEMY_PAUSE)
+                && !runtime.isRateImmune(entity, TemporalPauseSource.ACADEMY_PAUSE);
     }
 
-    private boolean supported(Mob mob) {
-        return mob.level() == level && SUPPORTED.contains(mob.getType()) && !mob.isPassenger()
-                && (scope instanceof TemporalScope.Entities || !runtime.hasSingleTimeline(mob.getUUID()))
-                && !mob.isVehicle() && !mob.isLeashed() && !immune(mob)
-                && scope.contains(level.dimension(), mob.position(), mob.getUUID())
-                && !EntityExecutionRuntime.isTerminal(mob) && !EntityExecutionRuntime.isDeathCommit(mob)
-                && !EntityExecutionRuntime.isPreparing(mob) && !EntityDeathRuntime.isLethal(mob);
+    private boolean unsupported(Mob mob) {
+        return mob.level() != level || !SUPPORTED.contains(mob.getType()) || mob.isPassenger()
+                || (!(scope instanceof TemporalScope.Entities) && runtime.hasSingleTimeline(mob.getUUID()))
+                || mob.isVehicle() || mob.isLeashed() || !susceptible(mob)
+                || !scope.contains(level.dimension(), mob.position(), mob.getUUID())
+                || EntityExecutionRuntime.isTerminal(mob) || EntityExecutionRuntime.isDeathCommit(mob)
+                || EntityExecutionRuntime.isPreparing(mob) || EntityDeathRuntime.isLethal(mob);
     }
 
     private boolean removable(Mob mob) {
-        if (!supported(mob) || mob.hasCustomName() || !mob.isAlive() || mob.isPersistenceRequired()
+        if (unsupported(mob) || mob.hasCustomName() || !mob.isAlive() || mob.isPersistenceRequired()
                 || mob.requiresCustomPersistence()) return false;
         for (var slot : EquipmentSlot.values()) {
             if (!mob.getItemBySlot(slot).isEmpty()) return false;
@@ -85,7 +85,7 @@ final class TemporalLifecycle {
 
     @Nullable TemporalDeath death(long tick, LivingEntity actor, @Nullable TemporalActorFrame previous) {
         if (!(actor instanceof Mob mob) || previous == null || previous.living() == null
-                || previous.motion().entityId() != recordedId(actor) || !supported(mob)) return null;
+                || previous.motion().entityId() != recordedId(actor) || unsupported(mob)) return null;
         if (actor.getKillCredit() instanceof WitherBoss || !TemporalStatusFrame.supportsDeath(actor)) {
             skipped++;
             return null;
@@ -151,7 +151,7 @@ final class TemporalLifecycle {
             dead.remove();
             var uuid = death.actor.getUUID();
             var state = frame.get(uuid);
-            if (state == null || state.living() == null || !supported(death.actor)) {
+            if (state == null || state.living() == null || unsupported(death.actor)) {
                 skipped++;
                 continue;
             }

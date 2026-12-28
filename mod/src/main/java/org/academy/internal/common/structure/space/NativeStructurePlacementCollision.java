@@ -65,7 +65,8 @@ public final class NativeStructurePlacementCollision {
                     || !handle.reference().dimension().equals(host.dimension().identifier())) return null;
             var runtime = NativeStructureRuntime.backend(host.getServer());
             if (runtime.resolve(handle.reference()).orElse(null) != handle
-                    || runtime.storageLevel(handle.reference()).orElse(null) != storage) return null;
+                    || runtime.storageLevel(handle.reference())
+                            .filter(current -> current == storage).isEmpty()) return null;
             var snapshots = new ArrayList<Snapshot>();
             for (var active : runtime.activeStructures(host)) {
                 snapshots.add(new Snapshot(active, active.runtimeId(), active.geometryRevision(), active.pose(),
@@ -311,8 +312,7 @@ public final class NativeStructurePlacementCollision {
             for (var level : blockEntities.entrySet()) for (var cell : level.getValue().entrySet()) {
                 if (!level.getKey().hasChunkAt(cell.getKey()) || level.getKey().getBlockEntity(cell.getKey()) != cell.getValue()) return false;
             }
-            if (entityHost != null && !entityCandidates(entityHost, Objects.requireNonNull(entityQueryBounds)).equals(queriedEntities)) return false;
-            return true;
+            return entityHost == null || entityCandidates(entityHost, Objects.requireNonNull(entityQueryBounds)).equals(queriedEntities);
         }
     }
 
@@ -330,13 +330,13 @@ public final class NativeStructurePlacementCollision {
         @Override public BlockState getBlockState(BlockPos pos) {
             if (outside(pos)) return Blocks.AIR.defaultBlockState();
             check(pos);
-            return pos.equals(proposedPosition) ? Objects.requireNonNull(proposedState) : budget.observeState(level, pos);
+            return Objects.equals(pos, proposedPosition) ? Objects.requireNonNull(proposedState) : budget.observeState(level, pos);
         }
 
         @Override public @Nullable BlockEntity getBlockEntity(BlockPos pos) {
             if (outside(pos)) return null;
             check(pos);
-            return pos.equals(proposedPosition) ? null : budget.observeBlockEntity(level, pos);
+            return Objects.equals(pos, proposedPosition) ? null : budget.observeBlockEntity(level, pos);
         }
 
         @Override public FluidState getFluidState(BlockPos pos) {

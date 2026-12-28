@@ -101,6 +101,6 @@ public final class ZoneProfiler {
     }
 
     static int colorOf(String name) {
-        return (name.hashCode() & 11184810) + -12303292;
+        return (name.hashCode() & 11184810) - 12303292;
     }
 }

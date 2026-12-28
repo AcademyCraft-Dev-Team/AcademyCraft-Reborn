@@ -1,6 +1,7 @@
 package org.academy.hack.coremod.transform;
 
 import org.academy.internal.common.ability.accelerator.reflection.ExternalAttachmentFields;
+import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.Test;
 import org.objectweb.asm.ClassReader;
 import org.objectweb.asm.ClassWriter;
@@ -8,6 +9,7 @@ import org.objectweb.asm.Opcodes;
 import org.objectweb.asm.tree.ClassNode;
 import org.objectweb.asm.tree.MethodInsnNode;
 
+import java.lang.reflect.InvocationTargetException;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
@@ -64,8 +66,8 @@ class ExternalAttachmentFieldTransformerTest {
         storageClass.getMethod("addRadiation", double.class).invoke(instance, 800.0);
         assertEquals(800.0, (double) storageClass.getMethod("getRadiation").invoke(instance));
         assertEquals(800.0, (double) readerClass.getMethod("readRadiation", storageClass).invoke(null, instance));
-        var npe = assertThrows(java.lang.reflect.InvocationTargetException.class,
-                () -> readerClass.getMethod("readRadiation", storageClass).invoke(null, new Object[]{null}));
+        var npe = assertThrows(InvocationTargetException.class,
+                () -> readerClass.getMethod("readRadiation", storageClass).invoke(null, new @Nullable Object[]{null}));
         assertInstanceOf(NullPointerException.class, npe.getCause());
     }
 

@@ -14,12 +14,12 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 public abstract class MixinTransferScheduledIsolation {
     @Inject(method = "tickFluid", at = @At("HEAD"), cancellable = true)
     private void academy$deferFluid(BlockPos pos, Fluid type, CallbackInfo callback) {
-        var level = (ServerLevel) (Object) this;
+        var level = ServerLevel.class.cast(this);
         if (PayloadIsolation.locked(level, pos)) { level.scheduleTick(pos, type, 5); callback.cancel(); }
     }
     @Inject(method = "tickBlock", at = @At("HEAD"), cancellable = true)
     private void academy$deferBlock(BlockPos pos, Block type, CallbackInfo callback) {
-        var level = (ServerLevel) (Object) this;
+        var level = ServerLevel.class.cast(this);
         if (PayloadIsolation.locked(level, pos)) { level.scheduleTick(pos, type, 5); callback.cancel(); }
     }
 }

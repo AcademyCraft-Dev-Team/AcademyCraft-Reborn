@@ -34,7 +34,7 @@ public record PlayerControlFrame(
         forward = Mth.clamp(forward, -1.0f, 1.0f);
         strafe = Mth.clamp(strafe, -1.0f, 1.0f);
         pitch = Mth.clamp(pitch, -90.0f, 90.0f);
-        mode = Objects.requireNonNull(mode, "mode");
+        Objects.requireNonNull(mode, "mode");
     }
 
     public PlayerControlFrame withoutActions() {

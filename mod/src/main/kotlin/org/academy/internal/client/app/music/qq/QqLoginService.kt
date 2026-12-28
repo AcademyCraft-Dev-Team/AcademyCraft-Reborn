@@ -452,7 +452,7 @@ object QqLoginService {
             val parsed = JsonParser.parseString(responseBody ?: "")
             if (parsed.isJsonObject) {
                 val root = parsed.asJsonObject
-                rootCode = getInt(root, "code", Int.MIN_VALUE)
+                rootCode = readResponseCode(root)
                 var serviceResponse = getObject(root, "req")
                 if (serviceResponse != null) {
                     responseKey = "req"
@@ -463,7 +463,7 @@ object QqLoginService {
                     }
                 }
                 if (serviceResponse != null) {
-                    serviceCode = getInt(serviceResponse, "code", Int.MIN_VALUE)
+                    serviceCode = readResponseCode(serviceResponse)
                     if (serviceCode == 0) {
                         data = getObject(serviceResponse, "data")
                     }
@@ -546,14 +546,14 @@ object QqLoginService {
         }
     }
 
-    private fun getInt(obj: JsonObject?, key: String, fallback: Int): Int {
-        if (obj == null || !obj.has(key) || obj.get(key).isJsonNull) {
-            return fallback
+    private fun readResponseCode(obj: JsonObject?): Int {
+        if (obj == null || !obj.has("code") || obj.get("code").isJsonNull) {
+            return Int.MIN_VALUE
         }
         return try {
-            obj.get(key).asInt
+            obj.get("code").asInt
         } catch (_: RuntimeException) {
-            fallback
+            Int.MIN_VALUE
         }
     }
 

@@ -387,7 +387,7 @@ public final class SubLevelProgramControl {
     }
 
     @SubscribeEvent
-    public static void onServerStopped(ServerStoppedEvent event) {
+    public static void onServerStopped(ServerStoppedEvent ignored) {
         DEADLINES.clear();
         JET_MOVES.clear();
         FORCE_MOVES.clear();

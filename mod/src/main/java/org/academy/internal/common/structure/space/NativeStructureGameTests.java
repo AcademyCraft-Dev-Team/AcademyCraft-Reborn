@@ -25,12 +25,8 @@ import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.ChunkPos;
-import net.minecraft.world.level.block.Block;
-import net.minecraft.world.level.block.Blocks;
-import net.minecraft.world.level.block.HopperBlock;
-import net.minecraft.world.level.block.RedstoneLampBlock;
-import net.minecraft.world.level.block.RepeaterBlock;
-import net.minecraft.world.level.block.Rotation;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.*;
 import net.minecraft.world.level.block.entity.ChestBlockEntity;
 import net.minecraft.world.level.block.entity.FurnaceBlockEntity;
 import net.minecraft.world.level.block.entity.HopperBlockEntity;
@@ -45,19 +41,13 @@ import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.RegisterGameTestsEvent;
 import net.neoforged.neoforge.registries.RegisterEvent;
 import org.academy.AcademyCraft;
-import org.academy.api.common.structure.StructureBackend;
-import org.academy.api.common.structure.StructureBlockData;
-import org.academy.api.common.structure.StructureHandle;
-import org.academy.api.common.structure.StructureLifecycle;
-import org.academy.api.common.structure.StructurePose;
-import org.academy.api.common.structure.StructureRef;
-import org.academy.api.common.structure.StructureSpaces;
-import org.academy.api.common.structure.StructureWriteResult;
+import org.academy.api.common.structure.*;
 import org.academy.internal.common.structure.NativeStructureRuntime;
 
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Objects;
 import java.util.concurrent.CompletableFuture;
 import java.util.function.BooleanSupplier;
 
@@ -88,7 +78,7 @@ public final class NativeStructureGameTests {
     private static void registerTests(RegisterGameTestsEvent event) {
         var environment = event.registerEnvironment(TYPE, new TestEnvironmentDefinition.AllOf(List.of()));
         event.registerTest(AcademyCraft.academy("native_structure_space"),
-                new NativeSpaceTest(new TestData<>(environment, net.minecraft.world.level.Level.OVERWORLD,
+                new NativeSpaceTest(new TestData<>(environment, Level.OVERWORLD,
                         Identifier.withDefaultNamespace("empty"), 6000, 0, true,
                         Rotation.NONE, false, 1, 1, false, 16)));
     }
@@ -100,7 +90,6 @@ public final class NativeStructureGameTests {
         private final BlockPos hostDecoy;
         private StructureHandle a;
         private StructureHandle b;
-        private CompletableFuture<Void> threadCheck;
         private boolean finished;
 
         private Scenario(GameTestHelper helper) {
@@ -151,35 +140,42 @@ public final class NativeStructureGameTests {
             clearFixtureCell(host, hostDecoy);
             host.setBlock(hostDecoy, Blocks.CHEST.defaultBlockState(), QUIET_FLAGS);
             var decoy = (ChestBlockEntity) host.getBlockEntity(hostDecoy);
-            check(decoy != null, "Host fixture must have a real chest");
+            if (decoy == null) {
+                throw helper.assertionException(Component.literal("Host fixture must have a real chest"));
+            }
             decoy.setItem(0, new ItemStack(Items.EMERALD, 11));
             decoy.setChanged();
 
-            var originalTag = chestData(levelA, CHEST, Items.DIAMOND, 7).blockEntityData();
-            check(originalTag != null, "Chest fixture must contain complete NBT");
+            var originalTag = chestData(levelA, Items.DIAMOND, 7).blockEntityData();
+            if (originalTag == null) {
+                throw helper.assertionException(Component.literal("Chest fixture must contain complete NBT"));
+            }
             var replacement = new StructureBlockData(Blocks.CHEST.defaultBlockState(), originalTag);
             var expectedTag = originalTag.copy();
             originalTag.putString("id", "minecraft:furnace");
             check(expectedTag.equals(replacement.blockEntityData()),
                     "StructureBlockData must detach the constructor's mutable NBT");
             put(a, CHEST, replacement);
-            put(b, CHEST, chestData(levelB, CHEST, Items.GOLD_INGOT, 13));
+            put(b, CHEST, chestData(levelB, Items.GOLD_INGOT, 13));
             var read = a.world().read(CHEST);
             var alias = read.blockEntityData();
-            check(alias != null, "Live chest read must contain NBT");
+            if (alias == null) {
+                throw helper.assertionException(Component.literal("Live chest read must contain NBT"));
+            }
             alias.putString("id", "minecraft:furnace");
             check(read.equals(a.world().read(CHEST)), "Returned NBT must not alias a live BE or prior read");
 
             var liveChest = (ChestBlockEntity) levelA.getBlockEntity(CHEST);
-            check(liveChest != null && liveChest.getLevel() == levelA
-                            && liveChest.getBlockPos().equals(CHEST),
-                    "Negative local coordinates must address a real BE in its own level");
+            if (liveChest == null || liveChest.getLevel() != levelA
+                    || !liveChest.getBlockPos().equals(CHEST)) {
+                throw helper.assertionException(Component.literal("Negative local coordinates must address a real BE in its own level"));
+            }
             liveChest.setItem(0, new ItemStack(Items.DIAMOND, 8));
             liveChest.setChanged();
             check(a.world().compareAndSet(CHEST, read, new StructureBlockData(Blocks.STONE.defaultBlockState()))
                             == StructureWriteResult.CONFLICT,
                     "Unchanged state with changed inventory must reject stale CAS");
-            put(a, CHEST, chestData(levelA, CHEST, Items.DIAMOND, 7));
+            put(a, CHEST, chestData(levelA, Items.DIAMOND, 7));
             check(a.world().compareAndSet(new BlockPos(-33, 80, 0),
                             new StructureBlockData(Blocks.AIR.defaultBlockState()), replacement)
                             == StructureWriteResult.OUT_OF_BOUNDS,
@@ -205,8 +201,9 @@ public final class NativeStructureGameTests {
                     .setValue(HopperBlock.FACING, Direction.DOWN)));
             put(a, FURNACE, new StructureBlockData(Blocks.FURNACE.defaultBlockState()));
             var furnace = (FurnaceBlockEntity) levelA.getBlockEntity(FURNACE);
-            check(furnace != null && levelA.getBlockEntity(HOPPER) instanceof HopperBlockEntity,
-                    "Machine fixture must register real vanilla block entities");
+            if (furnace == null || !(levelA.getBlockEntity(HOPPER) instanceof HopperBlockEntity)) {
+                throw helper.assertionException(Component.literal("Machine fixture must register real vanilla block entities"));
+            }
             furnace.setItem(0, new ItemStack(Items.IRON_ORE, 2));
             furnace.setItem(1, new ItemStack(Items.COAL, 1));
             furnace.setChanged();
@@ -220,7 +217,7 @@ public final class NativeStructureGameTests {
             after(20, () -> check(levelA.getBlockState(LAMP).getValue(RedstoneLampBlock.LIT),
                     "A delayed repeater must light its lamp through native scheduled ticks"));
             after(240, () -> {
-                check(count((Container) levelA.getBlockEntity(OUTPUT), Items.IRON_INGOT) == 1,
+                check(count((Container) Objects.requireNonNull(levelA.getBlockEntity(OUTPUT)), Items.IRON_INGOT) == 1,
                         "Native furnace and hopper must deliver the first iron ingot");
                 verifyIsolation();
             });
@@ -293,7 +290,9 @@ public final class NativeStructureGameTests {
 
         private void verifyTravelRestriction() {
             var entity = EntityTypes.ARMOR_STAND.create(host, EntitySpawnReason.COMMAND);
-            check(entity != null, "Travel fixture must create a vanilla entity");
+            if (entity == null) {
+                throw helper.assertionException(Component.literal("Travel fixture must create a vanilla entity"));
+            }
             entity.setNoGravity(true);
             entity.setPos(Vec3.atCenterOf(hostDecoy.above(3)));
             check(host.addFreshEntity(entity), "Host must admit the travel fixture");
@@ -301,7 +300,9 @@ public final class NativeStructureGameTests {
             try {
                 for (var slot = 0; slot < NativeStructureDimensions.SLOT_COUNT; slot++) {
                     var target = host.getServer().getLevel(NativeStructureDimensions.slotKey(slot));
-                    check(target != null, "Every reserved storage dimension must be registered");
+                    if (target == null) {
+                        throw helper.assertionException(Component.literal("Every reserved storage dimension must be registered"));
+                    }
                     var before = entity.position();
                     check(entity.teleport(new TeleportTransition(target, new Vec3(0.5, 80, 0.5),
                                     Vec3.ZERO, 0, 0, TeleportTransition.DO_NOTHING)) == null,
@@ -331,7 +332,9 @@ public final class NativeStructureGameTests {
 
                 for (var slot = 0; slot < NativeStructureDimensions.SLOT_COUNT; slot++) {
                     var target = host.getServer().getLevel(NativeStructureDimensions.slotKey(slot));
-                    if (target != null && target.getEntity(id) != null) target.getEntity(id).discard();
+                    if (target == null) continue;
+                    var copy = target.getEntity(id);
+                    if (copy != null) copy.discard();
                 }
             }
         }
@@ -342,7 +345,7 @@ public final class NativeStructureGameTests {
             var ref = a.reference();
             var pose = a.pose();
             var air = new StructureBlockData(Blocks.AIR.defaultBlockState());
-            threadCheck = CompletableFuture.runAsync(() -> {
+            var threadCheck = CompletableFuture.runAsync(() -> {
                 expectIllegalState(() -> access.read(CHEST));
                 expectIllegalState(() -> access.compareAndSet(CHEST, air, air));
                 expectIllegalState(handle::pose);
@@ -354,7 +357,7 @@ public final class NativeStructureGameTests {
             });
             after(100, () -> {
                 check(threadCheck.isDone(), "Off-thread calls must reject immediately without server dispatch");
-                threadCheck.getNow(null);
+                threadCheck.join();
             });
         }
 
@@ -362,16 +365,16 @@ public final class NativeStructureGameTests {
             var level = storage(a);
             check(level.players().isEmpty(), "No player may keep the storage world ticking for the test");
             verifyTicking(level);
-            check(count((Container) level.getBlockEntity(OUTPUT), Items.IRON_INGOT) == 2,
+            check(count((Container) Objects.requireNonNull(level.getBlockEntity(OUTPUT)), Items.IRON_INGOT) == 2,
                     "The second iron ingot must be processed after 300 playerless ticks");
-            check(((Container) level.getBlockEntity(FURNACE)).getItem(0).isEmpty()
-                            && ((Container) level.getBlockEntity(FURNACE)).getItem(2).isEmpty()
-                            && ((Container) level.getBlockEntity(HOPPER)).isEmpty(),
+            check(level.getBlockEntity(FURNACE) instanceof Container cooked
+                    && cooked.getItem(0).isEmpty() && cooked.getItem(2).isEmpty()
+                    && level.getBlockEntity(HOPPER) instanceof Container hopper && hopper.isEmpty(),
                     "Two ores must become exactly two iron ingots without duplication in transit");
             check(!level.getBlockState(LAMP).getValue(RedstoneLampBlock.LIT),
                     "Redstone scheduled ticks must still switch off the lamp after the idle threshold");
             verifyIsolation();
-            var furnace = (FurnaceBlockEntity) level.getBlockEntity(FURNACE);
+            var furnace = (FurnaceBlockEntity) Objects.requireNonNull(level.getBlockEntity(FURNACE));
             furnace.setItem(0, new ItemStack(Items.IRON_ORE, 1));
             furnace.setChanged();
             after(5, this::verifyPausedWorldAndReload);
@@ -379,7 +382,7 @@ public final class NativeStructureGameTests {
 
         private void verifyPausedWorldAndReload() {
             var level = storage(a);
-            var furnace = (FurnaceBlockEntity) level.getBlockEntity(FURNACE);
+            var furnace = (FurnaceBlockEntity) Objects.requireNonNull(level.getBlockEntity(FURNACE));
             var cookingBeforePause = furnace.saveWithFullMetadata(level.registryAccess())
                     .getInt("cooking_time_spent").orElseThrow();
             check(cookingBeforePause > 0, "The paused fixture must have an actively cooking furnace");
@@ -403,7 +406,7 @@ public final class NativeStructureGameTests {
                     "Unloaded world access must reject writes");
             var frozenFurnace = furnace.saveWithFullMetadata(level.registryAccess());
             after(60, () -> {
-                check(frozenFurnace.equals(level.getBlockEntity(FURNACE)
+                check(frozenFurnace.equals(Objects.requireNonNull(level.getBlockEntity(FURNACE))
                                 .saveWithFullMetadata(level.registryAccess())),
                         "Unloading must freeze real furnace cooking, fuel and inventory state");
                 check(level.getBlockTicks().hasScheduledTick(REPEATER, Blocks.REPEATER)
@@ -424,7 +427,7 @@ public final class NativeStructureGameTests {
                     after(20, () -> {
                         check(level.getBlockState(LAMP).getValue(RedstoneLampBlock.LIT),
                                 "Reloading must resume the pending vanilla repeater tick");
-                        check(level.getBlockEntity(FURNACE).saveWithFullMetadata(level.registryAccess())
+                        check(Objects.requireNonNull(level.getBlockEntity(FURNACE)).saveWithFullMetadata(level.registryAccess())
                                         .getInt("cooking_time_spent").orElseThrow() > cookingBeforePause,
                                 "Reloading must resume the real furnace ticker");
                         verifyStorageFailureReports();
@@ -442,8 +445,8 @@ public final class NativeStructureGameTests {
             check(failedLoad != null && failedSave != null && failedLoad != activeA && failedLoad != activeB
                             && failedSave != activeA && failedSave != activeB,
                     "I/O report checks reserve slots 2 and 3 without poisoning either persistent fixture");
-            var previousLoadFailure = NativeStructureStorageErrors.failed(failedLoad);
-            var previousSaveFailure = NativeStructureStorageErrors.failed(failedSave);
+            var previousLoadFailure = NativeStructureStorageErrors.failed(Objects.requireNonNull(failedLoad));
+            var previousSaveFailure = NativeStructureStorageErrors.failed(Objects.requireNonNull(failedSave));
             var position = new ChunkPos(0, 0);
             AcademyCraft.LOGGER.info("NATIVE_STRUCTURE_SYNTHETIC_IO_REPORTS_BEGIN slots=2,3");
             server.reportChunkSaveFailure(new IOException("Synthetic native-space GameTest host control"),
@@ -491,9 +494,9 @@ public final class NativeStructureGameTests {
         }
 
         private void assertInventory(ServerLevel level, BlockPos position, Item item, int amount) {
-            check(level.getBlockEntity(position) instanceof ChestBlockEntity,
-                    "Expected an isolated real chest at " + position);
-            var chest = (ChestBlockEntity) level.getBlockEntity(position);
+            if (!(level.getBlockEntity(position) instanceof ChestBlockEntity chest)) {
+                throw helper.assertionException(Component.literal("Expected an isolated real chest at " + position));
+            }
             check(count(chest, item) == amount && chest.getItem(0).is(item)
                             && chest.getItem(0).getCount() == amount,
                     "Space/host isolation must preserve the exact fixture inventory");
@@ -571,9 +574,9 @@ public final class NativeStructureGameTests {
         }
     }
 
-    private static StructureBlockData chestData(ServerLevel level, BlockPos position, Item item, int count) {
+    private static StructureBlockData chestData(ServerLevel level, Item item, int count) {
         var state = Blocks.CHEST.defaultBlockState();
-        var chest = new ChestBlockEntity(position, state);
+        var chest = new ChestBlockEntity(CHEST, state);
         chest.setItem(0, new ItemStack(item, count));
         return new StructureBlockData(state, chest.saveWithFullMetadata(level.registryAccess()));
     }

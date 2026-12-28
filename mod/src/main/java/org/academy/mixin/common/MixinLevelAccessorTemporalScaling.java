@@ -26,7 +26,7 @@ public interface MixinLevelAccessorTemporalScaling {
             TickPriority priority,
             CallbackInfoReturnable<ScheduledTick<T>> cir
     ) {
-        var accessor = (LevelAccessor) (Object) this;
+        var accessor = (LevelAccessor) this;
         if (!(accessor instanceof ServerLevel level)) return;
         var context = (MinecraftServerContext) level.getServer();
         if (!context.hasAcademyCraftServer()) return;
@@ -59,7 +59,7 @@ public interface MixinLevelAccessorTemporalScaling {
             int delay,
             CallbackInfoReturnable<ScheduledTick<T>> cir
     ) {
-        var accessor = (LevelAccessor) (Object) this;
+        var accessor = (LevelAccessor) this;
         if (!(accessor instanceof ServerLevel level)) return;
         var context = (MinecraftServerContext) level.getServer();
         if (!context.hasAcademyCraftServer()) return;

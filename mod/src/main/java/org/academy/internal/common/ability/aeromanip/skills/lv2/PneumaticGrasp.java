@@ -51,6 +51,7 @@ import org.academy.internal.common.ability.aeromanip.targeting.AeromanipTargetin
 import org.academy.internal.common.ability.aeromanip.vfx.AeromanipVfx;
 import org.academy.internal.common.entitycontrol.EntityMotionGuard;
 import org.academy.internal.common.network.PacketTypes;
+import org.academy.internal.common.sounds.SkillSounds;
 import org.academy.internal.server.ability.AbilitySystemServer;
 import org.jspecify.annotations.Nullable;
 import org.misaka.MisakaNetworkClient;
@@ -347,8 +348,14 @@ public final class PneumaticGrasp extends Skill {
             }
 
             private void setGraspPose(boolean active) {
+                if (active) SkillSounds.PNEUMATIC_GRASP_HOLD.loop(player);
                 if (graspPoseActive == active) return;
                 graspPoseActive = active;
+                if (active) SkillSounds.PNEUMATIC_GRASP_GRAB.play(player);
+                    else {
+                        SkillSounds.PNEUMATIC_GRASP_HOLD.stop(player);
+                        SkillSounds.PNEUMATIC_GRASP_LETGO.play(player);
+                    }
                 AbilityCastPresentation.setLoopPose(player, SkillCastPoseId.AERO_VORTEX_WEAVE,
                         PneumaticGrasp.class, active);
             }
@@ -480,8 +487,10 @@ public final class PneumaticGrasp extends Skill {
                 if (steps == 0) return;
                 var skillLevel = Math.clamp(Skills.PNEUMATIC_GRASP.get().getLevel(player), 0, 2);
                 var maxDistance = 12.0 + skillLevel * 2.0;
+                var previousDistance = holdDistance;
                 holdDistance = AeromanipTargeting.adjustControlDistance(
                         holdDistance, steps, DISTANCE_STEP, MIN_CONTROL_DISTANCE, maxDistance);
+                        if (graspPoseActive && holdDistance > previousDistance) SkillSounds.PNEUMATIC_GRASP_PUSH.pulse(player, player.position(), 4);
             }
 
             private void moveTarget(Entity target, Vec3 eye, Vec3 look, int skillLevel) {
@@ -522,7 +531,8 @@ public final class PneumaticGrasp extends Skill {
             }
 
             private void spawnEffect(Entity target, Vec3 eye, Vec3 destination) {
-                if (!(player.level() instanceof ServerLevel level) || activeTicks % 6 != 0) return;
+                var level = player.level();
+                if (activeTicks % 6 != 0) return;
                 spawnControlEffects(level, eye, target.getBoundingBox().getCenter(),
                         destination, Math.max(0.4, target.getBbWidth() * 0.7));
             }

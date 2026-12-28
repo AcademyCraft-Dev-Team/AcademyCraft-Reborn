@@ -174,7 +174,7 @@ public final class SubLevelRestoreService {
                 if (migrated == null) return false;
                 moved.add(new Moved(migrated, storage.level(), oldPosition, yaw, pitch));
 
-                if (!registered(host, migrated)) return false;
+                if (isMissingFromSection(host, migrated)) return false;
             } catch (RuntimeException failure) {
                 AcademyCraft.LOGGER.warn("SubLevel staticize entity migration failed for {}", entity.getUUID(), failure);
                 return false;
@@ -190,7 +190,7 @@ public final class SubLevelRestoreService {
             try {
                 var restored = entry.entity().teleport(new TeleportTransition(entry.level(), entry.position(),
                         Vec3.ZERO, entry.yaw(), entry.pitch(), Set.of(), TeleportTransition.DO_NOTHING));
-                if (restored == null || !registered(entry.level(), restored)) complete = false;
+                if (restored == null || isMissingFromSection(entry.level(), restored)) complete = false;
             } catch (RuntimeException failure) {
                 complete = false;
                 AcademyCraft.LOGGER.error("SubLevel staticize could not move entity {} back",
@@ -203,11 +203,10 @@ public final class SubLevelRestoreService {
     private record Moved(Entity entity, ServerLevel level, Vec3 position, float yaw, float pitch) {
     }
 
-    @SuppressWarnings("unchecked")
-    private static boolean registered(ServerLevel level, Entity entity) {
+    private static boolean isMissingFromSection(ServerLevel level, Entity entity) {
         var manager = level.entityManager;
         var section = manager.sectionStorage.getSection(SectionPos.asLong(entity.blockPosition()));
-        return section != null && section.getEntities().anyMatch(candidate -> candidate == entity);
+        return section == null || section.getEntities().noneMatch(candidate -> candidate == entity);
     }
 
     public record Result(int blocks, String detail) {

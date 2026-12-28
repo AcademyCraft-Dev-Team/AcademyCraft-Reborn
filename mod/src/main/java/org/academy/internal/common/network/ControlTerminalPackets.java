@@ -42,15 +42,15 @@ public final class ControlTerminalPackets {
         }
 
         private void write(FriendlyByteBuf buf) {
-            buf.writeEnum(scope);
-            buf.writeEnum(profile);
+            buf.writeVarInt(scope.ordinal());
+            buf.writeVarInt(profile.ordinal());
             buf.writeVarInt(radius);
             buf.writeVarInt(ticks);
             buf.writeDouble(speed);
         }
 
         private static Options read(FriendlyByteBuf buf) {
-            return new Options(buf.readEnum(Scope.class), buf.readEnum(TemporalTimeline.Profile.class),
+            return new Options(Scope.values()[buf.readVarInt()], TemporalTimeline.Profile.values()[buf.readVarInt()],
                     buf.readVarInt(), buf.readVarInt(), buf.readDouble());
         }
     }
@@ -58,10 +58,10 @@ public final class ControlTerminalPackets {
     public record RewindRequest(Operation operation, Options options, @Nullable UUID id) implements CustomPacketPayload {
         public static final Type<RewindRequest> TYPE = new Type<>(AcademyCraft.academy("control_terminal_rewind"));
         public static final StreamCodec<FriendlyByteBuf, RewindRequest> CODEC = StreamCodec.of((buf, value) -> {
-            buf.writeEnum(value.operation);
+            buf.writeVarInt(value.operation.ordinal());
             value.options.write(buf);
             buf.writeNullable(value.id, (out, id) -> out.writeUUID(id));
-        }, buf -> new RewindRequest(buf.readEnum(Operation.class), Options.read(buf),
+        }, buf -> new RewindRequest(Operation.values()[buf.readVarInt()], Options.read(buf),
                 buf.readNullable(in -> in.readUUID())));
 
         @Override public Type<RewindRequest> type() { return TYPE; }
@@ -78,18 +78,18 @@ public final class ControlTerminalPackets {
             buf.writeNullable(value.selected, (out, id) -> out.writeUUID(id));
             writeList(buf, value.timelines, (out, line) -> {
                 out.writeUUID(line.id);
-                out.writeEnum(line.scope);
+                out.writeVarInt(line.scope.ordinal());
                 out.writeUtf(line.subject, 80);
-                out.writeEnum(line.profile);
-                out.writeEnum(line.mode);
+                out.writeVarInt(line.profile.ordinal());
+                out.writeVarInt(line.mode.ordinal());
                 out.writeVarInt(line.available);
                 out.writeVarInt(line.skipped);
             });
-            buf.writeEnum(value.result);
+            buf.writeVarInt(value.result.ordinal());
         }, buf -> new RewindState(Options.read(buf), buf.readNullable(in -> in.readUUID()),
-                readList(buf, in -> new Timeline(in.readUUID(), in.readEnum(Scope.class), in.readUtf(80),
-                        in.readEnum(TemporalTimeline.Profile.class), in.readEnum(TemporalTimeline.Mode.class),
-                        in.readVarInt(), in.readVarInt())), buf.readEnum(Result.class)));
+                readList(buf, in -> new Timeline(in.readUUID(), Scope.values()[in.readVarInt()], in.readUtf(80),
+                        TemporalTimeline.Profile.values()[in.readVarInt()], TemporalTimeline.Mode.values()[in.readVarInt()],
+                        in.readVarInt(), in.readVarInt())), Result.values()[buf.readVarInt()]));
 
         @Override public Type<RewindState> type() { return TYPE; }
     }
@@ -99,9 +99,9 @@ public final class ControlTerminalPackets {
             implements CustomPacketPayload {
         public static final Type<Request> TYPE = new Type<>(AcademyCraft.academy("control_terminal_request"));
         public static final StreamCodec<FriendlyByteBuf, Request> CODEC = StreamCodec.of((buf, value) -> {
-            buf.writeEnum(value.action);
-            buf.writeEnum(value.mode);
-            buf.writeEnum(value.ai);
+            buf.writeVarInt(value.action.ordinal());
+            buf.writeVarInt(value.mode.ordinal());
+            buf.writeVarInt(value.ai.ordinal());
             buf.writeVarInt(value.step);
             buf.writeBoolean(value.drops);
             buf.writeBoolean(value.group);
@@ -112,7 +112,8 @@ public final class ControlTerminalPackets {
             buf.writeDouble(value.x);
             buf.writeDouble(value.y);
             buf.writeDouble(value.z);
-        }, buf -> new Request(buf.readEnum(Action.class), buf.readEnum(Mode.class), buf.readEnum(Ai.class),
+        }, buf -> new Request(Action.values()[buf.readVarInt()], Mode.values()[buf.readVarInt()],
+                Ai.values()[buf.readVarInt()],
                 buf.readVarInt(), buf.readBoolean(), buf.readBoolean(), buf.readBoolean(), buf.readUtf(32), buf.readUtf(80),
                 buf.readUtf(256), buf.readDouble(), buf.readDouble(), buf.readDouble()));
 
@@ -134,8 +135,8 @@ public final class ControlTerminalPackets {
             implements CustomPacketPayload {
         public static final Type<State> TYPE = new Type<>(AcademyCraft.academy("control_terminal_state"));
         public static final StreamCodec<FriendlyByteBuf, State> CODEC = StreamCodec.of((buf, value) -> {
-            buf.writeEnum(value.mode);
-            buf.writeEnum(value.ai);
+            buf.writeVarInt(value.mode.ordinal());
+            buf.writeVarInt(value.ai.ordinal());
             buf.writeVarInt(value.dimensionStep);
             buf.writeVarInt(value.entityStep);
             buf.writeBoolean(value.drops);
@@ -150,7 +151,7 @@ public final class ControlTerminalPackets {
             buf.writeDouble(value.y);
             buf.writeDouble(value.z);
             buf.writeBoolean(value.open);
-        }, buf -> new State(buf.readEnum(Mode.class), buf.readEnum(Ai.class), buf.readVarInt(), buf.readVarInt(),
+        }, buf -> new State(Mode.values()[buf.readVarInt()], Ai.values()[buf.readVarInt()], buf.readVarInt(), buf.readVarInt(),
                 buf.readBoolean(), buf.readBoolean(), buf.readBoolean(), buf.readUtf(32), readList(buf, input -> input.readUtf(32)),
                 readList(buf, FriendlyByteBuf::readIdentifier), buf.readIdentifier(), buf.readDouble(),
                 buf.readDouble(), buf.readDouble(), buf.readDouble(), buf.readBoolean()));

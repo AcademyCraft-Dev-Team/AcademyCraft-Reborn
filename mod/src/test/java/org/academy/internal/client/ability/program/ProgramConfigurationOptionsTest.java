@@ -1,8 +1,11 @@
 package org.academy.internal.client.ability.program;
 
 import com.google.gson.JsonPrimitive;
-import org.academy.internal.common.ability.accelerator.program.AcceleratorProgramNodeCatalog;
+import net.minecraft.network.chat.Component;
+import org.academy.AcademyCraft;
 import org.academy.api.common.ability.accelerator.program.AcceleratorProgramNodeIds;
+import org.academy.api.common.ability.program.registry.CommonProgramNodeIds;
+import org.academy.internal.common.ability.accelerator.program.AcceleratorProgramNodeCatalog;
 import org.academy.internal.common.ability.aeromanip.program.AeromanipProgramNodeCatalog;
 import org.academy.internal.common.ability.aeromanip.program.AeromanipProgramNodeIds;
 import org.academy.internal.common.ability.electromaster.program.ElectromasterProgramNodeCatalog;
@@ -10,23 +13,35 @@ import org.academy.internal.common.ability.electromaster.program.ElectromasterPr
 import org.academy.internal.common.ability.meltdowner.program.MeltdownerProgramNodeCatalog;
 import org.academy.internal.common.ability.meltdowner.program.MeltdownerProgramNodeIds;
 import org.academy.internal.common.ability.program.registry.AbilityProgramDefinitions;
-import org.academy.api.common.ability.program.registry.CommonProgramNodeIds;
 import org.academy.internal.common.ability.teleport.program.TeleportProgramNodeCatalog;
 import org.academy.internal.common.ability.teleport.program.TeleportProgramNodeIds;
 import org.junit.jupiter.api.Test;
 
 import java.util.List;
 
+import static org.academy.internal.common.ability.program.editor.DeclaredProgramCatalogFixture.assertEntry;
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class ProgramConfigurationOptionsTest {
     @Test
+    void savedCastKeepsItsIdUntilThePlayerChoosesAnAvailableSkill() {
+        var saved = new JsonPrimitive("academy:vortex_pull");
+        var blast = new ProgramConfigurationOptions.Option(new JsonPrimitive("academy:vector_blast"),
+                Component.translatable("skill.academy.vector_blast"));
+        var options = List.of(blast);
+
+        var selected = ProgramConfigurationOptions.selected(options, saved);
+        assertEquals(saved, selected.value());
+        assertEquals(saved.getAsString(), selected.label().getString());
+        assertEquals(blast, ProgramConfigurationOptions.step(options, saved, 1));
+    }
+
+    @Test
     void numericKindsAndOperatorsUseFiniteStepOptions() {
-        var catalog = AbilityProgramDefinitions.require(org.academy.AcademyCraft.academy("accelerator")).editorCatalog();
-        var arithmetic = catalog.entry(CommonProgramNodeIds.NUMERIC_ARITHMETIC);
-        var comparison = catalog.entry(CommonProgramNodeIds.NUMERIC_COMPARE);
+        var catalog = AbilityProgramDefinitions.require(AcademyCraft.academy("accelerator")).editorCatalog();
+        var arithmetic = assertEntry(catalog, CommonProgramNodeIds.NUMERIC_ARITHMETIC);
+        var comparison = assertEntry(catalog, CommonProgramNodeIds.NUMERIC_COMPARE);
 
         assertEquals(
                 List.of("integer", "big_integer", "float"),
@@ -45,46 +60,46 @@ class ProgramConfigurationOptionsTest {
         );
         assertEquals(List.of("vector", "direction", "world_position"), values(
                 ProgramConfigurationOptions.options(
-                        catalog.entry(CommonProgramNodeIds.VEC3_OPERATION),
+                        assertEntry(catalog, CommonProgramNodeIds.VEC3_OPERATION),
                         "type", new JsonPrimitive("direction"))));
         assertEquals(List.of(
                 "dot", "cross", "add", "subtract", "scale", "length", "normalize"), values(
                 ProgramConfigurationOptions.options(
-                        catalog.entry(CommonProgramNodeIds.VEC3_OPERATION),
+                        assertEntry(catalog, CommonProgramNodeIds.VEC3_OPERATION),
                         "operator", new JsonPrimitive("add"))));
         assertEquals(List.of("entity", "world_position", "block_position"), values(
                 ProgramConfigurationOptions.options(
-                        catalog.entry(CommonProgramNodeIds.SORT_POINTS_BY_DISTANCE),
+                        assertEntry(catalog, CommonProgramNodeIds.SORT_POINTS_BY_DISTANCE),
                         "type", new JsonPrimitive("entity"))));
         assertEquals(List.of("health", "cp", "sp"), values(
                 ProgramConfigurationOptions.options(
-                        catalog.entry(CommonProgramNodeIds.ENTITY_DATA),
+                        assertEntry(catalog, CommonProgramNodeIds.ENTITY_DATA),
                         "data", new JsonPrimitive("health"))));
         assertEquals(List.of("self", "all"), values(
                 ProgramConfigurationOptions.options(
-                        catalog.entry(CommonProgramNodeIds.DEBUG_OUTPUT),
+                        assertEntry(catalog, CommonProgramNodeIds.DEBUG_OUTPUT),
                         "audience", new JsonPrimitive("self"))));
         assertEquals(19, ProgramConfigurationOptions.options(
-                catalog.entry(CommonProgramNodeIds.DEBUG_OUTPUT),
+                assertEntry(catalog, CommonProgramNodeIds.DEBUG_OUTPUT),
                 "value_type", new JsonPrimitive("entity")).size());
     }
 
     @Test
     void everyKnownFiniteConfigurationUsesOptionsButFreeNumbersRemainText() {
-        var catalog = AbilityProgramDefinitions.require(org.academy.AcademyCraft.academy("accelerator")).editorCatalog();
-        var scalar = catalog.entry(CommonProgramNodeIds.SCALAR_CONSTANT);
+        var catalog = AbilityProgramDefinitions.require(AcademyCraft.academy("accelerator")).editorCatalog();
+        var scalar = assertEntry(catalog, CommonProgramNodeIds.SCALAR_CONSTANT);
         assertEquals(4, ProgramConfigurationOptions.options(
                 scalar, "type", new JsonPrimitive("integer")).size());
         assertTrue(ProgramConfigurationOptions.options(
                 scalar, "value", new JsonPrimitive("12.5")).isEmpty());
 
-        var movement = catalog.entry(CommonProgramNodeIds.TRIGGER_MOVEMENT);
+        var movement = assertEntry(catalog, CommonProgramNodeIds.TRIGGER_MOVEMENT);
         assertEquals(
                 List.of("jump", "sneak", "sprint", "elytra", "swim"),
                 values(ProgramConfigurationOptions.options(
                         movement, "condition", new JsonPrimitive("jump")))
         );
-        var loop = catalog.entry(CommonProgramNodeIds.TRIGGER_LOOP);
+        var loop = assertEntry(catalog, CommonProgramNodeIds.TRIGGER_LOOP);
         assertEquals(List.of("false", "true"), values(
                 ProgramConfigurationOptions.options(
                         loop, "enabled", new JsonPrimitive(true))));
@@ -94,13 +109,13 @@ class ProgramConfigurationOptionsTest {
                 loop, "interval", new JsonPrimitive(20)).isEmpty());
         assertEquals(List.of("below", "above"), values(
                 ProgramConfigurationOptions.options(
-                        catalog.entry(CommonProgramNodeIds.TRIGGER_HEALTH_THRESHOLD),
+                        assertEntry(catalog, CommonProgramNodeIds.TRIGGER_HEALTH_THRESHOLD),
                         "mode", new JsonPrimitive("below"))));
 
         assertEquals(
                 List.of("entity", "block"),
                 values(ProgramConfigurationOptions.options(
-                        catalog.entry(CommonProgramNodeIds.LOOK_TARGET),
+                        assertEntry(catalog, CommonProgramNodeIds.LOOK_TARGET),
                         "target_type",
                         new JsonPrimitive("entity")
                 ))
@@ -108,39 +123,39 @@ class ProgramConfigurationOptionsTest {
         assertEquals(
                 List.of("feet", "center", "eyes"),
                 values(ProgramConfigurationOptions.options(
-                        catalog.entry(CommonProgramNodeIds.ENTITY_POSITION),
+                        assertEntry(catalog, CommonProgramNodeIds.ENTITY_POSITION),
                         "anchor",
                         new JsonPrimitive("feet")
                 ))
         );
 
         assertEquals(21, ProgramConfigurationOptions.options(
-                catalog.entry(CommonProgramNodeIds.VARIABLE_GET),
+                assertEntry(catalog, CommonProgramNodeIds.VARIABLE_GET),
                 "type",
                 new JsonPrimitive("academy:program_type/boolean")
         ).size());
         assertEquals(21, ProgramConfigurationOptions.options(
-                catalog.entry(CommonProgramNodeIds.SELECT_VALUE),
+                assertEntry(catalog, CommonProgramNodeIds.SELECT_VALUE),
                 "type",
                 new JsonPrimitive("academy:program_type/boolean")
         ).size());
         assertEquals(9, ProgramConfigurationOptions.options(
-                catalog.entry(CommonProgramNodeIds.FILTER_ENTITY_TYPE),
+                assertEntry(catalog, CommonProgramNodeIds.FILTER_ENTITY_TYPE),
                 "type",
                 new JsonPrimitive("living")
         ).size());
         assertEquals(2, ProgramConfigurationOptions.options(
-                catalog.entry(CommonProgramNodeIds.BOOLEAN_CONSTANT),
+                assertEntry(catalog, CommonProgramNodeIds.BOOLEAN_CONSTANT),
                 "value",
                 new JsonPrimitive(false)
         ).size());
 
         var accelerator = AbilityProgramDefinitions.require(
                 AcceleratorProgramNodeCatalog.ACCELERATOR).editorCatalog();
-        var action = accelerator.entry(AcceleratorProgramNodeIds.DISPLACE_TARGET);
+        var action = assertEntry(accelerator, AcceleratorProgramNodeIds.DISPLACE_TARGET);
         assertEquals(List.of("0", "1", "2"), values(ProgramConfigurationOptions.options(
                 action, "strength", new JsonPrimitive(1))));
-        var shockwave = accelerator.entry(AcceleratorProgramNodeIds.KINETIC_SHOCKWAVE);
+        var shockwave = assertEntry(accelerator, AcceleratorProgramNodeIds.KINETIC_SHOCKWAVE);
         assertEquals(2, ProgramConfigurationOptions.options(
                 shockwave, "destroy_blocks", new JsonPrimitive(false)).size());
         assertTrue(ProgramConfigurationOptions.options(
@@ -154,63 +169,63 @@ class ProgramConfigurationOptionsTest {
                 MeltdownerProgramNodeCatalog.MELTDOWNER).editorCatalog();
         assertEquals(List.of("direction", "target"), values(
                 ProgramConfigurationOptions.options(
-                        meltdowner.entry(MeltdownerProgramNodeIds.ELECTRON_BEAM),
+                        assertEntry(meltdowner, MeltdownerProgramNodeIds.ELECTRON_BEAM),
                         "aim_mode", new JsonPrimitive("direction"))));
 
         var electromaster = AbilityProgramDefinitions.require(
                 ElectromasterProgramNodeCatalog.ELECTROMASTER).editorCatalog();
         assertEquals(List.of("entity"), values(
                 ProgramConfigurationOptions.options(
-                        electromaster.entry(ElectromasterProgramNodeIds.MAGNETIC_MOVE),
+                        assertEntry(electromaster, ElectromasterProgramNodeIds.MAGNETIC_MOVE),
                         "target_type", new JsonPrimitive("entity"))));
         assertEquals(List.of("pull", "launch", "transfer"), values(
                 ProgramConfigurationOptions.options(
-                        electromaster.entry(ElectromasterProgramNodeIds.MAGNETIC_MOVE),
+                        assertEntry(electromaster, ElectromasterProgramNodeIds.MAGNETIC_MOVE),
                         "mode", new JsonPrimitive("pull"))));
         assertEquals(List.of("below", "above"), values(
                 ProgramConfigurationOptions.options(
-                        electromaster.entry(ElectromasterProgramNodeIds.ENERGY_DETECTION),
+                        assertEntry(electromaster, ElectromasterProgramNodeIds.ENERGY_DETECTION),
                         "mode", new JsonPrimitive("below"))));
 
         var teleport = AbilityProgramDefinitions.require(
                 TeleportProgramNodeCatalog.TELEPORT).editorCatalog();
         assertEquals(List.of("entity", "block", "structure"), values(
                 ProgramConfigurationOptions.options(
-                        teleport.entry(TeleportProgramNodeIds.ENTITY_TELEPORT),
+                        assertEntry(teleport, TeleportProgramNodeIds.ENTITY_TELEPORT),
                         "target_type", new JsonPrimitive("entity"))));
         assertEquals(List.of("place", "collect"), values(
                 ProgramConfigurationOptions.options(
-                        teleport.entry(TeleportProgramNodeIds.BLOCK_ITEM_TELEPORT),
+                        assertEntry(teleport, TeleportProgramNodeIds.BLOCK_ITEM_TELEPORT),
                         "mode", new JsonPrimitive("place"))));
 
         var aeromanip = AbilityProgramDefinitions.require(
                 AeromanipProgramNodeCatalog.AEROMANIP).editorCatalog();
         assertEquals(List.of("instant", "half", "full"), values(
                 ProgramConfigurationOptions.options(
-                        aeromanip.entry(AeromanipProgramNodeIds.LAMINAR_CUT),
+                        assertEntry(aeromanip, AeromanipProgramNodeIds.LAMINAR_CUT),
                         "charge_tier", new JsonPrimitive("instant"))));
         assertEquals(List.of("standard", "accelerated", "instant"), values(
                 ProgramConfigurationOptions.options(
-                        aeromanip.entry(AeromanipProgramNodeIds.LAMINAR_CUT),
+                        assertEntry(aeromanip, AeromanipProgramNodeIds.LAMINAR_CUT),
                         "charge_acceleration", new JsonPrimitive("standard"))));
         assertEquals(List.of("disabled", "direction", "random"), values(
                 ProgramConfigurationOptions.options(
-                        aeromanip.entry(AeromanipProgramNodeIds.LAMINAR_CUT),
+                        assertEntry(aeromanip, AeromanipProgramNodeIds.LAMINAR_CUT),
                         "plane_mode", new JsonPrimitive("disabled"))));
         assertEquals(List.of("entity", "block"), values(
                 ProgramConfigurationOptions.options(
-                        aeromanip.entry(AeromanipProgramNodeIds.PLACE_TEMPORARY_JET_NOZZLE),
+                        assertEntry(aeromanip, AeromanipProgramNodeIds.PLACE_TEMPORARY_JET_NOZZLE),
                         "target_type", new JsonPrimitive("entity"))));
         assertTrue(ProgramConfigurationOptions.options(
-                aeromanip.entry(AeromanipProgramNodeIds.FIRE_JETS),
+                assertEntry(aeromanip, AeromanipProgramNodeIds.FIRE_JETS),
                 "duration", new JsonPrimitive(8)).isEmpty());
     }
 
     @Test
     void stepButtonsWrapInBothDirections() {
         var options = ProgramConfigurationOptions.options(
-                AbilityProgramDefinitions.require(org.academy.AcademyCraft.academy("accelerator")).editorCatalog()
-                        .entry(CommonProgramNodeIds.NUMERIC_COMPARE),
+                assertEntry(AbilityProgramDefinitions.require(AcademyCraft.academy("accelerator")).editorCatalog(),
+                        CommonProgramNodeIds.NUMERIC_COMPARE),
                 "operator",
                 new JsonPrimitive("equal")
         );

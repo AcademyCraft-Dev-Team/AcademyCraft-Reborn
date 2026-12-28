@@ -21,7 +21,7 @@ fun WidgetContainer.text(
 ): TextWidget {
     val widget = TextWidget(text)
     addChild(name, widget)
-    widget.init()
+    init(widget)
     return widget
 }
 
@@ -32,7 +32,7 @@ fun WidgetContainer.image(
 ): ImageWidget {
     val widget = ImageWidget(IdentifierTextureSource(texture))
     addChild(name, widget)
-    widget.init()
+    init(widget)
     return widget
 }
 
@@ -43,7 +43,7 @@ fun WidgetContainer.image(
 ): ImageWidget {
     val widget = ImageWidget(texture)
     addChild(name, widget)
-    widget.init()
+    init(widget)
     return widget
 }
 
@@ -54,7 +54,7 @@ fun WidgetContainer.monochromeImage(
 ): MonochromeImageWidget {
     val widget = MonochromeImageWidget(texture)
     addChild(name, widget)
-    widget.init()
+    init(widget)
     return widget
 }
 
@@ -73,7 +73,7 @@ fun WidgetContainer.spriteSheet(
         texture, orientation, sheetWidth, sheetHeight, frameWidth, frameHeight, frameCount
     )
     addChild(name, widget)
-    widget.init()
+    init(widget)
     return widget
 }
 
@@ -84,7 +84,7 @@ fun WidgetContainer.fill(
 ): FillWidget {
     val widget = FillWidget(color)
     addChild(name, widget)
-    widget.init()
+    init(widget)
     return widget
 }
 
@@ -94,7 +94,7 @@ fun WidgetContainer.empty(
 ): EmptyWidget {
     val widget = EmptyWidget()
     addChild(name, widget)
-    widget.init()
+    init(widget)
     return widget
 }
 
@@ -105,7 +105,7 @@ fun WidgetContainer.blurPanel(
 ): BlurPanelWidget {
     val widget = BlurPanelWidget(radius)
     addChild(name, widget)
-    widget.init()
+    init(widget)
     return widget
 }
 
@@ -117,7 +117,7 @@ fun WidgetContainer.roundedRect(
 ): RoundedRectWidget {
     val widget = RoundedRectWidget(fillColor, radius)
     addChild(name, widget)
-    widget.init()
+    init(widget)
     return widget
 }
 
@@ -132,7 +132,7 @@ fun WidgetContainer.nineSlice(
 ): NineSliceWidget {
     val widget = NineSliceWidget(texture, left, right, top, bottom)
     addChild(name, widget)
-    widget.init()
+    init(widget)
     return widget
 }
 
@@ -142,14 +142,14 @@ fun WidgetContainer.blendQuad(
 ): BlendQuadWidget {
     val widget = BlendQuadWidget()
     addChild(name, widget)
-    widget.init()
+    init(widget)
     return widget
 }
 
 fun WidgetContainer.button(name: String = nextChildName("button"), init: ButtonWidget.() -> Unit = {}): ButtonWidget {
     val widget = ButtonWidget()
     addChild(name, widget)
-    widget.init()
+    init(widget)
     return widget
 }
 
@@ -161,7 +161,7 @@ fun WidgetContainer.toggle(
     val widget = ToggleButtonWidget()
     widget.isChecked = checked
     addChild(name, widget)
-    widget.init()
+    init(widget)
     return widget
 }
 
@@ -171,7 +171,7 @@ fun WidgetContainer.radio(
 ): RadioButtonWidget {
     val widget = RadioButtonWidget()
     addChild(name, widget)
-    widget.init()
+    init(widget)
     return widget
 }
 
@@ -181,7 +181,7 @@ fun WidgetContainer.progress(
 ): ProgressBarWidget {
     val widget = ProgressBarWidget()
     addChild(name, widget)
-    widget.init()
+    init(widget)
     return widget
 }
 
@@ -192,7 +192,7 @@ fun WidgetContainer.textBox(
 ): TextInputWidget {
     val widget = TextInputWidget(maxLength)
     addChild(name, widget)
-    widget.init()
+    init(widget)
     return widget
 }
 
@@ -202,7 +202,7 @@ fun WidgetContainer.seekBar(
 ): SeekBarWidget {
     val widget = SeekBarWidget()
     addChild(name, widget)
-    widget.init()
+    init(widget)
     return widget
 }
 
@@ -211,7 +211,7 @@ fun standaloneColumn(spacing: Float = 0f, init: LinearLayoutWidget.() -> Unit = 
     widget.orientation = Orientation.VERTICAL
     widget.spacing = spacing
     widget.layoutParams = LinearLayoutWidget.LayoutParams()
-    widget.init()
+    init(widget)
     return widget
 }
 
@@ -220,14 +220,14 @@ fun standaloneRow(spacing: Float = 0f, init: LinearLayoutWidget.() -> Unit = {})
     widget.orientation = Orientation.HORIZONTAL
     widget.spacing = spacing
     widget.layoutParams = LinearLayoutWidget.LayoutParams()
-    widget.init()
+    init(widget)
     return widget
 }
 
 fun standaloneFrame(init: FrameLayoutWidget.() -> Unit = {}): FrameLayoutWidget {
     val widget = FrameLayoutWidget()
     widget.layoutParams = FrameLayoutWidget.LayoutParams()
-    widget.init()
+    init(widget)
     return widget
 }
 
@@ -240,7 +240,7 @@ fun WidgetContainer.column(
     widget.orientation = Orientation.VERTICAL
     widget.spacing = spacing
     addChild(name, widget)
-    widget.init()
+    init(widget)
     return widget
 }
 
@@ -253,7 +253,7 @@ fun WidgetContainer.row(
     widget.orientation = Orientation.HORIZONTAL
     widget.spacing = spacing
     addChild(name, widget)
-    widget.init()
+    init(widget)
     return widget
 }
 
@@ -263,7 +263,7 @@ fun WidgetContainer.anchor(
 ): AnchorLayoutWidget {
     val widget = AnchorLayoutWidget()
     addChild(name, widget)
-    widget.init()
+    init(widget)
     return widget
 }
 
@@ -273,7 +273,7 @@ fun WidgetContainer.frame(
 ): FrameLayoutWidget {
     val widget = FrameLayoutWidget()
     addChild(name, widget)
-    widget.init()
+    init(widget)
     return widget
 }
 
@@ -287,7 +287,7 @@ fun WidgetContainer.grid(
     widget.columns = columns
     widget.rows = rows
     addChild(name, widget)
-    widget.init()
+    init(widget)
     return widget
 }
 
@@ -297,7 +297,7 @@ fun WidgetContainer.wrap(
 ): WrapLayoutWidget {
     val widget = WrapLayoutWidget()
     addChild(name, widget)
-    widget.init()
+    init(widget)
     return widget
 }
 
@@ -307,7 +307,7 @@ fun WidgetContainer.dock(
 ): DockLayoutWidget {
     val widget = DockLayoutWidget()
     addChild(name, widget)
-    widget.init()
+    init(widget)
     return widget
 }
 
@@ -317,7 +317,7 @@ fun WidgetContainer.stack(
 ): StackLayoutWidget {
     val widget = StackLayoutWidget()
     addChild(name, widget)
-    widget.init()
+    init(widget)
     return widget
 }
 
@@ -328,7 +328,7 @@ fun WidgetContainer.aspect(
 ): AspectLayoutWidget {
     val widget = AspectLayoutWidget(ratio)
     addChild(name, widget)
-    widget.init()
+    init(widget)
     return widget
 }
 
@@ -341,7 +341,7 @@ fun WidgetContainer.scrollPanel(
     val widget = ScrollPanelWidget(orientation)
     addChild(name, widget)
     if (content != null) widget.setContent(content)
-    widget.init()
+    init(widget)
     return widget
 }
 
@@ -353,7 +353,7 @@ fun WidgetContainer.scrollBar(
 ): ScrollBarWidget {
     val widget = ScrollBarWidget(panel, orientation)
     addChild(name, widget)
-    widget.init()
+    init(widget)
     return widget
 }
 
@@ -363,7 +363,7 @@ fun WidgetContainer.radioGroup(
 ): RadioGroupWidget {
     val widget = RadioGroupWidget()
     addChild(name, widget)
-    widget.init()
+    init(widget)
     return widget
 }
 
@@ -373,7 +373,7 @@ fun <T : Widget> WidgetContainer.add(
     init: T.() -> Unit = {}
 ): T {
     addChild(name, widget)
-    widget.init()
+    init(widget)
     return widget
 }
 
@@ -383,7 +383,7 @@ fun <T : Widget> WidgetContainer.replace(
     init: T.() -> Unit = {}
 ): T {
     replaceChild(name, widget)
-    widget.init()
+    init(widget)
     return widget
 }
 

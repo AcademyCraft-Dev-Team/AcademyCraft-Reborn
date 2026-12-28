@@ -6,6 +6,7 @@ import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.server.ServerStoppingEvent;
 import net.neoforged.neoforge.event.tick.ServerTickEvent;
+import org.jspecify.annotations.Nullable;
 
 import java.util.HashMap;
 import java.util.HashSet;
@@ -26,7 +27,7 @@ public final class TeleportChunkForceManager {
         forceRegion(level, operationId, blockX, blockZ, blockX, blockZ, timeoutTicks);
     }
 
-    public static void forceRegion(ServerLevel level, String operationId,
+    public static void forceRegion(@Nullable ServerLevel level, String operationId,
                                    int minBlockX, int minBlockZ,
                                    int maxBlockX, int maxBlockZ,
                                    long timeoutTicks) {
@@ -52,7 +53,7 @@ public final class TeleportChunkForceManager {
         var ref = REFS.get(key);
         if (ref == null) {
             var owned = key.level.setChunkForced(pos.x(), pos.z(), true);
-            ref = new Ref(0, owned);
+            ref = new Ref(owned);
             REFS.put(key, ref);
         }
         ref.count++;
@@ -76,7 +77,7 @@ public final class TeleportChunkForceManager {
     }
 
     @SubscribeEvent
-    public static void onServerTick(ServerTickEvent.Post event) {
+    public static void onServerTick(ServerTickEvent.Post ignored) {
         var iterator = LEASES.entrySet().iterator();
         while (iterator.hasNext()) {
             var lease = iterator.next().getValue();
@@ -87,7 +88,7 @@ public final class TeleportChunkForceManager {
     }
 
     @SubscribeEvent
-    public static void onServerStopping(ServerStoppingEvent event) {
+    public static void onServerStopping(ServerStoppingEvent ignored) {
         var iterator = LEASES.keySet().iterator();
         while (iterator.hasNext()) {
             var lease = LEASES.get(iterator.next());
@@ -107,8 +108,7 @@ public final class TeleportChunkForceManager {
         private final boolean owned;
         private int count;
 
-        private Ref(int count, boolean owned) {
-            this.count = count;
+        private Ref(boolean owned) {
             this.owned = owned;
         }
     }

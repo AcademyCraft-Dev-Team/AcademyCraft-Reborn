@@ -7,12 +7,12 @@ public final class OutputBlocks {
     private OutputBlocks() {
     }
 
-    public static SimNode noop(VfxBlock block, PortValueSource ports) {
+    public static SimNode noop(VfxBlock ignoredBlock, PortValueSource ignoredPorts) {
         return (buf, ctx) -> {
         };
     }
 
-    public static SimNode trail(VfxBlock block, PortValueSource ports) {
+    public static SimNode trail(VfxBlock block, PortValueSource ignoredPorts) {
         var filter = BlockSim.layerFilter(block.properties());
         return (buf, ctx) -> {
             for (var i = 0; i < buf.count(); i++) {

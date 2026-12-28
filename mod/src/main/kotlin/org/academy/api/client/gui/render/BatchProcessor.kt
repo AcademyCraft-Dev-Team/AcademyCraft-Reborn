@@ -45,7 +45,7 @@ object BatchProcessor {
             if (resolvedTarget != null) {
                 resolvedTarget.merge(op)
             } else {
-                val batch = DeferredBatch(op, key)
+                val batch = DeferredBatch(op)
                 batches.add(plan.index.coerceIn(0, batches.size), batch)
                 lastByKey[key] = batch
             }
@@ -165,7 +165,7 @@ object BatchProcessor {
         return plan
     }
 
-    private class DeferredBatch(first: ResolvedOp, val key: MergeKey) {
+    private class DeferredBatch(first: ResolvedOp) {
         val pipeline: RenderPipeline = first.pipeline
         private val slotCount: Int = first.slotCount
         private val ops = ArrayList<ResolvedOp>()

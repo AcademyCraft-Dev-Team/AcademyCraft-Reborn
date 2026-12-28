@@ -18,6 +18,7 @@ import java.math.BigInteger;
 import java.util.*;
 import java.util.function.LongSupplier;
 
+import static org.academy.internal.common.ability.program.registry.DeclaredProgramDefinitionFixture.assertCompiled;
 import static org.junit.jupiter.api.Assertions.*;
 
 class ProgramNumericUpgradeEquivalenceTest {
@@ -50,7 +51,7 @@ class ProgramNumericUpgradeEquivalenceTest {
                     case "float" -> Double.valueOf(number); default -> throw new AssertionError(); };
             }
             for (var program : List.of(old, replacement)) {
-                var run = run(program, null, null, 0);
+                var run = start(program, null, null);
                 assertEquals(ProgramVmResult.Status.COMPLETED, run.result.status(), operation.toString());
                 assertEquals(new ProgramValue<>(operation.output(), expected), run.session.variables().get("answer"), operation.toString());
                 assertEquals(0, run.transaction.size(), "A numeric upgrade must not introduce a world action or charge");
@@ -72,7 +73,7 @@ class ProgramNumericUpgradeEquivalenceTest {
                 new Failure(new Operation("float", "multiply", false), "1.7976931348623157E308", "2")
         )) {
             var old = simple(failure.operation, failure.left, failure.right);
-            var first = run(old, null, null, 0); var second = run(upgraded(old), null, null, 0);
+            var first = start(old, null, null); var second = start(upgraded(old), null, null);
             assertEquals(ProgramVmResult.Status.FAILED, first.result.status(), failure.toString());
             assertEquals(3, first.result.nodeId(), "Failure must identify the original numeric source node");
             assertEquals(first.result, second.result, "status, source id, diagnostic, port and detail must agree");
@@ -94,9 +95,9 @@ class ProgramNumericUpgradeEquivalenceTest {
         var operation = new Operation("integer", "divide", false); var old = simple(operation, "-2147483648", "-1");
         var plan = ProgramNumericUpgrades.preview(old, AbilityProgramDefinitions.require(CATEGORY), Set.of());
         assertFalse(plan.canApply()); assertEquals(old, plan.candidate());
-        var oldRun = run(old, null, null, 0);
+        var oldRun = start(old, null, null);
         assertEquals(Integer.MIN_VALUE, oldRun.session.variables().get("answer").value());
-        var checked = replaceOperation(old, operation); var newRun = run(checked, null, null, 0);
+        var checked = replaceOperation(old, operation); var newRun = start(checked, null, null);
         assertEquals(ProgramVmResult.Status.FAILED, newRun.result.status());
         assertEquals(3, newRun.result.nodeId());
         assertEquals(ProgramVmDiagnostic.INTEGER_DIVISION_OVERFLOW, newRun.result.diagnostic());
@@ -109,7 +110,7 @@ class ProgramNumericUpgradeEquivalenceTest {
         for (var program : List.of(old, replacement)) {
             var log = new ArrayList<String>(); var clock = new long[]{100};
             LongSupplier live = () -> { long value = clock[0]; log.add("time=" + value); clock[0] += 100; return value; };
-            var run = run(program, live, null, 0);
+            var run = start(program, live, null);
             assertEquals(ProgramVmResult.Status.SUSPENDED, run.result.status());
             assertEquals(BigInteger.valueOf(102), run.session.variables().get("before").value());
             assertEquals(ProgramVmResult.Status.SUSPENDED, run.session.run(1, 1024, executors(), run.frame).status());
@@ -126,8 +127,8 @@ class ProgramNumericUpgradeEquivalenceTest {
         List<Integer> previous = null;
         for (var program : List.of(old, replacement)) {
             var log = new ArrayList<Integer>();
-            ProgramExecutorLookup counted = id -> recording(executors().find(id), id, log);
-            var run = run(program, null, counted, 0);
+            ProgramExecutorLookup counted = id -> recording(Objects.requireNonNull(executors().find(id)), id, log);
+            var run = start(program, null, counted);
             assertEquals(ProgramVmResult.Status.SUSPENDED, run.result.status());
             assertEquals(ProgramVmResult.Status.COMPLETED, run.session.run(2, 1024, counted, run.frame).status());
             var before = (BigInteger) run.session.variables().get("before").value();
@@ -147,7 +148,7 @@ class ProgramNumericUpgradeEquivalenceTest {
     private static void assertAnswer(Operation operation, String left, String right, Object expected) {
         var old = simple(operation, left, right);
         for (var program : List.of(old, upgraded(old))) {
-            var result = run(program, null, null, 0);
+            var result = start(program, null, null);
             assertEquals(ProgramVmResult.Status.COMPLETED, result.result.status());
             assertEquals(expected, result.session.variables().get("answer").value());
         }
@@ -170,13 +171,12 @@ class ProgramNumericUpgradeEquivalenceTest {
                         edge(3, "result", 4, "value"), edge(3, "result", 7, "value"), edge(6, "value", 5, "ticks"))));
     }
     private record Run(ProgramVm.Session session, ProgramVmResult result, ProgramExecutionFrame frame, ProgramActionTransaction transaction) {}
-    private static Run run(AbilityProgram program, LongSupplier clock, @Nullable ProgramExecutorLookup lookup, long tick) {
+    private static Run start(AbilityProgram program, @Nullable LongSupplier clock, @Nullable ProgramExecutorLookup lookup) {
         var definition = AbilityProgramDefinitions.require(CATEGORY);
-        var compiled = ProgramCompiler.compile(program.graph(), new ProgramCompileContext(CATEGORY, Set.of(), ProgramLimits.DEFAULT), definition.nodeLookup());
-        assertTrue(compiled.valid(), () -> compiled.diagnostics().toString());
+        var compiled = assertCompiled(ProgramCompiler.compile(program.graph(), new ProgramCompileContext(CATEGORY, Set.of(), ProgramLimits.DEFAULT), definition.nodeLookup()));
         var transaction = ProgramActionTransaction.sequential(); var frame = new ProgramExecutionFrame(transaction, null, null, clock);
-        var session = new ProgramVm.Session(Objects.requireNonNull(compiled.program()));
-        return new Run(session, session.run(tick, 1024, lookup == null ? executors() : lookup, frame), frame, transaction);
+        var session = new ProgramVm.Session(compiled);
+        return new Run(session, session.run(0L, 1024, lookup == null ? executors() : lookup, frame), frame, transaction);
     }
     private static AbilityProgram upgraded(AbilityProgram old) {
         var plan = ProgramNumericUpgrades.preview(old, AbilityProgramDefinitions.require(CATEGORY), Set.of());

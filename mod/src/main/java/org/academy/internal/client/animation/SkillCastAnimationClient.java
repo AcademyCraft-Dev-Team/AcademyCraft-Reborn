@@ -112,7 +112,7 @@ public final class SkillCastAnimationClient {
                 && !charging
                 && now < existing.expiresAtTick) {
             existing.pendingResume = new PendingLoop(
-                    packet.pose, mirrorHand, Math.max(1, packet.durationTicks),
+                    packet.pose, mirrorHand, packet.durationTicks,
                     nowNanos + leaseNanos, packet.rollRadians
             );
             return;
@@ -136,10 +136,9 @@ public final class SkillCastAnimationClient {
         if (ACTIVE.size() >= MAX_ENTRIES && !ACTIVE.containsKey(packet.actorEntityId)) {
             prune(level);
             if (ACTIVE.size() >= MAX_ENTRIES) {
-                var oldest = ACTIVE.entrySet().stream()
+                ACTIVE.entrySet().stream()
                         .min(Comparator.comparingDouble(e -> e.getValue().startedAtTick))
-                        .orElse(null);
-                if (oldest != null) ACTIVE.remove(oldest.getKey());
+                        .ifPresent(oldest -> ACTIVE.remove(oldest.getKey()));
             }
         }
 
@@ -155,7 +154,7 @@ public final class SkillCastAnimationClient {
                 charging,
                 mirrorHand,
                 now,
-                Math.max(1, packet.durationTicks),
+                packet.durationTicks,
                 now + packet.durationTicks,
                 nowNanos + leaseNanos,
                 packet.rollRadians,
@@ -172,7 +171,7 @@ public final class SkillCastAnimationClient {
     }
 
     @SubscribeEvent
-    public static void onClientTick(ClientTickEvent.Post event) {
+    public static void onClientTick(ClientTickEvent.Post ignored) {
         var level = Minecraft.getInstance().level;
         if (level != trackedLevel) {
             reset(level);
@@ -204,7 +203,7 @@ public final class SkillCastAnimationClient {
     }
 
     @SubscribeEvent
-    public static void onLogout(ClientPlayerNetworkEvent.LoggingOut event) {
+    public static void onLogout(ClientPlayerNetworkEvent.LoggingOut ignored) {
         reset(null);
     }
 

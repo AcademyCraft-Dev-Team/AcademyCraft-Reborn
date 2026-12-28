@@ -88,6 +88,8 @@
     "common.MixinServerLevelNativeStructureDrops",
     "common.MixinServerLevelNativeStructureTick",
     "common.MixinServerLevelTemporalScaling",
+    "common.MixinTemporalRandomBlockTick",
+    "common.MixinTemporalRandomFluidTick",
     "common.MixinServerLevelTimeImmunity",
     "common.MixinServerLevelVectorDefenseFeedback",
     "common.MixinServerPlayer",
@@ -182,7 +184,8 @@
     "client.MixinTemporalQuadParticleGroup",
     "client.MixinTemporalSingleQuadParticle",
     "client.MixinTemporalTrackingEmitter",
-    "client.MixinWeatherEffectRenderer"
+    "client.MixinWeatherEffectRenderer",
+    "client.MixinWindowInputFocus"
   ],
   "injectors": {
     "defaultRequire": 1

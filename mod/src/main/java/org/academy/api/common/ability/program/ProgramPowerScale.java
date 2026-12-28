@@ -36,12 +36,12 @@ public final class ProgramPowerScale {
     }
 
     public static float effectMultiplier(float power) {
-        return marginalCurve(require(power), MIN, DEFAULT, MAX);
+        return marginalCurve(require(power), MIN, MAX);
     }
 
     public static float costMultiplier(float power) {
         return marginalCurve(
-                require(power), MIN_COST_MULTIPLIER, DEFAULT, MAX_COST_MULTIPLIER);
+                require(power), MIN_COST_MULTIPLIER, MAX_COST_MULTIPLIER);
     }
 
     public static float cost(float baseCost, float power) {
@@ -73,7 +73,6 @@ public final class ProgramPowerScale {
     private static float marginalCurve(
             float input,
             float minimumValue,
-            float defaultValue,
             float maximumValue
     ) {
         if (input <= DEFAULT) {
@@ -82,7 +81,7 @@ public final class ProgramPowerScale {
             return cubicHermite(
                     progress,
                     minimumValue,
-                    defaultValue,
+                    DEFAULT,
                     0.0f,
                     DEFAULT_TANGENT * span
             );
@@ -91,7 +90,7 @@ public final class ProgramPowerScale {
         var progress = (input - DEFAULT) / span;
         return cubicHermite(
                 progress,
-                defaultValue,
+                DEFAULT,
                 maximumValue,
                 DEFAULT_TANGENT * span,
                 0.0f

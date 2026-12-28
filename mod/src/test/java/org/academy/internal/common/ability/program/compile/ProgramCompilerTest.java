@@ -14,6 +14,7 @@ import java.util.List;
 import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class ProgramCompilerTest {
@@ -40,6 +41,7 @@ class ProgramCompilerTest {
 
         assertTrue(result.valid(), () -> result.diagnostics().toString());
         var program = result.program();
+        assertNotNull(program);
         assertEquals(0, program.entryNodeId());
         assertEquals(9, program.flowTarget(0, "flow"));
         assertEquals(

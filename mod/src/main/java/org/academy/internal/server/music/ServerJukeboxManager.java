@@ -123,7 +123,7 @@ public final class ServerJukeboxManager {
             return;
         }
         var now = System.currentTimeMillis();
-        var lastRequest = requestCooldowns.getOrDefault(player.getUUID(), 0L);
+        long lastRequest = requestCooldowns.getOrDefault(player.getUUID(), 0L);
         if (now - lastRequest < settings.requestCooldownSeconds * 1000L) {
             var remaining = (settings.requestCooldownSeconds * 1000L - (now - lastRequest) + 999) / 1000;
             player.sendSystemMessage(Component.translatable(

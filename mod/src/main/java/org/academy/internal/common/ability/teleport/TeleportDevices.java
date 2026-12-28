@@ -14,6 +14,7 @@ import org.jspecify.annotations.Nullable;
 
 import java.util.HashMap;
 import java.util.Map;
+import java.util.Objects;
 
 public final class TeleportDevices {
     private record Address(ServerLevel level, BlockPos pos) {}
@@ -57,7 +58,7 @@ public final class TeleportDevices {
                     root.targetState.getValue(BlockStateProperties.HORIZONTAL_FACING), block.getSubBlocks());
             for (var pos : subjects) {
                 var part = parts.get(new Address(origin.level, pos));
-                if (part == null || part.entity.isMain() || !origin.pos.equals(part.entity.mainPos)
+                if (part == null || part.entity.isMain() || !Objects.equals(origin.pos, part.entity.mainPos)
                         || !part.entity.getBlockState().is(block)
                         || part.entity.getBlockState().getValue(BlockStateProperties.HORIZONTAL_FACING)
                         != state.getValue(BlockStateProperties.HORIZONTAL_FACING)

@@ -26,7 +26,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 @Mixin(LevelRenderer.class)
 public abstract class MixinLevelRenderer {
     @Inject(method = "render", at = @At("HEAD"))
-    private void academy$beginDirectionalFields(CallbackInfo ci) {
+    private void academy$beginDirectionalFields(CallbackInfo ignoredCi) {
         ClientAddonHooks.runFrameStarts();
     }
 
@@ -40,29 +40,29 @@ public abstract class MixinLevelRenderer {
             )
     )
     private void renderLevel(
-            GraphicsResourceAllocator resourceAllocator,
-            boolean renderOutline,
-            CameraRenderState cameraState,
-            GpuBufferSlice terrainFog,
-            Vector4f fogColor,
-            boolean shouldRenderSky,
-            boolean consistentDepthRequired,
-            CallbackInfo ci
+            GraphicsResourceAllocator ignoredResourceAllocator,
+            boolean ignoredRenderOutline,
+            CameraRenderState ignoredCameraState,
+            GpuBufferSlice ignoredTerrainFog,
+            Vector4f ignoredFogColor,
+            boolean ignoredShouldRenderSky,
+            boolean ignoredConsistentDepthRequired,
+            CallbackInfo ignoredCi
     ) {
     }
 
     @Inject(method = "submitEntities", at = @At("HEAD"))
-    private void academy$beginWorldEntities(CallbackInfo ci) {
+    private void academy$beginWorldEntities(CallbackInfo ignoredCi) {
         WorldLineOverlayPass.beginEntities();
     }
 
     @Inject(method = "submitBlockEntities", at = @At("HEAD"))
-    private void academy$beginBlockEntities(PoseStack poses, LevelRenderState state, SubmitNodeCollector output, CallbackInfo ci) {
+    private void academy$beginBlockEntities(PoseStack ignoredPoses, LevelRenderState ignoredState, SubmitNodeCollector output, CallbackInfo ignoredCi) {
         WorldLineOverlayPass.beginBlockEntities(output);
     }
 
     @Inject(method = "submitBlockEntities", at = @At("RETURN"))
-    private void academy$endBlockEntities(CallbackInfo ci) {
+    private void academy$endBlockEntities(CallbackInfo ignoredCi) {
         WorldLineOverlayPass.endBlockEntities();
     }
 
@@ -71,7 +71,7 @@ public abstract class MixinLevelRenderer {
             PoseStack poseStack,
             LevelRenderState levelRenderState,
             SubmitNodeCollector output,
-            CallbackInfo ci
+            CallbackInfo ignoredCi
     ) {
         if (!WorldLineOverlayPass.endEntities()) return;
         if (ClientAddonHooks.hasOutlinedTargets()

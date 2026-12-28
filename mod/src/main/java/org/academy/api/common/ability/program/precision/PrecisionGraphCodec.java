@@ -1,5 +1,6 @@
 package org.academy.api.common.ability.program.precision;
 
+import org.jspecify.annotations.Nullable;
 import java.io.*;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -14,7 +15,7 @@ public final class PrecisionGraphCodec {
     private PrecisionGraphCodec() {
     }
 
-    public static byte[] encode(PrecisionGraph graph) {
+    public static byte[] encode(@Nullable PrecisionGraph graph) {
         var validation = graph == null
                 ? PrecisionGraph.EMPTY.validate()
                 : graph.validate();
@@ -51,7 +52,7 @@ public final class PrecisionGraphCodec {
         }
     }
 
-    public static DecodeResult decode(byte[] bytes) {
+    public static DecodeResult decode(byte @Nullable [] bytes) {
         if (bytes == null || bytes.length == 0) {
             return new DecodeResult(PrecisionGraph.EMPTY, PrecisionGraph.Diagnostic.OK);
         }

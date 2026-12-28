@@ -5,11 +5,9 @@ import org.junit.jupiter.api.Test;
 
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.Set;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertThrows;
-import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.*;
 
 class MeshBisectorTest {
     @Test
@@ -98,7 +96,7 @@ class MeshBisectorTest {
 
         assertTrue(result.intersects());
         assertEquals(0, result.capTriangleCount());
-        assertEquals(java.util.Set.of(0), result.uncappedComponents());
+        assertEquals(Set.of(0), result.uncappedComponents());
         assertFalse(result.positive().isEmpty());
         assertFalse(result.negative().isEmpty());
     }

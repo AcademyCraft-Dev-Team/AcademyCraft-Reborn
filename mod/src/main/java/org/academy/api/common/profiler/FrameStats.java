@@ -47,7 +47,7 @@ public final class FrameStats {
         }
 
         var lastIndex = (index - 1 + CAPACITY) % CAPACITY;
-        var p99 = percentile(0.99);
+        var p99 = percentile();
         var frameTimes = new double[size];
         var heap = new double[size];
         for (var i = 0; i < size; i++) {
@@ -68,11 +68,11 @@ public final class FrameStats {
         );
     }
 
-    private static long percentile(double q) {
+    private static long percentile() {
         var arr = new long[size];
         System.arraycopy(frameTimesNs, 0, arr, 0, size);
         Arrays.sort(arr);
-        var pos = (int) ((arr.length - 1) * q);
+        var pos = (int) ((arr.length - 1) * 0.99);
         return arr[pos];
     }
 }

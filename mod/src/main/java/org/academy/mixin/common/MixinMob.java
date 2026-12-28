@@ -17,16 +17,16 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 @Mixin(Mob.class)
 public abstract class MixinMob implements MobGoalAccess {
     @Inject(method = "doHurtTarget", at = @At("HEAD"), cancellable = true)
-    private void academy$blockElectricalAttack(ServerLevel level, Entity target,
+    private void academy$blockElectricalAttack(ServerLevel ignoredLevel, Entity ignoredTarget,
                                                CallbackInfoReturnable<Boolean> cir) {
-        if (AbilityCategories.ELECTROMASTER.get().blocksMobAttack((Mob) (Object) this)) {
+        if (AbilityCategories.ELECTROMASTER.get().blocksMobAttack(Mob.class.cast(this))) {
             cir.setReturnValue(false);
         }
     }
 
     @Inject(method = "serverAiStep", at = @At("HEAD"), cancellable = true)
     private void academy$blockInterruptedAi(CallbackInfo ci) {
-        var mob = (Mob) (Object) this;
+        var mob = Mob.class.cast(this);
         if (AbilityCategories.ELECTROMASTER.get().electricalInterruptionTicks(mob) <= 0) return;
         var verticalVelocity = Math.min(0.0, mob.getDeltaMovement().y);
         mob.stopInPlace();

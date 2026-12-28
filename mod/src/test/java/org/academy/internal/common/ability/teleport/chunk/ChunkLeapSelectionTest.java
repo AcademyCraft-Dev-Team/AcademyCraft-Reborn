@@ -30,6 +30,7 @@ class ChunkLeapSelectionTest {
     void anArbitrarySelectionIsNormalisedToItsTopLeftCorner() {
         var selection = ChunkLeapSelection.of(OVERWORLD,
                 List.of(new ChunkPos(50, 60), new ChunkPos(48, 60), new ChunkPos(50, 55)));
+        assertNotNull(selection);
         assertEquals(48, selection.originChunkX());
         assertEquals(55, selection.originChunkZ());
         assertEquals(3, selection.count());
@@ -42,6 +43,7 @@ class ChunkLeapSelectionTest {
     void reanchoringReusesTheOffsetsSoTheTargetMatchesTheSourceExactly() {
         var source = ChunkLeapSelection.of(OVERWORLD, List.of(
                 new ChunkPos(0, 0), new ChunkPos(4, 0), new ChunkPos(4, 4)));
+        assertNotNull(source);
         var target = source.anchoredAt(NETHER, new ChunkPos(-100, 300));
         assertEquals(source.offsets(), target.offsets(), "the shape must be identical");
         assertEquals(source.count(), target.count());
@@ -54,6 +56,7 @@ class ChunkLeapSelectionTest {
     void duplicatesCollapse() {
         var selection = ChunkLeapSelection.of(OVERWORLD,
                 List.of(new ChunkPos(1, 1), new ChunkPos(1, 1), new ChunkPos(2, 1)));
+        assertNotNull(selection);
         assertEquals(2, selection.count());
     }
 
@@ -66,15 +69,18 @@ class ChunkLeapSelectionTest {
     void boundingBoxIsReportedSeparatelyFromTheSelection() {
         var lShape = ChunkLeapSelection.of(OVERWORLD, List.of(
                 new ChunkPos(0, 0), new ChunkPos(0, 1), new ChunkPos(1, 1)));
+        assertNotNull(lShape);
         assertEquals(3, lShape.count());
-        assertEquals(4, lShape.bounds().chunkCount());
-        assertNotNull(lShape.bounds());
+        var bounds = lShape.bounds();
+        assertNotNull(bounds);
+        assertEquals(4, bounds.chunkCount());
     }
 
     @Test
     void aSelectionSpanningBeyondTheOffsetLimitDropsTheFarChunks() {
         var selection = ChunkLeapSelection.of(OVERWORLD, List.of(
                 new ChunkPos(0, 0), new ChunkPos(ChunkLeapSelection.MAX_OFFSET + 5, 0)));
+        assertNotNull(selection);
         assertEquals(1, selection.count(), "the unrepresentable chunk must be dropped, not wrapped");
     }
 

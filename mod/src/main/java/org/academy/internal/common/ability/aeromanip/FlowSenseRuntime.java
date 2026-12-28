@@ -14,6 +14,7 @@ import org.academy.internal.common.ability.Skills;
 import org.academy.internal.common.ability.aeromanip.network.FlowSensePacket;
 
 import java.util.*;
+import org.academy.internal.common.sounds.SkillSounds;
 
 @EventBusSubscriber
 public final class FlowSenseRuntime {
@@ -41,7 +42,7 @@ public final class FlowSenseRuntime {
     @SubscribeEvent public static void changedDimension(PlayerEvent.PlayerChangedDimensionEvent event) {
         if (event.getEntity() instanceof ServerPlayer player) stop(player);
     }
-    @SubscribeEvent public static void stopped(ServerStoppedEvent event) { ACTIVE.clear(); }
+    @SubscribeEvent public static void stopped(ServerStoppedEvent ignored) { ACTIVE.clear(); }
     private record Sent(FlowSensePacket.Sample sample, long tick) { }
     private static final class Observation implements AreaQueryService.Effect {
         final ServerPlayer owner;
@@ -66,6 +67,7 @@ public final class FlowSenseRuntime {
             var sample = FlowSensePacket.Sample.of(target);
             var previous = sent.get(target.getId());
             if (previous == null || !previous.sample.equals(sample) || tick - previous.tick >= 20) {
+                if (previous == null) SkillSounds.FLOW_SENSE_SENSE.pulse(owner, owner.position(), 20);
                 updates.add(sample); sent.put(target.getId(), new Sent(sample, tick)); removals.remove(target.getId());
             }
             if (tick - lastActivity >= interval) { Skills.FLOW_SENSE.get().reportActivity(owner, true); lastActivity = tick; }
@@ -78,7 +80,7 @@ public final class FlowSenseRuntime {
             var removed = new ArrayList<Integer>();
             var cursor = removals.iterator();
             while (cursor.hasNext() && removed.size() < FlowSensePacket.MAX_BATCH) { removed.add(cursor.next()); cursor.remove(); }
-            int lease = (int) Math.clamp(Math.max(60, query.maximumDelayTicks() * 2 + 40
+            int lease = Math.clamp(Math.max(60, query.maximumDelayTicks() * 2 + 40
                     + (long) query.trackedCount() * interval * 2 / maximum), 60, 600);
             new FlowSensePacket(dimension.dimension().identifier(), session, tick, lease, (float) range,
                     false, updates, removed).sendTo(owner);

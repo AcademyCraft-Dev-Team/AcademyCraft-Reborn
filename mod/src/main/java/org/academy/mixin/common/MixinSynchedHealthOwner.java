@@ -24,7 +24,7 @@ public abstract class MixinSynchedHealthOwner {
     @Shadow @Final private SyncedDataHolder entity;
 
     @Inject(method = "<init>", at = @At("RETURN"))
-    private void academy$bindHealthItem(SyncedDataHolder holder, SynchedEntityData.DataItem<?>[] items, CallbackInfo ci) {
+    private void academy$bindHealthItem(SyncedDataHolder holder, SynchedEntityData.DataItem<?>[] items, CallbackInfo ignoredCi) {
         if (holder instanceof LivingEntity living) {
             var id = LivingEntity.DATA_HEALTH_ID.id();
             if (id < items.length) ((HealthDataOwner) items[id]).academy$bindHealthOwner(living);
@@ -45,14 +45,14 @@ public abstract class MixinSynchedHealthOwner {
 
     @ModifyVariable(method = "set(Lnet/minecraft/network/syncher/EntityDataAccessor;Ljava/lang/Object;)V",
             at = @At("HEAD"), argsOnly = true, ordinal = 0)
-    private Object academy$boundHealthSet(Object requested, EntityDataAccessor<?> accessor, Object value) {
+    private Object academy$boundHealthSet(Object requested, EntityDataAccessor<?> accessor, Object ignoredValue) {
         return academy$boundHealth(accessor, requested);
     }
 
     @ModifyVariable(method = "set(Lnet/minecraft/network/syncher/EntityDataAccessor;Ljava/lang/Object;Z)V",
             at = @At("HEAD"), argsOnly = true, ordinal = 0)
     private Object academy$boundForcedHealthSet(Object requested, EntityDataAccessor<?> accessor,
-                                               Object value, boolean forceDirty) {
+                                               Object ignoredValue, boolean ignoredForceDirty) {
         return academy$boundHealth(accessor, requested);
     }
 

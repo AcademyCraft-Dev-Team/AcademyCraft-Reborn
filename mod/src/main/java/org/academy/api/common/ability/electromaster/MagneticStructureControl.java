@@ -69,7 +69,7 @@ public final class MagneticStructureControl {
 
     public static Vec3 calculatePullVelocity(Vec3 currentVelocity, Vec3 origin, Vec3 target,
                                              Vec3 fallbackDirection, double maxSpeed, double stopDistance) {
-        if (!finite(currentVelocity) || !finite(origin) || !finite(target) || !finite(fallbackDirection)) {
+        if (isNonFinite(currentVelocity) || isNonFinite(origin) || isNonFinite(target) || isNonFinite(fallbackDirection)) {
             return Vec3.ZERO;
         }
         var direction = target.subtract(origin);
@@ -86,9 +86,9 @@ public final class MagneticStructureControl {
     }
 
 
-    private static boolean finite(Vec3 value) {
-        return Double.isFinite(value.x)
-                && Double.isFinite(value.y) && Double.isFinite(value.z);
+    private static boolean isNonFinite(Vec3 value) {
+        return !Double.isFinite(value.x)
+                || !Double.isFinite(value.y) || !Double.isFinite(value.z);
     }
 
     private static void requireMass(double value) {

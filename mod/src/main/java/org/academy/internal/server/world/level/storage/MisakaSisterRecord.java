@@ -187,9 +187,7 @@ public final class MisakaSisterRecord {
         record.lastKnownBlockPos = network.lastKnownBlockPos() == null
                 ? null
                 : network.lastKnownBlockPos().immutable();
-        record.lastKnownDimension = network.lastKnownDimension() == null
-                ? MisakaSavedDataCodecs.DEFAULT_OVERWORLD
-                : network.lastKnownDimension();
+        record.lastKnownDimension = network.lastKnownDimension();
         record.wanderStyle = network.wanderStyle();
         record.awakeWindowEndGameTime = awake.awakeWindowEndGameTime();
         record.awakeSpottedNames.addAll(awake.awakeSpottedNames());

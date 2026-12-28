@@ -11,8 +11,8 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 @Mixin(EntityHitboxDebugRenderer.class)
 public abstract class MixinEntityHitboxDebugRenderer {
     @Inject(method = "showHitboxes", at = @At("HEAD"), cancellable = true)
-    private void academy$skipProjectionEnvelope(Entity entity, float partialTick,
-                                                boolean serverEntity, CallbackInfo ci) {
+    private void academy$skipProjectionEnvelope(Entity entity, float ignoredPartialTick,
+                                                boolean ignoredServerEntity, CallbackInfo ci) {
         if (entity instanceof NativeStructureProjectionEntity) {
             ci.cancel();
         }

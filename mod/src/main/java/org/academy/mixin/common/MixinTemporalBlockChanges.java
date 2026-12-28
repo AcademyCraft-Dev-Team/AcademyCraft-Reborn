@@ -23,7 +23,7 @@ abstract class MixinTemporalBlockChanges {
         if (old != state && level instanceof ServerLevel server) {
             TemporalBlockHistory.changed(server, pos, old, state, flags);
         }
-        if (old != state) ErodedBlocks.changed((LevelChunk) (Object) this, pos, state);
+        if (old != state) ErodedBlocks.changed(LevelChunk.class.cast(this), pos, state);
         return old;
     }
 }

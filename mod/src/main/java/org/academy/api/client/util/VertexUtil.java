@@ -84,13 +84,10 @@ public final class VertexUtil {
                 var faceNormalXd = Mth.cos(midAngled);
                 var faceNormalZd = Mth.sin(midAngled);
 
-                var nx = faceNormalXd;
-                var nz = faceNormalZd;
-
-                vertexBuffer[vertexIndex++] = new float[]{x1d, yTop, z1d, u1f, vTopf, nx, 0f, nz};
-                vertexBuffer[vertexIndex++] = new float[]{x2d, yTop, z2d, u2f, vTopf, nx, 0f, nz};
-                vertexBuffer[vertexIndex++] = new float[]{x2d, yBottom, z2d, u2f, vBottomf, nx, 0f, nz};
-                vertexBuffer[vertexIndex++] = new float[]{x1d, yBottom, z1d, u1f, vBottomf, nx, 0f, nz};
+                vertexBuffer[vertexIndex++] = new float[]{x1d, yTop, z1d, u1f, vTopf, faceNormalXd, 0f, faceNormalZd};
+                vertexBuffer[vertexIndex++] = new float[]{x2d, yTop, z2d, u2f, vTopf, faceNormalXd, 0f, faceNormalZd};
+                vertexBuffer[vertexIndex++] = new float[]{x2d, yBottom, z2d, u2f, vBottomf, faceNormalXd, 0f, faceNormalZd};
+                vertexBuffer[vertexIndex++] = new float[]{x1d, yBottom, z1d, u1f, vBottomf, faceNormalXd, 0f, faceNormalZd};
             }
 
             if (capped) {
@@ -183,19 +180,14 @@ public final class VertexUtil {
                 var nx2f = Mth.cos(angle2d);
                 var nz2f = Mth.sin(angle2d);
 
-                var x1f = x1d;
-                var z1f = z1d;
-                var x2f = x2d;
-                var z2f = z2d;
+                vertexBuffer[vertexIndex++] = new float[]{x1d, yTop, z1d, nx1f, 0f, nz1f};
+                vertexBuffer[vertexIndex++] = new float[]{x2d, yTop, z2d, nx2f, 0f, nz2f};
 
-                vertexBuffer[vertexIndex++] = new float[]{x1f, yTop, z1f, nx1f, 0f, nz1f};
-                vertexBuffer[vertexIndex++] = new float[]{x2f, yTop, z2f, nx2f, 0f, nz2f};
+                vertexBuffer[vertexIndex++] = new float[]{x1d, yBottom, z1d, nx1f, 0f, nz1f};
+                vertexBuffer[vertexIndex++] = new float[]{x2d, yBottom, z2d, nx2f, 0f, nz2f};
 
-                vertexBuffer[vertexIndex++] = new float[]{x1f, yBottom, z1f, nx1f, 0f, nz1f};
-                vertexBuffer[vertexIndex++] = new float[]{x2f, yBottom, z2f, nx2f, 0f, nz2f};
-
-                vertexBuffer[vertexIndex++] = new float[]{x1f, yTop, z1f, nx1f, 0f, nz1f};
-                vertexBuffer[vertexIndex++] = new float[]{x1f, yBottom, z1f, nx1f, 0f, nz1f};
+                vertexBuffer[vertexIndex++] = new float[]{x1d, yTop, z1d, nx1f, 0f, nz1f};
+                vertexBuffer[vertexIndex++] = new float[]{x1d, yBottom, z1d, nx1f, 0f, nz1f};
             }
 
             return vertexBuffer;

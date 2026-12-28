@@ -94,9 +94,8 @@ public final class MusicServerGameTests {
                 MusicRoomManager.create(player, "TestRoom");
                 // 回归：修复前 queueAdd 只入队不开播，房间会一直静默喵.
                 MusicRoomManager.queueAdd(player, track("1001", 120));
-                var timeline = MusicRoomManager.timelineOf(player).orElse(null);
-                helper.assertTrue(timeline != null,
-                        "Adding a track to an idle room must start playback");
+                var timeline = MusicRoomManager.timelineOf(player)
+                        .orElseThrow(() -> helper.assertionException(Component.literal("Adding a track to an idle room must start playback")));
                 helper.assertTrue("1001".equals(timeline.entry().trackId()),
                         "The queued track must become the current track");
                 helper.assertTrue(MusicRoomManager.queueOf(player).entries().isEmpty(),
@@ -118,9 +117,8 @@ public final class MusicServerGameTests {
             });
             case "jukebox_request_starts_playback" -> withPlayer(helper, "music-c", player -> {
                 ServerJukeboxManager.request(player, track("3001", 120));
-                var timeline = ServerJukeboxManager.timeline().orElse(null);
-                helper.assertTrue(timeline != null,
-                        "A jukebox request must start playback for the server");
+                var timeline = ServerJukeboxManager.timeline()
+                        .orElseThrow(() -> helper.assertionException(Component.literal("A jukebox request must start playback for the server")));
                 helper.assertTrue("3001".equals(timeline.entry().trackId()),
                         "The requested track must be the current jukebox track");
             });
@@ -131,7 +129,7 @@ public final class MusicServerGameTests {
                 var loaded = MusicRoomStore.load();
                 helper.assertTrue(!loaded.isEmpty(),
                         "Saving must produce a readable room snapshot");
-                var snapshot = loaded.get(0);
+                var snapshot = loaded.getFirst();
                 helper.assertTrue("PersistRoom".equals(snapshot.name()),
                         "The room name must survive a save/load round trip");
                 helper.assertTrue(snapshot.currentEntry() != null

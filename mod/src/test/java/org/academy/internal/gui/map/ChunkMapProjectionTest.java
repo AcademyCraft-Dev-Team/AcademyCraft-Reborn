@@ -15,15 +15,16 @@ class ChunkMapProjectionTest {
         return new ChunkMapRenderer.Geometry(LEFT, TOP, WIDTH, HEIGHT, centreChunkX, centreChunkZ, zoom);
     }
 
-    private static double screenX(ChunkMapRenderer.Geometry g, double chunkX) {
-        return LEFT + WIDTH / 2.0 + (chunkX - g.centerChunkX()) * g.chunkSize();
+    private static double screenXAtChunkFive(ChunkMapRenderer.Geometry g) {
+        return LEFT + WIDTH / 2.0 + (5.0 - g.centerChunkX()) * g.chunkSize();
     }
 
     private static double blockX(ChunkMapRenderer.Geometry g, double mouseX) {
         return g.centerChunkX() * 16.0 + (mouseX - LEFT - WIDTH / 2.0) * 16.0 / g.chunkSize();
     }
 
-    private static double blockZ(ChunkMapRenderer.Geometry g, double mouseY) {
+    private static double blockZAtScreenCenter(ChunkMapRenderer.Geometry g) {
+        double mouseY = TOP + HEIGHT / 2.0;
         return g.centerChunkZ() * 16.0 + (mouseY - TOP - HEIGHT / 2.0) * 16.0 / g.chunkSize();
     }
 
@@ -32,7 +33,7 @@ class ChunkMapProjectionTest {
         for (var zoom : new double[]{0.25, 0.5, 1.0, 2.0, 3.0, 8.0}) {
             var g = geometry(zoom, 100.0, -40.0);
             assertEquals(1600.0, blockX(g, LEFT + WIDTH / 2.0), 1.0e-6, "zoom " + zoom);
-            assertEquals(-640.0, blockZ(g, TOP + HEIGHT / 2.0), 1.0e-6, "zoom " + zoom);
+            assertEquals(-640.0, blockZAtScreenCenter(g), 1.0e-6, "zoom " + zoom);
         }
     }
 
@@ -40,7 +41,7 @@ class ChunkMapProjectionTest {
     void aPointFiveChunksRightIsEightyBlocksRightAtEveryZoom() {
         for (var zoom : new double[]{0.5, 1.0, 3.0}) {
             var g = geometry(zoom, 0.0, 0.0);
-            var pixel = screenX(g, 5.0);
+            var pixel = screenXAtChunkFive(g);
             assertEquals(80.0, blockX(g, pixel), 1.0e-6,
                     "zoom " + zoom + " must map 5 chunks to 80 blocks");
         }

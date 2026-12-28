@@ -5,6 +5,7 @@ import org.academy.AcademyCraft
 import org.lwjgl.system.MemoryStack
 import org.lwjgl.util.freetype.FT_Face
 import org.lwjgl.util.freetype.FreeType
+import java.lang.Long.toHexString
 import java.nio.ByteBuffer
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.CopyOnWriteArrayList
@@ -38,7 +39,7 @@ object FontRepository {
             if (FreeType.FT_Init_FreeType(pp) != 0) throw RuntimeException("Failed to initialize FreeType")
             library = pp.get(0)
         }
-        LOGGER.info("[FontRepository] FreeType initialized (library=0x{})", java.lang.Long.toHexString(library))
+        LOGGER.info("[FontRepository] FreeType initialized (library=0x{})", toHexString(library))
     }
 
     fun isFontsReady(): Boolean = fontsReady

@@ -37,7 +37,7 @@ public final class StructureCaptureExtractions {
     public static StructureExtraction.Limits limits(double estimatedMass) {
 
         double force = Double.isFinite(estimatedMass) && estimatedMass > 0
-                ? Math.min(StructureExtraction.Limits.MAX_FORCE, Math.max(10_000, estimatedMass * 40)) : 10_000;
+                ? Math.clamp(estimatedMass * 40, 10_000, StructureExtraction.Limits.MAX_FORCE) : 10_000;
         return new StructureExtraction.Limits(8, 40, force, 0, StructureExtraction.MAX_SHAPE_TESTS);
     }
 
@@ -120,11 +120,10 @@ public final class StructureCaptureExtractions {
             if (!preparation.active()) return preparation.finish(rejected("extraction_preparation_cancelled"));
             if (inspected.value().isEmpty()) return preparation.observation(inspected.status(), inspected.detail());
             selection = inspected.value().orElseThrow();
-            capture = selection.request();
-        } else {
-            if (!STRUCTURES.upgrades().current(host, selection)) return preparation.finish(rejected("capture_source_changed_during_preparation"));
-            capture = selection.request();
+        } else if (!STRUCTURES.upgrades().current(host, selection)) {
+            return preparation.finish(rejected("capture_source_changed_during_preparation"));
         }
+        capture = selection.request();
         var estimate = STRUCTURES.upgrades().estimateMass(host, capture);
         if (estimate.isEmpty()) return preparation.finish(rejected("extraction_backend_unavailable"));
         double mass = estimate.getAsDouble();
@@ -268,7 +267,7 @@ public final class StructureCaptureExtractions {
         stop(session);
     }
 
-    static boolean owns(Object expectedHost, UUID expectedActor, UUID expectedControl,
+    static boolean owns(@Nullable Object expectedHost, UUID expectedActor, UUID expectedControl,
                         Object host, UUID actor, UUID control) {
         return expectedHost != null && expectedHost == host && expectedActor.equals(actor) && expectedControl.equals(control);
     }

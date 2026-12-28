@@ -1,5 +1,7 @@
 package org.academy.api.common.structure.upgrade;
 
+import net.minecraft.world.phys.Vec3;
+import org.academy.internal.common.structure.upgrade.control.ExtractionController;
 import org.junit.jupiter.api.Test;
 
 import java.util.Optional;
@@ -13,10 +15,10 @@ class StructureCaptureExtractionsTest {
 
         var limits = StructureCaptureExtractions.limits(1024);
         assertTrue(limits.maxForce() / 1024 >= limits.maxLinearAcceleration());
-        var step = org.academy.internal.common.structure.upgrade.control.ExtractionController.step(
-                net.minecraft.world.phys.Vec3.ZERO, net.minecraft.world.phys.Vec3.ZERO,
-                new net.minecraft.world.phys.Vec3(0, -9.81, 0), 1024,
-                new net.minecraft.world.phys.Vec3(0, 3, 0), limits, .025);
+        var step = ExtractionController.step(
+                Vec3.ZERO, Vec3.ZERO,
+                new Vec3(0, -9.81, 0), 1024,
+                new Vec3(0, 3, 0), limits, .025);
         assertTrue(step.displacement().y > 0);
         assertTrue(step.force() <= limits.maxForce());
         assertEquals(10_000, StructureCaptureExtractions.limits(Double.NaN).maxForce());

@@ -7,6 +7,7 @@ import org.academy.internal.common.ability.shared.linear.LinearAttackPayload;
 import org.academy.internal.common.ability.shared.linear.LinearReflectionResolver;
 import org.academy.internal.common.ability.shared.linear.LinearSegment;
 import org.academy.internal.common.ability.shared.linear.ResolvedLinearAttack;
+import org.jspecify.annotations.Nullable;
 
 import java.util.UUID;
 
@@ -84,8 +85,8 @@ public final class ContinuousBeamReflection {
     }
 
     static boolean isCandidateEligible(
-            UUID leasedReflectorId,
-            UUID candidateId,
+            @Nullable UUID leasedReflectorId,
+            @Nullable UUID candidateId,
             boolean active,
             boolean leaseMaintainable
     ) {

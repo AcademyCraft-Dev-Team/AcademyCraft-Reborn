@@ -15,13 +15,13 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 public abstract class MixinItemInHandLayer {
     @Inject(method = "submit", at = @At("HEAD"))
     private void academy$beginThirdPersonItems(
-            PoseStack poseStack,
-            SubmitNodeCollector submitNodeCollector,
-            int lightCoords,
+            PoseStack ignoredPoseStack,
+            SubmitNodeCollector ignoredSubmitNodeCollector,
+            int ignoredLightCoords,
             ArmedEntityRenderState state,
-            float yRot,
-            float xRot,
-            CallbackInfo ci
+            float ignoredYRot,
+            float ignoredXRot,
+            CallbackInfo ignoredCi
     ) {
         if (state instanceof AvatarRenderState avatar) {
             ThirdPersonItemSurface.beginOwner(avatar.id, avatar.x, avatar.y, avatar.z);
@@ -30,13 +30,13 @@ public abstract class MixinItemInHandLayer {
 
     @Inject(method = "submit", at = @At("RETURN"))
     private void academy$endThirdPersonItems(
-            PoseStack poseStack,
-            SubmitNodeCollector submitNodeCollector,
-            int lightCoords,
-            ArmedEntityRenderState state,
-            float yRot,
-            float xRot,
-            CallbackInfo ci
+            PoseStack ignoredPoseStack,
+            SubmitNodeCollector ignoredSubmitNodeCollector,
+            int ignoredLightCoords,
+            ArmedEntityRenderState ignoredState,
+            float ignoredYRot,
+            float ignoredXRot,
+            CallbackInfo ignoredCi
     ) {
         ThirdPersonItemSurface.endOwner();
     }

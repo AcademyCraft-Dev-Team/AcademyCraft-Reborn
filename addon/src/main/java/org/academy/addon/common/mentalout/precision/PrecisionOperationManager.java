@@ -522,7 +522,7 @@ public final class PrecisionOperationManager {
 
         public ResultPacket(
                 int slot,
-                FeedbackType type,
+                @Nullable FeedbackType type,
                 long revision,
                 PrecisionGraph.Diagnostic diagnostic,
                 int nodeId,

@@ -12,7 +12,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 public abstract class MixinPlayerWingFlightPose {
     @Inject(method = "getDesiredPose", at = @At("HEAD"), cancellable = true)
     private void academy$useCompactWingFlightPose(CallbackInfoReturnable<Pose> cir) {
-        var player = (Player) (Object) this;
+        var player = Player.class.cast(this);
         if (WingFlightPose.usesCompactCollision(player)) {
             cir.setReturnValue(Pose.FALL_FLYING);
         }

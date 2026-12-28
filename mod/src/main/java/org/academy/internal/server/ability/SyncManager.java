@@ -52,11 +52,11 @@ public class SyncManager implements AbilitySync {
         }) != null;
     }
 
-    void registerPlayer(UUID uuid) {
+    void registerPlayer(@Nullable UUID uuid) {
         if (uuid != null) playerSyncQueueMap.put(uuid, ConcurrentHashMap.newKeySet());
     }
 
-    void unregisterPlayer(UUID uuid) {
+    void unregisterPlayer(@Nullable UUID uuid) {
         if (uuid != null) playerSyncQueueMap.remove(uuid);
     }
 

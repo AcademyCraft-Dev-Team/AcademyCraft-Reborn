@@ -19,7 +19,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 public abstract class MixinClientEntity {
     @Inject(method = "remove", at = @At("HEAD"), cancellable = true)
     private void academy$protectVectorReflectionRemoval(Entity.RemovalReason reason, CallbackInfo ci) {
-        if ((Object) this instanceof LocalPlayer player
+        if (Entity.class.cast(this) instanceof LocalPlayer player
                 && VectorReflectionClientRuntime.isProtected(player)
                 && reason != Entity.RemovalReason.CHANGED_DIMENSION
                 && reason != Entity.RemovalReason.UNLOADED_WITH_PLAYER) {
@@ -30,7 +30,7 @@ public abstract class MixinClientEntity {
 
     @Inject(method = "isAlive", at = @At("RETURN"), cancellable = true)
     private void academy$protectVectorReflectionAlive(CallbackInfoReturnable<Boolean> cir) {
-        if ((Object) this instanceof LocalPlayer player
+        if (Entity.class.cast(this) instanceof LocalPlayer player
                 && VectorReflectionClientRuntime.isProtected(player)) {
             cir.setReturnValue(true);
         }
@@ -38,7 +38,7 @@ public abstract class MixinClientEntity {
 
     @Inject(method = "isInvisible", at = @At("RETURN"), cancellable = true)
     private void academy$protectVectorReflectionVisibility(CallbackInfoReturnable<Boolean> cir) {
-        if ((Object) this instanceof LocalPlayer player
+        if (Entity.class.cast(this) instanceof LocalPlayer player
                 && VectorReflectionClientRuntime.shouldPreventInvisibility(player)) {
             cir.setReturnValue(false);
         }
@@ -46,21 +46,21 @@ public abstract class MixinClientEntity {
 
     @ModifyVariable(method = "setTicksFrozen", at = @At("HEAD"), argsOnly = true)
     private int academy$protectVectorReflectionFrozenTicks(int ticks) {
-        return ticks > 0 && (Object) this instanceof LocalPlayer player
+        return ticks > 0 && Entity.class.cast(this) instanceof LocalPlayer player
                 && VectorReflectionClientRuntime.isProtected(player) ? 0 : ticks;
     }
 
     @Inject(method = "setInvisible", at = @At("HEAD"), cancellable = true)
     private void academy$protectVectorReflectionSetInvisible(boolean invisible, CallbackInfo ci) {
-        if (invisible && (Object) this instanceof LocalPlayer player
+        if (invisible && Entity.class.cast(this) instanceof LocalPlayer player
                 && VectorReflectionClientRuntime.shouldPreventInvisibility(player)) {
             ci.cancel();
         }
     }
 
     @Inject(method = "kill", at = @At("HEAD"), cancellable = true)
-    private void academy$protectVectorReflectionKill(ServerLevel level, CallbackInfo ci) {
-        if ((Object) this instanceof LocalPlayer player
+    private void academy$protectVectorReflectionKill(ServerLevel ignoredLevel, CallbackInfo ci) {
+        if (Entity.class.cast(this) instanceof LocalPlayer player
                 && VectorReflectionClientRuntime.isProtected(player)) {
             VectorReflectionClientRuntime.sanitize(player);
             ci.cancel();
@@ -69,10 +69,10 @@ public abstract class MixinClientEntity {
 
     @Inject(method = "hurtClient", at = @At("HEAD"), cancellable = true)
     private void academy$protectVectorReflectionDamage(
-            DamageSource source,
+            DamageSource ignoredSource,
             CallbackInfoReturnable<Boolean> cir
     ) {
-        if ((Object) this instanceof LocalPlayer player
+        if (Entity.class.cast(this) instanceof LocalPlayer player
                 && VectorReflectionClientRuntime.isProtected(player)) {
             VectorReflectionClientRuntime.sanitize(player);
             cir.setReturnValue(false);
@@ -81,7 +81,7 @@ public abstract class MixinClientEntity {
 
     @Inject(method = "markHurt", at = @At("HEAD"), cancellable = true)
     private void academy$protectVectorDamageMarker(CallbackInfo ci) {
-        if ((Object) this instanceof LocalPlayer player
+        if (Entity.class.cast(this) instanceof LocalPlayer player
                 && VectorReflectionClientRuntime.isProtected(player)) {
             VectorReflectionClientRuntime.sanitize(player);
             ci.cancel();

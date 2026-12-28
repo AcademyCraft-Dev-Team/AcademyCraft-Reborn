@@ -21,7 +21,7 @@ public final class BallLightningArcEmitter {
                 number("branch_count", 4), number("opacity", 1), number("detail", 1));
     }
 
-    public static SimNode create(VfxBlock block, PortValueSource ports) {
+    public static SimNode create(VfxBlock block, PortValueSource ignoredPorts) {
         var group = ArcGroups.next();
         float[] epoch = {Float.NaN};
         return (buffer, ctx) -> {

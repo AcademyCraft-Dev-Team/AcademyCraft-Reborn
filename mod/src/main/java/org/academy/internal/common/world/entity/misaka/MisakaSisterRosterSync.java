@@ -14,6 +14,7 @@ import org.academy.internal.server.misaka.MisakaNetworkCoverage;
 import org.academy.internal.server.world.level.storage.MisakaSisterRecord;
 import org.academy.internal.server.world.level.storage.MisakaSisterRoster;
 
+import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -22,10 +23,12 @@ public final class MisakaSisterRosterSync {
     }
 
     public static void ensureRegistered(MisakaSisterEntity sister) {
-        if (sister.level().isClientSide() || sister.level().getServer() == null) {
+        if (sister.level().isClientSide()) return;
+        var server = sister.level().getServer();
+        if (server == null) {
             return;
         }
-        var roster = MisakaSisterRoster.get(sister.level().getServer());
+        var roster = MisakaSisterRoster.get(server);
 
         if (sister.misakaUuid != null) {
             var existing = roster.get(sister.misakaUuid);
@@ -107,10 +110,12 @@ public final class MisakaSisterRosterSync {
 
     public static void syncFromRosterIfDirty(MisakaSisterEntity sister) {
         ensureRegistered(sister);
-        if (sister.misakaUuid == null || sister.level().getServer() == null) {
+        if (sister.misakaUuid == null) return;
+        var server = sister.level().getServer();
+        if (server == null) {
             return;
         }
-        var roster = MisakaSisterRoster.get(sister.level().getServer());
+        var roster = MisakaSisterRoster.get(server);
         boolean dirty = roster.consumeEntitySyncDirty(sister.misakaUuid);
         if (!dirty && !sister.needsInitialRosterSync()) {
             return;
@@ -146,12 +151,13 @@ public final class MisakaSisterRosterSync {
     }
 
     public static void syncStarvingToRoster(MisakaSisterEntity sister) {
-        if (sister.misakaUuid == null || sister.level().getServer() == null) {
+        if (sister.misakaUuid == null) return;
+        var server = sister.level().getServer();
+        if (server == null) {
             return;
         }
         boolean starvingNow = sister.getFoodData().getFoodLevel() == 0;
         sister.getEntityData().set(MisakaSisterEntity.STARVING, starvingNow);
-        var server = sister.level().getServer();
         var roster = MisakaSisterRoster.get(server);
         var existing = roster.get(sister.misakaUuid);
         if (existing.isEmpty() || existing.get().starving == starvingNow) {
@@ -163,7 +169,9 @@ public final class MisakaSisterRosterSync {
     }
 
     public static void updateLastKnownChunk(MisakaSisterEntity sister) {
-        if (sister.misakaUuid == null || sister.level().getServer() == null) {
+        if (sister.misakaUuid == null) return;
+        var server = sister.level().getServer();
+        if (server == null) {
             return;
         }
         MisakaLoadedSisterIndex.put(sister);
@@ -171,7 +179,7 @@ public final class MisakaSisterRosterSync {
         var feet = sister.blockPosition();
         sister.rosterRecord().ifPresent(record -> {
             boolean sameChunk = chunk.equals(record.lastKnownChunk);
-            boolean sameBlock = feet.equals(record.lastKnownBlockPos);
+            boolean sameBlock = Objects.equals(feet, record.lastKnownBlockPos);
             boolean sameDim = sister.level().dimension().equals(record.lastKnownDimension);
             if (sameChunk && sameBlock && sameDim) {
                 return;
@@ -179,7 +187,7 @@ public final class MisakaSisterRosterSync {
             record.lastKnownChunk = chunk;
             record.lastKnownBlockPos = feet.immutable();
             record.lastKnownDimension = sister.level().dimension();
-            MisakaSisterRoster.get(sister.level().getServer()).setDirty();
+            MisakaSisterRoster.get(server).setDirty();
             if (!sameChunk || !sameDim) {
                 recheckNetworkCoverage(sister, record);
             }

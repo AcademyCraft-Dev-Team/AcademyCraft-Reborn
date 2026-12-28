@@ -143,7 +143,6 @@ class PrecisionOperationScreen(
         }
     }
 
-    @Suppress("DuplicatedCode")
     private fun syncLayout() {
         if (!::layout.isInitialized || layout.panel.width <= 0.0f || layout.root.isLayoutDirty) return
         val panel = rect(layout.panel)
@@ -165,9 +164,9 @@ class PrecisionOperationScreen(
         updateSearchBounds()
     }
 
-    private fun applySidebarLayout(preserveView: Boolean) {
-        val centerX = if (preserveView && canvasW > 0) screenToGraphX(canvasX + canvasW / 2.0) else 0.0
-        val centerY = if (preserveView && canvasH > 0) screenToGraphY(canvasY + canvasH / 2.0) else 0.0
+    private fun applySidebarLayout() {
+        val centerX = if (canvasW > 0) screenToGraphX(canvasX + canvasW / 2.0) else 0.0
+        val centerY = if (canvasH > 0) screenToGraphY(canvasY + canvasH / 2.0) else 0.0
         val geometry = PrecisionEditorGeometry.layout(width, height, leftCollapsed, rightCollapsed)
         compactLeft = geometry.compactLeft()
         compactRight = geometry.compactRight()
@@ -184,10 +183,8 @@ class PrecisionOperationScreen(
             layout.inspector.layoutParams.width(rightW.toFloat())
             layout.root.requestLayout()
         }
-        if (preserveView) {
-            panX = canvasW / 2.0 - centerX * zoom
-            panY = canvasH / 2.0 - centerY * zoom
-        }
+        panX = canvasW / 2.0 - centerX * zoom
+        panY = canvasH / 2.0 - centerY * zoom
         updateSearchBounds()
     }
 
@@ -347,7 +344,7 @@ class PrecisionOperationScreen(
         )
         val collapse = paletteCollapseBounds()
         button(graphics, collapse.x, collapse.y, collapse.width, collapse.height, Component.literal("«"),
-            mouseX, mouseY, false, false)
+            mouseX, mouseY, selected = false, small = false)
         val tabY = canvasY + PALETTE_TAB_OFFSET_Y
         val tabW = maxOf(16, (w - 8) / PrecisionGraph.NodeGroup.entries.size)
         for (index in PrecisionGraph.NodeGroup.entries.indices) {
@@ -536,7 +533,7 @@ class PrecisionOperationScreen(
         )
         val collapse = inspectorCollapseBounds()
         button(graphics, collapse.x, collapse.y, collapse.width, collapse.height, Component.literal("»"),
-            mouseX, mouseY, false, false)
+            mouseX, mouseY, selected = false, small = false)
         val selected = node(selectedNode)
         if (selected == null) {
             smallText(
@@ -901,7 +898,7 @@ class PrecisionOperationScreen(
             updateSearchBounds()
         } else {
             leftCollapsed = !leftCollapsed
-            applySidebarLayout(true)
+            applySidebarLayout()
         }
     }
 
@@ -912,7 +909,7 @@ class PrecisionOperationScreen(
             updateSearchBounds()
         } else {
             rightCollapsed = !rightCollapsed
-            applySidebarLayout(true)
+            applySidebarLayout()
         }
     }
 

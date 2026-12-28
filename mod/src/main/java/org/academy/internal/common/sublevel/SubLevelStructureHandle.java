@@ -127,11 +127,12 @@ public final class SubLevelStructureHandle implements StructureHandle {
         public StructureWriteResult compareAndSet(BlockPos localPosition, StructureBlockData expected,
                                                   StructureBlockData replacement) {
             var current = read(localPosition);
+            var storageLevel = storage.level();
             if (storage.resident(subLevel.plot(), localPosition)
-                    && PayloadIsolation.denied(storage.level(), storage.worldPosition(subLevel.plot(), localPosition))) return StructureWriteResult.NOT_READY;
+                    && PayloadIsolation.denied(storageLevel, storage.worldPosition(subLevel.plot(), localPosition))) return StructureWriteResult.NOT_READY;
             if (!same(current, expected)) return StructureWriteResult.CONFLICT;
             if (same(current, replacement)) return StructureWriteResult.APPLIED;
-            var runtime = SubLevelServer.runtime(storage.level().getServer(), subLevel.id()).orElse(null);
+            var runtime = SubLevelServer.runtime(storageLevel.getServer(), subLevel.id()).orElse(null);
             if (runtime == null || runtime.get(subLevel.id()).filter(value -> value == subLevel).isEmpty()
                     || !runtime.prepareEdit(subLevel.id(), localPosition, 0, replacement.state().isAir() ? 0 : 1)) return StructureWriteResult.REJECTED;
             if (current.state() != replacement.state()
@@ -140,15 +141,16 @@ public final class SubLevelStructureHandle implements StructureHandle {
                 return StructureWriteResult.REJECTED;
             }
             try {
-                if (replacement.blockEntityData() != null) {
+                var blockEntityData = replacement.blockEntityData();
+                if (blockEntityData != null) {
                     var world = storage.worldPosition(subLevel.plot(), localPosition);
                     var loaded = BlockEntity.loadStatic(world, replacement.state(),
-                            replacement.blockEntityData(), storage.level().registryAccess());
+                            blockEntityData, storageLevel.registryAccess());
                     if (loaded == null) {
                         restoreExpected(localPosition, expected);
                         return StructureWriteResult.REJECTED;
                     }
-                    storage.level().setBlockEntity(loaded);
+                    storageLevel.setBlockEntity(loaded);
                     loaded.setChanged();
                 }
             } catch (RuntimeException failure) {
@@ -188,17 +190,19 @@ public final class SubLevelStructureHandle implements StructureHandle {
         private void restoreExpected(BlockPos localPosition, StructureBlockData expected) {
             storage.setBlock(subLevel.plot(), localPosition, expected.state(), SubLevelCaptureService.TRANSACTION_FLAGS);
             var world = storage.worldPosition(subLevel.plot(), localPosition);
-            if (expected.blockEntityData() == null) {
+            var blockEntityData = expected.blockEntityData();
+            var storageLevel = storage.level();
+            if (blockEntityData == null) {
                 if (storage.blockEntity(subLevel.plot(), localPosition) != null) {
-                    storage.level().getChunkAt(world).removeBlockEntity(world);
+                    storageLevel.getChunkAt(world).removeBlockEntity(world);
                 }
                 return;
             }
             try {
-                var loaded = BlockEntity.loadStatic(world, expected.state(), expected.blockEntityData(),
-                        storage.level().registryAccess());
+                var loaded = BlockEntity.loadStatic(world, expected.state(), blockEntityData,
+                        storageLevel.registryAccess());
                 if (loaded != null) {
-                    storage.level().setBlockEntity(loaded);
+                    storageLevel.setBlockEntity(loaded);
                     loaded.setChanged();
                 }
             } catch (RuntimeException failure) {

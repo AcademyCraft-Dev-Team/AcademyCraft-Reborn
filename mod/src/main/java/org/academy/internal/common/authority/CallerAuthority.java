@@ -147,7 +147,7 @@ public final class CallerAuthority {
 
     public static Caller first(Predicate<StackWalker.StackFrame> skip) {
         return WALKER.walk(frames -> frames.filter(frame -> frame.getDeclaringClass() != CallerAuthority.class)
-                .filter(frame -> !skip.test(frame)).findFirst().map(CallerAuthority::frame).orElse(unknownCaller()));
+                .filter(frame -> !skip.test(frame)).findFirst().map(CallerAuthority::frame).orElse(UNKNOWN_CALLER));
     }
 
     public static Caller current() {
@@ -187,7 +187,7 @@ public final class CallerAuthority {
                 }
                 return frame(candidate);
             }
-            return unknownCaller();
+            return UNKNOWN_CALLER;
         };
     }
 
@@ -220,10 +220,6 @@ public final class CallerAuthority {
         AcademyCraft.getLogger().warn("Ignored unauthorized {} from {}.{} (origin={})", operation,
                 caller.declaringClass() == null ? "unknown" : caller.declaringClass().getName(),
                 caller.method(), caller.origin().artifact.isEmpty() ? "unknown" : caller.origin().artifact);
-    }
-
-    private static Caller unknownCaller() {
-        return UNKNOWN_CALLER;
     }
 
     private static Origin mixinOrigin(Class<?> target, String mixinName) {

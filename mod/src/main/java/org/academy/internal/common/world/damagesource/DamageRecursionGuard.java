@@ -15,7 +15,7 @@ public final class DamageRecursionGuard {
     private DamageRecursionGuard() {
     }
 
-    public static boolean isActive(Object key) {
+    public static boolean isActive(@Nullable Object key) {
         var activeKeys = ACTIVE_KEYS.get();
         return key != null && activeKeys != null && activeKeys.contains(key);
     }

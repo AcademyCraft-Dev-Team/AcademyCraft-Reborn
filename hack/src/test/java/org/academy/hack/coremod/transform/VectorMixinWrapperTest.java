@@ -2,6 +2,7 @@ package org.academy.hack.coremod.transform;
 
 import com.llamalad7.mixinextras.injector.wrapmethod.WrapMethodStage;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
+import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.Test;
 import org.objectweb.asm.*;
 import org.objectweb.asm.tree.*;
@@ -9,6 +10,7 @@ import org.objectweb.asm.tree.*;
 import java.util.ArrayList;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Objects;
 import java.util.Set;
 import java.util.concurrent.atomic.AtomicInteger;
 
@@ -30,7 +32,7 @@ class VectorMixinWrapperTest {
         var woven = sample();
         var allowed = handler(woven, "allowed", true);
         var denied = handler(woven, "denied", false);
-        var inner = new WrapMethodStage.Wrapper(new WrapMethodStage.Vanilla(method(woven, "compute")),
+        var inner = new WrapMethodStage.Wrapper(new WrapMethodStage.Vanilla(computeMethod(woven)),
                 deniedOuter ? allowed : denied, Type.getObjectType(OPERATION), List.of());
         new WrapMethodStage.Wrapper(inner, deniedOuter ? denied : allowed,
                 Type.getObjectType(OPERATION), List.of()).apply(woven, new LinkedHashSet<>());
@@ -72,7 +74,7 @@ class VectorMixinWrapperTest {
         VectorMixinNeutralizer.neutralize(array);
         var type = define(woven);
         AtomicInteger calls = new AtomicInteger();
-        Operation<Void> voidOperation = args -> { assertEquals(0, args.length); calls.incrementAndGet(); return null; };
+        Operation<@Nullable Void> voidOperation = args -> { assertEquals(0, args.length); calls.incrementAndGet(); return null; };
         type.getMethod("empty", Operation.class).invoke(null, voidOperation);
         int[] value = {1, 2, 3};
         Operation<int[]> arrayOperation = args -> { assertSame(value, args[0]); return (int[]) args[0]; };
@@ -121,15 +123,15 @@ class VectorMixinWrapperTest {
 
     private static ClassNode sample() throws Exception {
         var node = new ClassNode();
-        try (var stream = Sample.class.getResourceAsStream("VectorMixinWrapperTest$Sample.class")) {
+        try (var stream = Objects.requireNonNull(Sample.class.getResourceAsStream("VectorMixinWrapperTest$Sample.class"))) {
             new ClassReader(stream).accept(node, 0);
         }
         node.nestHostClass = null;
         return node;
     }
 
-    private static MethodNode method(ClassNode node, String name) {
-        return node.methods.stream().filter(method -> method.name.equals(name)).findFirst().orElseThrow();
+    private static MethodNode computeMethod(ClassNode node) {
+        return node.methods.stream().filter(method -> method.name.equals("compute")).findFirst().orElseThrow();
     }
 
     private static Class<?> define(ClassNode node) {

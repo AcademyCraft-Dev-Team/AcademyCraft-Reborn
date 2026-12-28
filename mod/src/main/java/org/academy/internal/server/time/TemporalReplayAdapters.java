@@ -126,13 +126,14 @@ final class TemporalReplayAdapters {
                 var entry = entries.get(i);
                 var target = earlier == null ? null : earlier.values[i];
                 var expected = later == null ? null : later.values[i];
-                if (entry.adapter == null || disabled.contains(entry)
+                var adapter = entry.adapter;
+                if (adapter == null || disabled.contains(entry)
                         || Arrays.equals(expected, target) || blocked.getOrDefault(entry, Set.of()).contains(entity.getUUID())) {
                     continue;
                 }
 
                 if (target != null && expected != null && Arrays.equals(read(entry, entity), expected)
-                        && apply(entry, entity, target)) continue;
+                        && apply(entry, adapter, entity, target)) continue;
                 if (!disabled.contains(entry) && blocked.computeIfAbsent(entry, ignored -> new HashSet<>())
                         .add(entity.getUUID())) skipped++;
             }
@@ -155,10 +156,10 @@ final class TemporalReplayAdapters {
             }
         }
 
-        private boolean apply(Entry entry, Entity entity, byte[] target) {
+        private boolean apply(Entry entry, TemporalReplayAdapter adapter, Entity entity, byte[] target) {
             calling = true;
             try {
-                return entry.adapter.restore(entity, target.clone());
+                return adapter.restore(entity, target.clone());
             } catch (RuntimeException | LinkageError error) {
                 disable(entry, error);
                 return false;

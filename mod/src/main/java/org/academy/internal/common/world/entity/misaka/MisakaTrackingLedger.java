@@ -12,7 +12,7 @@ public final class MisakaTrackingLedger {
     private final Map<Integer, Lease> leases = new HashMap<>();
 
     public boolean start(UUID session, int id, UUID uuid, long generation, long sequence) {
-        if (!acceptSequence(session, sequence) || generation <= 0) return false;
+        if (isInvalidSequence(session, sequence) || generation <= 0) return false;
         Lease previous = leases.get(id);
         if (previous != null && generation <= previous.generation()) return false;
         this.session = session;
@@ -22,7 +22,7 @@ public final class MisakaTrackingLedger {
     }
 
     public boolean stop(UUID session, int id, UUID uuid, long generation, long sequence) {
-        if (!acceptSequence(session, sequence)) return false;
+        if (isInvalidSequence(session, sequence)) return false;
         Lease previous = leases.get(id);
         if (previous == null || !previous.uuid().equals(uuid) || previous.generation() != generation) return false;
         this.sequence = sequence;
@@ -35,9 +35,9 @@ public final class MisakaTrackingLedger {
         return lease != null && lease.uuid().equals(uuid) && lease.generation() == generation;
     }
 
-    private boolean acceptSequence(UUID session, long sequence) {
-        return session != null && sequence > 0 && sequence > this.sequence
-                && (this.session == null || this.session.equals(session));
+    private boolean isInvalidSequence(UUID session, long sequence) {
+        return session == null || sequence <= 0 || sequence <= this.sequence
+                || (this.session != null && !this.session.equals(session));
     }
 
     public void clear() {

@@ -58,7 +58,7 @@ public abstract class MixinServerGamePacketListenerTemporal {
             ServerboundMovePlayerPacket packet,
             CallbackInfo ci
     ) {
-        var listener = (ServerGamePacketListenerImpl) (Object) this;
+        var listener = ServerGamePacketListenerImpl.class.cast(this);
         var player = listener.player;
         var runtime = academy$runtime(player);
         if (runtime == null || !runtime.isPlayerSimulationPaused(player)) return;
@@ -75,7 +75,7 @@ public abstract class MixinServerGamePacketListenerTemporal {
             target = "Lnet/minecraft/server/level/ServerPlayer;move(Lnet/minecraft/world/entity/MoverType;Lnet/minecraft/world/phys/Vec3;)V",
             shift = At.Shift.AFTER), cancellable = true)
     private void academy$correctTemporalBoundary(CallbackInfo ci) {
-        var listener = (ServerGamePacketListenerImpl) (Object) this;
+        var listener = ServerGamePacketListenerImpl.class.cast(this);
         var player = listener.player;
         var runtime = academy$runtime(player);
         if (runtime == null || !runtime.isPlayerSimulationPaused(player)) return;
@@ -106,10 +106,10 @@ public abstract class MixinServerGamePacketListenerTemporal {
             cancellable = true
     )
     private void academy$rejectInputDuringTemporalPause(
-            ServerboundPlayerInputPacket packet,
+            ServerboundPlayerInputPacket ignoredPacket,
             CallbackInfo ci
     ) {
-        var player = ((ServerGamePacketListenerImpl) (Object) this).player;
+        var player = ServerGamePacketListenerImpl.class.cast(this).player;
         var runtime = academy$runtime(player);
         if (runtime != null && runtime.isPlayerSimulationPaused(player)) {
             ci.cancel();

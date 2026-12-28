@@ -4,7 +4,6 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
-import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.world.phys.shapes.BooleanOp;
 import net.minecraft.world.phys.shapes.Shapes;
 import net.neoforged.bus.api.SubscribeEvent;
@@ -54,7 +53,8 @@ public final class ErosionRecovery {
     }
 
     @SubscribeEvent public static void loaded(ChunkEvent.Load event) {
-        if (!(event.getLevel() instanceof ServerLevel level) || !(event.getChunk() instanceof LevelChunk chunk)) return;
+        if (!(event.getLevel() instanceof ServerLevel level)) return;
+        var chunk = event.getChunk();
         var data = chunk.getExistingDataOrNull(AttachmentTypes.ERODED_CELLS.get());
         if (data == null) return;
         HashMap<Long, ErodedBlocks.Cell> migrated = null;
@@ -73,7 +73,8 @@ public final class ErosionRecovery {
     }
 
     @SubscribeEvent public static void unloaded(ChunkEvent.Unload event) {
-        if (!(event.getLevel() instanceof ServerLevel level) || !(event.getChunk() instanceof LevelChunk chunk)) return;
+        if (!(event.getLevel() instanceof ServerLevel level)) return;
+        var chunk = event.getChunk();
         var data = chunk.getExistingDataOrNull(AttachmentTypes.ERODED_CELLS.get());
         if (data != null) data.cells().forEach((pos, cell) -> track(level, pos, cell, null));
     }
@@ -84,7 +85,7 @@ public final class ErosionRecovery {
         var queue = QUEUES.get(level);
         long now = level.getGameTime();
         for (int budget = 64; budget > 0 && queue != null && !queue.isEmpty() && queue.first().time <= now; budget--) {
-            var repair = queue.pollFirst();
+            var repair = queue.removeFirst();
             var pos = BlockPos.of(repair.pos);
             var cell = ErodedBlocks.at(level, pos);
             if (cell == null || cell.repairAt() > now) continue;

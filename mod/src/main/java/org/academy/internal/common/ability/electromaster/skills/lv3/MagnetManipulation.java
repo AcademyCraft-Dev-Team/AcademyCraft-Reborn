@@ -4,7 +4,6 @@ import com.mojang.blaze3d.platform.InputConstants;
 import io.netty.buffer.ByteBuf;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
-import net.minecraft.client.resources.sounds.SoundInstance;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.network.chat.Component;
@@ -43,7 +42,6 @@ import org.academy.api.client.render.vfxgraph.curve.CurveEmission;
 import org.academy.api.client.render.vfxgraph.runtime.ActiveEffect;
 import org.academy.api.client.render.vfxgraph.runtime.VfxGraphManager;
 import org.academy.api.client.resources.R;
-import org.academy.api.client.resources.sounds.LoopingPlayerSoundInstance;
 import org.academy.api.common.ability.*;
 import org.academy.api.common.gson.TypeHandler;
 import org.academy.api.common.structure.StructureHit;
@@ -71,7 +69,7 @@ import org.academy.internal.common.attachment.AttachmentTypes;
 import org.academy.internal.common.entitycontrol.EntityMotionGuard;
 import org.academy.internal.common.network.MagneticSupportPacket;
 import org.academy.internal.common.network.PacketTypes;
-import org.academy.internal.common.sounds.SoundEvents;
+import org.academy.internal.common.sounds.SkillSounds;
 import org.academy.internal.common.world.damagesource.PvpSetting;
 import org.academy.internal.common.world.entity.structure.NativeStructureProjectionEntity;
 import org.academy.internal.server.ability.AbilitySystemServer;
@@ -145,10 +143,6 @@ public class MagnetManipulation extends Skill {
                 maxSpeed,
                 stopDistance
         );
-    }
-
-    private static boolean isFinite(Vec3 value) {
-        return Double.isFinite(value.x) && Double.isFinite(value.y) && Double.isFinite(value.z);
     }
 
     public static boolean isIronRelatedPath(String path) { return MagneticTargets.isIronRelatedPath(path); }
@@ -252,7 +246,7 @@ public class MagnetManipulation extends Skill {
             }
 
             @SubscribeEvent
-            public static void tick(ClientTickEvent.Post event) {
+            public static void tick(ClientTickEvent.Post ignored) {
                 resetWorld();
                 var iterator = EFFECTS.values().iterator();
                 while (iterator.hasNext()) {
@@ -382,7 +376,6 @@ public class MagnetManipulation extends Skill {
         private static final String OLD_KEY_NAME_MOVE_START = SkillNames.MAGNET_MANIPULATION + "_move_start";
         private static final String OLD_KEY_NAME_MOVE_STOP = SkillNames.MAGNET_MANIPULATION + "_move_stop";
         public static Config CONFIG = new Config();
-        private static @Nullable SoundInstance loopSound;
         private static @Nullable PullMode activeMode;
         private static int activeTicks;
 
@@ -395,11 +388,6 @@ public class MagnetManipulation extends Skill {
             }
             activeMode = mode;
             activeTicks = 0;
-            stopLoopSound();
-            loopSound = new LoopingPlayerSoundInstance(
-                    player, SoundEvents.MAGNET_MOVE_LOOP.get(), 1.0f, 1.0f,
-                    () -> activeMode != null && Minecraft.getInstance().player == player);
-            Minecraft.getInstance().getSoundManager().play(loopSound);
             MisakaNetworkClient.send(mode == PullMode.TARGET_TO_PLAYER
                     ? MoveStartPacket.TARGET_TO_PLAYER
                     : MoveStartPacket.PLAYER_TO_TARGET);
@@ -408,15 +396,9 @@ public class MagnetManipulation extends Skill {
         public static void onMoveStop(PullMode mode) {
             if (activeMode != mode) return;
             activeMode = null;
-            stopLoopSound();
             if (Minecraft.getInstance().player != null) MisakaNetworkClient.send(MoveStopPacket.INSTANCE);
         }
 
-        private static void stopLoopSound() {
-            if (loopSound == null) return;
-            Minecraft.getInstance().getSoundManager().stop(loopSound);
-            loopSound = null;
-        }
 
         public static class Config extends KeyBindingConfig {
             public static final class Action implements TypeHandler<Config> {
@@ -551,7 +533,7 @@ public class MagnetManipulation extends Skill {
         }
 
         @SubscribeEvent
-        public void onTick(ServerTickEvent.Pre event) {
+        public void onTick(ServerTickEvent.Pre ignored) {
             if (ended) return;
             if (player.level().getServer().getTickCount() - heartbeat > 40) { end(); return; }
             var skill = Skills.MAGNET_MANIPULATION.get();
@@ -582,8 +564,10 @@ public class MagnetManipulation extends Skill {
             if (movingTicks == 0) {
                 skill.reportTrigger(player);
                 AbilityCastPresentation.triggerPose(player, SkillCastPoseId.ELECTRO_MAGNET_CHANNEL, 12);
+                SkillSounds.MAGNET_MANIPULATION_PULL.play(player);
             }
             skill.reportActivity(player, true);
+            SkillSounds.MAGNET_MANIPULATION_LOCK.loop(player);
             movingTicks++;
         }
 
@@ -683,7 +667,7 @@ public class MagnetManipulation extends Skill {
             );
             if (entityHit != null && eye.distanceToSqr(entityHit.getLocation()) < blockDistance) {
                 var entity = entityHit.getEntity();
-                return new MagneticTarget(entity, null, entity.getBoundingBox().getCenter(), Direction.UP);
+                return new MagneticTarget(entity, null, entity.getBoundingBox().getCenter());
             }
             if (!blockHit.hit()) return null;
             if (blockHit.source() == WorldBlockTargets.Source.STRUCTURE) {
@@ -692,7 +676,7 @@ public class MagnetManipulation extends Skill {
             }
             var pos = blockHit.terrainBlock();
             return pos != null && level().hasChunkAt(pos) && isMagnetic(level().getBlockState(pos))
-                    ? new MagneticTarget(null, pos, blockHit.position(), Direction.UP)
+                    ? new MagneticTarget(null, pos, blockHit.position())
                     : null;
         }
 
@@ -721,6 +705,10 @@ public class MagnetManipulation extends Skill {
         @Override
         protected void onUnregistered() {
             ended = true;
+            if (movingTicks > 0) {
+                SkillSounds.MAGNET_MANIPULATION_LOCK.stop(player);
+                SkillSounds.MAGNET_MANIPULATION_RELEASE.play(player);
+            }
             releaseControlledTarget();
             Server.ACTIVE_MOVEMENT.remove(player, this);
             Server.setVisualState(player, false);
@@ -748,15 +736,15 @@ public class MagnetManipulation extends Skill {
         }
 
         @SubscribeEvent
-        public static void onServerStopped(ServerStoppedEvent event) {
+        public static void onServerStopped(ServerStoppedEvent ignored) {
             Server.clearAll();
         }
     }
 
     private record MagneticTarget(@Nullable Entity entity, @Nullable BlockPos blockPos,
                                   Vec3 location, Direction face, @Nullable StructureHit structureHit) {
-        private MagneticTarget(@Nullable Entity entity, @Nullable BlockPos blockPos, Vec3 location, Direction face) {
-            this(entity, blockPos, location, face, null);
+        private MagneticTarget(@Nullable Entity entity, @Nullable BlockPos blockPos, Vec3 location) {
+            this(entity, blockPos, location, Direction.UP, null);
         }
     }
 
@@ -766,7 +754,7 @@ public class MagnetManipulation extends Skill {
         }
 
         @SubscribeEvent
-        public static void onClientTick(ClientTickEvent.Post event) {
+        public static void onClientTick(ClientTickEvent.Post ignored) {
             if (Client.activeMode == null) return;
             var minecraft = Minecraft.getInstance();
             var player = minecraft.player;

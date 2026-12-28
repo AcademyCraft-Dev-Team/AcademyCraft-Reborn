@@ -5,6 +5,7 @@ import org.academy.internal.common.entitycontrol.EntityControlApi;
 import org.academy.internal.common.entitycontrol.HealthOffsetAccess;
 import org.academy.internal.common.entitycontrol.TrueHealthOffsetRuntime;
 import org.academy.internal.common.world.damagesource.TrueDamageCompatibility;
+import org.jspecify.annotations.Nullable;
 
 /**
  * Explicitly accepted server-side recovery, shared by skills and non-player entities.
@@ -20,7 +21,7 @@ public final class HealthRecovery {
      *
      * @return the actual health restored, or zero for invalid, dead or rejected targets
      */
-    public static float restore(LivingEntity entity, float amount) {
+    public static float restore(@Nullable LivingEntity entity, float amount) {
         if (entity == null || entity.level().isClientSide() || !entity.isAlive()
                 || !Float.isFinite(amount) || amount <= 0.0f
                 || TrueDamageCompatibility.isHurtNotification(entity)) return 0.0f;

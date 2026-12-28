@@ -17,9 +17,9 @@ class InstantTeleportSyncPacketTest {
                     -90.0f, 30.0f, false);
             InstantTeleportSyncPacket.CODEC.encode(buffer, packet);
             var decoded = InstantTeleportSyncPacket.CODEC.decode(buffer);
-            Assertions.assertFalse(decoded.preserveViewRotation());
             assertEquals(-90.0f, InstantTeleportSyncPacket.resolveRotation(
                     decoded.preserveViewRotation(), 73.0f, decoded.yRot()));
+            Assertions.assertFalse(decoded.preserveViewRotation());
             assertEquals(30.0f, decoded.xRot());
         } finally {
             buffer.release();

@@ -18,7 +18,7 @@ public abstract class MixinC2SPacketNativeStructureOrder {
     @Shadow @Final private int id;
 
     @Inject(method = "handle(Lnet/minecraft/server/network/ServerGamePacketListenerImpl;)V", at = @At("HEAD"))
-    private void academy$orderNativeStructureUse(ServerGamePacketListenerImpl listener, CallbackInfo callback) {
+    private void academy$orderNativeStructureUse(ServerGamePacketListenerImpl listener, CallbackInfo ignoredCallback) {
         var type = MisakaNetworkRegistries.PACKET_TYPES.byId(id);
         if (id == PacketTypes.NATIVE_STRUCTURE_USE.get().getPacketId()
                 || id == PacketTypes.NATIVE_STRUCTURE_MINE.get().getPacketId()
@@ -26,7 +26,7 @@ public abstract class MixinC2SPacketNativeStructureOrder {
                 || id == PacketTypes.ZERO_DIMENSION_TRANSFER_REQUEST.get().getPacketId()
                 || type != null && OrderedPlayerInput.class.isAssignableFrom(type.packetClass())) {
 
-            PacketUtils.ensureRunningOnSameThread((C2SPacket) (Object) this, listener, listener.player.level());
+            PacketUtils.ensureRunningOnSameThread(C2SPacket.class.cast(this), listener, listener.player.level());
         }
     }
 }

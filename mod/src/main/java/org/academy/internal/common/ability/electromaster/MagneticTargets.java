@@ -16,6 +16,7 @@ import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.SoundType;
 import net.minecraft.world.level.block.state.BlockState;
 import org.academy.AcademyCraft;
+import org.jspecify.annotations.Nullable;
 
 import java.util.List;
 import java.util.Locale;
@@ -56,7 +57,7 @@ public final class MagneticTargets {
         return hasMagneticKeyword(path);
     }
 
-    public static boolean hasMagneticKeyword(String path) {
+    public static boolean hasMagneticKeyword(@Nullable String path) {
         if (path == null || path.isBlank()) return false;
         var normalized = path.toLowerCase(Locale.ROOT).replace('-', '_');
         var tokens = normalized.split("[/_.]");
@@ -66,7 +67,7 @@ public final class MagneticTargets {
         return false;
     }
 
-    public static boolean isMagneticTagPath(String path) {
+    public static boolean isMagneticTagPath(@Nullable String path) {
         if (path == null) return false;
         var normalized = path.toLowerCase(Locale.ROOT);
         if (normalized.startsWith("incorrect_for_")

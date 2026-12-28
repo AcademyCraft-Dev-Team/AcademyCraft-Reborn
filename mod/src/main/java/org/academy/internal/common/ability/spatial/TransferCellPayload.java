@@ -97,7 +97,7 @@ public final class TransferCellPayload {
         var input = TagValueInput.create(ProblemReporter.DISCARDING, level.registryAccess(), tag);
         var state = input.read("state", SavedBlockState.CODEC).orElseThrow();
         var entity = tag.getCompound("block_entity").orElse(null);
-        if (state.hasBlockEntity() != (entity != null)) throw new IllegalStateException("Incomplete block entity transfer image");
+        if (state.hasBlockEntity() == (entity == null)) throw new IllegalStateException("Incomplete block entity transfer image");
         return normalize(new TransferBlockData(state, entity));
     }
 

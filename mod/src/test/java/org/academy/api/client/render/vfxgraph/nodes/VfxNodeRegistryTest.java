@@ -28,10 +28,11 @@ class VfxNodeRegistryTest {
     @Test
     void spawnRateFactoryProducesWorkingNode() {
         var factory = registry.find("vfx.spawn_rate");
+        assertNotNull(factory);
         var node = new GraphNode("n", "vfx.spawn_rate",
                 Map.of("rate", "10", "lifetime", "100", "shape", "point"), List.of(), 0f, 0f);
         var sim = factory.create(node);
-        assertTrue(sim != null);
+        assertNotNull(sim);
     }
 
     @Test
@@ -40,7 +41,7 @@ class VfxNodeRegistryTest {
                 "vfx.param_float", "vfx.param_vec3", "vfx.param_color",
                 "vfx.param_curve", "vfx.param_gradient"
         }) {
-            assertTrue(registry.find(id) != null, id + " should be registered");
+            assertNotNull(registry.find(id), id + " should be registered");
         }
     }
 

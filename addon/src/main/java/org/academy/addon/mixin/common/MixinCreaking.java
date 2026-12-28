@@ -12,7 +12,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 public abstract class MixinCreaking {
     @Inject(method = "canMove", at = @At("HEAD"), cancellable = true)
     private void academy$allowControlledNavigation(CallbackInfoReturnable<Boolean> cir) {
-        var creaking = (Creaking) (Object) this;
+        var creaking = Creaking.class.cast(this);
         if (MentalControlRuntime.effectiveDirective(creaking, ControlCapability.PATH_CONTROL).isPresent()
                 || MentalControlRuntime.effectiveDirective(creaking, ControlCapability.GUARD_CONTROL).isPresent()) {
             cir.setReturnValue(true);

@@ -78,7 +78,10 @@ public final class ProgramPackageSelection {
             }
         }
         var usesFlow = !roots.isEmpty();
-        if (!usesFlow && selected.stream().anyMatch(node -> catalog.entry(node.type()).type().role().requiresFlow())) {
+        if (!usesFlow && selected.stream().anyMatch(node -> {
+            var entry = catalog.entry(node.type());
+            return entry != null && entry.type().role().requiresFlow();
+        })) {
             throw new IllegalArgumentException("Package flow must have an entry");
         }
 

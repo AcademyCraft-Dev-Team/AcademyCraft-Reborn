@@ -35,7 +35,7 @@ public abstract class MixinTrueHealthOffset implements HealthOffsetAccess {
 
     @Override
     public void academy$syncHealthOffset(float ceiling) {
-        var entity = (LivingEntity) (Object) this;
+        var entity = LivingEntity.class.cast(this);
         if (ceiling < 0) {
             if (entity.hasData(AttachmentTypes.TRUE_HEALTH_CEILING)) entity.removeData(AttachmentTypes.TRUE_HEALTH_CEILING);
         } else if (!entity.hasData(AttachmentTypes.TRUE_HEALTH_CEILING)
@@ -46,7 +46,7 @@ public abstract class MixinTrueHealthOffset implements HealthOffsetAccess {
 
     @ModifyReturnValue(method = "getHealth", at = @At("RETURN"))
     private float academy$inlineOffsetRead(float original) {
-        var entity = (LivingEntity) (Object) this;
+        var entity = LivingEntity.class.cast(this);
         if (VitalSuppressionService.isRawRead(entity)) return original;
         if (entity.level().isClientSide()) {
             if (!entity.hasData(AttachmentTypes.TRUE_HEALTH_CEILING)) return original;
@@ -96,7 +96,7 @@ public abstract class MixinTrueHealthOffset implements HealthOffsetAccess {
             protectedFromDeath = original.call(source);
             return protectedFromDeath;
         } finally {
-            if (protectedFromDeath) TrueHealthOffsetRuntime.clear((LivingEntity) (Object) this);
+            if (protectedFromDeath) TrueHealthOffsetRuntime.clear(LivingEntity.class.cast(this));
             else academy$offsetState = state;
         }
     }

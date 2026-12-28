@@ -1,30 +1,37 @@
 package org.academy.mixin.client;
 
-import com.mojang.renderpearl.api.commands.RenderPass;
+import com.llamalad7.mixinextras.sugar.Local;
 import com.mojang.renderpearl.api.textures.GpuSampler;
-import com.mojang.renderpearl.api.textures.GpuTextureView;
+import net.minecraft.client.renderer.LevelRenderer;
 import net.minecraft.client.renderer.chunk.ChunkSectionLayerGroup;
 import net.minecraft.client.renderer.chunk.ChunkSectionsToRender;
-import net.minecraft.client.renderer.oit.OitRenderPassProvider;
-import net.minecraft.client.renderer.oit.OitStage;
+import net.minecraft.client.renderer.texture.TextureAtlas;
+import net.minecraft.client.renderer.texture.TextureManager;
 import org.academy.api.client.render.post.WorldSurfaceMasks;
+import org.jspecify.annotations.Nullable;
+import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.injection.At;
-import org.spongepowered.asm.mixin.injection.Inject;
-import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
+import org.spongepowered.asm.mixin.injection.ModifyArg;
 
-@Mixin(ChunkSectionsToRender.class)
+@Mixin(LevelRenderer.class)
 public abstract class MixinChunkSectionsSurfaceMask {
-    @Inject(method = "renderGroup", at = @At("HEAD"))
-    private void academy$transparentSurface(ChunkSectionLayerGroup group, RenderPass pass, GpuSampler sampler,
-                                            GpuTextureView textureView, boolean flag, CallbackInfo ci) {
-        if (group == ChunkSectionLayerGroup.TRANSLUCENT)
-            WorldSurfaceMasks.recordTranslucent((ChunkSectionsToRender) (Object) this, sampler, textureView);
-    }
+    @Shadow @Final private TextureManager textureManager;
+    @Shadow private @Nullable GpuSampler chunkLayerSampler;
 
-    @Inject(method = "renderOit", at = @At("HEAD"))
-    private void academy$oitTransparentSurface(GpuSampler sampler, OitStage stage, OitRenderPassProvider.Parameters params,
-                                               GpuTextureView textureView, GpuTextureView lightmap, CallbackInfo ci) {
-        WorldSurfaceMasks.recordTranslucent((ChunkSectionsToRender) (Object) this, sampler, textureView);
+    @ModifyArg(method = "addMainPass", at = @At(value = "INVOKE",
+            target = "Lcom/mojang/blaze3d/framegraph/FramePass;executes(Ljava/lang/Runnable;)V"))
+    private Runnable academy$captureSurfaceMasks(Runnable render,
+                                                @Local(argsOnly = true) ChunkSectionsToRender chunks) {
+        if (!WorldSurfaceMasks.active()) return render;
+        return () -> {
+            render.run();
+            var sampler = chunkLayerSampler;
+            if (sampler == null) return;
+            var atlas = textureManager.getTexture(TextureAtlas.LOCATION_BLOCKS).getTextureView();
+            WorldSurfaceMasks.captureMasks(sampler, atlas, pass ->
+                    chunks.renderGroup(ChunkSectionLayerGroup.TRANSLUCENT, pass, sampler, atlas, false));
+        };
     }
 }

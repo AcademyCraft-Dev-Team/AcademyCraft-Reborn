@@ -17,7 +17,7 @@ object DesktopTextures {
     private val dynamicTextures = ConcurrentHashMap<Identifier, GpuTexture>()
 
     private val missing: GpuTextureView by lazy {
-        RenderSystem.getDevice().createTextureView(createSolid(1, 1, 0xFF000000.toInt()))
+        RenderSystem.getDevice().createTextureView(createSolid(0xFF000000.toInt()))
     }
 
     fun register(identifier: Identifier, bytes: ByteArray) {
@@ -37,7 +37,7 @@ object DesktopTextures {
                     uploaded
                 }
             } catch (_: Exception) {
-                createSolid(1, 1, 0xFFFF00FF.toInt())
+                createSolid(0xFFFF00FF.toInt())
             }
         }
         return RenderSystem.getDevice().createTextureView(texture)
@@ -67,7 +67,9 @@ object DesktopTextures {
         return texture
     }
 
-    private fun createSolid(width: Int, height: Int, argb: Int): GpuTexture {
+    private fun createSolid(argb: Int): GpuTexture {
+        val width = 1
+        val height = 1
         val device = RenderSystem.getDevice()
         val texture = device.createTexture(
             "ac_missing",

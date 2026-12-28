@@ -80,7 +80,7 @@ public final class SubLevelMotionController {
             var runtime = SubLevelServer.runtime(server, entry.getKey()).orElse(null);
             var subLevel = runtime == null ? null : runtime.get(entry.getKey()).orElse(null);
             if (subLevel == null || runtime.host().getGameTime() >= thrust.expiresAt
-                    || !matches(entry.getKey(), thrust.activation)
+                    || mismatches(entry.getKey(), thrust.activation)
                     || subLevel.state() != SubLevelState.ACTIVE && subLevel.state() != SubLevelState.SLEEPING) {
                 thrustIterator.remove();
                 continue;
@@ -99,7 +99,7 @@ public final class SubLevelMotionController {
             var runtime = SubLevelServer.runtime(server, entry.getKey()).orElse(null);
             var subLevel = runtime == null ? null : runtime.get(entry.getKey()).orElse(null);
             if (subLevel == null || runtime.host().getGameTime() >= session.expiresAt
-                    || !matches(entry.getKey(), session.activation)) {
+                    || mismatches(entry.getKey(), session.activation)) {
                 iterator.remove();
                 continue;
             }
@@ -118,10 +118,10 @@ public final class SubLevelMotionController {
 
     static int durationTicks(double seconds) {
         if (!Double.isFinite(seconds) || seconds <= 0.0) return 0;
-        return (int) Math.max(1.0, Math.min(MAX_TICKS, Math.ceil(seconds * 20.0)));
+        return (int) Math.clamp(Math.ceil(seconds * 20.0), 1.0, MAX_TICKS);
     }
 
-    static boolean finite(Vec3 value) {
+    static boolean finite(@Nullable Vec3 value) {
         return value != null && Double.isFinite(value.x) && Double.isFinite(value.y) && Double.isFinite(value.z);
     }
 
@@ -139,8 +139,8 @@ public final class SubLevelMotionController {
         return unit.scale(Math.min(MAX_SPEED, distance * 4.0));
     }
 
-    private static boolean matches(SubLevelId id, SubLevelActivationRegistry.Activation activation) {
-        return SubLevelActivationRegistry.matches(id, activation.runtimeId(), activation.generation());
+    private static boolean mismatches(SubLevelId id, SubLevelActivationRegistry.Activation activation) {
+        return !SubLevelActivationRegistry.matches(id, activation.runtimeId(), activation.generation());
     }
 
     private record Session(MinecraftServer server, Vec3 localAnchor, Vec3 target, long expiresAt,

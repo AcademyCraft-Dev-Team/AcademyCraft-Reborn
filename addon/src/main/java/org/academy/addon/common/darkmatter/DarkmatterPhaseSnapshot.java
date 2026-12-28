@@ -17,10 +17,9 @@ public record DarkmatterPhaseSnapshot(
         var alpha = Math.clamp(alphaPoints, 0, total);
         var beta = total - alpha;
 
-        var gamma = total;
         return new DarkmatterPhaseSnapshot(
-                level, total, alpha, beta, gamma,
-                alpha / 50.0f, beta / 50.0f, gamma / 50.0f, gammaActive
+                level, total, alpha, beta, total,
+                alpha / 50.0f, beta / 50.0f, total / 50.0f, gammaActive
         );
     }
 

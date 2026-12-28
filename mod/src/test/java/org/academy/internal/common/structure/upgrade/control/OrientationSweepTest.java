@@ -6,8 +6,9 @@ import org.academy.api.common.structure.StructurePose;
 import org.junit.jupiter.api.Test;
 
 import java.util.List;
+import java.util.stream.IntStream;
 
-import static org.junit.jupiter.api.Assertions.*;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 
 class OrientationSweepTest {
     private static final StructurePose ORIGIN = StructurePose.identity(Vec3.ZERO);
@@ -71,7 +72,7 @@ class OrientationSweepTest {
     }
 
     private static ExtractionPlanner.ObstacleSnapshot obstacles(AABB... boxes) {
-        var shapes = java.util.stream.IntStream.range(0, boxes.length).mapToObj(i ->
+        var shapes = IntStream.range(0, boxes.length).mapToObj(i ->
                 new ExtractionPlanner.Obstacle("wall_" + i, ExtractionPlanner.ObstacleKind.HARD,
                         TranslationSweep.Box.axisAligned(boxes[i]))).toList();
         return (bounds, budget) -> new ExtractionPlanner.Query(7, ExtractionPlanner.Coverage.COMPLETE, false, shapes);

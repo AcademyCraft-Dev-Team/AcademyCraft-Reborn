@@ -1,5 +1,7 @@
 package org.academy.internal.common.misaka;
 
+import org.jspecify.annotations.Nullable;
+
 public final class MisakaOrbitalChargeDisplay {
     private static boolean active;
     private static float charge;
@@ -10,7 +12,7 @@ public final class MisakaOrbitalChargeDisplay {
     private MisakaOrbitalChargeDisplay() {
     }
 
-    public static void set(boolean nowActive, float nowCharge, float nowNeed, float nowRate, String nowStatusKey) {
+    public static void set(boolean nowActive, float nowCharge, float nowNeed, float nowRate, @Nullable String nowStatusKey) {
         active = nowActive;
         charge = Math.max(0.0f, nowCharge);
         need = Math.max(1.0f, nowNeed);

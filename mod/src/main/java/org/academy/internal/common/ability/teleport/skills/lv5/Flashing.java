@@ -178,7 +178,7 @@ public final class Flashing extends Skill {
         }
 
         @SubscribeEvent
-        public static void onClientTick(ClientTickEvent.Post event) {
+        public static void onClientTick(ClientTickEvent.Post ignored) {
             var minecraft = Minecraft.getInstance();
             if (minecraft.player == null || minecraft.gui.screen() != null
                     || !AbilitySystemClient.canUseSkill(Skills.FLASHING.get())) {

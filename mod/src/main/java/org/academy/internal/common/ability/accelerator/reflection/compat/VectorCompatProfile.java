@@ -4,6 +4,7 @@ import com.mojang.serialization.Codec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.world.damagesource.DamageSource;
+import org.jspecify.annotations.Nullable;
 
 import java.util.List;
 import java.util.Locale;
@@ -39,7 +40,21 @@ public record VectorCompatProfile(
             Codec.INT.optionalFieldOf("priority", 0).forGetter(VectorCompatProfile::priority)
     ).apply(instance, VectorCompatProfile::new));
 
-    public VectorCompatProfile {
+    public VectorCompatProfile(
+            boolean deny,
+            List<String> damageTypes,
+            List<String> directEntityTypes,
+            @Nullable Shape shape,
+            @Nullable DirectionMode direction,
+            double range,
+            double radius,
+            boolean piercing,
+            boolean continuous,
+            boolean safeMotionRedirect,
+            @Nullable VectorVisualStyle visual,
+            @Nullable VectorBlockPolicy blockPolicy,
+            int priority
+    ) {
         damageTypes = normalize(damageTypes);
         directEntityTypes = normalize(directEntityTypes);
         shape = shape == null ? Shape.HITSCAN : shape;
@@ -50,6 +65,19 @@ public record VectorCompatProfile(
         range = Math.min(range, VectorExecutionPolicy.HARD_MAXIMUM_RANGE);
         if (!Double.isFinite(radius) || radius < 0.0) radius = 0.25;
         radius = Math.min(radius, 8.0);
+        this.deny = deny;
+        this.damageTypes = damageTypes;
+        this.directEntityTypes = directEntityTypes;
+        this.shape = shape;
+        this.direction = direction;
+        this.range = range;
+        this.radius = radius;
+        this.piercing = piercing;
+        this.continuous = continuous;
+        this.safeMotionRedirect = safeMotionRedirect;
+        this.visual = visual;
+        this.blockPolicy = blockPolicy;
+        this.priority = priority;
     }
 
     public static String damageTypeId(DamageSource source) {

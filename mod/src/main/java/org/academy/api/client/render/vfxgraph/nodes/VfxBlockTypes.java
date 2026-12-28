@@ -26,7 +26,6 @@ public final class VfxBlockTypes {
     public static PortSpec in(String id, String name, ValueType type) {
         return new PortSpec(id, name, PortDirection.INPUT, type,
                 switch (type) {
-                    case FLOAT, TIME, INT -> Value.of(0f);
                     case COLOR -> Value.color(1f, 1f, 1f, 1f);
                     default -> Value.of(0f);
                 });

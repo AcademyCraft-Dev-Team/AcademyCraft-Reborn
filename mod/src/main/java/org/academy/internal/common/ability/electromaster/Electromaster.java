@@ -51,6 +51,7 @@ import org.academy.internal.common.ability.electromaster.skystrike.SkyStrikeProf
 import org.academy.internal.common.ability.electromaster.skystrike.SkyStrikeVisualPacket;
 import org.academy.api.common.entitycontrol.MobGoalAccess;
 import org.academy.internal.common.entitycontrol.EntityControlApi;
+import org.academy.internal.common.sounds.SkillSounds;
 import org.academy.internal.common.world.damagesource.CTAEntityActuallyHurt;
 import org.academy.internal.common.world.damagesource.DamageTypes;
 import org.academy.internal.common.world.damagesource.SkillDamageUtil;
@@ -151,6 +152,7 @@ public final class Electromaster extends AbilityCategory {
                     INTERRUPTION_MAX_TICKS - INTERRUPTION_MIN_TICKS + 1);
             if (!discharge(target, cause, discharges)) return 0;
             if (!target.isAlive()) return discharges;
+            SkillSounds.ARC_GENERATE_OVERLOAD.play(target);
             state.paralyzedUntil = now + PARALYSIS_TICKS;
             state.interruptedUntil = Math.max(state.interruptedUntil, now + duration);
             interrupt(target);
@@ -397,7 +399,7 @@ public final class Electromaster extends AbilityCategory {
             }
 
             @SubscribeEvent
-            public static void onLogout(ClientPlayerNetworkEvent.LoggingOut event) {
+            public static void onLogout(ClientPlayerNetworkEvent.LoggingOut ignored) {
                 clear();
             }
 

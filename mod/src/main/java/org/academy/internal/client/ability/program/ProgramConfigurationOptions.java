@@ -10,7 +10,6 @@ import org.academy.api.common.ability.program.*;
 import org.academy.api.common.ability.program.precision.PrecisionGraph;
 import org.academy.api.common.ability.program.registry.CommonProgramNodeIds;
 import org.academy.api.common.registries.Registries;
-import org.academy.api.server.ability.program.ProgramSkillCasting;
 import org.academy.internal.common.ability.aeromanip.program.AeromanipProgramNodeIds;
 import org.academy.internal.common.ability.electromaster.program.ElectromasterProgramNodeIds;
 import org.academy.internal.common.ability.meltdowner.program.MeltdownerProgramNodeIds;
@@ -98,7 +97,7 @@ public final class ProgramConfigurationOptions {
     public static List<Option> options(
             ProgramEditorNodeCatalog.Entry entry,
             String field,
-            JsonElement currentValue
+            @Nullable JsonElement currentValue
     ) {
         var dynamicOptions = ProgramNodeEditorOptions.options(entry.id(), field, currentValue)
                 .stream()
@@ -174,14 +173,13 @@ public final class ProgramConfigurationOptions {
         if (field.equals("skill") && (entry.id().getPath().equals("program/core/action/cast_skill")
                 || entry.id().getPath().equals("program/core/flow/skill_trigger"))) {
             if (entry.id().getPath().equals("program/core/action/cast_skill")) {
-                var casts = ProgramSkillCasting.skills();
-                if (!casts.isEmpty()) return casts.stream().map(id -> skillOption(id.toString())).toList();
+                return entry.castSkills().stream().map(id -> skillOption(id.toString())).toList();
             }
             return StreamSupport.stream(Registries.SKILLS.spliterator(), false)
                     .map(skill -> skill.getKey().toString()).sorted().map(ProgramConfigurationOptions::skillOption).toList();
         }
-        var sourceId = ProgramFactorCatalog.source(entry.id());
-        boolean blockTransfer = sourceId.equals(MeltdownerProgramNodeIds.BLOCK_TRANSFER);
+        var id = ProgramFactorCatalog.source(entry.id());
+        boolean blockTransfer = id.equals(MeltdownerProgramNodeIds.BLOCK_TRANSFER);
         if (field.equals("fetch") && (blockTransfer || entry.id().equals(MeltdownerProgramNodeIds.ENTITY_TRANSFER))) {
             return List.of(option(false, "screen.academy.zero_transfer.mode.send"), option(true, "screen.academy.zero_transfer.mode.fetch"));
         }
@@ -205,7 +203,6 @@ public final class ProgramConfigurationOptions {
                     option(true, "screen.academy.program.configuration.boolean.true")
             );
         }
-        var id = sourceId;
         var orientationReset = (id.equals(AcceleratorProgramNodeIds.STRUCTURE_RESET_ORIENTATION) || id.equals(AcceleratorProgramNodeIds.STRUCTURE_RESET_GROUP))
                 || (id.equals(ElectromasterProgramNodeIds.STRUCTURE_RESET_ORIENTATION) || id.equals(ElectromasterProgramNodeIds.STRUCTURE_RESET_GROUP))
                 || (id.equals(AeromanipProgramNodeIds.STRUCTURE_RESET_ORIENTATION) || id.equals(AeromanipProgramNodeIds.STRUCTURE_RESET_GROUP));
@@ -475,14 +472,14 @@ public final class ProgramConfigurationOptions {
         return List.of();
     }
 
-    public static boolean isPowerSlider(String field, JsonElement currentValue) {
+    public static boolean isPowerSlider(String field, @Nullable JsonElement currentValue) {
         return field.equals("power")
                 && currentValue != null
                 && currentValue.isJsonPrimitive()
                 && currentValue.getAsJsonPrimitive().isNumber();
     }
 
-    public static boolean isToggle(String field, JsonElement currentValue) {
+    public static boolean isToggle(String field, @Nullable JsonElement currentValue) {
         return (field.equals("enabled") || field.equals("impact_damage") || field.equals("force_magnetize")
                 || field.equals("include_air") || field.equals("group_mode") || field.equals("destroy_blocks")
                 || field.equals("directed"))
@@ -491,7 +488,7 @@ public final class ProgramConfigurationOptions {
                 && currentValue.getAsJsonPrimitive().isBoolean();
     }
 
-    public static Option step(List<Option> options, JsonElement currentValue, int direction) {
+    public static Option step(List<Option> options, @Nullable JsonElement currentValue, int direction) {
         if (options.isEmpty()) throw new IllegalArgumentException("Options must not be empty");
         var currentIndex = -1;
         for (var index = 0; index < options.size(); index++) {
@@ -506,11 +503,14 @@ public final class ProgramConfigurationOptions {
         return options.get(Math.floorMod(currentIndex + Integer.signum(direction), options.size()));
     }
 
-    public static Option selected(List<Option> options, JsonElement currentValue) {
-        return options.stream()
-                .filter(option -> sameValue(option.value(), currentValue))
-                .findFirst()
-                .orElseGet(options::getFirst);
+    public static Option selected(List<Option> options, @Nullable JsonElement currentValue) {
+        for (var option : options) {
+            if (sameValue(option.value(), currentValue)) return option;
+        }
+        if (currentValue instanceof JsonPrimitive saved && saved.isString() && saved.getAsString().contains(":")) {
+            return new Option(saved, Component.literal(saved.getAsString()));
+        }
+        return options.getFirst();
     }
 
     private static List<Option> scalarTypes(boolean includeBoolean) {
@@ -566,10 +566,11 @@ public final class ProgramConfigurationOptions {
     }
 
     private static Option skillOption(String id) {
-        return new Option(new JsonPrimitive(id), Component.literal(id));
+        var translation = "skill." + id.replace(':', '.').replace('/', '.');
+        return new Option(new JsonPrimitive(id), Component.translatableWithFallback(translation, id));
     }
 
-    private static boolean sameValue(JsonPrimitive option, JsonElement currentValue) {
+    private static boolean sameValue(JsonPrimitive option, @Nullable JsonElement currentValue) {
         return currentValue != null && currentValue.isJsonPrimitive()
                 && option.equals(currentValue.getAsJsonPrimitive());
     }

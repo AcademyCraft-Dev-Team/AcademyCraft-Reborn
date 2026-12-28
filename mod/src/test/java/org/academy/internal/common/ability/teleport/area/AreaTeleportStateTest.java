@@ -29,6 +29,7 @@ class AreaTeleportStateTest {
         AreaTeleportState.setFirstCorner(player, dimensionA, new BlockPos(10, 20, 30));
         var source = AreaTeleportState.complete(player, dimensionA, new BlockPos(100, 100, 100));
 
+        assertNotNull(source);
         assertEquals(AreaTeleportState.MAX_REGION_SIZE, source.sizeX());
         assertEquals(AreaTeleportState.MAX_REGION_SIZE, source.sizeY());
         assertEquals(AreaTeleportState.MAX_REGION_SIZE, source.sizeZ());
@@ -36,6 +37,7 @@ class AreaTeleportStateTest {
 
         AreaTeleportState.setDestination(player, dimensionA, new BlockPos(-20, 5, -10));
         var destination = AreaTeleportState.destination(player);
+        assertNotNull(destination);
         assertEquals(source.sizeX(), destination.sizeX());
         assertEquals(source.sizeY(), destination.sizeY());
         assertEquals(source.sizeZ(), destination.sizeZ());

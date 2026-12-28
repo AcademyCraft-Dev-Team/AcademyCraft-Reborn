@@ -7,6 +7,7 @@ import org.joml.Quaterniond;
 import org.joml.Vector3d;
 import org.junit.jupiter.api.Test;
 
+import java.util.ArrayList;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -78,7 +79,7 @@ class NativeStructureCollisionBoxesTest {
 
     @Test
     void subdivisionBudgetShrinksPartsInsteadOfExploding() {
-        var boxes = new java.util.ArrayList<AABB>(512);
+        var boxes = new ArrayList<AABB>(512);
         for (int index = 0; index < 512; index++) boxes.add(UNIT.move(index, 0, 0));
         var rotated = NativeStructureCollisionBoxes.worldBoxes(boxes,
                 new StructurePose(Vec3.ZERO, new Quaterniond().rotationXYZ(0.2, 0.3, 0.1)));

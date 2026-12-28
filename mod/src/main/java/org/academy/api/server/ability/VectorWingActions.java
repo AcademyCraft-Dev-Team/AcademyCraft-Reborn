@@ -15,22 +15,22 @@ public final class VectorWingActions {
 
     public static AbilityExecutionHandle slash(AbilityActorContext actor, Predicate<LivingEntity> permitted,
                                                 Consumer<BladeSegment> segments) {
-        return provider.slash(actor, permitted, segments);
+        return provider().slash(actor, permitted, segments);
     }
 
     public static AbilityExecutionHandle slash(AbilityActorContext actor, Predicate<LivingEntity> permitted,
                                                 Consumer<BladeSegment> segments, float damageScale) {
-        return provider.slash(actor, permitted, segments, damageScale);
+        return provider().slash(actor, permitted, segments, damageScale);
     }
 
     public static AbilityExecutionHandle dash(AbilityActorContext actor, Predicate<LivingEntity> permitted,
                                                Consumer<BladeSegment> segments) {
-        return provider.dash(actor, permitted, segments);
+        return provider().dash(actor, permitted, segments);
     }
 
     public static AbilityExecutionHandle dash(AbilityActorContext actor, Predicate<LivingEntity> permitted,
                                                Consumer<BladeSegment> segments, float damageScale) {
-        return provider.dash(actor, permitted, segments, damageScale);
+        return provider().dash(actor, permitted, segments, damageScale);
     }
 
     public interface Provider {
@@ -45,6 +45,10 @@ public final class VectorWingActions {
     }
 
     private static volatile @Nullable Provider provider;
+
+    private static Provider provider() {
+        return Objects.requireNonNull(provider, "VectorWingActions has not been initialized");
+    }
 
     public static synchronized void install(Provider implementation) {
         if (provider != null) throw new IllegalStateException("VectorWingActions already initialized");

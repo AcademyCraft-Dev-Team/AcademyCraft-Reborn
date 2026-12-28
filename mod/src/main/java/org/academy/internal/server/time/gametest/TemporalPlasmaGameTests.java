@@ -18,30 +18,22 @@ import net.minecraft.world.phys.Vec3;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.common.NeoForge;
+import net.neoforged.neoforge.event.RegisterGameTestsEvent;
+import net.neoforged.neoforge.registries.RegisterEvent;
 import org.academy.AcademyCraft;
 import org.academy.api.common.ability.event.SkillExecutionStartEvent;
 import org.academy.api.common.gametest.GameTestData;
-import org.academy.internal.common.ability.accelerator.PlasmaChargeVisuals;
-import org.academy.internal.server.ability.AbilitySystemServer;
-import org.academy.api.server.time.TemporalApi;
-import org.academy.api.server.time.TemporalChannel;
-import org.academy.api.server.time.TemporalField;
-import org.academy.api.server.time.TemporalFieldLease;
-import org.academy.api.server.time.TemporalPauseSource;
-import org.academy.api.server.time.TemporalScope;
+import org.academy.api.server.time.*;
 import org.academy.internal.common.ability.Skills;
+import org.academy.internal.common.ability.accelerator.PlasmaChargeVisuals;
 import org.academy.internal.common.ability.accelerator.skills.lv5.PlasmaGeneration;
 import org.academy.internal.common.world.entity.EntityTypes;
 import org.academy.internal.common.world.entity.skill.Plasma;
+import org.academy.internal.server.ability.AbilitySystemServer;
 import org.academy.internal.server.time.TemporalRuntime;
 import org.jspecify.annotations.Nullable;
-import net.neoforged.neoforge.event.RegisterGameTestsEvent;
-import net.neoforged.neoforge.registries.RegisterEvent;
 
-import java.util.ArrayList;
-import java.util.List;
-import java.util.Set;
-import java.util.UUID;
+import java.util.*;
 import java.util.function.Consumer;
 
 @EventBusSubscriber
@@ -289,7 +281,7 @@ public final class TemporalPlasmaGameTests {
         }
 
         private Plasma plasma() {
-            return java.util.Objects.requireNonNull(activePlasma);
+            return Objects.requireNonNull(activePlasma);
         }
 
         private int playTime() {

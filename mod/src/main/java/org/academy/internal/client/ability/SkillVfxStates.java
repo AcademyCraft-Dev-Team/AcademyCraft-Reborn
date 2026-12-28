@@ -122,7 +122,7 @@ public final class SkillVfxStates {
     }
 
     @SubscribeEvent(priority = EventPriority.HIGHEST)
-    public static void tick(ClientTickEvent.Post event) {
+    public static void tick(ClientTickEvent.Post ignored) {
         var level = Minecraft.getInstance().level;
         if (level != world) reset(level);
         if (level == null || Minecraft.getInstance().isPaused()) return;
@@ -132,7 +132,7 @@ public final class SkillVfxStates {
     }
 
     @SubscribeEvent
-    public static void logout(ClientPlayerNetworkEvent.LoggingOut event) {
+    public static void logout(ClientPlayerNetworkEvent.LoggingOut ignored) {
         reset(null);
     }
 

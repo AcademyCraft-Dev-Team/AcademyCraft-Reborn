@@ -35,6 +35,6 @@ abstract class MixinTemporalDeath {
     @WrapOperation(method = "dropExperience", at = @At(value = "INVOKE",
             target = "Lnet/minecraft/world/entity/ExperienceOrb;award(Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/world/phys/Vec3;I)V"))
     private void academy$recordExperience(ServerLevel level, Vec3 position, int amount, Operation<Void> original) {
-        TemporalLifecycleHooks.experience((LivingEntity) (Object) this, level, position, amount, original);
+        TemporalLifecycleHooks.experience(LivingEntity.class.cast(this), level, position, amount, original);
     }
 }

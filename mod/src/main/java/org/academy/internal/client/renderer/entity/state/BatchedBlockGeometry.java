@@ -75,7 +75,7 @@ final class BatchedBlockGeometry {
             random.setSeed(state.getSeed(block.localPosition()));
             var parts = new ArrayList<BlockStateModelPart>();
             model.collectParts(input, block.localPosition(), state, random, parts);
-            if (!supported(parts, colors.getTintSources(state))) continue;
+            if (hasUnsupportedTint(parts, colors.getTintSources(state))) continue;
             var layers = new EnumMap<ChunkSectionLayer, List<BakedQuad>>(ChunkSectionLayer.class);
             var lightLayers = new EnumMap<ChunkSectionLayer, List<LightQuad>>(ChunkSectionLayer.class);
             var lightInputs = lightingInputs(parts, ambientOcclusion,
@@ -153,20 +153,20 @@ final class BatchedBlockGeometry {
                 && previous.flatFace() == value.flatFace();
     }
 
-    private static boolean supported(List<BlockStateModelPart> parts, List<BlockTintSource> tints) {
+    private static boolean hasUnsupportedTint(List<BlockStateModelPart> parts, List<BlockTintSource> tints) {
         for (var part : parts) {
-            if (!supported(part.getQuads(null), tints)) return false;
-            for (var face : Direction.values()) if (!supported(part.getQuads(face), tints)) return false;
+            if (hasUnsupportedTint(part.getQuads(null), tints)) return true;
+            for (var face : Direction.values()) if (hasUnsupportedTint(part.getQuads(face), tints)) return true;
         }
-        return true;
+        return false;
     }
 
-    private static boolean supported(Iterable<BakedQuad> quads, List<BlockTintSource> tints) {
+    private static boolean hasUnsupportedTint(Iterable<BakedQuad> quads, List<BlockTintSource> tints) {
         for (var quad : quads) {
 
-            if (quad.materialInfo().isTinted() && tints.isEmpty()) return false;
+            if (quad.materialInfo().isTinted() && tints.isEmpty()) return true;
         }
-        return true;
+        return false;
     }
 
     private static BakedQuad translate(BakedQuad quad, float x, float y, float z, BakedColors colors) {

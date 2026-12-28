@@ -75,7 +75,7 @@ public final class RealShaping {
         var prototype = new ItemStack(block);
         var context = new UseOnContext(level, player, hand, prototype, hit);
         var pos = new BlockPlaceContext(context).getClickedPos();
-        if (!permitted(level, player, pos)) return false;
+        if (isPlacementBlocked(level, player, pos)) return false;
         boolean outer = level.captureBlockSnapshots;
         int first = level.capturedBlockSnapshots.size();
         level.captureBlockSnapshots = true;
@@ -85,7 +85,7 @@ public final class RealShaping {
             var snapshots = List.copyOf(level.capturedBlockSnapshots.subList(first, level.capturedBlockSnapshots.size()));
             var parts = new LinkedHashSet<BlockPos>();
             for (var snapshot : snapshots) {
-                if (!permitted(level, player, snapshot.getPos())) return false;
+                if (isPlacementBlocked(level, player, snapshot.getPos())) return false;
                 var before = snapshot.getState();
                 var after = snapshot.getCurrentState();
                 if (before.getBlock() != after.getBlock() && !after.isAir() && before.canBeReplaced())
@@ -127,9 +127,9 @@ public final class RealShaping {
         }
     }
 
-    private static boolean permitted(ServerLevel level, ServerPlayer player, BlockPos pos) {
-        return level.hasChunkAt(pos) && !level.isOutsideBuildHeight(pos) && level.getWorldBorder().isWithinBounds(pos)
-                && player.mayInteract(level, pos) && level.mayInteract(player, pos);
+    private static boolean isPlacementBlocked(ServerLevel level, ServerPlayer player, BlockPos pos) {
+        return !level.hasChunkAt(pos) || level.isOutsideBuildHeight(pos) || !level.getWorldBorder().isWithinBounds(pos)
+                || !player.mayInteract(level, pos) || !level.mayInteract(player, pos);
     }
     public static final class Settings {
         public final RealShapingSettings realShaping = new RealShapingSettings();

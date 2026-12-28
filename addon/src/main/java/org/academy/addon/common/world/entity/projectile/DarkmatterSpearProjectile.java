@@ -130,12 +130,13 @@ public final class DarkmatterSpearProjectile extends AbstractArrow implements It
         }
     }
 
-    private static boolean hurtWithPenetration(ServerLevel level, LivingEntity target,
+    private static void hurtWithPenetration(ServerLevel level, LivingEntity target,
                                                DamageSource source,
                                                float damage, float penetration) {
         var armor = target.getAttribute(Attributes.ARMOR);
         if (armor == null || penetration <= 0.0f) {
-            return DarkmatterTargeting.hurt(level, target, source, damage);
+            DarkmatterTargeting.hurt(level, target, source, damage);
+            return;
         }
         var existing = armor.getModifier(PENETRATION_ID);
         if (existing != null) armor.removeModifier(PENETRATION_ID);
@@ -143,7 +144,7 @@ public final class DarkmatterSpearProjectile extends AbstractArrow implements It
                 -Math.clamp(penetration, 0.0f, 0.50f),
                 AttributeModifier.Operation.ADD_MULTIPLIED_BASE));
         try {
-            return DarkmatterTargeting.hurt(level, target, source, damage);
+            DarkmatterTargeting.hurt(level, target, source, damage);
         } finally {
             armor.removeModifier(PENETRATION_ID);
             if (existing != null) armor.addTransientModifier(existing);

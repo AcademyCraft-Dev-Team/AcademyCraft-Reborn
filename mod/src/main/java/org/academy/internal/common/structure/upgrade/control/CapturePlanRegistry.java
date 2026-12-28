@@ -19,7 +19,7 @@ public final class CapturePlanRegistry {
     public record Lookup(Outcome outcome, @Nullable Entry entry) {
         public Lookup {
             Objects.requireNonNull(outcome, "outcome");
-            if ((outcome == Outcome.READY) != (entry != null)) {
+            if ((outcome == Outcome.READY) == (entry == null)) {
                 throw new IllegalArgumentException("Only a ready lookup carries an entry");
             }
         }
@@ -32,7 +32,7 @@ public final class CapturePlanRegistry {
     public record Bind(Outcome outcome, StructureExtraction.@Nullable Plan plan) {
         public Bind {
             Objects.requireNonNull(outcome, "outcome");
-            if ((outcome == Outcome.READY || outcome == Outcome.REPEATED) != (plan != null)) {
+            if ((outcome == Outcome.READY || outcome == Outcome.REPEATED) == (plan == null)) {
                 throw new IllegalArgumentException("Only a bound or repeated outcome carries a plan");
             }
         }

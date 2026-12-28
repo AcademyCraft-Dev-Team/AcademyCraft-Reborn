@@ -32,7 +32,7 @@ public final class VfxOperators {
         for (var attribute : ParticleAttribute.values()) {
             var typeId = "vfx.op.attr_" + attribute.name().toLowerCase(Locale.ROOT);
             var type = new NodeType(typeId, "attribute", "Attribute " + attribute.name(),
-                    List.of(out("out", "Out", attribute.valueType(), defaultOf(attribute))),
+                    List.of(out(attribute.valueType(), defaultOf(attribute))),
                     List.of());
             metadata.register(type);
             ops.register(typeId, (node, inputs) -> ctx -> {
@@ -44,7 +44,7 @@ public final class VfxOperators {
         // ==================== constant ====================
 
         metadata.register(new NodeType("vfx.op.constant", "math", "Constant",
-                List.of(out("out", "Out", ValueType.FLOAT, Value.of(0f))),
+                List.of(out(ValueType.FLOAT, Value.of(0f))),
                 List.of(prop("value", "Value", ValueType.FLOAT, Value.of(0f)))));
         ops.register("vfx.op.constant", (node, inputs) -> ctx -> {
             var value = propFloat(node, "value", 0f);
@@ -55,23 +55,23 @@ public final class VfxOperators {
         // ==================== param（黑板/存活参数） ====================
 
         metadata.register(new NodeType("vfx.op.param_float", "param", "Float Parameter",
-                List.of(out("out", "Out", ValueType.FLOAT, Value.of(0f))),
+                List.of(out(ValueType.FLOAT, Value.of(0f))),
                 List.of(prop("param", "Parameter", ValueType.STRING, Value.string("")),
                         prop("value", "Value", ValueType.FLOAT, Value.of(0f)))));
         ops.register("vfx.op.param_float", (node, inputs) -> ctx -> {
-            var param = propString(node, "param", "");
+            var param = propString(node, "param");
             var fallback = propFloat(node, "value", 0f);
             return Value.of(ctx.simContext() == null ? fallback : ctx.simContext().paramFloat(param, fallback));
         });
 
         metadata.register(new NodeType("vfx.op.param_vec3", "param", "Vec3 Parameter",
-                List.of(out("out", "Out", ValueType.VEC3, Value.of(new Vector3f()))),
+                List.of(out(ValueType.VEC3, Value.of(new Vector3f()))),
                 List.of(prop("param", "Parameter", ValueType.STRING, Value.string("")),
                         prop("x", "X", ValueType.FLOAT, Value.of(0f)),
                         prop("y", "Y", ValueType.FLOAT, Value.of(0f)),
                         prop("z", "Z", ValueType.FLOAT, Value.of(0f)))));
         ops.register("vfx.op.param_vec3", (node, inputs) -> ctx -> {
-            var param = propString(node, "param", "");
+            var param = propString(node, "param");
             var fx = propFloat(node, "x", 0f);
             var fy = propFloat(node, "y", 0f);
             var fz = propFloat(node, "z", 0f);
@@ -83,14 +83,14 @@ public final class VfxOperators {
         });
 
         metadata.register(new NodeType("vfx.op.param_color", "param", "Color Parameter",
-                List.of(out("out", "Out", ValueType.COLOR, Value.color(1f, 1f, 1f, 1f))),
+                List.of(out(ValueType.COLOR, Value.color(1f, 1f, 1f, 1f))),
                 List.of(prop("param", "Parameter", ValueType.STRING, Value.string("")),
                         prop("r", "R", ValueType.FLOAT, Value.of(1f)),
                         prop("g", "G", ValueType.FLOAT, Value.of(1f)),
                         prop("b", "B", ValueType.FLOAT, Value.of(1f)),
                         prop("a", "A", ValueType.FLOAT, Value.of(1f)))));
         ops.register("vfx.op.param_color", (node, inputs) -> ctx -> {
-            var param = propString(node, "param", "");
+            var param = propString(node, "param");
             var fr = propFloat(node, "r", 1f);
             var fg = propFloat(node, "g", 1f);
             var fb = propFloat(node, "b", 1f);
@@ -114,13 +114,13 @@ public final class VfxOperators {
 
         metadata.register(new NodeType("vfx.op.curve", "curve", "Sample Curve",
                 List.of(in("t", "T", ValueType.FLOAT, Value.of(0f)),
-                        out("out", "Out", ValueType.FLOAT, Value.of(0f))),
+                        out(ValueType.FLOAT, Value.of(0f))),
                 List.of(prop("curve", "Curve", ValueType.STRING, Value.string("")))));
         ops.register("vfx.op.curve", (node, inputs) -> {
-            var curveId = propString(node, "curve", "");
+            var curveId = propString(node, "curve");
             var tIn = inputs.get("t");
             return ctx -> {
-                var t = tIn != null ? asFloat(tIn.eval(ctx), 0f)
+                var t = tIn != null ? asFloat(tIn.eval(ctx))
                         : ctx.simContext() != null ? ctx.simContext().time() : 0f;
                 var curve = ctx.simContext() != null ? ctx.simContext().curve(curveId) : null;
                 if (curve == null) return Value.of(0f);
@@ -130,13 +130,13 @@ public final class VfxOperators {
 
         metadata.register(new NodeType("vfx.op.gradient", "curve", "Sample Gradient",
                 List.of(in("t", "T", ValueType.FLOAT, Value.of(0f)),
-                        out("out", "Out", ValueType.COLOR, Value.color(1f, 1f, 1f, 1f))),
+                        out(ValueType.COLOR, Value.color(1f, 1f, 1f, 1f))),
                 List.of(prop("gradient", "Gradient", ValueType.STRING, Value.string("")))));
         ops.register("vfx.op.gradient", (node, inputs) -> {
-            var gradientId = propString(node, "gradient", "");
+            var gradientId = propString(node, "gradient");
             var tIn = inputs.get("t");
             return ctx -> {
-                var t = tIn != null ? asFloat(tIn.eval(ctx), 0f)
+                var t = tIn != null ? asFloat(tIn.eval(ctx))
                         : ctx.simContext() != null ? ctx.simContext().time() : 0f;
                 var gradient = ctx.simContext() != null ? ctx.simContext().gradient(gradientId) : null;
                 if (gradient == null) return Value.color(1f, 1f, 1f, 1f);
@@ -148,18 +148,18 @@ public final class VfxOperators {
         // ==================== param curve/gradient（复制黑板源到引用参数 id，供 over-life 按 param 引用采样） ====================
 
         metadata.register(new NodeType("vfx.op.param_curve", "param", "Curve Parameter",
-                List.of(out("out", "Out", ValueType.CURVE, Value.curve(new Curve(
+                List.of(out(ValueType.CURVE, Value.curve(new Curve(
                         List.of(new Curve.Keyframe(0f, 0f, 0f, 0f,
                                 Curve.Interpolation.LINEAR)))))),
                 List.of(prop("param", "Parameter", ValueType.STRING, Value.string("")),
                         prop("curve", "Source Curve", ValueType.STRING, Value.string("")))));
         ops.register("vfx.op.param_curve", (node, inputs) -> ctx -> {
-            var param = propString(node, "param", "");
+            var param = propString(node, "param");
             var empty = Value.curve(new Curve(List.of()));
             if (param.isEmpty() || ctx.simContext() == null) return empty;
             var existing = ctx.simContext().curve(param);
             if (existing != null) return Value.curve(existing);
-            var source = ctx.simContext().curve(propString(node, "curve", ""));
+            var source = ctx.simContext().curve(propString(node, "curve"));
             if (source != null) {
                 ctx.simContext().curveIfAbsent(param, source);
                 return Value.curve(source);
@@ -168,12 +168,12 @@ public final class VfxOperators {
         });
 
         metadata.register(new NodeType("vfx.op.param_gradient", "param", "Gradient Parameter",
-                List.of(out("out", "Out", ValueType.GRADIENT, Value.gradient(new Gradient(
+                List.of(out(ValueType.GRADIENT, Value.gradient(new Gradient(
                         List.of(new Gradient.ColorStop(0f, 1f, 1f, 1f, 1f)))))),
                 List.of(prop("param", "Parameter", ValueType.STRING, Value.string("")),
                         prop("gradient", "Source Gradient", ValueType.STRING, Value.string("")))));
         ops.register("vfx.op.param_gradient", (node, inputs) -> ctx -> {
-            var param = propString(node, "param", "");
+            var param = propString(node, "param");
             if (param.isEmpty() || ctx.simContext() == null)
                 return Value.gradient(new Gradient(
                         List.of(new Gradient.ColorStop(0f, 1f, 1f, 1f, 1f))));
@@ -181,7 +181,7 @@ public final class VfxOperators {
             if (existing != null) {
                 return Value.gradient(existing);
             }
-            var source = ctx.simContext().gradient(propString(node, "gradient", ""));
+            var source = ctx.simContext().gradient(propString(node, "gradient"));
             if (source != null) {
                 ctx.simContext().gradientIfAbsent(param, source);
                 return Value.gradient(source);
@@ -197,14 +197,14 @@ public final class VfxOperators {
                 List.of(
                         in("a", "A", ValueType.FLOAT, Value.of(0f)),
                         in("b", "B", ValueType.FLOAT, Value.of(0f)),
-                        out("out", "Out", ValueType.FLOAT, Value.of(0f))),
+                        out(ValueType.FLOAT, Value.of(0f))),
                 List.of()));
         ops.register(typeId, (node, inputs) -> {
             var a = inputs.get("a");
             var b = inputs.get("b");
             return ctx -> Value.of(fn.apply(
-                    a != null ? asFloat(a.eval(ctx), 0f) : propFloat(node, "a", 0f),
-                    b != null ? asFloat(b.eval(ctx), 0f) : propFloat(node, "b", 0f)));
+                    a != null ? asFloat(a.eval(ctx)) : propFloat(node, "a", 0f),
+                    b != null ? asFloat(b.eval(ctx)) : propFloat(node, "b", 0f)));
         });
     }
 
@@ -242,8 +242,8 @@ public final class VfxOperators {
         };
     }
 
-    private static float asFloat(Value value, float fallback) {
-        return value.type() == ValueType.FLOAT ? value.asFloat() : fallback;
+    private static float asFloat(Value value) {
+        return value.type() == ValueType.FLOAT ? value.asFloat() : 0f;
     }
 
     private static float propFloat(VfxOperatorNode node, String id, float def) {
@@ -251,16 +251,16 @@ public final class VfxOperators {
         return v == null ? def : Float.parseFloat(v);
     }
 
-    private static String propString(VfxOperatorNode node, String id, String def) {
-        return node.properties().getOrDefault(id, def);
+    private static String propString(VfxOperatorNode node, String id) {
+        return node.properties().getOrDefault(id, "");
     }
 
     private static PortSpec in(String id, String name, ValueType type, Value def) {
         return new PortSpec(id, name, PortDirection.INPUT, type, def);
     }
 
-    private static PortSpec out(String id, String name, ValueType type, Value def) {
-        return new PortSpec(id, name, PortDirection.OUTPUT, type, def);
+    private static PortSpec out(ValueType type, Value def) {
+        return new PortSpec("out", "Out", PortDirection.OUTPUT, type, def);
     }
 
     private static PropertySpec prop(String id, String name, ValueType type, Value def) {

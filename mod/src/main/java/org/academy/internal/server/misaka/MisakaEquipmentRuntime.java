@@ -34,8 +34,8 @@ public final class MisakaEquipmentRuntime {
     private MisakaEquipmentRuntime() {
     }
 
-    private static boolean allowed(ServerPlayer player) {
-        return player.isAlive() && !player.isSpectator() && !player.isRemoved();
+    private static boolean blocked(ServerPlayer player) {
+        return !player.isAlive() || player.isSpectator() || player.isRemoved();
     }
 
     public static void requestTick(ServerPlayer player) {
@@ -44,7 +44,7 @@ public final class MisakaEquipmentRuntime {
         if (state.requestedTick == tick) return;
         state.requestedTick = tick;
         state.pending.clear();
-        if (!allowed(player)) return;
+        if (blocked(player)) return;
         var access = ServerMisakaComputeAccess.INSTANCE;
         for (var kind : MisakaEquipmentItem.Kind.values()) {
             var stack = MisakaEquipmentSlots.equipped(player, kind);
@@ -71,7 +71,7 @@ public final class MisakaEquipmentRuntime {
         for (var kind : MisakaEquipmentItem.Kind.values()) {
             var stack = state.pending.getOrDefault(kind, ItemStack.EMPTY);
             float rate = ServerMisakaComputeAccess.INSTANCE.grantedThisTick(player, kind.id) * 20;
-            if (stack.isEmpty() || !(rate > 0) || !allowed(player)
+            if (stack.isEmpty() || !(rate > 0) || blocked(player)
                     || MisakaEquipmentSlots.equipped(player, kind) != stack) rate = 0;
             if (rate > 0) {
                 var item = (MisakaEquipmentItem) stack.getItem();
@@ -101,7 +101,7 @@ public final class MisakaEquipmentRuntime {
     }
 
     public static void action(ServerPlayer player, int action, boolean enabled, float yaw, float pitch) {
-        if (!allowed(player)) return;
+        if (blocked(player)) return;
         var state = STATES.computeIfAbsent(player.getUUID(), ignored -> new State());
         long tick = player.level().getServer().getTickCount();
         if (action >= 3 && state.lastActionTick == tick) return;

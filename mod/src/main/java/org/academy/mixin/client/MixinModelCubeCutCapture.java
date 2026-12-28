@@ -16,7 +16,7 @@ public abstract class MixinModelCubeCutCapture {
     private void academy$beginCutComponent(PoseStack.Pose pose, VertexConsumer consumer, int light, int overlay,
                                            int color, CallbackInfo ci) {
         CutVertexCapture.beginComponent(consumer);
-        if (ErodedZombieModel.replace((ModelPart.Cube)(Object)this,
+        if (ErodedZombieModel.replace(ModelPart.Cube.class.cast(this),
                 pose, consumer, light, overlay, color)) ci.cancel();
     }
 }

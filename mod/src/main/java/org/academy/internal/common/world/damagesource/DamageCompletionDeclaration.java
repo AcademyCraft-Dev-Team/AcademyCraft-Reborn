@@ -9,6 +9,7 @@ import org.academy.AcademyCraft;
 import org.academy.api.common.damage.SkillDamageSource;
 import org.academy.api.server.damage.HealthDamageObservations;
 import org.academy.internal.common.ability.electromaster.skills.lv3.magneticweapon.MagneticWeaponAttackContext;
+import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 
 public final class DamageCompletionDeclaration {
@@ -21,7 +22,7 @@ public final class DamageCompletionDeclaration {
         publish(target, source, originalAmount, inflictedAmount, inflictedAmount);
     }
 
-    public static void publish(LivingEntity target, DamageSource source,
+    public static void publish(@Nullable LivingEntity target, @Nullable DamageSource source,
                                float originalAmount, float inflictedAmount,
                                float healthDamage) {
         if (target == null || source == null

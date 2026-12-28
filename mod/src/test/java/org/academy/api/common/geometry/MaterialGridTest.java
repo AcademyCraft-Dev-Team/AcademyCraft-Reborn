@@ -3,14 +3,17 @@ package org.academy.api.common.geometry;
 import com.mojang.serialization.JsonOps;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import org.junit.jupiter.api.Test;
+
+import java.util.Random;
 
 import static org.junit.jupiter.api.Assertions.*;
 
 class MaterialGridTest {
     @Test void movingObliqueCapsulesMatchBruteForceVoxelDistances() {
-        var rng = new java.util.Random(641);
+        var rng = new Random(641);
         var grid = MaterialGrid.box(1,0,1,15,13,16);
         for (int ray = 0; ray < 40; ray++) {
             var start = new Vec3(rng.nextDouble()*2-1, rng.nextDouble()*2-1, rng.nextDouble()*2-1);
@@ -28,7 +31,7 @@ class MaterialGridTest {
 
     @Test void fullDepthCrossSectionsMatchFiniteCapsulesInAllThreeAxes() {
         var slab = MaterialGrid.box(0,0,0,16,8,16);
-        var reference = new net.minecraft.world.phys.AABB(0,0,0,1,1,1);
+        var reference = new AABB(0,0,0,1,1,1);
         for (var axis : Direction.Axis.values()) for (double radius : new double[]{.125, .625, .71875}) {
             var center = new Vec3(.3125, .4375, .71875);
             var a = center.with(axis, 72);
@@ -86,7 +89,9 @@ class MaterialGridTest {
         assertNotNull(grid.sweptShape(new Vec3(.24,.24,.24)).clip(a,b,BlockPos.ZERO));
         var block = grid.sweptBlockShape(new Vec3(.03,.03,.03));
         assertNull(block.clip(a,b,BlockPos.ZERO));
-        assertEquals(0,block.clip(a.add(.32,0,0),b.add(.32,0,0),BlockPos.ZERO).getLocation().z,1e-8);
+        var hit = block.clip(a.add(.32,0,0),b.add(.32,0,0),BlockPos.ZERO);
+        assertNotNull(hit);
+        assertEquals(0,hit.getLocation().z,1e-8);
         assertSame(grid, grid.carve(a,b,3/16.,MaterialGrid.UNIT));
         assertEquals(1,grid.components().size());
         var restored = MaterialGrid.CODEC.parse(JsonOps.INSTANCE,MaterialGrid.CODEC.encodeStart(JsonOps.INSTANCE,grid)

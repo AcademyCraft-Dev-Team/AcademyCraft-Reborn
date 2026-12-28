@@ -20,6 +20,7 @@ import org.academy.internal.common.structure.space.NativeStructureDimensions;
 import org.academy.internal.common.structure.transaction.StructureCellPayload;
 import org.academy.internal.common.sublevel.SubLevelTerrainBreakPolicy;
 import org.academy.internal.common.sublevel.SubLevelTerrainBreaker;
+import org.jspecify.annotations.Nullable;
 
 import java.util.*;
 import java.util.function.BooleanSupplier;
@@ -39,7 +40,7 @@ public final class CaptureSoftClearance {
     }
 
     public static StructureOperation.Result<Selection> inspectSelection(
-            ServerLevel host, Entity actor, StructureCaptureRequest capture) {
+            ServerLevel host, @Nullable Entity actor, StructureCaptureRequest capture) {
         if (!host.getServer().isSameThread()) throw new IllegalStateException("Clearance requires server thread");
         if (actor == null || actor.level() != host || !actor.isAlive() || actor.isRemoved()
                 || actor instanceof ServerPlayer player && player.hasDisconnected()) {
@@ -142,7 +143,7 @@ public final class CaptureSoftClearance {
     }
 
     public static StructureOperation.Result<StructureCaptureRequest> applySelection(
-            ServerLevel host, Entity actor, Selection selection, BooleanSupplier active) {
+            ServerLevel host, @Nullable Entity actor, Selection selection, BooleanSupplier active) {
         if (!host.getServer().isSameThread()) throw new IllegalStateException("Clearance requires server thread");
         if (!active.getAsBoolean()) return rejected("extraction_preparation_cancelled");
         if (actor == null || actor.level() != host || !actor.isAlive() || actor.isRemoved()
@@ -176,7 +177,7 @@ public final class CaptureSoftClearance {
         return Boolean.getBoolean("academy.sublevelLiftTiersSmoke") && Boolean.getBoolean("academy.sublevelLiftVegetation");
     }
 
-    public static int clearMotion(ServerLevel host, Entity actor, OrientationBackendAccess.Body body,
+    public static int clearMotion(ServerLevel host, @Nullable Entity actor, OrientationBackendAccess.Body body,
                                   StructurePose nextPose) {
         if (!host.getServer().isSameThread()) throw new IllegalStateException("Clearance requires server thread");
         if (actor == null || actor.level() != host || !actor.isAlive() || actor.isRemoved()) return 0;

@@ -16,10 +16,13 @@ public final class ProgramRunTrace {
     private boolean truncated;
 
     public record Step(int nodeId, String flowOutput, String detail) {
-        public Step {
+        public Step(int nodeId, @Nullable String flowOutput, String detail) {
             if (nodeId < 0) throw new IllegalArgumentException("Invalid trace node");
             flowOutput = bounded(flowOutput, 32);
             detail = bounded(detail, MAX_DETAIL_LENGTH);
+            this.nodeId = nodeId;
+            this.flowOutput = flowOutput;
+            this.detail = detail;
         }
     }
 

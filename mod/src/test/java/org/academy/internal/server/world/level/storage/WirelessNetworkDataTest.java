@@ -49,6 +49,7 @@ class WirelessNetworkDataTest {
         assertTrue(data.registerNode(pos, "Custom", "secret", 16, 4));
 
         var config = data.ensureNodeRegistered(pos);
+        assertNotNull(config);
 
         assertSame(data.getNodeConfig(pos), config);
         assertEquals("Custom", config.name);

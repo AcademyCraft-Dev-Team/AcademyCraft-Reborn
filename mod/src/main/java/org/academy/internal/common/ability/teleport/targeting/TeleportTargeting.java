@@ -6,7 +6,6 @@ import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Pose;
 import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.phys.AABB;
-import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 import org.academy.api.common.util.ViewTargetScanner;
@@ -17,7 +16,6 @@ import org.jspecify.annotations.Nullable;
  * Shared crosshair targeting for Teleport skills.
  */
 public final class TeleportTargeting {
-    private static final double HALF_SCAN_WIDTH = 0.5;
     private static final double MIN_DIRECTION_LENGTH_SQUARED = 1.0e-8;
     private static final double PLACEMENT_STEP = 0.25;
     private static final double DISTANCE_EPSILON = 1.0e-6;
@@ -54,7 +52,7 @@ public final class TeleportTargeting {
             double selectedDistance
     ) {
         var direction = normalizedDirection(viewDirection);
-        if (direction == null || !validPlacementRequest(eyePosition, selectedDistance)) return null;
+        if (direction == null || invalidPlacementRequest(eyePosition, selectedDistance)) return null;
         var end = eyePosition.add(direction.scale(selectedDistance));
         var blockHit = source.level().clip(new ClipContext(
                 eyePosition,
@@ -63,9 +61,9 @@ public final class TeleportTargeting {
                 ClipContext.Fluid.NONE,
                 source
         ));
-        if (blockHit.getType() == HitResult.Type.BLOCK && blockHit instanceof BlockHitResult hit) {
+        if (blockHit.getType() == HitResult.Type.BLOCK) {
             var dimensions = source.getDimensions(Pose.STANDING);
-            var block = hit.getBlockPos();
+            var block = blockHit.getBlockPos();
             var standingCenter = standingCenterAbove(block, dimensions.height());
             if (isSafeCenter(source, standingCenter)) return standingCenter;
         }
@@ -90,7 +88,7 @@ public final class TeleportTargeting {
             double selectedDistance
     ) {
         var direction = normalizedDirection(viewDirection);
-        if (direction == null || !validPlacementRequest(eyePosition, selectedDistance)) return null;
+        if (direction == null || invalidPlacementRequest(eyePosition, selectedDistance)) return null;
         var center = eyePosition.add(direction.scale(selectedDistance));
         return isSafeCenter(source, center) ? center : null;
     }
@@ -128,7 +126,7 @@ public final class TeleportTargeting {
         if (safeCenter != null) return safeCenter;
 
         var direction = normalizedDirection(viewDirection);
-        if (direction == null || !validPlacementRequest(eyePosition, selectedDistance)) return null;
+        if (direction == null || invalidPlacementRequest(eyePosition, selectedDistance)) return null;
         var center = eyePosition.add(direction.scale(selectedDistance));
         return source.level().isLoaded(BlockPos.containing(center)) ? center : null;
     }
@@ -148,7 +146,7 @@ public final class TeleportTargeting {
             double selectedDistance
     ) {
         var direction = normalizedDirection(viewDirection);
-        if (direction == null || !validPlacementRequest(eyePosition, selectedDistance)) return null;
+        if (direction == null || invalidPlacementRequest(eyePosition, selectedDistance)) return null;
         var end = eyePosition.add(direction.scale(selectedDistance));
         var blockHit = source.level().clip(new ClipContext(
                 eyePosition,
@@ -175,13 +173,13 @@ public final class TeleportTargeting {
         return null;
     }
 
-    private static boolean validPlacementRequest(Vec3 eyePosition, double selectedDistance) {
-        return eyePosition != null
-                && Double.isFinite(eyePosition.x())
-                && Double.isFinite(eyePosition.y())
-                && Double.isFinite(eyePosition.z())
-                && Double.isFinite(selectedDistance)
-                && selectedDistance >= 0.0;
+    private static boolean invalidPlacementRequest(Vec3 eyePosition, double selectedDistance) {
+        return eyePosition == null
+                || !Double.isFinite(eyePosition.x())
+                || !Double.isFinite(eyePosition.y())
+                || !Double.isFinite(eyePosition.z())
+                || !Double.isFinite(selectedDistance)
+                || selectedDistance < 0.0;
     }
 
     static Vec3 standingCenterAbove(BlockPos block, double entityHeight) {

@@ -1,7 +1,6 @@
 package org.academy.internal.common.ability.aeromanip.field;
 
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.sounds.SoundSource;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.server.ServerStoppingEvent;
@@ -10,7 +9,7 @@ import org.academy.api.common.ability.Skill;
 import org.academy.api.server.ability.ServerContext;
 import org.academy.internal.common.ability.aeromanip.config.AeromanipConfig;
 import org.academy.internal.common.ability.aeromanip.vfx.AeromanipVfx;
-import org.academy.internal.common.sounds.SoundEvents;
+import org.academy.internal.common.sounds.SkillSounds;
 import org.academy.internal.server.ability.AbilitySystemServer;
 
 import java.util.Map;
@@ -42,17 +41,11 @@ public final class AeromanipFieldManager {
             FieldEnder ender
     ) {
         if (AeromanipConfig.settings(player).maxPlacedFieldsPerPlayer < 1) return;
-        var previous = ACTIVE.get(player);
-        if (previous != null) previous.end();
+        endPlaced(player);
         var context = new FieldContext(player, skill, field, ticker, ender);
         ACTIVE.put(player, context);
         AbilitySystemServer.registerContext(context);
         AeromanipFieldSyncPacket.sendToTracking(player, field, true);
-        var sound = field.type() == AirflowField.Type.VACUUM
-                ? SoundEvents.AIRFLOW_DOMAIN.get()
-                : SoundEvents.AIRFLOW_FIELD.get();
-        player.level().playSound(null, player.blockPosition(), sound,
-                SoundSource.PLAYERS, 0.55f, 0.9f + player.getRandom().nextFloat() * 0.2f);
     }
 
     /**
@@ -64,8 +57,7 @@ public final class AeromanipFieldManager {
             AirflowField field,
             FieldTicker ticker
     ) {
-        var previous = PERSONAL.get(player);
-        if (previous != null) previous.end();
+        endPersonal(player);
         var context = new FieldContext(player, skill, field, ticker, (_, _, _) -> {
         }, PERSONAL);
         PERSONAL.put(player, context);
@@ -88,10 +80,8 @@ public final class AeromanipFieldManager {
     }
 
     public static void end(ServerPlayer player) {
-        var context = ACTIVE.get(player);
-        if (context != null) context.end();
-        context = PERSONAL.get(player);
-        if (context != null) context.end();
+        endPlaced(player);
+        endPersonal(player);
     }
 
     public static void endPersonal(ServerPlayer player) {
@@ -120,7 +110,7 @@ public final class AeromanipFieldManager {
         }
 
         @SubscribeEvent
-        public static void onServerStopping(ServerStoppingEvent event) {
+        public static void onServerStopping(ServerStoppingEvent ignored) {
             for (var context : ACTIVE.values().toArray(FieldContext[]::new)) context.end();
             for (var context : PERSONAL.values().toArray(FieldContext[]::new)) context.end();
             ACTIVE.clear();
@@ -154,7 +144,7 @@ public final class AeromanipFieldManager {
         }
 
         @SubscribeEvent
-        public void onTick(ServerTickEvent.Pre event) {
+        public void onTick(ServerTickEvent.Pre ignored) {
             ageTicks++;
             if (ended
                     || player.hasDisconnected()
@@ -166,6 +156,8 @@ public final class AeromanipFieldManager {
                 return;
             }
             skill.reportActivity(player, false);
+            if (field.type() == AirflowField.Type.TAILWIND) SkillSounds.TAILWIND_FIELD_CARRY.loop(player);
+                if (field.type() == AirflowField.Type.VORTEX) SkillSounds.VORTEX_PULL_SWIRL.loop(player);
             if ((ageTicks & 1) != 0) return;
             skill.reportActivity(player, true);
             ticker.tick(player, field, ageTicks);
@@ -192,6 +184,14 @@ public final class AeromanipFieldManager {
             ACTIVE.remove(player, this);
             PERSONAL.remove(player, this);
             ownerMap.remove(player, this);
+            if (field.type() == AirflowField.Type.TAILWIND && !hasActiveField(player, AirflowField.Type.TAILWIND)) {
+                    SkillSounds.TAILWIND_FIELD_CARRY.stop(player);
+                    SkillSounds.TAILWIND_FIELD_END.play(player);
+                }
+                if (field.type() == AirflowField.Type.VORTEX) {
+                    SkillSounds.VORTEX_PULL_SWIRL.stop(player);
+                    SkillSounds.VORTEX_PULL_CLOSE.play(player);
+                }
         }
     }
 }

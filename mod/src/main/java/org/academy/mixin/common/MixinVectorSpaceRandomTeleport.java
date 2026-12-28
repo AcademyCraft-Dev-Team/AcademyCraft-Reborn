@@ -19,7 +19,7 @@ public abstract class MixinVectorSpaceRandomTeleport {
                                                   Predicate<BlockState> allowed,
                                                   ItemStack item,
                                                   Operation<Boolean> original) {
-        var subject = (LivingEntity) (Object) this;
+        var subject = LivingEntity.class.cast(this);
         var level = subject.level();
         var from = subject.position();
         boolean success = original.call(x, y, z, particles, allowed, item);

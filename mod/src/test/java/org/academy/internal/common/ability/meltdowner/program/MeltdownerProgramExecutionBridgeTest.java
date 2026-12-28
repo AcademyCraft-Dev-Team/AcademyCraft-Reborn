@@ -6,6 +6,7 @@ import org.academy.api.common.ability.program.ProgramBlockPosition;
 import org.academy.api.common.ability.program.ProgramDirection;
 import org.academy.api.common.ability.program.ProgramGraph;
 import org.academy.api.common.ability.program.ProgramInputView;
+import org.academy.api.common.ability.program.ProgramPortDefinition;
 import org.academy.api.common.ability.program.ProgramValueTypes;
 import org.academy.api.common.ability.program.ProgramWorldPosition;
 import org.academy.internal.common.ability.program.registry.DeclaredProgramDefinitionFixture;
@@ -21,6 +22,8 @@ import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 
+import static org.academy.internal.common.ability.program.editor.DeclaredProgramCatalogFixture.assertNode;
+import static org.academy.internal.common.ability.program.registry.DeclaredProgramDefinitionFixture.assertCompiled;
 import static org.junit.jupiter.api.Assertions.*;
 
 class MeltdownerProgramExecutionBridgeTest {
@@ -50,16 +53,13 @@ class MeltdownerProgramExecutionBridgeTest {
                     entry.exclusiveCategory().orElseThrow());
         }
         assertEquals(Set.of(MeltdownerProgramCapabilities.ELECTRON_BEAM),
-                MeltdownerProgramNodeCatalog.INSTANCE
-                        .find(MeltdownerProgramNodeIds.ELECTRON_BEAM)
+                assertNode(MeltdownerProgramNodeCatalog.INSTANCE, MeltdownerProgramNodeIds.ELECTRON_BEAM)
                         .scope().requiredCapabilities());
         assertEquals(Set.of(MeltdownerProgramCapabilities.MINING_BEAM),
-                MeltdownerProgramNodeCatalog.INSTANCE
-                        .find(MeltdownerProgramNodeIds.MINING_BEAM)
+                assertNode(MeltdownerProgramNodeCatalog.INSTANCE, MeltdownerProgramNodeIds.MINING_BEAM)
                         .scope().requiredCapabilities());
         assertEquals(Set.of(MeltdownerProgramCapabilities.ATOMIC_JET),
-                MeltdownerProgramNodeCatalog.INSTANCE
-                        .find(MeltdownerProgramNodeIds.ATOMIC_JET)
+                assertNode(MeltdownerProgramNodeCatalog.INSTANCE, MeltdownerProgramNodeIds.ATOMIC_JET)
                         .scope().requiredCapabilities());
 
         var targetAim = new JsonObject();
@@ -69,7 +69,7 @@ class MeltdownerProgramExecutionBridgeTest {
         var targetSchema = catalog.schema(MeltdownerProgramNodeIds.ELECTRON_BEAM, targetAim);
         assertNotNull(targetSchema);
         assertEquals(List.of("flow", "origin", "target_position", "power"),
-                targetSchema.inputs().stream().map(port -> port.name()).toList());
+                targetSchema.inputs().stream().map(ProgramPortDefinition::name).toList());
         assertFalse(targetSchema.input("power").orElseThrow().required());
 
         var jet = new JsonObject();
@@ -78,7 +78,7 @@ class MeltdownerProgramExecutionBridgeTest {
         var jetSchema = catalog.schema(MeltdownerProgramNodeIds.ATOMIC_JET, jet);
         assertNotNull(jetSchema);
         assertEquals(List.of("flow", "entity", "direction", "power"),
-                jetSchema.inputs().stream().map(port -> port.name()).toList());
+                jetSchema.inputs().stream().map(ProgramPortDefinition::name).toList());
 
         var invalid = new JsonObject();
         invalid.addProperty("power", 3);
@@ -100,11 +100,10 @@ class MeltdownerProgramExecutionBridgeTest {
             }
             var graph = new ProgramGraph(nodes, edges);
             assertFalse(definition.compile(graph, Set.of()).valid());
-            var compiled = definition.compile(graph, Set.of(MeltdownerProgramCapabilities.ZERO_DIMENSION_POINT));
-            assertTrue(compiled.valid(), () -> compiled.diagnostics().toString());
+            var compiled = assertCompiled(definition.compile(graph, Set.of(MeltdownerProgramCapabilities.ZERO_DIMENSION_POINT)));
             var runtime = new FakeRuntime();
             var transaction = new ProgramActionTransaction();
-            var vm = DeclaredProgramDefinitionFixture.execute(MeltdownerProgramNodeCatalog.MELTDOWNER, compiled.program(), 1, runtime, transaction);
+            var vm = DeclaredProgramDefinitionFixture.execute(MeltdownerProgramNodeCatalog.MELTDOWNER, compiled, 1, runtime, transaction);
             assertEquals(ProgramVmResult.Status.COMPLETED, vm.status());
             assertTrue(runtime.applied.isEmpty());
             assertTrue(transaction.commit().successful());
@@ -125,16 +124,15 @@ class MeltdownerProgramExecutionBridgeTest {
                 ),
                 List.of(edge(1, "direction", 2, "direction"))
         );
-        var compiled = DeclaredProgramDefinitionFixture.require(
+        var compiled = assertCompiled(DeclaredProgramDefinitionFixture.require(
                         MeltdownerProgramNodeCatalog.MELTDOWNER)
-                .compile(graph, Set.of(MeltdownerProgramCapabilities.ELECTRON_BEAM));
-        assertTrue(compiled.valid(), () -> compiled.diagnostics().toString());
-        assertEquals(2, compiled.program().entryNodeId());
+                .compile(graph, Set.of(MeltdownerProgramCapabilities.ELECTRON_BEAM)));
+        assertEquals(2, compiled.entryNodeId());
         var runtime = new FakeRuntime();
         var transaction = new ProgramActionTransaction();
 
         var result = DeclaredProgramDefinitionFixture.execute(MeltdownerProgramNodeCatalog.MELTDOWNER,
-                compiled.program(), 20L, runtime, transaction);
+                compiled, 20L, runtime, transaction);
 
         assertEquals(ProgramVmResult.Status.COMPLETED, result.status());
         assertEquals(1, transaction.size());
@@ -149,20 +147,19 @@ class MeltdownerProgramExecutionBridgeTest {
     void miningBeamReceivesTypedBlockPosition() {
         var graph = new ProgramGraph(
                 List.of(
-                        blockPositionNode(1, 8, 70, 3),
-                        powerNode(2, MeltdownerProgramNodeIds.MINING_BEAM, 0)
+                        node(1, CommonProgramNodeIds.BLOCK_POSITION_CONSTANT, blockPositionConfiguration()),
+                        node(2, MeltdownerProgramNodeIds.MINING_BEAM, powerConfiguration())
                 ),
                 List.of(edge(1, "position", 2, "block"))
         );
-        var compiled = DeclaredProgramDefinitionFixture.require(
+        var compiled = assertCompiled(DeclaredProgramDefinitionFixture.require(
                         MeltdownerProgramNodeCatalog.MELTDOWNER)
-                .compile(graph, Set.of(MeltdownerProgramCapabilities.MINING_BEAM));
-        assertTrue(compiled.valid(), () -> compiled.diagnostics().toString());
+                .compile(graph, Set.of(MeltdownerProgramCapabilities.MINING_BEAM)));
         var runtime = new FakeRuntime();
         var transaction = new ProgramActionTransaction();
 
         var result = DeclaredProgramDefinitionFixture.execute(MeltdownerProgramNodeCatalog.MELTDOWNER,
-                compiled.program(), 40L, runtime, transaction);
+                compiled, 40L, runtime, transaction);
 
         assertEquals(ProgramVmResult.Status.COMPLETED, result.status());
         assertTrue(transaction.commit().successful());
@@ -185,15 +182,14 @@ class MeltdownerProgramExecutionBridgeTest {
                 ),
                 List.of(edge(1, "direction", 2, "direction"))
         );
-        var compiled = DeclaredProgramDefinitionFixture.require(
+        var compiled = assertCompiled(DeclaredProgramDefinitionFixture.require(
                         MeltdownerProgramNodeCatalog.MELTDOWNER)
-                .compile(graph, Set.of(MeltdownerProgramCapabilities.ELECTRON_FAN));
-        assertTrue(compiled.valid(), () -> compiled.diagnostics().toString());
+                .compile(graph, Set.of(MeltdownerProgramCapabilities.ELECTRON_FAN)));
         var runtime = new FakeRuntime();
         var transaction = new ProgramActionTransaction();
 
         var result = DeclaredProgramDefinitionFixture.execute(MeltdownerProgramNodeCatalog.MELTDOWNER,
-                compiled.program(), 60L, runtime, transaction);
+                compiled, 60L, runtime, transaction);
 
         assertEquals(ProgramVmResult.Status.COMPLETED, result.status());
         assertEquals(3, transaction.size());
@@ -216,14 +212,10 @@ class MeltdownerProgramExecutionBridgeTest {
         return new ProgramGraph.Node(id, type, nodeType.schemaVersion(), configuration);
     }
 
-    private static ProgramGraph.Node powerNode(
-            int id,
-            Identifier type,
-            int power
-    ) {
+    private static JsonObject powerConfiguration() {
         var configuration = new JsonObject();
-        configuration.addProperty("power", power);
-        return node(id, type, configuration);
+        configuration.addProperty("power", 0);
+        return configuration;
     }
 
     private static ProgramGraph.Node directionNode(
@@ -239,18 +231,13 @@ class MeltdownerProgramExecutionBridgeTest {
         return node(id, CommonProgramNodeIds.DIRECTION_CONSTANT, configuration);
     }
 
-    private static ProgramGraph.Node blockPositionNode(
-            int id,
-            int x,
-            int y,
-            int z
-    ) {
+    private static JsonObject blockPositionConfiguration() {
         var configuration = new JsonObject();
         configuration.addProperty("dimension", "minecraft:overworld");
-        configuration.addProperty("x", x);
-        configuration.addProperty("y", y);
-        configuration.addProperty("z", z);
-        return node(id, CommonProgramNodeIds.BLOCK_POSITION_CONSTANT, configuration);
+        configuration.addProperty("x", 8);
+        configuration.addProperty("y", 70);
+        configuration.addProperty("z", 3);
+        return configuration;
     }
 
     private static ProgramGraph.Edge edge(
@@ -286,12 +273,13 @@ class MeltdownerProgramExecutionBridgeTest {
         @Override
         public ProgramActionTransaction.ProgramAction fireElectronBeam(
                 @Nullable ProgramWorldPosition origin,
-                ProgramDirection direction,
+                @Nullable ProgramDirection direction,
                 @Nullable ProgramWorldPosition target,
                 float power,
                 boolean destroyBlocks,
                 boolean destroyProjectiles
         ) {
+            assertNotNull(direction);
             return action("electron:" + direction.x() + "," + direction.y() + ","
                     + direction.z() + ":" + power + ":" + destroyProjectiles);
         }
@@ -301,9 +289,10 @@ class MeltdownerProgramExecutionBridgeTest {
                 @Nullable ProgramWorldPosition origin,
                 @Nullable ProgramDirection direction,
                 @Nullable ProgramWorldPosition target,
-                ProgramBlockPosition legacyBlock,
+                @Nullable ProgramBlockPosition legacyBlock,
                 float power
         ) {
+            assertNotNull(legacyBlock);
             return action("mining:" + legacyBlock.dimension() + ":" + legacyBlock.x()
                     + "," + legacyBlock.y() + "," + legacyBlock.z() + ":" + power);
         }
@@ -319,12 +308,12 @@ class MeltdownerProgramExecutionBridgeTest {
         }
 
         @Override
-        public Optional<ProgramWorldPosition> positionOf(Object entityReference) {
+        public Optional<ProgramWorldPosition> positionOf(@Nullable Object entityReference) {
             return Optional.empty();
         }
 
         @Override
-        public Optional<ProgramDirection> lookDirectionOf(Object entityReference) {
+        public Optional<ProgramDirection> lookDirectionOf(@Nullable Object entityReference) {
             return Optional.empty();
         }
 

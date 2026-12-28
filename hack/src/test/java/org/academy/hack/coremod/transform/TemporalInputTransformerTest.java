@@ -1,13 +1,18 @@
 package org.academy.hack.coremod.transform;
 
+import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.objectweb.asm.*;
+import org.objectweb.asm.ClassReader;
+import org.objectweb.asm.ClassWriter;
+import org.objectweb.asm.Opcodes;
+import org.objectweb.asm.Type;
 import org.objectweb.asm.commons.ClassRemapper;
 import org.objectweb.asm.commons.Remapper;
 import org.objectweb.asm.tree.*;
 
 import java.lang.reflect.InvocationTargetException;
+import java.util.List;
 import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -78,7 +83,7 @@ public class TemporalInputTransformerTest {
     }
 
     @Test void gameClassesHaveAllProtectedRenderBoundaries() throws Exception {
-        for (var name : java.util.List.of(CAMERA, "net/minecraft/client/renderer/entity/EntityRenderDispatcher",
+        for (var name : List.of(CAMERA, "net/minecraft/client/renderer/entity/EntityRenderDispatcher",
                 "net/minecraft/client/renderer/extract/LevelExtractor")) {
             var baseline = new ClassNode();
             try (var stream = getClass().getResourceAsStream("/" + name + ".class")) {
@@ -87,7 +92,7 @@ public class TemporalInputTransformerTest {
             }
             var woven = new ClassNode();
             baseline.accept(woven);
-            for (var source : java.util.List.of("MixinCamera", "MixinEntityRenderDispatcher")) {
+            for (var source : List.of("MixinCamera", "MixinEntityRenderDispatcher")) {
                 try (var stream = getClass().getResourceAsStream("/org/academy/mixin/client/" + source + ".class")) {
                     assertNotNull(stream);
                     var mixin = new ClassNode();
@@ -301,7 +306,10 @@ public class TemporalInputTransformerTest {
         }.define();
     }
 
-    public static final class InputBox { public Object keyPresses; public Object moveVector; }
+    public static final class InputBox {
+        public @Nullable Object keyPresses;
+        public @Nullable Object moveVector;
+    }
     public static final class CameraBox { public boolean detached; }
     public static final class Scope {
         public boolean consumed() { return Hooks.block; }
@@ -314,8 +322,8 @@ public class TemporalInputTransformerTest {
         static final RuntimeException FAILURE = new IllegalArgumentException("original failure");
         public static Scope beginKeyboardInput(long handle, int action, Object event) { opened++; return new Scope(); }
         public static Scope beginMouseInput(long handle, Object event, int action) { opened++; return new Scope(); }
-        public static Object guardInputWrite(InputBox input, Object value) { return block ? input.keyPresses : value; }
-        public static Object guardMoveVectorWrite(InputBox input, Object value) { return block ? input.moveVector : value; }
+        public static @Nullable Object guardInputWrite(InputBox input, Object value) { return block ? input.keyPresses : value; }
+        public static @Nullable Object guardMoveVectorWrite(InputBox input, Object value) { return block ? input.moveVector : value; }
         public static boolean guardCameraDetached(CameraBox camera, boolean value) { return block ? camera.detached : value; }
         public static boolean shouldBlockCameraMutation(Object camera) { return block; }
         public static boolean protectsCamera(Object camera) { return block; }

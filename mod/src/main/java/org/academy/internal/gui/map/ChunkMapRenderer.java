@@ -200,7 +200,7 @@ public final class ChunkMapRenderer {
         var markers = ChunkMapClientState.map(dimension.identifier().toString()).markers();
         graphics.enableScissor(g.left(), g.top(), g.right(), g.bottom());
         var size = g.chunkSize();
-        var radius = Math.max(3, Math.min(6, (int) Math.round(size / 7.0)));
+        var radius = Math.clamp((int) Math.round(size / 7.0), 3, 6);
         var diameter = radius * 2;
         entityThumbnails.beginFrame();
         for (var marker : markers) {
@@ -215,8 +215,8 @@ public final class ChunkMapRenderer {
             var portrait = portraitFor(marker);
             if (portrait != null) {
                 fillSquare(graphics, x, z, diameter + 2, 0xD0000000);
-                blitFace(graphics, portrait, x, z, diameter, 0xFFFFFFFF, false);
-                blitFace(graphics, portrait, x, z, diameter, 0xFFFFFFFF, true);
+                blitFace(graphics, portrait, x, z, diameter, false);
+                blitFace(graphics, portrait, x, z, diameter, true);
             } else {
                 var color = markerColor(marker.category());
                 fillSquare(graphics, x, z, diameter + 2, 0xD0000000);
@@ -257,7 +257,7 @@ public final class ChunkMapRenderer {
     }
 
     private static void blitFace(GuiGraphicsExtractor graphics, Identifier skin,
-                                 int centreX, int centreZ, int diameter, int tint, boolean hatLayer) {
+                                 int centreX, int centreZ, int diameter, boolean hatLayer) {
         var half = diameter / 2;
         var u = hatLayer ? 40 : 8;
         var v = 8;
@@ -265,7 +265,7 @@ public final class ChunkMapRenderer {
         var textureSize = 64f;
         graphics.blit(RenderPipelines.GUI_TEXTURED, skin,
                 centreX - half, centreZ - half,
-                u, v, diameter, diameter, size, size, (int) textureSize, (int) textureSize, tint);
+                u, v, diameter, diameter, size, size, (int) textureSize, (int) textureSize, 0xFFFFFFFF);
     }
 
     private static void fillSquare(GuiGraphicsExtractor graphics, int centreX, int centreZ, int diameter,

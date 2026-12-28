@@ -1,19 +1,25 @@
 package org.academy;
 
+import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.phys.Vec3;
+import org.academy.api.common.structure.upgrade.StructureDamage;
+import org.academy.api.common.structure.upgrade.StructureDamages;
 import org.academy.api.common.structure.upgrade.StructureDropHandler;
+import org.academy.api.common.structure.upgrade.StructureOperation;
+import org.academy.api.common.structure.upgrade.StructurePathDamage;
 import org.academy.internal.common.erosion.LivingErosion;
 import org.academy.internal.common.network.BeamMeltPacket;
-import org.academy.internal.common.util.LevelUtil;
 import org.jspecify.annotations.Nullable;
 import org.misaka.MisakaNetworkServer;
 
 import java.util.List;
+import java.util.Optional;
+import java.util.OptionalDouble;
 
 public final class AcademyBeamEffects {
     private AcademyBeamEffects() {}
@@ -25,11 +31,34 @@ public final class AcademyBeamEffects {
     public static double breakPath(ServerLevel level, ServerPlayer breaker, Vec3 start, Vec3 end, float radius,
                                    int tier, boolean drops, boolean particles, boolean canBlock, boolean simulate,
                                    @Nullable StructureDropHandler loot) {
-        if (!Double.isFinite(start.distanceToSqr(end)) || !Float.isFinite(radius) || radius <= 0) return 0;
-        var result = LevelUtil.meltPath(level, breaker, start, end, radius, tier, drops, particles, canBlock, simulate, loot == null ? null : loot::drop);
-        if (simulate) return result.distance();
-        if (!result.opened().isEmpty()) {
-            var opened = result.opened();
+        return tryBreakPath(level, breaker, start, end, radius, tier, drops, particles, canBlock, simulate, loot).orElse(0);
+    }
+
+    public static OptionalDouble tryBreakPath(ServerLevel level, ServerPlayer breaker, Vec3 start, Vec3 end, float radius,
+                                              int tier, boolean drops, boolean particles, boolean canBlock, boolean simulate,
+                                              @Nullable StructureDropHandler loot) {
+        var policy = drops ? StructureDamage.DropPolicy.EXISTING_SKILL_RULES : StructureDamage.DropPolicy.NO_DROPS;
+        StructurePathDamage.Result result;
+        try {
+            var request = new StructurePathDamage.Request(start, end, radius, tier, policy, particles, canBlock, simulate,
+                    false, false, loot, StructureDamage.Targets.ALL, Optional.empty(), !simulate, true);
+            result = StructureDamages.service().path(new StructureDamage.ActiveActor(
+                    new StructureOperation.ActorContext(level, breaker)), request);
+        } catch (IllegalArgumentException invalidPath) {
+            return OptionalDouble.of(0);
+        }
+        if (result.status() == StructureOperation.Status.BLOCKED && "erosion_tick_budget".equals(result.detail())) {
+            return OptionalDouble.empty();
+        }
+        if (simulate) return OptionalDouble.of(result.distance());
+        presentPath(level, start, end, result.removedWorldCells(),
+                result.obstruction().flatMap(StructureDamage.Cell::worldPosition));
+        return OptionalDouble.of(result.distance());
+    }
+
+    private static void presentPath(ServerLevel level, Vec3 start, Vec3 end, List<BlockPos> opened,
+                                    Optional<BlockPos> obstruction) {
+        if (!opened.isEmpty()) {
             var direction = end.subtract(start).normalize();
             var dimension = level.dimension().identifier();
             for (int from = 0; from < opened.size(); from += BeamMeltPacket.MAX_CELLS) {
@@ -42,7 +71,7 @@ public final class AcademyBeamEffects {
                 }
             }
         }
-        result.obstruction().ifPresent(pos -> {
+        obstruction.ifPresent(pos -> {
             var state = level.getBlockState(pos);
             var shape = state.getShape(level, pos);
             var contact = shape.clip(start, end, pos);
@@ -55,7 +84,6 @@ public final class AcademyBeamEffects {
                 if (observer.distanceToSqr(point) < 64 * 64) MisakaNetworkServer.send(observer, packet);
             }
         });
-        return result.distance();
     }
 
     public static void meltHit(ServerLevel level, LivingEntity target, Vec3 start, Vec3 end, float radius) {

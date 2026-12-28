@@ -47,10 +47,12 @@ class SampleAssetsTest {
 
             var effect = VfxGraphManager.INSTANCE.spawn(assetId, new Vector3f(0f, 0f, 0f));
             assertNotNull(effect);
-            assertTrue(effect.spec() != null);
+            assertNotNull(effect.spec());
             if (name.equals("entity_smoke")) {
+                var texture = effect.spec().texture();
+                assertNotNull(texture);
                 assertEquals("academy:textures/ability/generic/effect/smokes.png",
-                        effect.spec().texture().toString());
+                        texture.toString());
             }
             // 步进若干帧：确保曲线/渐变参数、多层 spawn、over-life 节点全链路可模拟
             for (var i = 0; i < 30; i++) {

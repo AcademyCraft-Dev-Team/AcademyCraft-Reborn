@@ -18,7 +18,7 @@ public final class ShieldSuppressionService {
     public interface Scope extends AutoCloseable { @Override void close(); }
 
     public static void register(ShieldPoolAdapter adapter) {
-        provider.register(adapter);
+        provider().register(adapter);
     }
 
     public static ShieldSuppressionLease acquireCommitted(Entity subject, Identifier source,
@@ -28,33 +28,33 @@ public final class ShieldSuppressionService {
 
     public static ShieldSuppressionLease acquireCommitted(Entity subject, Identifier source,
                                                            int durationTicks, Identifier pool, float remaining) {
-        return provider.acquireCommitted(subject, source, durationTicks, pool, remaining);
+        return provider().acquireCommitted(subject, source, durationTicks, pool, remaining);
     }
 
     public static ShieldSuppressionLease acquireExpected(Entity subject, Identifier source,
                                                           int durationTicks, Identifier pool, float remaining) {
-        return provider.acquireExpected(subject, source, durationTicks, pool, remaining);
+        return provider().acquireExpected(subject, source, durationTicks, pool, remaining);
     }
     public static List<ShieldPoolSnapshot> snapshot(Entity subject) {
-        return provider.snapshot(subject);
+        return provider().snapshot(subject);
     }
 
     public static void declareDamage(Entity subject, Identifier pool, DamageSource source, float damage) {
-        provider.declareDamage(subject, pool, source, damage);
+        provider().declareDamage(subject, pool, source, damage);
     }
 
     public static void declareDamage(Entity subject, Identifier pool, DamageSource source, float before, float damage) {
-        provider.declareDamage(subject, pool, source, before, damage);
+        provider().declareDamage(subject, pool, source, before, damage);
     }
 
     public static float authoritativeAbsorption(LivingEntity subject) {
-        return provider.authoritativeAbsorption(subject);
+        return provider().authoritativeAbsorption(subject);
     }
     public static float projectedAbsorption(LivingEntity subject, float observed) {
         return projected(subject, ABSORPTION, observed);
     }
     public static float projected(Entity subject, Identifier pool, float observed) {
-        return provider.projected(subject, pool, observed);
+        return provider().projected(subject, pool, observed);
     }
     public static float clampAbsorptionWrite(LivingEntity subject, float requested) {
         float ceiling = projectedAbsorption(subject, Float.NaN);
@@ -64,30 +64,30 @@ public final class ShieldSuppressionService {
         return Float.isFinite(projectedAbsorption(subject, Float.NaN));
     }
     public static boolean isRawRead(Entity subject) {
-        return provider.isRawRead(subject);
+        return provider().isRawRead(subject);
     }
     public static <T> T rawRead(Entity subject, Supplier<T> reader) {
-        return provider.rawRead(subject, reader);
+        return provider().rawRead(subject, reader);
     }
     public static void writeAbsorption(LivingEntity subject, float requested, DoubleConsumer writer) {
-        provider.writeAbsorption(subject, requested, writer);
+        provider().writeAbsorption(subject, requested, writer);
     }
     public static void recordCommittedAbsorption(LivingEntity subject, float accepted) {
-        provider.recordCommittedAbsorption(subject, accepted);
+        provider().recordCommittedAbsorption(subject, accepted);
     }
     public static void recordCommitted(Entity subject, Identifier pool, float accepted) {
-        provider.recordCommitted(subject, pool, accepted);
+        provider().recordCommitted(subject, pool, accepted);
     }
 
     public static <T> T observeDamage(Entity subject, DamageSource source, Supplier<T> action) {
-        return provider.observeDamage(subject, source, action);
+        return provider().observeDamage(subject, source, action);
     }
     public static Scope beginDamage(Entity subject, DamageSource source) {
-        return provider.beginDamage(subject, source);
+        return provider().beginDamage(subject, source);
     }
 
     public static Scope beginDamage(Entity subject, DamageSource source, Identifier pool, float damage) {
-        return provider.beginDamage(subject, source, pool, damage);
+        return provider().beginDamage(subject, source, pool, damage);
     }
 
     public interface Provider {
@@ -112,6 +112,10 @@ public final class ShieldSuppressionService {
     }
 
     private static volatile @Nullable Provider provider;
+
+    private static Provider provider() {
+        return Objects.requireNonNull(provider, "ShieldSuppressionService has not been initialized");
+    }
 
     public static synchronized void install(Provider implementation) {
         if (provider != null) throw new IllegalStateException("ShieldSuppressionService already initialized");

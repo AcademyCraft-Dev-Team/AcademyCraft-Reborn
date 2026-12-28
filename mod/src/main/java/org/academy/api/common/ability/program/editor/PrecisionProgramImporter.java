@@ -15,7 +15,7 @@ public final class PrecisionProgramImporter {
     private PrecisionProgramImporter() {
     }
 
-    public static ImportResult importGraph(PrecisionGraph source) {
+    public static ImportResult importGraph(@Nullable PrecisionGraph source) {
         if (source == null || source.nodes().isEmpty()) {
             return new ImportResult(
                     ProgramGraph.EMPTY,
@@ -34,7 +34,7 @@ public final class PrecisionProgramImporter {
         return importNormalizedGraph(validation.normalized());
     }
 
-    public static ImportResult importEditableGraph(PrecisionGraph source) {
+    public static ImportResult importEditableGraph(@Nullable PrecisionGraph source) {
         if (source == null || source.nodes().isEmpty()) {
             return new ImportResult(
                     ProgramGraph.EMPTY,

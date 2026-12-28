@@ -55,6 +55,7 @@ import org.academy.internal.common.ability.electromaster.Electromaster;
 import org.academy.internal.common.ability.electromaster.IronSandTuning;
 import org.academy.internal.common.attachment.AttachmentTypes;
 import org.academy.internal.common.network.PacketTypes;
+import org.academy.internal.common.sounds.SkillSounds;
 import org.academy.internal.server.ability.AbilitySystemServer;
 import org.academy.internal.server.ability.HostileProjectiles;
 import org.academy.internal.server.ability.electromaster.IronSandActions;
@@ -89,12 +90,13 @@ public class IronSandArsenal extends Skill {
         MisakaNetworkServer.NETWORK_MANAGER.register(Server.class);
     }
 
-    private boolean whip(ServerPlayer player) {
-        return executeActiveWithResource(player, _ -> 0, ctx -> (float) IronSandTuning.massCost(5, ctx.milestone()),
+    private void whip(ServerPlayer player) {
+        executeActiveWithResource(player, _ -> 0, ctx -> (float) IronSandTuning.massCost(5, ctx.milestone()),
                 (_, _) -> {
                     IronSandActions.whip(Server.actor(player), scaledRange(player,
                             IronSandTuning.whipRange(getEffectiveProficiencyMilestone(player))));
                     AbilityCastPresentation.triggerPose(player, SkillCastPoseId.ELECTRO_ARC_SNAP, 9);
+                    SkillSounds.IRON_SAND_ARSENAL_WHIP.play(player);
                     Server.SWING_UNTIL.put(player, player.level().getServer().getTickCount() + 10L);
                     Server.COOLDOWN_UNTIL.put(player, (long) player.level().getServer().getTickCount() + IronSandTuning.HIT_INTERVAL_TICKS);
                     Server.syncData(player);
@@ -113,10 +115,12 @@ public class IronSandArsenal extends Skill {
                         AbilityCastPresentation.setLoopPose(player, SkillCastPoseId.ELECTRO_MAGNET_CHANNEL,
                                 IronSandArsenal.class, true);
                     }
+                    SkillSounds.IRON_SAND_ARSENAL_STORM.loop(player);
                     if (context.paidTicks % IronSandTuning.HIT_INTERVAL_TICKS == 0) {
                         var hits = IronSandActions.cloudPulse(Server.actor(player), scaledRange(player,
                                 IronSandTuning.cloudRadius(getEffectiveProficiencyMilestone(player))));
                         if (hits > 0) reportActivity(player, true);
+                        SkillSounds.IRON_SAND_ARSENAL_CUT.play(player);
                     }
                 }, false);
     }
@@ -359,7 +363,7 @@ public class IronSandArsenal extends Skill {
         }
 
         @SubscribeEvent
-        public static void onClientTick(ClientTickEvent.Post event) {
+        public static void onClientTick(ClientTickEvent.Post ignored) {
             IronSandArsenal.Client.IronSandVfxClient.tick();
             ElectromasterWeaponVfx.clientTick();
             if (activeSequence != 0 && (Minecraft.getInstance().player == null || Minecraft.getInstance().gui.screen() != null))
@@ -367,7 +371,7 @@ public class IronSandArsenal extends Skill {
         }
 
         @SubscribeEvent
-        public static void onLogout(ClientPlayerNetworkEvent.LoggingOut event) {
+        public static void onLogout(ClientPlayerNetworkEvent.LoggingOut ignored) {
             activeSequence = 0;
             sequence = 0;
             IronSandArsenal.Client.IronSandVfxClient.clear();
@@ -425,6 +429,7 @@ public class IronSandArsenal extends Skill {
             var player = packet.getPacketListener().getPlayer();
             var service = Electromaster.resourceService();
             service.setDefense(player, !service.isDefenseActive(player));
+            (service.isDefenseActive(player) ? SkillSounds.IRON_SAND_ARSENAL_WALL : SkillSounds.IRON_SAND_ARSENAL_END).play(player);
         }
 
         @SubscribePacket
@@ -440,6 +445,7 @@ public class IronSandArsenal extends Skill {
                 var context = new Context(player, packet.sequence);
                 CONTEXTS.put(player, context);
                 AbilitySystemServer.registerContext(context);
+                SkillSounds.IRON_SAND_ARSENAL_FORM.start(player);
             } else if (existing != null && packet.sequence == existing.sequence) {
                 if (packet.action == 3) existing.heartbeat = now;
                 else if (packet.action == 1 || packet.action == 2) {
@@ -475,6 +481,7 @@ public class IronSandArsenal extends Skill {
             var destroyed = HostileProjectiles.tryDestroy(player, projectile, service.account(player), IronSandTuning.INTERCEPTION_RADIUS, cost);
             if (destroyed) {
                 Skills.IRON_SAND_ARSENAL.get().reportActivity(player, true);
+                SkillSounds.IRON_SAND_ARSENAL_GUARD.pulse(player, player.position(), 3);
                 if (impact != null) broadcast(player, new DefenseVisualPacket(player.getId(), true, impact));
             }
             return destroyed;
@@ -519,7 +526,7 @@ public class IronSandArsenal extends Skill {
         }
 
         @SubscribeEvent
-        public void tick(ServerTickEvent.Pre event) {
+        public void tick(ServerTickEvent.Pre ignored) {
             if (ended) return;
             var now = player.level().getServer().getTickCount();
             var skill = Skills.IRON_SAND_ARSENAL.get();
@@ -541,6 +548,11 @@ public class IronSandArsenal extends Skill {
         protected void onUnregistered() {
             ended = true;
             Server.CONTEXTS.remove(player, this);
+            SkillSounds.IRON_SAND_ARSENAL_FORM.stop(player);
+            if (paidTicks > 0) {
+                SkillSounds.IRON_SAND_ARSENAL_STORM.stop(player);
+                SkillSounds.IRON_SAND_ARSENAL_END.play(player);
+            }
             AbilityCastPresentation.setLoopPose(player, SkillCastPoseId.ELECTRO_MAGNET_CHANNEL,
                     IronSandArsenal.class, false);
             Server.syncData(player);

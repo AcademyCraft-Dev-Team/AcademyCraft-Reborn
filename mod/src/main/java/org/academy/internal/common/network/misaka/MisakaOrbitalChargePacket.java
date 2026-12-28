@@ -7,6 +7,7 @@ import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
 import org.academy.internal.client.misaka.MisakaOrbitalChargeHud;
 import org.academy.internal.common.network.PacketTypes;
+import org.jspecify.annotations.Nullable;
 import org.misaka.MisakaNetworkClient;
 import org.misaka.api.common.network.ThreadType;
 import org.misaka.api.common.network.annotation.PacketTarget;
@@ -29,7 +30,7 @@ public final class MisakaOrbitalChargePacket extends Packet<ClientPacketListener
 
     private final String statusKey;
 
-    public MisakaOrbitalChargePacket(boolean active, float charge, float need, float rate, String statusKey) {
+    public MisakaOrbitalChargePacket(boolean active, float charge, float need, float rate, @Nullable String statusKey) {
         this.active = active;
         this.charge = charge;
         this.need = need;

@@ -42,7 +42,7 @@ abstract class MixinErodedBlockShape {
     }
 
     @Inject(method = "isViewBlocking", at = @At("RETURN"), cancellable = true)
-    private void academy$perforatedView(BlockGetter level, BlockPos pos, AABB bounds, CallbackInfoReturnable<Boolean> result) {
+    private void academy$perforatedView(BlockGetter level, BlockPos pos, AABB ignoredBounds, CallbackInfoReturnable<Boolean> result) {
         if (!result.getReturnValueZ()) return;
         var cell = ErodedBlocks.at(level, pos);
         if (cell != null && cell.state() == (Object) this) result.setReturnValue(false);

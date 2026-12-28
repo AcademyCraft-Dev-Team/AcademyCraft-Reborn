@@ -12,19 +12,25 @@ class TemporalEffectHistoryTest {
     private final UUID id = UUID.randomUUID();
     private final History<String> history = new History<>(64, 48);
 
+    private TemporalEffectHistory.Frame<String> recordFrame(UUID track, long tick, long firstTick) {
+        var frame = history.recording(track, tick, firstTick);
+        assertNotNull(frame);
+        return frame;
+    }
+
     @Test
     void branchingAndClosingOneTrackKeepsTheOthersGeometryAndSamples() {
         var other = UUID.randomUUID();
         var shared = new TemporalEffectHistory.SharedGeometry(48);
         history.begin();
-        history.add(history.recording(id, 3, 0), null, 8, shared, () -> "first");
-        history.add(history.recording(other, 3, 0), null, 8, shared, () -> "second");
+        history.add(recordFrame(id, 3, 0), null, 8, shared, () -> "first");
+        history.add(recordFrame(other, 3, 0), null, 8, shared, () -> "second");
         assertEquals("first", history.samples(id, 3).getFirst().data());
         history.branch(id, 2);
         history.forget(id);
         assertEquals("second", history.samples(other, 3).getFirst().data());
         history.begin();
-        history.add(history.recording(other, 4, 0), null, 8, shared, () -> "third");
+        history.add(recordFrame(other, 4, 0), null, 8, shared, () -> "third");
         assertEquals("second", history.samples(other, 3).getFirst().data());
         assertEquals("third", history.samples(other, 4).getFirst().data());
     }
@@ -34,6 +40,7 @@ class TemporalEffectHistoryTest {
         var masks = TemporalEffectHistory.Projection.<String>early(64, 48);
         masks.beginFrame();
         var first = masks.history.recording(id, 0, 0);
+        assertNotNull(first);
         masks.history.add(first, null, 8, () -> "area");
         TemporalEffectHistory.beginVisuals();
         assertSame(first, masks.history.recording(id, 0, 0));
@@ -49,9 +56,9 @@ class TemporalEffectHistoryTest {
     @Test
     void capturesOneRenderPerTickAndDoesNotResurrectPastAnEmptyFrame() {
         history.begin();
-        var frame = history.recording(id, 10, 10);
+        var frame = recordFrame(id, 10, 10);
         history.add(frame, null, 8, () -> "core");
-        history.add(history.recording(id, 10, 10), null, 8, () -> "glow");
+        history.add(recordFrame(id, 10, 10), null, 8, () -> "glow");
         history.begin();
         assertNull(history.recording(id, 10, 10));
         history.recording(id, 12, 10);
@@ -66,14 +73,14 @@ class TemporalEffectHistoryTest {
     @Test
     void boundsBytesBeforeCopyingAndEvictsWholeFrames() {
         history.begin();
-        var first = history.recording(id, 0, 0);
+        var first = recordFrame(id, 0, 0);
         history.add(first, null, 32, () -> "first");
         history.add(first, null, 17, () -> fail("frame limit must reject before copying"));
         history.begin();
-        history.add(history.recording(id, 1, 0), null, 32, () -> "second");
+        history.add(recordFrame(id, 1, 0), null, 32, () -> "second");
         assertEquals("first", history.samples(id, 0).getFirst().data());
         history.begin();
-        history.add(history.recording(id, 2, 0), null, 32, () -> "third");
+        history.add(recordFrame(id, 2, 0), null, 32, () -> "third");
         assertTrue(history.samples(id, 0).isEmpty());
         assertEquals("second", history.samples(id, 1).getFirst().data());
         assertEquals("third", history.samples(id, 2).getFirst().data());
@@ -82,7 +89,7 @@ class TemporalEffectHistoryTest {
     @Test
     void keepsTheInitialFrameForTheEntireInclusiveWindow() {
         history.begin();
-        history.add(history.recording(id, 0, 0), null, 1, () -> "initial");
+        history.add(recordFrame(id, 0, 0), null, 1, () -> "initial");
         history.begin();
         history.recording(id, TemporalTimeline.MAX_TICKS, 0);
         assertFalse(history.samples(id, 0).isEmpty());
@@ -95,20 +102,20 @@ class TemporalEffectHistoryTest {
     void sharedGeometryIsChargedOnceAndReleasedWithItsLastSample() {
         var mesh = new TemporalEffectHistory.SharedGeometry(48);
         history.begin();
-        history.add(history.recording(id, 0, 0), null, 8, mesh, () -> "rise");
+        history.add(recordFrame(id, 0, 0), null, 8, mesh, () -> "rise");
         history.begin();
-        history.add(history.recording(id, 1, 0), null, 8, mesh, () -> "hold");
+        history.add(recordFrame(id, 1, 0), null, 8, mesh, () -> "hold");
         assertEquals("rise", history.samples(id, 0).getFirst().data());
         history.begin();
-        history.add(history.recording(id, 2, 0), null, 8, mesh, () -> "fall");
+        history.add(recordFrame(id, 2, 0), null, 8, mesh, () -> "fall");
         assertTrue(history.samples(id, 0).isEmpty());
         assertEquals("hold", history.samples(id, 1).getFirst().data());
         history.branch(id, 1);
         history.forget(id);
         history.begin();
-        history.add(history.recording(id, 3, 3), null, 8, mesh, () -> "again");
+        history.add(recordFrame(id, 3, 3), null, 8, mesh, () -> "again");
         history.begin();
-        history.add(history.recording(id, 4, 3), null, 9, () -> "other");
+        history.add(recordFrame(id, 4, 3), null, 9, () -> "other");
         assertTrue(history.samples(id, 3).isEmpty());
         assertEquals("other", history.samples(id, 4).getFirst().data());
     }
@@ -116,12 +123,12 @@ class TemporalEffectHistoryTest {
     @Test
     void branchReleasesTheTraversedFutureWhilePreservingThePausedSample() {
         history.begin();
-        history.add(history.recording(id, 2, 2), null, 32, () -> "paused");
+        history.add(recordFrame(id, 2, 2), null, 32, () -> "paused");
         history.begin();
-        history.add(history.recording(id, 3, 2), null, 32, () -> "old");
+        history.add(recordFrame(id, 3, 2), null, 32, () -> "old");
         history.branch(id, 2);
         history.begin();
-        history.add(history.recording(id, 3, 2), null, 32, () -> "new");
+        history.add(recordFrame(id, 3, 2), null, 32, () -> "new");
         assertEquals("paused", history.samples(id, 2).getFirst().data());
         assertEquals("new", history.samples(id, 3).getFirst().data());
         history.begin();
@@ -130,7 +137,7 @@ class TemporalEffectHistoryTest {
         history.forget(id);
         assertTrue(history.samples(id, 3).isEmpty());
         var next = UUID.randomUUID();
-        history.add(history.recording(next, 3, 3), null, 48, () -> "next");
+        history.add(recordFrame(next, 3, 3), null, 48, () -> "next");
         assertEquals("next", history.samples(next, 3).getFirst().data());
         history.clear();
         assertTrue(history.samples(next, 3).isEmpty());

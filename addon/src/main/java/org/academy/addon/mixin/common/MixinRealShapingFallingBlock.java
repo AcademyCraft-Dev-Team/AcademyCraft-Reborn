@@ -33,7 +33,7 @@ abstract class MixinRealShapingFallingBlock {
     private boolean academy$land(Level level, BlockPos pos, BlockState state, Operation<Boolean> original) {
         boolean placed = original.call(level, pos, state);
         if (placed && level instanceof ServerLevel server) {
-            var entity = (FallingBlockEntity)(Object)this;
+            var entity = FallingBlockEntity.class.cast(this);
             entity.getPersistentData().read(academy$originKey, RealShapingOrigins.Origin.CODEC)
                     .ifPresent(origin -> RealShapingOrigins.landed(server, pos, origin));
         }

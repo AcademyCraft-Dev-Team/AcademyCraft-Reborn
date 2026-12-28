@@ -23,6 +23,7 @@ import org.jspecify.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Objects;
 
 public abstract class MultiBlock extends BaseEntityBlock {
     public static final EnumProperty<MultiBlockType> TYPE = EnumProperty.create("type", MultiBlockType.class);
@@ -98,7 +99,7 @@ public abstract class MultiBlock extends BaseEntityBlock {
         var state = level.getBlockState(pos);
         return state.is(this) && state.getValue(BlockStateProperties.HORIZONTAL_FACING) == facing
                 && level.getBlockEntity(pos) instanceof MultiBlockEntity part
-                && part.isMain() == main.equals(pos) && main.equals(part.mainPos);
+                && part.isMain() == main.equals(pos) && Objects.equals(main, part.mainPos);
     }
 
     @Override

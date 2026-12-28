@@ -31,14 +31,14 @@ public abstract class MixinAddonMinecraft {
     }
 
     @Inject(method = "runTick", at = @At("HEAD"))
-    private void runTick(CallbackInfo info) {
+    private void runTick(CallbackInfo ignoredInfo) {
         MentalIntrusionClientState.tick();
         MentalResistanceClientState.tick();
         PlayerControlClientState.tick();
     }
 
     @Inject(method = "close", at = @At("HEAD"), require = 0)
-    private void close(CallbackInfo ci) {
+    private void close(CallbackInfo ignoredCi) {
         MentalIntrusionClientState.clearLocal();
         MentalResistanceClientState.clearLocal();
         PlayerControlClientState.clearLocal();

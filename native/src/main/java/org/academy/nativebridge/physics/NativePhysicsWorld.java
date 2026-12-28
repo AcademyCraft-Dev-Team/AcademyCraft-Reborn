@@ -14,7 +14,9 @@ public final class NativePhysicsWorld implements AutoCloseable {
     public static final int MAX_BOXES = 32_768;
     private final NativePhysicsLibrary library;
     private final PhysicsNativeAccess access;
-    private final long handle;
+    private final PhysicsVector gravity;
+    private final boolean onDemand;
+    private long handle;
     private final PhysicsVector origin;
     private final Set<NativePhysicsBody> bodies = new LinkedHashSet<>();
     private int boxes;
@@ -32,15 +34,16 @@ public final class NativePhysicsWorld implements AutoCloseable {
         }
     }
 
-    NativePhysicsWorld(NativePhysicsLibrary library, PhysicsNativeAccess access, PhysicsVector gravity, PhysicsVector origin) {
+    NativePhysicsWorld(NativePhysicsLibrary library, PhysicsNativeAccess access, PhysicsVector gravity,
+                       PhysicsVector origin, boolean onDemand) {
         this.library = library;
         this.access = access;
         this.origin = origin;
+        this.gravity = gravity;
+        this.onDemand = onDemand;
         try {
-            var values = gravity.array();
-            trace("WORLD", 0, values);
-            handle = access.createWorld(values);
-            if (handle == 0) throw new IllegalStateException("Native physics returned a null world");
+            if (trace != null) trace("WORLD", 0, gravity.array());
+            if (!onDemand) allocate();
         } catch (RuntimeException | Error failure) {
             try {
                 if (trace != null) trace.close();
@@ -49,6 +52,16 @@ public final class NativePhysicsWorld implements AutoCloseable {
             }
             throw failure;
         }
+    }
+
+    boolean isAllocated() {
+        return handle != 0;
+    }
+
+    private void allocate() {
+        library.requireWorldSlot();
+        handle = access.createWorld(gravity.array());
+        if (handle == 0) throw new IllegalStateException("Native physics returned a null world");
     }
 
     public PhysicsVector origin() {
@@ -92,10 +105,21 @@ public final class NativePhysicsWorld implements AutoCloseable {
             data[offset + 5] = rotation.z(); data[offset + 6] = rotation.w();
             data[offset + 7] = extent.x(); data[offset + 8] = extent.y(); data[offset + 9] = extent.z();
         }
-        long bodyHandle = call(() -> access.createBody(handle, type.code, description, data));
-        if (bodyHandle == 0) {
-            failed = true;
-            throw new IllegalStateException("Native physics returned a null body");
+        if (!isAllocated()) allocate();
+        long bodyHandle;
+        try {
+            bodyHandle = call(() -> access.createBody(handle, type.code, description, data));
+            if (bodyHandle == 0) {
+                failed = true;
+                throw new IllegalStateException("Native physics returned a null body");
+            }
+        } catch (RuntimeException | Error failure) {
+            try {
+                releaseIfIdle();
+            } catch (RuntimeException | Error cleanup) {
+                failure.addSuppressed(cleanup);
+            }
+            throw failure;
         }
         if (trace != null) {
             var payload = new double[1 + description.length + data.length];
@@ -130,6 +154,7 @@ public final class NativePhysicsWorld implements AutoCloseable {
                 || duration / substeps < 1.0E-6) {
             throw new IllegalArgumentException("Physics step requires dt in (0, 0.1], 1..16 substeps and substep >= 1e-6 seconds");
         }
+        if (!isAllocated()) return;
         run(() -> access.step(handle, duration, substeps));
         if (trace != null) trace("STEP", 0, new double[]{duration, substeps});
     }
@@ -195,6 +220,11 @@ public final class NativePhysicsWorld implements AutoCloseable {
         body.removed = true;
         bodies.remove(body);
         boxes -= body.boxCount;
+        releaseIfIdle();
+    }
+
+    private void releaseIfIdle() {
+        if (onDemand && bodies.isEmpty()) releaseWorld();
     }
 
     void requireBody(NativePhysicsBody body) {
@@ -237,16 +267,22 @@ public final class NativePhysicsWorld implements AutoCloseable {
         call(() -> { action.run(); return true; });
     }
 
-    @Override
-    public void close() {
-        library.requireThread();
-        if (closed) return;
+    private void releaseWorld() {
+        if (!isAllocated()) return;
         try {
             access.destroyWorld(handle);
+            handle = 0;
         } catch (RuntimeException | Error failure) {
             failed = true;
             throw failure;
         }
+    }
+
+    @Override
+    public void close() {
+        library.requireThread();
+        if (closed) return;
+        releaseWorld();
         closed = true;
         for (var body : bodies) body.removed = true;
         bodies.clear();

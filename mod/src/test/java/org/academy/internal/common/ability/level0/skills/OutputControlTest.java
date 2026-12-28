@@ -37,6 +37,7 @@ class OutputControlTest {
                     OutputControl::isOutputAdjustmentBypassed);
         });
 
+        assertNotNull(nested);
         assertTrue(nested);
         assertFalse(OutputControl.isOutputAdjustmentBypassed());
     }

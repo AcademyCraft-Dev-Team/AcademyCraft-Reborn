@@ -2,28 +2,25 @@ package org.academy.addon;
 
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
-import org.academy.api.common.ability.program.AbilityProgram;
-import org.academy.api.common.ability.program.ProgramCatalogs;
-import org.academy.api.common.ability.program.ProgramDiagnosticCode;
-import org.academy.api.common.ability.program.ProgramEditorLayout;
-import org.academy.api.common.ability.program.ProgramGraph;
+import org.academy.api.common.ability.program.*;
 import org.academy.api.common.ability.program.registry.CommonProgramNodeIds;
 import org.academy.api.common.ability.program.registry.PrecisionProgramNodeCatalog;
 import org.academy.api.common.ability.program.registry.PrecisionProgramNodeIds;
+import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 
+import java.io.IOException;
 import java.io.InputStreamReader;
+import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
-import java.util.ArrayList;
-import java.util.List;
-import java.util.Set;
-import java.util.UUID;
+import java.util.*;
+import java.util.stream.Collectors;
 
 import static org.academy.AcademyServices.PROGRAM_CATALOGS;
 import static org.junit.jupiter.api.Assertions.*;
 
 class ProgramEditorDocumentTest {
-    @org.junit.jupiter.api.BeforeAll
+    @BeforeAll
     static void registerPrograms() {
         AddonPrograms.setup();
     }
@@ -32,12 +29,12 @@ class ProgramEditorDocumentTest {
     void everyVisibleMentaloutNodeHasADecodableDefaultAndStableGroup() {
         var catalog = PROGRAM_CATALOGS.precision().editorCatalog();
 
-        var expected = new java.util.HashSet<>(PROGRAM_CATALOGS.commonTypes().keySet());
+        var expected = new HashSet<>(PROGRAM_CATALOGS.commonTypes().keySet());
         expected.addAll(PROGRAM_CATALOGS.precision().categoryNodeTypes().keySet());
-        java.util.List.copyOf(expected).stream().map(PROGRAM_CATALOGS::variant)
-                .filter(java.util.Objects::nonNull).forEach(expected::add);
+        List.copyOf(expected).stream().map(PROGRAM_CATALOGS::variant)
+                .filter(Objects::nonNull).forEach(expected::add);
         assertEquals(expected, catalog.entries().stream()
-                .map(entry -> entry.id()).collect(java.util.stream.Collectors.toSet()));
+                .map(ProgramCatalogs.Entry::id).collect(Collectors.toSet()));
         for (var entry : catalog.entries()) {
             assertNotNull(catalog.schema(entry.id(), entry.defaultConfiguration()), entry.id().toString());
             assertFalse(entry.displayName().isBlank());
@@ -151,12 +148,16 @@ class ProgramEditorDocumentTest {
 
         var mismatch = document.connect(endpoint(0, "value"), endpoint(3, "left"));
         assertFalse(mismatch.successful());
-        assertEquals(ProgramDiagnosticCode.TYPE_MISMATCH, mismatch.diagnostic().code());
+        var mismatchDiagnostic = mismatch.diagnostic();
+        assertNotNull(mismatchDiagnostic);
+        assertEquals(ProgramDiagnosticCode.TYPE_MISMATCH, mismatchDiagnostic.code());
 
         document = document.connect(endpoint(0, "value"), endpoint(2, "value")).orElseThrow();
         var occupied = document.connect(endpoint(1, "value"), endpoint(2, "value"));
         assertFalse(occupied.successful());
-        assertEquals(ProgramDiagnosticCode.TOO_MANY_CONNECTIONS, occupied.diagnostic().code());
+        var occupiedDiagnostic = occupied.diagnostic();
+        assertNotNull(occupiedDiagnostic);
+        assertEquals(ProgramDiagnosticCode.TOO_MANY_CONNECTIONS, occupiedDiagnostic.code());
         assertEquals(1, document.program().graph().edges().size());
     }
 
@@ -169,7 +170,9 @@ class ProgramEditorDocumentTest {
 
         var cycle = data.connect(endpoint(1, "result"), endpoint(0, "value"));
         assertFalse(cycle.successful());
-        assertEquals(ProgramDiagnosticCode.DATA_CYCLE, cycle.diagnostic().code());
+        var cycleDiagnostic = cycle.diagnostic();
+        assertNotNull(cycleDiagnostic);
+        assertEquals(ProgramDiagnosticCode.DATA_CYCLE, cycleDiagnostic.code());
 
         var flow = emptyDocument();
         flow = flow.addNode(CommonProgramNodeIds.BRANCH, 0, 0).orElseThrow();
@@ -222,7 +225,9 @@ class ProgramEditorDocumentTest {
         var overflow = document.addNode(CommonProgramNodeIds.BOOLEAN_CONSTANT, 0.0, 16.0);
 
         assertFalse(overflow.successful());
-        assertEquals(ProgramDiagnosticCode.TOO_MANY_NODES, overflow.diagnostic().code());
+        var overflowDiagnostic = overflow.diagnostic();
+        assertNotNull(overflowDiagnostic);
+        assertEquals(ProgramDiagnosticCode.TOO_MANY_NODES, overflowDiagnostic.code());
     }
 
     private static ProgramCatalogs.Document emptyDocument() {
@@ -244,7 +249,7 @@ class ProgramEditorDocumentTest {
         var path = "assets/academy/lang/" + language + ".json";
         var merged = new JsonObject();
         try {
-            var resources = java.util.Collections.list(ProgramEditorDocumentTest.class.getClassLoader().getResources(path));
+            var resources = Collections.list(ProgramEditorDocumentTest.class.getClassLoader().getResources(path));
             assertFalse(resources.isEmpty(), path);
             for (var resource : resources) {
                 try (var reader = new InputStreamReader(resource.openStream(), StandardCharsets.UTF_8)) {
@@ -252,8 +257,8 @@ class ProgramEditorDocumentTest {
                     pack.entrySet().forEach(entry -> merged.add(entry.getKey(), entry.getValue()));
                 }
             }
-        } catch (java.io.IOException exception) {
-            throw new java.io.UncheckedIOException(exception);
+        } catch (IOException exception) {
+            throw new UncheckedIOException(exception);
         }
         return merged;
     }

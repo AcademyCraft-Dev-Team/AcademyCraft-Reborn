@@ -36,6 +36,7 @@ import org.academy.internal.common.ability.teleport.skills.lv5.ChunkLeap;
 import org.academy.internal.common.ability.teleport.targeting.TeleportSafety;
 import org.academy.internal.common.ability.teleport.targeting.TeleportStructures;
 import org.academy.internal.common.entitycontrol.EntityMotionGuard;
+import org.academy.internal.common.sounds.SkillSounds;
 import org.academy.internal.common.structure.StructureBackendRouter;
 import org.academy.internal.common.structure.teleport.StructureTeleportMath;
 import org.academy.internal.common.structure.upgrade.control.TranslationSweep;
@@ -64,7 +65,7 @@ public final class ChunkSwapService {
     private ChunkSwapService() {
     }
 
-    public static void onSwapRequest(ServerPlayer player, ChunkLeapPackets.SwapRequestPacket packet) {
+    public static void onSwapRequest(@Nullable ServerPlayer player, ChunkLeapPackets.@Nullable SwapRequestPacket packet) {
         if (player == null || packet == null) return;
         var skill = Skills.CHUNK_LEAP.get();
         var server = player.level().getServer();
@@ -255,6 +256,7 @@ public final class ChunkSwapService {
             ChunkMapViewService.invalidateChunks(swap.levelA, swap.source.bounds());
             ChunkMapViewService.invalidateChunks(swap.levelB, swap.target.bounds());
             if (!player.isRemoved() && !player.hasDisconnected()) {
+                if (!swap.structureFailure) SkillSounds.CHUNK_LEAP_SWAP.play(player);
                 MisakaNetworkServer.send(player, new ChunkLeapPackets.SwapResultPacket(
                         swap.opId, !swap.structureFailure, swap.structureFailure ? swap.structureFailureReason : "",
                         List.of(swap.source.bounds(), swap.target.bounds())));
@@ -356,7 +358,7 @@ public final class ChunkSwapService {
         return List.copyOf(result);
     }
 
-    public static void onEntityTeleport(ServerPlayer player, ChunkLeapPackets.EntityTeleportPacket packet) {
+    public static void onEntityTeleport(@Nullable ServerPlayer player, ChunkLeapPackets.@Nullable EntityTeleportPacket packet) {
         if (player == null || packet == null) return;
         var skill = Skills.CHUNK_LEAP.get();
         var server = player.level().getServer();
@@ -464,6 +466,7 @@ public final class ChunkSwapService {
                     var charged = skill.executeEntityTeleport(player, () -> {
                         var arrived = ChunkLeapTravel.move(subject, target, safe, false);
                         if (arrived != null) {
+                            SkillSounds.CHUNK_LEAP_UNIT.play(arrived);
                             arrived.resetFallDistance();
                             AbilityCastPresentation.triggerPose(player, SkillCastPoseId.TELEPORT_SNAP_BLINK, 9);
                         }
@@ -522,7 +525,7 @@ public final class ChunkSwapService {
     }
 
     @SubscribeEvent
-    public static void onEntityTeleportStop(ServerStoppingEvent event) {
+    public static void onEntityTeleportStop(ServerStoppingEvent ignored) {
         ENTITY_PRELOADS.forEach(ChunkSwapService::releaseEntityPreload);
     }
 
@@ -561,11 +564,12 @@ public final class ChunkSwapService {
         var moved = new boolean[1];
         Skills.CHUNK_LEAP.get().executeEntityTeleport(player, () -> moved[0] =
                 StructureTeleports.teleport(player.level(), player, request) == StructureTeleports.Result.TELEPORTED);
+        if (moved[0]) SkillSounds.CHUNK_LEAP_UNIT.play(player);
         if (moved[0]) AbilityCastPresentation.triggerPose(player, SkillCastPoseId.TELEPORT_SNAP_BLINK, 9);
         return moved[0];
     }
 
-    public static void onPlayerTeleport(ServerPlayer player, ChunkLeapPackets.PlayerTeleportPacket packet) {
+    public static void onPlayerTeleport(@Nullable ServerPlayer player, ChunkLeapPackets.@Nullable PlayerTeleportPacket packet) {
         if (player == null || packet == null) return;
         var skill = Skills.CHUNK_LEAP.get();
         var server = player.level().getServer();
@@ -606,6 +610,7 @@ public final class ChunkSwapService {
         var charged = skill.executeEntityTeleport(player, () -> {
             var ok = ChunkLeapTravel.move(player, level, safe, true) != null;
             if (ok) {
+                SkillSounds.CHUNK_LEAP_UNIT.play(player);
                 player.resetFallDistance();
                 AbilityCastPresentation.triggerPose(player, SkillCastPoseId.TELEPORT_SNAP_BLINK, 9);
             }
@@ -618,7 +623,7 @@ public final class ChunkSwapService {
         }
     }
 
-    public static void onInspectRequest(ServerPlayer player, ChunkLeapPackets.InspectRequestPacket packet) {
+    public static void onInspectRequest(@Nullable ServerPlayer player, ChunkLeapPackets.@Nullable InspectRequestPacket packet) {
         if (player == null || packet == null) return;
         var server = player.level().getServer();
         if (server == null) return;
@@ -704,7 +709,7 @@ public final class ChunkSwapService {
         return Math.clamp(player.requestedViewDistance(), 2, 8);
     }
 
-    public static void onGodViewRequest(ServerPlayer player, ChunkLeapPackets.GodViewRequestPacket packet) {
+    public static void onGodViewRequest(@Nullable ServerPlayer player, ChunkLeapPackets.@Nullable GodViewRequestPacket packet) {
         if (player == null || packet == null) return;
         if (!packet.enter()) {
             endGodView(player, packet.dimensionId());
@@ -810,7 +815,7 @@ public final class ChunkSwapService {
                 chunk, level.getLightEngine(), null, null));
     }
 
-    public static void forgetStreamedView(ServerPlayer player) {
+    public static void forgetStreamedView(@Nullable ServerPlayer player) {
         if (player == null) return;
         STREAMED.remove(player.getUUID());
         invalidateGodView(player);

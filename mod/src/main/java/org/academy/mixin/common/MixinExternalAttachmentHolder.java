@@ -19,15 +19,15 @@ import java.util.function.Predicate;
 abstract class MixinExternalAttachmentHolder {
     @Inject(method = {"getData", "getExistingDataOrNull"}, at = @At("RETURN"))
     private <T> void academy$observeExternalAttachment(AttachmentType<T> type, CallbackInfoReturnable<T> cir) {
-        if ((Object) this instanceof LivingEntity entity) {
+        if (AttachmentHolder.class.cast(this) instanceof LivingEntity entity) {
             ExternalAttachmentFields.observe(entity, type, cir.getReturnValue());
         }
     }
 
     @Inject(method = "setData", at = @At("RETURN"))
     private <T> void academy$observeInstalledExternalAttachment(AttachmentType<T> type, T value,
-                                                                CallbackInfoReturnable<T> cir) {
-        if ((Object) this instanceof LivingEntity entity) {
+                                                                CallbackInfoReturnable<T> ignoredCir) {
+        if (AttachmentHolder.class.cast(this) instanceof LivingEntity entity) {
             ExternalAttachmentFields.observe(entity, type, value);
         }
     }

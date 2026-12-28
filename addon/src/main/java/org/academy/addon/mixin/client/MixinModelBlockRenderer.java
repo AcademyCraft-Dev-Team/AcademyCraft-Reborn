@@ -16,15 +16,15 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 public abstract class MixinModelBlockRenderer {
     @Inject(method = "tesselateBlock", at = @At("HEAD"), cancellable = true)
     private void academy$hideWideAreaBlock(
-            BlockQuadOutput output,
-            float offsetX,
-            float offsetY,
-            float offsetZ,
-            BlockAndTintGetter level,
+            BlockQuadOutput ignoredOutput,
+            float ignoredOffsetX,
+            float ignoredOffsetY,
+            float ignoredOffsetZ,
+            BlockAndTintGetter ignoredLevel,
             BlockPos pos,
-            BlockState state,
-            BlockStateModel model,
-            long seed,
+            BlockState ignoredState,
+            BlockStateModel ignoredModel,
+            long ignoredSeed,
             CallbackInfo ci
     ) {
         if (WideAreaInterferenceClientState.isBlockHidden(pos)) ci.cancel();

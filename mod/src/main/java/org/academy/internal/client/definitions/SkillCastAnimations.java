@@ -25,7 +25,7 @@ public final class SkillCastAnimations {
     }
 
     public static @Nullable Map<String, BoneSnapshot> sample(
-            SkillCastPoseId pose,
+            @Nullable SkillCastPoseId pose,
             double clipSeconds,
             GeoRenderState renderState
     ) {

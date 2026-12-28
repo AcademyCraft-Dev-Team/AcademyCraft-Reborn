@@ -31,6 +31,7 @@ import org.academy.internal.common.ability.teleport.area.AreaTeleportState;
 import org.academy.api.common.gametest.GameTestData;
 
 import java.util.List;
+import java.util.Objects;
 import java.util.UUID;
 
 /**
@@ -75,7 +76,7 @@ public final class AreaTeleportGameTests {
         level.setBlockAndUpdate(southTorch, Blocks.WALL_TORCH.defaultBlockState()
                 .setValue(WallTorchBlock.FACING, Direction.SOUTH));
         level.setBlockAndUpdate(chestPos, Blocks.CHEST.defaultBlockState());
-        var chest = (Container) level.getBlockEntity(chestPos);
+        var chest = (Container) Objects.requireNonNull(level.getBlockEntity(chestPos));
         chest.setItem(0, new ItemStack(Items.DIAMOND, 7));
 
         var player = FakePlayerFactory.get(level,

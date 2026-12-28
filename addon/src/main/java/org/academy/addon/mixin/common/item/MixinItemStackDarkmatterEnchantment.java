@@ -13,7 +13,7 @@ public abstract class MixinItemStackDarkmatterEnchantment {
     private void academy$doubleDarkmatterDurability(CallbackInfoReturnable<Integer> cir) {
         var original = cir.getReturnValueI();
         if (original <= 0) return;
-        var stack = (ItemStack) (Object) this;
+        var stack = ItemStack.class.cast(this);
         if (!DarkmatterItemUtil.hasFamilyEnchantment(stack)) return;
         cir.setReturnValue((int) Math.min(Integer.MAX_VALUE, (long) original * 2L));
     }

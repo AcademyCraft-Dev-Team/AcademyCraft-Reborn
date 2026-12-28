@@ -19,12 +19,12 @@ public abstract class MixinPlayerModel {
             at = @At("RETURN")
     )
     private void academy$applyCurvedWristToHand(
-            AvatarRenderState state,
+            AvatarRenderState ignoredState,
             HumanoidArm arm,
             PoseStack poseStack,
-            CallbackInfo ci
+            CallbackInfo ignoredCi
     ) {
-        var model = (PlayerModel) (Object) this;
+        var model = PlayerModel.class.cast(this);
         var armPart = arm == HumanoidArm.RIGHT ? model.rightArm : model.leftArm;
         if ((Object) armPart instanceof ArticulatedPartAccess access) {
             JointBendField field = access.academy$getBendField();

@@ -200,10 +200,6 @@ public final class MisakaOrbitalStrikeSupport {
         };
     }
 
-    private static float orbitalStrikeMskCost(MinecraftServer server) {
-        return MisakaOrbitalCharge.chargeRate(server);
-    }
-
     public static void tickAll(MinecraftServer server) {
         var registry = MisakaRelayRegistry.get(server);
 
@@ -212,12 +208,12 @@ public final class MisakaOrbitalStrikeSupport {
                 entry.strikeCooldownTicks--;
             }
             if (entry.strikeMode != MisakaRelayEntry.StrikeMode.IDLE) {
-                tickEntry(server, registry, entry);
+                tickEntry(server, entry);
             }
         }
     }
 
-    public static void cancel(@Nullable MinecraftServer server, UUID satelliteId) {
+    public static void cancel(@Nullable MinecraftServer server, @Nullable UUID satelliteId) {
         if (server == null || satelliteId == null) {
             return;
         }
@@ -241,7 +237,7 @@ public final class MisakaOrbitalStrikeSupport {
         return entry.strikeProxyUuid == null || !entry.strikeProxyUuid.equals(proxy.getUUID());
     }
 
-    private static void tickEntry(MinecraftServer server, MisakaRelayRegistry registry, MisakaRelayEntry entry) {
+    private static void tickEntry(MinecraftServer server, MisakaRelayEntry entry) {
         var level = server.getLevel(entry.dimension);
         if (level == null || entry.strikeTarget == null || !level.hasChunkAt(entry.strikeTarget)) {
             cancel(server, entry.satelliteId);
@@ -276,7 +272,7 @@ public final class MisakaOrbitalStrikeSupport {
                 proxy.moveToSlot(zenith);
                 proxy.setFiring(true);
                 if (entry.strikeTicks % FIRE_PULSE_INTERVAL == 0) {
-                    applyFirePulse(level, entry, proxy);
+                    applyFirePulse(level, entry);
                 }
                 if (entry.strikeTicks >= FIRE_TICKS) {
                     entry.strikeMode = MisakaRelayEntry.StrikeMode.RETURNING;
@@ -317,7 +313,7 @@ public final class MisakaOrbitalStrikeSupport {
         return new Vec3(impact.getX() + 0.5, apexY, impact.getZ() + 0.5);
     }
 
-    public static @Nullable Vec3 visualAim(ServerLevel level, MisakaRelayEntry entry) {
+    public static @Nullable Vec3 visualAim(ServerLevel level, @Nullable MisakaRelayEntry entry) {
         if (entry == null
                 || entry.strikeMode == MisakaRelayEntry.StrikeMode.IDLE
                 || entry.strikeTarget == null) {
@@ -351,7 +347,7 @@ public final class MisakaOrbitalStrikeSupport {
         };
     }
 
-    private static void applyFirePulse(ServerLevel level, MisakaRelayEntry entry, OrbitalStrikeProxyEntity proxy) {
+    private static void applyFirePulse(ServerLevel level, MisakaRelayEntry entry) {
         BlockPos impact = entry.strikeTarget;
         if (impact == null) {
             return;

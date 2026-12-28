@@ -21,6 +21,10 @@ public final class PacketTypes {
     public static final DeferredRegister<PacketType<?, ?>> PACKET_TYPES =
             DeferredRegister.create(MisakaNetworkRegistries.Keys.PACKET_TYPES, AcademyCraft.MOD_ID);
 
+    public static final DeferredHolder<PacketType<?, ?>, PacketType<ClientPacketListener, SkillSoundPacket>>
+            SKILL_SOUND = PACKET_TYPES.register("skill_sound",
+            () -> new PacketType<>(SkillSoundPacket.class, SkillSoundPacket.CODEC));
+
     @SuppressWarnings("unchecked")
     public static final DeferredHolder<PacketType<?, ?>, PacketType<ClientPacketListener, ?>>
             SYNC_DATA = PACKET_TYPES.register("sync_data",

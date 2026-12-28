@@ -9,6 +9,7 @@ import org.academy.api.common.ability.program.ProgramActionTransaction;
 import org.academy.api.common.attribute.PlayerAttributes;
 import org.academy.api.common.damage.DamageComposition;
 import org.academy.api.common.damage.SkillDamageSource;
+import org.academy.api.server.ability.program.ProgramSpacePolicy;
 import org.academy.api.server.damage.LivingDamageIntentEvent;
 import org.academy.api.server.entity.EntityExecutionService;
 import org.academy.internal.common.ability.AbilityCategories;
@@ -21,6 +22,7 @@ import org.academy.internal.common.world.damagesource.SkillDamageUtil;
 import org.academy.internal.server.ability.AbilitySystemServer;
 import org.academy.internal.server.damage.HealthLossGuards;
 
+import java.util.Objects;
 import java.util.UUID;
 import java.util.function.Consumer;
 
@@ -36,6 +38,8 @@ public final class ProgramDamageGameTests {
         system.addPlayerSkill(player, skill.getKeyString());
         if (!skill.isEnabled(player)) system.toggleSkill(id, skill.getKeyString());
         player.setData(AttachmentTypes.CROSSING_THE_ABYSS_ACTIVE.get(), true);
+        helper.assertTrue(!ProgramSpacePolicy.canProject(player) && !ProgramSpacePolicy.hasCrossed(player),
+                "Damage mode granted projection or a temporary chunk lease");
         DamagePenetrationGameTests.reset(player, false, 0);
         DamagePenetrationGameTests.reset(target, true, 50);
         DamagePenetrationGameTests.reset(defender, true, 50);
@@ -49,7 +53,7 @@ public final class ProgramDamageGameTests {
         data.setAcademyMaxCp(1000);
         data.getCpData().setMaxCP(1000);
         data.getCpData().setAvailableCP(1000);
-        defender.getAttribute(PlayerAttributes.TRUE_RESISTANCE).setBaseValue(2);
+        Objects.requireNonNull(defender.getAttribute(PlayerAttributes.TRUE_RESISTANCE)).setBaseValue(2);
         reflection.toggle(defender);
         helper.assertTrue(VectorReflection.Server.usesFullInstanceProtection(defender), "Reflection not active");
         var cp = system.getPlayerAvailableCP(victim);

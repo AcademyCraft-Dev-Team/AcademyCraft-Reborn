@@ -7,6 +7,7 @@ import org.junit.jupiter.api.Test;
 import java.util.concurrent.atomic.AtomicInteger;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 
 class InputSystemMaintainedBindingTest {
     private static final String BINDING = "input_system_test_maintained";
@@ -35,7 +36,9 @@ class InputSystemMaintainedBindingTest {
 
         assertEquals(1, starts.get());
         assertEquals(1, stops.get());
-        assertEquals(InputSystem.ANY_ACTION, InputSystem.getKeyBinding(BINDING).action());
+        var binding = InputSystem.getKeyBinding(BINDING);
+        assertNotNull(binding);
+        assertEquals(InputSystem.ANY_ACTION, binding.action());
     }
 
     @Test

@@ -13,8 +13,8 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 public abstract class MixinGeoCubeCutCapture {
     @Inject(method = "render(Lcom/mojang/blaze3d/vertex/PoseStack;Lcom/mojang/blaze3d/vertex/VertexConsumer;III)V",
             require = 0, at = @At("HEAD"))
-    private void academy$beginCutComponent(PoseStack pose, VertexConsumer consumer, int light, int overlay,
-                                           int color, CallbackInfo ci) {
+    private void academy$beginCutComponent(PoseStack ignoredPose, VertexConsumer consumer, int ignoredLight, int ignoredOverlay,
+                                           int ignoredColor, CallbackInfo ignoredCi) {
         CutVertexCapture.beginComponent(consumer);
     }
 }

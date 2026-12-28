@@ -17,11 +17,11 @@ public abstract class MixinProjectileTemporalMovement {
     @WrapOperation(method = "tick", at = @At(value = "INVOKE",
             target = "Lnet/minecraft/world/phys/Vec3;add(Lnet/minecraft/world/phys/Vec3;)Lnet/minecraft/world/phys/Vec3;"))
     private Vec3 academy$clipUnobstructedMotion(Vec3 position, Vec3 motion, Operation<Vec3> original) {
-        return original.call(position, TemporalEntityTracking.clipMotion((Entity) (Object) this, motion));
+        return original.call(position, TemporalEntityTracking.clipMotion(Entity.class.cast(this), motion));
     }
 
     @Inject(method = "tick", at = @At("RETURN"))
-    private void academy$captureTemporalProjectile(CallbackInfo ci) {
-        TemporalEntityTracking.afterMove((Entity) (Object) this);
+    private void academy$captureTemporalProjectile(CallbackInfo ignoredCi) {
+        TemporalEntityTracking.afterMove(Entity.class.cast(this));
     }
 }

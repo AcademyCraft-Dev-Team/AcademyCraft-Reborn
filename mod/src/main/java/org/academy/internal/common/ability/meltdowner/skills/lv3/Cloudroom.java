@@ -5,6 +5,7 @@ import io.netty.buffer.ByteBuf;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.network.ServerGamePacketListenerImpl;
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.neoforge.event.tick.ServerTickEvent;
@@ -22,6 +23,7 @@ import org.academy.internal.common.ability.AbilityCategories;
 import org.academy.internal.common.ability.SkillNames;
 import org.academy.internal.common.ability.Skills;
 import org.academy.internal.common.network.PacketTypes;
+import org.academy.internal.common.sounds.SkillSounds;
 import org.academy.internal.server.ability.AbilitySystemServer;
 import org.misaka.MisakaNetworkClient;
 import org.misaka.MisakaNetworkServer;
@@ -85,7 +87,7 @@ public class Cloudroom extends Skill {
                 }
 
                 @Override
-                public Cloudroom.Client.Config getDefault() {
+                public Config getDefault() {
                     return new Config();
                 }
 
@@ -114,18 +116,20 @@ public class Cloudroom extends Skill {
             var context = new Context(player);
             CONTEXT_MAP.put(player, context);
             AbilitySystemServer.registerContext(context);
+            SkillSounds.CLOUDROOM_OPEN.play(player);
         }
     }
 
     public static final class Context extends ServerContext {
         private boolean ended;
+        private boolean revealed;
 
         private Context(ServerPlayer player) {
             super(player);
         }
 
         @SubscribeEvent
-        public void onTick(ServerTickEvent.Pre event) {
+        public void onTick(ServerTickEvent.Pre ignored) {
             var skill = Skills.CLOUDROOM.get();
             if (!skill.isEnabled(player) || !player.isAlive() || player.hasDisconnected()) {
                 end();
@@ -137,12 +141,21 @@ public class Cloudroom extends Skill {
                 end();
                 return;
             }
+            if (!revealed && player.tickCount % 10 == 0) {
+                    var milestone = skill.getEffectiveProficiencyMilestone(player);
+                    var bounds = player.getBoundingBox().inflate(detectionRadius(milestone));
+                    revealed = !level().getEntitiesOfClass(LivingEntity.class, bounds,
+                            target -> target != player && target.isAlive() && !target.isSpectator()
+                                    && (milestone >= 3 || !target.isInvisibleTo(player))).isEmpty();
+                    if (revealed) SkillSounds.CLOUDROOM_REVEAL.play(player);
+                }
         }
 
         private void end() {
             if (ended) return;
             ended = true;
             Server.CONTEXT_MAP.remove(player);
+            SkillSounds.CLOUDROOM_CLOSE.play(player);
             unregister();
         }
     }

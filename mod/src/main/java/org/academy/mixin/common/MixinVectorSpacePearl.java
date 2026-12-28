@@ -20,7 +20,7 @@ public abstract class MixinVectorSpacePearl {
         var from = owner.position();
         var arrived = original.call(owner, transition);
         if (arrived == owner) VectorSpaceRuntime.completed(owner, level, from, "pearl",
-                ((ThrownEnderpearl) (Object) this).getUUID());
+                ThrownEnderpearl.class.cast(this).getUUID());
         return arrived;
     }
 
@@ -31,7 +31,7 @@ public abstract class MixinVectorSpacePearl {
         var from = owner.position();
         var arrived = original.call(owner, transition);
         if (arrived == owner) VectorSpaceRuntime.completed(owner, level, from, "pearl",
-                ((ThrownEnderpearl) (Object) this).getUUID());
+                ThrownEnderpearl.class.cast(this).getUUID());
         return arrived;
     }
 }

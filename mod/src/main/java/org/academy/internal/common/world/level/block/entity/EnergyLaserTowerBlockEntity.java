@@ -150,8 +150,7 @@ public final class EnergyLaserTowerBlockEntity extends MultiBlockEntity
                 || (nextStrikeAiming && (
                 Math.abs(be.strikeAimX - nextAimX) >= STRIKE_AIM_SYNC_EPS
                         || Math.abs(be.strikeAimY - nextAimY) >= STRIKE_AIM_SYNC_EPS
-                        || Math.abs(be.strikeAimZ - nextAimZ) >= STRIKE_AIM_SYNC_EPS
-                        || !be.strikeAiming));
+                        || Math.abs(be.strikeAimZ - nextAimZ) >= STRIKE_AIM_SYNC_EPS));
         be.beamActive = active;
         be.orbiting = nextOrbiting;
         be.orbitHyper = nextHyper;

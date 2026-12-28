@@ -237,8 +237,8 @@ public final class ChunkSwapGameTests {
                 }).thenExecute(() -> {
                     if (!result[0].success()) cleanup.run();
                     helper.assertTrue(result[0].success(), "Leap refused: " + result[0].reasonKey());
-                    level.setChunkForced(to.x(), to.z(), true);
-                    level.setChunkForced(to.x(), to.z() + 1, true);
+                    GameTestData.forceTickingChunk(level, to);
+                    GameTestData.forceTickingChunk(level, new ChunkPos(to.x(), to.z() + 1));
                 }).thenWaitUntil(() -> {
                     var arrival = source.east(24 * 16);
                     helper.assertTrue(level.isPositionEntityTicking(arrival) && level.isPositionEntityTicking(arrival.south(16)),

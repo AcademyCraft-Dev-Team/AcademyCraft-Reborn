@@ -18,6 +18,7 @@ import net.minecraft.network.protocol.PacketFlow;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.network.CommonListenerCookie;
+import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Rotation;
 import net.minecraft.world.phys.Vec3;
@@ -27,12 +28,12 @@ import net.neoforged.neoforge.event.RegisterGameTestsEvent;
 import net.neoforged.neoforge.network.registration.NetworkRegistry;
 import net.neoforged.neoforge.registries.RegisterEvent;
 import org.academy.AcademyCraft;
+import org.academy.api.common.gametest.GameTestData;
 import org.academy.internal.common.ability.AbilityCategories;
 import org.academy.internal.common.ability.Skills;
 import org.academy.internal.common.ability.accelerator.flight.WingControlIntent;
 import org.academy.internal.common.ability.accelerator.flight.WingFlightMotion;
 import org.academy.internal.common.ability.accelerator.flight.WingFlightRuntime;
-import org.academy.api.common.gametest.GameTestData;
 import org.academy.internal.common.ability.accelerator.skills.lv5.CrossingTheAbyss;
 import org.academy.internal.server.ability.AbilitySystemServer;
 
@@ -131,7 +132,7 @@ public final class WingFlightNetworkGameTests {
 
         helper.assertValueEqual(abyss.getIterationTicks(player), 80, "Separation iteration points");
         helper.assertValueEqual(Skills.ZERO_DIMENSION_POINT.get().getIterationTicks(player), 50, "Zero dimension iteration points");
-        var target = helper.spawn(net.minecraft.world.entity.EntityTypes.COW, 2, 3, 2);
+        var target = helper.spawn(EntityTypes.COW, 2, 3, 2);
         player.snapTo(target.getX() + 1, target.getY(), target.getZ());
         var cast = CrossingTheAbyss.Server.tryProgramSeparation(player, target, 1);
         helper.assertTrue(cast != null && !abyss.isEnabled(player), "Precision cast must not require maintenance mode");

@@ -2,6 +2,7 @@ package org.academy.internal.common.ability.accelerator.skills.lv4;
 
 import com.google.gson.Gson;
 import com.mojang.blaze3d.platform.InputConstants;
+import io.netty.buffer.Unpooled;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.effect.MobEffectCategory;
 import org.academy.api.server.ability.accelerator.ExternalStatusFilter;
@@ -92,7 +93,7 @@ class ReflectionFilterTest {
         assertFalse(ReflectionFilter.Server.canRestore(3L, 0L));
         assertTrue(ReflectionFilter.Server.canRestore(4L, 0L));
         var key = "fixture:attachment/exposure/dose";
-        var buf = io.netty.buffer.Unpooled.buffer();
+        var buf = Unpooled.buffer();
         try {
             var packet = new ReflectionFilter.SyncPacket("REFLECT_ALL", List.of(), List.of(key), false, List.of(key), key);
             ReflectionFilter.SyncPacket.CODEC.encode(buf, packet);
@@ -133,7 +134,7 @@ class ReflectionFilterTest {
         assertFalse(ReflectionFilter.isRestorableExternalField(""));
         assertFalse(ReflectionFilter.isRestorableExternalField(null));
 
-        var buf = io.netty.buffer.Unpooled.buffer();
+        var buf = Unpooled.buffer();
         try {
             var packet = new ReflectionFilter.RestoreFieldPacket("fixture:attachment/living_props/radiation");
             ReflectionFilter.RestoreFieldPacket.CODEC.encode(buf, packet);

@@ -1,22 +1,16 @@
 package org.academy.internal.client.ability.program;
 
+import com.google.gson.JsonObject;
 import com.mojang.blaze3d.platform.InputConstants;
+import net.minecraft.resources.Identifier;
 import org.academy.AcademyCraft;
 import org.academy.api.client.input.InputSystem;
-import org.academy.api.common.ability.program.AbilityProgram;
-import org.academy.api.common.ability.program.ProgramBook;
-import org.academy.api.common.ability.program.ProgramEditorLayout;
-import org.academy.api.common.ability.program.ProgramGraph;
-import org.academy.api.common.ability.program.ProgramPackage;
 import org.academy.api.common.ability.AbilityCategoryNames;
+import org.academy.api.common.ability.program.*;
 import org.academy.api.common.ability.program.compile.ProgramBookCodec;
 import org.junit.jupiter.api.Test;
 
-import java.util.Base64;
-import java.util.List;
-import java.util.Map;
-import java.util.Set;
-import java.util.UUID;
+import java.util.*;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -53,12 +47,22 @@ class AbilityProgramEditorClientTest {
         assertFalse(state.hasRunGraph(3, ownSlotChanged.revision() + 1));
     }
 
-    private static AbilityProgram runtimeGraph(net.minecraft.resources.Identifier category, UUID id, int value) {
-        var configuration = new com.google.gson.JsonObject();
+    private static AbilityProgram runtimeGraph(Identifier category, UUID id, int value) {
+        var configuration = new JsonObject();
         configuration.addProperty("value", value);
         return new AbilityProgram(AbilityProgram.CURRENT_SCHEMA_VERSION, id, "Graph", category, new ProgramGraph(
                 List.of(new ProgramGraph.Node(5, AcademyCraft.academy("program/core/data/integer_constant"), 1, configuration)),
                 List.of()), ProgramEditorLayout.EMPTY);
+    }
+
+    @Test
+    void keyFeedbackUsesProgramCodesForKeyboardAndModifiers() {
+        var pressed = Set.of(InputConstants.KEY_A, InputConstants.KEY_0, InputConstants.KEY_SPACE,
+                InputConstants.KEY_BACKSLASH, InputConstants.KEY_UP, InputConstants.KEY_F1,
+                InputConstants.KEY_F13, InputConstants.KEY_NUMPAD1, InputConstants.KEY_RCONTROL);
+        var down = new BitSet();
+        AbilityProgramEditorClient.sampleProgramKeys(down, pressed::contains);
+        assertArrayEquals(new int[]{32, 48, 65, 92, 265, 290, 302, 321, 345}, down.stream().toArray());
     }
 
     @Test
@@ -75,7 +79,7 @@ class AbilityProgramEditorClientTest {
 
     @Test
     void oldEqualDefaultCanBeRecognizedForMigration() {
-        assertEquals(Set.of(com.mojang.blaze3d.platform.InputConstants.KEY_EQUALS),
+        assertEquals(Set.of(InputConstants.KEY_EQUALS),
                 AbilityProgramEditorClient.legacyDefaultOpenKey().keys());
     }
 
@@ -93,7 +97,7 @@ class AbilityProgramEditorClientTest {
                 InputConstants.KEY_9,
                 InputConstants.KEY_0
         };
-        assertEquals(keys.length, AbilityProgramEditorClient.SLOT_COUNT);
+        assertEquals(AbilityProgramEditorClient.SLOT_COUNT, keys.length);
         for (var keyCode : keys) {
             var key = AbilityProgramEditorClient.defaultExecuteKey(keyCode);
             assertEquals(InputSystem.InputType.KEYBOARD, key.type());
@@ -166,7 +170,7 @@ class AbilityProgramEditorClientTest {
                 "Saved", category, ProgramGraph.EMPTY, ProgramEditorLayout.EMPTY);
         var invalidDraft = new AbilityProgram(AbilityProgram.CURRENT_SCHEMA_VERSION, savedProgram.id(),
                 "Draft", category, new ProgramGraph(List.of(new ProgramGraph.Node(0, AcademyCraft.academy("missing_node"),
-                1, new com.google.gson.JsonObject())), List.of()), ProgramEditorLayout.EMPTY);
+                1, new JsonObject())), List.of()), ProgramEditorLayout.EMPTY);
         var saved = ProgramBook.empty(AbilityProgramEditorClient.SLOT_COUNT)
                 .replaceSlot(0, savedProgram).replaceSlot(1, savedProgram);
         var state = new AbilityProgramEditorClient.State("saved", "draft", category, saved, List.of());
@@ -193,9 +197,9 @@ class AbilityProgramEditorClientTest {
     void removedTeleportNodesCannotBlockCrossWorldImportOrHideTheSavedSlot() {
         var category = AcademyCraft.academy(AbilityCategoryNames.TELEPORT);
         var obsolete = new ProgramGraph.Node(1, AcademyCraft.academy("program/core/action/factor_block_item_teleport"),
-                1, new com.google.gson.JsonObject());
+                1, new JsonObject());
         var surviving = new ProgramGraph.Node(2, AcademyCraft.academy("program/core/value/text"),
-                1, new com.google.gson.JsonObject());
+                1, new JsonObject());
         var unconnected = new AbilityProgram(1, UUID.randomUUID(), "Good slot", category, ProgramGraph.EMPTY,
                 ProgramEditorLayout.EMPTY);
         var old = new AbilityProgram(1, UUID.randomUUID(), "Old transfer", category,
@@ -240,6 +244,7 @@ class AbilityProgramEditorClientTest {
         var pending = new ProgramPackageDraft(Map.of(), Map.of(), Map.of(item.name(), item));
         var restored = ProgramPackageDraft.decode(pending.encode(), category);
         assertEquals(pending, restored);
+        assertNotNull(restored);
         assertEquals(Map.of(other.name(), other), restored.rebase(Map.of(item.name(), item, other.name(), other)));
         assertNull(ProgramPackageDraft.decode(pending.encode(), AcademyCraft.academy(AbilityCategoryNames.TELEPORT)));
         var changed = new ProgramPackage(item.name(), new AbilityProgram(1, UUID.randomUUID(), "Changed",

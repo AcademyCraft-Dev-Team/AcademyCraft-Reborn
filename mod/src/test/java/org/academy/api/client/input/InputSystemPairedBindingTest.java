@@ -1,6 +1,7 @@
 package org.academy.api.client.input;
 
 import com.mojang.blaze3d.platform.InputConstants;
+import net.minecraft.resources.Identifier;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 
@@ -63,7 +64,7 @@ class InputSystemPairedBindingTest {
 
     @Test
     void skillShortcutForwardsPressAndReleaseBeforeSecondaryActions() {
-        var id = net.minecraft.resources.Identifier.parse("academy:paired_input_test");
+        var id = Identifier.parse("academy:paired_input_test");
         var starts = new AtomicInteger();
         var stops = new AtomicInteger();
         var press = id.getPath() + "_press";

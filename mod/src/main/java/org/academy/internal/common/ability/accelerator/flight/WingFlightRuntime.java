@@ -84,7 +84,7 @@ public final class WingFlightRuntime {
     }
 
     @SubscribeEvent
-    public static void onServerStopped(ServerStoppedEvent event) {
+    public static void onServerStopped(ServerStoppedEvent ignored) {
         SESSIONS.clear();
     }
 }

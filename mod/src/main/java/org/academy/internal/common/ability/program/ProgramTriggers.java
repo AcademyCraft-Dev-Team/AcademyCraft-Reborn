@@ -106,8 +106,7 @@ public final class ProgramTriggers {
                 }
             }
             case MELEE, HURT, CHAT, OWNED_PROJECTILE -> true;
-            case SKILL -> false;
-            case HEALTH -> false;
+            case SKILL, HEALTH -> false;
         };
     }
 
@@ -121,7 +120,7 @@ public final class ProgramTriggers {
         return decoded == null ? 1.0f : loopCostMultiplier(decoded.interval());
     }
 
-    public static boolean matchesChat(AbilityProgram program, String message, boolean ownMessage) {
+    public static boolean matchesChat(AbilityProgram program, @Nullable String message, boolean ownMessage) {
         var entry = triggerEntry(program);
         if (entry == null || type(entry.type()) != Type.CHAT) return false;
         return CommonProgramNodeCatalog.ChatTriggerConfiguration.CODEC

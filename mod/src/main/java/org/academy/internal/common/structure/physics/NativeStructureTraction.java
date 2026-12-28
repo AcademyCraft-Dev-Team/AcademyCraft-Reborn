@@ -1,6 +1,5 @@
 package org.academy.internal.common.structure.physics;
 
-import org.academy.nativebridge.physics.*;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.Entity;
@@ -41,14 +40,14 @@ public final class NativeStructureTraction {
         var handle = runtime.resolve(reference).orElse(null);
         if (handle == null || !handle.runtimeId().equals(proposed.runtimeId())) return failure(NOT_AVAILABLE);
         if (!permission.test(actor, handle)) return failure(DENIED);
-        if (!available(runtime, host, nativeRegion, handle, guard)) return failure(NOT_AVAILABLE);
+        if (unavailable(runtime, host, nativeRegion, handle, guard)) return failure(NOT_AVAILABLE);
         var eye = actor.getEyePosition();
         var look = actor.getLookAngle();
-        if (!finite(eye) || !finite(look) || look.lengthSqr() < 1.0E-12) return failure(INVALID_TARGET);
+        if (isInvalidVector(eye) || isInvalidVector(look) || look.lengthSqr() < 1.0E-12) return failure(INVALID_TARGET);
         var validated = StructureQueries.validate(host, eye, eye.add(look.normalize().scale(settings.maxRange())), proposed);
         if (!validated.succeeded()) return failure(NOT_VISIBLE);
         var hit = validated.currentHit().orElseThrow();
-        if (!available(runtime, host, nativeRegion, handle, guard)) return failure(NOT_AVAILABLE);
+        if (unavailable(runtime, host, nativeRegion, handle, guard)) return failure(NOT_AVAILABLE);
         var motion = region.motion(reference).orElse(null);
         if (motion == null) return failure(NOT_AVAILABLE);
         if (motion.mass() > settings.maxMass()) return failure(TOO_HEAVY);
@@ -58,12 +57,12 @@ public final class NativeStructureTraction {
         var point = handle.pose().localToWorldPoint(hit.localPoint());
         var body = bodyBounds(nativeRegion, handle).orElse(null);
         if (body == null || !nativeRegion.tractionAvailable(reference)) return failure(NOT_AVAILABLE);
-        if (!acceptsTarget(host, nativeRegion, body, point, point, Vec3.ZERO)) return failure(OUT_OF_BOUNDS);
+        if (rejectsTarget(host, nativeRegion, body, point, point, Vec3.ZERO)) return failure(OUT_OF_BOUNDS);
         var control = anchor(hit.localPoint(), point, Vec3.ZERO, settings);
         Optional<StructurePhysicsLease> acquired;
         try { acquired = region.acquireEntityControl(reference, actor, controllerId, control, settings.leaseTicks()); }
         catch (IllegalStateException | IllegalArgumentException rejection) {
-            if (!available(runtime, host, nativeRegion, handle, guard) || !nativeRegion.tractionAvailable(reference)) {
+            if (unavailable(runtime, host, nativeRegion, handle, guard) || !nativeRegion.tractionAvailable(reference)) {
                 return failure(NOT_AVAILABLE);
             }
             throw rejection;
@@ -133,20 +132,20 @@ public final class NativeStructureTraction {
             requireThread(server);
             if (updating) throw new IllegalStateException("Cannot reenter a traction update");
             if (status() != ACTIVE) return finish(status());
-            if (!finite(targetPosition) || !finite(targetVelocity)
+            if (isInvalidVector(targetPosition) || isInvalidVector(targetVelocity)
                     || targetVelocity.length() > StructurePhysicsControl.MAX_TARGET_SPEED) return finish(INVALID_TARGET);
             updating = true;
             try {
-                if (!available(runtime, host, region, handle, guard)) return finish(NOT_AVAILABLE);
+                if (unavailable(runtime, host, region, handle, guard)) return finish(NOT_AVAILABLE);
                 if (!permission.test(actor, handle)) return finish(DENIED);
 
-                if (!available(runtime, host, region, handle, guard) || lease.state() != StructurePhysicsLease.State.ACTIVE) {
+                if (unavailable(runtime, host, region, handle, guard) || lease.state() != StructurePhysicsLease.State.ACTIVE) {
                     return finish(NOT_AVAILABLE);
                 }
                 var pose = handle.pose();
                 var point = pose.localToWorldPoint(localPoint);
                 var eye = actor.getEyePosition();
-                if (!finite(eye) || eye.distanceTo(point) > settings.maxRange()) return finish(OUT_OF_RANGE);
+                if (isInvalidVector(eye) || eye.distanceTo(point) > settings.maxRange()) return finish(OUT_OF_RANGE);
                 double distance = eye.distanceTo(point);
                 if (!Double.isFinite(distance) || distance < 1.0E-6) return finish(NOT_VISIBLE);
                 var end = eye.add(point.subtract(eye).scale(Math.min(StructureQueries.MAX_RAY_LENGTH, distance + 1.0E-5) / distance));
@@ -154,14 +153,14 @@ public final class NativeStructureTraction {
                 var visible = StructureQueries.raycast(host, eye, end).orElse(null);
                 if (visible == null || !visible.block().structure().equals(reference)
                         || !visible.runtimeId().equals(runtimeId)) return finish(NOT_VISIBLE);
-                if (!available(runtime, host, region, handle, guard) || !handle.pose().equals(pose)
+                if (unavailable(runtime, host, region, handle, guard) || !handle.pose().equals(pose)
                         || lease.state() != StructurePhysicsLease.State.ACTIVE) return finish(NOT_AVAILABLE);
                 var motion = region.motion(reference).orElse(null);
                 if (motion == null) return finish(NOT_AVAILABLE);
                 if (motion.mass() > settings.maxMass()) return finish(TOO_HEAVY);
                 var body = bodyBounds(region, handle).orElse(null);
                 if (body == null) return finish(NOT_AVAILABLE);
-                if (!acceptsTarget(host, region, body, point, targetPosition, targetVelocity)) {
+                if (rejectsTarget(host, region, body, point, targetPosition, targetVelocity)) {
 
                     var border = host.getWorldBorder();
                     var limits = new AABB(border.getMinX(), host.getMinY(), border.getMinZ(),
@@ -169,7 +168,7 @@ public final class NativeStructureTraction {
                     var candidate = NativeStructureTractionBounds.recentered(region.bounds(), body, point,
                             targetPosition, targetVelocity, host.getMinY(), host.getMaxY(), limits);
                     if (candidate == null || !region.rebind(candidate)
-                            || !acceptsTarget(host, region, body, point, targetPosition, targetVelocity)) {
+                            || rejectsTarget(host, region, body, point, targetPosition, targetVelocity)) {
                         return finish(OUT_OF_BOUNDS);
                     }
 
@@ -183,7 +182,7 @@ public final class NativeStructureTraction {
                     lease.renew(settings.leaseTicks());
                 } catch (IllegalStateException | IllegalArgumentException rejection) {
                     if (lease.state() != StructurePhysicsLease.State.ACTIVE
-                            || !available(runtime, host, region, handle, guard)
+                            || unavailable(runtime, host, region, handle, guard)
                             || !region.tractionAvailable(reference)) return finish(NOT_AVAILABLE);
                     throw rejection;
                 }
@@ -219,12 +218,12 @@ public final class NativeStructureTraction {
         }
     }
 
-    private static boolean available(NativeStructureRuntime runtime, ServerLevel host,
+    private static boolean unavailable(NativeStructureRuntime runtime, ServerLevel host,
                                      NativeStructurePhysics.Region region, StructureHandle handle,
                                      NativeStructureControlActor guard) {
-        return NativeStructureRuntime.existing(host.getServer()).orElse(null) == runtime && guard.available()
-                && runtime.resolve(handle.reference()).orElse(null) == handle
-                && runtime.activePhysicsRegion(host, handle.reference()).orElse(null) == region;
+        return NativeStructureRuntime.existing(host.getServer()).orElse(null) != runtime || !guard.available()
+                || runtime.resolve(handle.reference()).orElse(null) != handle
+                || runtime.activePhysicsRegion(host, handle.reference()).filter(current -> current == region).isEmpty();
     }
 
     private static Optional<AABB> bodyBounds(NativeStructurePhysics.Region region, StructureHandle handle) {
@@ -232,17 +231,17 @@ public final class NativeStructureTraction {
                 .map(local -> BlockStructureOrientedBox.transform(local, handle.pose()).bounds());
     }
 
-    private static boolean acceptsTarget(ServerLevel host, NativeStructurePhysics.Region region,
+    private static boolean rejectsTarget(ServerLevel host, NativeStructurePhysics.Region region,
                                          AABB body, Vec3 point, Vec3 target, Vec3 velocity) {
-        if (!NativeStructureTractionBounds.accepts(region.bounds(), body, point, target, velocity)) return false;
+        if (!NativeStructureTractionBounds.accepts(region.bounds(), body, point, target, velocity)) return true;
         var moved = body.move(target.subtract(point));
         var predicted = moved.move(velocity.scale(0.05));
-        return insideHost(host, body) && insideHost(host, moved) && insideHost(host, predicted);
+        return outsideHost(host, body) || outsideHost(host, moved) || outsideHost(host, predicted);
     }
 
-    private static boolean insideHost(ServerLevel host, AABB bounds) {
-        return bounds.minY >= host.getMinY() && bounds.maxY <= host.getMaxY()
-                && host.getWorldBorder().isWithinBounds(bounds);
+    private static boolean outsideHost(ServerLevel host, AABB bounds) {
+        return !(bounds.minY >= host.getMinY() && bounds.maxY <= host.getMaxY()
+                && host.getWorldBorder().isWithinBounds(bounds));
     }
 
     private static StructurePhysicsControl.Anchor anchor(Vec3 point, Vec3 target, Vec3 velocity,
@@ -255,8 +254,8 @@ public final class NativeStructureTraction {
         return new StructureTraction.Acquisition(status, Optional.empty());
     }
 
-    private static boolean finite(Vec3 value) {
-        return value != null && Double.isFinite(value.x) && Double.isFinite(value.y) && Double.isFinite(value.z);
+    private static boolean isInvalidVector(Vec3 value) {
+        return value == null || !Double.isFinite(value.x) || !Double.isFinite(value.y) || !Double.isFinite(value.z);
     }
 
     private static boolean containsPoint(AABB bounds, Vec3 point) {

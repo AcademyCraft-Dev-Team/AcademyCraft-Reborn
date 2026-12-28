@@ -189,19 +189,17 @@ public final class ServerMeltdownerProgramRuntime implements MeltdownerProgramRu
             boolean destroyProjectiles
     ) {
         return new ProgramActionTransaction.ProgramAction() {
-            private BeamPlan plan;
-
             @Override
             public void validate() {
                 requireCasterReady(Skills.SINGLE_HIGH_SPEED_ELECTRON_BEAM.get());
-                plan = requireBeamPlan(origin, direction, target, electronBeamLength(power));
+                requireBeamPlan(origin, direction, target, electronBeamLength(power));
             }
 
             @Override
             public ProgramActionTransaction.Undo apply() {
                 var skill = Skills.SINGLE_HIGH_SPEED_ELECTRON_BEAM.get();
                 requireCasterReady(skill);
-                plan = requireBeamPlan(origin, direction, target, electronBeamLength(power));
+                var plan = requireBeamPlan(origin, direction, target, electronBeamLength(power));
                 var cancel = scheduleBeam(
                         skill,
                         electronBeamCost(power),
@@ -232,19 +230,17 @@ public final class ServerMeltdownerProgramRuntime implements MeltdownerProgramRu
             float power
     ) {
         return new ProgramActionTransaction.ProgramAction() {
-            private MiningPlan plan;
-
             @Override
             public void validate() {
                 requireCasterReady(Skills.MINING_BEAM.get());
-                plan = requireMiningPlan(origin, direction, target, legacyBlock, miningBeamRange(power));
+                requireMiningPlan(origin, direction, target, legacyBlock, miningBeamRange(power));
             }
 
             @Override
             public ProgramActionTransaction.Undo apply() {
                 var skill = Skills.MINING_BEAM.get();
                 requireCasterReady(skill);
-                plan = requireMiningPlan(origin, direction, target, legacyBlock, miningBeamRange(power));
+                var plan = requireMiningPlan(origin, direction, target, legacyBlock, miningBeamRange(power));
                 var cancel = scheduleBeam(
                         skill,
                         miningBeamCost(power),
@@ -284,7 +280,7 @@ public final class ServerMeltdownerProgramRuntime implements MeltdownerProgramRu
                 if (activeProjection != null) {
                     target = activeProjection.requireEntity(player);
                 } else if (entityReference instanceof Entity raw && raw.isAlive() && !raw.isRemoved()
-                        && (raw.level() != targets.level() || !actionReach.contains(raw.position()))
+                        && (raw.level() != player.level() || !actionReach.contains(raw.position()))
                         && ProgramSpacePolicy.canProject(player)
                         && raw.level() instanceof ServerLevel rawLevel) {
                     activeProjection = ProgramProjection.targetAny(player, rawLevel, raw.position(), raw);
@@ -391,13 +387,12 @@ public final class ServerMeltdownerProgramRuntime implements MeltdownerProgramRu
             }
             return new MiningPlan(plan.origin(), plan.direction(), plan.length(), plan.projection());
         }
-        var targetBlock = legacyTarget;
         var projection = origin == null ? null : actionReach.projection(origin);
         var level = projection == null ? targets.level() : projection.level();
-        if (!targetBlock.dimension().equals(level.dimension().identifier())) {
+        if (!legacyTarget.dimension().equals(level.dimension().identifier())) {
             throw new IllegalArgumentException("Mining target is in another dimension");
         }
-        var position = new BlockPos(targetBlock.x(), targetBlock.y(), targetBlock.z());
+        var position = new BlockPos(legacyTarget.x(), legacyTarget.y(), legacyTarget.z());
         if (position.getY() < level.getMinY()
                 || position.getY() >= level.getMaxY()
                 || !level.hasChunkAt(position)) {
@@ -448,7 +443,7 @@ public final class ServerMeltdownerProgramRuntime implements MeltdownerProgramRu
         var effectiveLength = length;
         Vec3 direction;
         if (requestedTarget != null) {
-            var level = projection == null ? targets.level() : projection.level();
+            var level = projection == null ? player.level() : projection.level();
             if (!requestedTarget.dimension().equals(level.dimension().identifier()))
                 throw new ProgramActionFailure(ProgramVmDiagnostic.VOLUME_CROSS_DIMENSION, "target_position", null);
             var target = new Vec3(requestedTarget.x(), requestedTarget.y(), requestedTarget.z());
@@ -543,7 +538,7 @@ public final class ServerMeltdownerProgramRuntime implements MeltdownerProgramRu
                 ref = projection.requireHostileProjectile(player);
             } else if (reference instanceof Projectile raw
                     && raw.isAlive() && !raw.isRemoved()
-                    && (raw.level() != targets.level() || !actionReach.contains(raw.position()))
+                    && (raw.level() != player.level() || !actionReach.contains(raw.position()))
                     && ProgramSpacePolicy.canProject(player)
                     && raw.level() instanceof ServerLevel rawLevel) {
                 projection = ProgramProjection.target(player, rawLevel, raw.position(), raw);

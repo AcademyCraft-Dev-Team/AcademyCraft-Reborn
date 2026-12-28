@@ -18,7 +18,7 @@ public final class PrecisionProgramBookMigrator {
     private PrecisionProgramBookMigrator() {
     }
 
-    public static MigrationResult migrate(UUID ownerId, PrecisionOperation.Data source) {
+    public static MigrationResult migrate(UUID ownerId, PrecisionOperation.@Nullable Data source) {
         if (ownerId == null) throw new IllegalArgumentException("Program book owner cannot be null");
         if (source == null) source = new PrecisionOperation.Data();
         PrecisionOperation.normalizeLegacyData(source);
@@ -55,7 +55,7 @@ public final class PrecisionProgramBookMigrator {
     public static ImportProgramResult importProgram(
             UUID ownerId,
             int slot,
-            PrecisionGraph precisionGraph,
+            @Nullable PrecisionGraph precisionGraph,
             @Nullable AbilityProgram existing
     ) {
         if (precisionGraph == null || precisionGraph.nodes().isEmpty()) {

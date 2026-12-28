@@ -1,7 +1,6 @@
 package org.academy.internal.server.misaka;
 
 import net.minecraft.server.MinecraftServer;
-import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import org.academy.AcademyCraft;
 import org.academy.api.common.misaka.MisakaComputeAccess;
@@ -286,7 +285,7 @@ public final class MisakaComputeContribution {
         MisakaDeviceQuotaSync.syncAll(server);
     }
 
-    public static void syncPlayerDeviceBudget(ServerPlayer player, UUID networkId) {
+    public static void syncPlayerDeviceBudget(@Nullable ServerPlayer player, @Nullable UUID networkId) {
         if (player == null || networkId == null) {
             return;
         }
@@ -300,7 +299,7 @@ public final class MisakaComputeContribution {
         access.reopenWindow(player);
     }
 
-    static float computeDeviceBudgetMsk(MinecraftServer server, ServerPlayer player, UUID networkId) {
+    static float computeDeviceBudgetMsk(MinecraftServer server, @Nullable ServerPlayer player, @Nullable UUID networkId) {
         if (server == null || player == null || networkId == null) {
             return 0.0f;
         }
@@ -389,21 +388,21 @@ public final class MisakaComputeContribution {
         return Math.max(0.0f, personal + shared);
     }
 
-    public static float lastSatisfaction(String name) {
+    public static float lastSatisfaction(@Nullable String name) {
         if (name == null || name.isEmpty()) {
             return 0.0f;
         }
         return lastSatisfactionByName.getOrDefault(name, 0.0f);
     }
 
-    public static float lastAllocatedMsk(String name) {
+    public static float lastAllocatedMsk(@Nullable String name) {
         if (name == null || name.isEmpty()) {
             return 0.0f;
         }
         return lastAllocatedMskByName.getOrDefault(name, 0.0f);
     }
 
-    public static float networkDemandMsk(MinecraftServer server, UUID networkId) {
+    public static float networkDemandMsk(@Nullable MinecraftServer server, @Nullable UUID networkId) {
         if (networkId == null) {
             return 0.0f;
         }
@@ -440,14 +439,14 @@ public final class MisakaComputeContribution {
         return Math.min(1.0f, supplyMsk / demandMsk);
     }
 
-    public static float lastNetworkPriorityAllocatedMsk(UUID networkId) {
+    public static float lastNetworkPriorityAllocatedMsk(@Nullable UUID networkId) {
         if (networkId == null) {
             return 0.0f;
         }
         return lastNetworkPriorityAllocated.getOrDefault(networkId, 0.0f);
     }
 
-    public static float lastNetworkSharedAllocatedMsk(UUID networkId) {
+    public static float lastNetworkSharedAllocatedMsk(@Nullable UUID networkId) {
         if (networkId == null) {
             return 0.0f;
         }
@@ -519,23 +518,11 @@ public final class MisakaComputeContribution {
                 reachable.put(name, false);
                 continue;
             }
-            var level = (ServerLevel) player.level();
+            var level = player.level();
             boolean ok = MisakaNAT.get().canUseMisakaService(level, networkId, player.blockPosition());
             reachable.put(name, ok);
         }
         return reachable;
-    }
-
-    private static void mergeFloatMap(Map<String, Float> target, Map<String, Float> source) {
-        if (source == null) {
-            return;
-        }
-        for (var entry : source.entrySet()) {
-            float add = entry.getValue() == null ? 0.0f : entry.getValue();
-            if (add != 0.0f) {
-                target.merge(entry.getKey(), add, Float::sum);
-            }
-        }
     }
 
     private static List<MisakaComputeSettle.GroupBucket> applyNetworkBurn(

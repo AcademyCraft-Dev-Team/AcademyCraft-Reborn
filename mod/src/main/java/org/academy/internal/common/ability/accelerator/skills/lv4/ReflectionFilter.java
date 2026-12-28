@@ -34,6 +34,7 @@ import org.academy.internal.common.ability.accelerator.reflection.ExternalAttach
 import org.academy.internal.common.ability.accelerator.reflection.ExternalStatusFilters;
 import org.academy.internal.common.entitycontrol.EntityMotionGuard;
 import org.academy.internal.common.network.PacketTypes;
+import org.academy.internal.common.sounds.SkillSounds;
 import org.academy.internal.server.ability.AbilitySystemServer;
 import org.jspecify.annotations.Nullable;
 import org.misaka.MisakaNetworkClient;
@@ -219,7 +220,8 @@ public final class ReflectionFilter extends Skill {
         var key = getKey();
         AcademyCraftConfig.registerTypeHandler(key, Client.Config.Handler.INSTANCE);
         Client.CONFIG = AcademyCraftClient.Config.INSTANCE.getConfig(key);
-        var openKey = Client.CONFIG.getKeyBinding(Client.KEY_NAME_OPEN, defaultOpenKey());
+        var openKey = Client.CONFIG.getKeyBindingMigratingDefaults(
+                Client.KEY_NAME_OPEN, defaultOpenKey(), legacyDefaultOpenKey());
         AcademyCraftClient.Config.INSTANCE.setConfig(key, Client.CONFIG);
         AcademyCraftClient.Config.INSTANCE.save();
         InputSystem.addScreenKeyBinding(Client.KEY_NAME_OPEN, openKey, _ -> Client.open());
@@ -230,6 +232,15 @@ public final class ReflectionFilter extends Skill {
         return InputSystem.combo(
                 InputSystem.InputType.KEYBOARD,
                 InputConstants.KEY_EQUALS,
+                InputConstants.PRESS,
+                0
+        );
+    }
+
+    private static InputSystem.KeyCombination legacyDefaultOpenKey() {
+        return InputSystem.combo(
+                InputSystem.InputType.KEYBOARD,
+                InputConstants.KEY_BACKSLASH,
                 InputConstants.PRESS,
                 0
         );
@@ -366,7 +377,10 @@ public final class ReflectionFilter extends Skill {
             if (Skills.VECTOR_REFLECTION.get().isEnabled(player)) {
                 VectorReflection.Server.purgeProtectedEffects(player);
             }
-            if (!hasSameConfiguration(previous, data)) skill.reportTrigger(player);
+            if (!hasSameConfiguration(previous, data)) {
+                    (previous.mode.equals(data.mode) ? SkillSounds.REFLECTION_FILTER_APPLY : SkillSounds.REFLECTION_FILTER_MODE).play(player);
+                    skill.reportTrigger(player);
+                }
         }
 
         @SubscribePacket
@@ -460,6 +474,12 @@ public final class ReflectionFilter extends Skill {
 
         public static String restoredField() {
             return restoredField;
+        }
+
+        public static boolean hasPriorityForOpenInput(InputSystem.BindingContext context) {
+            return InputSystem.matchesKeyBinding(KEY_NAME_OPEN, context.type(), context.input(),
+                    context.action(), context.modifiers())
+                    && AbilitySystemClient.canUseSkillSilently(Skills.REFLECTION_FILTER.get());
         }
 
         private static void open() {
@@ -648,7 +668,7 @@ public final class ReflectionFilter extends Skill {
                 List<String> blacklist,
                 boolean forcedMovementProtection,
                 List<String> externalFields,
-                String restoredField
+                @Nullable String restoredField
         ) {
             this.mode = mode;
             this.whitelist = List.copyOf(whitelist);

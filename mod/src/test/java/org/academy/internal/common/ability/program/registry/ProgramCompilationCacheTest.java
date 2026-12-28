@@ -1,31 +1,29 @@
 package org.academy.internal.common.ability.program.registry;
 
-import org.academy.api.common.ability.program.registry.CommonProgramNodeIds;
-import org.academy.api.common.ability.program.registry.ProgramNodeLookup;
+import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.JsonOps;
 import net.minecraft.resources.Identifier;
 import org.academy.api.common.ability.program.*;
+import org.academy.api.common.ability.program.compile.ProgramCompileResult;
+import org.academy.api.common.ability.program.registry.CommonProgramNodeIds;
+import org.academy.api.common.ability.program.registry.ProgramNodeLookup;
 import org.academy.api.common.profiler.AcademyProfiler;
 import org.academy.internal.common.ability.program.PrecisionPerformanceGraphs;
-import org.academy.api.common.ability.program.compile.ProgramCompileResult;
 import org.academy.internal.common.ability.program.compile.ProgramCompiler;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 
-import java.util.ArrayList;
-import java.util.HashSet;
-import java.util.List;
-import java.util.Map;
-import java.util.Set;
-import java.util.UUID;
+import java.util.*;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 
+import static org.academy.internal.common.ability.program.registry.DeclaredProgramDefinitionFixture.assertCompiled;
 import static org.junit.jupiter.api.Assertions.*;
 
 class ProgramCompilationCacheTest {
@@ -104,8 +102,8 @@ class ProgramCompilationCacheTest {
         var calls = new AtomicInteger();
         var first = compile(cache, graph(CommonProgramNodeIds.INTEGER_CONSTANT, firstConfig), Set.of(), calls);
         var second = compile(cache, graph(CommonProgramNodeIds.INTEGER_CONSTANT, secondConfig), Set.of(), calls);
-        assertEquals(0, ((CommonProgramNodeCatalog.IntegerConfiguration) first.program().nodes().get(1).configuration()).value());
-        assertEquals(1, ((CommonProgramNodeCatalog.IntegerConfiguration) second.program().nodes().get(1).configuration()).value());
+        assertEquals(0, ((CommonProgramNodeCatalog.IntegerConfiguration) assertCompiled(first).nodes().get(1).configuration()).value());
+        assertEquals(1, ((CommonProgramNodeCatalog.IntegerConfiguration) assertCompiled(second).nodes().get(1).configuration()).value());
         assertEquals(2, calls.get());
         assertEquals(2, cache.stats().entries());
     }
@@ -120,9 +118,9 @@ class ProgramCompilationCacheTest {
         var second = compile(cache, graph(CommonProgramNodeIds.FLOAT_CONSTANT, negative), Set.of(), calls);
         assertNotSame(first, second);
         assertNotEquals(Double.doubleToRawLongBits(((CommonProgramNodeCatalog.FloatConfiguration)
-                        first.program().nodes().get(1).configuration()).value()),
+                        assertCompiled(first).nodes().get(1).configuration()).value()),
                 Double.doubleToRawLongBits(((CommonProgramNodeCatalog.FloatConfiguration)
-                        second.program().nodes().get(1).configuration()).value()));
+                        assertCompiled(second).nodes().get(1).configuration()).value()));
         var ordered = new JsonObject(); ordered.addProperty("value", 7); ordered.addProperty("unused", "safe");
         var reversed = new JsonObject(); reversed.addProperty("unused", "safe"); reversed.addProperty("value", 7);
         var canonical = compile(cache, graph(CommonProgramNodeIds.INTEGER_CONSTANT, ordered), Set.of(), calls);
@@ -140,8 +138,8 @@ class ProgramCompilationCacheTest {
         var first = compile(cache, graph, Set.of(), calls);
         value.set(2);
         var second = compile(cache, graph, Set.of(), calls);
-        assertEquals(1, ((CommonProgramNodeCatalog.IntegerConfiguration) first.program().nodes().get(1).configuration()).value());
-        assertEquals(2, ((CommonProgramNodeCatalog.IntegerConfiguration) second.program().nodes().get(1).configuration()).value());
+        assertEquals(1, ((CommonProgramNodeCatalog.IntegerConfiguration) assertCompiled(first).nodes().get(1).configuration()).value());
+        assertEquals(2, ((CommonProgramNodeCatalog.IntegerConfiguration) assertCompiled(second).nodes().get(1).configuration()).value());
         assertEquals(2, calls.get());
         assertEquals(0, cache.stats().entries());
         assertEquals(0, cache.stats().identityGraphs());
@@ -154,7 +152,7 @@ class ProgramCompilationCacheTest {
         var type = new MutableType();
         var configuration = new JsonObject(); configuration.addProperty("value", "original");
         var graph = graph(CUSTOM, configuration);
-        var types = Map.<Identifier, ProgramNodeType<?>>of(
+        Map<Identifier, ProgramNodeType<?>> types = Map.of(
                 BaseAbilityProgramDefinition.entryId(CATEGORY), DEFINITION.categoryNodeTypes().get(BaseAbilityProgramDefinition.entryId(CATEGORY)),
                 CUSTOM, type);
         var context = new ProgramCompileContext(CATEGORY, Set.of(), ProgramLimits.DEFAULT);
@@ -162,17 +160,16 @@ class ProgramCompilationCacheTest {
         var first = cache.compile(graph, context, types, () -> {
             calls.incrementAndGet(); return ProgramCompiler.compile(graph, context, lookup);
         });
-        assertTrue(first.valid());
-        ((MutableConfiguration) first.program().nodes().get(1).configuration()).values().add("modified");
+        ((MutableConfiguration) assertCompiled(first).nodes().get(1).configuration()).values().add("modified");
         var second = cache.compile(graph, context, types, () -> {
             calls.incrementAndGet(); return ProgramCompiler.compile(graph, context, lookup);
         });
-        assertEquals(List.of("original"), ((MutableConfiguration) second.program().nodes().get(1).configuration()).values());
+        assertEquals(List.of("original"), ((MutableConfiguration) assertCompiled(second).nodes().get(1).configuration()).values());
         assertEquals(2, calls.get());
         assertEquals(0, cache.stats().entries());
 
         var extension = new ExtensionType();
-        var extensionTypes = Map.<Identifier, ProgramNodeType<?>>of(
+        Map<Identifier, ProgramNodeType<?>> extensionTypes = Map.of(
                 BaseAbilityProgramDefinition.entryId(CATEGORY), types.get(BaseAbilityProgramDefinition.entryId(CATEGORY)), CUSTOM, extension);
         var extensionLookup = ProgramNodeLookup.firstOf(extensionTypes::get, CommonProgramNodeCatalog.INSTANCE);
         var extensionConfiguration = new JsonObject(); extensionConfiguration.addProperty("value", 1);
@@ -192,7 +189,7 @@ class ProgramCompilationCacheTest {
     @Test
     void everyCurrentNativeDefaultHasAnExplicitlyAuditedConfigurationShape() {
         int checked = 0;
-        var unsupported = new java.util.TreeSet<String>();
+        var unsupported = new TreeSet<String>();
         for (var definition : AbilityProgramDefinitions.all()) {
             for (var entry : definition.editorCatalog().entries()) {
                 if (entry.type() instanceof ProgramNodeExtension<?>) continue;
@@ -256,7 +253,7 @@ class ProgramCompilationCacheTest {
         var calls = new AtomicInteger();
         var start = new CountDownLatch(1);
         try (var executor = Executors.newFixedThreadPool(8)) {
-            var futures = new ArrayList<java.util.concurrent.Future<ProgramCompileResult>>();
+            var futures = new ArrayList<Future<ProgramCompileResult>>();
             for (int i = 0; i < 32; i++) futures.add(executor.submit(() -> {
                 assertTrue(start.await(5, TimeUnit.SECONDS));
                 return compile(cache, graph, Set.of(), calls);
@@ -326,7 +323,7 @@ class ProgramCompilationCacheTest {
                 new ProgramGraph.Endpoint(0, "flow"), new ProgramGraph.Endpoint(1, "flow"))) : List.of());
     }
 
-    private static <C> C decodedDefault(ProgramNodeType<C> type, com.google.gson.JsonElement encoded) {
+    private static <C> C decodedDefault(ProgramNodeType<C> type, JsonElement encoded) {
         return type.configurationCodec().parse(JsonOps.INSTANCE, encoded).getOrThrow();
     }
 

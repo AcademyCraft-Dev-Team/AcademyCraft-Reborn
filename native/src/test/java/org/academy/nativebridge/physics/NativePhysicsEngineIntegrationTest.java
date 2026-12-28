@@ -450,7 +450,7 @@ final class NativePhysicsEngineIntegrationTest {
     void compoundBudgetIsReclaimedWhenItsBodyIsRemoved() {
         var compound = new ArrayList<PhysicsBox>();
         for (int index = 0; index < 128; index++) {
-            compound.add(box(vector((index % 8) * 0.1, (index / 8 % 8) * 0.1, (index / 64) * 0.1),
+            compound.add(box(vector((index % 8) * 0.1, (Math.floorDiv(index, 8) % 8) * 0.1, Math.floorDiv(index, 64) * 0.1),
                     vector(0.04, 0.04, 0.04)));
         }
         try (var world = library.createWorld(PhysicsVector.ZERO, PhysicsVector.ZERO)) {
@@ -506,7 +506,7 @@ final class NativePhysicsEngineIntegrationTest {
             var bodies = new ArrayList<NativePhysicsBody>();
             for (int index = 0; index < 12; index++) {
                 bodies.add(cube(world, BodyType.DYNAMIC, (index % 4 - 1.5) * 1.5,
-                        2 + index / 4 * 1.5 + random.nextDouble() * 0.2,
+                        2 + Math.floorDiv(index, 4) * 1.5 + random.nextDouble() * 0.2,
                         random.nextDouble() - 0.5, 0.3, true));
             }
             steps(world, 720);

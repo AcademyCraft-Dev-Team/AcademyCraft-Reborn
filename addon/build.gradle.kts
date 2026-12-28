@@ -27,6 +27,7 @@ java {
 }
 
 evaluationDependsOn(":mod")
+val nativeMainSourceSet = project(":native").extensions.getByType<SourceSetContainer>().main
 val academyMainSourceSet = project(":mod").extensions.getByType(SourceSetContainer::class.java).main
 
 val generateModMetadata = tasks.register("generateModMetadata") {
@@ -112,6 +113,7 @@ neoForge {
     mods {
         create(academyModId) {
             sourceSet(academyMainSourceSet.get())
+            sourceSet(nativeMainSourceSet.get())
         }
         create(modId) {
             sourceSet(sourceSets.main.get())
@@ -147,6 +149,7 @@ dependencies {
     compileOnly(project(":mod"))
     compileOnly(libs.jade)
     testImplementation(academyMainSourceSet.get().output)
+    testImplementation(nativeMainSourceSet.get().output)
     implementation(libs.kotlinforforge)
     implementation(libs.misaka)
     implementation(libs.geckolib)

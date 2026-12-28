@@ -1,12 +1,120 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <project version="4">
   <component name="EntryPointsManager">
-    <list size="4">
-      <item index="0" class="java.lang.String" itemvalue="mezz.jei.api.JeiPlugin" />
-      <item index="1" class="java.lang.String" itemvalue="net.neoforged.fml.common.EventBusSubscriber" />
-      <item index="2" class="java.lang.String" itemvalue="org.misaka.api.common.network.annotation.SubscribePacket" />
-      <item index="3" class="java.lang.String" itemvalue="org.misaka.api.common.network.future.annotation.HandleFuture" />
+    <list size="20">
+      <item index="0" class="java.lang.String" itemvalue="com.google.gson.annotations.SerializedName" />
+      <item index="1" class="java.lang.String" itemvalue="com.llamalad7.mixinextras.injector.ModifyExpressionValue" />
+      <item index="2" class="java.lang.String" itemvalue="com.llamalad7.mixinextras.injector.ModifyReceiver" />
+      <item index="3" class="java.lang.String" itemvalue="com.llamalad7.mixinextras.injector.ModifyReturnValue" />
+      <item index="4" class="java.lang.String" itemvalue="com.llamalad7.mixinextras.injector.wrapmethod.WrapMethod" />
+      <item index="5" class="java.lang.String" itemvalue="com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation" />
+      <item index="6" class="java.lang.String" itemvalue="mezz.jei.api.JeiPlugin" />
+      <item index="7" class="java.lang.String" itemvalue="net.neoforged.bus.api.SubscribeEvent" />
+      <item index="8" class="java.lang.String" itemvalue="net.neoforged.fml.common.EventBusSubscriber" />
+      <item index="9" class="java.lang.String" itemvalue="net.neoforged.fml.common.Mod" />
+      <item index="10" class="java.lang.String" itemvalue="org.misaka.api.common.network.annotation.SubscribePacket" />
+      <item index="11" class="java.lang.String" itemvalue="org.misaka.api.common.network.future.annotation.HandleFuture" />
+      <item index="12" class="java.lang.String" itemvalue="org.spongepowered.asm.mixin.Mixin" />
+      <item index="13" class="java.lang.String" itemvalue="org.spongepowered.asm.mixin.Shadow" />
+      <item index="14" class="java.lang.String" itemvalue="org.spongepowered.asm.mixin.injection.Inject" />
+      <item index="15" class="java.lang.String" itemvalue="org.spongepowered.asm.mixin.injection.ModifyArg" />
+      <item index="16" class="java.lang.String" itemvalue="org.spongepowered.asm.mixin.injection.ModifyArgs" />
+      <item index="17" class="java.lang.String" itemvalue="org.spongepowered.asm.mixin.injection.ModifyVariable" />
+      <item index="18" class="java.lang.String" itemvalue="org.spongepowered.asm.mixin.injection.Redirect" />
+      <item index="19" class="java.lang.String" itemvalue="snownee.jade.api.WailaPlugin" />
     </list>
+    <pattern value="org.academy.AcademyCraft" method="AcademyCraft" />
+    <pattern value="org.academy.addon.AcademyAddon" method="AcademyAddon" />
+    <pattern value="org.academy.addon.AcademyAddonClient" method="AcademyAddonClient" />
+    <pattern value="org.academy.api.client.render.Render.Buffers" method="getInstance" />
+    <pattern value="org.academy.api.common.ability.AbilityActorState" method="setMilestone" />
+    <pattern value="org.academy.api.common.ability.DevCondition.DependencyCondition" method="DependencyCondition" />
+    <pattern value="org.academy.api.common.ability.Skill" method="common" />
+    <pattern value="org.academy.api.common.ability.Skill" method="getKeyBindingKeyName" />
+    <pattern value="org.academy.api.common.ability.Skill.Builder" method="dependsOn" />
+    <pattern value="org.academy.api.common.ability.Skill.Builder" method="of" />
+    <pattern value="org.academy.api.common.ability.event.OwnedProjectileLaunchEvent" method="isCurrent" />
+    <pattern value="org.academy.api.common.ability.event.OwnedProjectileLaunchEvent" method="projectile" />
+    <pattern value="org.academy.api.common.ability.event.SkillAccessEvent" method="player" />
+    <pattern value="org.academy.api.common.ability.event.SkillAccessEvent" method="skill" />
+    <pattern value="org.academy.api.common.ability.program.ProgramEffect" method="completed" />
+    <pattern value="org.academy.api.common.ability.program.ProgramEffect" method="lasting" />
+    <pattern value="org.academy.api.common.ability.program.ProgramExecutionContext" method="launchedProjectile" />
+    <pattern value="org.academy.api.common.ability.program.ProgramExecutionContext" method="precisionTarget" />
+    <pattern value="org.academy.api.common.ability.program.ProgramExecutionContext" method="submit" />
+    <pattern value="org.academy.api.common.ability.program.ProgramNodeEditorMetadata.ConfigurationOption" method="ConfigurationOption" />
+    <pattern value="org.academy.api.common.misaka.MisakaComputeAccess" method="snapshot" />
+    <pattern value="org.academy.api.common.misaka.MisakaComputeAccess" method="trySelectNetwork" />
+    <pattern value="org.academy.api.common.misaka.MisakaNAT" method="networkAt" />
+    <pattern value="org.academy.api.server.ability.AbilityCastRejection" method="AbilityCastRejection" />
+    <pattern value="org.academy.api.server.ability.EntityAbilityService" method="tryAction" />
+    <pattern value="org.academy.api.server.ability.SkillProgressView" method="get" />
+    <pattern value="org.academy.api.server.ability.VectorWingActions" method="slash" />
+    <pattern value="org.academy.api.server.ability.accelerator.VectorCombatEffects" method="blackSweep" />
+    <pattern value="org.academy.api.server.ability.accelerator.VectorCombatEffects" method="blast" />
+    <pattern value="org.academy.api.server.ability.accelerator.VectorCombatEffects" method="chargePlasma" />
+    <pattern value="org.academy.api.server.ability.accelerator.VectorCombatEffects" method="reverseBloodflow" />
+    <pattern value="org.academy.api.server.ability.accelerator.VectorCombatEffects" method="stomp" />
+    <pattern value="org.academy.api.server.ability.accelerator.VectorCombatEffects.PlasmaCharge" method="fire" />
+    <pattern value="org.academy.api.server.ability.accelerator.VectorCombatEffects.PlasmaCharge" method="update" />
+    <pattern value="org.academy.api.server.ability.accelerator.VectorSpaceEffects" method="bend" />
+    <pattern value="org.academy.api.server.ability.accelerator.VectorSpaceEffects" method="latestOwnedProjectile" />
+    <pattern value="org.academy.api.server.ability.accelerator.VectorSpaceEffects" method="moveProjectile" />
+    <pattern value="org.academy.api.server.ability.accelerator.VectorSpaceEffects" method="previewProjectile" />
+    <pattern value="org.academy.api.server.ability.accelerator.VectorSpaceEffects" method="previewTranslation" />
+    <pattern value="org.academy.api.server.ability.accelerator.VectorSpaceEffects" method="relay" />
+    <pattern value="org.academy.api.server.ability.accelerator.VectorSpaceEffects" method="translate" />
+    <pattern value="org.academy.api.server.ability.accelerator.VectorSpaceEffects" method="watch" />
+    <pattern value="org.academy.api.server.ability.accelerator.VectorTimeEffects" method="applyLocalRate" />
+    <pattern value="org.academy.api.server.ability.accelerator.VectorTimeEffects" method="ownsStasis" />
+    <pattern value="org.academy.api.server.ability.accelerator.VectorTimeEffects" method="recordMotion" />
+    <pattern value="org.academy.api.server.ability.accelerator.VectorTimeEffects" method="stasis" />
+    <pattern value="org.academy.api.server.ability.accelerator.VectorTimeEffects.Recording" method="preview" />
+    <pattern value="org.academy.api.server.ability.accelerator.VectorTimeEffects.Recording" method="rewind" />
+    <pattern value="org.academy.api.server.ability.external.ExternalAbilityDescriptor" method="ExternalAbilityDescriptor" />
+    <pattern value="org.academy.api.server.ability.external.ExternalAbilityPlan" method="lifetimeTicks" />
+    <pattern value="org.academy.api.server.ability.external.ExternalAbilityPlan" method="start" />
+    <pattern value="org.academy.api.server.ability.external.ExternalAbilityRequest" method="ExternalAbilityRequest" />
+    <pattern value="org.academy.api.server.ability.external.ExternalAbilityService" method="prepare" />
+    <pattern value="org.academy.api.server.ability.external.ExternalAbilityService" method="registerProvider" />
+    <pattern value="org.academy.api.server.ability.program.AbilityProgramService" method="book" />
+    <pattern value="org.academy.api.server.ability.program.AbilityProgramService" method="save" />
+    <pattern value="org.academy.api.server.ability.program.AbilityProgramService.Result" method="accepted" />
+    <pattern value="org.academy.api.server.ability.program.ProgramSpacePolicy" method="release" />
+    <pattern value="org.academy.api.server.ability.program.ProgramSpacePolicy" method="suppressedTargets" />
+    <pattern value="org.academy.api.server.ability.spell.SpatialCastRequest" method="nativeCast" />
+    <pattern value="org.academy.api.server.ability.spell.SpellCastGeometry" method="direction" />
+    <pattern value="org.academy.api.server.ability.spell.SpellCastGeometry" method="directionFor" />
+    <pattern value="org.academy.api.server.ability.spell.SpellCastGeometry" method="endpoint" />
+    <pattern value="org.academy.api.server.ability.spell.SpellCastGeometry" method="hasEndpoint" />
+    <pattern value="org.academy.api.server.ability.spell.SpellCastGeometry" method="hasTarget" />
+    <pattern value="org.academy.api.server.ability.spell.SpellCastGeometry" method="isNative" />
+    <pattern value="org.academy.api.server.ability.spell.SpellCastGeometry" method="origin" />
+    <pattern value="org.academy.api.server.ability.spell.SpellCastGeometry" method="rayLength" />
+    <pattern value="org.academy.api.server.ability.spell.SpellCastGeometry" method="request" />
+    <pattern value="org.academy.api.server.ability.spell.SpellCastGeometry" method="resolve" />
+    <pattern value="org.academy.api.server.ability.spell.SpellCastGeometry" method="target" />
+    <pattern value="org.academy.api.server.ability.spell.SpellGeometryException" method="reason" />
+    <pattern value="org.academy.api.server.ability.vector.VectorOperationService" method="registerProvider" />
+    <pattern value="org.academy.api.server.entity.CombatControllers" method="nearest" />
+    <pattern value="org.academy.api.server.entity.CombatControllers.Contact" method="stillTargets" />
+    <pattern value="org.academy.api.server.entity.CombatHealthAdapters" method="register" />
+    <pattern value="org.academy.api.server.entity.EntityExecutionService" method="authorize" />
+    <pattern value="org.academy.api.server.entity.EntityExecutionService" method="finishStalledDeath" />
+    <pattern value="org.academy.api.server.entity.EntityExecutionService" method="registerProvider" />
+    <pattern value="org.academy.api.server.entity.ShieldSuppressionService" method="beginDamage" />
+    <pattern value="org.academy.api.server.entity.ShieldSuppressionService" method="register" />
+    <pattern value="org.academy.hack.Hack" method="Hack" />
+    <pattern value="org.academy.internal.common.ability.accelerator.skills.lv4.VectorReflection.Server" method="imaginebreaker" />
+    <pattern value="org.academy.internal.common.util.LevelUtil" method="canBreakBlock" />
+    <pattern value="org.academy.internal.common.world.item.GeoBlockItem" method="GeoBlockItem" />
+    <pattern value="org.academy.internal.server.ability.AbilitySystemServer" method="addPlayerSkillProficiency" />
+    <pattern value="org.academy.internal.server.ability.SkillVfxService" method="slash" />
+    <pattern value="org.academy.internal.server.damage.HealthLossGuards" method="hasProtection" />
+    <pattern value="org.academy.mixin.plugin.MixinPlugin" />
+    <writeAnnotations>
+      <writeAnnotation name="org.spongepowered.asm.mixin.Shadow" />
+    </writeAnnotations>
   </component>
   <component name="ExternalStorageConfigurationManager" enabled="true" />
   <component name="ProjectRootManager" version="2" languageLevel="JDK_25" default="true" project-jdk-name="jbr-25" project-jdk-type="JavaSDK" />

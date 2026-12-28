@@ -1,11 +1,13 @@
 package org.academy.api.client.gui.text.shape
 
+import net.minecraft.resources.Identifier
 import org.academy.api.client.gui.text.font.AwtFaceCache
 import org.academy.api.client.gui.text.font.FontLineMetrics
 import org.academy.api.client.gui.text.font.FontRepository
 import org.academy.api.client.gui.text.model.*
 import java.awt.Font
 import java.awt.font.LineBreakMeasurer
+import java.awt.font.LineMetrics
 import java.awt.font.TextAttribute
 import java.text.AttributedString
 import java.text.Bidi
@@ -175,7 +177,7 @@ object TextShaper {
         return attributed
     }
 
-    private fun resolveFontId(cp: Int, options: TextShapingOptions): net.minecraft.resources.Identifier {
+    private fun resolveFontId(cp: Int, options: TextShapingOptions): Identifier {
         val preferred = options.preferredFont
         if (preferred != null && FontRepository.getFont(preferred).hasGlyph(cp)) return preferred
         return FontRepository.getFont(cp).descriptor.identifier
@@ -187,7 +189,7 @@ object TextShaper {
     internal fun defaultFontLineMetrics(fontSize: Float): FontLineMetrics =
         FontRepository.getFont(FontRepository.DEFAULT_FONT_ID).lineMetrics(fontSize)
 
-    internal fun defaultLineMetrics(fontSize: Float): java.awt.font.LineMetrics? {
+    internal fun defaultLineMetrics(fontSize: Float): LineMetrics? {
         val font = AwtFaceCache.font(FontRepository.DEFAULT_FONT_ID, fontSize) ?: return null
         return font.getLineMetrics(" ", AwtFaceCache.renderContext)
     }

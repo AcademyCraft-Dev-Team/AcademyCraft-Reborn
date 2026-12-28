@@ -31,25 +31,25 @@ import java.util.Set;
 @Mixin(Entity.class)
 public abstract class MixinEntity {
     @Inject(method = "move", at = @At("HEAD"), cancellable = true)
-    private void academy$guardMovement(MoverType moverType, Vec3 movement, CallbackInfo ci) {
-        var entity = (Entity) (Object) this;
+    private void academy$guardMovement(MoverType ignoredMoverType, Vec3 movement, CallbackInfo ci) {
+        var entity = Entity.class.cast(this);
         if (EntityMotionGuard.shouldBlockMovement(entity, movement) || TemporalEntityTracking.blockMotion(entity)) ci.cancel();
     }
 
     @ModifyVariable(method = "move", at = @At("HEAD"), argsOnly = true)
     private Vec3 academy$clipTemporalNoPhysicsMotion(Vec3 movement) {
-        var entity = (Entity) (Object) this;
+        var entity = Entity.class.cast(this);
         return entity.noPhysics ? TemporalEntityTracking.clipMotion(entity, movement) : movement;
     }
 
     @Inject(method = "move", at = @At("RETURN"))
-    private void academy$captureTemporalBoundary(MoverType moverType, Vec3 movement, CallbackInfo ci) {
-        TemporalEntityTracking.afterMove((Entity) (Object) this);
+    private void academy$captureTemporalBoundary(MoverType ignoredMoverType, Vec3 ignoredMovement, CallbackInfo ignoredCi) {
+        TemporalEntityTracking.afterMove(Entity.class.cast(this));
     }
 
     @ModifyReturnValue(method = "collide", at = @At("RETURN"))
     private Vec3 academy$resolveSubLevelContacts(Vec3 resolved, Vec3 movement) {
-        var entity = (Entity) (Object) this;
+        var entity = Entity.class.cast(this);
         return entity.level() == null ? resolved : TemporalEntityTracking.clipMotion(entity,
                 SubLevelContactResolver.resolveMovement(entity, movement, resolved));
     }
@@ -60,32 +60,32 @@ public abstract class MixinEntity {
             cancellable = true
     )
     private void academy$guardVelocityVector(Vec3 velocity, CallbackInfo ci) {
-        var entity = (Entity) (Object) this;
+        var entity = Entity.class.cast(this);
         if (EntityMotionGuard.shouldBlockVelocity(entity)
                 || Vec3.ZERO.equals(velocity) && EntityMotionGuard.externalReset(entity)) ci.cancel();
     }
 
     @Inject(method = "setDeltaMovement(DDD)V", at = @At("HEAD"), cancellable = true)
     private void academy$guardVelocityComponents(double x, double y, double z, CallbackInfo ci) {
-        var entity = (Entity) (Object) this;
+        var entity = Entity.class.cast(this);
         if (EntityMotionGuard.shouldBlockVelocity(entity)
                 || x == 0 && y == 0 && z == 0 && EntityMotionGuard.externalReset(entity)) ci.cancel();
     }
 
     @Inject(method = "addDeltaMovement", at = @At("HEAD"), cancellable = true)
-    private void academy$guardAddedVelocity(Vec3 velocity, CallbackInfo ci) {
-        if (EntityMotionGuard.shouldBlockVelocity((Entity) (Object) this)) ci.cancel();
+    private void academy$guardAddedVelocity(Vec3 ignoredVelocity, CallbackInfo ci) {
+        if (EntityMotionGuard.shouldBlockVelocity(Entity.class.cast(this))) ci.cancel();
     }
 
     @Inject(method = "lerpMotion", at = @At("HEAD"), cancellable = true)
-    private void academy$guardInterpolatedVelocity(Vec3 velocity, CallbackInfo ci) {
-        if (EntityMotionGuard.shouldBlockVelocity((Entity) (Object) this)) ci.cancel();
+    private void academy$guardInterpolatedVelocity(Vec3 ignoredVelocity, CallbackInfo ci) {
+        if (EntityMotionGuard.shouldBlockVelocity(Entity.class.cast(this))) ci.cancel();
     }
 
     @Inject(method = "setPos(DDD)V", at = @At("HEAD"), cancellable = true)
     private void academy$guardSetPosition(double x, double y, double z, CallbackInfo ci) {
         if (EntityMotionGuard.shouldBlockPositionSnap(
-                (Entity) (Object) this, new Vec3(x, y, z))) ci.cancel();
+                Entity.class.cast(this), new Vec3(x, y, z))) ci.cancel();
     }
 
     @Inject(
@@ -94,19 +94,19 @@ public abstract class MixinEntity {
             cancellable = true
     )
     private void academy$guardSetVectorPosition(Vec3 position, CallbackInfo ci) {
-        if (EntityMotionGuard.shouldBlockPositionSnap((Entity) (Object) this, position)) ci.cancel();
+        if (EntityMotionGuard.shouldBlockPositionSnap(Entity.class.cast(this), position)) ci.cancel();
     }
 
     @Inject(method = "setPosRaw(DDD)V", at = @At("HEAD"), cancellable = true)
     private void academy$guardRawPosition(double x, double y, double z, CallbackInfo ci) {
         if (EntityMotionGuard.shouldBlockPositionSnap(
-                (Entity) (Object) this, new Vec3(x, y, z))) ci.cancel();
+                Entity.class.cast(this), new Vec3(x, y, z))) ci.cancel();
     }
 
     @Inject(method = "snapTo(DDD)V", at = @At("HEAD"), cancellable = true)
     private void academy$guardPositionSnap(double x, double y, double z, CallbackInfo ci) {
         if (EntityMotionGuard.shouldBlockPositionSnap(
-                (Entity) (Object) this, new Vec3(x, y, z))) ci.cancel();
+                Entity.class.cast(this), new Vec3(x, y, z))) ci.cancel();
     }
 
     @Inject(
@@ -115,7 +115,7 @@ public abstract class MixinEntity {
             cancellable = true
     )
     private void academy$guardVectorPositionSnap(Vec3 position, CallbackInfo ci) {
-        if (EntityMotionGuard.shouldBlockPositionSnap((Entity) (Object) this, position)) ci.cancel();
+        if (EntityMotionGuard.shouldBlockPositionSnap(Entity.class.cast(this), position)) ci.cancel();
     }
 
     @Inject(
@@ -124,10 +124,10 @@ public abstract class MixinEntity {
             cancellable = true
     )
     private void academy$guardBlockPositionSnap(
-            BlockPos position, float yRot, float xRot, CallbackInfo ci
+            BlockPos position, float ignoredYRot, float ignoredXRot, CallbackInfo ci
     ) {
         if (EntityMotionGuard.shouldBlockPositionSnap(
-                (Entity) (Object) this, Vec3.atBottomCenterOf(position))) ci.cancel();
+                Entity.class.cast(this), Vec3.atBottomCenterOf(position))) ci.cancel();
     }
 
     @Inject(
@@ -136,46 +136,46 @@ public abstract class MixinEntity {
             cancellable = true
     )
     private void academy$guardVectorPositionAndRotationSnap(
-            Vec3 position, float yRot, float xRot, CallbackInfo ci
+            Vec3 position, float ignoredYRot, float ignoredXRot, CallbackInfo ci
     ) {
-        if (EntityMotionGuard.shouldBlockPositionSnap((Entity) (Object) this, position)) ci.cancel();
+        if (EntityMotionGuard.shouldBlockPositionSnap(Entity.class.cast(this), position)) ci.cancel();
     }
 
     @Inject(method = "snapTo(DDDFF)V", at = @At("HEAD"), cancellable = true)
     private void academy$guardPositionAndRotationSnap(
-            double x, double y, double z, float yRot, float xRot, CallbackInfo ci
+            double x, double y, double z, float ignoredYRot, float ignoredXRot, CallbackInfo ci
     ) {
         if (EntityMotionGuard.shouldBlockPositionSnap(
-                (Entity) (Object) this, new Vec3(x, y, z))) ci.cancel();
+                Entity.class.cast(this), new Vec3(x, y, z))) ci.cancel();
     }
 
     @Inject(method = "absSnapTo(DDDFF)V", at = @At("HEAD"), cancellable = true)
     private void academy$guardAbsolutePositionAndRotation(
-            double x, double y, double z, float yRot, float xRot, CallbackInfo ci
+            double x, double y, double z, float ignoredYRot, float ignoredXRot, CallbackInfo ci
     ) {
         if (EntityMotionGuard.shouldBlockPositionSnap(
-                (Entity) (Object) this, new Vec3(x, y, z))) ci.cancel();
+                Entity.class.cast(this), new Vec3(x, y, z))) ci.cancel();
     }
 
     @Inject(method = "absSnapTo(DDD)V", at = @At("HEAD"), cancellable = true)
     private void academy$guardAbsolutePosition(double x, double y, double z, CallbackInfo ci) {
         if (EntityMotionGuard.shouldBlockPositionSnap(
-                (Entity) (Object) this, new Vec3(x, y, z))) ci.cancel();
+                Entity.class.cast(this), new Vec3(x, y, z))) ci.cancel();
     }
 
     @Inject(method = "teleport(Lnet/minecraft/world/level/portal/TeleportTransition;)Lnet/minecraft/world/entity/Entity;",
             at = @At("HEAD"), cancellable = true)
     private void academy$guardTeleportTransition(
-            TeleportTransition transition,
+            TeleportTransition ignoredTransition,
             CallbackInfoReturnable<Entity> cir
     ) {
-        if (EntityMotionGuard.shouldBlockTeleport((Entity) (Object) this)) cir.setReturnValue(null);
+        if (EntityMotionGuard.shouldBlockTeleport(Entity.class.cast(this))) cir.setReturnValue(null);
     }
 
     @Inject(method = "teleportTo(DDD)V", at = @At("HEAD"), cancellable = true)
     private void academy$guardSimpleTeleport(double x, double y, double z, CallbackInfo ci) {
         if (EntityMotionGuard.shouldBlockTeleport(
-                (Entity) (Object) this, new Vec3(x, y, z))) ci.cancel();
+                Entity.class.cast(this), new Vec3(x, y, z))) ci.cancel();
     }
 
     @Inject(
@@ -184,23 +184,23 @@ public abstract class MixinEntity {
             cancellable = true
     )
     private void academy$guardLevelTeleport(
-            ServerLevel level,
+            ServerLevel ignoredLevel,
             double x,
             double y,
             double z,
-            Set<Relative> relatives,
-            float yRot,
-            float xRot,
-            boolean resetCamera,
+            Set<Relative> ignoredRelatives,
+            float ignoredYRot,
+            float ignoredXRot,
+            boolean ignoredResetCamera,
             CallbackInfoReturnable<Boolean> cir
     ) {
         if (EntityMotionGuard.shouldBlockTeleport(
-                (Entity) (Object) this, new Vec3(x, y, z))) cir.setReturnValue(false);
+                Entity.class.cast(this), new Vec3(x, y, z))) cir.setReturnValue(false);
     }
 
     @Inject(method = "teleportRelative", at = @At("HEAD"), cancellable = true)
     private void academy$guardRelativeTeleport(double x, double y, double z, CallbackInfo ci) {
-        var entity = (Entity) (Object) this;
+        var entity = Entity.class.cast(this);
         if (EntityMotionGuard.shouldBlockTeleport(
                 entity, entity.position().add(x, y, z))) ci.cancel();
     }
@@ -211,11 +211,11 @@ public abstract class MixinEntity {
             cancellable = true
     )
     private void academy$guardTeleportPosition(
-            PositionMoveRotation position,
-            Set<Relative> relatives,
+            PositionMoveRotation ignoredPosition,
+            Set<Relative> ignoredRelatives,
             CallbackInfo ci
     ) {
-        if (EntityMotionGuard.shouldBlockTeleport((Entity) (Object) this)) ci.cancel();
+        if (EntityMotionGuard.shouldBlockTeleport(Entity.class.cast(this))) ci.cancel();
     }
 
     @Inject(
@@ -224,12 +224,12 @@ public abstract class MixinEntity {
             cancellable = true
     )
     private void academy$guardTeleportPositionPair(
-            PositionMoveRotation current,
-            PositionMoveRotation target,
-            Set<Relative> relatives,
+            PositionMoveRotation ignoredCurrent,
+            PositionMoveRotation ignoredTarget,
+            Set<Relative> ignoredRelatives,
             CallbackInfo ci
     ) {
-        if (EntityMotionGuard.shouldBlockTeleport((Entity) (Object) this)) ci.cancel();
+        if (EntityMotionGuard.shouldBlockTeleport(Entity.class.cast(this))) ci.cancel();
     }
 
     @Inject(
@@ -241,7 +241,7 @@ public abstract class MixinEntity {
             Entity other,
             CallbackInfoReturnable<Boolean> cir
     ) {
-        if (!((Object) this instanceof LivingEntity source) || !(other instanceof LivingEntity target)) return;
+        if (!(Entity.class.cast(this) instanceof LivingEntity source) || !(other instanceof LivingEntity target)) return;
         if (TeamRelations.areTeammates(source, target)) {
             cir.setReturnValue(true);
         }
@@ -249,12 +249,12 @@ public abstract class MixinEntity {
 
     @Inject(method = "remove", at = @At("HEAD"), cancellable = true)
     private void academy$protectVectorReflectionRemoval(Entity.RemovalReason reason, CallbackInfo ci) {
-        if (EntityExecutionService.isTerminal((Entity) (Object) this)) return;
-        var protectedByReflection = (Object) this instanceof ServerPlayer player
+        if (EntityExecutionService.isTerminal(Entity.class.cast(this))) return;
+        var protectedByReflection = Entity.class.cast(this) instanceof ServerPlayer player
                 && VectorReflection.Server.usesFullInstanceProtection(player);
-        var protectedByEntityControl = (Object) this instanceof LivingEntity living
+        var protectedByEntityControl = Entity.class.cast(this) instanceof LivingEntity living
                 && EntityControlApi.shouldPreventRemoval(living);
-        var protectedBySurvivalDefense = (Object) this instanceof LivingEntity living
+        var protectedBySurvivalDefense = Entity.class.cast(this) instanceof LivingEntity living
                 && SurvivalDefense.protects(living, SurvivalDefenseAspect.REMOVAL);
         if ((protectedByReflection || protectedByEntityControl || protectedBySurvivalDefense)
                 && reason != Entity.RemovalReason.CHANGED_DIMENSION
@@ -266,13 +266,13 @@ public abstract class MixinEntity {
 
     @Inject(method = "isAlive", at = @At("RETURN"), cancellable = true)
     private void academy$protectVectorReflectionAlive(CallbackInfoReturnable<Boolean> cir) {
-        if (EntityExecutionService.isTerminal((Entity) (Object) this)) {
+        if (EntityExecutionService.isTerminal(Entity.class.cast(this))) {
             cir.setReturnValue(false);
             return;
         }
-        if ((Object) this instanceof LivingEntity living
+        if (Entity.class.cast(this) instanceof LivingEntity living
                 && SurvivalDefense.protects(living, SurvivalDefenseAspect.DEATH_STATE)
-                || (Object) this instanceof ServerPlayer player
+                || Entity.class.cast(this) instanceof ServerPlayer player
                 && VectorReflection.Server.shouldForceAlive(player)) {
             cir.setReturnValue(true);
         }
@@ -280,7 +280,7 @@ public abstract class MixinEntity {
 
     @Inject(method = "setInvisible", at = @At("HEAD"), cancellable = true)
     private void academy$protectVectorReflectionVisibility(boolean invisible, CallbackInfo ci) {
-        if (invisible && (Object) this instanceof ServerPlayer player
+        if (invisible && Entity.class.cast(this) instanceof ServerPlayer player
                 && VectorReflection.Server.shouldPreventInvisibility(player)) {
             ci.cancel();
         }
@@ -288,7 +288,7 @@ public abstract class MixinEntity {
 
     @Inject(method = "isInvisible", at = @At("RETURN"), cancellable = true)
     private void academy$protectVectorReflectionVisibleState(CallbackInfoReturnable<Boolean> cir) {
-        if ((Object) this instanceof ServerPlayer player
+        if (Entity.class.cast(this) instanceof ServerPlayer player
                 && VectorReflection.Server.shouldPreventInvisibility(player)) {
             cir.setReturnValue(false);
         }
@@ -296,7 +296,7 @@ public abstract class MixinEntity {
 
     @ModifyVariable(method = "setTicksFrozen", at = @At("HEAD"), argsOnly = true)
     private int academy$protectVectorReflectionFrozenTicks(int ticks) {
-        if (ticks > 0 && (Object) this instanceof ServerPlayer player
+        if (ticks > 0 && Entity.class.cast(this) instanceof ServerPlayer player
                 && VectorReflection.Server.usesFullInstanceProtection(player)) {
             return 0;
         }
@@ -304,13 +304,13 @@ public abstract class MixinEntity {
     }
 
     @Inject(method = "kill", at = @At("HEAD"), cancellable = true)
-    private void academy$protectVectorReflectionKill(ServerLevel level, CallbackInfo ci) {
-        if (EntityExecutionService.isTerminal((Entity) (Object) this)) return;
-        if ((Object) this instanceof LivingEntity living
+    private void academy$protectVectorReflectionKill(ServerLevel ignoredLevel, CallbackInfo ci) {
+        if (EntityExecutionService.isTerminal(Entity.class.cast(this))) return;
+        if (Entity.class.cast(this) instanceof LivingEntity living
                 && SurvivalDefense.protects(living, SurvivalDefenseAspect.DEATH_STATE)) {
             SurvivalDefense.repairNow(living);
             ci.cancel();
-        } else if ((Object) this instanceof ServerPlayer player
+        } else if (Entity.class.cast(this) instanceof ServerPlayer player
                 && VectorReflection.Server.usesFullInstanceProtection(player)) {
             VectorReflection.Server.maintainProtection(player);
             ci.cancel();
@@ -319,7 +319,7 @@ public abstract class MixinEntity {
 
     @Inject(method = "markHurt", at = @At("HEAD"), cancellable = true)
     private void academy$protectVectorDamageMarker(CallbackInfo ci) {
-        if ((Object) this instanceof ServerPlayer player
+        if (Entity.class.cast(this) instanceof ServerPlayer player
                 && (VectorReflection.Server.usesFullInstanceProtection(player)
                 || DefenseFeedbackSuppression.isSuppressed(player))) {
             ci.cancel();
@@ -327,9 +327,9 @@ public abstract class MixinEntity {
     }
 
     @ModifyVariable(method = "hurt", at = @At("HEAD"), argsOnly = true, name = "damage")
-    private float academy$amplifyQuantumDamage(float damage, DamageSource source) {
+    private float academy$amplifyQuantumDamage(float damage, DamageSource ignoredSource) {
         if (damage <= 0) return damage;
-        if ((Object) this instanceof LivingEntity self) {
+        if (Entity.class.cast(this) instanceof LivingEntity self) {
             if (self.level().isClientSide()) return damage;
             var data = self.getData(AttachmentTypes.QUANTUM_DATA.get());
 

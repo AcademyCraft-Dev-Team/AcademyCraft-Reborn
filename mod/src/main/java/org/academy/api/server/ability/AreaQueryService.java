@@ -209,7 +209,7 @@ public final class AreaQueryService {
         var state = LEVELS.remove(event.getLevel());
         if (state != null) state.sessions.forEach(Session::close);
     }
-    @SubscribeEvent public static void stopped(ServerStoppedEvent event) {
+    @SubscribeEvent public static void stopped(ServerStoppedEvent ignored) {
         for (var state : LEVELS.values()) state.sessions.forEach(Session::close);
         LEVELS.clear();
     }

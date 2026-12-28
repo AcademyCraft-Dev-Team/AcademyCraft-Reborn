@@ -91,7 +91,7 @@ public final class HighSpeedJetNozzle extends Entity {
         builder.define(SUPPORT_POS, BlockPos.ZERO);
     }
 
-    public void attach(UUID ownerUuid, BlockPos supportPos, Direction face) {
+    public void attach(@Nullable UUID ownerUuid, BlockPos supportPos, Direction face) {
         this.ownerUuid = ownerUuid;
         this.supportPos = supportPos.immutable();
         supportEntityUuid = null;
@@ -108,7 +108,7 @@ public final class HighSpeedJetNozzle extends Entity {
         snapToSurface();
     }
 
-    public void attach(UUID ownerUuid, Entity support, Vec3 direction) {
+    public void attach(@Nullable UUID ownerUuid, Entity support, Vec3 direction) {
         if (support == null) throw new IllegalArgumentException("support entity cannot be null");
         this.ownerUuid = ownerUuid;
         supportEntityUuid = support.getUUID();
@@ -148,7 +148,7 @@ public final class HighSpeedJetNozzle extends Entity {
         return syncedOwner == null ? ownerUuid : syncedOwner;
     }
 
-    public boolean isOwnedBy(Player player) {
+    public boolean isOwnedBy(@Nullable Player player) {
         return player != null && player.getUUID().equals(ownerUuid());
     }
 
@@ -178,12 +178,12 @@ public final class HighSpeedJetNozzle extends Entity {
                 && supportPos.equals(pos) && face() == face;
     }
 
-    public boolean isAttachedTo(Entity entity) {
+    public boolean isAttachedTo(@Nullable Entity entity) {
         return entity != null && supportEntityUuid != null
                 && supportEntityUuid.equals(entity.getUUID());
     }
 
-    public boolean isAttachedTo(StructureRef support) {
+    public boolean isAttachedTo(@Nullable StructureRef support) {
         return support != null && support.equals(structureSupport);
     }
 
@@ -209,7 +209,7 @@ public final class HighSpeedJetNozzle extends Entity {
         if (isRemoved() || !(level() instanceof ServerLevel host)
                 || childOffset == null || childFace == null
                 || !Objects.equals(expectedOwner, ownerUuid())
-                || !structureMount().filter(expected::equals).isPresent()
+                || structureMount().filter(expected::equals).isEmpty()
                 || expected.reference().id().equals(child.id())
                 || !expected.reference().backend().equals(child.backend())
                 || !expected.reference().dimension().equals(child.dimension())
@@ -315,7 +315,7 @@ public final class HighSpeedJetNozzle extends Entity {
         }
     }
 
-    public boolean jetIntersects(AABB bounds, ServerPlayer owner) {
+    public boolean jetIntersects(@Nullable AABB bounds, @Nullable ServerPlayer owner) {
         if (bounds == null || owner == null || owner.level() != level() && !projectedFor(owner)) return false;
         var direction = direction();
         var rangeScale = AeromanipConfig.rangeMultiplier(owner, SkillNames.HIGH_SPEED_JET);
@@ -408,7 +408,7 @@ public final class HighSpeedJetNozzle extends Entity {
 
     private @Nullable Entity supportEntity() {
         Entity support = null;
-        var supportId = entityData.get(SUPPORT_ENTITY_ID);
+        int supportId = entityData.get(SUPPORT_ENTITY_ID);
         if (supportId >= 0) support = level().getEntity(supportId);
         if (support == null && supportEntityUuid != null && level() instanceof ServerLevel serverLevel) {
             support = serverLevel.getEntity(supportEntityUuid);
@@ -417,7 +417,7 @@ public final class HighSpeedJetNozzle extends Entity {
         return support;
     }
 
-    private void setDirection(Vec3 direction) {
+    private void setDirection(@Nullable Vec3 direction) {
         var normalized = direction == null || direction.lengthSqr() <= 1.0e-8
                 ? new Vec3(0.0, 1.0, 0.0)
                 : direction.normalize();

@@ -83,8 +83,9 @@ public final class ProgramStarterTemplates {
     ) {
         var result = document.connect(new ProgramGraph.Endpoint(from, fromPort),
                 new ProgramGraph.Endpoint(to, toPort));
-        if (!result.successful()) throw new IllegalStateException("Starter template connection failed");
-        return result.document();
+        var updated = result.document();
+        if (updated == null) throw new IllegalStateException("Starter template connection failed");
+        return updated;
     }
 
     private record Added(ProgramEditorDocument document, int id) {

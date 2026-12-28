@@ -36,6 +36,7 @@ import org.academy.addon.server.ability.DarkmatterResourceManager;
 import org.academy.api.client.ability.AbilityPresentation;
 import org.academy.api.client.render.graph.type.Value;
 import org.academy.api.client.render.post.DirectionalFieldRenderer;
+import org.academy.api.client.render.post.DirectionalFieldStyle;
 import org.academy.api.client.render.post.WorldSurfaceMasks;
 import org.academy.api.client.render.vfxgraph.render.GraphCamera;
 import org.academy.api.client.render.vfxgraph.runtime.ActiveEffect;
@@ -135,7 +136,7 @@ public final class Darkmatter extends AbilityCategory {
                 LEGACY.put(slash, spawn(new AbilityPresentation.Slash(slash.position(), slash.getXRot(), slash.getYRot(),
                         slash.getScale(), slash.getSwingDirection(), slash.getDuration())));
             }
-            @SubscribeEvent public static void tick(ClientTickEvent.Post event) {
+            @SubscribeEvent public static void tick(ClientTickEvent.Post ignored) {
                 LEGACY.entrySet().removeIf(entry -> {
                     if (!entry.getKey().isRemoved() && entry.getKey().level() == Minecraft.getInstance().level && !entry.getValue().isStopped()) return false;
                     entry.getValue().stop();
@@ -202,7 +203,7 @@ public final class Darkmatter extends AbilityCategory {
             }
 
             @SubscribeEvent
-            public static void tick(ClientTickEvent.Post event) {
+            public static void tick(ClientTickEvent.Post ignored) {
                 InterferenceFieldClient.tick();
                 resetWorld();
                 var iterator = EFFECTS.values().iterator();
@@ -272,7 +273,7 @@ public final class Darkmatter extends AbilityCategory {
                 Vec3 origin;
                 boolean firstPerson, posedAvailable;
                 Matrix4f @Nullable [] bones;
-                Matrix4f modelRoot;
+                final Matrix4f modelRoot;
                 float progress;
                 float visualAge;
 
@@ -658,7 +659,7 @@ public final class Darkmatter extends AbilityCategory {
             }
 
             @SubscribeEvent
-            public static void tick(ClientTickEvent.Post event) {
+            public static void tick(ClientTickEvent.Post ignored) {
                 BLADES.entrySet().removeIf(entry -> {
                     if (!entry.getKey().isRemoved() && entry.getKey().level() == Minecraft.getInstance().level && !entry.getValue().isStopped())
                         return false;
@@ -669,12 +670,9 @@ public final class Darkmatter extends AbilityCategory {
         }
 
         public static final class InterferenceFieldClient {
-            private record Entry(@Nullable LivingEntity actor, DirectionalArea area, long tick) {
-            }
-
             private static final Map<Integer, Entry> FIELDS = new LinkedHashMap<>();
             private static @Nullable ClientLevel world;
-            private static List<DirectionalArea> frame = List.of();
+            private static List<DirectionalFieldRenderer.Field> frame = List.of();
 
             private InterferenceFieldClient() {
             }
@@ -682,21 +680,30 @@ public final class Darkmatter extends AbilityCategory {
             public static void accept(DarkmatterVisualPacket packet) {
                 resetWorld();
                 if (world == null || !world.dimension().identifier().equals(packet.dimension)) return;
-                if (!packet.active) {
-                    FIELDS.remove(packet.entityId);
-                    return;
-                }
-                if (packet.area == null) return;
-
+                var entry = FIELDS.get(packet.entityId);
                 var actor = world.getEntity(packet.entityId) instanceof LivingEntity living ? living : null;
-                FIELDS.put(packet.entityId, new Entry(actor, packet.area, world.getGameTime()));
+                if (entry != null && (!packet.active || entry.actor != actor || entry.effect.isStopped())) {
+                    FIELDS.remove(packet.entityId);
+                    entry.effect.stop();
+                    entry = null;
+                }
+                if (!packet.active || packet.area == null) return;
+                if (entry == null) {
+                    try {
+                        entry = new Entry(world, actor, packet, packet.area);
+                        FIELDS.put(packet.entityId, entry);
+                    } catch (RuntimeException failure) {
+                        AcademyCraft.getLogger().error("Unable to create interference graph", failure);
+                    }
+                } else {
+                    entry.refresh(packet, packet.area);
+                }
             }
 
             private static void resetWorld() {
                 var next = Minecraft.getInstance().level;
                 if (world == next) return;
-                FIELDS.clear();
-                frame = List.of();
+                clear();
                 world = next;
                 WorldSurfaceMasks.reset();
                 DirectionalFieldRenderer.close();
@@ -704,25 +711,115 @@ public final class Darkmatter extends AbilityCategory {
 
             public static void beginFrame() {
                 tick();
-                frame = FIELDS.values().stream().map(Entry::area).toList();
-                WorldSurfaceMasks.beginFrame(frame);
+                frame = FIELDS.values().stream().map(Entry::field).toList();
+                WorldSurfaceMasks.beginFrame(frame.stream().map(DirectionalFieldRenderer.Field::area).toList());
             }
 
             public static void tick() {
                 resetWorld();
-                if (world != null) FIELDS.values().removeIf(e -> world.getGameTime() - e.tick > 12
-                        || e.actor != null && (e.actor.isRemoved() || !e.actor.isAlive() || world.getEntity(e.actor.getId()) != e.actor));
+                FIELDS.values().removeIf(entry -> {
+                    if (entry.valid()) return false;
+                    entry.effect.stop();
+                    return true;
+                });
             }
 
-            public static List<DirectionalArea> areas() {
+            public static List<DirectionalFieldRenderer.Field> fields() {
                 return frame;
             }
 
-            public static void close() {
+            private static void clear() {
+                FIELDS.values().forEach(entry -> entry.effect.stop());
                 FIELDS.clear();
                 frame = List.of();
+            }
+
+            public static void close() {
+                clear();
+                world = null;
                 WorldSurfaceMasks.close();
                 DirectionalFieldRenderer.close();
+            }
+
+            private static final class Entry {
+                final ClientLevel level;
+                final @Nullable LivingEntity actor;
+                final ActiveEffect effect;
+                final EffectParameterCache params = new EffectParameterCache();
+                final Vector3f origin = new Vector3f();
+                final Vector3f eye = new Vector3f();
+                final Vector3f forward = new Vector3f();
+                final Vector3f sunlight = new Vector3f();
+                final Quaternionf rotation = new Quaternionf();
+                final Quaternionf inverse = new Quaternionf();
+                final Matrix4f viewInverse = new Matrix4f();
+                DirectionalArea area;
+                DarkmatterVisualPacket packet;
+                long tick;
+                float alpha;
+                float beta;
+
+                Entry(ClientLevel level, @Nullable LivingEntity actor, DarkmatterVisualPacket packet, DirectionalArea area) {
+                    this.level = level;
+                    this.actor = actor;
+                    refresh(packet, area);
+                    effect = VfxGraphManager.INSTANCE.spawn(AcademyCraft.academy("vfxgraph/darkmatter_interference"), origin);
+                    effect.bindReplaySubject(actor);
+                    effect.setRenderDistance(128);
+                    effect.bindFrame(this::render);
+                }
+
+                void refresh(DarkmatterVisualPacket packet, DirectionalArea area) {
+                    this.packet = packet;
+                    this.area = area;
+                    tick = level.getGameTime();
+                    float sum = packet.alpha + packet.beta;
+                    alpha = sum > 0 ? packet.alpha / sum : 0.5f;
+                    beta = sum > 0 ? packet.beta / sum : 0.5f;
+                    origin.set((float) packet.position.x, (float) packet.position.y, (float) packet.position.z);
+                    var direction = area.direction();
+                    rotation.rotationTo(0, 0, 1, (float) direction.x, (float) direction.y, (float) direction.z);
+                    inverse.set(rotation).conjugate();
+                }
+
+                DirectionalFieldRenderer.Field field() {
+                    var style = DirectionalFieldStyle.fromGraph(effect.effect()).phase(alpha, beta);
+                    return new DirectionalFieldRenderer.Field(area, style);
+                }
+
+                boolean valid() {
+                    return world == level && !effect.isStopped() && level.getGameTime() - tick <= 12
+                            && (actor == null || !actor.isRemoved() && actor.isAlive() && level.getEntity(actor.getId()) == actor);
+                }
+
+                boolean render(ActiveEffect active, GraphCamera camera, float partialTick) {
+                    if (!valid()) return false;
+                    active.setPosition(origin);
+                    active.setRotation(rotation);
+                    active.setCullingSphere(origin, (float) area.radius() + 1);
+                    inverse.transform(eye.set(camera.position()).sub(origin));
+                    viewInverse.set(camera.viewRotation()).invert().transformDirection(forward.set(0, 0, -1));
+                    inverse.transform(forward).normalize();
+                    var pos = BlockPos.containing(packet.position);
+                    var brightness = Math.max(level.getBrightness(LightLayer.BLOCK, pos),
+                            Math.max(0, level.getBrightness(LightLayer.SKY, pos) - level.getSkyDarken()));
+                    float sun = level.environmentAttributes().getValue(EnvironmentAttributes.SUN_ANGLE, packet.position, null) * Mth.DEG_TO_RAD;
+                    inverse.transform(sunlight.set((float) Math.sin(sun), (float) Math.cos(sun), 0));
+                    params.begin(active.effect());
+                    params.putFloat("range", (float) area.radius());
+                    params.putFloat("width", packet.width);
+                    params.putFloat("height", packet.height);
+                    params.putFloat("alpha", alpha);
+                    params.putFloat("beta", beta);
+                    params.putFloat("gamma", packet.gamma);
+                    params.putFloat("time", active.gameAgeSeconds());
+                    params.putVec3("camera", eye);
+                    params.putVec3("camera_forward", forward);
+                    params.putFloat("view_first_person", Minecraft.getInstance().options.getCameraType().isFirstPerson() ? 1 : 0);
+                    params.putFloat("light", brightness / 15f);
+                    params.putVec3("sun_direction", sunlight);
+                    return true;
+                }
             }
         }
     }

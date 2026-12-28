@@ -15,27 +15,27 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 @Mixin(SDLEventHandler.class)
 public abstract class MixinSDLEventHandler {
     @Inject(method = "handleKeyEvent", at = @At("HEAD"))
-    private void academy$imguiKeyEvent(SDL_Event event, CallbackInfo ci) {
+    private void academy$imguiKeyEvent(SDL_Event event, CallbackInfo ignoredCi) {
         ImGuiUtilInternal.INSTANCE.onSdlEvent(event);
     }
 
     @Inject(method = "handleTextInputEvent", at = @At("HEAD"))
-    private void academy$imguiTextInputEvent(SDL_Event event, CallbackInfo ci) {
+    private void academy$imguiTextInputEvent(SDL_Event event, CallbackInfo ignoredCi) {
         ImGuiUtilInternal.INSTANCE.onSdlEvent(event);
     }
 
     @Inject(method = "handleMouseMotionEvent", at = @At("HEAD"))
-    private void academy$imguiMouseMotionEvent(SDL_Event event, CallbackInfo ci) {
+    private void academy$imguiMouseMotionEvent(SDL_Event event, CallbackInfo ignoredCi) {
         ImGuiUtilInternal.INSTANCE.onSdlEvent(event);
     }
 
     @Inject(method = "handleMouseButtonEvent", at = @At("HEAD"))
-    private void academy$imguiMouseButtonEvent(SDL_Event event, CallbackInfo ci) {
+    private void academy$imguiMouseButtonEvent(SDL_Event event, CallbackInfo ignoredCi) {
         ImGuiUtilInternal.INSTANCE.onSdlEvent(event);
     }
 
     @Inject(method = "handleMouseWheelEvent", at = @At("HEAD"))
-    private void academy$imguiMouseWheelEvent(SDL_Event event, CallbackInfo ci) {
+    private void academy$imguiMouseWheelEvent(SDL_Event event, CallbackInfo ignoredCi) {
         ImGuiUtilInternal.INSTANCE.onSdlEvent(event);
     }
 }

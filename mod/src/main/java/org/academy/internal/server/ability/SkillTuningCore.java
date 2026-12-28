@@ -57,9 +57,9 @@ public final class SkillTuningCore implements SkillTuning.Provider {
     }
 
     public static int maxStacks(@Nullable AbilityConfig config, @Nullable String skillId, int fallback) {
-        var configured = entry(config, skillId).map(SkillTuning.Entry::maxStacks)
+        int configured = entry(config, skillId).map(SkillTuning.Entry::maxStacks)
                 .orElse(SkillTuning.USE_DEFAULT);
-        if (configured == SkillTuning.USE_DEFAULT || configured < 0) return fallback;
+        if (configured < 0) return fallback;
         return Math.min(configured, 512);
     }
 
@@ -81,7 +81,7 @@ public final class SkillTuningCore implements SkillTuning.Provider {
     }
 
     public static int iterationTicks(@Nullable AbilityConfig config, @Nullable String skillId, int fallback) {
-        var configured = entry(config, skillId).map(SkillTuning.Entry::iterationTicks)
+        int configured = entry(config, skillId).map(SkillTuning.Entry::iterationTicks)
                 .orElse(SkillTuning.USE_DEFAULT);
         return configured == SkillTuning.USE_DEFAULT
                 ? fallback : Math.clamp(configured, 0, MAX_ITERATION_TICKS);
@@ -123,20 +123,19 @@ public final class SkillTuningCore implements SkillTuning.Provider {
         var resolved = new HashMap<String, SkillTuning.Entry>();
         for (var group : config.skills.values()) {
             for (var entry : group.entrySet()) {
-                var settings = entry.getValue();
-                resolved.put(entry.getKey(), new SkillTuning.Entry(
-                        settings.enabled,
-                        clampMultiplier(settings.damageMultiplier),
-                        clampMultiplier(settings.rangeMultiplier),
-                        clampMultiplier(settings.costMultiplier),
-                        settings.iterationTicks,
-                        settings.maxStacks,
-                        settings.advanced.blockDestruction, settings.maxHealthDamageMultiplier,
-                        settings.advanced.maxHealthDamage, settings.floatMap
-                ));
+                resolved.put(entry.getKey(), entry(entry.getValue()));
             }
         }
-        return new SkillTuning.SyncPacket(Map.copyOf(resolved), clampMultiplier(config.damageMultiplier));
+        var base = SkillTuning.CategoryTuningSnapshot.DEFAULT;
+        var electro = config.electromaster;
+        var air = config.aeromanip;
+        var tuning = new SkillTuning.CategoryTuningSnapshot(
+                base.mentalStuporCostPerTarget(), base.impressionManipulationCostPerTarget(),
+                base.commandPositioningCostPerTarget(), base.mentalTakeoverOccupation(), base.mentalIntrusionMaxDistance(),
+                electro.paralysisDamageEnabled, electro.paralysisMinimumDamage, electro.paralysisMaxHealthFraction,
+                air.compressedAirCapacity, air.compressedAirRecoveryPerTick
+        ).withExtensions(config);
+        return new SkillTuning.SyncPacket(resolved, clampMultiplier(config.damageMultiplier), tuning);
     }
 
     @EventBusSubscriber
@@ -155,16 +154,22 @@ public final class SkillTuningCore implements SkillTuning.Provider {
     private static Optional<SkillTuning.Entry> entry(@Nullable AbilityConfig config, @Nullable String skillId) {
         var settings = settings(config, skillId);
         if (settings == null) return Optional.empty();
-        return Optional.of(new SkillTuning.Entry(
+        return Optional.of(entry(settings));
+    }
+
+    private static SkillTuning.Entry entry(AbilityConfig.SkillSettings settings) {
+        return new SkillTuning.Entry(
                 settings.enabled,
                 clampMultiplier(settings.damageMultiplier),
                 clampMultiplier(settings.rangeMultiplier),
                 clampMultiplier(settings.costMultiplier),
                 settings.iterationTicks,
                 settings.maxStacks,
-                settings.advanced.blockDestruction, settings.maxHealthDamageMultiplier,
-                        settings.advanced.maxHealthDamage, settings.floatMap
-        ));
+                settings.advanced.blockDestruction,
+                clampMultiplier(settings.maxHealthDamageMultiplier),
+                settings.advanced.maxHealthDamage,
+                settings.floatMap
+        );
     }
 
     private static AbilityConfig.@Nullable SkillSettings settings(

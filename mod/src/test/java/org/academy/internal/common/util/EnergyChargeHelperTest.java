@@ -41,8 +41,8 @@ class EnergyChargeHelperTest {
 
     @Test
     void generatorTransferPrefersNativeAcademyItemEnergy() {
-        var item = new TestEnergyItem(100);
-        var source = new TestEnergySource(80);
+        var item = new TestEnergyItem();
+        var source = new TestEnergySource();
 
         assertEquals(30, EnergyChargeHelper.transferToAcademyItem(source, null, item, 30));
         assertEquals(30, item.getEnergyStored(null));
@@ -53,12 +53,8 @@ class EnergyChargeHelperTest {
     }
 
     private static final class TestEnergyItem implements AcademyEnergyItem {
-        private final int capacity;
+        private static final int CAPACITY = 100;
         private int stored;
-
-        private TestEnergyItem(int capacity) {
-            this.capacity = capacity;
-        }
 
         @Override
         public int getEnergyStored(ItemStack stack) {
@@ -67,12 +63,12 @@ class EnergyChargeHelperTest {
 
         @Override
         public int getMaxEnergyStored(ItemStack stack) {
-            return capacity;
+            return CAPACITY;
         }
 
         @Override
         public int receiveEnergy(ItemStack stack, int maxReceive, boolean simulate) {
-            var received = Math.min(maxReceive, capacity - getEnergyStored(stack));
+            var received = Math.min(maxReceive, CAPACITY - getEnergyStored(stack));
             if (!simulate && received > 0) stored += received;
             return received;
         }
@@ -86,11 +82,7 @@ class EnergyChargeHelperTest {
     }
 
     private static final class TestEnergySource implements WirelessUser {
-        private int stored;
-
-        private TestEnergySource(int stored) {
-            this.stored = stored;
-        }
+        private int stored = 80;
 
         @Override
         public @Nullable BlockPos getConnectedNodePosition() {

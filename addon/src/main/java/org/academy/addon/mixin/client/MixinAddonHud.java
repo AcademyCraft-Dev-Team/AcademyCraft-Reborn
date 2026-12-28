@@ -20,15 +20,15 @@ public abstract class MixinAddonHud {
     public abstract boolean isHidden();
 
     @Inject(method = "extractCrosshair", at = @At("HEAD"), cancellable = true)
-    private void extractCrosshair(GuiGraphicsExtractor graphics, DeltaTracker deltaTracker, CallbackInfo ci) {
+    private void extractCrosshair(GuiGraphicsExtractor ignoredGraphics, DeltaTracker ignoredDeltaTracker, CallbackInfo ci) {
                 if (MentalIntrusionClientState.isActive() && !PlayerControlClientState.isController()
                 || PlayerControlClientState.isSubject()) ci.cancel();
     }
 
     @Inject(method = "extractHotbar", at = @At("HEAD"), cancellable = true)
     private void academy$replaceControlledHotbar(
-            GuiGraphicsExtractor graphics,
-            DeltaTracker deltaTracker,
+            GuiGraphicsExtractor ignoredGraphics,
+            DeltaTracker ignoredDeltaTracker,
             CallbackInfo ci
     ) {
         if (PlayerControlClientState.isController()
@@ -42,8 +42,8 @@ public abstract class MixinAddonHud {
             "maybeExtractSelectedItemName"
     }, at = @At("HEAD"), cancellable = true)
     private void academy$replaceControlledStatus(
-            GuiGraphicsExtractor graphics,
-            DeltaTracker deltaTracker,
+            GuiGraphicsExtractor ignoredGraphics,
+            DeltaTracker ignoredDeltaTracker,
             CallbackInfo ci
     ) {
         if (PlayerControlClientState.isController()
@@ -52,7 +52,7 @@ public abstract class MixinAddonHud {
 
     @Inject(method = "extractPlayerHealth", at = @At("HEAD"), cancellable = true)
     private void academy$replaceControlledPlayerHealth(
-            GuiGraphicsExtractor graphics,
+            GuiGraphicsExtractor ignoredGraphics,
             CallbackInfo ci
     ) {
         if (PlayerControlClientState.isController()
@@ -63,7 +63,7 @@ public abstract class MixinAddonHud {
     private void academy$extractMentalPerceptionOverlay(
             GuiGraphicsExtractor graphics,
             DeltaTracker deltaTracker,
-            CallbackInfo ci
+            CallbackInfo ignoredCi
     ) {
         if (isHidden()) return;
         if (PlayerControlClientState.isController()) {

@@ -12,7 +12,6 @@ import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.projectile.ProjectileUtil;
 import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.phys.AABB;
-import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
@@ -31,6 +30,7 @@ import org.academy.api.common.damage.SkillDamageSource;
 import org.academy.api.common.gson.TypeHandler;
 import org.academy.api.common.structure.BlockStructure;
 import org.academy.api.server.ability.AbilityCastPresentation;
+import org.academy.api.server.ability.WorldBlockTargets;
 import org.academy.api.server.vanilla.MinecraftServerContext;
 import org.academy.internal.client.ability.aeromanip.AeromanipChargeHud;
 import org.academy.internal.common.ability.AbilityCategories;
@@ -47,6 +47,7 @@ import org.academy.internal.common.ability.aeromanip.targeting.AeromanipTargetin
 import org.academy.internal.common.ability.aeromanip.vfx.AeromanipVfx;
 import org.academy.internal.common.entitycontrol.EntityMotionGuard;
 import org.academy.internal.common.network.PacketTypes;
+import org.academy.internal.common.sounds.SkillSounds;
 import org.academy.internal.common.sounds.SoundEvents;
 import org.academy.internal.common.world.entity.projectile.PaperAirplane;
 import org.academy.internal.server.ability.AbilitySystemServer;
@@ -251,7 +252,7 @@ public final class AirflowJet extends Skill {
             MACE_MOMENTUM.remove(player);
         }
 
-        static double accumulateMaceMomentum(double current, double fallDistance, Vec3 velocity) {
+        static double accumulateMaceMomentum(double current, double fallDistance, @Nullable Vec3 velocity) {
             var baseline = Math.max(0.0, Math.max(current, fallDistance));
             if (velocity == null) return baseline;
             var speed = velocity.length();
@@ -278,6 +279,7 @@ public final class AirflowJet extends Skill {
 
             private ChargeContext(ServerPlayer player, AirflowJet skill) {
                 super(player, skill);
+                SkillSounds.AIRFLOW_JET_CHARGE.start(player);
                 this.skill = skill;
             }
 
@@ -304,9 +306,8 @@ public final class AirflowJet extends Skill {
 
             @Override
             protected void onTierReached(AeromanipChargeTier tier) {
+                (tier == AeromanipChargeTier.FULL ? SkillSounds.AIRFLOW_JET_FULL : SkillSounds.AIRFLOW_JET_HALF).play(player);
                 if (tier != AeromanipChargeTier.HALF) return;
-                player.level().playSound(null, player.blockPosition(), SoundEvents.AIRFLOW_JET.get(),
-                        SoundSource.PLAYERS, 0.45f, 1.2f);
                 AeromanipVfx.ring(player.level(), player.position().add(0.0, 0.15, 0.0), 0.7);
             }
 
@@ -346,6 +347,7 @@ public final class AirflowJet extends Skill {
                 recordMaceMomentum(player);
                 player.resetFallDistance();
                 skill.reportActivity(player, true);
+                SkillSounds.AIRFLOW_JET_THRUST.loop(player);
                 if (propulsionTicks % 6 == 0) {
                     AeromanipVfx.stream(player.level(),
                             player.position().add(0.0, player.getBbHeight() * 0.45, 0.0),
@@ -356,7 +358,12 @@ public final class AirflowJet extends Skill {
 
             @Override
             protected void onChargeEnded(boolean released) {
+                SkillSounds.AIRFLOW_JET_CHARGE.stop(player);
                 AbilityCastPresentation.endChargePose(player, SkillCastPoseId.AERO_VORTEX_WEAVE, AirflowJet.class);
+                if (propulsionTicks > 0) {
+                    SkillSounds.AIRFLOW_JET_THRUST.stop(player);
+                    SkillSounds.AIRFLOW_JET_STOP.play(player);
+                }
                 CHARGES.remove(player, this);
             }
 
@@ -405,9 +412,7 @@ public final class AirflowJet extends Skill {
             if (look.lengthSqr() <= 1.0e-8) return null;
             var end = eye.add(look.normalize().scale(INSTANT_RANGE
                     * AeromanipConfig.rangeMultiplier(player, SkillNames.AIRFLOW_JET)));
-            var blockHit = player.level().clip(new ClipContext(
-                    eye, end, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, player));
-            var rayEnd = blockHit.getType() == HitResult.Type.MISS ? end : blockHit.getLocation();
+            var rayEnd = WorldBlockTargets.clip(player, eye, end, ClipContext.Block.COLLIDER).position();
             var entityHit = ProjectileUtil.getEntityHitResult(
                     player.level(), player, eye, rayEnd,
                     new AABB(eye, rayEnd).inflate(0.8),
@@ -433,8 +438,7 @@ public final class AirflowJet extends Skill {
             AeromanipVfx.stream(player.level(),
                     player.position().add(0.0, player.getBbHeight() * 0.45, 0.0),
                     direction, 4.5);
-            player.level().playSound(null, player.blockPosition(), SoundEvents.AIRFLOW_JET.get(),
-                    SoundSource.PLAYERS, 0.8f, 1.0f);
+            SkillSounds.AIRFLOW_JET_JUMP.play(player);
         }
 
         private static void startFull(ServerPlayer player) {
@@ -461,8 +465,7 @@ public final class AirflowJet extends Skill {
             }
             AeromanipVfx.burst(level, center, range * 0.72);
             AeromanipVfx.ring(level, center, range);
-            level.playSound(null, player.blockPosition(), SoundEvents.AIRFLOW_JET.get(),
-                    SoundSource.PLAYERS, 1.0f, 0.8f);
+            SkillSounds.AIRFLOW_JET_REPEL.play(player);
         }
     }
 

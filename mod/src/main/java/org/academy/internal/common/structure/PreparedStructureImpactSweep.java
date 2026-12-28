@@ -24,7 +24,7 @@ public final class PreparedStructureImpactSweep {
                 + previous.rotationY() * current.rotationY() + previous.rotationZ() * current.rotationZ()
                 + previous.rotationW() * current.rotationW());
         distance += 2 * Math.acos(Math.min(1, dot)) * radius;
-        int samples = previous.equals(current) ? 0 : Math.max(4, Math.min(128, (int) Math.ceil(distance / 0.1)));
+        int samples = previous.equals(current) ? 0 : Math.clamp((int) Math.ceil(distance / 0.1), 4, 128);
         var poses = new ArrayList<StructurePose>(samples + 1);
         for (int sample = 0; sample <= samples; sample++) {
             poses.add(samples == 0 ? previous : previous.lerp(current, (double) sample / samples));
@@ -32,11 +32,13 @@ public final class PreparedStructureImpactSweep {
         var prepared = new ArrayList<Group>(localBoxes.size());
         for (var box : localBoxes) {
             var cells = new ArrayList<BlockStructureOrientedBox>(poses.size());
-            AABB bounds = null;
-            for (var pose : poses) {
-                var cell = BlockStructureOrientedBox.transform(box, pose);
+            var first = BlockStructureOrientedBox.transform(box, poses.getFirst());
+            cells.add(first);
+            var bounds = first.bounds();
+            for (int index = 1; index < poses.size(); index++) {
+                var cell = BlockStructureOrientedBox.transform(box, poses.get(index));
                 cells.add(cell);
-                bounds = bounds == null ? cell.bounds() : bounds.minmax(cell.bounds());
+                bounds = bounds.minmax(cell.bounds());
             }
             prepared.add(new Group(bounds, List.copyOf(cells)));
         }
