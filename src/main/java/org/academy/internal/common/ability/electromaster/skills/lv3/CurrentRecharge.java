@@ -58,6 +58,8 @@ import org.misaka.api.common.network.packet.PacketType;
 
 import java.util.*;
 
+import static org.academy.api.server.ability.WorldBlockTargets.hasChunkAt;
+
 public final class CurrentRecharge extends Skill {
     static final double CHARGE_REACH = 5.0;
     static final float CP_COST_PER_CHARGE_TICK = 30.0f;
@@ -304,7 +306,6 @@ public final class CurrentRecharge extends Skill {
             if (MIGRATED_PLAYERS.contains(player)) return;
             var system = AbilitySystemServer.getSystem(player);
             var playerData = system.getPlayerData(player.getUUID());
-            if (playerData == null) return;
             var map = playerData.getMutableSkillDataMap();
             var legacy = map.remove(LEGACY_PULSE_CHARGE);
             if (legacy != null) {
@@ -538,7 +539,7 @@ public final class CurrentRecharge extends Skill {
         }
 
         private void chargeBlock(BlockPos block) {
-            if (!startedLevel.hasChunkAt(block)) {
+            if (!hasChunkAt(startedLevel, block)) {
                 unregister();
                 return;
             }

@@ -165,7 +165,7 @@ public final class OreScanCache {
                 continue;
             }
             // Walk each small cube from its player-facing corner. The separate exact near pass
-            // handles the player's own cube and immediate neighbours first, including their Y axis.
+            // handles the player's own cube and immediate neighbors first, including their Y axis.
             for (int n = 0; n < 64 && current.cursor < CELL_VOLUME; n++) {
                 int cursor = current.cursor++ ^ currentFlip;
                 int lx = cursor & 7, ly = cursor >> 3 & 7, lz = cursor >> 6;

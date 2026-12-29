@@ -348,7 +348,7 @@ public final class MisakaCommands {
         }
         if (chunk != null) {
             level.getChunk(chunk.x(), chunk.z());
-        } else if (knownPos != null) {
+        } else {
             level.getChunk(knownPos);
         }
         loaded = MisakaNetworkCoverage.findLoadedSister(server, record.misakaUuid, serial);

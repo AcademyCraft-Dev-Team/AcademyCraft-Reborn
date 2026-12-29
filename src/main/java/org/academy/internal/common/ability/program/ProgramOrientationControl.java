@@ -136,7 +136,9 @@ public final class ProgramOrientationControl {
                 submitted.add(result);
                 if (accepted(result)) {
                     pending.entrySet().removeIf(entry -> entry.getValue().control().equals(control));
-                    if (isPending(result)) pending.put(result.operationId(), new Pending(control, context, limits));
+                    if (isPending(result)) {
+                        pending.put(Objects.requireNonNull(result.operationId()), new Pending(control, context, limits));
+                    }
                 }
                 return result;
             }, ProgramOrientationControl::accepted);

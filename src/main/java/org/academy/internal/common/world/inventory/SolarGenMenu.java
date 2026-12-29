@@ -4,18 +4,17 @@ import net.minecraft.world.Container;
 import net.minecraft.world.SimpleContainer;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
-import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.inventory.ContainerLevelAccess;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
 import org.academy.internal.common.util.EnergyChargeHelper;
 
-public final class SolarGenMenu extends AbstractContainerMenu {
+public final class SolarGenMenu extends EnergyMenu {
     public final ContainerLevelAccess access;
     private final Container generator;
 
     public SolarGenMenu(int containerId, Inventory playerInventory, ContainerLevelAccess pAccess, Container windgenContainer) {
-        super(MenuTypes.SOLAR_GEN.get(), containerId);
+        super(MenuTypes.SOLAR_GEN.get(), containerId, windgenContainer);
         access = pAccess;
         generator = windgenContainer;
         addSlot(new Slot(windgenContainer, 0, 44, 59) {

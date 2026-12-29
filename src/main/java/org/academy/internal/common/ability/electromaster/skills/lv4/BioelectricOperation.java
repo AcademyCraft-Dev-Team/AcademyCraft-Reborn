@@ -258,7 +258,6 @@ public final class BioelectricOperation extends Skill {
             if (MIGRATED_PLAYERS.contains(player)) return;
             var system = AbilitySystemServer.getSystem(player);
             var playerData = system.getPlayerData(player.getUUID());
-            if (playerData == null) return;
             var map = playerData.getMutableSkillDataMap();
             var legacy = map.remove(LEGACY_BIOELECTRIC_SURGE);
             if (legacy != null) {

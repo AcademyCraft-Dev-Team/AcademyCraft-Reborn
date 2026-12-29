@@ -98,12 +98,12 @@ public final class ZombieErosion {
     }
 
     private static boolean attached(Part part, MaterialGrid component, MaterialGrid torso) {
-        for (int x = 0; x < 16; x++) for (int z = 0; z < 16; z++) {
+        for (int offset = 0; offset < 16; offset++) for (int z = 0; z < 16; z++) {
             boolean connects = switch (part) {
-                case HEAD -> z >= 4 && z < 12 && component.solid(x,15,z) && torso.solid(x,0,(z-4)*2);
-                case RIGHT_LEG, LEFT_LEG -> component.solid(x,0,z) && torso.solid((part == Part.LEFT_LEG ? 8 : 0)+x/2,15,z);
-                case RIGHT_ARM -> x < 5 && component.solid(15,x,z) && torso.solid(0,x,z);
-                case LEFT_ARM -> x < 5 && component.solid(0,x,z) && torso.solid(15,x,z);
+                case HEAD -> z >= 4 && z < 12 && component.solid(offset,15,z) && torso.solid(offset,0,(z-4)*2);
+                case RIGHT_LEG, LEFT_LEG -> component.solid(offset,0,z) && torso.solid((part == Part.LEFT_LEG ? 8 : 0)+offset/2,15,z);
+                case RIGHT_ARM -> offset < 5 && component.solid(15,offset,z) && torso.solid(0,offset,z);
+                case LEFT_ARM -> offset < 5 && component.solid(0,offset,z) && torso.solid(15,offset,z);
                 default -> false;
             };
             if (connects) return true;

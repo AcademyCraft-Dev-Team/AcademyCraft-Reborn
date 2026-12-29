@@ -465,7 +465,7 @@ public abstract class Skill {
      * Enables this skill by exchanging the named skills' maintenance leases atomically.
      * Successful callers must also stop those skills' actor-specific effects and attachments.
      */
-    public final boolean enableReplacingMaintenance(ServerPlayer player, Collection<Skill> replacedSkills) {
+    public final boolean enableReplacingMaintenance(ServerPlayer player, @Nullable Collection<Skill> replacedSkills) {
         if (replacedSkills == null || !isStateMutationCallerAllowed("enableReplacingMaintenance", getClass())) return false;
         for (var replaced : replacedSkills) {
             if (replaced == null || !isStateMutationCallerAllowed("enableReplacingMaintenance", replaced.getClass())) return false;

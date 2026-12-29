@@ -15,6 +15,7 @@ import org.academy.api.client.render.vfxgraph.runtime.ActiveEffect;
 import org.academy.api.client.render.vfxgraph.runtime.VfxGraphManager;
 import org.joml.Quaternionf;
 import org.joml.Vector3f;
+import org.jspecify.annotations.Nullable;
 import org.misaka.MisakaNetworkClient;
 import org.misaka.MisakaNetworkServer;
 import org.misaka.api.common.network.ThreadType;
@@ -217,7 +218,7 @@ public final class SpawnVfxGraphPacket extends Packet<ClientPacketListener, Spaw
         return true;
     }
 
-    static Quaternionf orientedRotation(Vec3 direction, Vec3 localXDirection) {
+    static Quaternionf orientedRotation(Vec3 direction, @Nullable Vec3 localXDirection) {
         var forward = new Vector3f((float) direction.x, (float) direction.y, (float) direction.z);
         if (forward.lengthSquared() < 1.0e-6f) forward.set(0f, 1f, 0f);
         forward.normalize();

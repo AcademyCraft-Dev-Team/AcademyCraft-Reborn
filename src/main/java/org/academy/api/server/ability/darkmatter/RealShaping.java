@@ -24,6 +24,8 @@ import java.util.List;
 import java.util.Set;
 import java.util.function.BooleanSupplier;
 
+import static org.academy.api.server.ability.WorldBlockTargets.hasChunkAt;
+
 public final class RealShaping {
     // Blocks with an item form that cannot be obtained as that item in vanilla 26.2 survival.
     private static final Set<String> UNOBTAINABLE = Set.of("air", "barrier", "bedrock", "budding_amethyst",
@@ -52,7 +54,7 @@ public final class RealShaping {
 
     public static boolean placeAt(ServerLevel level, ServerPlayer player, BlockPos pos,
                                   Direction face, DarkmatterBlockProfile profile, BooleanSupplier settle) {
-        if (!level.hasChunkAt(pos) || !level.getBlockState(pos).isAir()) return false;
+        if (!hasChunkAt(level, pos) || !level.getBlockState(pos).isAir()) return false;
         return place(level, player, InteractionHand.MAIN_HAND, new BlockHitResult(Vec3.atCenterOf(pos)
                 .relative(face.getOpposite(), .5), face, pos, false), profile, settle);
     }
@@ -123,7 +125,7 @@ public final class RealShaping {
     }
 
     private static boolean isPlacementBlocked(ServerLevel level, ServerPlayer player, BlockPos pos) {
-        return !level.hasChunkAt(pos) || level.isOutsideBuildHeight(pos) || !level.getWorldBorder().isWithinBounds(pos)
+        return !hasChunkAt(level, pos) || level.isOutsideBuildHeight(pos) || !level.getWorldBorder().isWithinBounds(pos)
                 || !player.mayInteract(level, pos) || !level.mayInteract(player, pos);
     }
 }

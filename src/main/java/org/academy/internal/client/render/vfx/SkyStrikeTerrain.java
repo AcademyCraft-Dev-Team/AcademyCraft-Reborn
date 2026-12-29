@@ -12,6 +12,8 @@ import org.joml.Vector3f;
 import java.util.HashMap;
 import java.util.Map;
 
+import static org.academy.api.server.ability.WorldBlockTargets.hasChunkAt;
+
 /** Per-effect terrain snapshot. Cached block-column probes never load chunks or alter terrain. */
 final class SkyStrikeTerrain implements SurfaceProjector {
     private final ClientLevel level;
@@ -33,7 +35,7 @@ final class SkyStrikeTerrain implements SurfaceProjector {
     }
 
     private float sample(int x, int z) {
-        if (!level.hasChunkAt(new BlockPos(x, (int) origin.y, z))) return Float.NaN;
+        if (!hasChunkAt(level, new BlockPos(x, (int) origin.y, z))) return Float.NaN;
         var start = new Vec3(x + 0.5, origin.y + 16, z + 0.5);
         var end = new Vec3(x + 0.5, origin.y - 32, z + 0.5);
         var hit = level.clip(new ClipContext(start, end, ClipContext.Block.COLLIDER,

@@ -94,7 +94,7 @@ public final class VectorProjectileRedirects {
      * may still recover a landed projectile. The persistent marker keeps this permission across
      * chunk saves without changing the projectile owner stored by vanilla.
      */
-    public static boolean allowsOriginalOwnerPickup(Projectile projectile, Entity picker) {
+    public static boolean allowsOriginalOwnerPickup(@Nullable Projectile projectile, @Nullable Entity picker) {
         if (projectile == null || picker == null) return false;
         var data = get(projectile);
         var redirected = data.isRedirected()

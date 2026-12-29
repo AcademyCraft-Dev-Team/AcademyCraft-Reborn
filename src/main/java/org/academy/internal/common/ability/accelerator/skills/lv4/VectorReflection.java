@@ -58,6 +58,7 @@ import org.academy.internal.common.skilldata.SkillData;
 import org.academy.internal.common.sounds.SoundEvents;
 import org.academy.internal.common.world.damagesource.ReflectedSkillDamageSource;
 import org.apache.commons.lang3.tuple.Pair;
+import org.jspecify.annotations.Nullable;
 import org.misaka.MisakaNetworkClient;
 import org.misaka.MisakaNetworkServer;
 import org.misaka.api.common.network.ThreadType;
@@ -253,7 +254,7 @@ public class VectorReflection extends Skill {
                     || !isComputingPowerDepleted(system.getPlayerAvailableCP(player.getUUID())));
         }
 
-        public static boolean canMaintainLinearReflectionLease(ServerPlayer player) {
+        public static boolean canMaintainLinearReflectionLease(@Nullable ServerPlayer player) {
             return player != null
                     && player.connection != null
                     && !player.isSpectator()
@@ -279,7 +280,7 @@ public class VectorReflection extends Skill {
             return canReflectSource(serverPlayer, damageSource);
         }
 
-        public static void forceDeactivate(ServerPlayer player) {
+        public static void forceDeactivate(@Nullable ServerPlayer player) {
             if (player == null) return;
             if (!isTrustedLifecycleCaller("forceDeactivate")) {
                 if (usesFullInstanceProtection(player)) maintainProtection(player);
@@ -295,7 +296,7 @@ public class VectorReflection extends Skill {
             clearProtection(player);
         }
 
-        public static boolean canReflectSource(LivingEntity player, DamageSource damageSource) {
+        public static boolean canReflectSource(@Nullable LivingEntity player, @Nullable DamageSource damageSource) {
             if (player == null || damageSource == null) return false;
             if (ReflectedSkillDamageSource.isReflected(damageSource)) return false;
             if (damageSource instanceof SkillDamageSource skillSource
@@ -454,7 +455,7 @@ public class VectorReflection extends Skill {
 
         static float calculateReflectedDamage(float damage, float availableCP,
                                               float calculationIntensity, boolean devMode) {
-            return calculateReflection(damage, availableCP, calculationIntensity, 3, devMode).reflectedDamage();
+            return calculateReflection(damage, availableCP, calculationIntensity, devMode).reflectedDamage();
         }
 
         public static boolean shouldPreventInvisibility(ServerPlayer player) {
@@ -469,14 +470,6 @@ public class VectorReflection extends Skill {
             return calculateReflection(
                     damage, availableCP, Float.MAX_VALUE,
                     calculationIntensity, 3, 0.0f, devMode);
-        }
-
-        static ReflectionResult calculateReflection(float damage, float availableCP,
-                                                     float calculationIntensity, int milestone,
-                                                     boolean devMode) {
-            return calculateReflection(
-                    damage, availableCP, Float.MAX_VALUE,
-                    calculationIntensity, milestone, 0.0f, devMode);
         }
 
         public static boolean isVectorDefenseActive(ServerPlayer player) {
@@ -506,7 +499,7 @@ public class VectorReflection extends Skill {
             );
         }
 
-        public static Vec3 reflectedVelocity(Vec3 incoming) {
+        public static Vec3 reflectedVelocity(@Nullable Vec3 incoming) {
             if (incoming == null || incoming.lengthSqr() < 1.0E-8 || !Double.isFinite(incoming.lengthSqr())) {
                 return Vec3.ZERO;
             }
@@ -520,7 +513,7 @@ public class VectorReflection extends Skill {
             return toPlayer.lengthSqr() <= 1.0E-8 || velocity.dot(toPlayer) > 0.0;
         }
 
-        public static boolean canRedirectProjectileGeometry(LivingEntity player, Projectile projectile) {
+        public static boolean canRedirectProjectileGeometry(@Nullable LivingEntity player, @Nullable Projectile projectile) {
             if (player == null || projectile == null || projectile.isRemoved()) return false;
             if (VectorProjectileRedirects.isRedirected(projectile)) return false;
             var owner = projectile.getOwner();
@@ -602,7 +595,7 @@ public class VectorReflection extends Skill {
             return Math.max(1.5f, (float) Math.max(0.0, speed));
         }
 
-        private static boolean isFiniteVector(Vec3 vector) {
+        private static boolean isFiniteVector(@Nullable Vec3 vector) {
             return vector != null
                     && Double.isFinite(vector.x)
                     && Double.isFinite(vector.y)
@@ -629,14 +622,14 @@ public class VectorReflection extends Skill {
             purgeProtectedEffects(player);
         }
 
-        public static boolean deactivateUnavailableProtection(ServerPlayer player) {
+        public static boolean deactivateUnavailableProtection(@Nullable ServerPlayer player) {
             if (player == null || isActive(player)
                     || !Skills.VECTOR_REFLECTION.get().isEnabled(player)) return false;
             forceDeactivate(player);
             return true;
         }
 
-        public static void imaginebreaker(ServerPlayer player, float amount) {
+        public static void imaginebreaker(@Nullable ServerPlayer player, float amount) {
             if (player == null || !Float.isFinite(amount) || !(amount > 0.0f)) return;
             if (!isVectorDefenseActive(player)) return;
 
@@ -664,7 +657,7 @@ public class VectorReflection extends Skill {
             return usesFullInstanceProtection(player);
         }
 
-        public static void clearProtection(ServerPlayer player) {
+        public static void clearProtection(@Nullable ServerPlayer player) {
             if (player == null) return;
             if (!isTrustedLifecycleCaller("clearProtection")) {
                 if (usesFullInstanceProtection(player)) maintainProtection(player);
@@ -674,7 +667,7 @@ public class VectorReflection extends Skill {
             clearProtectionState(player);
         }
 
-        public static void forceDeactivateForDeath(ServerPlayer player) {
+        public static void forceDeactivateForDeath(@Nullable ServerPlayer player) {
             if (player == null) return;
             if (!isTrustedLifecycleCaller("forceDeactivateForDeath")) {
                 if (usesFullInstanceProtection(player)) maintainProtection(player);
@@ -694,7 +687,7 @@ public class VectorReflection extends Skill {
             clearProtectionState(player);
         }
 
-        public static void killAfterImagineBreakerDepletion(ServerPlayer player) {
+        public static void killAfterImagineBreakerDepletion(@Nullable ServerPlayer player) {
             if (player == null) return;
             forceDeactivateForDeath(player);
             player.kill(player.level());
@@ -724,14 +717,15 @@ public class VectorReflection extends Skill {
             return false;
         }
 
-        public static void deactivateAfterVectorChargeIfNeeded(ServerPlayer player) {
+        public static void deactivateAfterVectorChargeIfNeeded(@Nullable ServerPlayer player) {
             if (player == null) return;
             var availableCp = AbilitySystemServer.getSystem(player)
                     .getPlayerAvailableCP(player.getUUID());
-            if (!isComputingPowerDepleted(availableCp)) return;
-            if (canMaintainLinearReflectionLease(player)) forceDeactivate(player);
-            if (VectorDeviation.Server.canMaintain(player)) VectorDeviation.Server.forceDeactivate(player);
-            if (!isVectorDefenseActive(player)) clearProtection(player);
+            if (isComputingPowerDepleted(availableCp)) {
+                if (canMaintainLinearReflectionLease(player)) forceDeactivate(player);
+                if (VectorDeviation.Server.canMaintain(player)) VectorDeviation.Server.forceDeactivate(player);
+                if (!isVectorDefenseActive(player)) clearProtection(player);
+            }
         }
 
         public static boolean isComputingPowerDepleted(float availableCp) {

@@ -15,6 +15,8 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
+import static org.academy.api.server.ability.WorldBlockTargets.hasChunkAt;
+
 /** Same-thread mutations confined to the already guarded, disposable WorldSmoke fixture. */
 final class NativeStructureTerrainCacheSmokeChecks {
     private static final int FLAGS = Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE | Block.UPDATE_SUPPRESS_DROPS;
@@ -93,12 +95,12 @@ final class NativeStructureTerrainCacheSmokeChecks {
             int farX = base.getX() + 32768;
             var far = new BlockPos(farX, base.getY(), base.getZ());
             var farBounds = new AABB(farX - 4, base.getY() - 2, base.getZ() - 4, farX + 4, base.getY() + 6, base.getZ() + 4);
-            require(!host.hasChunkAt(far), "Missing-chunk cache fixture must begin unloaded");
+            require(!hasChunkAt(host, far), "Missing-chunk cache fixture must begin unloaded");
             assertMissingChunks(host, farBounds);
             var farCenter = farBounds.getCenter();
             var missing = new NativeStructureTerrainCache(host, farBounds, new PhysicsVector(farCenter.x, farCenter.y, farCenter.z));
             expectGeometryFailure(() -> missing.capture(BUDGET), NativeStructurePhysicsGeometry.Failure.UNLOADED_CHUNK);
-            require(!host.hasChunkAt(far) && missing.diagnostics().partitions() == 0, "Failed cache capture loaded or committed missing terrain");
+            require(!hasChunkAt(host, far) && missing.diagnostics().partitions() == 0, "Failed cache capture loaded or committed missing terrain");
             assertMissingChunks(host, farBounds);
             missing.clear();
             evidence.append("terrain_cache_direct_oracle_multiset=true\nterrain_cache_warm_reuses_partitions=true\n")
@@ -124,7 +126,7 @@ final class NativeStructureTerrainCacheSmokeChecks {
             int x = mutable.getX() & 15, y = mutable.getY() & 15, z = mutable.getZ() & 15;
             if (x < 2 || x > 13 || y < 2 || y > 13 || z < 2 || z > 13) continue;
             if (Math.abs(mutable.getX() - base.getX()) < 6 && Math.abs(mutable.getZ() - base.getZ()) < 6) continue;
-            require(host.hasChunkAt(mutable), "Cache test cell was not already loaded");
+            require(hasChunkAt(host, mutable), "Cache test cell was not already loaded");
             if (host.getBlockState(mutable).isAir() && host.getBlockEntity(mutable) == null) return mutable.immutable();
         }
         throw new IllegalStateException("Isolated terrain has no safe partition-interior AIR cell");
@@ -145,10 +147,10 @@ final class NativeStructureTerrainCacheSmokeChecks {
     }
 
     private static void assertMissingChunks(ServerLevel host, AABB bounds) {
-        // Include extraction's one-cell halo and the additional allowed neighbour-read ring.
+        // Include extraction's one-cell halo and the additional allowed neighbor-read ring.
         for (int x = ((int) Math.floor(bounds.minX) - 2) >> 4; x <= ((int) Math.floor(bounds.maxX) + 2) >> 4; x++) {
             for (int z = ((int) Math.floor(bounds.minZ) - 2) >> 4; z <= ((int) Math.floor(bounds.maxZ) + 2) >> 4; z++) {
-                require(!host.hasChunkAt(new BlockPos(x * 16, (int) bounds.minY, z * 16)),
+                require(!hasChunkAt(host, new BlockPos(x * 16, (int) bounds.minY, z * 16)),
                         "Missing-chunk cache fixture loaded a sampled or neighbour chunk at " + x + "," + z);
             }
         }

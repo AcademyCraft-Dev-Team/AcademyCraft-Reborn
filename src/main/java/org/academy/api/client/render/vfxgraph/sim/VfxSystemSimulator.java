@@ -46,8 +46,6 @@ public final class VfxSystemSimulator {
     private final SurfaceConstraint surfaceConstraint = new SurfaceConstraint();
     private float arcDriftSpeed = 1.5f;
     private float arcNoiseStrength = 0.27f;
-    private final float arcNoiseScale = 2.0f;
-    private final long arcNoiseSeed = 42L;
     private final Map<String, List<BlockNode>> spawnBlocks = new LinkedHashMap<>();
     private final Map<String, List<BlockNode>> initBlocks = new LinkedHashMap<>();
     private final Map<String, List<BlockNode>> updateBlocks = new LinkedHashMap<>();
@@ -228,6 +226,8 @@ public final class VfxSystemSimulator {
                 }
                 var strength = arc.hasNoiseStrength() ? arc.noiseStrength() : arcNoiseStrength;
                 if (strength > 1e-6f) {
+                    final float arcNoiseScale = 2.0f;
+                    final long arcNoiseSeed = 42L;
                     // 每弧独立噪声种子（Blender 唯一ID 子组：Index×100+SceneTime×100 → 每弧/每帧稳定唯一 ID），
                     // 否则全部电弧共用同一噪声场 → 一起同向形变/同飘，观感"都长一个样"。
                     NoiseAnimator.animate(arc, time, arcDriftSpeed, strength, arcNoiseScale,
@@ -345,7 +345,7 @@ public final class VfxSystemSimulator {
                 if (factory == null) {
                     throw new IllegalStateException("no VFX block factory for: " + block.type());
                 }
-                var portSource = blockPortSource(block.id(), blockPortInputs.getOrDefault(block.id(), Map.of()), operators);
+                var portSource = blockPortSource(blockPortInputs.getOrDefault(block.id(), Map.of()), operators);
                 nodes.add(new BlockNode(block.id(), factory.create(block, portSource)));
             }
             switch (ctx.type()) {
@@ -402,7 +402,7 @@ public final class VfxSystemSimulator {
         building.remove(opId);
     }
 
-    private PortValueSource blockPortSource(String blockId, Map<String, Edge.PortRef> portInputs,
+    private PortValueSource blockPortSource(Map<String, Edge.PortRef> portInputs,
                                             Map<String, VfxOperator> operators) {
         if (portInputs.isEmpty()) {
             return PortValueSource.none();

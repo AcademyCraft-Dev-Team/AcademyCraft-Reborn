@@ -28,6 +28,8 @@ import org.jspecify.annotations.Nullable;
 import java.util.ArrayList;
 import java.util.UUID;
 
+import static org.academy.api.server.ability.WorldBlockTargets.hasChunkAt;
+
 /**
  * Server-side orbital laser strike state machine for Misaka relay satellites.
  */
@@ -102,7 +104,7 @@ public final class MisakaOrbitalStrikeSupport {
             return BeginResult.WRONG_DIMENSION;
         }
         var level = server.getLevel(entry.dimension);
-        if (level == null || !level.hasChunkAt(target)) {
+        if (level == null || !hasChunkAt(level, target)) {
             return BeginResult.CHUNK_UNLOADED;
         }
 
@@ -249,7 +251,7 @@ public final class MisakaOrbitalStrikeSupport {
 
     private static void tickEntry(MinecraftServer server, MisakaRelayEntry entry) {
         var level = server.getLevel(entry.dimension);
-        if (level == null || entry.strikeTarget == null || !level.hasChunkAt(entry.strikeTarget)) {
+        if (level == null || entry.strikeTarget == null || !hasChunkAt(level, entry.strikeTarget)) {
             cancel(server, entry.satelliteId);
             return;
         }

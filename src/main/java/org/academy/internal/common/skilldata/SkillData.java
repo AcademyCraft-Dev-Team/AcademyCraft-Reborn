@@ -135,9 +135,9 @@ public abstract class SkillData {
     }
 
     public final void setEnabled(boolean enabled) {
-        if (activationOwner != null
-                && !isStateMutationCallerAllowed("setEnabled", activationOwner)) return;
-        setEnabledAndNotify(enabled);
+        if (activationOwner == null || isStateMutationCallerAllowed("setEnabled", activationOwner)) {
+            setEnabledAndNotify(enabled);
+        }
     }
 
     public final void bindActivationProtection(
@@ -157,14 +157,15 @@ public abstract class SkillData {
     }
 
     public final void applyPersistedEnabled(boolean enabled) {
-        if (!isStateMutationCallerAllowed("applyPersistedEnabled", AcademyCraft.class)) return;
-        this.enabled = enabled;
+        if (isStateMutationCallerAllowed("applyPersistedEnabled", AcademyCraft.class)) {
+            this.enabled = enabled;
+        }
     }
 
     public final void toggleEnabled() {
-        if (activationOwner != null
-                && !isStateMutationCallerAllowed("toggleEnabled", activationOwner)) return;
-        setEnabledAndNotify(!enabled);
+        if (activationOwner == null || isStateMutationCallerAllowed("toggleEnabled", activationOwner)) {
+            setEnabledAndNotify(!enabled);
+        }
     }
 
     private void setEnabledAndNotify(boolean enabled) {
@@ -187,7 +188,7 @@ public abstract class SkillData {
                 || sameStateCodeSource(caller, owner);
     }
 
-    private static boolean sameStateCodeSource(@Nullable Class<?> left, Class<?> right) {
+    private static boolean sameStateCodeSource(@Nullable Class<?> left, @Nullable Class<?> right) {
         if (left == null || right == null) return false;
         var leftDomain = stateProtectionDomain(left);
         var rightDomain = stateProtectionDomain(right);

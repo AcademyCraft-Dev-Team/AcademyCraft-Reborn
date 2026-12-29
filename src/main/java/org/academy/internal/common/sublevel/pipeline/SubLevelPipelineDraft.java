@@ -7,6 +7,7 @@ import org.academy.api.common.structure.StructurePhysicsControl;
 import org.academy.api.common.structure.StructureMotionState;
 import org.academy.internal.common.structure.transaction.StructureCaptureCoordinator;
 import org.jspecify.annotations.NonNull;
+import org.jspecify.annotations.Nullable;
 
 import java.util.List;
 import java.util.UUID;
@@ -25,8 +26,8 @@ public final class SubLevelPipelineDraft implements StructurePipeline {
     private final PipelineMeshPlanner meshes = new PipelineMeshPlanner();
 
     @Override
-    public @NonNull CaptureSlice advanceCapture(@NonNull ServerLevel host, @NonNull UUID transactionId,
-                                                @NonNull WorkLimit limit) {
+    public @NonNull CaptureSlice advanceCapture(@Nullable ServerLevel host, @Nullable UUID transactionId,
+                                                @Nullable WorkLimit limit) {
         return StructureCaptureCoordinator.advance(host, transactionId, limit);
     }
 
@@ -36,7 +37,7 @@ public final class SubLevelPipelineDraft implements StructurePipeline {
     }
 
     @Override
-    public @NonNull TerrainReceipt publishTerrain(@NonNull ServerLevel host, @NonNull TerrainPublication publication) {
+    public @NonNull TerrainReceipt publishTerrain(@Nullable ServerLevel host, @NonNull TerrainPublication publication) {
         return terrain.publish(host, publication);
     }
 

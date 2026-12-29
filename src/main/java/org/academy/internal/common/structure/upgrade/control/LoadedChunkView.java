@@ -15,7 +15,7 @@ import java.util.Map;
 import java.util.function.Supplier;
 
 /**
- * Loaded-only block view for shape and neighbour queries. Vanilla {@code Level} reads may
+ * Loaded-only block view for shape and neighbor queries. Vanilla {@code Level} reads may
  * synchronously load a chunk; capture planning must never turn a preview into terrain loading,
  * so an unavailable section throws instead of answering "air". Callers map that absence to an
  * unknown observation, never to an empty clearance.

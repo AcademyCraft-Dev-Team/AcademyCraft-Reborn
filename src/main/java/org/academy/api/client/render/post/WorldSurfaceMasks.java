@@ -79,14 +79,15 @@ public final class WorldSurfaceMasks {
     }
 
     @SubscribeEvent public static void afterOpaque(RenderLevelStageEvent.AfterOpaqueFeatures ignored) {
-        if (!active()) return;
-        ensureTargets();
-        var main = Minecraft.getInstance().gameRenderer.mainRenderTarget();
-        Objects.requireNonNull(opaque).copyDepthFrom(main);
-        var surface = Objects.requireNonNull(transparent);
-        surface.copyDepthFrom(main);
-        RenderSystem.getDevice().createCommandEncoder().clearColorTexture(surface.getColorTexture(), new Vector4f(0));
-        ready = true;
+        if (active()) {
+            ensureTargets();
+            var main = Minecraft.getInstance().gameRenderer.mainRenderTarget();
+            Objects.requireNonNull(opaque).copyDepthFrom(main);
+            var surface = Objects.requireNonNull(transparent);
+            surface.copyDepthFrom(main);
+            RenderSystem.getDevice().createCommandEncoder().clearColorTexture(surface.getColorTexture(), new Vector4f(0));
+            ready = true;
+        }
     }
 
     private static void ensureTargets() {

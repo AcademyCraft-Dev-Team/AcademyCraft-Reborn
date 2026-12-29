@@ -65,10 +65,11 @@ public final class NativeStructureTraction {
         Optional<StructurePhysicsLease> acquired;
         try { acquired = region.acquireEntityControl(reference, actor, controllerId, control, settings.leaseTicks()); }
         catch (IllegalStateException | IllegalArgumentException rejection) {
-            if (unavailable(runtime, host, nativeRegion, handle, guard) || !nativeRegion.tractionAvailable(reference)) {
-                return failure(NOT_AVAILABLE);
+            if (!unavailable(runtime, host, nativeRegion, handle, guard)
+                    && nativeRegion.tractionAvailable(reference)) {
+                throw rejection;
             }
-            throw rejection;
+            return failure(NOT_AVAILABLE);
         }
         if (acquired.isEmpty()) return failure(OCCUPIED);
         var lease = acquired.orElseThrow();

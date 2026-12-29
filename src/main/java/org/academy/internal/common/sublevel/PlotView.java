@@ -36,7 +36,7 @@ public final class PlotView {
                         allFilled = false;
                         continue;
                     }
-                    if (occluded(storage, plot, position)) continue;
+                    if (!state.hasBlockEntity() && occluded(storage, plot, position)) continue;
                     if (cells.size() >= NativeStructureView.MAX_CELLS) {
                         throw new IllegalStateException("SubLevel view exceeds " + NativeStructureView.MAX_CELLS + " cells");
                     }

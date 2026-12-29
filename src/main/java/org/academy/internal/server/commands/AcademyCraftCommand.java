@@ -1,5 +1,6 @@
 package org.academy.internal.server.commands;
 
+import com.mojang.brigadier.Command;
 import com.mojang.brigadier.CommandDispatcher;
 import com.mojang.brigadier.arguments.BoolArgumentType;
 import com.mojang.brigadier.arguments.FloatArgumentType;
@@ -52,6 +53,7 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
 import java.util.concurrent.CompletableFuture;
+import java.util.function.Supplier;
 
 @EventBusSubscriber
 public final class AcademyCraftCommand {
@@ -105,8 +107,7 @@ public final class AcademyCraftCommand {
                                 .executes(AcademyCraftCommand::toggleSkillDebugMode))
                         .then(Commands.literal("vfxstats").executes(ctx -> {
                             var stats = SkillVfxRuntime.statistics();
-                            ctx.getSource().sendSuccess(() -> Component.literal(stats.toString()), false);
-                            return 1;
+                            return success(ctx.getSource(), () -> Component.literal(stats.toString()), false);
                         }))
                         .then(CPDebugCommands.register())
                         .then(DarkmatterDebugCommands.register())
@@ -157,6 +158,11 @@ public final class AcademyCraftCommand {
                         .executes(AcademyCraftCommand::resetProps));
     }
 
+    private static int success(CommandSourceStack source, Supplier<Component> message, boolean broadcast) {
+        source.sendSuccess(message, broadcast);
+        return Command.SINGLE_SUCCESS;
+    }
+
     private static int resetProps(CommandContext<CommandSourceStack> context)
             throws CommandSyntaxException {
         var player = context.getSource().getPlayerOrException();
@@ -166,32 +172,29 @@ public final class AcademyCraftCommand {
             ));
             return 0;
         }
-        context.getSource().sendSuccess(
+        return success(context.getSource(),
                 () -> Component.translatable("command.academy.props.reset.success"),
                 false
         );
-        return 1;
     }
 
     private static int toggleDevMode(CommandContext<CommandSourceStack> context) {
         var enabled = BoolArgumentType.getBool(context, "state");
         AbilitySystemServer.setDevMode(enabled);
-        context.getSource().sendSuccess(
+        return success(context.getSource(),
                 () -> Component.literal("§e[AC Dev]§r Dev mode: " + (enabled ? "§aON" : "§cOFF")),
                 true);
-        return 1;
     }
 
     private static int toggleSkillDebugMode(CommandContext<CommandSourceStack> context)
             throws CommandSyntaxException {
         var player = context.getSource().getPlayerOrException();
         var enabled = CommandUtils.getSystem(context).togglePlayerSkillDebugMode(player.getUUID());
-        context.getSource().sendSuccess(
+        return success(context.getSource(),
                 () -> Component.literal("§e[AC Debug]§r Skill god mode: "
                         + (enabled ? "§aON" : "§cOFF")),
                 false
         );
-        return 1;
     }
 
     private static int learnAllSkills(CommandContext<CommandSourceStack> context) throws CommandSyntaxException {
@@ -229,12 +232,10 @@ public final class AcademyCraftCommand {
                 .getAbilitySystemServer().getPlayerData(playerUuid).getSkillDataMap();
 
         if (learnedSkills.isEmpty()) {
-            context.getSource().sendSuccess(() -> Component.literal("You have not learned any skills yet."), false);
-        } else {
-            var skillsString = String.join(", ", learnedSkills.keySet());
-            context.getSource().sendSuccess(() -> Component.literal("Learned skills: " + skillsString), false);
+            return success(context.getSource(), () -> Component.literal("You have not learned any skills yet."), false);
         }
-        return 1;
+        var skillsString = String.join(", ", learnedSkills.keySet());
+        return success(context.getSource(), () -> Component.literal("Learned skills: " + skillsString), false);
     }
 
     private static int learnSingleSkill(CommandContext<CommandSourceStack> context) throws CommandSyntaxException {
@@ -273,8 +274,7 @@ public final class AcademyCraftCommand {
             return 0;
         }
         abilitySystemServer.addPlayerSkill(player, skillIdentifier.toString());
-        context.getSource().sendSuccess(() -> Component.literal("Successfully learned skill: " + skillIdentifier), true);
-        return 1;
+        return success(context.getSource(), () -> Component.literal("Successfully learned skill: " + skillIdentifier), true);
     }
 
     private static int setAbilityCategory(CommandContext<CommandSourceStack> context) throws CommandSyntaxException {
@@ -302,13 +302,12 @@ public final class AcademyCraftCommand {
         var abilitySystemServer = serverContext.getAcademyCraftServer().getAbilitySystemServer();
         abilitySystemServer.replacePlayerAbilityCategory(playerUuid, categoryToSet.get().value());
 
-        context.getSource().sendSuccess(
+        return success(context.getSource(),
                 () -> Component.literal(
                         "Ability category set to: " + categoryIdentifier +
                                 ". Previous category skills have been cleared; common skills were preserved."
                 ), true
         );
-        return 1;
     }
 
     private static int setAbilityLevel(CommandContext<CommandSourceStack> context) throws CommandSyntaxException {
@@ -319,11 +318,10 @@ public final class AcademyCraftCommand {
         var previousLevel = abilitySystemServer.getPlayerLevel(playerUuid);
 
         abilitySystemServer.setPlayerLevel(playerUuid, level);
-        context.getSource().sendSuccess(
+        return success(context.getSource(),
                 () -> Component.literal("Ability level set to " + level + " (was " + previousLevel + ")."),
                 true
         );
-        return 1;
     }
 
     private static CompletableFuture<Suggestions> suggestLearnableSkills(CommandContext<CommandSourceStack> context, SuggestionsBuilder builder) {
@@ -369,8 +367,8 @@ public final class AcademyCraftCommand {
             return 0;
         }
 
-        context.getSource().sendSuccess(() -> Component.literal("Set proficiency for " + skillIdentifier + " to " + amount), true);
-        return 1;
+        return success(context.getSource(),
+                () -> Component.literal("Set proficiency for " + skillIdentifier + " to " + amount), true);
     }
 
     private static int maxSkillExp(CommandContext<CommandSourceStack> context) throws CommandSyntaxException {
@@ -491,11 +489,10 @@ public final class AcademyCraftCommand {
         }
 
         private static int showMode(CommandContext<CommandSourceStack> context) {
-            context.getSource().sendSuccess(
+            return success(context.getSource(),
                     () -> Component.literal("Vector compatibility mode: " + VectorCompatProfileRegistry.mode()),
                     false
             );
-            return 1;
         }
 
         private static int setMode(CommandContext<CommandSourceStack> context) {
@@ -503,11 +500,10 @@ public final class AcademyCraftCommand {
             try {
                 var mode = VectorCompatibilityMode.valueOf(value.toUpperCase(Locale.ROOT));
                 VectorCompatProfileRegistry.setMode(mode);
-                context.getSource().sendSuccess(
+                return success(context.getSource(),
                         () -> Component.literal("Vector compatibility mode set to " + mode),
                         true
                 );
-                return 1;
             } catch (IllegalArgumentException exception) {
                 context.getSource().sendFailure(Component.literal("Unknown vector compatibility mode: " + value));
                 return 0;
@@ -591,8 +587,7 @@ public final class AcademyCraftCommand {
                     phase.gammaPoints(), phase.gammaPower(), phase.gammaRatio() * 100,
                     phase.gammaActive(), mp.naturalMatter(), mp.createdMatter(), mp.totalMatter(),
                     mp.effectiveCapacity(), mp.baseCapacity(), mp.createdCpDebt(), mp.reservedMatter()));
-            ctx.getSource().sendSuccess(() -> message, false);
-            return 1;
+            return success(ctx.getSource(), () -> message, false);
         }
 
         private static int level(CommandContext<CommandSourceStack> ctx, ServerPlayer player, int value) {
@@ -639,8 +634,7 @@ public final class AcademyCraftCommand {
                 ctx.getSource().sendFailure(Component.literal("Unable to set darkmatter proficiency for " + id));
                 return 0;
             }
-            ctx.getSource().sendSuccess(() -> Component.literal("Set " + id + " proficiency to " + value), false);
-            return 1;
+            return success(ctx.getSource(), () -> Component.literal("Set " + id + " proficiency to " + value), false);
         }
     }
 
@@ -713,8 +707,7 @@ public final class AcademyCraftCommand {
                             §fStatus: §a%s§r (Timer: §6%d§r)""",
                     name, uuid, level, current, max, currSP, maxSP, status, timer
             ));
-            sendFeedback(context, message, broadcast);
-            return 1;
+            return sendFeedback(context, message, broadcast);
         }
 
         private static int get(CommandContext<CommandSourceStack> context, String type) throws CommandSyntaxException {
@@ -741,8 +734,7 @@ public final class AcademyCraftCommand {
             abilitySystemServer.setPlayerAvailableCP(uuid, value);
 
             Component message = Component.literal(String.format("§e[AC Debug]§r Set Available CP for %s to: %.2f", player.getName().getString(), value));
-            sendFeedback(context, message, broadcast);
-            return 1;
+            return sendFeedback(context, message, broadcast);
         }
 
         private static int setMax(CommandContext<CommandSourceStack> context, ServerPlayer player, float value, boolean broadcast) {
@@ -752,8 +744,7 @@ public final class AcademyCraftCommand {
             abilitySystemServer.setPlayerMaxCP(uuid, value);
 
             Component message = Component.literal(String.format("§e[AC Debug]§r Set Max CP for %s to: %.2f", player.getName().getString(), value));
-            sendFeedback(context, message, broadcast);
-            return 1;
+            return sendFeedback(context, message, broadcast);
         }
 
         private static int setStatus(CommandContext<CommandSourceStack> context, ServerPlayer player, String statusName, int timer, boolean broadcast) {
@@ -766,23 +757,23 @@ public final class AcademyCraftCommand {
                 abilitySystemServer.setPlayerStateTimer(uuid, timer);
 
                 Component message = Component.literal(String.format("§e[AC Debug]§r Set Status for %s to: %s, Timer: %d", player.getName().getString(), status, timer));
-                sendFeedback(context, message, broadcast);
+                return sendFeedback(context, message, broadcast);
             } catch (IllegalArgumentException e) {
                 context.getSource().sendFailure(Component.literal("Invalid status: " + statusName));
                 return 0;
             }
-            return 1;
         }
 
-        private static void sendFeedback(CommandContext<CommandSourceStack> context, Component message, boolean broadcast) {
+        private static int sendFeedback(CommandContext<CommandSourceStack> context, Component message, boolean broadcast) {
             if (broadcast) {
                 context.getSource().getServer().getPlayerList().broadcastSystemMessage(message, false);
             } else {
                 context.getSource().sendSuccess(() -> message, true);
             }
+            return Command.SINGLE_SUCCESS;
         }
 
-        private static CompletableFuture<Suggestions> suggestStatus(CommandContext<CommandSourceStack> context, SuggestionsBuilder builder) {
+        private static CompletableFuture<Suggestions> suggestStatus(CommandContext<CommandSourceStack> ignoredContext, SuggestionsBuilder builder) {
             return SharedSuggestionProvider.suggest(
                     Arrays.stream(AbilityData.Status.values()).map(Enum::name),
                     builder
@@ -875,41 +866,35 @@ public final class AcademyCraftCommand {
             AcademyProfiler.registerThread(server.getRunningThread());
             AcademyProfiler.startSampling(intervalMs * 1000L);
             AcademyProfiler.startZoneCapture();
-            ctx.getSource().sendSuccess(() -> Component.literal(
+            return success(ctx.getSource(), () -> Component.literal(
                     "§e[AC Profiler]§r Sampling started (interval " + intervalMs + " ms) + zone capture on."
             ), true);
-            return 1;
         }
 
         private static int stop(CommandContext<CommandSourceStack> ctx) {
             AcademyProfiler.stopSampling();
             AcademyProfiler.stopZoneCapture();
-            ctx.getSource().sendSuccess(() -> Component.literal("§e[AC Profiler]§r Stopped."), true);
-            return 1;
+            return success(ctx.getSource(), () -> Component.literal("§e[AC Profiler]§r Stopped."), true);
         }
 
         private static int reset(CommandContext<CommandSourceStack> ctx) {
             AcademyProfiler.resetSampling();
             AcademyProfiler.resetZones();
-            ctx.getSource().sendSuccess(() -> Component.literal("§e[AC Profiler]§r Data cleared."), true);
-            return 1;
+            return success(ctx.getSource(), () -> Component.literal("§e[AC Profiler]§r Data cleared."), true);
         }
 
         private static int status(CommandContext<CommandSourceStack> ctx) {
-            ctx.getSource().sendSuccess(() -> Component.literal(ProfileDump.status(AcademyProfiler.snapshot())), true);
-            return 1;
+            return success(ctx.getSource(), () -> Component.literal(ProfileDump.status(AcademyProfiler.snapshot())), true);
         }
 
         private static int zones(CommandContext<CommandSourceStack> ctx, @Nullable String thread, int depth) {
             var text = ProfileDump.zonesText(AcademyProfiler.snapshot(), thread, depth);
-            ctx.getSource().sendSuccess(() -> Component.literal(text), true);
-            return 1;
+            return success(ctx.getSource(), () -> Component.literal(text), true);
         }
 
         private static int sampler(CommandContext<CommandSourceStack> ctx, int top) {
             var text = ProfileDump.samplerText(AcademyProfiler.snapshot(), top);
-            ctx.getSource().sendSuccess(() -> Component.literal(text), true);
-            return 1;
+            return success(ctx.getSource(), () -> Component.literal(text), true);
         }
 
         private static int snapshot(CommandContext<CommandSourceStack> ctx) {
@@ -935,8 +920,7 @@ public final class AcademyCraftCommand {
                     }
                 }
             }
-            ctx.getSource().sendSuccess(() -> Component.literal(sb.toString()), true);
-            return 1;
+            return success(ctx.getSource(), () -> Component.literal(sb.toString()), true);
         }
 
         private static int dump(CommandContext<CommandSourceStack> ctx) {
@@ -976,8 +960,7 @@ public final class AcademyCraftCommand {
             var exp = system.getPlayerAbilityExp(uuid);
             Component message = Component.literal(
                     String.format("§e[AC]§r Ability exp for %s: §b%.2f", player.getName().getString(), exp));
-            context.getSource().sendSuccess(() -> message, true);
-            return 1;
+            return success(context.getSource(), () -> message, true);
         }
 
         private static int set(CommandContext<CommandSourceStack> context, ServerPlayer player, float amount) {
@@ -986,8 +969,7 @@ public final class AcademyCraftCommand {
             system.setPlayerAbilityExp(uuid, amount);
             Component message = Component.literal(
                     String.format("§e[AC]§r Set ability exp for %s to: §b%.2f", player.getName().getString(), amount));
-            context.getSource().sendSuccess(() -> message, true);
-            return 1;
+            return success(context.getSource(), () -> message, true);
         }
 
         private static int add(CommandContext<CommandSourceStack> context, ServerPlayer player, float amount) {
@@ -997,8 +979,7 @@ public final class AcademyCraftCommand {
             var total = system.getPlayerAbilityExp(uuid);
             Component message = Component.literal(
                     String.format("§e[AC]§r Added §b%.2f§r ability exp for %s. Total: §b%.2f", amount, player.getName().getString(), total));
-            context.getSource().sendSuccess(() -> message, true);
-            return 1;
+            return success(context.getSource(), () -> message, true);
         }
 
         private static int info(CommandContext<CommandSourceStack> context, ServerPlayer player) {
@@ -1015,8 +996,7 @@ public final class AcademyCraftCommand {
                             §fCan Level Up: %s§r""",
                     player.getName().getString(), level, exp,
                     canLevelUp ? "§aYES" : "§cNO"));
-            context.getSource().sendSuccess(() -> message, true);
-            return 1;
+            return success(context.getSource(), () -> message, true);
         }
     }
 }

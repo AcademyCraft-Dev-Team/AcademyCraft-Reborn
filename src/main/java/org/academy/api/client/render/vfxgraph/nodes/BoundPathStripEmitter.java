@@ -1,5 +1,6 @@
 package org.academy.api.client.render.vfxgraph.nodes;
 
+import org.jspecify.annotations.Nullable;
 import java.util.List;
 import org.academy.api.client.render.graph.registry.PropertySpec;
 import org.academy.api.client.render.graph.type.CurveSampler;
@@ -82,7 +83,7 @@ public final class BoundPathStripEmitter {
         };
     }
 
-    private static boolean valid(PathFrame frame) {
+    private static boolean valid(@Nullable PathFrame frame) {
         return frame != null && frame.position() != null && frame.tangent() != null && frame.normal() != null
                 && frame.position().isFinite() && frame.tangent().isFinite()
                 && frame.normal().isFinite() && frame.tangent().lengthSquared() > .000001f;

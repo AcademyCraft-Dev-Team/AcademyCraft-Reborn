@@ -30,6 +30,8 @@ import org.jspecify.annotations.Nullable;
 import java.util.Objects;
 import java.util.function.Supplier;
 
+import static org.academy.api.server.ability.WorldBlockTargets.hasChunkAt;
+
 /** Audited single-cell vanilla placement with local geometry and real host inventory ownership. */
 public final class NativeStructurePlacement {
     private NativeStructurePlacement() {}
@@ -117,7 +119,7 @@ public final class NativeStructurePlacement {
                 var remaining = actualStack.copy();
                 outcome.inventorySlot = creative ? -1 : handSlot;
                 // This detached receipt represents the already-reserved material. It is refunded
-                // only when the guarded call proves no block write happened, never after a write.
+                // only when the guarded call proves no block write happened, never after the block has been written.
                 var receipt = escrow.copyWithCount(1);
                 NativeStructurePlaceContext placement = null;
                 boolean ambiguousWrite = false;
@@ -147,18 +149,19 @@ public final class NativeStructurePlacement {
                         ambiguousWrite = true;
                         throw new IllegalStateException("Native placement bypassed its authorized write");
                     }
-                    if (!placement.hasWritten()) return;
-                    if (!result.consumesAction()) {
-                        throw new IllegalStateException("Native placement wrote blocks but reported failure");
+                    if (placement.hasWritten()) {
+                        if (!result.consumesAction()) {
+                            throw new IllegalStateException("Native placement wrote blocks but reported failure");
+                        }
+                        outcome.stage = "post-write-effects";
+                        placement.playSound();
+                        player.awardStat(Stats.ITEM_USED.get(receipt.getItem()));
+                        if (!creative && expectedStack.getCount() == 1) {
+                            EventHooks.onPlayerDestroyItem(player, expectedStack, hand);
+                        }
+                        outcome.placed = true;
+                        outcome.stage = "placed";
                     }
-                    outcome.stage = "post-write-effects";
-                    placement.playSound();
-                    player.awardStat(Stats.ITEM_USED.get(receipt.getItem()));
-                    if (!creative && expectedStack.getCount() == 1) {
-                        EventHooks.onPlayerDestroyItem(player, expectedStack, hand);
-                    }
-                    outcome.placed = true;
-                    outcome.stage = "placed";
                 } finally {
                     if (!creative && !ambiguousWrite && (placement == null || !placement.hasWritten())) {
                         refund(player, hand, receipt);
@@ -221,7 +224,7 @@ public final class NativeStructurePlacement {
 
     private static boolean localPositionLoaded(ServerLevel storage, BlockPos position) {
         return NativeStructureDimensions.contains(position) && !storage.isOutsideBuildHeight(position)
-                && storage.hasChunkAt(position);
+                && hasChunkAt(storage, position);
     }
 
     private static boolean survivalCoordinatesAvailable(ServerLevel storage, BlockPos position, BlockState proposed) {
@@ -264,7 +267,7 @@ public final class NativeStructurePlacement {
         int maxZ = Mth.floor(Math.nextDown(bounds.maxZ));
         if ((long) (maxX - minX + 1) * (maxY - minY + 1) * (maxZ - minZ + 1) > 64) return false;
         for (var cell : BlockPos.betweenClosed(minX, minY, minZ, maxX, maxY, maxZ)) {
-            if (host.isOutsideBuildHeight(cell) || !host.hasChunkAt(cell)
+            if (host.isOutsideBuildHeight(cell) || !hasChunkAt(host, cell)
                     || !host.getWorldBorder().isWithinBounds(cell) || !host.mayInteract(player, cell)) return false;
         }
         return true;

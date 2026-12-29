@@ -62,7 +62,7 @@ public final class VfxNodes {
     );
 
     /**
-     * spawn_rate/burst/periodic 共享尾块：lifetime..layer。
+     * spawn_rate/burst/periodic 共享尾块：lifetime 至 layer。
      */
     private static final List<PropertySpec> SPAWN_TAIL_PROPS = props(
             PARTICLE_BASIC_PROPS,

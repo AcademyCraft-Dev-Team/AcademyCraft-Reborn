@@ -13,7 +13,7 @@ public record VectorAttackAttribution(
         boolean nativeExact
 ) {
     public VectorAttackAttribution {
-        damageTypeId = Objects.requireNonNullElse(damageTypeId, "unknown");
+        damageTypeId = Objects.toString(damageTypeId, "unknown");
     }
 
     public Optional<Entity> originalAttackerEntity() {

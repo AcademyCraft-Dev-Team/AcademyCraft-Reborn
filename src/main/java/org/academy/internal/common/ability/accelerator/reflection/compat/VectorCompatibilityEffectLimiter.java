@@ -4,6 +4,7 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.phys.Vec3;
 import org.academy.internal.common.ability.accelerator.skills.lv3.VectorDeviation;
 import org.academy.internal.common.ability.accelerator.skills.lv4.VectorReflection;
+import org.jspecify.annotations.Nullable;
 
 import java.util.HashMap;
 import java.util.Map;
@@ -17,10 +18,10 @@ public final class VectorCompatibilityEffectLimiter {
     }
 
     public static synchronized void emit(
-            ServerPlayer defender,
+            @Nullable ServerPlayer defender,
             long attackKey,
-            Vec3 direction,
-            Vec3 position,
+            @Nullable Vec3 direction,
+            @Nullable Vec3 position,
             VectorRedirectKind kind
     ) {
         if (defender == null || direction == null || position == null) return;
@@ -43,7 +44,7 @@ public final class VectorCompatibilityEffectLimiter {
         }
     }
 
-    public static synchronized void clear(ServerPlayer defender) {
+    public static synchronized void clear(@Nullable ServerPlayer defender) {
         if (defender == null) return;
         var id = defender.getUUID();
         LAST_EFFECT_TICKS.keySet().removeIf(key -> key.defenderId.equals(id));

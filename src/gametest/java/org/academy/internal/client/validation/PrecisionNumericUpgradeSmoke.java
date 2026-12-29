@@ -97,10 +97,14 @@ public final class PrecisionNumericUpgradeSmoke {
                     ProgramNetworkMetrics.sendToServer(new AbilityProgramManager.ExecutePacket(CATEGORY, 0, 1)); next();
                 }
                 case 3 -> {
-                    var trace = traces(client).get(0); if (!answer18(trace)) return;
-                    originalTrace = trace; EVIDENCE.put("legacy_trace", trace);
-                    CHECKS.add("Requested saved legacy graph remained unchanged and executed (6+3)*(6/3)=18 through real handlers");
-                    AbilityProgramEditorClient.openEditor(); next();
+                    var trace = traces(client).get(0);
+                    if (answer18(trace)) {
+                        originalTrace = trace;
+                        EVIDENCE.put("legacy_trace", trace);
+                        CHECKS.add("Requested saved legacy graph remained unchanged and executed (6+3)*(6/3)=18 through real handlers");
+                        AbilityProgramEditorClient.openEditor();
+                        next();
+                    }
                 }
                 case 4 -> {
                     if (!(client.gui.screen() instanceof ModularProgramScreen opened) || phaseTicks < 20) return;

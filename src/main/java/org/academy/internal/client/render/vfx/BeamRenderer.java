@@ -10,7 +10,6 @@ import com.mojang.blaze3d.vertex.BufferBuilder;
 import com.mojang.blaze3d.vertex.ByteBufferBuilder;
 import com.mojang.blaze3d.vertex.DefaultVertexFormat;
 import net.minecraft.util.Mth;
-import net.minecraft.world.phys.AABB;
 import org.academy.api.client.render.vfx.VfxPipelines;
 import org.academy.api.client.render.vfx.VfxRenderContext;
 import org.academy.api.client.render.vfx.VfxRenderer;
@@ -29,7 +28,6 @@ import java.util.OptionalDouble;
 import java.util.function.Supplier;
 
 public final class BeamRenderer implements VfxRenderer<BeamData> {
-    private static final AABB RAY = new AABB(-0.5, 0, -0.5, 0.5, 1, 0.5);
     private static final BeamGeometry GEOMETRY = new BeamGeometry();
     private static final int INSTANCE_STRIDE = 64;
     private static final int INITIAL_INSTANCES = 128;

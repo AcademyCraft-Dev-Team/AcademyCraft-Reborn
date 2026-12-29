@@ -668,9 +668,8 @@ public final class ProgramFactorAbilityNodes {
 
     private static ProgramNodeStep mental(ProgramVmContext context, BooleanSupplier operation) {
         return stage(context, () -> {
-            if (!MentaloutEffects.precision(caster(context), operation))
-                throw new ProgramActionFailure(ProgramVmDiagnostic.TARGET_REJECTED, "entity", null);
-            return ProgramActionTransaction.Undo.NONE;
+            if (MentaloutEffects.precision(caster(context), operation)) return ProgramActionTransaction.Undo.NONE;
+            throw new ProgramActionFailure(ProgramVmDiagnostic.TARGET_REJECTED, "entity", null);
         });
     }
 
@@ -827,21 +826,22 @@ public final class ProgramFactorAbilityNodes {
     }
 
     private static Object entanglementTarget(ProgramVmContext context, ProgramInputView inputs) {
-        var target = factor(inputs, "target");
-        if (target instanceof ProgramFactor.Projection phase) {
-            var handle = ProgramProjection.resolve(context, phase);
-            if (phase.entity().isPresent()) return handle.requireLiving(caster(context)).getUUID();
-            handle.requireBlock(caster(context));
-            return ProgramBlockPosition.containing(phase.address());
-        }
-        if (target instanceof ProgramFactor.Vector) {
-            var position = (ProgramBlockPosition) BridgeKind.BLOCK.unpack(context, target);
-            return text(inputs, "dimension").map(Identifier::parse)
-                    .map(dimension -> new ProgramBlockPosition(dimension, position.x(), position.y(), position.z()))
-                    .orElse(position);
-        }
-        if (target instanceof ProgramFactor.Entity(var entityId)) return entityId;
-        throw new IllegalArgumentException("Entanglement requires an entity or a block position");
+        return switch (factor(inputs, "target")) {
+            case ProgramFactor.Projection phase -> {
+                var handle = ProgramProjection.resolve(context, phase);
+                if (phase.entity().isPresent()) yield handle.requireLiving(caster(context)).getUUID();
+                handle.requireBlock(caster(context));
+                yield ProgramBlockPosition.containing(phase.address());
+            }
+            case ProgramFactor.Vector vector -> {
+                var position = (ProgramBlockPosition) BridgeKind.BLOCK.unpack(context, vector);
+                yield text(inputs, "dimension").map(Identifier::parse)
+                        .map(dimension -> new ProgramBlockPosition(dimension, position.x(), position.y(), position.z()))
+                        .orElse(position);
+            }
+            case ProgramFactor.Entity(var entityId) -> entityId;
+            case null, default -> throw new IllegalArgumentException("Entanglement requires an entity or a block position");
+        };
     }
 
     private static ProgramNodeStep stage(ProgramVmContext context, ProgramActionTransaction.ProgramAction action) {

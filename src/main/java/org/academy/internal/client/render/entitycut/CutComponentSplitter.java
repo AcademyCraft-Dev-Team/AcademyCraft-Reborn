@@ -21,7 +21,7 @@ import java.util.function.IntSupplier;
  *
  * <p>Triangles are grouped incrementally along opposite half-edges. As soon as an active
  * group closes all of its half-edges into a watertight oriented 2-manifold shell, it is
- * sealed immediately so touching or coplanar cubes submitted afterwards remain separate
+ * sealed immediately so touching or coplanar cubes submitted afterward remain separate
  * components and keep deterministic cross-frame IDs.</p>
  */
 final class CutComponentSplitter {

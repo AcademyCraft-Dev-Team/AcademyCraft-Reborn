@@ -116,7 +116,7 @@ public final class PlasmaVfxClient {
             var fixedFocus = worldPosition(plasma);
             var fixedFocusOffset = new Vector3f(fixedFocus).sub(fixedOrigin);
             if (plasma.isLaunched()) {
-                var effects = new PlasmaEffects(null, fixedFocus, fixedOrigin);
+                var effects = new PlasmaEffects(null, fixedFocus);
                 effects.launched = true;
                 effects.projectile = spawnProjectile(plasma, effects);
                 EFFECTS.put(plasma, effects);
@@ -129,7 +129,7 @@ public final class PlasmaVfxClient {
             gather.bind("charge_progress", () -> Value.of(plasma.getGatherProgress()));
             gather.bind("expand_rate", () -> Value.of(tornadoExpandRate(plasma)));
             gather.bind("focus_offset", () -> Value.of(new Vector3f(fixedFocusOffset)));
-            EFFECTS.put(plasma, new PlasmaEffects(gather, fixedFocus, fixedOrigin));
+            EFFECTS.put(plasma, new PlasmaEffects(gather, fixedFocus));
         } catch (RuntimeException exception) {
             stop(manager, gather);
             LOGGER.error("Unable to spawn graph-authored plasma charge VFX", exception);
@@ -286,14 +286,12 @@ public final class PlasmaVfxClient {
         private final Vector3f projectilePosition = new Vector3f();
         private final Vector3f projectileDirection = new Vector3f(0f, 0f, 1f);
         private final Vector3f lastPosition;
-        private final Vector3f fixedOrigin;
         private final Vector3f fixedFocus;
         private boolean launched;
 
-        private PlasmaEffects(@Nullable ActiveEffect gather, Vector3f initialPosition, Vector3f fixedOrigin) {
+        private PlasmaEffects(@Nullable ActiveEffect gather, Vector3f initialPosition) {
             this.gather = gather;
             this.lastPosition = new Vector3f(initialPosition);
-            this.fixedOrigin = new Vector3f(fixedOrigin);
             this.fixedFocus = new Vector3f(initialPosition);
         }
 

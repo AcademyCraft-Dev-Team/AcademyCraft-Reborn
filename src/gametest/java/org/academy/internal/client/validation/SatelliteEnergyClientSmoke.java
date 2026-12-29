@@ -114,7 +114,7 @@ public final class SatelliteEnergyClientSmoke {
                     next();
                 }
                 case 1 -> {
-                    if (!ready() || waitTicks < 30) return;
+                    if (waitingForResult() || waitTicks < 30) return;
                     client.gui.setScreen(null);
                     open(MisakaDeviceQuotaApp.INSTANCE);
                     next();
@@ -187,7 +187,7 @@ public final class SatelliteEnergyClientSmoke {
                     next();
                 }
                 case 7 -> {
-                    if (!ready() || waitTicks < 40 || !client.level.dimension().equals(Level.NETHER)) return;
+                    if (waitingForResult() || waitTicks < 40 || !client.level.dimension().equals(Level.NETHER)) return;
                     pending = server(player -> {
                         var item = player.getMainHandItem();
                         AbilityControlTabletItem.setStoredEnergy(item, 0);
@@ -195,7 +195,7 @@ public final class SatelliteEnergyClientSmoke {
                     next();
                 }
                 case 8 -> {
-                    if (!ready() || waitTicks < 40) return;
+                    if (waitingForResult() || waitTicks < 40) return;
                     var state = MisakaEquipmentEnergyClient.state();
                     if (state.equipment().stream().anyMatch(item -> item.stored() <= 0)) return;
                     CHECKS.add("The same source continues charging after the real player changes to the Nether");
@@ -206,7 +206,7 @@ public final class SatelliteEnergyClientSmoke {
                     next();
                 }
                 case 9 -> {
-                    if (!ready() || waitTicks < 40) return;
+                    if (waitingForResult() || waitTicks < 40) return;
                     MisakaNetworkClient.send(new MisakaEquipmentChargingPacket(false, false, null));
                     next();
                 }
@@ -245,7 +245,7 @@ public final class SatelliteEnergyClientSmoke {
                     next();
                 }
                 case 13 -> {
-                    if (!ready()) return;
+                    if (waitingForResult()) return;
                     finish(client, null);
                 }
                 default -> throw new IllegalStateException("Unknown phase " + phase);
@@ -288,10 +288,10 @@ public final class SatelliteEnergyClientSmoke {
                 action.accept(Objects.requireNonNull(server.getPlayerList().getPlayer(id))), server);
     }
 
-    private static boolean ready() {
-        if (!pending.isDone()) return false;
+    private static boolean waitingForResult() {
+        if (!pending.isDone()) return true;
         pending.join();
-        return true;
+        return false;
     }
 
     private static void next() {

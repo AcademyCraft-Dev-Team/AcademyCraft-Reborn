@@ -5,6 +5,7 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import org.academy.api.common.util.ViewTargetScanner;
+import org.jspecify.annotations.Nullable;
 
 import java.util.UUID;
 
@@ -53,7 +54,7 @@ public record AirflowField(
         proficiencyMilestone = Math.clamp(proficiencyMilestone, 0, 3);
     }
 
-    private static boolean finite(Vec3 value) {
+    private static boolean finite(@Nullable Vec3 value) {
         return value != null
                 && Double.isFinite(value.x)
                 && Double.isFinite(value.y)

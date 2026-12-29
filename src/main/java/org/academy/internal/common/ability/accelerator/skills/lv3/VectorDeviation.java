@@ -119,13 +119,13 @@ public class VectorDeviation extends Skill {
         return horizontal.normalize().scale(horizontalLength).add(0.0, clampedY, 0.0);
     }
 
-    private static Vec3 horizontalOrZero(Vec3 direction) {
+    private static Vec3 horizontalOrZero(@Nullable Vec3 direction) {
         if (direction == null) return Vec3.ZERO;
         var horizontal = new Vec3(direction.x, 0.0, direction.z);
         return horizontal.lengthSqr() < 1.0E-8 ? Vec3.ZERO : horizontal.normalize();
     }
 
-    private static Vec3 normalizeOrZero(Vec3 value) {
+    private static Vec3 normalizeOrZero(@Nullable Vec3 value) {
         if (value == null || !Double.isFinite(value.lengthSqr()) || value.lengthSqr() < 1.0E-8) {
             return Vec3.ZERO;
         }
@@ -330,7 +330,7 @@ public class VectorDeviation extends Skill {
             if (contexts.isEmpty()) HEALTH_REDUCTION_CONTEXT.remove();
         }
 
-        private static @Nullable DamageSource currentHealthReductionSource(ServerPlayer player) {
+        private static @Nullable DamageSource currentHealthReductionSource(@Nullable ServerPlayer player) {
             if (player == null) return null;
             var contexts = HEALTH_REDUCTION_CONTEXT.get();
             if (contexts == null) return null;
@@ -594,7 +594,7 @@ public class VectorDeviation extends Skill {
             return executed;
         }
 
-        private static boolean isFiniteVector(Vec3 value) {
+        private static boolean isFiniteVector(@Nullable Vec3 value) {
             return value != null
                     && Double.isFinite(value.x)
                     && Double.isFinite(value.y)

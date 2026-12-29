@@ -13,7 +13,7 @@ public interface TemporalReplayAdapter {
 
     /**
      * A deterministic representation of the current value, or null to leave a gap.
-     * The service copies retained bytes. This read must be side-effect free and cheap.
+     * The service copies retained bytes. This read must be free of side effects and cheap.
      */
     byte @Nullable [] capture(Entity entity);
 

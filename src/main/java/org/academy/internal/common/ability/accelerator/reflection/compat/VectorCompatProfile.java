@@ -8,6 +8,7 @@ import org.jspecify.annotations.Nullable;
 
 import java.util.List;
 import java.util.Locale;
+import java.util.Objects;
 
 public record VectorCompatProfile(
         boolean deny,
@@ -69,10 +70,10 @@ public record VectorCompatProfile(
                 .orElseGet(() -> source.getMsgId().toLowerCase(Locale.ROOT));
     }
 
-    private static List<String> normalize(List<String> values) {
+    private static List<String> normalize(@Nullable List<@Nullable String> values) {
         if (values == null || values.isEmpty()) return List.of();
         return values.stream()
-                .filter(value -> value != null)
+                .filter(Objects::nonNull)
                 .map(String::trim)
                 .filter(value -> !value.isEmpty())
                 .map(value -> value.toLowerCase(Locale.ROOT))

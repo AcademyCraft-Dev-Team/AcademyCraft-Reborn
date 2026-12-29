@@ -35,8 +35,12 @@ final class SubLevelMiningRules {
         return (double) speed / hardness / (harvest ? 30.0 : 100.0);
     }
 
+    static boolean acceptsMessages(ServerPlayer player) {
+        return player.connection != null && player.connection.isAcceptingMessages();
+    }
+
     static boolean canUseMenu(ServerPlayer player) {
-        return player.connection != null && player.connection.isAcceptingMessages()
+        return acceptsMessages(player)
                 && player.connection.getPlayer() == player && !player.isSpectator()
                 && !player.isUsingItem() && player.containerMenu == player.inventoryMenu
                 && player.isAlive() && !player.isRemoved();

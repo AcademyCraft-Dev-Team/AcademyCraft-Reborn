@@ -99,7 +99,7 @@ public final class NativeStructureMultiplayerClientSmoke {
             mc.options.framerateLimit().set(60); mc.options.enableVsync().set(false);
             mc.options.renderDistance().set(6); mc.options.setCameraType(CameraType.FIRST_PERSON);
         }
-        // This channel must remain observable after disconnect, even if publishing FAILED failed.
+        // This channel must remain observable after disconnect, even if publishing FAILED was unsuccessful.
         var serverResult = root.resolve("server-result.txt");
         if (Files.isRegularFile(serverResult)) {
             try (var reader = Files.newBufferedReader(serverResult)) {

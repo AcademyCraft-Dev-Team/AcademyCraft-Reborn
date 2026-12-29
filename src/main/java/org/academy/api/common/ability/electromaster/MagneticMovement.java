@@ -13,7 +13,7 @@ public final class MagneticMovement {
     private MagneticMovement() {
     }
 
-    /** Returns a feet position outside the hit face, accounting for the subject's dimensions. */
+    /** Returns a position for the feet outside the hit face, accounting for the subject's dimensions. */
     public static Vec3 anchorPosition(Vec3 contact, Direction face, double width, double height,
                                       double hoverHeight) {
         return switch (face) {

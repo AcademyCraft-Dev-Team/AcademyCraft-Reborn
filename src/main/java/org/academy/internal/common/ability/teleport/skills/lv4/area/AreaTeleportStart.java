@@ -60,7 +60,7 @@ public final class AreaTeleportStart {
     private static final Logger LOGGER = AcademyCraft.getLogger();
     /**
      * Area Teleport writes a complete snapshot transactionally. Per-cell side effects would drop container
-     * contents and detach supported blocks while their neighbours are only partially written.
+     * contents and detach supported blocks while their neighbors are only partially written.
      */
     private static final int BLOCK_FLAGS = Block.UPDATE_CLIENTS
             | Block.UPDATE_SKIP_ALL_SIDEEFFECTS;

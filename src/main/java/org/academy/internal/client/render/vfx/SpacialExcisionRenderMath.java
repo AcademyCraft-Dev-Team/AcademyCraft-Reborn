@@ -107,9 +107,9 @@ final class SpacialExcisionRenderMath {
     }
 
     static @Nullable AffineCutMapping regularizedAffineCutMapping(
-            Vector3fc supportViewPosition,
-            Vector3fc displacementView,
-            Matrix4fc projection,
+            @Nullable Vector3fc supportViewPosition,
+            @Nullable Vector3fc displacementView,
+            @Nullable Matrix4fc projection,
             int viewportWidth,
             int viewportHeight
     ) {
@@ -234,7 +234,7 @@ final class SpacialExcisionRenderMath {
         return List.copyOf(ids);
     }
 
-    private static boolean validCandidate(BackgroundCandidate candidate) {
+    private static boolean validCandidate(@Nullable BackgroundCandidate candidate) {
         return candidate != null
                 && Double.isFinite(candidate.projectedArea())
                 && candidate.projectedArea() > 0.0
@@ -312,7 +312,7 @@ final class SpacialExcisionRenderMath {
             List<ClipPoint> input, int boundary, float nearW
     ) {
         var output = new ArrayList<ClipPoint>(input.size() + 1);
-        var previous = input.get(input.size() - 1);
+        var previous = input.getLast();
         var previousDistance = clipDistance(previous, boundary, nearW);
         if (!Float.isFinite(previousDistance)) return List.of();
         var previousInside = previousDistance >= 0.0f;

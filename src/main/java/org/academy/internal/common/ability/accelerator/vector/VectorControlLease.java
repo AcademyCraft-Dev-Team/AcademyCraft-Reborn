@@ -68,6 +68,5 @@ final class VectorControlLease implements AbilityExecutionHandle {
         }
     }
 
-    boolean stopped() { return stopped; }
     String termination() { return termination; }
 }

@@ -30,6 +30,8 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
 
+import static org.academy.api.server.ability.WorldBlockTargets.hasChunkAt;
+
 /** Opt-in network/render smoke test, restricted to a dedicated disposable game directory. */
 @EventBusSubscriber(modid = AcademyCraft.MOD_ID, value = Dist.CLIENT)
 public final class BlockStructureClientSmoke {
@@ -212,7 +214,7 @@ public final class BlockStructureClientSmoke {
         for (var offset : List.of(new BlockPos(4, 2, 0), new BlockPos(-4, 2, 0),
                 new BlockPos(0, 2, 4), new BlockPos(0, 2, -4))) {
             var candidate = player.offset(offset);
-            if (level.hasChunkAt(candidate) && level.isInWorldBounds(candidate)
+            if (hasChunkAt(level, candidate) && level.isInWorldBounds(candidate)
                     && level.getBlockState(candidate).isAir()
                     && level.getBlockEntity(candidate) == null
                     && level.getEntitiesOfClass(ItemEntity.class, new AABB(candidate).inflate(1)).isEmpty()) {

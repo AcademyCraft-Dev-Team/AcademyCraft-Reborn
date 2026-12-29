@@ -127,13 +127,6 @@ public final class TemporalSavedData extends SavedData {
         return changed;
     }
 
-    synchronized Map<UUID, Set<TemporalPauseSource>> snapshot() {
-        var result = new HashMap<UUID, Set<TemporalPauseSource>>();
-        persistentImmunities.forEach((entityId, sources) ->
-                result.put(entityId, Set.copyOf(sources)));
-        return Map.copyOf(result);
-    }
-
     private synchronized List<ImmunityEntry> entries() {
         var result = new ArrayList<ImmunityEntry>(persistentImmunities.size());
         persistentImmunities.forEach((entityId, sources) ->

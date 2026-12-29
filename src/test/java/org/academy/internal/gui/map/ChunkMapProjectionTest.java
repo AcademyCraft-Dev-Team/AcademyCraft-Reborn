@@ -43,7 +43,7 @@ class ChunkMapProjectionTest {
     void theCentreProjectionRoundTripsAtEveryZoom() {
         for (var zoom : new double[]{0.25, 0.5, 1.0, 2.0, 3.0, 8.0}) {
             var g = geometry(zoom, 100.0, -40.0);
-            // The viewport centre is the centre chunk's start, i.e. block 1600 / -640.
+            // The viewport center is the center chunk's start, i.e. block 1600 / -640.
             assertEquals(1600.0, blockX(g, LEFT + WIDTH / 2.0), 1.0e-6, "zoom " + zoom);
             assertEquals(-640.0, blockZAtScreenCenter(g), 1.0e-6, "zoom " + zoom);
         }
@@ -53,7 +53,7 @@ class ChunkMapProjectionTest {
     void aPointFiveChunksRightIsEightyBlocksRightAtEveryZoom() {
         for (var zoom : new double[]{0.5, 1.0, 3.0}) {
             var g = geometry(zoom, 0.0, 0.0);
-            // Five chunks to the right of centre is block 80.
+            // Five chunks to the right of center is block 80.
             var pixel = screenXAtChunkFive(g);
             assertEquals(80.0, blockX(g, pixel), 1.0e-6,
                     "zoom " + zoom + " must map 5 chunks to 80 blocks");
@@ -78,7 +78,7 @@ class ChunkMapProjectionTest {
         // (7.5 blocks). That made picked entities and clicked destinations land consistently off-target in
         // the bottom-right direction. The correct form centres the block.
         for (var block = 0; block < 400; block += 37) {
-            var correct = (block + 0.5) / 16.0;   // block centre, in chunk units
+            var correct = (block + 0.5) / 16.0;   // block center, in chunk units
             var buggy = block / 16.0 + 0.5;      // half a chunk too far right/down
             // The correct value must stay within the block's own chunk (offset < 1).
             Assertions.assertTrue(correct - (block >> 4) >= 0

@@ -34,7 +34,8 @@ final class DarkmatterBlockRenderer implements BlockEntityRenderer<DarkmatterBlo
     static final RenderType SHIMMER = RenderType.create("academy_darkmatter_shimmer",
             RenderSetup.builder(RenderPipelines.GLINT).withTexture("Sampler0", ItemFeatureRenderer.ENCHANTED_GLINT_ITEM)
                     .setTextureTransform(new TextureTransform("academy_darkmatter_shimmer", () -> {
-                        float phase = (System.nanoTime() / 1_000_000L % 32_000L) / 32_000.0f;
+                        long elapsedMillis = System.nanoTime() / 1_000_000L;
+                        float phase = (elapsedMillis % 32_000L) / 32_000.0f;
                         return new Matrix4f().translation(-phase, phase * 2, 0).rotateZ(0.25f).scale(0.8f);
                     })).createRenderSetup());
     private final BlockModelResolver models;

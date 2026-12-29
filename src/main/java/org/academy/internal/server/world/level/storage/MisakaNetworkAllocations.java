@@ -45,14 +45,11 @@ public final class MisakaNetworkAllocations extends SavedData {
     public MisakaNetworkAllocations() {
     }
 
-    private static MisakaNetworkAllocations fromCodec(int dataVersion, Map<String, Map<UUID, Integer>> raw) {
+    private static MisakaNetworkAllocations fromCodec(int dataVersion, @Nullable Map<String, Map<UUID, Integer>> raw) {
         var data = new MisakaNetworkAllocations();
         data.dataVersion = dataVersion;
         if (raw != null) {
             for (var entry : raw.entrySet()) {
-                if (entry.getKey() == null) {
-                    continue;
-                }
                 try {
                     var networkId = UUID.fromString(entry.getKey());
                     data.byNetworkId.put(networkId, clampPlayerPercents(entry.getValue()));

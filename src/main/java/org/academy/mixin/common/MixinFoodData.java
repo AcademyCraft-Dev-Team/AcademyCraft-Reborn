@@ -9,7 +9,7 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.Redirect;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
-/** Prevents natural regeneration from consuming food when a healing lock rejects the heal. */
+/** Prevents natural regeneration from consuming food when a healing lock blocks regeneration. */
 @Mixin(FoodData.class)
 public abstract class MixinFoodData {
     @Unique

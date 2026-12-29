@@ -26,12 +26,15 @@ public class GlowCircleRenderer extends EntityRenderer<GlowCircle, GlowCircleRen
     }
 
     @Override
-    public void submit(GlowCircleRenderState renderState, PoseStack poseStack, SubmitNodeCollector nodeCollector, CameraRenderState cameraRenderState) {
-        if (!isVisibleForCurrentCamera(renderState.ownerEntityId)) return;
-        renderRing(poseStack, renderState.radius, renderState.xRot, renderState.yRot);
+    public void submit(GlowCircleRenderState renderState, PoseStack poseStack,
+            SubmitNodeCollector nodeCollector, CameraRenderState cameraRenderState) {
+        if (isVisibleForCurrentCamera(renderState.ownerEntityId)) {
+            renderRing(poseStack, renderState.radius, renderState.xRot, renderState.yRot);
+        }
     }
 
-    public static void renderRing(PoseStack poseStack, float radius, float xRot, float yRot) {
+    public static void renderRing(PoseStack poseStack, float radius, float xRot,
+                float yRot) {
         var distortionStrength = 0.025f;
         var ringWidth = 0.5f;
         var ringEdgeBlur = 0.05f;

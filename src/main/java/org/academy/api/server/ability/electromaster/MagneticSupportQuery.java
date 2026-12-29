@@ -10,18 +10,20 @@ import org.jspecify.annotations.Nullable;
 
 import java.util.ArrayList;
 
+import static org.academy.api.server.ability.WorldBlockTargets.hasChunkAt;
+
 /**
  * Collision-shape support from any direction, without loading chunks. Keep one cache per mover.
  *
  * <p>Two different questions are answered here. {@link #nearest} returns the closest collision surface in
- * any direction and drives admission plus boundary clamping, so ground, walls, ceilings and free-standing
+ * any direction and drives admission plus boundary clamping, so ground, walls, ceilings and freestanding
  * blocks all qualify. {@link #groundBelow} returns only the upward-facing surface under the subject's
- * footprint and is the sole input to terrain-following height, so a sideways or overhead neighbour can
+ * footprint and is the sole input to terrain-following height, so a sideways or overhead neighbor can
  * never be mistaken for the floor. {@link #supported} remains the plain any-direction admission test.</p>
  *
  * <p>Every refresh reuses the previous reference while it still qualifies, re-reading that single block
  * instead of rescanning, and a stale reference triggers a rescan rather than a one-tick false "no
- * support". A full refresh marches a fixed set of rays out of the subject's centre instead of sweeping the
+ * support". A full refresh marches a fixed set of rays out of the subject's center instead of sweeping the
  * enclosing cube: cost is linear in the radius rather than cubic, so it stays bounded at every proficiency
  * tier instead of peaking exactly when support is absent — the case that matters most, because losing the
  * field is what makes a mover fall.</p>
@@ -42,7 +44,7 @@ public final class MagneticSupportQuery {
     /** Blocks either side of the subject scanned exhaustively, so contact is never missed to an angle gap. */
     private static final int NEAR_FIELD = 2;
     private static final double MAX_RADIUS = 64.0;
-    /** The 26 neighbouring directions, normalised, so coverage does not favour one axis. */
+    /** The 26 neighboring directions, normalized, so coverage does not favor one axis. */
     private static final double[][] PROBE_DIRECTIONS = probeDirections();
 
     private final int maxSamples;
@@ -78,7 +80,7 @@ public final class MagneticSupportQuery {
      *
      * <p>Deliberately does not touch the cache: boundary checks must ask "is there still any support
      * here", because re-testing one remembered block would measure distance from that block instead and
-     * clamp once the mover simply travelled away from it, freezing tangential motion.</p>
+     * clamp once the mover simply traveled away from it, freezing tangential motion.</p>
      */
     public static @Nullable SupportReference probeAt(ServerLevel level, AABB bounds, double radius,
                                                      int maxSamples) {
@@ -174,7 +176,7 @@ public final class MagneticSupportQuery {
     }
 
     /**
-     * Marches a fixed set of rays out of the subject's centre and keeps the nearest surface found.
+     * Marches a fixed set of rays out of the subject's center and keeps the nearest surface found.
      *
      * <p>Linear in the radius instead of cubic, which is what keeps a full refresh affordable at the
      * largest proficiency tier. Each ray stops at its first hit, so the first surface in each direction is
@@ -255,7 +257,7 @@ public final class MagneticSupportQuery {
 
     private static @Nullable SupportReference reference(ServerLevel level, AABB bounds, BlockPos pos,
                                                         @Nullable Direction requiredFace, double limit) {
-        if (!level.hasChunkAt(pos)) return null;
+        if (!hasChunkAt(level, pos)) return null;
         var shape = level.getBlockState(pos).getCollisionShape(level, pos);
         if (shape.isEmpty()) return null;
         var limitSquared = limit * limit;

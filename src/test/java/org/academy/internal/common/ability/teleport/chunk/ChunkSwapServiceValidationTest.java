@@ -121,7 +121,7 @@ class ChunkSwapServiceValidationTest {
 
     @Test
     void ctrlClickStyleSelectionKeepsDisconnectedChunks() {
-        // A non-rectangular selection is legal and must survive normalisation.
+        // A non-rectangular selection is legal and must survive normalization.
         var selection = ChunkLeapSelection.of(OVERWORLD, List.of(
                 new ChunkPos(0, 0), new ChunkPos(5, 0), new ChunkPos(0, 7)));
         assertNotNull(selection);

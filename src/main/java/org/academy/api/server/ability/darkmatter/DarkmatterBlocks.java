@@ -42,6 +42,8 @@ import java.util.UUID;
 import java.util.Optional;
 import java.util.function.BooleanSupplier;
 
+import static org.academy.api.server.ability.WorldBlockTargets.hasChunkAt;
+
 /** Shared placement and event entry points for shaped darkmatter blocks. */
 public final class DarkmatterBlocks {
     private DarkmatterBlocks() {
@@ -75,7 +77,7 @@ public final class DarkmatterBlocks {
         var displacement = target.getBoundingBox().getCenter().subtract(center);
         var skill = Skills.DARKMATTER_SHAPING.get();
         if (!level.getServer().isSameThread() || target.level() != level || !target.isAlive() || target.isSpectator()
-                || !skill.isEnabled(caster) || !level.hasChunkAt(origin)
+                || !skill.isEnabled(caster) || !hasChunkAt(level, origin)
                 || (projection != null ? !projection.requireBlock(caster).equals(origin)
                         || !ProgramProjection.loadedArea(level, target.getBoundingBox().inflate(2))
                         : precision ? (ProgramSpacePolicy.canProject(caster)
@@ -117,7 +119,7 @@ public final class DarkmatterBlocks {
 
     public static LiquidPlacement placeLiquid(ServerLevel level, ServerPlayer owner, BlockPos pos,
                                               DarkmatterLiquid liquid, BooleanSupplier settle) {
-        if (!owner.isAlive() || owner.isSpectator() || !level.hasChunkAt(pos)
+        if (!owner.isAlive() || owner.isSpectator() || !hasChunkAt(level, pos)
                 || level.isOutsideBuildHeight(pos) || !level.getWorldBorder().isWithinBounds(pos)) {
             return LiquidPlacement.UNAVAILABLE;
         }
@@ -159,7 +161,7 @@ public final class DarkmatterBlocks {
     }
 
     private static boolean canPlace(ServerLevel level, ServerPlayer owner, BlockPos pos, DarkmatterBlockProfile profile) {
-        return owner.isAlive() && !owner.isSpectator() && owner.mayBuild() && level.hasChunkAt(pos)
+        return owner.isAlive() && !owner.isSpectator() && owner.mayBuild() && hasChunkAt(level, pos)
                 && level.getWorldBorder().isWithinBounds(pos) && !level.isOutsideBuildHeight(pos)
                 && owner.mayInteract(level, pos) && level.mayInteract(owner, pos)
                 && level.getBlockState(pos).isAir() && validProfile(profile)
@@ -227,7 +229,7 @@ public final class DarkmatterBlocks {
     public static void fire(ServerLevel level, BlockPos pos, @Nullable UUID owner, @Nullable UUID endpoint,
                             DarkmatterBlockBehavior behavior,
                             DarkmatterBlockBehavior.Trigger trigger, @Nullable Entity actor, @Nullable Entity hit) {
-        if (owner == null || !behavior.listensTo(trigger) || !level.hasChunkAt(pos)) return;
+        if (owner == null || !behavior.listensTo(trigger) || !hasChunkAt(level, pos)) return;
         var caster = level.getServer().getPlayerList().getPlayer(owner);
         if (caster == null || caster.level() != level || !caster.isAlive() || caster.isSpectator()
                 || !level.mayInteract(caster, pos) || !caster.mayInteract(level, pos)) return;
@@ -253,7 +255,7 @@ public final class DarkmatterBlocks {
             return;
         }
         var position = origin.above();
-        if (!level.hasChunkAt(position) || !level.getWorldBorder().isWithinBounds(position)
+        if (!hasChunkAt(level, position) || !level.getWorldBorder().isWithinBounds(position)
                 || !level.getBlockState(position).isAir() || !level.mayInteract(owner, position)
                 || !owner.mayInteract(level, position)) return;
         var center = Vec3.atBottomCenterOf(position);

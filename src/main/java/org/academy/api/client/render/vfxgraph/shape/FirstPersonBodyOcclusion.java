@@ -23,8 +23,10 @@ public final class FirstPersonBodyOcclusion {
             }
             float first = (lower - origin) / delta;
             float second = (upper - origin) / delta;
-            near = Math.max(near, Math.min(first, second));
-            far = Math.min(far, Math.max(first, second));
+            var axisEntry = Math.min(first, second);
+            var axisExit = Math.max(first, second);
+            near = Math.max(near, axisEntry);
+            far = Math.min(far, axisExit);
             if (near > far) return false;
         }
         return near > 1.0e-4f && near < 0.9999f && far > 0.0f;

@@ -24,10 +24,8 @@ public final class ProgramPowerScale {
     }
 
     public static float require(float power) {
-        if (!isAccepted(power)) {
-            throw new IllegalArgumentException("Program power must be between 0.01 and 2");
-        }
-        return Math.max(MIN, power);
+        if (isAccepted(power)) return Math.max(MIN, power);
+        throw new IllegalArgumentException("Program power must be between 0.01 and 2");
     }
 
     /** Accepts legacy zero-valued programs while new editors expose 0.01 as the minimum. */

@@ -8,11 +8,11 @@ import com.mojang.blaze3d.textures.FilterMode;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.renderer.Sheets;
 import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.client.renderer.chunk.ChunkSectionLayer;
 import net.minecraft.client.renderer.rendertype.RenderType;
 import net.minecraft.client.renderer.rendertype.RenderTypes;
-import net.minecraft.client.renderer.texture.TextureAtlas;
 import org.academy.api.client.compatibility.IrisIntegration;
 import org.academy.api.client.render.vfx.VfxPipelines;
 import org.academy.api.client.render.vfx.VfxRenderContext;
@@ -99,7 +99,7 @@ public final class DirStrikeGroundRenderer implements VfxRenderer<DirStrikeGroun
             renderPass.setUniform("Projection", ctx.projectionUniform());
             var transform = RenderSystem.getDynamicUniforms().writeTransform(ctx.viewRotationMatrix());
             renderPass.setUniform("DynamicTransforms", transform);
-            var texture = Minecraft.getInstance().getTextureManager().getTexture(TextureAtlas.LOCATION_BLOCKS);
+            var texture = Minecraft.getInstance().getTextureManager().getTexture(Sheets.BLOCKS_MAPPER.sheet());
             renderPass.bindTexture("Sampler0", texture.getTextureView(), texture.getSampler());
             renderPass.bindTexture(
                     "Sampler2",

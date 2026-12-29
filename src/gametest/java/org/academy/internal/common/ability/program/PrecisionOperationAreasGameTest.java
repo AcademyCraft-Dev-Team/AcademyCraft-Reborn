@@ -45,6 +45,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
+import static org.academy.api.server.ability.WorldBlockTargets.hasChunkAt;
 import static org.academy.internal.common.entitycontrol.GameTestAttributes.requireAttribute;
 
 @EventBusSubscriber(modid = AcademyCraft.MOD_ID)
@@ -65,7 +66,7 @@ public final class PrecisionOperationAreasGameTest {
         PrecisionOperationAreas.register(ID, (player, category, use, output) -> {
             var position = BINDINGS.get(player.getUUID());
             if (!AcceleratorProgramNodeCatalog.ACCELERATOR.equals(category)
-                    || position == null || !player.level().hasChunkAt(position)) return;
+                    || position == null || !hasChunkAt(player.level(), position)) return;
             var block = player.level().getBlockEntity(position);
             if (block != null) PrecisionOperationAreas.atBlock(player, block, 8).ifPresent(output);
         });

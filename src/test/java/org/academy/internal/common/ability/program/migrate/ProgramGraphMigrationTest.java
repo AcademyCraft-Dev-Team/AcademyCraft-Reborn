@@ -58,7 +58,7 @@ class ProgramGraphMigrationTest {
         var program = program(
                 AeromanipProgramNodeCatalog.AEROMANIP,
                 List.of(
-                        node(0, entryId, entryId, new JsonObject()),
+                        entryNode(entryId, entryId, new JsonObject()),
                         new ProgramGraph.Node(1, CommonProgramNodeIds.BLOCK_POSITION_CONSTANT, 1, blockPositionConfiguration()),
                         node(2, AeromanipProgramNodeIds.LAUNCH_BLOCK_STRUCTURE,
                                 definition.nodeLookup(), legacyConfiguration),
@@ -134,7 +134,7 @@ class ProgramGraphMigrationTest {
         var entry = BaseAbilityProgramDefinition.entryId(category);
         var launch = AeromanipProgramNodeIds.LAUNCH_BLOCK_STRUCTURE;
         var program = program(category, List.of(
-                node(0, entry, entry, new JsonObject()),
+                entryNode(entry, entry, new JsonObject()),
                 vectorNode(1, 10, 64, 10),
                 node(2, launch, live.nodeLookup(), legacyLaunchConfiguration(1, 2, 6, true)),
                 vectorNode(3, 0, 1, 0)
@@ -163,7 +163,7 @@ class ProgramGraphMigrationTest {
         var legacy = program(
                 AeromanipProgramNodeCatalog.AEROMANIP,
                 List.of(
-                        node(0, entryId, entryId, new JsonObject()),
+                        entryNode(entryId, entryId, new JsonObject()),
                         new ProgramGraph.Node(1, CommonProgramNodeIds.BLOCK_POSITION_CONSTANT, 1, blockPositionConfiguration()),
                         node(2, AeromanipProgramNodeIds.LAUNCH_BLOCK_STRUCTURE,
                                 definition.nodeLookup(), legacyLaunchConfiguration(1.0f, 2, 8, true)),
@@ -198,7 +198,7 @@ class ProgramGraphMigrationTest {
         var program = program(
                 AeromanipProgramNodeCatalog.AEROMANIP,
                 List.of(
-                        node(0, entryId, entryId, new JsonObject()),
+                        entryNode(entryId, entryId, new JsonObject()),
                         node(2, AeromanipProgramNodeIds.LAUNCH_BLOCK_STRUCTURE,
                                 definition.nodeLookup(), invalid)
                 ),
@@ -235,7 +235,7 @@ class ProgramGraphMigrationTest {
         var program = program(
                 AcceleratorProgramNodeCatalog.ACCELERATOR,
                 List.of(
-                        node(0, entryId, entryId, new JsonObject()),
+                        entryNode(entryId, entryId, new JsonObject()),
                         node(1, CommonProgramNodeIds.TEXT_CONSTANT,
                                 definition.nodeLookup(), new JsonObject())
                 ),
@@ -266,7 +266,7 @@ class ProgramGraphMigrationTest {
         var program = program(
                 ElectromasterProgramNodeCatalog.ELECTROMASTER,
                 List.of(
-                        node(0, entryId, entryId, new JsonObject()),
+                        entryNode(entryId, entryId, new JsonObject()),
                         node(1, ElectromasterProgramNodeIds.MAGNETIC_MOVE,
                                 definition.nodeLookup(), blockTarget)
                 ),
@@ -341,7 +341,7 @@ class ProgramGraphMigrationTest {
         var program = program(
                 AeromanipProgramNodeCatalog.AEROMANIP,
                 List.of(
-                        node(0, entryId, entryId, new JsonObject()),
+                        entryNode(entryId, entryId, new JsonObject()),
                         new ProgramGraph.Node(1, CommonProgramNodeIds.BLOCK_POSITION_CONSTANT, 1, blockPositionConfiguration()),
                         node(2, AeromanipProgramNodeIds.LAUNCH_BLOCK_STRUCTURE,
                                 definition.nodeLookup(), legacyLaunchConfiguration(1.5f, 4, 6, false)),
@@ -455,14 +455,13 @@ class ProgramGraphMigrationTest {
         return new ProgramGraph.Node(id, type, nodeType.schemaVersion(), configuration);
     }
 
-    private static ProgramGraph.Node node(
-            int id,
+    private static ProgramGraph.Node entryNode(
             Identifier type,
             Identifier expected,
             JsonObject configuration
     ) {
         assertEquals(expected, type);
-        return new ProgramGraph.Node(id, type, 1, configuration);
+        return new ProgramGraph.Node(0, type, 1, configuration);
     }
 
     private static JsonObject blockPositionConfiguration() {

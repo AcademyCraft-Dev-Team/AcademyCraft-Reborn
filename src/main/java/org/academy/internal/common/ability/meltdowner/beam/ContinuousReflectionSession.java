@@ -15,11 +15,11 @@ public final class ContinuousReflectionSession {
     }
 
     public boolean activate(
-            UUID candidateId,
+            @Nullable UUID candidateId,
             long currentTick,
             long firstDamagePulse,
             int damageInterval,
-            BooleanSupplier payment
+            @Nullable BooleanSupplier payment
     ) {
         if (candidateId == null || damageInterval <= 0 || payment == null) return false;
         if (candidateId.equals(reflectorId) && currentTick < nextChargeTick) return true;
@@ -36,7 +36,7 @@ public final class ContinuousReflectionSession {
             UUID candidateId,
             long currentTick,
             int damageInterval,
-            BooleanSupplier payment
+            @Nullable BooleanSupplier payment
     ) {
         if (!isActiveFor(candidateId)) return false;
         if (currentTick < nextChargeTick) return true;

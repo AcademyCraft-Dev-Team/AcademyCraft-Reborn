@@ -109,7 +109,7 @@ public final class NativeStructureMultiplayerSmoke {
         for (var role : List.of("actor", "observer")) require(!Files.exists(root.resolve("coord").resolve(role + "-failure.txt")),
                 "Client failed: " + role);
         if (phase == Phase.WAITING) {
-            if (player("actor") == null || player("observer") == null || !exists("actor.ready") || !exists("observer.ready")) return;
+            if (player("actor") == null || player("observer") == null || missing("actor.ready") || missing("observer.ready")) return;
             require(!player("actor").getUUID().equals(player("observer").getUUID()), "Two distinct players are required");
             for (var role : List.of("actor", "observer")) {
                 var player = player(role);
@@ -180,72 +180,72 @@ public final class NativeStructureMultiplayerSmoke {
             }
             case QUERY_READY -> next(Phase.OPEN);
             case OPEN -> {
-                if (!bothDone()) return;
+                if (waitingForPlayers()) return;
                 require(chestMenus() == 2 && ChestBlockEntity.getOpenCount(storage, CHEST) == 2, "Both real menus must own the same chest");
                 require(count(Items.DIAMOND) == 7, "Initial diamonds changed");
                 movingEvidence(); next(Phase.TAKE);
             }
             case TAKE -> {
-                if (!bothDone() || age < 12) return;
+                if (waitingForPlayers() || age < 12) return;
                 require(chest().getItem(0).isEmpty() && inventoryCount(Items.DIAMOND) == 7 && count(Items.DIAMOND) == 7,
                         "Competing menu clicks duplicated or lost diamonds");
                 movingEvidence(); next(Phase.RETURN);
             }
             case RETURN -> {
-                if (!bothDone() || chest().getItem(0).getCount() != 7) return;
+                if (waitingForPlayers() || chest().getItem(0).getCount() != 7) return;
                 require(count(Items.DIAMOND) == 7 && inventoryCount(Items.DIAMOND) == 0, "QUICK_MOVE return must conserve seven items");
                 movingEvidence(); next(Phase.CLOSE);
             }
             case CLOSE -> {
-                if (!bothDone() || chestMenus() != 0) return;
+                if (waitingForPlayers() || chestMenus() != 0) return;
                 require(ChestBlockEntity.getOpenCount(storage, CHEST) == 0, "Closed menus retained openers");
                 next(Phase.PLACE);
             }
             case PLACE -> {
-                if (!bothDone()) return;
+                if (waitingForPlayers()) return;
                 require(storage.getBlockState(PLACED).is(Blocks.COBBLESTONE) && inventoryCount(Items.COBBLESTONE) == 15,
                         "Two concurrent placements must write once and consume exactly one of sixteen items");
                 require(count(Items.COBBLESTONE) == 15, "Placement generated unexpected item entities");
                 movingEvidence(); next(Phase.USE_REPLAY);
             }
             case USE_REPLAY -> {
-                if (!bothDone() || age < 15) return;
+                if (waitingForPlayers() || age < 15) return;
                 require(storage.getBlockState(PLACED).is(Blocks.COBBLESTONE) && count(Items.COBBLESTONE) == 15,
                         "Replayed use changed the placement/material result");
                 evidence.append("use_nonce_replay_no_change=true\n");
                 next(Phase.MINE);
             }
             case MINE -> {
-                if (!bothDone() || !storage.getBlockState(PLACED).isAir()) return;
+                if (waitingForPlayers() || !storage.getBlockState(PLACED).isAir()) return;
                 require(count(Items.COBBLESTONE) == 16 && toolDamage() == 1, "Actual mining must drop one item and wear one tool once");
                 movingEvidence(); evidence.append("observer_rendered_cracks=true\n"); next(Phase.RACE);
             }
             case RACE -> {
-                if (!bothDone() || !storage.getBlockState(SUPPORT).isAir()) return;
+                if (waitingForPlayers() || !storage.getBlockState(SUPPORT).isAir()) return;
                 require(count(Items.COBBLESTONE) == 17 && toolDamage() == 2,
                         "Competing mining must yield exactly one extra drop and one extra tool wear");
                 movingEvidence(); next(Phase.MINE_REPLAY);
             }
             case MINE_REPLAY -> {
-                if (!bothDone() || age < 20) return;
+                if (waitingForPlayers() || age < 20) return;
                 require(count(Items.COBBLESTONE) == 17 && toolDamage() == 2 && storage.getBlockState(SUPPORT).isAir(),
                         "Old mining packets replayed a finished destruction");
                 evidence.append("mine_replay_no_change=true\n"); next(Phase.REOPEN);
             }
             case REOPEN -> {
-                if (!bothDone() || chestMenus() != 2) return;
+                if (waitingForPlayers() || chestMenus() != 2) return;
                 require(count(Items.DIAMOND) == 7, "Diamonds changed before cursor test");
                 movingEvidence(); next(Phase.CURSOR);
             }
             case CURSOR -> {
-                if (!bothDone()) return;
+                if (waitingForPlayers()) return;
                 require(player("actor").containerMenu.getCarried().is(Items.DIAMOND)
                                 && player("actor").containerMenu.getCarried().getCount() == 4 && count(Items.DIAMOND) == 7,
                         "Real right-click must carry four and leave three");
                 next(Phase.MOVE_AWAY);
             }
             case MOVE_AWAY -> {
-                if (!bothDone() || chestMenus() != 0) return;
+                if (waitingForPlayers() || chestMenus() != 0) return;
                 require(player("actor").containerMenu.getCarried().isEmpty()
                                 && player("observer").containerMenu.getCarried().isEmpty()
                                 && count(Items.DIAMOND) == 7 && ChestBlockEntity.getOpenCount(storage, CHEST) == 0,
@@ -260,7 +260,7 @@ public final class NativeStructureMultiplayerSmoke {
                 next(Phase.DONE);
             }
             case DONE -> {
-                if (!bothDone()) return;
+                if (waitingForPlayers()) return;
                 writeNew(root.resolve("server-result.txt"), "PASSED\n" + evidence + "ticks=" + ticks + "\n");
                 finished = true; stopStatus = 0;
                 AcademyCraft.LOGGER.info("NATIVE_STRUCTURE_MULTIPLAYER_SERVER_PASSED ticks={}", ticks);
@@ -292,7 +292,7 @@ public final class NativeStructureMultiplayerSmoke {
             player.setGameMode(GameType.SURVIVAL);
             player.getInventory().setItem(1, marked(Items.COBBLESTONE, 8));
             player.getInventory().setItem(2, marked(Items.WOODEN_PICKAXE, 1));
-            player.getAbilities().mayfly = true; player.getAbilities().flying = true; player.onUpdateAbilities();
+            NativePhysicsSmokeSupport.enableFlight(player);
             var feet = new Vec3(role.equals("actor") ? 1.5 : 0.4, 112.5 - player.getEyeHeight(), 3.65);
             require(player.teleport(new TeleportTransition(host, feet, Vec3.ZERO, 180, 0,
                     TeleportTransition.DO_NOTHING)) == player, "Fixture player positioning failed");
@@ -399,8 +399,8 @@ public final class NativeStructureMultiplayerSmoke {
         if (handle != null) { values.setProperty("reference", handle.reference().id().toString()); values.setProperty("runtime", handle.runtimeId().toString()); }
         write(root.resolve("coord/phases").resolve(String.format(Locale.ROOT, "%06d.properties", phaseSequence)), values);
     }
-    private boolean bothDone() { return exists("actor-" + phase + ".done") && exists("observer-" + phase + ".done"); }
-    private boolean exists(String file) { return Files.isRegularFile(root.resolve("coord").resolve(file)); }
+    private boolean waitingForPlayers() { return missing("actor-" + phase + ".done") || missing("observer-" + phase + ".done"); }
+    private boolean missing(String file) { return !Files.isRegularFile(root.resolve("coord").resolve(file)); }
     private void releaseTickets() {
         while (!tickets.isEmpty()) { var chunk = tickets.getFirst(); host.setChunkForced(chunk.x(), chunk.z(), false); tickets.removeFirst(); }
     }

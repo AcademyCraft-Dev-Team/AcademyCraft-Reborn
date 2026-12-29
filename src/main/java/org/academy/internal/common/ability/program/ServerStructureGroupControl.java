@@ -129,7 +129,7 @@ public final class ServerStructureGroupControl implements ProgramStructureGroupR
     private static Operation startOwnedGroup(ProgramStructureGroupControl group) {
         try { return group.start(); }
         catch (RuntimeException failure) {
-            // Preserve payment for accepted/uncertain partial work after the core has cancelled it.
+            // Preserve payment for accepted/uncertain partial work after the core has canceled it.
             AcademyCraft.LOGGER.warn("Structure group {} rejected during submission", group.receipt(), failure);
             return Operation.rejected("group_backend_exception");
         }

@@ -15,7 +15,7 @@ import java.util.stream.Collectors;
  * Explicit, invocation-local value sampling for program nodes and extensions.
  *
  * <p>A snapshot copies collection membership and normalizes numeric values to immutable wrappers.
- * Entity references retain the resolver's opaque identity; structure references retain their
+ * Entity references preserve the resolver's opaque identity; structure references preserve their
  * activation identity. Neither freezes a target's live properties, grants control, nor replaces
  * the authorization and validity checks of a later action. To save a target's position, sample
  * a position value rather than its reference.</p>

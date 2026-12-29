@@ -12,7 +12,8 @@ object HudLayout {
         TOP_RIGHT,
         CENTER_LEFT,
         CENTER,
-        CENTER_RIGHT
+        CENTER_RIGHT,
+        BOTTOM_LEFT
     }
 
     enum class Region(
@@ -77,6 +78,15 @@ object HudLayout {
             Anchor.CENTER_RIGHT,
             0f,
             0f
+        ),
+        MUSIC(
+            "music",
+            "hud.academy.layout.region.music",
+            120f,
+            30f,
+            Anchor.BOTTOM_LEFT,
+            8f,
+            -8f
         );
 
         var translateX: Float
@@ -111,7 +121,10 @@ object HudLayout {
             val height = logicalHeight * scaleXY
             val screenWidth = minecraft.window.guiScaledWidth.toFloat()
             val screenHeight = minecraft.window.guiScaledHeight.toFloat()
-            return Rect(anchorX(screenWidth, width), anchorY(screenHeight, height), width, height)
+            val x = anchorX(screenWidth, width)
+            val y = anchorY(screenHeight, height)
+            val overlapsHotbar = anchor == Anchor.BOTTOM_LEFT && x + width > screenWidth / 2f - 120f
+            return Rect(x, if (overlapsHotbar) minOf(y, screenHeight - height - 62f) else y, width, height)
         }
 
         fun rect(minecraft: Minecraft): Rect {
@@ -146,13 +159,14 @@ object HudLayout {
         }
 
         private fun anchorX(screenWidth: Float, width: Float): Float = when (anchor) {
-            Anchor.TOP_LEFT, Anchor.CENTER_LEFT -> defaultOffsetX
+            Anchor.TOP_LEFT, Anchor.CENTER_LEFT, Anchor.BOTTOM_LEFT -> defaultOffsetX
             Anchor.CENTER -> (screenWidth - width) / 2f + defaultOffsetX
             Anchor.TOP_RIGHT, Anchor.CENTER_RIGHT -> screenWidth - width + defaultOffsetX
         }
 
         private fun anchorY(screenHeight: Float, height: Float): Float = when (anchor) {
             Anchor.TOP_LEFT, Anchor.TOP_RIGHT -> defaultOffsetY
+            Anchor.BOTTOM_LEFT -> screenHeight - height + defaultOffsetY
             Anchor.CENTER_LEFT, Anchor.CENTER, Anchor.CENTER_RIGHT -> (screenHeight - height) / 2f + defaultOffsetY
         }
     }

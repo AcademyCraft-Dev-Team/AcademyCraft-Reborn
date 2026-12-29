@@ -167,7 +167,7 @@ public interface CaptureTarget {
         return true;
     }
 
-    /** Releases any body/region created by {@link #preparePhysics} during a rollback. */
+    /** Releases each body or region created by {@link #preparePhysics} during a rollback. */
     default void releasePhysics(ServerLevel host, StructureRef target) {
     }
 

@@ -8,6 +8,8 @@ import net.minecraft.world.entity.LightningBolt;
 import net.minecraft.world.phys.Vec3;
 import org.jspecify.annotations.Nullable;
 
+import static org.academy.api.server.ability.WorldBlockTargets.hasChunkAt;
+
 /**
  * Applies vanilla server-side lightning effects without adding a second rendered lightning bolt.
  */
@@ -19,9 +21,9 @@ public final class VanillaLightningEffects {
         trigger(level, impact, cause, true);
     }
 
-    public static void trigger(ServerLevel level, Vec3 impact, @Nullable ServerPlayer cause, boolean ignite) {
+    public static void trigger(@Nullable ServerLevel level, @Nullable Vec3 impact, @Nullable ServerPlayer cause, boolean ignite) {
         if (level == null || impact == null || !isFinite(impact)
-                || !level.hasChunkAt(BlockPos.containing(impact))) return;
+                || !hasChunkAt(level, BlockPos.containing(impact))) return;
 
         var lightning = ignite ? new LightningBolt(EntityTypes.LIGHTNING_BOLT, level) : new ColdBolt(level);
         lightning.setPos(impact.x, impact.y, impact.z);

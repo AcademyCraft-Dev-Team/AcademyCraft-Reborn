@@ -47,6 +47,8 @@ import java.util.function.Predicate;
 import org.jspecify.annotations.NonNull;
 import org.jspecify.annotations.Nullable;
 
+import static org.academy.api.server.ability.WorldBlockTargets.hasChunkAt;
+
 /**
  * Authoritative Minecraft-server adapter for Darkmatter programs.
  */
@@ -402,7 +404,7 @@ public final class ServerDarkmatterProgramRuntime implements DarkmatterProgramRu
             throw new IllegalArgumentException("Block is in another dimension");
         }
         var position = new BlockPos(block.x(), block.y(), block.z());
-        if (!player.level().hasChunkAt(position) || !actionReach.contains(Vec3.atCenterOf(position)))
+        if (!hasChunkAt(player.level(), position) || !actionReach.contains(Vec3.atCenterOf(position)))
             throw ProgramProjection.unavailable();
         requireInBlockRange(Vec3.atCenterOf(position));
         return position;

@@ -2,7 +2,6 @@ package org.academy.internal.common.erosion;
 
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
-import net.minecraft.core.BlockPos;
 import net.minecraft.core.UUIDUtil;
 import net.minecraft.network.syncher.SynchedEntityData;
 import net.minecraft.server.level.ServerLevel;
@@ -22,7 +21,6 @@ import net.minecraft.world.phys.Vec3;
 import org.academy.api.common.geometry.MaterialGrid;
 import org.academy.internal.common.attachment.AttachmentTypes;
 import org.academy.internal.common.world.entity.EntityTypes;
-import org.joml.Quaternionf;
 import org.joml.Quaternionfc;
 import org.jspecify.annotations.NonNull;
 import org.jspecify.annotations.Nullable;
@@ -53,9 +51,6 @@ public final class ErosionFragment extends Entity {
 
         public Piece(Vec3 offset, Vec3 size, Quaternionfc rotation, BlockState material, int bodyPart, MaterialGrid grid) {
             this(offset, size, rotation, material, bodyPart, grid, Optional.empty());
-        }
-        static Piece block(BlockPos offset, BlockState state, MaterialGrid grid) {
-            return new Piece(Vec3.atLowerCornerOf(offset), new Vec3(1, 1, 1), new Quaternionf(), state, -1, grid);
         }
         Piece relativeTo(Vec3 center) { return new Piece(offset.subtract(center), size, rotation, material, bodyPart, grid, source); }
         public Vec3 point(Vec3 unit) {

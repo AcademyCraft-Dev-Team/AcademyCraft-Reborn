@@ -189,8 +189,7 @@ public final class QuickLocationTeleport extends Skill {
                     entity -> {
                         if (!entity.isPickable()) return false;
                         var resolved = MultipartEntityTargeting.resolve(entity);
-                        return resolved != null && resolved != player
-                                && resolved.isAlive() && !resolved.isRemoved();
+                        return resolved != player && resolved.isAlive() && !resolved.isRemoved();
                     }
             );
             return selected == null ? null : MultipartEntityTargeting.resolve(selected);

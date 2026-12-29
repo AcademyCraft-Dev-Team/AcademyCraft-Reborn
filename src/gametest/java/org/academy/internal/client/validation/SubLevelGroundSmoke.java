@@ -101,14 +101,14 @@ public final class SubLevelGroundSmoke {
                     advance();
                 }
                 case 1 -> {
-                    if (!captureReady(server)) return;
+                    if (capturePending(server)) return;
                     var first = track(player, 55);
                     tracked = List.of(first);
                     requestCapture(player, 18, 9, 9, true);
                     advance();
                 }
                 case 2 -> {
-                    if (!captureReady(server)) return;
+                    if (capturePending(server)) return;
                     tracked = List.of(tracked.getFirst(), track(player, 81));
                     advance();
                 }
@@ -252,7 +252,7 @@ public final class SubLevelGroundSmoke {
         }
         if (minecraft.level == null || minecraft.player == null || minecraft.getConnection() == null) return;
         try {
-            // The fixture deliberately edits a sizeable patch of terrain. Never permit the normal run directory.
+            // The fixture deliberately edits a sizable patch of terrain. Never permit the normal run directory.
             require(!minecraft.gameDirectory.toPath().toAbsolutePath().normalize().getFileName().toString()
                     .equalsIgnoreCase("run"), "ground smoke requires an isolated copy, not the normal run directory");
             clientReady = true;
@@ -364,11 +364,11 @@ public final class SubLevelGroundSmoke {
         transaction = capture.transactionId();
     }
 
-    private static boolean captureReady(MinecraftServer server) {
+    private static boolean capturePending(MinecraftServer server) {
         if (capture.pending()) capture = StructureTransactions.poll(server, transaction).orElseThrow();
-        if (capture.pending()) return false;
+        if (capture.pending()) return true;
         require(capture.succeeded(), "shared capture rejected: " + capture);
-        return true;
+        return false;
     }
 
     private static Tracked track(ServerPlayer player, int count) {

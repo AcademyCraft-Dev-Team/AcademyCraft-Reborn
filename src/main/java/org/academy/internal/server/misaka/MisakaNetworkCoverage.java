@@ -95,7 +95,7 @@ public final class MisakaNetworkCoverage {
 
     /**
      * Energy spheres apply only when the sample is in the energy-home dimension (overworld).
-     * Otherwise access is granted only via relay satellites for the sample dimension.
+     * Otherwise, access is granted only via relay satellites for the sample dimension.
      */
     public static boolean canUseMisakaService(@Nullable ServerLevel sampleLevel, UUID networkId, BlockPos pos) {
         if (sampleLevel == null) {

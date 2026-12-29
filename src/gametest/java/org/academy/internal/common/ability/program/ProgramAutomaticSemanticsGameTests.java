@@ -189,9 +189,9 @@ public final class ProgramAutomaticSemanticsGameTests {
                 check(failedTraces() == 1, "The second failed attempt must arrive once after normal tick flushing");
                 check(read("failure_sink") == 0, "Rejected data evaluation must not commit the shared write");
                 close();
-                check(!managerRetainsPeer("AUTOMATIC_RUN_BUDGETS") && !managerRetainsPeer("NEXT_AUTOMATIC_SLOT")
-                        && !managerRetainsPeer("FAILED_LOOP_RETRY_AT") && !managerRetainsPeer("LOOP_EXECUTION_COUNTS")
-                        && !managerRetainsPeer("LAST_TRACE_TICK"), "Logout left automatic runtime state");
+                check(managerReleasedPeer("AUTOMATIC_RUN_BUDGETS") && managerReleasedPeer("NEXT_AUTOMATIC_SLOT")
+                        && managerReleasedPeer("FAILED_LOOP_RETRY_AT") && managerReleasedPeer("LOOP_EXECUTION_COUNTS")
+                        && managerReleasedPeer("LAST_TRACE_TICK"), "Logout left automatic runtime state");
                 AcademyCraft.LOGGER.info("PRECISION_AUTOMATIC_SEMANTICS_PASSED rotation_ticks=5 admissions=20 health_budget_and_latch=true failed_retry_ticks=100 actual_server_players=1 simulated_connection=true");
                 helper.succeed();
             });
@@ -278,17 +278,17 @@ public final class ProgramAutomaticSemanticsGameTests {
             override.entrySet().forEach(field -> config.add(field.getKey(), field.getValue().deepCopy()));
             return new ProgramGraph.Node(id, type, entry.type().schemaVersion(), config);
         }
-        private boolean managerRetainsPeer(String name) {
+        private boolean managerReleasedPeer(String name) {
             try {
                 var field = AbilityProgramManager.class.getDeclaredField(name); field.setAccessible(true);
                 for (var key : ((Map<?, ?>) field.get(null)).keySet()) {
-                    if (key.equals(peer.player.getUUID())) return true;
+                    if (key.equals(peer.player.getUUID())) return false;
                     if (key.getClass().isRecord()) {
                         var owner = key.getClass().getDeclaredMethod("ownerId"); owner.setAccessible(true);
-                        if (owner.invoke(key).equals(peer.player.getUUID())) return true;
+                        if (owner.invoke(key).equals(peer.player.getUUID())) return false;
                     }
                 }
-                return false;
+                return true;
             } catch (ReflectiveOperationException failure) { throw new IllegalStateException(failure); }
         }
         private void close() {

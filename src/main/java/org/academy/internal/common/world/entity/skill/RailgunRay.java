@@ -8,6 +8,7 @@ import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec3;
 import org.academy.internal.common.world.entity.RenderOnlyEntity;
+import org.jspecify.annotations.Nullable;
 
 public class RailgunRay extends RenderOnlyEntity {
     public static final float DEFAULT_LENGTH = 48.0f;
@@ -95,7 +96,7 @@ public class RailgunRay extends RenderOnlyEntity {
             boolean reflectionActive,
             float reflectionDistance,
             float returnLength,
-            Vec3 returnDirection
+            @Nullable Vec3 returnDirection
     ) {
         var safeLength = Float.isFinite(length) ? Math.max(0.0f, length) : 0.0f;
         var safeWidthMultiplier = Float.isFinite(widthMultiplier)

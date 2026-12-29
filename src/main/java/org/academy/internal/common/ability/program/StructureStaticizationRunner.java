@@ -24,6 +24,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 
+import static org.academy.api.server.ability.WorldBlockTargets.hasChunkAt;
+
 /**
  * Shared server-side safe-staticization preflight for the three structure node families. It
  * validates the structure epoch, the captured content and the complete target footprint
@@ -146,7 +148,7 @@ public final class StructureStaticizationRunner {
 
         @Override
         public boolean isLoaded(BlockPos position) {
-            return level.hasChunkAt(position);
+            return hasChunkAt(level, position);
         }
 
         @Override

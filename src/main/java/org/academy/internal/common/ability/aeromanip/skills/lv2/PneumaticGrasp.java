@@ -466,12 +466,12 @@ public final class PneumaticGrasp extends Skill {
                 }
                 var skill = Skills.PNEUMATIC_GRASP.get();
                 // Commands only reach the later physics tick. Failed payment closes them before that step.
-                if (!consumeControlTick(skill)) return;
-                if (ended || structureControl != control) return;
-                spawnStructureEffect(eye, control.worldPoint(), control.targetPosition());
-                if (ended || structureControl != control) return;
-                setGraspPose(true);
-                skill.reportActivity(player, true);
+                if (consumeControlTick(skill) && !ended && structureControl == control) {
+                    spawnStructureEffect(eye, control.worldPoint(), control.targetPosition());
+                    if (ended || structureControl != control) return;
+                    setGraspPose(true);
+                    skill.reportActivity(player, true);
+                }
             }
 
             private void spawnStructureEffect(Vec3 eye, Vec3 anchor, Vec3 destination) {

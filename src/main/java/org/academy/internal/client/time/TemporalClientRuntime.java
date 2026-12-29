@@ -144,7 +144,7 @@ public final class TemporalClientRuntime {
     /** Starts before every merged key handler; the matching binding is dispatched at most once. */
     public static InputBoundaryScope beginKeyboardInput(long handle, int action, KeyEvent event) {
         var minecraft = Minecraft.getInstance();
-        if (minecraft == null || handle != minecraft.getWindow().handle() || !minecraft.isWindowActive()) {
+        if (rejectsWindowInput(minecraft, handle)) {
             return InputBoundaryScope.EMPTY;
         }
         AbilityAttackInput.observeInput(minecraft, InputConstants.getKey(event), action);
@@ -156,7 +156,7 @@ public final class TemporalClientRuntime {
 
     public static InputBoundaryScope beginMouseInput(long handle, MouseButtonInfo button, int action) {
         var minecraft = Minecraft.getInstance();
-        if (minecraft == null || handle != minecraft.getWindow().handle() || !minecraft.isWindowActive()) {
+        if (rejectsWindowInput(minecraft, handle)) {
             return InputBoundaryScope.EMPTY;
         }
         AbilityAttackInput.observeInput(minecraft, InputConstants.Type.MOUSE.getOrCreate(button.button()), action);
@@ -167,6 +167,10 @@ public final class TemporalClientRuntime {
     }
 
     /** Preserves the already computed local input against direct external field writes. */
+    private static boolean rejectsWindowInput(@Nullable Minecraft minecraft, long handle) {
+        return minecraft == null || handle != minecraft.getWindow().handle() || !minecraft.isWindowActive();
+    }
+
     public static Input guardInputWrite(ClientInput input, Input requested) {
         return shouldProtectInput(input) ? input.keyPresses : requested;
     }

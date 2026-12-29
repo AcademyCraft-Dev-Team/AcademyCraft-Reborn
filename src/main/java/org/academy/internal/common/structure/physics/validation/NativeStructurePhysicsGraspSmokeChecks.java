@@ -302,7 +302,7 @@ final class NativeStructurePhysicsGraspSmokeChecks implements AutoCloseable {
                 next(Phase.TAP); status("DEFAULT_G_TAP", "Tap G once with the default press/release bindings", true);
             }
             case TAP -> {
-                if (!readyInputs(false) || inputs.gPress() <= baseline.gPress() || inputs.gRelease() <= baseline.gRelease()) return false;
+                if (inputsUnavailable(false) || inputs.gPress() <= baseline.gPress() || inputs.gRelease() <= baseline.gRelease()) return false;
                 next(Phase.TAP_SETTLE);
             }
             case TAP_SETTLE -> {
@@ -318,7 +318,7 @@ final class NativeStructurePhysicsGraspSmokeChecks implements AutoCloseable {
                 status("CUSTOM_G_START", "Test binding: tap G to start; scroll once; tap H to release (G press / H release)", true);
             }
             case CUSTOM_START -> {
-                if (!readyInputs(true) || inputs.gPress() <= baseline.gPress()) return false;
+                if (inputsUnavailable(true) || inputs.gPress() <= baseline.gPress()) return false;
                 var current = PneumaticGrasp.Server.diagnostic(camera);
                 if (loggedCustomPress != inputs.gPress()) {
                     loggedCustomPress = inputs.gPress();
@@ -386,8 +386,8 @@ final class NativeStructurePhysicsGraspSmokeChecks implements AutoCloseable {
         return false;
     }
 
-    private boolean readyInputs(boolean custom) {
-        return inputs.ready() && camera.getUUID().equals(inputs.playerId()) && inputs.customBinding() == custom;
+    private boolean inputsUnavailable(boolean custom) {
+        return !inputs.ready() || !camera.getUUID().equals(inputs.playerId()) || inputs.customBinding() != custom;
     }
 
     private void verifyNpcRejections(StructureHit hit) {
@@ -460,7 +460,7 @@ final class NativeStructurePhysicsGraspSmokeChecks implements AutoCloseable {
         require(item == null, "Farther item fixture was not cleaned up");
         var eye = player.getEyePosition();
         var direction = heldPoint.subtract(eye).normalize();
-        var rayEnd = eye.add(direction.scale(16)); // Within even the unlevelled skill's range.
+        var rayEnd = eye.add(direction.scale(16)); // Within even the unleveled skill's range.
         // The view points downward: a large extension can put the item inside the host floor.
         // Choose the nearest genuinely empty rear position using the same inflated entity ray box.
         for (double gap = 1.5; gap <= 3; gap += 0.25) {
@@ -503,7 +503,7 @@ final class NativeStructurePhysicsGraspSmokeChecks implements AutoCloseable {
         float pitch = (float) -Math.toDegrees(Math.atan2(direction.y, Math.hypot(direction.x, direction.z)));
         actor.snapTo(eye.x, eye.y - actor.getEyeHeight(), eye.z, yaw, pitch);
         if (actor instanceof ServerPlayer target) {
-            target.getAbilities().mayfly = true; target.getAbilities().flying = true; target.onUpdateAbilities();
+            NativePhysicsSmokeSupport.enableFlight(target);
             target.connection.teleport(actor.getX(), actor.getY(), actor.getZ(), yaw, pitch);
         }
         var rayHit = StructureQueries.raycast(host, actor.getEyePosition(),

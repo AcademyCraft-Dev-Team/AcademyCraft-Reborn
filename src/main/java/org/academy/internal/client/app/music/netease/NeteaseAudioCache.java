@@ -28,7 +28,7 @@ public final class NeteaseAudioCache {
     private NeteaseAudioCache() {
     }
 
-    public static CompletableFuture<ByteBuffer> ensureCachedAsync(String songId) {
+    public static CompletableFuture<ByteBuffer> ensureCachedAsync(@Nullable String songId) {
         if (songId == null || songId.isBlank()) {
             return CompletableFuture.failedFuture(new IOException("Missing NetEase song id"));
         }
@@ -62,7 +62,7 @@ public final class NeteaseAudioCache {
         }
     }
 
-    public static boolean isCachedOnDisk(String songId) {
+    public static boolean isCachedOnDisk(@Nullable String songId) {
         return songId != null && !songId.isBlank() && Files.exists(resolveFile(songId));
     }
 

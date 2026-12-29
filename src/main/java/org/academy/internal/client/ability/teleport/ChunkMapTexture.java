@@ -104,7 +104,7 @@ public final class ChunkMapTexture {
                 && maxChunkZ + margin < originChunkZ + WINDOW_CHUNKS;
     }
 
-    /** Clears the image; the caller must re-request the visible tiles afterwards. */
+    /** Clears the image; the caller must re-request the visible tiles afterward. */
     public void reanchor(int minChunkX, int minChunkZ) {
         originChunkX = minChunkX;
         originChunkZ = minChunkZ;

@@ -24,6 +24,8 @@ import java.util.UUID;
 import java.util.WeakHashMap;
 import java.util.function.Predicate;
 
+import static org.academy.api.server.ability.WorldBlockTargets.hasChunkAt;
+
 /**
  * Server-side owner of soft-terrain destruction during real structure motion. An explicit
  * authorized actor is required; structures do not receive destruction rights just for moving.
@@ -85,7 +87,7 @@ public final class SubLevelTerrainBreaker {
 
     /** Selection hint only; the actual destruction still goes through permission and events. */
     public static boolean canClearObstacle(ServerLevel host, Entity actor, BlockPos position) {
-        return actorAllowed(host, actor) && host.hasChunkAt(position)
+        return actorAllowed(host, actor) && hasChunkAt(host, position)
                 && (!(actor instanceof Player player) || host.mayInteract(player, position))
                 && SubLevelTerrainBreakPolicy.eligible(host, position, host.getBlockState(position));
     }

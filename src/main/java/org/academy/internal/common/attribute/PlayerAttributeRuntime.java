@@ -294,7 +294,7 @@ public final class PlayerAttributeRuntime {
         }
     }
 
-    private static @Nullable Player resolvePlayer(DamageSource source) {
+    private static @Nullable Player resolvePlayer(@Nullable DamageSource source) {
         if (source == null) return null;
         if (source.getEntity() instanceof Player player) return player;
         if (source.getEntity() instanceof TamableAnimal tamable

@@ -9,6 +9,7 @@ import org.academy.api.client.render.LevelRenderEvent;
 import org.academy.internal.client.time.TemporalEntityPresentation;
 import org.academy.api.client.render.Render;
 import org.joml.Quaternionf;
+import org.jspecify.annotations.Nullable;
 
 import java.util.EnumMap;
 import java.util.Map;
@@ -70,7 +71,7 @@ public final class TeleportCursorRenderer {
     /**
      * Submits a cursor whose model origin is the target entity's feet.
      */
-    public static void render(LevelRenderEvent event, Vec3 feetPosition, boolean validDestination) {
+    public static void render(LevelRenderEvent event, @Nullable Vec3 feetPosition, boolean validDestination) {
         if (feetPosition == null || !isFinite(feetPosition)) return;
         var minecraft = Minecraft.getInstance();
         var player = minecraft.player;

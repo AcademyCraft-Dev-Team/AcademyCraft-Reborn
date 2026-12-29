@@ -18,7 +18,7 @@ import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.*;
 
-/** Phase 0 capacity and lifecycle probe for a single shared world with many sub-level bodies. */
+/** Phase 0 capacity and lifecycle probe for a single shared world with many sublevel bodies. */
 @Timeout(30)
 final class SubLevelPhysicsUniverseTest {
     private NativePhysicsLibrary library;

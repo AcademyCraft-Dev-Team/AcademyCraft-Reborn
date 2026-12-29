@@ -15,7 +15,7 @@ class SkillTuningDamageSplitTest {
 
     @Test
     void percentagePartIgnoresTheOrdinaryMultiplier() {
-        // 10 damage of which 4 is the percentage term: 6 * 3 + 4 (not scaled) = 22.
+        // 10 damage, of which 4 is the percentage term: 6 * 3 + 4 (not scaled) = 22.
         assertEquals(22.0f, SkillTuning.applyDamageParts(10.0f, 4.0f, 3.0f, 4.0f));
     }
 

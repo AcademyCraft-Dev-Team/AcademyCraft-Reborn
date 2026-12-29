@@ -36,10 +36,6 @@ final class SubLevelContainer implements Container {
         return subLevelId;
     }
 
-    BlockPos local() {
-        return local;
-    }
-
     @Override public int getContainerSize() { return chest.getContainerSize(); }
     @Override public boolean isEmpty() { return chest.isEmpty(); }
     @Override public @NonNull ItemStack getItem(int slot) { return chest.getItem(slot); }

@@ -13,8 +13,10 @@ import org.academy.AcademyCraft;
 import org.academy.api.server.ability.AreaQueryService;
 import org.academy.internal.common.ability.Skills;
 import org.academy.internal.common.ability.aeromanip.network.FlowSensePacket;
-import java.util.*;
 import org.academy.internal.common.sounds.SkillSounds;
+import org.jspecify.annotations.Nullable;
+
+import java.util.*;
 
 /** Owns each observer's query and delta history, with no client-side independent entity discovery. */
 @EventBusSubscriber(modid = AcademyCraft.MOD_ID)
@@ -50,7 +52,7 @@ public final class FlowSenseRuntime {
         final ServerLevel dimension;
         final long session = ++nextSession;
         final AreaQueryService.Session query;
-        final Int2ObjectOpenHashMap<Sent> sent = new Int2ObjectOpenHashMap<>();
+        final Int2ObjectOpenHashMap<@Nullable Sent> sent = new Int2ObjectOpenHashMap<>();
         final List<FlowSensePacket.Sample> updates = new ArrayList<>();
         final LinkedHashSet<Integer> removals = new LinkedHashSet<>();
         int milestone, interval = 10, maximum = 64;

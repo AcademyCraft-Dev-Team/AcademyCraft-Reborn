@@ -2,11 +2,8 @@ package org.academy.desktop.grapheditor.preview;
 
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.Screenshot;
-import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.screens.TitleScreen;
 import net.minecraft.client.input.KeyEvent;
-import net.minecraft.client.input.MouseButtonEvent;
-import net.minecraft.client.input.MouseButtonInfo;
 import net.minecraft.client.tutorial.TutorialSteps;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.phys.Vec3;
@@ -14,7 +11,6 @@ import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
-import net.neoforged.neoforge.client.gui.LoadingErrorScreen;
 import org.academy.api.client.config.SkillSettingsRegistry;
 import org.academy.api.client.input.InputSystem;
 import org.academy.api.common.ability.Skill;
@@ -63,16 +59,7 @@ public final class WingFlightClientSmoke {
         var mc = Minecraft.getInstance();
         if (++totalTicks > 2400) throw new IllegalStateException("Wing flight smoke timed out, stage=" + stage);
         if (mc.level == null) {
-            if (mc.gui.screen() instanceof LoadingErrorScreen warning) {
-                for (var widget : warning.children()) {
-                    if (widget instanceof Button button
-                            && button.getMessage().getString().equals("Proceed to main menu")) {
-                        button.onPress(new MouseButtonEvent(0, 0,
-                                new MouseButtonInfo(0, 0)));
-                        break;
-                    }
-                }
-            }
+            SmokeClient.proceedToMainMenu(mc);
             if (!opened && mc.gui.screen() instanceof TitleScreen) {
                 opened = true;
                 mc.createWorldOpenFlows().openWorld("black_wing", mc::stop);

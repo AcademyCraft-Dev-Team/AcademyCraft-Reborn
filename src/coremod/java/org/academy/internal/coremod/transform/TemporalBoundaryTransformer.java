@@ -36,9 +36,9 @@ public final class TemporalBoundaryTransformer {
         }
     }
 
-    static int rewrite(ClassNode owner, Predicate<MethodNode> boundary, String guardOwner,
-                       String guardMethod, int entityLocal) {
-        return rewrite(owner, boundary, guardOwner, guardMethod, entityLocal, MixinArtifactAuthority::isAuthorized);
+    static void rewrite(ClassNode owner, Predicate<MethodNode> boundary, String guardOwner,
+                        String guardMethod, int entityLocal) {
+        rewrite(owner, boundary, guardOwner, guardMethod, entityLocal, MixinArtifactAuthority::isAuthorized);
     }
 
     static int rewrite(ClassNode owner, Predicate<MethodNode> boundary, String guardOwner,

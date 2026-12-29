@@ -86,7 +86,7 @@ public final class EntityExecutionRuntime {
         var session = new Session(context, level, level.getServer().getTickCount() + delayTicks,
                 authorizationStillValid, stalledDeath);
         if (stalledDeath) session.skipDeathProcedure = EntityDeathRuntime.hasCompletedDeath(target);
-        if (!session.authorized()) return null;
+        if (session.unauthorized()) return null;
         PREPARING.put(target, session);
         SESSIONS.put(context.executionId(), session);
         prepareProviders(session);
@@ -130,7 +130,7 @@ public final class EntityExecutionRuntime {
                 GENERATIONS.incrementAndGet());
         var session = new Session(context, level, level.getServer().getTickCount() + Math.max(1, graceTicks),
                 stillValid, false, true);
-        if (!session.authorized()) return null;
+        if (session.unauthorized()) return null;
         PREPARING.put(target, session);
         SESSIONS.put(context.executionId(), session);
         prepareProviders(session);
@@ -146,12 +146,12 @@ public final class EntityExecutionRuntime {
                     GENERATIONS.incrementAndGet());
             var session = new Session(context, level, level.getServer().getTickCount(), stillValid, true);
             session.deathProcedureEntered = deathCompleted;
-            if (!session.authorized()) return null;
+            if (session.unauthorized()) return null;
             var pending = PREPARING.get(target);
             if (pending != null) pending.cancel();
             SESSIONS.put(context.executionId(), session);
             prepareProviders(session);
-            if (!session.authorized()) {
+            if (session.unauthorized()) {
                 session.releaseProviders();
                 SESSIONS.remove(context.executionId(), session);
                 return null;
@@ -372,10 +372,10 @@ public final class EntityExecutionRuntime {
                     false, true, List.of(abyssGrace ? "Awaiting natural death completion" : "Awaiting death commit"));
         }
 
-        private boolean authorized() {
+        private boolean unauthorized() {
             var actor = context.actor();
             var target = context.target();
-            return target.getUUID().equals(targetId) && target.getId() == targetEntityId
+            return !(target.getUUID().equals(targetId) && target.getId() == targetEntityId
                     && !MisakaVitalState.protects(target)
                     && (actor.level() == level || !lethalCompletion && binding != null && binding.entity() == target
                             && binding.level() == level && binding.valid()
@@ -392,7 +392,7 @@ public final class EntityExecutionRuntime {
                     && level.getEntity(target.getUUID()) == target
                     && !(actor instanceof Player player && (CtaFriendlyFireWhitelist.shouldProtect(player, target)
                             || PvpSetting.shouldPrevent(player, target)))
-                    && authorizationStillValid.getAsBoolean();
+                    && authorizationStillValid.getAsBoolean());
         }
 
         private void advance() {
@@ -403,7 +403,7 @@ public final class EntityExecutionRuntime {
                         || EntityDeathRuntime.hasCompletedDeath(target))) {
                     deathSettled = true;
                     cancel();
-                } else if (!authorized()) {
+                } else if (unauthorized()) {
                     cancel();
                 } else if (tick >= commitTick) {
                     commit();

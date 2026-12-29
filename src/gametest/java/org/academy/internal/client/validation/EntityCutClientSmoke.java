@@ -2,7 +2,6 @@ package org.academy.internal.client.validation;
 
 import com.google.gson.GsonBuilder;
 import com.mojang.authlib.GameProfile;
-import io.netty.channel.embedded.EmbeddedChannel;
 import net.minecraft.client.CameraType;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.Screenshot;
@@ -44,7 +43,6 @@ import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
 import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.event.entity.living.LivingDeathEvent;
-import net.neoforged.neoforge.network.registration.NetworkRegistry;
 import org.academy.AcademyCraft;
 import org.academy.api.client.render.entitycut.EntityVisualSnapshots;
 import org.academy.api.common.data.AbilityData;
@@ -64,6 +62,7 @@ import org.academy.internal.common.ability.darkmatter.skills.lv2.DarkmatterCut;
 import org.academy.internal.common.ability.meltdowner.skills.lv5.ZeroDimensionPoint;
 import org.academy.internal.common.ability.teleport.skills.lv2.SelfTeleport;
 import org.academy.internal.common.ability.teleport.skills.lv5.SpacialExcision;
+import org.academy.internal.common.entitycontrol.GameTestConnections;
 import org.academy.mixin.common.LivingEntityDamageInvoker;
 
 import java.io.IOException;
@@ -485,8 +484,7 @@ public final class EntityCutClientSmoke {
             var connection = new Connection(PacketFlow.SERVERBOUND) {
                 @Override public boolean isMemoryConnection() { return true; }
             };
-            new EmbeddedChannel(connection);
-            NetworkRegistry.configureMockConnection(connection);
+            GameTestConnections.connect(connection);
             player.level().getServer().getPlayerList().placeNewPlayer(connection, subject, cookie);
             subject.connection.markClientLoaded();
             subject.setGameMode(GameType.SURVIVAL);

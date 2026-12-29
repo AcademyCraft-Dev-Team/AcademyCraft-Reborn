@@ -293,7 +293,7 @@ public final class FleshRipping extends Skill {
                     target.getUUID(), Skills.FLESH_RIPPING.get(), "armor_rend",
                     target.level().getGameTime());
             if (armorReduction <= 0.0f) return amount;
-            // The milestone pairs 10%/20% armour reduction with 12.5%/25% healing reduction.
+            // The milestone pairs 10%/20% armor reduction with 12.5%/25% healing reduction.
             return amount * Math.max(0.0f, 1.0f - armorReduction * 1.25f);
         }
     }

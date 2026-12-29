@@ -371,7 +371,7 @@ public final class ChunkMapRenderer {
         return pickMarker(g, mouseX, mouseY, dimension);
     }
     /**
-     * Fallback colour by disposition: hostile red, neutral yellow, friendly green.
+     * Fallback color by disposition: hostile red, neutral yellow, friendly green.
      *
      * <p>Used only when no portrait is available, so the map still distinguishes a threat from a bystander
      * at a glance.

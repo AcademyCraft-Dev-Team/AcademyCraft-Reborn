@@ -48,6 +48,8 @@ import java.util.Comparator;
 import java.util.EnumMap;
 import java.util.List;
 
+import static org.academy.api.server.ability.WorldBlockTargets.hasChunkAt;
+
 @EventBusSubscriber(modid = AcademyCraft.MOD_ID, value = Dist.CLIENT)
 public final class DirStrikeGroundEffect implements Vfx {
     private static final int MIN_Y_OFFSET = -3;
@@ -71,8 +73,8 @@ public final class DirStrikeGroundEffect implements Vfx {
     private ByteBuffer vertexData = BufferUtils.createByteBuffer(INITIAL_VERTICES * DirStrikeGroundData.VERTEX_STRIDE);
 
     public static void spawn(
-            Vec3 center,
-            BlockPos origin,
+            @Nullable Vec3 center,
+            @Nullable BlockPos origin,
             int radius,
             boolean airborne,
             float lookX,
@@ -101,13 +103,11 @@ public final class DirStrikeGroundEffect implements Vfx {
         );
         if (samples.isEmpty()) return;
 
-        var endTick = samples.stream().mapToDouble(BlockSample::timelineEndTick).max().orElse(1.0);
         var timeline = new Timeline(
                 level,
                 center,
                 TemporalPresentationClock.frameNanos(),
                 samples,
-                endTick,
                 samplesHaveLayer(samples, ChunkSectionLayer.SOLID),
                 samplesHaveLayer(samples, ChunkSectionLayer.CUTOUT),
                 samplesHaveLayer(samples, ChunkSectionLayer.TRANSLUCENT)
@@ -466,7 +466,7 @@ public final class DirStrikeGroundEffect implements Vfx {
                                         int xOffset, int zOffset) {
         for (var yOffset = MAX_Y_OFFSET; yOffset >= MIN_Y_OFFSET; yOffset--) {
             var pos = origin.offset(xOffset, yOffset, zOffset);
-            if (!level.hasChunkAt(pos)) continue;
+            if (!hasChunkAt(level, pos)) continue;
             var state = level.getBlockState(pos);
             if (!renderableGround(level, pos, state)) continue;
             var above = pos.above();
@@ -562,7 +562,6 @@ public final class DirStrikeGroundEffect implements Vfx {
         private final Vec3 center;
         private final List<BlockSample> samples;
         private final double[] sampleAges;
-        private final double endTick;
         private final GroundFrame frame;
         private final TemporalEffectHistory.SharedGeometry geometry;
         private long lastNanos;
@@ -572,7 +571,6 @@ public final class DirStrikeGroundEffect implements Vfx {
                 Vec3 center,
                 long startedNanos,
                 List<BlockSample> samples,
-                double endTick,
                 boolean solid,
                 boolean cutout,
                 boolean translucent
@@ -582,7 +580,6 @@ public final class DirStrikeGroundEffect implements Vfx {
             this.lastNanos = startedNanos;
             this.samples = samples;
             this.sampleAges = new double[samples.size()];
-            this.endTick = endTick;
             frame = new GroundFrame(samples, sampleAges, solid, cutout, translucent);
             long bytes = 128;
             for (var sample : samples) bytes += 384L + 72L * sample.mesh.vertexCount();

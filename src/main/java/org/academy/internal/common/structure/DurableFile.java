@@ -87,9 +87,9 @@ public final class DurableFile {
      * are always rethrown, with the last atomic attempt attached.
      */
     private static void replace(Path temporary, Path target, FileOperations fileOperations) throws IOException {
-        IOException last = null;
+        IOException last;
         long delay = REPLACE_BACKOFF_MILLIS;
-        for (var attempt = 0; attempt < REPLACE_ATTEMPTS; attempt++) {
+        for (var attempt = 1; ; attempt++) {
             try {
                 fileOperations.move(temporary, target, true);
                 return;
@@ -99,13 +99,13 @@ public final class DurableFile {
             } catch (FileSystemException transientFailure) {
                 last = transientFailure;
             }
-            if (attempt + 1 == REPLACE_ATTEMPTS) break;
+            if (attempt == REPLACE_ATTEMPTS) break;
             try {
                 Thread.sleep(delay);
             } catch (InterruptedException interrupted) {
                 Thread.currentThread().interrupt();
                 var failure = new IOException("Interrupted while replacing a durable file", interrupted);
-                if (last != null) failure.addSuppressed(last);
+                failure.addSuppressed(last);
                 throw failure;
             }
             delay = Math.min(delay * 2, REPLACE_BACKOFF_LIMIT_MILLIS);
@@ -113,7 +113,7 @@ public final class DurableFile {
         try {
             fileOperations.move(temporary, target, false);
         } catch (IOException fallbackFailure) {
-            if (last != null && last != fallbackFailure) fallbackFailure.addSuppressed(last);
+            if (last != fallbackFailure) fallbackFailure.addSuppressed(last);
             throw fallbackFailure;
         }
     }

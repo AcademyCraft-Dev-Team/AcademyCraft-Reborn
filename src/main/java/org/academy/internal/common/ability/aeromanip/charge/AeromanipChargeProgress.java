@@ -11,9 +11,11 @@ public final class AeromanipChargeProgress {
     }
 
     public boolean accept(long gesture, int tier) {
-        if (!matches(gesture) || tier < 0 || tier >= AeromanipChargeTier.values().length) return false;
-        confirmedTier = Math.max(confirmedTier, tier);
-        return true;
+        if (matches(gesture) && tier >= 0 && tier < AeromanipChargeTier.values().length) {
+            confirmedTier = Math.max(confirmedTier, tier);
+            return true;
+        }
+        return false;
     }
 
     public boolean matches(long gesture) {

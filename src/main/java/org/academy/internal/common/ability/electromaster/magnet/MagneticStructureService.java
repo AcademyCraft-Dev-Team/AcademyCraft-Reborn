@@ -62,6 +62,8 @@ import java.util.Optional;
 import java.util.UUID;
 import java.util.function.BiPredicate;
 
+import static org.academy.api.server.ability.WorldBlockTargets.hasChunkAt;
+
 /**
  * Shared server implementation for the magnetic block path of Magnetic Field Operation and
  * later precision-program callers. The audited legacy path turned one magnetically admitted
@@ -144,7 +146,7 @@ public final class MagneticStructureService {
         if (reference != null) cropped = StructureCaptureExtractions
                 .sourcePositions(player, reference).orElse(cropped);
         if (result.pending()) {
-            return Optional.of(new Session(reference, result.transactionId(), cropped, level.getGameTime()).trackExtraction(player));
+            return Optional.of(new Session(reference, result.transactionId(), cropped, level.getGameTime(), player));
         }
         if (!result.succeeded()) {
             reject(player, result.status() + ":" + result.detail());
@@ -154,7 +156,7 @@ public final class MagneticStructureService {
             reject(player, "committed_without_reference");
             return Optional.empty();
         }
-        return Optional.of(new Session(reference, null, cropped, level.getGameTime()).trackExtraction(player));
+        return Optional.of(new Session(reference, null, cropped, level.getGameTime(), player));
     }
 
     /** Adopts a visible magnetic cell without recapturing or using its projected host address. */
@@ -218,7 +220,7 @@ public final class MagneticStructureService {
             return "destruction_denied";
         }
         if (!level.isInWorldBounds(pos) || !level.getWorldBorder().isWithinBounds(pos)) return "out_of_world";
-        if (!level.hasChunkAt(pos)) return "chunk_unloaded";
+        if (!hasChunkAt(level, pos)) return "chunk_unloaded";
         if (!level.mayInteract(player, pos)) return "permission_denied";
         if (!SkillTuning.allowBlockDestruction(player, Skills.MAGNET_MANIPULATION.get())) {
             return "destruction_disabled";
@@ -240,7 +242,7 @@ public final class MagneticStructureService {
 
     /**
      * Bounded program extraction selection: deterministic breadth-first over admitted direct
-     * neighbours. Natively magnetic cells always qualify; forced magnetization additionally
+     * neighbors. Natively magnetic cells always qualify; forced magnetization additionally
      * admits non-magnetic editable cells for the lifetime of its overlay. Deterministic
      * direction order and the budget cap keep identical requests reproducible.
      */
@@ -405,7 +407,7 @@ public final class MagneticStructureService {
     }
 
     /**
-     * Program extraction entry: bounded magnetic-neighbourhood capture through the same staged
+     * Program extraction entry: bounded magnetic-neighborhood capture through the same staged
      * content transaction as the skill path without skill messages. A pending capture publishes
      * no structure reference; the source blocks stay untouched on every rejection. Forced
      * magnetization is a separately authorized, paid and time-limited overlay recorded on the
@@ -441,7 +443,7 @@ public final class MagneticStructureService {
         if (reference != null) selection = StructureCaptureExtractions
                 .sourcePositions(player, reference).orElse(selection);
         if (result.pending()) {
-            var pendingSession = new Session(reference, result.transactionId(), selection, level.getGameTime()).trackExtraction(player);
+            var pendingSession = new Session(reference, result.transactionId(), selection, level.getGameTime(), player);
             pendingSession.report = false;
             pendingSession.program = true;
             registerProgram(player, pendingSession, magneticCells, forceMagnetize);
@@ -449,7 +451,7 @@ public final class MagneticStructureService {
         }
         if (!result.succeeded()) return ProgramResult.rejected(result.status() + ":" + result.detail());
         if (reference == null) return ProgramResult.rejected("committed_without_reference");
-        var session = new Session(reference, null, selection, level.getGameTime()).trackExtraction(player);
+        var session = new Session(reference, null, selection, level.getGameTime(), player);
         session.report = false;
         session.program = true;
         registerProgram(player, session, magneticCells, forceMagnetize);
@@ -607,7 +609,7 @@ public final class MagneticStructureService {
         if (isInvalidVector(target)) return ProgramResult.rejected("invalid_target");
         var level = player.level();
         var block = BlockPos.containing(target);
-        if (!level.hasChunkAt(block) || !level.getWorldBorder().isWithinBounds(block)) {
+        if (!hasChunkAt(level, block) || !level.getWorldBorder().isWithinBounds(block)) {
             return ProgramResult.rejected("target_unavailable");
         }
         var canProject = ProgramSpacePolicy.canProject(player);
@@ -635,7 +637,7 @@ public final class MagneticStructureService {
     /**
      * Program launch entry: one bounded impulse along an explicit direction from the control
      * that already holds the body. Damage is never pre-settled along a preset trajectory; the
-     * session's field and magnetization overlay are withdrawn afterwards while the structure,
+     * session's field and magnetization overlay are withdrawn afterward while the structure,
      * its region and its new inertia are retained.
      */
     public static ProgramResult programLaunch(ServerPlayer player, StructureRef reference, UUID controlId,
@@ -1036,12 +1038,13 @@ public final class MagneticStructureService {
         }
 
         /** Existing hit/adoption sessions never own another capture's extraction lifecycle. */
-        private Session trackExtraction(ServerPlayer actor) {
+        private Session(@Nullable StructureRef reference, @Nullable UUID transactionId,
+                        List<BlockPos> positions, long startedAt, ServerPlayer actor) {
+            this(reference, transactionId, positions, startedAt);
             captureActor = actor;
             captureHost = actor.level();
             captureOperationId = transactionId;
             if (reference != null) observeCapture(actor, reference);
-            return this;
         }
 
         private void observeCapture(ServerPlayer actor, StructureRef observed) {
@@ -1246,7 +1249,7 @@ public final class MagneticStructureService {
             var center = motion.pose().localToWorldPoint(motion.localCenterOfMass());
             if (Double.isFinite(range)
                     ? player.getEyePosition().distanceToSqr(center) > range * range
-                    : (!level.hasChunkAt(BlockPos.containing(center))
+                    : (!hasChunkAt(level, BlockPos.containing(center))
                             || !level.mayInteract(player, BlockPos.containing(center)))) {
                 close();
                 return false;
@@ -1408,7 +1411,7 @@ public final class MagneticStructureService {
             if (Double.isFinite(range)
                     ? player.getEyePosition().distanceToSqr(center) > range * range
                     : (!(player.level() instanceof ServerLevel hostLevel)
-                            || !hostLevel.hasChunkAt(BlockPos.containing(center))
+                            || !hasChunkAt(hostLevel, BlockPos.containing(center))
                             || !hostLevel.mayInteract(player, BlockPos.containing(center)))) {
                 close();
                 return false;
@@ -1452,19 +1455,16 @@ public final class MagneticStructureService {
                     level.getWorldBorder().getMaxX(), level.getMaxY(), level.getWorldBorder().getMaxZ());
             var candidate = followBounds(bounds, predicted, motion.linearVelocity(), FOLLOW_LOOKAHEAD_SECONDS,
                     FOLLOW_TRAILING_MARGIN, level.getMinY(), level.getMaxY(), limits);
-            if (candidate == null || candidate.equals(bounds) || !tryRebind(candidate)) {
-                // A body that can no longer be kept inside a rebaseable region would fail the
-                // region terminally on the next step. Ending the pull keeps the structure.
-                var conservative = followBounds(bounds, occupied, motion.linearVelocity(), FOLLOW_LOOKAHEAD_SECONDS,
-                        FOLLOW_TRAILING_MARGIN, level.getMinY(), level.getMaxY(), limits);
-                if (conservative == null || conservative.equals(bounds) || !tryRebind(conservative)) {
-                    AcademyCraft.LOGGER.warn("Magnetic pull region follow could not rebase {}; ending safely",
-                            reference);
-                    close();
-                    return false;
-                }
-            }
-            return true;
+            if (candidate != null && !candidate.equals(bounds) && tryRebind(candidate)) return true;
+            // A body that can no longer be kept inside a rebaseable region would fail the
+            // region terminally on the next step. Ending the pull keeps the structure.
+            var conservative = followBounds(bounds, occupied, motion.linearVelocity(), FOLLOW_LOOKAHEAD_SECONDS,
+                    FOLLOW_TRAILING_MARGIN, level.getMinY(), level.getMaxY(), limits);
+            if (conservative != null && !conservative.equals(bounds) && tryRebind(conservative)) return true;
+            AcademyCraft.LOGGER.warn("Magnetic pull region follow could not rebase {}; ending safely",
+                    reference);
+            close();
+            return false;
         }
 
         private boolean tryRebind(AABB candidate) {

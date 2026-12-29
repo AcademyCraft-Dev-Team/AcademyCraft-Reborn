@@ -2,7 +2,7 @@ package org.academy.api.client.render.vfxgraph.shape;
 
 import org.joml.Vector3f;
 
-/** Continuous white-matter cross section shared by surface effects and preview/picking tools. */
+/** Continuous white-matter cross-section shared by surface effects and preview/picking tools. */
 public final class SurfaceLaminaGeometry {
     public enum Motion { DISASSEMBLE, REPAIR, FRAGMENT }
 

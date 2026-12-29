@@ -60,7 +60,7 @@ public final class VectorAccelSonicRingVfx implements Vfx {
         spawnTrail(level, centerOrigin, flightDirection, -1);
     }
 
-    static void spawnTrail(ClientLevel level, Vec3 centerOrigin, Vec3 flightDirection, int actorId) {
+    static void spawnTrail(@Nullable ClientLevel level, @Nullable Vec3 centerOrigin, @Nullable Vec3 flightDirection, int actorId) {
         if (level == null || centerOrigin == null || flightDirection == null) return;
         double lenSq = flightDirection.lengthSqr();
         if (!Double.isFinite(lenSq) || lenSq < 1.0e-8) return;

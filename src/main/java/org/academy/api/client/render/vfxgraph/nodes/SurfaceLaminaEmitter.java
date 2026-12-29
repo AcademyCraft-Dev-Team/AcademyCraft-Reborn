@@ -8,7 +8,6 @@ import org.academy.api.client.render.vfxgraph.shape.SurfaceDetailSelector;
 import org.academy.api.client.render.vfxgraph.shape.SurfaceLaminaGeometry;
 import org.academy.api.client.render.vfxgraph.shape.SurfaceSampler;
 import org.academy.api.client.render.vfxgraph.sim.ParticleBuffer;
-import org.academy.api.client.render.vfxgraph.sim.SimContext;
 import org.academy.api.client.render.vfxgraph.sim.SimNode;
 import org.joml.Matrix4f;
 import org.joml.Vector3f;
@@ -76,18 +75,18 @@ public final class SurfaceLaminaEmitter {
         }
         return (buffer, context) -> {
             slots.update(buffer, context);
-            float time = live(context, "time", context.time());
+            float time = FeatherArrayEmitter.live(context, "time", context.time());
             if (time < 0) time = context.time();
-            float globalProgress = Math.clamp(live(context, "progress", time / (repair ? 0.38f : 0.65f)), 0, 1);
-            float strength = Math.clamp(live(context, "strength", 1), 0, 1);
-            float light = Math.clamp(live(context, "light", 1), 0, 1);
-            float density = Math.clamp(live(context, "density", 0.5f), 0, 1);
-            float flexibility = Math.clamp(live(context, "flexibility", 0.5f), 0, 1);
-            float lod = Math.clamp(live(context, "lod", 1), 0.15f, 1);
+            float globalProgress = Math.clamp(FeatherArrayEmitter.live(context, "progress", time / (repair ? 0.38f : 0.65f)), 0, 1);
+            float strength = Math.clamp(FeatherArrayEmitter.live(context, "strength", 1), 0, 1);
+            float light = Math.clamp(FeatherArrayEmitter.live(context, "light", 1), 0, 1);
+            float density = Math.clamp(FeatherArrayEmitter.live(context, "density", 0.5f), 0, 1);
+            float flexibility = Math.clamp(FeatherArrayEmitter.live(context, "flexibility", 0.5f), 0, 1);
+            float lod = Math.clamp(FeatherArrayEmitter.live(context, "lod", 1), 0.15f, 1);
             var sampler = context.sampler(surface);
             // The editor's fallback is one front face, not six coincident body-part surfaces.
             int activePatches = sampler == null ? 1
-                    : Math.clamp(Math.round(live(context, "surface_patches", repair ? patches : 1)), 1, patches);
+                    : Math.clamp(Math.round(FeatherArrayEmitter.live(context, "surface_patches", repair ? patches : 1)), 1, patches);
             int activeStrands = repair ? strands : Math.max(2, strands / activePatches);
             int layoutStrands = activeStrands;
             // Reduce complete joined pairs; never drop just one half of a repair bridge.
@@ -97,13 +96,13 @@ public final class SurfaceLaminaEmitter {
             var detailValue = context.param("surface_detail");
             int detail = detailValue != null && detailValue.type() == ValueType.INT
                     ? SurfaceDetailSelector.validDetail(detailValue.asInt()) : SurfaceDetailSelector.FULL;
-            float width = Math.clamp(live(context, "width", 0.6f), 0.05f, 16);
-            float height = Math.clamp(live(context, "height", 1.8f), 0.05f, 32);
+            float width = Math.clamp(FeatherArrayEmitter.live(context, "width", 0.6f), 0.05f, 16);
+            float height = Math.clamp(FeatherArrayEmitter.live(context, "height", 1.8f), 0.05f, 32);
             min.set(-width / 2, 0, -width / 2); max.set(width / 2, height, width / 2);
             camera.set(context.paramVec3("camera", 0, 0), context.paramVec3("camera", 1, 2), context.paramVec3("camera", 2, -8));
-            long seed = (long) live(context, "seed", 42);
+            long seed = (long) FeatherArrayEmitter.live(context, "seed", 42);
             for (int patch = 0; patch < patches; patch++) {
-                float partProgress = repair ? live(context, PART_PROGRESS[patch], -1) : -1;
+                float partProgress = repair ? FeatherArrayEmitter.live(context, PART_PROGRESS[patch], -1) : -1;
                 float progress = partProgress >= 0 ? Math.clamp(partProgress, 0, 1) : globalProgress;
                 float envelope = smooth(progress / 0.06f) * smooth((1 - progress) / (repair ? 0.2f : 0.28f));
                 for (int strand = 0; strand < strands; strand++) {
@@ -198,11 +197,6 @@ public final class SurfaceLaminaEmitter {
         buffer.setAge(index, progress);
         buffer.setLifetime(index, 1);
         buffer.setLayer(index, LAYER);
-    }
-
-    private static float live(SimContext context, String name, float fallback) {
-        float value = context.paramFloat(name, fallback);
-        return Float.isFinite(value) ? value : fallback;
     }
 
     private static float property(VfxBlock block, String key, float fallback) {

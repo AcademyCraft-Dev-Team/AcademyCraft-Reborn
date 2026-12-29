@@ -4,7 +4,6 @@ import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.mojang.authlib.GameProfile;
 import com.mojang.serialization.MapCodec;
-import io.netty.channel.embedded.EmbeddedChannel;
 import net.minecraft.core.Holder;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.gametest.framework.*;
@@ -24,7 +23,6 @@ import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.ModList;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.RegisterGameTestsEvent;
-import net.neoforged.neoforge.network.registration.NetworkRegistry;
 import net.neoforged.neoforge.registries.RegisterEvent;
 import org.academy.AcademyCraft;
 import org.academy.api.server.ability.AbilitySystemServer;
@@ -32,6 +30,7 @@ import org.academy.api.server.time.*;
 import org.academy.internal.common.ability.AbilityCategories;
 import org.academy.internal.common.ability.Skills;
 import org.academy.internal.common.ability.accelerator.skills.lv4.VectorReflection;
+import org.academy.internal.common.entitycontrol.GameTestConnections;
 import org.jspecify.annotations.NonNull;
 
 import java.lang.reflect.Field;
@@ -65,8 +64,7 @@ public final class AliceTemporalRateGameTests {
         var connection = new Connection(PacketFlow.SERVERBOUND) {
             @Override public boolean isMemoryConnection() { return true; }
         };
-        var channel = new EmbeddedChannel(connection);
-        NetworkRegistry.configureMockConnection(connection);
+        var channel = GameTestConnections.connect(connection);
         level.getServer().getPlayerList().placeNewPlayer(connection, player, cookie);
         player.connection.markClientLoaded();
         // The GameTest server may default to creative, which Alice deliberately excludes.

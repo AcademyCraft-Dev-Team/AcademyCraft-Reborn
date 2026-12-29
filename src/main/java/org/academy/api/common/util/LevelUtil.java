@@ -211,7 +211,7 @@ public class LevelUtil {
                 (position, state) -> canAbilityBreak(level, position, state, breaker));
     }
 
-    /** The admission callback also budgets and protects unsupported neighbouring cells. */
+    /** The admission callback also budgets and protects unsupported neighboring cells. */
     public static boolean destroyBlockSilently(Level level, BlockPos pos, boolean dropBlock,
                                                @Nullable ServerPlayer breaker,
                                                BooleanSupplier stillCurrent,
@@ -527,7 +527,7 @@ public class LevelUtil {
         var pending = new ArrayDeque<BlockPos>();
         var visited = new LongOpenHashSet();
 
-        // Suppress automatic shape propagation here. Otherwise an unsupported plant is routed
+        // Suppress automatic shape propagation here. Otherwise, an unsupported plant is routed
         // through Block.updateOrDestroy -> Level.destroyBlock, which emits event 2001.
         if (level.setBlock(pos, replacement, SILENT_BLOCK_UPDATE_FLAGS)) {
             onRemoved.accept(pos);

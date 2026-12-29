@@ -24,6 +24,8 @@ import org.academy.internal.common.ability.Skills;
 import java.util.Comparator;
 import java.util.function.BooleanSupplier;
 
+import static org.academy.api.server.ability.WorldBlockTargets.hasChunkAt;
+
 /** Plans a single protected world-to-hotbar or hotbar-to-world transfer. */
 public final class MagneticTransfer {
     private MagneticTransfer() {}
@@ -40,7 +42,7 @@ public final class MagneticTransfer {
         int slot = hotbarSlot - 1;
         if (level.getServer() != player.level().getServer() || !level.getServer().isSameThread()
                 || !player.mayBuild() || !level.mayInteract(player, pos)
-                || !level.hasChunkAt(pos) || !level.isInWorldBounds(pos) || !level.getWorldBorder().isWithinBounds(pos)
+                || !hasChunkAt(level, pos) || !level.isInWorldBounds(pos) || !level.getWorldBorder().isWithinBounds(pos)
                 || player.blockActionRestricted(level, pos, player.gameMode.getGameModeForPlayer())) {
             throw new IllegalArgumentException("Magnetic transfer target is protected");
         }

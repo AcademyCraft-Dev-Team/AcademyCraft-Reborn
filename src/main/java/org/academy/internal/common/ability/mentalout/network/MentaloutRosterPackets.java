@@ -181,7 +181,7 @@ public final class MentaloutRosterPackets {
             misidentificationTicks = Math.max(0, misidentificationTicks);
         }
 
-        private static String sanitize(String value, int maxLength, String fallback) {
+        private static String sanitize(@Nullable String value, int maxLength, String fallback) {
             if (value == null || value.isBlank()) return fallback;
             return value.length() <= maxLength ? value : value.substring(0, maxLength);
         }

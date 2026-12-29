@@ -10,7 +10,7 @@ import org.academy.internal.common.ability.accelerator.space.VectorSpaceRuntime;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 
-/** The pearl event can be cancelled or retargeted. Observe the accepted teleport itself. */
+/** The pearl event can be canceled or retargeted. Observe the accepted teleport itself. */
 @Mixin(ThrownEnderpearl.class)
 public abstract class MixinVectorSpacePearl {
     @WrapOperation(method = "onHit", at = @At(value = "INVOKE",

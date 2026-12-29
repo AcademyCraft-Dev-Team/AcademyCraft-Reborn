@@ -52,6 +52,8 @@ import java.util.function.Consumer;
 import java.util.function.Predicate;
 import java.util.function.Supplier;
 
+import static org.academy.api.server.ability.WorldBlockTargets.hasChunkAt;
+
 @EventBusSubscriber(modid = AcademyCraft.MOD_ID)
 public final class VectorSpaceRuntime {
     private static final Map<LivingEntity, List<Watch<LivingEntity>>> WATCHES = new IdentityHashMap<>();
@@ -124,7 +126,7 @@ public final class VectorSpaceRuntime {
         var center = Vec3.atCenterOf(source);
         var eye = observer.getEyePosition();
         if (eye.distanceToSqr(center) > 24 * 24 || !level.isInWorldBounds(source)
-                || !level.getWorldBorder().isWithinBounds(source) || !level.hasChunkAt(source)
+                || !level.getWorldBorder().isWithinBounds(source) || !hasChunkAt(level, source)
                 || StructureBackendRouter.privateBlockPosition(level, source)
                 || level.getBlockState(source).isAir()) return true;
         var hit = WorldBlockTargets.clip(observer, eye, center, ClipContext.Block.OUTLINE);

@@ -107,9 +107,10 @@ public final class MiningWorkPlan {
         return target != null && !target.resolved && worker.equals(target.owner);
     }
     public void changed(BlockPos pos) {
-        if (positionSet.isEmpty() ? !region.contains(pos) : !positionSet.contains(pos)) return;
-        dirty.add(pos.immutable());
-        finalVerified = false;
+        if (positionSet.isEmpty() ? region.contains(pos) : positionSet.contains(pos)) {
+            dirty.add(pos.immutable());
+            finalVerified = false;
+        }
     }
 
     public @Nullable BlockPos claim(UUID worker, Vec3 position, long now, Predicate<BlockPos> exposed) {
@@ -204,7 +205,7 @@ public final class MiningWorkPlan {
         target.resolved = true;
         remaining--; completed++;
         finalVerified = false;
-        // Bound invalidation by the local neighbourhood, independent of total region size.
+        // Bound invalidation by the local neighborhood, independent of total region size.
         if (reasons.containsKey("path")) {
             for (int x = -4; x <= 4; x++) for (int y = -4; y <= 4; y++) for (int z = -4; z <= 4; z++) {
                 if (x * x + y * y + z * z > 16) continue;

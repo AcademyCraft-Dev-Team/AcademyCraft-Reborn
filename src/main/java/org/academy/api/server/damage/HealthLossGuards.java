@@ -53,7 +53,7 @@ public final class HealthLossGuards {
     /**
      * Protects only lethal health submissions made by this synchronous action, after resource
      * absorption. Does not heal, affect nonlethal hits or leave invulnerability on the subject.
-     * A cancelled/rejected write never reports a prevented death. Server thread only.
+     * A canceled/rejected write never reports a prevented death. Server thread only.
      */
     public static <T> ProtectedResult<T> protectDeath(LivingEntity subject, float remainingHealth, Supplier<T> action) {
         if (!Float.isFinite(remainingHealth) || remainingHealth <= 0) {

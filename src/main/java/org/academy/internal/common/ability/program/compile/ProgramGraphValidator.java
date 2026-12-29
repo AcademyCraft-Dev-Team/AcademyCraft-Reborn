@@ -57,10 +57,10 @@ public final class ProgramGraphValidator {
         var resolved = new HashMap<Integer, ResolvedNode>();
         var seenIds = new HashSet<Integer>();
         for (var node : graph.nodes()) {
-            if (node == null || node.id() < 0 || node.id() > MAX_NODE_ID) {
+            if (node.id() < 0 || node.id() > MAX_NODE_ID) {
                 diagnostics.add(ProgramDiagnostic.node(
                         ProgramDiagnosticCode.INVALID_NODE,
-                        node == null ? -1 : node.id()
+                        node.id()
                 ));
                 continue;
             }
@@ -130,10 +130,6 @@ public final class ProgramGraphValidator {
         var inputConnections = new HashMap<ProgramGraph.Endpoint, Integer>();
         var outputConnections = new HashMap<ProgramGraph.Endpoint, Integer>();
         for (var edge : graph.edges()) {
-            if (edge == null) {
-                diagnostics.add(ProgramDiagnostic.graph(ProgramDiagnosticCode.INVALID_EDGE));
-                continue;
-            }
             if (!unique.add(edge)) {
                 diagnostics.add(new ProgramDiagnostic(
                         ProgramDiagnosticCode.DUPLICATE_EDGE,

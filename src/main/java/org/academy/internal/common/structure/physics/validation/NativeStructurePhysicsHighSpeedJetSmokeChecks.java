@@ -478,9 +478,7 @@ final class NativeStructurePhysicsHighSpeedJetSmokeChecks implements AutoCloseab
         float yaw = (float) Math.toDegrees(Math.atan2(-direction.x, direction.z));
         float pitch = (float) -Math.toDegrees(Math.atan2(direction.y, Math.hypot(direction.x, direction.z)));
         player.snapTo(feet.x, feet.y, feet.z, yaw, pitch);
-        player.getAbilities().mayfly = true;
-        player.getAbilities().flying = true;
-        player.onUpdateAbilities();
+        NativePhysicsSmokeSupport.enableFlight(player);
         player.connection.teleport(feet.x, feet.y, feet.z, yaw, pitch);
     }
 

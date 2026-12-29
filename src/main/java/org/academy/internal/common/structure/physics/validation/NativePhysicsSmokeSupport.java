@@ -1,5 +1,7 @@
 package org.academy.internal.common.structure.physics.validation;
 
+import net.minecraft.server.level.ServerPlayer;
+
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.nio.file.Files;
@@ -9,6 +11,12 @@ import java.util.Locale;
 
 final class NativePhysicsSmokeSupport {
     private NativePhysicsSmokeSupport() {}
+
+    static void enableFlight(ServerPlayer player) {
+        player.getAbilities().mayfly = true;
+        player.getAbilities().flying = true;
+        player.onUpdateAbilities();
+    }
 
     static Path verifyDirectory(String role, Path actualDirectory) {
         try {

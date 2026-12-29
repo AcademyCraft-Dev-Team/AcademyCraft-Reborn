@@ -137,18 +137,17 @@ public final class EnergyLaserTowerRenderer
         if (!(length > 0.05) || !Double.isFinite(length)) {
             return;
         }
-        if (!OrientedCylinderBeam.preparePose(poseStack, BEAM_START, delta, (float) length)) {
-            return;
+        if (OrientedCylinderBeam.preparePose(poseStack, BEAM_START, delta, (float) length)) {
+            OrientedCylinderBeam.submitLayer(
+                    nodeCollector, poseStack, (float) length, 0.12f,
+                    POS_COLOR_QUADS_NO_DEPTH_WRITE, 0.35f, 0.85f, 1.0f, 0.55f
+            );
+            OrientedCylinderBeam.submitLayer(
+                    nodeCollector, poseStack, (float) length, 0.045f,
+                    POS_COLOR_QUADS_ADDITIVE, 0.85f, 0.95f, 1.0f, 0.9f
+            );
+            poseStack.popPose();
         }
-        OrientedCylinderBeam.submitLayer(
-                nodeCollector, poseStack, (float) length, 0.12f,
-                POS_COLOR_QUADS_NO_DEPTH_WRITE, 0.35f, 0.85f, 1.0f, 0.55f
-        );
-        OrientedCylinderBeam.submitLayer(
-                nodeCollector, poseStack, (float) length, 0.045f,
-                POS_COLOR_QUADS_ADDITIVE, 0.85f, 0.95f, 1.0f, 0.9f
-        );
-        poseStack.popPose();
     }
 
     @Override

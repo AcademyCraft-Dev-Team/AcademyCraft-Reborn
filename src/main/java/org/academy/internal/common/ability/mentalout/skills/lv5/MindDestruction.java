@@ -150,7 +150,9 @@ public final class MindDestruction extends Skill {
                     || controller.level() != target.level() || now > effect.expiresAt
                     || MentalResistanceManager.isAutomaticallyResistant(target)) {
                 if (target != null) SkillSounds.MIND_DESTRUCTION_PRESSURE.stop(target);
-                    if (controller != null && !controller.hasDisconnected()) SkillSounds.MIND_DESTRUCTION_END.pulse(controller, controller.position(), 4);
+                if (controller != null && !controller.hasDisconnected()) {
+                    SkillSounds.MIND_DESTRUCTION_END.pulse(controller, controller.position(), 4);
+                }
                 close(effect);
                 continue;
             }

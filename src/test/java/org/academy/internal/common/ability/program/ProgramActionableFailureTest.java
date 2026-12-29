@@ -1,5 +1,7 @@
 package org.academy.internal.common.ability.program;
 
+import com.google.gson.JsonObject;
+import com.mojang.serialization.JsonOps;
 import net.minecraft.resources.Identifier;
 import org.academy.AcademyCraft;
 import org.academy.api.common.ability.program.ForwardingProgramTargetResolver;
@@ -18,6 +20,7 @@ import org.junit.jupiter.api.Test;
 
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -47,9 +50,11 @@ class ProgramActionableFailureTest {
         assertEquals(9.0, run(node, config,
                 new ProgramInputView(Map.of("lower", List.of(number(9)), "upper", List.of(number(9)))))
                 .outputs().get("value").value());
+        var wait = Objects.requireNonNull(CommonProgramNodeCatalog.INSTANCE.find(CommonProgramNodeIds.WAIT));
+        var waitConfig = wait.configurationCodec().parse(JsonOps.INSTANCE, new JsonObject()).getOrThrow();
         for (int invalid : List.of(0, 72001)) {
             assertFailure(ProgramVmDiagnostic.WAIT_DURATION_RANGE, "ticks",
-                    () -> run(CommonProgramNodeIds.WAIT, null, new ProgramInputView(Map.of(
+                    () -> run(CommonProgramNodeIds.WAIT, waitConfig, new ProgramInputView(Map.of(
                             "ticks", List.of(new ProgramValue<>(ProgramValueTypes.INTEGER, invalid))))));
         }
     }

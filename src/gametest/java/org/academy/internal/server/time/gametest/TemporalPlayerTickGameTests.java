@@ -3,7 +3,6 @@ package org.academy.internal.server.time.gametest;
 import com.mojang.authlib.GameProfile;
 import com.mojang.serialization.MapCodec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
-import io.netty.channel.embedded.EmbeddedChannel;
 import io.netty.util.ReferenceCountUtil;
 import net.minecraft.core.Holder;
 import net.minecraft.core.registries.Registries;
@@ -33,7 +32,6 @@ import net.minecraft.world.phys.Vec3;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.RegisterGameTestsEvent;
-import net.neoforged.neoforge.network.registration.NetworkRegistry;
 import net.neoforged.neoforge.registries.RegisterEvent;
 import org.academy.AcademyCraft;
 import org.academy.api.common.damage.AbilityHitEffects;
@@ -46,6 +44,7 @@ import org.academy.api.server.time.TemporalPauseSource;
 import org.academy.api.server.time.TemporalScope;
 import org.academy.internal.common.ability.mentalout.control.MentalControlRuntime;
 import org.academy.internal.common.ability.mentalout.skills.lv5.MindDestruction;
+import org.academy.internal.common.entitycontrol.GameTestConnections;
 import org.academy.internal.common.world.damagesource.CategoryDamageRuntime;
 import org.academy.internal.common.world.damagesource.PvpSetting;
 import org.academy.internal.server.time.TemporalRuntime;
@@ -126,8 +125,7 @@ public final class TemporalPlayerTickGameTests {
         var connection = new Connection(PacketFlow.SERVERBOUND) {
             @Override public boolean isMemoryConnection() { return true; }
         };
-        var channel = new EmbeddedChannel(connection);
-        NetworkRegistry.configureMockConnection(connection);
+        var channel = GameTestConnections.connect(connection);
         var server = helper.getLevel().getServer();
         server.getConnection().getConnections().add(connection);
         try {

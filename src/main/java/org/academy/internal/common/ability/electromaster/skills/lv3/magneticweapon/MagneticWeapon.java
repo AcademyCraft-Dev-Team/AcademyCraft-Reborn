@@ -283,14 +283,13 @@ public class MagneticWeapon extends Skill {
                     syncData();
                     return;
                 }
-                var target = level.getEntitiesOfClass(
+                level.getEntitiesOfClass(
                                 LivingEntity.class,
                                 player.getBoundingBox().inflate(radius),
                                 entity -> isEnemy(player, entity) && player.hasLineOfSight(entity)
                         ).stream()
                         .min(Comparator.comparingDouble(player::distanceToSqr))
-                        .orElse(null);
-                if (target != null) startAttack(target, stack);
+                        .ifPresent(target -> startAttack(target, stack));
             }
             syncData();
         }

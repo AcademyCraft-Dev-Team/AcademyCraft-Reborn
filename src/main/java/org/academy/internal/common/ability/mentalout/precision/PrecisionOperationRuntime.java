@@ -1305,8 +1305,8 @@ public final class PrecisionOperationRuntime {
                         var subjects = requireSupportedSet(
                                 input(program, values, node, 0), ControlCapability.FREEZE_AI, player);
                         requireSkill(Skills.MENTAL_STUPOR.get(), player);
-                        cost += subjects.stream().mapToDouble(entity -> controlledCost(
-                                player, entity, MentaloutConfig.precisionStuporCost(player))).sum();
+                        cost = (float) (cost + subjects.stream().mapToDouble(entity -> controlledCost(
+                                player, entity, MentaloutConfig.precisionStuporCost(player))).sum());
                         addSubjects(uniqueSubjects, subjects);
                         actions.add(PendingAction.withSet(
                                 node.id(), node.kind(), subjects, actionExpiresAt(now, node.parameter())));
@@ -1316,8 +1316,8 @@ public final class PrecisionOperationRuntime {
                         var subjects = requireSupportedSet(
                                 input(program, values, node, 0), ControlCapability.RELATION_CONTROL, player);
                         requireSkill(Skills.IMPRESSION_MANIPULATION.get(), player);
-                        cost += subjects.stream().mapToDouble(entity -> controlledCost(
-                                player, entity, MentaloutConfig.precisionImpressionCost(player))).sum();
+                        cost = (float) (cost + subjects.stream().mapToDouble(entity -> controlledCost(
+                                player, entity, MentaloutConfig.precisionImpressionCost(player))).sum());
                         addSubjects(uniqueSubjects, subjects);
                         actions.add(PendingAction.withSet(
                                 node.id(), node.kind(), subjects, actionExpiresAt(now, node.parameter())));
@@ -1357,8 +1357,8 @@ public final class PrecisionOperationRuntime {
                         if (subjects.isEmpty()) {
                             return Evaluation.error(PrecisionGraph.Diagnostic.NO_EFFECTIVE_SUBJECTS, node.id());
                         }
-                        cost += subjects.stream().mapToDouble(entity -> controlledCost(
-                                player, entity, MentaloutConfig.precisionPathCost(player))).sum();
+                        cost = (float) (cost + subjects.stream().mapToDouble(entity -> controlledCost(
+                                player, entity, MentaloutConfig.precisionPathCost(player))).sum());
                         addSubjects(uniqueSubjects, subjects);
                         actions.add(PendingAction.withDestination(
                                 node.id(), node.kind(), subjects, destination, actionExpiresAt(now, node.parameter())));
@@ -1373,8 +1373,8 @@ public final class PrecisionOperationRuntime {
                         if (subjects.isEmpty()) {
                             return Evaluation.error(PrecisionGraph.Diagnostic.NO_EFFECTIVE_SUBJECTS, node.id());
                         }
-                        cost += subjects.stream().mapToDouble(entity -> controlledCost(
-                                player, entity, MentaloutConfig.precisionViewCost(player))).sum();
+                        cost = (float) (cost + subjects.stream().mapToDouble(entity -> controlledCost(
+                                player, entity, MentaloutConfig.precisionViewCost(player))).sum());
                         addSubjects(uniqueSubjects, subjects);
                         actions.add(PendingAction.withBoth(
                                 node.id(), node.kind(), subjects, target, actionExpiresAt(now, node.parameter())));
@@ -1389,8 +1389,8 @@ public final class PrecisionOperationRuntime {
                         if (subjects.isEmpty()) {
                             return Evaluation.error(PrecisionGraph.Diagnostic.NO_EFFECTIVE_SUBJECTS, node.id());
                         }
-                        cost += subjects.stream().mapToDouble(entity -> controlledCost(
-                                player, entity, MentaloutConfig.precisionGuardCost(player))).sum();
+                        cost = (float) (cost + subjects.stream().mapToDouble(entity -> controlledCost(
+                                player, entity, MentaloutConfig.precisionGuardCost(player))).sum());
                         addSubjects(uniqueSubjects, subjects);
                         actions.add(PendingAction.withDestination(
                                 node.id(), node.kind(), subjects, destination, actionExpiresAt(now, node.parameter())));

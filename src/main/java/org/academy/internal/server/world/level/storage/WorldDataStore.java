@@ -65,7 +65,7 @@ public final class WorldDataStore {
                 throw new UncheckedIOException(error);
             }
         }, executor);
-        // New edits during the write can mark the live records dirty again.
+        // New edits during the write operation can mark the live records dirty again.
         dirtyPlayers.values().forEach(Player::clean);
         pending = new PendingSave(dirtyPlayers, write);
         return true;

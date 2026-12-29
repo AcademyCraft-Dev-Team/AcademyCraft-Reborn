@@ -3,10 +3,7 @@ package org.academy.desktop.grapheditor.preview;
 import net.minecraft.client.CameraType;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.Screenshot;
-import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.screens.TitleScreen;
-import net.minecraft.client.input.MouseButtonEvent;
-import net.minecraft.client.input.MouseButtonInfo;
 import net.minecraft.client.tutorial.TutorialSteps;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerPlayer;
@@ -23,7 +20,6 @@ import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
-import net.neoforged.neoforge.client.gui.LoadingErrorScreen;
 import net.neoforged.neoforge.event.tick.EntityTickEvent;
 import org.academy.api.client.render.post.DirectionalFieldRenderer;
 import org.academy.api.common.ability.Skill;
@@ -79,16 +75,7 @@ public final class DarkmatterVfxClientSmoke {
         if (serverFailure != null) throw new IllegalStateException("Server-side visual check failed", serverFailure);
         if (++total > 2800) throw new IllegalStateException("Ability VFX smoke timed out");
         if (mc.level == null) {
-            if (mc.gui.screen() instanceof LoadingErrorScreen warning) {
-                for (var widget : warning.children()) {
-                    if (widget instanceof Button button
-                            && button.getMessage().getString().equals("Proceed to main menu")) {
-                        button.onPress(new MouseButtonEvent(0, 0,
-                                new MouseButtonInfo(0, 0)));
-                        break;
-                    }
-                }
-            }
+            SmokeClient.proceedToMainMenu(mc);
             if (!opened && mc.gui.screen() instanceof TitleScreen) {
                 opened = true;
                 mc.createWorldOpenFlows().openWorld("railgun", mc::stop);

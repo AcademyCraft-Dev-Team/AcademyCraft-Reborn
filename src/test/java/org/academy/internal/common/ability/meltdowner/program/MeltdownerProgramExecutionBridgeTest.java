@@ -93,10 +93,10 @@ class MeltdownerProgramExecutionBridgeTest {
             var edges = new ArrayList<ProgramGraph.Edge>();
             nodes.add(directionNode(1, 0, 0, 1));
             nodes.add(node(2, MeltdownerProgramNodeIds.DIMENSION_CUT, new JsonObject()));
-            edges.add(edge(1, "direction", 2, "direction"));
+            edges.add(edgeToSkill(1, "direction", "direction"));
             if (oriented) {
                 nodes.add(directionNode(3, 1, 0, 0));
-                edges.add(edge(3, "direction", 2, "plane_normal"));
+                edges.add(edgeToSkill(3, "direction", "plane_normal"));
             }
             var graph = new ProgramGraph(nodes, edges);
             assertFalse(definition.compile(graph, Set.of()).valid());
@@ -122,7 +122,7 @@ class MeltdownerProgramExecutionBridgeTest {
                         directionNode(1, 0.0, 0.5, 1.0),
                         node(2, MeltdownerProgramNodeIds.ELECTRON_BEAM, beam)
                 ),
-                List.of(edge(1, "direction", 2, "direction"))
+                List.of(edgeToSkill(1, "direction", "direction"))
         );
         var compiled = assertCompiled(DeclaredProgramDefinitionFixture.require(
                         MeltdownerProgramNodeCatalog.MELTDOWNER)
@@ -151,7 +151,7 @@ class MeltdownerProgramExecutionBridgeTest {
                         node(1, CommonProgramNodeIds.BLOCK_POSITION_CONSTANT, blockPositionConfiguration()),
                         node(2, MeltdownerProgramNodeIds.MINING_BEAM, powerConfiguration())
                 ),
-                List.of(edge(1, "position", 2, "block"))
+                List.of(edgeToSkill(1, "position", "block"))
         );
         var compiled = assertCompiled(DeclaredProgramDefinitionFixture.require(
                         MeltdownerProgramNodeCatalog.MELTDOWNER)
@@ -181,7 +181,7 @@ class MeltdownerProgramExecutionBridgeTest {
                         directionNode(1, 0.0, 0.0, 1.0),
                         node(2, MeltdownerProgramNodeIds.ELECTRON_FAN, fan)
                 ),
-                List.of(edge(1, "direction", 2, "direction"))
+                List.of(edgeToSkill(1, "direction", "direction"))
         );
         var compiled = assertCompiled(DeclaredProgramDefinitionFixture.require(
                         MeltdownerProgramNodeCatalog.MELTDOWNER)
@@ -241,15 +241,10 @@ class MeltdownerProgramExecutionBridgeTest {
         return configuration;
     }
 
-    private static ProgramGraph.Edge edge(
-            int fromNode,
-            String fromPort,
-            int toNode,
-            String toPort
-    ) {
+    private static ProgramGraph.Edge edgeToSkill(int fromNode, String fromPort, String toPort) {
         return new ProgramGraph.Edge(
                 new ProgramGraph.Endpoint(fromNode, fromPort),
-                new ProgramGraph.Endpoint(toNode, toPort)
+                new ProgramGraph.Endpoint(2, toPort)
         );
     }
 

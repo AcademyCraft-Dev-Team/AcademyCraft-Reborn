@@ -82,7 +82,7 @@ public final class ChunkSwapService {
     private static final int CARRIER_RESYNC_STEP_TICKS = 5;
     /** How many staggered resync passes a carried player receives. */
     private static final int CARRIER_RESYNC_PASSES = 2;
-    /** Only the collision-relevant 3x3 neighbourhood is repaired; never the player's whole view distance. */
+    /** Only the collision-relevant 3x3 neighborhood is repaired; never the player's whole view distance. */
     private static final int CARRIER_RESYNC_RADIUS = 1;
 
     private ChunkSwapService() {
@@ -279,8 +279,8 @@ public final class ChunkSwapService {
             var player = swap.player;
             var crossDimension = swap.levelA != swap.levelB;
             // Repair a carrier's destination first. The old full-view pass emitted up to 625 whole chunks
-            // before reaching the centre, which saturated an integrated or dedicated server connection and
-            // left the client colliding with stale terrain until its centre packet finally arrived.
+            // before reaching the center, which saturated an integrated or dedicated server connection and
+            // left the client colliding with stale terrain until its center packet finally arrived.
             for (var carried : swap.carriedPlayers) {
                 if (crossDimension) {
                     // A respawn creates a new client chunk cache; an earlier god-view cache lease belongs
@@ -364,7 +364,7 @@ public final class ChunkSwapService {
 
     private static final ArrayDeque<CarrierResync> CARRIER_RESYNCS = new ArrayDeque<>();
 
-    private static void scheduleCarrierResync(ServerPlayer player, long tick, boolean resetCacheCenter) {
+    private static void scheduleCarrierResync(@Nullable ServerPlayer player, long tick, boolean resetCacheCenter) {
         if (player == null) return;
         var dimension = player.level().dimension();
         for (var pass = 1; pass <= CARRIER_RESYNC_PASSES; pass++) {
@@ -386,7 +386,7 @@ public final class ChunkSwapService {
     }
 
     /**
-     * Re-sends the collision-relevant chunks around a player, centre first.
+     * Re-sends the collision-relevant chunks around a player, center first.
      *
      * <p>Whole-chunk packets carry the current light and make the client re-mark every section for redraw, so
      * this repairs stale blocks and collision in one pass. Limiting the pass to 3x3 avoids the previous
@@ -399,7 +399,7 @@ public final class ChunkSwapService {
         var center = player.chunkPosition();
         if (resetCacheCenter) {
             // Required after a dimension respawn (and after any old god-view stream): otherwise the client
-            // can reject the centre chunk as outside its current cache window.
+            // can reject the center chunk as outside its current cache window.
             player.connection.send(new ClientboundSetChunkCacheCenterPacket(center.x(), center.z()));
         }
         for (var pos : carrierResyncOrder(center, CARRIER_RESYNC_RADIUS)) {
@@ -410,7 +410,7 @@ public final class ChunkSwapService {
         }
     }
 
-    /** Pure, bounded centre-first packet order for carrier recovery. */
+    /** Pure, bounded center-first packet order for carrier recovery. */
     static List<ChunkPos> carrierResyncOrder(ChunkPos center, int requestedRadius) {
         var radius = Math.clamp(requestedRadius, 0, CARRIER_RESYNC_RADIUS);
         var side = radius * 2 + 1;
@@ -666,7 +666,7 @@ public final class ChunkSwapService {
         var chunkX = packet.blockX() >> 4;
         var chunkZ = packet.blockZ() >> 4;
         var owner = ChunkTicketLeaseManager.preloadOwner(player.getUUID()) + ":tp:" + UUID.randomUUID();
-        // A 3x3 neighbourhood, so the safety search has the blocks around the landing spot to work with.
+        // A 3x3 neighborhood, so the safety search has the blocks around the landing spot to work with.
         var region = ChunkLeapRegion.ofChunks(level.dimension(), chunkX - 1, chunkZ - 1, 3, 3);
         runAfterPreload(player, ChunkTicketLeaseManager.acquireAndLoad(level, owner, region), () -> {
             try {
@@ -832,9 +832,9 @@ public final class ChunkSwapService {
      *
      * <p>Two things are needed and neither is a picture. First the client chunk-cache window has to be centred
      * on the target, because {@code ClientChunkCache} discards any chunk packet outside it; the window is moved
-     * with {@link ClientboundSetChunkCacheCenterPacket}, which only reassigns the centre and evicts nothing —
+     * with {@link ClientboundSetChunkCacheCenterPacket}, which only reassigns the center and evicts nothing —
      * chunk slots are addressed by absolute modular coordinates, so the chunks belonging to the player survive
-     * the move and become readable again when the centre returns. Second the chunks themselves must be sent,
+     * the move and become readable again when the center returns. Second the chunks themselves must be sent,
      * which the server can do directly for any loaded chunk.
      *
      * <p>Only the shared dimension can be shown: a client holds one level, so terrain belonging to another
@@ -971,7 +971,7 @@ public final class ChunkSwapService {
     }
 
     /** Cancels callbacks and releases the non-persistent chunks held for an active god view. */
-    private static void invalidateGodView(ServerPlayer player) {
+    private static void invalidateGodView(@Nullable ServerPlayer player) {
         if (player == null) return;
         GOD_VIEW_GENERATIONS.remove(player.getUUID());
         ChunkTicketLeaseManager.release(godViewOwner(player));

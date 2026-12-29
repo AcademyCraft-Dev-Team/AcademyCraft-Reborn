@@ -335,7 +335,7 @@ public final class LiveStructureExtraction implements StructureExtraction {
     @SubscribeEvent
     public static void afterTick(ServerTickEvent.Post event) { LiveExtractionMotion.afterTick(event.getServer()); }
 
-    /** Both the local Post solver and Sable's level solver see these writes before terrain preparation. */
+    /** Both the local Post solver and Sable's level solver see these write operations before terrain preparation. */
     @SubscribeEvent(priority = EventPriority.HIGH)
     public static void beforeTick(ServerTickEvent.Pre event) { LiveExtractionMotion.beforeTerrain(event.getServer()); }
 

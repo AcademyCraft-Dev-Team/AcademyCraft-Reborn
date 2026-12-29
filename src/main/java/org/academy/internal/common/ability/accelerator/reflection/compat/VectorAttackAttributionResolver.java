@@ -168,7 +168,7 @@ public final class VectorAttackAttributionResolver {
         return normalize(defender.getLookAngle());
     }
 
-    private static Vec3 normalize(Vec3 value) {
+    private static Vec3 normalize(@Nullable Vec3 value) {
         if (value == null || !Double.isFinite(value.lengthSqr()) || value.lengthSqr() < 1.0E-8) {
             return Vec3.ZERO;
         }

@@ -41,12 +41,12 @@ import java.util.concurrent.CompletableFuture;
  *
  * <p>Whole {@link LevelChunkSection} objects carry the block and biome payload. Within one level the
  * section arrays are exchanged by reference — O(sections), never block by block, because a chunk holds
- * 65536 blocks and calling {@code setBlockState} per block would fire that many neighbour updates and
+ * 65536 blocks and calling {@code setBlockState} per block would fire that many neighbor updates and
  * client packets. Across levels the arrays have different vertical layouts, so the overlapping
  * absolute-Y band is exchanged through a byte round-trip instead (see {@link ChunkVerticalBand}).
  *
  * <p>Moving block payloads is only the first half. Block entities, entity positions, heightmaps,
- * sky-light columns and lighting all refer either to the old coordinates or the old neighbours, so each
+ * sky-light columns and lighting all refer either to the old coordinates or the old neighbors, so each
  * is relocated or rebuilt explicitly. Each chunk is then re-sent as a single whole-chunk packet rather
  * than a per-block storm.
  */
@@ -58,13 +58,9 @@ final class ChunkRegionSwap {
      * Outcome of a pair swap.
      *
      * <p>Carries the moved players themselves, not just a count: a player who rode a chunk into new terrain
-     * needs its client resynced afterwards, and only the swap knows who that was.
+     * needs its client resynced afterward, and only the swap knows who that was.
      */
-    record Result(int entitiesMoved, List<ServerPlayer> playersMoved, CompletableFuture<Void> lightingTask) {
-        boolean movedPlayers() {
-            return !playersMoved.isEmpty();
-        }
-    }
+    record Result(int entitiesMoved, List<ServerPlayer> playersMoved, CompletableFuture<Void> lightingTask) {}
 
     // ---------------------------------------------------------------- same dimension
 
@@ -92,17 +88,10 @@ final class ChunkRegionSwap {
      * contents, this is still self-inverse: swapping the same pair twice restores both chunks.
      */
     static Result applyAcrossLevels(ServerLevel levelA, LevelChunk chunkA,
-                                    ServerLevel levelB, LevelChunk chunkB,
-                                    ChunkLeapRegion regionA, ChunkLeapRegion regionB, boolean movePlayers) {
-        return applyAcrossLevels(levelA, chunkA, levelB, chunkB, regionA, regionB, movePlayers, null);
-    }
-
-    static Result applyAcrossLevels(ServerLevel levelA, LevelChunk chunkA,
-                                    ServerLevel levelB, LevelChunk chunkB,
-                                    ChunkLeapRegion regionA, ChunkLeapRegion regionB, boolean movePlayers, @Nullable ServerPlayer actor) {
+                                    ServerLevel levelB, LevelChunk chunkB) {
         var band = ChunkVerticalBand.overlap(levelA, levelB);
         if (band.isEmpty()) return new Result(0, List.of(), CompletableFuture.completedFuture(null));
-        return applyBatch(levelA, levelB, List.of(new Pair(chunkA, chunkB)), movePlayers, actor);
+        return applyBatch(levelA, levelB, List.of(new Pair(chunkA, chunkB)), false, null);
     }
 
     // ---------------------------------------------------------------- shared pipeline
@@ -272,7 +261,7 @@ final class ChunkRegionSwap {
      *
      * <p>Section objects cannot be shared between levels (their palette factories differ), so the
      * payload is decoded into copies so rollback can restore the original section references even if a
-     * palette fails halfway through the exchange. {@code recalcBlockCounts()} is required afterwards:
+     * palette fails halfway through the exchange. {@code recalcBlockCounts()} is required afterward:
      * the wire format carries only the block and fluid counts, so the random-tick counters would
      * otherwise keep the previous section's values.
      */

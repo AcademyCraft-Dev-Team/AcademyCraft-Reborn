@@ -707,8 +707,15 @@ public final class SubLevelRuntime {
                 terrainNeedsUpdate = false;
             }
         }
-        recordPhases(work, StructureSimulationBudget.Phase.TERRAIN_SCAN,
-                System.nanoTime() - terrainStart, terrainUpdated ? 1 : 0);
+        var terrainPhase = StructureSimulationBudget.Phase.TERRAIN_SCAN;
+        long terrainElapsed = System.nanoTime() - terrainStart;
+        long workUnits = terrainUpdated ? 1 : 0;
+        if (!work.isEmpty()) {
+            long perStructure = Math.max(0L, terrainElapsed / work.size());
+            for (var item : work) {
+                budget.record(host, item.reference(), terrainPhase, perStructure, workUnits);
+            }
+        }
         long physicsStart = System.nanoTime();
         var blocked = new LinkedHashSet<SubLevelId>();
         if (terrain != null) {
@@ -780,15 +787,6 @@ public final class SubLevelRuntime {
         if (plan != null && Boolean.getBoolean("academy.sublevel.budgetLog")) {
             AcademyCraft.LOGGER.debug("SubLevel budget tick={} scheduled={} deferred={}",
                     serverTick, plan.scheduled().size(), plan.deferred().size());
-        }
-    }
-
-    private void recordPhases(List<StructureSimulationBudget.WorkItem> work,
-                              StructureSimulationBudget.Phase phase, long elapsedNanos, long workUnits) {
-        if (work.isEmpty()) return;
-        long perStructure = Math.max(0L, elapsedNanos / work.size());
-        for (var item : work) {
-            budget.record(host, item.reference(), phase, perStructure, workUnits);
         }
     }
 

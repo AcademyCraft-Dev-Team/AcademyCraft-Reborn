@@ -129,7 +129,7 @@ public final class ChunkSwapGameTests {
         /**
          * Exercise the write/read round-trip the cross-dimension path depends on.
          *
-         * <p>Cross-dimension swaps cannot share section objects between levels, so they serialise a
+         * <p>Cross-dimension swaps cannot share section objects between levels, so they serialize a
          * section and read it back in place. That primitive needs a real level (its palette factory and
          * registry access), which is why it is verified here rather than in a unit test.
          */
@@ -643,12 +643,11 @@ public final class ChunkSwapGameTests {
                                     .hasOnlyAir(),
                             "the glowstone must make the target section non-empty before the direct exchange");
 
-                    var regionA = ChunkLeapRegion.ofChunks(
+                    ChunkLeapRegion.ofChunks(
                             overworld.dimension(), sourceChunkX, CHUNK_A_Z, 1, 1);
-                    var regionB = ChunkLeapRegion.ofChunks(
+                    ChunkLeapRegion.ofChunks(
                             nether.dimension(), targetChunkX, CHUNK_A_Z, 1, 1);
-                    var result = ChunkRegionSwap.applyAcrossLevels(
-                            overworld, chunkA, nether, chunkB, regionA, regionB, false);
+                    var result = ChunkRegionSwap.applyAcrossLevels(overworld, chunkA, nether, chunkB);
 
                     helper.assertTrue(overworld.getBlockState(sourceMarker).is(Blocks.GLOWSTONE),
                             "the non-empty Nether section must move into the empty Overworld section");
@@ -735,10 +734,10 @@ public final class ChunkSwapGameTests {
         }
 
         /**
-         * Plants a block, serialises the containing section, reads it back, and checks the block
+         * Plants a block, serializes the containing section, reads it back, and checks the block
          * survived — the primitive the cross-dimension path is built on.
          *
-         * <p>The same section is written and read in place, so the block must be identical afterwards;
+         * <p>The same section is written and read in place, so the block must be identical afterward;
          * if the palette or storage round-trip were lossy, the block would change or vanish.
          */
         private void sectionByteRoundTrip(GameTestHelper helper, ServerLevel level, LevelChunk chunk,

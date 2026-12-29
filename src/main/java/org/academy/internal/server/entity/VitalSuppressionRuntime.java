@@ -75,7 +75,7 @@ public final class VitalSuppressionRuntime {
         if (ActorVectorReflection.protectedInstance(subject)
                 || abyss && !Float.isNaN(VectorHealthLedger.protectedHealth(subject))) return INACTIVE;
         float current = abyss ? committedHealth : TrueHealthOffsetRuntime.effectiveHealth(subject);
-        float health = Float.isFinite(current) ? Math.min(Math.max(0, current), committedHealth) : committedHealth;
+        float health = Float.isFinite(current) ? Math.clamp(current, Math.min(0.0f, committedHealth), committedHealth) : committedHealth;
         VitalSuppressionState state;
         synchronized (STATES) {
             state = STATES.computeIfAbsent(subject, ignored -> new VitalSuppressionState());
@@ -129,7 +129,7 @@ public final class VitalSuppressionRuntime {
         if (!Float.isFinite(observed)) return ceiling;
         // Compatibility getters may start from raw storage after the base getter applied its offset.
         float offsetHealth = TrueHealthOffsetRuntime.applyStoredOffset(subject, observed);
-        return Math.min(Math.max(0, offsetHealth), ceiling);
+        return Math.clamp(offsetHealth, Math.min(0.0f, ceiling), ceiling);
     }
 
     public static boolean isRawRead(LivingEntity subject) {

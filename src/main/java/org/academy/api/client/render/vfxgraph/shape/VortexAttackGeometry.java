@@ -7,7 +7,7 @@ import org.jspecify.annotations.Nullable;
 import java.util.Objects;
 
 /**
- * Reusable vortex deformation around an animated spine with a travelling whip bend. +Y is up, +Z is forward.
+ * Reusable vortex deformation around an animated spine with a traveling whip bend. +Y is up, +Z is forward.
  * Configure once per emitter branch, then reuse for core, filaments, highlights and shreds.
  * No camera/player dependency: target coordinates are in the emitter's local space.
  */
@@ -16,7 +16,6 @@ public final class VortexAttackGeometry {
     private final float[] whipX = new float[WHIP_SEGMENTS + 1];
     private final float[] whipY = new float[WHIP_SEGMENTS + 1];
     private final float[] whipZ = new float[WHIP_SEGMENTS + 1];
-    private final Vector3f idle = new Vector3f();
     private final Vector3f direction = new Vector3f();
     private final Vector3f swingNormal = new Vector3f();
     private final Vector3f before = new Vector3f();

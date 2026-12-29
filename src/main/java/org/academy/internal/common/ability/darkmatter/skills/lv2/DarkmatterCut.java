@@ -73,8 +73,6 @@ public final class DarkmatterCut extends Skill {
     static final double RADIUS = 7.0;
     static final double SIX_WINGS_RADIUS = 24.0;
     static final double MIN_DOT = 0.5;
-    static final float BASE_DAMAGE = 12.0f;
-    static final float SIX_WINGS_DAMAGE = 16.0f;
     static final float MATTER_COST = 3.0f;
     private static final Identifier PENETRATION_ID = AcademyCraft.academy(
             "darkmatter_cut_phase_penetration");

@@ -18,7 +18,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * <ul>
  *   <li>the Nether showed a flat sheet of bedrock, because a per-column "thin layer" test could not see the
  *       lid when rock was welded to it;</li>
- *   <li>plains showed grey-brown stone, because a shallow cave is also "a solid level with air below it",
+ *   <li>plains showed gray-brown stone, because a shallow cave is also "a solid level with air below it",
  *       so it was classified as a roof and the map drew the cave ceiling instead of the grass above it.</li>
  * </ul>
  * {@link MapTileBuilder#isRoofPlane} is what separates those cases, and

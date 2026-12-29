@@ -139,7 +139,7 @@ public final class MisakaPanelSupport {
 
     /**
      * Same-dimension sister already loaded for this player. Gate and reach stay with the
-     * caller so pickup (range first) and panel packets (allow then touch then range) keep
+     * caller so pickup (range first) and panel packets (allow, then touch, then range) keep
      * their existing order.
      */
     public static @Nullable SisterInteraction load(ServerPlayer player, UUID entityUuid) {

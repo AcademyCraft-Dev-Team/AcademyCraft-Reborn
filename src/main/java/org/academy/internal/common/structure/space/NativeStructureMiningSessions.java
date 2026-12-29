@@ -40,6 +40,8 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 
+import static org.academy.api.server.ability.WorldBlockTargets.hasChunkAt;
+
 /** One server-owned mining lease per connection. The player never leaves the visible host world. */
 @EventBusSubscriber(modid = AcademyCraft.MOD_ID)
 public final class NativeStructureMiningSessions {
@@ -69,7 +71,7 @@ public final class NativeStructureMiningSessions {
         Objects.requireNonNull(proposed, "proposed");
         var server = player.level().getServer();
         requireThread(server);
-        if (requestId <= 0 || player.connection == null) return;
+        if (invalidRequest(player, requestId)) return;
         var client = client(player);
         if (client.dispatching || requestId <= client.highestRequest) {
             reject(player, client, requestId, proposed);
@@ -315,7 +317,7 @@ public final class NativeStructureMiningSessions {
         int maxZ = Mth.floor(Math.nextDown(bounds.maxZ));
         if ((long) (maxX - minX + 1) * (maxY - minY + 1) * (maxZ - minZ + 1) > 64) return true;
         for (var cell : BlockPos.betweenClosed(minX, minY, minZ, maxX, maxY, maxZ)) {
-            if (host.isOutsideBuildHeight(cell) || !host.hasChunkAt(cell)
+            if (host.isOutsideBuildHeight(cell) || !hasChunkAt(host, cell)
                     || !host.getWorldBorder().isWithinBounds(cell) || !host.mayInteract(player, cell)) return true;
         }
         return false;
@@ -323,7 +325,7 @@ public final class NativeStructureMiningSessions {
 
     private static boolean localUnavailable(ServerLevel storage, BlockPos position) {
         return !NativeStructureDimensions.contains(position) || storage.isOutsideBuildHeight(position)
-                || !storage.hasChunkAt(position);
+                || !hasChunkAt(storage, position);
     }
 
     private static Client client(ServerPlayer player) {
@@ -333,9 +335,17 @@ public final class NativeStructureMiningSessions {
         }
     }
 
+    private static boolean invalidRequest(ServerPlayer player, long requestId) {
+        return requestId <= 0 || player.connection == null;
+    }
+
+    private static boolean acceptsProgress(ServerPlayer player) {
+        return player.connection != null && player.connection.isAcceptingMessages();
+    }
+
     private static @Nullable Session matching(ServerPlayer player, long requestId) {
         requireThread(player.level().getServer());
-        if (requestId <= 0 || player.connection == null) return null;
+        if (invalidRequest(player, requestId)) return null;
         synchronized (SERVERS) {
             var clients = SERVERS.get(player.level().getServer());
             var client = clients == null ? null : clients.get(player.connection);
@@ -375,13 +385,13 @@ public final class NativeStructureMiningSessions {
         for (var player : session.host.players()) {
             if (player.position().distanceToSqr(point) <= BROADCAST_RANGE_SQUARED) recipients.add(player);
         }
-        session.recipients.removeIf(player -> player.connection == null || !player.connection.isAcceptingMessages()
+        session.recipients.removeIf(player -> !acceptsProgress(player)
                 || player.connection.getPlayer() != player);
         // A recipient that moved away still needs the clear packet for its previous projection.
         if (stage < 0) recipients.addAll(session.recipients);
         else session.recipients.addAll(recipients);
         for (var recipient : recipients) {
-            if (recipient.connection != null && recipient.connection.isAcceptingMessages()) {
+            if (acceptsProgress(recipient)) {
                 NativeStructureMiningProgressPacket.send(recipient, session.requestId, sequence, session.player.getId(),
                         session.handle.reference(), session.initialHit.runtimeId(), session.position,
                         Block.getId(session.before.state()), stage, status);

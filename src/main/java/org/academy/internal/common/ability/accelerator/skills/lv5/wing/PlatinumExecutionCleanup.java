@@ -24,7 +24,7 @@ final class PlatinumExecutionCleanup {
     private PlatinumExecutionCleanup() {
     }
 
-    static boolean register(UUID executionId, Entity target, long gameTime) {
+    static boolean register(@Nullable UUID executionId, @Nullable Entity target, long gameTime) {
         if (executionId == null || target == null) return false;
         var graph = scan(target);
         graph.objects.remove(target);
@@ -160,7 +160,7 @@ final class PlatinumExecutionCleanup {
                 return;
             }
             if (isHealthField(name) && Number.class.isAssignableFrom(box(type))) {
-                writeNumber(field, controller, type, 0);
+                zeroNumber(field, controller, type);
                 return;
             }
             var value = read(field, controller);
@@ -268,13 +268,13 @@ final class PlatinumExecutionCleanup {
         }
     }
 
-    private static void writeNumber(Field field, Object owner, Class<?> type, int value) {
-        if (type == byte.class || type == Byte.class) write(field, owner, (byte) value);
-        else if (type == short.class || type == Short.class) write(field, owner, (short) value);
-        else if (type == int.class || type == Integer.class) write(field, owner, value);
-        else if (type == long.class || type == Long.class) write(field, owner, (long) value);
-        else if (type == float.class || type == Float.class) write(field, owner, (float) value);
-        else if (type == double.class || type == Double.class) write(field, owner, (double) value);
+    private static void zeroNumber(Field field, Object owner, Class<?> type) {
+        if (type == byte.class || type == Byte.class) write(field, owner, (byte) 0);
+        else if (type == short.class || type == Short.class) write(field, owner, (short) 0);
+        else if (type == int.class || type == Integer.class) write(field, owner, 0);
+        else if (type == long.class || type == Long.class) write(field, owner, 0L);
+        else if (type == float.class || type == Float.class) write(field, owner, 0.0f);
+        else if (type == double.class || type == Double.class) write(field, owner, 0.0);
     }
 
     private static Class<?> box(Class<?> type) {

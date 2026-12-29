@@ -27,7 +27,7 @@ public record StructureCaptureResult(
         Objects.requireNonNull(status, "status");
         Objects.requireNonNull(structure, "structure");
         Objects.requireNonNull(problemPosition, "problemPosition");
-        detail = detail == null ? "" : detail;
+        detail = Objects.toString(detail, "");
         affectedBlocks = Math.max(0, affectedBlocks);
     }
 

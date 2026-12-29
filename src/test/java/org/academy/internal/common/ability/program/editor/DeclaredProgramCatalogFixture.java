@@ -17,8 +17,8 @@ public final class DeclaredProgramCatalogFixture {
         for (var entry : live.entries()) {
             var group = entry.type() instanceof ProgramGroupAction<?> grouped ? grouped : null;
             var type = group == null ? entry.type() : group.original();
-            if (type instanceof ProgramFactorCatalog.Adapter<?> adapter && adapter.source().equals(entry.id())) {
-                type = adapter.original();
+            if (type instanceof ProgramFactorCatalog.Adapter<?>(var source, var wrapped) && source.equals(entry.id())) {
+                type = wrapped;
             }
             if (type != entry.type()) entry = original(entry, type);
             entries.put(entry.id(), entry);

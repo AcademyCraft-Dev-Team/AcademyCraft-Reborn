@@ -28,8 +28,12 @@ public final class TemporalSpatialPresentation {
         TemporalBlockEntityPresentation.reset();
     }
 
+    private static boolean hasNoFields(ClientLevel current) {
+        return current != level || fields.length == 0;
+    }
+
     public static boolean hasLocalSpheres(ClientLevel current) {
-        if (current != level || fields.length == 0) return false;
+        if (hasNoFields(current)) return false;
         for (var field : fields) {
             if (field.radius() != 0.0D) return true;
         }
@@ -37,12 +41,12 @@ public final class TemporalSpatialPresentation {
     }
 
     public static double scale(ClientLevel current, int channel, double x, double y, double z) {
-        if (current != level || fields.length == 0) return 1.0D;
+        if (hasNoFields(current)) return 1.0D;
         return scale(fields, channel, x, y, z, null);
     }
 
     public static double particleScale(ClientLevel current, @Nullable UUID emitter, double x, double y, double z) {
-        if (current != level || fields.length == 0) return 1.0D;
+        if (hasNoFields(current)) return 1.0D;
         if (emitter != null && TemporalReplayClient.active()) {
             var track = TemporalReplayClient.track(x, y, z);
             if (track != null && track.playing()) {

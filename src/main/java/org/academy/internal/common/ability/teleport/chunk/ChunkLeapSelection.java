@@ -40,7 +40,7 @@ public record ChunkLeapSelection(ResourceKey<Level> dimension, int originChunkX,
     }
 
     public ChunkLeapSelection {
-        // Normalise: offsets are never negative, or the origin would not be the top-left corner.
+        // Normalize: offsets are never negative, or the origin would not be the top-left corner.
         offsets = List.copyOf(offsets.size() > MAX_CHUNKS ? offsets.subList(0, MAX_CHUNKS) : offsets);
     }
 
@@ -107,13 +107,13 @@ public record ChunkLeapSelection(ResourceKey<Level> dimension, int originChunkX,
         return ChunkLeapRegion.ofChunks(dimension, originChunkX, originChunkZ, maxDx + 1, maxDz + 1);
     }
 
-    /** Block position of a chunk's centre at the given surface height. */
+    /** Block position of a chunk's center at the given surface height. */
     public static BlockPos centreBlock(ChunkPos chunk, int y) {
         return new BlockPos(chunk.getMinBlockX() + 8, y, chunk.getMinBlockZ() + 8);
     }
 
     /**
-     * Rebuilds a selection from a sequence of chunk positions, normalising to a top-left origin.
+     * Rebuilds a selection from a sequence of chunk positions, normalizing to a top-left origin.
      *
      * <p>Used by the client when the player edits the selection by hand; the result is what gets
      * transmitted, so both sides iterate the same offsets in the same order.

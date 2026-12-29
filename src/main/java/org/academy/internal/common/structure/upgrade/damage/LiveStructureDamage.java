@@ -127,7 +127,7 @@ public final class LiveStructureDamage implements StructureDamage {
     }
 
     @Override public StructureCutDamage.Result cut(Authority authority, StructureCutDamage.Request cut) {
-        // Round up: the float broad phase must enclose the double-precision blade cross section.
+        // Round up: the float broad phase must enclose the double-precision blade cross-section.
         double exactRadius = Math.hypot(cut.halfWidth(), cut.halfThickness());
         float radius = (float) exactRadius;
         if (radius < exactRadius) radius = Math.nextUp(radius);
@@ -291,7 +291,7 @@ public final class LiveStructureDamage implements StructureDamage {
                         limit = selection.entry; detail = "damage_path_change_budget"; status = StructureOperation.Status.BLOCKED; break;
                     }
                     var target = selection.target;
-                    // A previous block's vanilla neighbour update may already have removed this
+                    // A previous block's vanilla neighbor update may already have removed this
                     // cell. Empty, loaded content is clear; never reuse an inactive plot address.
                     if (target.alreadyGone(op)) continue;
                     if (!allowed(context) || !target.current(op, revisions)) {
@@ -508,7 +508,7 @@ public final class LiveStructureDamage implements StructureDamage {
             // identities in this fixed world region; stable cell keys still prevent repeat breaks.
             for (var domain : StructureBackendRouter.damageDomains(host,
                     DamageRegion.bounds(operation.request.center(), operation.request.radius()), 256)) {
-                if (!operation.accepts(domain)) continue;
+                if (operation.excludes(domain)) continue;
                 var key = new Activation(domain.handle().reference(), domain.handle().runtimeId());
                 if (operation.activations.contains(key)) continue;
                 if (operation.activations.size() >= 512) throw new IllegalStateException("damage_activation_budget");
@@ -778,26 +778,26 @@ public final class LiveStructureDamage implements StructureDamage {
             for (var domain : domains) initialSources.add(stable(domain.handle().reference()));
             // Structures go first so a large terrain sphere cannot starve moving targets.
             for (var domain : domains) {
-                if (!accepts(domain)) continue;
+                if (excludes(domain)) continue;
                 activations.add(new Activation(domain.handle().reference(), domain.handle().runtimeId()));
                 cursors.add(cursor(domain));
             }
             if (request.targets().host()) cursors.add(new Cursor(null, DamageRegion.cells(request.center(), request.radius(),
                     new AABB(-30_000_000, host.getMinY(), -30_000_000, 30_000_000, host.getMaxY(), 30_000_000))));
         }
-        boolean accepts(DamageDomain domain) {
+        boolean excludes(DamageDomain domain) {
             var reference = domain.handle().reference();
-            if (request.targets().includes(reference) || targetFamily.contains(stable(reference))) return true;
+            if (request.targets().includes(reference) || targetFamily.contains(stable(reference))) return false;
             // Already separate bodies are independent targets. Only children created during
             // this operation may extend its source ownership selection.
-            if (!request.targets().descendants() || initialSources.contains(stable(reference))) return false;
+            if (!request.targets().descendants() || initialSources.contains(stable(reference))) return true;
             var metadata = LiveStructureProvenance
                     .metadata(context.host().getServer(), reference).orElse(null);
             if (metadata != null && metadata.createdGameTime() >= started
                     && metadata.parent().map(value -> targetFamily.contains(stable(value))).orElse(false)) {
-                targetFamily.add(stable(reference)); return true;
+                targetFamily.add(stable(reference)); return false;
             }
-            return false;
+            return true;
         }
         private static StructureRef stable(StructureRef value) {
             return new StructureRef(value.id(), value.dimension(), value.backend(), 0);

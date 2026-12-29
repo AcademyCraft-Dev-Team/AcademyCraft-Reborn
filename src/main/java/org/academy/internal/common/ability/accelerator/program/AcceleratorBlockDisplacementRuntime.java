@@ -20,6 +20,8 @@ import org.academy.internal.common.ability.electromaster.skills.lv3.MagnetManipu
 
 import java.util.*;
 
+import static org.academy.api.server.ability.WorldBlockTargets.hasChunkAt;
+
 /**
  * Guides program-displaced blocks with the same homing profile as Magnet Manipulation.
  */
@@ -32,16 +34,6 @@ public final class AcceleratorBlockDisplacementRuntime {
             Collections.newSetFromMap(new IdentityHashMap<>());
 
     private AcceleratorBlockDisplacementRuntime() {
-    }
-
-    static Movement start(
-            ServerPlayer player,
-            BlockPos source,
-            BlockPos destination,
-            BlockState state,
-            double maximumSpeed
-    ) {
-        return start(player, source, destination, state, maximumSpeed, null);
     }
 
     static Movement start(ServerPlayer player, BlockPos source, BlockPos destination, BlockState state,
@@ -133,7 +125,7 @@ public final class AcceleratorBlockDisplacementRuntime {
                 return;
             }
             if (++controlledTicks > MAX_CONTROL_TICKS
-                    || !level.hasChunkAt(destination)
+                    || !hasChunkAt(level, destination)
                     || !level.getWorldBorder().isWithinBounds(destination)) {
                 releaseToGravity();
                 return;
@@ -196,11 +188,11 @@ public final class AcceleratorBlockDisplacementRuntime {
         void rollback() {
             finish();
             if (!fallingBlock.isRemoved()) fallingBlock.discard();
-            if (placed && level.hasChunkAt(destination)
+            if (placed && hasChunkAt(level, destination)
                     && level.getBlockState(destination).equals(state)) {
                 level.setBlock(destination, Blocks.AIR.defaultBlockState(), BLOCK_UPDATE_FLAGS);
             }
-            if (level.hasChunkAt(source) && level.getBlockState(source).isAir()) {
+            if (hasChunkAt(level, source) && level.getBlockState(source).isAir()) {
                 level.setBlock(source, state, BLOCK_UPDATE_FLAGS);
             }
         }

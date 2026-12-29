@@ -699,16 +699,17 @@ public final class LaminarCutter extends Skill {
         }
 
         private static void disarm(ServerPlayer owner, LivingEntity target) {
-            if (!EntityMotionGuard.canManipulateEquipmentFrom(owner, target)) return;
-            var held = target.getMainHandItem();
-            if (held.isEmpty()) return;
-            var droppedStack = held.copy();
-            target.setItemSlot(EquipmentSlot.MAINHAND, ItemStack.EMPTY);
-            var dropped = new ItemEntity(
-                    target.level(), target.getX(), target.getEyeY(), target.getZ(), droppedStack);
-            dropped.setPickUpDelay(30);
-            dropped.setDeltaMovement(owner.getLookAngle().normalize().scale(0.35).add(0.0, 0.2, 0.0));
-            target.level().addFreshEntity(dropped);
+            if (EntityMotionGuard.canManipulateEquipmentFrom(owner, target)) {
+                var held = target.getMainHandItem();
+                if (held.isEmpty()) return;
+                var droppedStack = held.copy();
+                target.setItemSlot(EquipmentSlot.MAINHAND, ItemStack.EMPTY);
+                var dropped = new ItemEntity(
+                        target.level(), target.getX(), target.getEyeY(), target.getZ(), droppedStack);
+                dropped.setPickUpDelay(30);
+                dropped.setDeltaMovement(owner.getLookAngle().normalize().scale(0.35).add(0.0, 0.2, 0.0));
+                target.level().addFreshEntity(dropped);
+            }
         }
 
         private static void applyFracture(ServerPlayer owner, LivingEntity target) {

@@ -28,6 +28,8 @@ import java.util.ArrayList;
 import java.util.LinkedHashSet;
 import java.util.Set;
 
+import static org.academy.api.server.ability.WorldBlockTargets.hasChunkAt;
+
 /** Bounded pending program shots, anchored to the coordinates supplied by the node. */
 @EventBusSubscriber(modid = AcademyCraft.MOD_ID)
 public final class ProgramBeamRuntime {
@@ -158,7 +160,7 @@ public final class ProgramBeamRuntime {
         boolean available() {
             return (projection == null ? owner.level() == level : level == projection.level() && loaded(projection, owner, path))
                     && owner.isAlive() && !owner.hasDisconnected()
-                    && pulse.skill().isEnabled(owner) && level.hasChunkAt(BlockPos.containing(path.start()));
+                    && pulse.skill().isEnabled(owner) && hasChunkAt(level, BlockPos.containing(path.start()));
         }
 
         boolean fire() {

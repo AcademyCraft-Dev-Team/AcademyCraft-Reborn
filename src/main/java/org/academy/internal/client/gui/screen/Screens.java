@@ -30,6 +30,7 @@ public final class Screens {
                         var windGenMenu = MenuTypes.WIND_GEN.get().create(containerId, inventory);
                         var windGenScreen = WindGenScreen.Companion.create(windGenMenu, inventory, Component.literal(title), pos);
                         if (windGenScreen != null) {
+                            windGenScreen.getMenu().readOpeningData(buf);
                             Minecraft.getInstance().player.containerMenu = windGenScreen.getMenu();
                         }
                         Minecraft.getInstance().gui.setScreen(windGenScreen);
@@ -50,6 +51,7 @@ public final class Screens {
                         var menu = MenuTypes.NODE.get().create(containerId, inventory);
                         var screen = WirelessNodeScreen.Companion.create(menu, inventory, Component.literal(title), pos);
                         if (screen != null) {
+                            screen.getMenu().readOpeningData(buf);
                             Minecraft.getInstance().player.containerMenu = screen.getMenu();
                         }
                         Minecraft.getInstance().gui.setScreen(screen);
@@ -82,6 +84,7 @@ public final class Screens {
                         var factoryMenu = MenuTypes.SOLAR_GEN.get().create(containerId, inventory);
                         var screen = SolarGenScreen.Companion.create(factoryMenu, inventory, Component.literal(title), pos);
                         if (screen != null) {
+                            screen.getMenu().readOpeningData(buf);
                             Minecraft.getInstance().player.containerMenu = screen.getMenu();
                         }
                         Minecraft.getInstance().gui.setScreen(screen);

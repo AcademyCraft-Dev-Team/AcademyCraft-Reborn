@@ -15,13 +15,14 @@ import static org.junit.jupiter.api.Assertions.*;
 
 class AnimatedMaterialSurfaceTest {
     @Test void frozenAndAnimatedRimsLoseColorAndEmissiveLightTogether() {
+        var actor = new Object();
         var frame = new Frame(new Vec3(1,1,1),0);
         var half = MaterialGrid.box(0,0,0,8,16,16).withHeat(MaterialHeat.COLD.touch(MaterialGrid.FULL, 10));
         var source = triangle(0);
         var frozen = MaterialSurface.freeze(source, frame, half, MaterialGrid.FULL);
         int previous = Integer.MAX_VALUE;
         for (int now : new int[]{10, 1260, 2410}) {
-            var live = AnimatedMaterialSurface.animate(frame, source, frame, half, MaterialGrid.FULL, now);
+            var live = AnimatedMaterialSurface.animate(actor, source, frame, half, MaterialGrid.FULL, now);
             var piece = MaterialSurface.shade(frozen, half, now);
             assertEquals(live.triangles().stream().map(t -> t.a().color()).toList(),
                     piece.triangles().stream().map(t -> t.a().color()).toList());
@@ -33,11 +34,12 @@ class AnimatedMaterialSurfaceTest {
     }
 
     @Test void woundFollowsThePosedTriangleAndKeepsInterpolatedUvs() {
+        var actor = new Object();
         var frame = new Frame(new Vec3(1,1,1),0);
         var half = MaterialGrid.box(0,0,0,8,16,16);
-        var first = AnimatedMaterialSurface.animate(frame,triangle(0),frame,half,MaterialGrid.FULL, 0);
+        var first = AnimatedMaterialSurface.animate(actor,triangle(0),frame,half,MaterialGrid.FULL, 0);
         var refreshed = half.withHeat(MaterialHeat.COLD.touch(MaterialGrid.FULL, 1));
-        var posed = AnimatedMaterialSurface.animate(frame,triangle(.25),frame,refreshed,MaterialGrid.FULL, 2401);
+        var posed = AnimatedMaterialSurface.animate(actor,triangle(.25),frame,refreshed,MaterialGrid.FULL, 2401);
         assertFalse(first.isEmpty());
         var colors = first.triangles().stream().map(tri -> tri.a().color()).distinct().toList();
         assertEquals(3, colors.size());

@@ -127,12 +127,13 @@ public final class MentalStupor extends Skill {
 
         @SubscribePacket
         public static void handle(UsePacket packet) {
-            if (!MentaloutRequestGuard.acceptSkillUse(
+            if (MentaloutRequestGuard.acceptSkillUse(
                     packet.getPacketListener(),
                     MentaloutRequestGuard.SkillUse.MENTAL_STUPOR,
                     packet.requestSequence
-            )) return;
-            tryToggle(packet.getPacketListener().getPlayer());
+            )) {
+                tryToggle(packet.getPacketListener().getPlayer());
+            }
         }
 
         public static boolean tryToggle(ServerPlayer player) {

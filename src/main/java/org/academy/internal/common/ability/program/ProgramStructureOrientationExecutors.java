@@ -13,7 +13,7 @@ public final class ProgramStructureOrientationExecutors {
     private ProgramStructureOrientationExecutors() {
     }
 
-    public static ProgramNodeStep rotate(ProgramVmContext context, Object configuration, ProgramInputView inputs) {
+    public static ProgramNodeStep rotate(ProgramVmContext context, Object ignoredConfiguration, ProgramInputView inputs) {
         var control = control(inputs);
         var runtime = runtime(context);
         var pose = inputs.first("pose").isPresent()
@@ -64,7 +64,7 @@ public final class ProgramStructureOrientationExecutors {
         }
         var result = operation.result();
         if (result.status() == ProgramStructureOperationResult.Status.PENDING) {
-            context.setExecutorState(key, new Pending(control, operation.operationId()));
+            context.setExecutorState(key, new Pending(control, Objects.requireNonNull(operation.operationId())));
             return ProgramNodeStep.retry(1);
         }
         context.removeExecutorState(key);

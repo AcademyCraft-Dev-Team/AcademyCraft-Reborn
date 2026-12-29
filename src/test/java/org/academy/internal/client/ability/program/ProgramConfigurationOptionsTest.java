@@ -25,6 +25,7 @@ import java.util.List;
 import java.util.Objects;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -73,7 +74,7 @@ class ProgramConfigurationOptionsTest {
             var entry = catalog.entry(id);
             assertNotNull(entry);
             var defaults = entry.defaultConfiguration().getAsJsonObject();
-            assertEquals(false, defaults.get("fetch").getAsBoolean());
+            assertFalse(defaults.get("fetch").getAsBoolean());
             assertEquals(List.of("false", "true"), values(ProgramConfigurationOptions.options(entry, "fetch", defaults.get("fetch"))));
             if (id.equals(MeltdownerProgramNodeIds.BLOCK_TRANSFER)) {
                 for (var field : List.of("width", "height", "depth")) {

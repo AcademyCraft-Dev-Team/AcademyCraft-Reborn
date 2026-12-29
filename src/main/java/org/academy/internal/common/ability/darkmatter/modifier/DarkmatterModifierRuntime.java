@@ -78,6 +78,8 @@ import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 
+import static org.academy.api.server.ability.WorldBlockTargets.hasChunkAt;
+
 /**
  * Runtime hook set for shaped-item modifiers. All item data is read from the embedded profile.
  */
@@ -450,7 +452,7 @@ public final class DarkmatterModifierRuntime {
             for (var z = -radius; z <= radius; z++) {
                 if (!usable(held) || player.getItemInHand(hand) != held) return changed;
                 var pos = center.offset(x, 0, z);
-                if (!world.hasChunkAt(pos) || !player.mayInteract(world, pos)) continue;
+                if (!hasChunkAt(world, pos) || !player.mayInteract(world, pos)) continue;
                 if (!player.mayBuild() && !held.canPlaceOnBlockInAdventureMode(
                         new BlockInWorld(world, pos, false))) continue;
                 var hit = new BlockHitResult(Vec3.atCenterOf(pos), Direction.UP, pos, false);

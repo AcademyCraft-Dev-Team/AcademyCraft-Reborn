@@ -195,13 +195,13 @@ public final class PainSuppression extends Skill {
             }
             if (cost <= 0.0f) return;
             var system = AbilitySystemServer.getSystem(player);
-            if (!system.tryTimedOccupation(player.getUUID(), cost, Skills.PAIN_SUPPRESSION.get())) {
-                setActive(player, false);
-            } else {
+            if (system.tryTimedOccupation(player.getUUID(), cost, Skills.PAIN_SUPPRESSION.get())) {
                 Skills.PAIN_SUPPRESSION.get().reportActivity(player, true);
                 AbilitySoundFeedback.playThrottled(player, "academy:pain_suppression", 8,
                         SoundEvents.MENTAL_PAIN_BLOCK.get(), SoundSource.PLAYERS, 1.0f, 1.0f);
                 sync(player);
+            } else {
+                setActive(player, false);
             }
         }
 

@@ -23,6 +23,7 @@ import org.academy.api.client.thread.RenderThread
 import org.academy.api.client.vanilla.MainLoopEvent
 import org.academy.api.common.profiler.AcademyProfiler
 import org.academy.internal.client.profiler.ProfilerClientHooks
+import org.academy.internal.client.hud.MusicPlaybackHud
 import org.academy.internal.client.misaka.EquipmentLockHud
 import org.joml.Vector4f
 import org.slf4j.Logger
@@ -43,6 +44,7 @@ object HudManager {
         "toggle_status" to ToggleStatusHud.instance.root,
         "mental_control" to ControlledTargetsHud.instance.root,
         "equipment_lock" to EquipmentLockHud.root,
+        "music" to MusicPlaybackHud.root,
         "terminal" to TerminalHud.INSTANCE.root,
     )
 
@@ -52,6 +54,7 @@ object HudManager {
         ToggleStatusHud.initMain()
         ControlledTargetsHud.initMain()
         EquipmentLockHud.init()
+        MusicPlaybackHud.init()
     }
 
     fun rebuildHudLayouts() {
@@ -82,6 +85,7 @@ object HudManager {
         ToggleStatusHud.instance.perform(mouseX, mouseY, deltaPartialTick)
         ControlledTargetsHud.instance.perform(mouseX, mouseY, deltaPartialTick)
         EquipmentLockHud.perform(mouseX, mouseY, deltaPartialTick)
+        MusicPlaybackHud.perform(mouseX, mouseY, deltaPartialTick)
     }
 
     fun render() {
@@ -115,6 +119,7 @@ object HudManager {
             ToggleStatusHud.instance.render(main)
             ControlledTargetsHud.instance.render(main)
             EquipmentLockHud.render(main)
+            MusicPlaybackHud.render(main)
             TerminalHud.INSTANCE.render(width, height, uiColor, uiDepth, drewStencil)
             AcademyProfiler.pop()
 

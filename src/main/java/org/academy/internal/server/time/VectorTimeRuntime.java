@@ -191,9 +191,11 @@ public final class VectorTimeRuntime {
 
     public static boolean translateMob(ServerLevel level, LivingEntity target, BooleanSupplier movement) {
         var server = level.getServer();
-        if (!canTranslateMob(level, target)) return false;
-        var claims = SERVERS.computeIfAbsent(server, _ -> new State()).claims;
-        return claims.instant(target.getUUID(), server.getTickCount(), movement);
+        if (canTranslateMob(level, target)) {
+            var claims = SERVERS.computeIfAbsent(server, _ -> new State()).claims;
+            return claims.instant(target.getUUID(), server.getTickCount(), movement);
+        }
+        return false;
     }
 
     /** The caller must verify that the swept area is already loaded. */
@@ -384,11 +386,13 @@ public final class VectorTimeRuntime {
         }
 
         boolean allowed() {
-            if (!eligible(target, scale == 0) || !permitted(level, actor, target.blockPosition())) return false;
-            if (scale == 0.5) return target instanceof LivingEntity living && hostile(living);
-            if (target == actor) return scale == 1.5;
-            return target instanceof Projectile projectile && VectorSpaceRuntime.originalFlight(actor, projectile)
-                    && VectorOperationService.describe(projectile).supports(EffectOperation.CONTROL_EXISTING);
+            if (eligible(target, scale == 0) && permitted(level, actor, target.blockPosition())) {
+                if (scale == 0.5) return target instanceof LivingEntity living && hostile(living);
+                if (target == actor) return scale == 1.5;
+                return target instanceof Projectile projectile && VectorSpaceRuntime.originalFlight(actor, projectile)
+                        && VectorOperationService.describe(projectile).supports(EffectOperation.CONTROL_EXISTING);
+            }
+            return false;
         }
 
         @Override boolean advance() {

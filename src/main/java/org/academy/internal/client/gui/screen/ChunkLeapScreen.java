@@ -78,7 +78,7 @@ public final class ChunkLeapScreen extends UiScreen {
 
     private final ChunkMapSelection selection = new ChunkMapSelection();
     private final ChunkMapViewClient viewClient = new ChunkMapViewClient();
-    /** Remembered view centre per dimension, so switching pages and back loses nothing. */
+    /** Remembered view center per dimension, so switching pages and back loses nothing. */
     private final Map<String, double[]> centerByDimension = new HashMap<>();
     private @Nullable ChunkMapTexture mapTexture;
     private @Nullable ChunkMapRenderer renderer;
@@ -109,9 +109,9 @@ public final class ChunkLeapScreen extends UiScreen {
 
     private final Map<String, Rect> buttonRects = new HashMap<>();
     private @Nullable Rect executeRect;
-    private Workspace workspace;
+    private @Nullable Workspace workspace;
 
-    /** Independent block-coordinate entries; pressing Enter in either moves the map centre. */
+    /** Independent block-coordinate entries; pressing Enter in either moves the map center. */
     private @Nullable EditBox coordinateXBox;
     private @Nullable EditBox coordinateZBox;
     private boolean coordinateBoxesVisible;
@@ -164,13 +164,11 @@ public final class ChunkLeapScreen extends UiScreen {
         // Closing the map must not leave the server streaming terrain or the camera detached.
         if (ChunkLeapGodView.isActive() || ChunkLeapGodViewClient.isReady()) {
             ChunkLeapGodViewClient.reset();
-            if (dimension != null) {
-                MisakaNetworkClient.send(new ChunkLeapPackets.GodViewRequestPacket(
-                        dimension.identifier().toString(), 0, 0, false));
-            }
+            MisakaNetworkClient.send(new ChunkLeapPackets.GodViewRequestPacket(
+                    dimension.identifier().toString(), 0, 0, false));
         }
         ChunkMapClientState.removeListener(dataListener);
-        if (dimension != null) viewClient.release(dimension);
+        viewClient.release(dimension);
         if (mapTexture != null) {
             mapTexture.close();
             mapTexture = null;
@@ -230,7 +228,7 @@ public final class ChunkLeapScreen extends UiScreen {
             var z = coordinateValue(coordinateZBox == null ? null : coordinateZBox.getValue());
             panChunkX = x >> 4;
             panChunkZ = z >> 4;
-            // A new centre is a new region; re-anchor and refetch around it.
+            // A new center is a new region; re-anchor and refetch around it.
             zoom = minZoom();
             syncAnchor();
             flash("chunk_leap.status.moved", MUTED);
@@ -280,8 +278,8 @@ public final class ChunkLeapScreen extends UiScreen {
         ensureAnchorCoversView();
     }
 
-    /** Switches the viewed dimension page, remembering the current centre. */
-    private void switchDimension(ResourceKey<Level> next) {
+    /** Switches the viewed dimension page, remembering the current center. */
+    private void switchDimension(@Nullable ResourceKey<Level> next) {
         if (next == null || next.equals(dimension)) return;
         cancelMapGesture();
         centerByDimension.put(dimension.identifier().toString(), new double[]{panChunkX, panChunkZ});
@@ -326,6 +324,10 @@ public final class ChunkLeapScreen extends UiScreen {
                              Rect tools, Rect map, Rect summary, Rect footer) {
     }
 
+    private Workspace workspace() {
+        return Objects.requireNonNull(workspace);
+    }
+
     private Workspace createWorkspace() {
         var inset = Math.clamp(Math.min(width, height) / 32, 4, 14);
         var frame = new Rect(inset, inset, width - 2 * inset, height - 2 * inset);
@@ -343,7 +345,7 @@ public final class ChunkLeapScreen extends UiScreen {
         var compactHeader = tabsLeft < titleRight || pickerRight - pickerMinLeft < 78;
         var titleY = SkillTypography.centerY(frame.y() + 5, CONTROL_H, font);
         var tabs = new Rect(tabsLeft, frame.y() + (compactHeader ? 22 : 5), tabsWidth, CONTROL_H);
-        var compactPickerFloor = Math.min(titleRight, Math.max(titleLeft + 44, pickerRight - pickerWidth));
+        var compactPickerFloor = Math.clamp(pickerRight - pickerWidth, Math.min(titleRight, titleLeft + 44), titleRight);
         var pickerLeft = Math.max(compactHeader ? compactPickerFloor : pickerMinLeft, pickerRight - pickerWidth);
         var picker = new Rect(pickerLeft, frame.y() + 5, Math.max(0, pickerRight - pickerLeft), CONTROL_H);
         var titleLimitRight = compactHeader ? Math.min(picker.x(), pickerRight) - 6 : tabs.x() - 6;
@@ -376,7 +378,7 @@ public final class ChunkLeapScreen extends UiScreen {
      * much as we are willing to load". Zooming in from here trades area for detail.
      */
     private double minZoom() {
-        var map = workspace.map();
+        var map = workspace().map();
         var largestSide = Math.max(map.width(), map.height());
         // Inset by a chunk border: the viewport should sit inside loaded terrain, never on its edge,
         // so the player never sees a placeholder strip at the screen border.
@@ -414,7 +416,7 @@ public final class ChunkLeapScreen extends UiScreen {
                 + (mouseY - g.top() - g.height() / 2.0) * 16.0 / g.chunkSize());
     }
     private ChunkMapRenderer.Geometry geometry() {
-        var map = workspace.map();
+        var map = workspace().map();
         return new ChunkMapRenderer.Geometry(map.x(), map.y(), map.width(), map.height(), panChunkX, panChunkZ, zoom);
     }
 
@@ -453,9 +455,7 @@ public final class ChunkLeapScreen extends UiScreen {
         // Drive the view request each frame; the client throttles internally.
         // A resize moves the zoom floor, so re-clamp before using it this frame.
         zoom = clampZoom(zoom);
-        if (dimension != null) {
-            viewClient.tick(dimension, visibleRegion(), ChunkLeapClientConfig.active().isAutoLoadMap());
-        }
+        viewClient.tick(dimension, visibleRegion(), ChunkLeapClientConfig.active().isAutoLoadMap());
         if (mapTexture != null && renderer != null) {
             renderer.applyTilePatches(dimension);
             mapTexture.upload();
@@ -489,7 +489,7 @@ public final class ChunkLeapScreen extends UiScreen {
         if (hasConfirmation()) {
             operationGuide.reset();
         } else {
-            operationGuide.render(graphics, font, mouseX, mouseY, workspace.frame().right(), workspace.titleY(),
+            operationGuide.render(graphics, font, mouseX, mouseY, workspace().frame().right(), workspace().titleY(),
                     Component.translatable(page == Page.BLOCKS ? "chunk_leap.guide.blocks" : "chunk_leap.guide.entities"));
         }
         if (statusFrames > 0) statusFrames--;
@@ -511,7 +511,7 @@ public final class ChunkLeapScreen extends UiScreen {
 
         if (shape != null && placingTarget && panButton == -1 && !hasConfirmation()
                 && (blockGesture == null || blockGesture.sourceEdit == null && !blockGesture.dragged)
-                && workspace.map().contains(mouseX, mouseY)) {
+                && workspace().map().contains(mouseX, mouseY)) {
             var previewAnchor = targetAnchorAt(mouseX, mouseY);
             if (!previewAnchor.equals(anchor)) renderer.renderTargetPreview(graphics, g, previewAnchor.place(shape).chunks());
         }
@@ -554,24 +554,24 @@ public final class ChunkLeapScreen extends UiScreen {
     }
 
     private void renderHeader(GuiGraphicsExtractor graphics, int mouseX, int mouseY) {
-        var frame = workspace.frame();
+        var frame = workspace().frame();
         SkillChromeDraw.drawTerminalFrame(graphics, frame.x(), frame.y(), frame.width(), frame.height());
         SkillChromeDraw.drawTitleAccentTick(graphics, frame.x() + 6, frame.y() + 8, 10, ACCENT);
-        graphics.fill(frame.x() + 8, workspace.headerBottom(), frame.right() - 8, workspace.headerBottom() + 1, SkillGuiTokens.DIVIDER_STRONG);
-        var divider = (workspace.map().right() + workspace.summary().x()) / 2;
-        graphics.fill(divider, workspace.headerBottom() + 2, divider + 1, workspace.footer().y() - 1, BORDER_DIM);
-        var titleBounds = workspace.titleBounds();
+        graphics.fill(frame.x() + 8, workspace().headerBottom(), frame.right() - 8, workspace().headerBottom() + 1, SkillGuiTokens.DIVIDER_STRONG);
+        var divider = (workspace().map().right() + workspace().summary().x()) / 2;
+        graphics.fill(divider, workspace().headerBottom() + 2, divider + 1, workspace().footer().y() - 1, BORDER_DIM);
+        var titleBounds = workspace().titleBounds();
         SkillTypography.drawLabel(graphics, font, title, titleBounds.x(), titleBounds.y(),
                 titleBounds.width(), titleBounds.height(), TEXT, mouseX, mouseY);
 
-        var tabs = workspace.tabs();
+        var tabs = workspace().tabs();
         var half = tabs.width() / 2;
         control(graphics, "page_blocks", new Rect(tabs.x(), tabs.y(), half, tabs.height()),
                 Component.translatable("chunk_leap.page.blocks"), page == Page.BLOCKS, mouseX, mouseY);
         control(graphics, "page_entities", new Rect(tabs.x() + half, tabs.y(), half, tabs.height()),
                 Component.translatable("chunk_leap.page.entities"), page == Page.ENTITIES, mouseX, mouseY);
 
-        var picker = workspace.dimensionPicker();
+        var picker = workspace().dimensionPicker();
         if (picker.width() < 32) return;
         control(graphics, "dim_prev", new Rect(picker.x(), picker.y(), 12, picker.height()),
                 Component.literal("‹"), false, mouseX, mouseY);
@@ -581,11 +581,11 @@ public final class ChunkLeapScreen extends UiScreen {
         var view = Component.translatable("chunk_leap.view.dimension", name);
         var textWidth = picker.width() - 28;
         centered(graphics, font.width(view) <= textWidth ? view : name, picker.x() + 14,
-                workspace.titleY(), textWidth, DIM);
+                workspace().titleY(), textWidth, DIM);
     }
 
     private void renderMapTools(GuiGraphicsExtractor graphics, int mouseX, int mouseY) {
-        var tools = workspace.tools();
+        var tools = workspace().tools();
         var y = SkillTypography.centerY(tools.y() + 3, CONTROL_H, font);
         var label = page == Page.BLOCKS
                 ? (placingTarget ? "chunk_leap.tool.place_b" : "chunk_leap.tool.select_a")
@@ -676,13 +676,13 @@ public final class ChunkLeapScreen extends UiScreen {
      * Requests a report for the chunk under the cursor, at most one per hovered chunk and rate-limited.
      *
      * <p>Hover-to-inspect is what lets the player judge a target before committing: the raster gives
-     * colours, but only the server can say which blocks and biome are actually there. Requests are keyed
+     * colors, but only the server can say which blocks and biome are actually there. Requests are keyed
      * by chunk so moving within one chunk does not re-ask, and results are cached client-side.
      */
     private void updateHoverInspection(ChunkMapRenderer.Geometry g, int mouseX, int mouseY) {
         lastMouseX = mouseX;
         lastMouseY = mouseY;
-        if (dimension == null || !inside(mouseX, mouseY, g.left(), g.top(), g.width(), g.height())) {
+        if (!inside(mouseX, mouseY, g.left(), g.top(), g.width(), g.height())) {
             hoveredChunk = Long.MIN_VALUE;
             return;
         }
@@ -705,7 +705,7 @@ public final class ChunkLeapScreen extends UiScreen {
 
     /** Renders the inspection readout for the hovered chunk, if one has arrived. */
     private void renderInspection(GuiGraphicsExtractor graphics, int x, int y) {
-        if (hoveredChunk == Long.MIN_VALUE || dimension == null) return;
+        if (hoveredChunk == Long.MIN_VALUE) return;
         var chunk = ChunkPos.unpack(hoveredChunk);
         var report = ChunkMapClientState.inspection(
                 dimension.identifier().toString(), chunk.x(), chunk.z());
@@ -747,7 +747,7 @@ public final class ChunkLeapScreen extends UiScreen {
         return colon < 0 ? id : id.substring(colon + 1);
     }
     private void renderSidePanel(GuiGraphicsExtractor graphics, int mouseX, int mouseY) {
-        var rail = workspace.summary();
+        var rail = workspace().summary();
         var x = rail.x();
         var y = rail.y();
         var w = rail.width();
@@ -911,11 +911,12 @@ public final class ChunkLeapScreen extends UiScreen {
     }
 
     private void renderFooter(GuiGraphicsExtractor graphics, int mouseX, int mouseY) {
-        var footer = workspace.footer();
+        var footer = workspace().footer();
         var confirming = hasConfirmation();
         var label = Component.translatable(confirming ? "chunk_leap.action.confirm" :
                 page == Page.BLOCKS ? "chunk_leap.action.swap" : "chunk_leap.action.teleport");
-        var actionWidth = Math.min(footer.width() / 2, Math.max(64, font.width(label) + 12));
+        var actionLimit = footer.width() / 2;
+        var actionWidth = Math.clamp(font.width(label) + 12, Math.min(64, actionLimit), actionLimit);
         var action = new Rect(footer.right() - actionWidth - 6, footer.y() + 5, actionWidth, 18);
         executeRect = action;
         var validation = validationMessage();
@@ -1444,7 +1445,7 @@ public final class ChunkLeapScreen extends UiScreen {
         }
         var source = ChunkMapSelection.wireShape(Objects.requireNonNull(operation.source()));
         var target = Objects.requireNonNull(operation.anchor()).place(source);
-        if (source == null || target == null) return;
+        if (source == null) return;
         pendingOpId = UUID.randomUUID();
         MisakaNetworkClient.send(new ChunkLeapPackets.SwapRequestPacket(pendingOpId, source,
                 target.dimension(), target.originChunkX(), target.originChunkZ(),
@@ -1499,7 +1500,7 @@ public final class ChunkLeapScreen extends UiScreen {
     }
     /** Draws the localized name of whatever entity dot is under the cursor. */
     private void renderEntityTooltip(GuiGraphicsExtractor graphics, int mouseX, int mouseY) {
-        if (page != Page.ENTITIES || renderer == null || dimension == null) return;
+        if (page != Page.ENTITIES || renderer == null) return;
         var hovered = renderer.hoveredMarker(geometry(), mouseX, mouseY, dimension);
         if (hovered == null) return;
         graphics.setTooltipForNextFrame(font, hovered.structure() == null ? entityName(hovered.typeId())
@@ -1512,7 +1513,7 @@ public final class ChunkLeapScreen extends UiScreen {
         var sourceName = source == null ? Component.translatable("chunk_leap.region.none")
                 : source.structure() == null ? entityName(source.typeId())
                 : Component.translatable("chunk_leap.entity.physical_structure");
-        if (rowA.bottom() <= workspace.summary().bottom()) {
+        if (rowA.bottom() <= workspace().summary().bottom()) {
             renderSummaryRow(graphics, rowA, Component.translatable("chunk_leap.region.a"), sourceName,
                     source == null ? null : dimensionName(source.dimension()), false, false);
         }
@@ -1520,7 +1521,7 @@ public final class ChunkLeapScreen extends UiScreen {
         var destination = target != null ? dimensionName(target.dimension()) : Component.translatable(source == null
                 ? "chunk_leap.region.none" : draft.acceptsDimension(dimension)
                 ? "chunk_leap.entity.pick_destination" : "chunk_leap.reason.structure_dimension");
-        if (rowB.bottom() <= workspace.summary().bottom()) {
+        if (rowB.bottom() <= workspace().summary().bottom()) {
             renderSummaryRow(graphics, rowB, Component.translatable("chunk_leap.region.b"), destination,
                     target == null ? null : Component.literal("X " + target.x() + "  Z " + target.z()), true, false);
         }
@@ -1561,10 +1562,8 @@ public final class ChunkLeapScreen extends UiScreen {
     /** Leaves the god view and tells the server to give the chunk window back. */
     private void exitGodView() {
         ChunkLeapGodViewClient.reset();
-        if (dimension != null) {
-            MisakaNetworkClient.send(new ChunkLeapPackets.GodViewRequestPacket(
-                    dimension.identifier().toString(), 0, 0, false));
-        }
+        MisakaNetworkClient.send(new ChunkLeapPackets.GodViewRequestPacket(
+                dimension.identifier().toString(), 0, 0, false));
         // Terrain was streamed into the client cache, so the map must refetch what it is showing.
         viewClient.invalidate();
         flash("chunk_leap.status.god_view_left", MUTED);
@@ -1606,8 +1605,6 @@ public final class ChunkLeapScreen extends UiScreen {
             requestGodViewAtCurrentFocus();
             return true;
         }
-        if (dimension == null) return true;
-        var g = geometry();
         var step = 4.0;
         panChunkX += strafe * step;
         panChunkZ -= forward * step;
@@ -1618,7 +1615,6 @@ public final class ChunkLeapScreen extends UiScreen {
 
     /** Re-asks the server for the god view at the camera focus, to pick up the new surface height. */
     private void requestGodViewAtCurrentFocus() {
-        if (dimension == null) return;
         MisakaNetworkClient.send(new ChunkLeapPackets.GodViewRequestPacket(
                 dimension.identifier().toString(),
                 (int) Math.floor(ChunkLeapGodView.focusX()),
@@ -1656,7 +1652,6 @@ public final class ChunkLeapScreen extends UiScreen {
      * fresh epoch makes the next request rebuild from real blocks rather than reusing stale tiles.
      */
     private void refreshMapCache() {
-        if (dimension == null) return;
         ChunkMapClientState.invalidateDimension(dimension.identifier().toString());
         viewClient.newEpoch();
         ChunkMapClientState.beginView(dimension, viewClient.epoch());
@@ -1664,7 +1659,7 @@ public final class ChunkLeapScreen extends UiScreen {
         syncAnchor();
         flash("chunk_leap.status.refreshed", MUTED);
     }
-    private void flash(String key, int color) {
+    private void flash(@Nullable String key, int color) {
         if (key == null || key.isEmpty()) {
             statusFrames = 0;
         } else {

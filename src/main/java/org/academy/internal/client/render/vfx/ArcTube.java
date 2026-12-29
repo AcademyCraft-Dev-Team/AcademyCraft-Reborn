@@ -161,18 +161,12 @@ public final class ArcTube implements TubeMesh {
     private void processUpdate() {
         ArcPath path;
         float time;
-        boolean hasWork;
         synchronized (lock) {
-            hasWork = hasRequest;
-            hasRequest = false;
-            if (!hasWork) {
+            if (!hasRequest) {
                 scheduled = false;
-                if (hasRequest) {
-                    scheduled = true;
-                    executor.execute(this::processUpdate);
-                }
                 return;
             }
+            hasRequest = false;
             path = Objects.requireNonNull(pendingPath);
             time = pendingTime;
         }

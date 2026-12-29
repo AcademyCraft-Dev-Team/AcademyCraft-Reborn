@@ -60,6 +60,8 @@ import java.util.Optional;
 import java.util.UUID;
 import java.util.function.BooleanSupplier;
 
+import static org.academy.api.server.ability.WorldBlockTargets.hasChunkAt;
+
 /**
  * Authoritative Minecraft-server adapter for Meltdowner programs.
  */
@@ -413,7 +415,7 @@ public final class ServerMeltdownerProgramRuntime implements MeltdownerProgramRu
         var position = new BlockPos(legacyTarget.x(), legacyTarget.y(), legacyTarget.z());
         if (position.getY() < level.getMinY()
                 || position.getY() >= level.getMaxY()
-                || !level.hasChunkAt(position)) {
+                || !hasChunkAt(level, position)) {
             throw new IllegalArgumentException("Mining target is outside loaded world bounds");
         }
         var state = level.getBlockState(position);

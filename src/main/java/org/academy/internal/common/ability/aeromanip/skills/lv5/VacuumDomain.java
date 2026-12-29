@@ -67,8 +67,6 @@ import java.util.IdentityHashMap;
 public final class VacuumDomain extends Skill {
     static final double RADIUS = 50.0;
     static final double MILESTONE_THREE_RADIUS = 100.0;
-    static final int BASE_AIR_DRAIN_PER_PULSE = 40;
-    static final int MILESTONE_TWO_AIR_DRAIN_PER_PULSE = 60;
     static final int DROWNING_AIR_THRESHOLD = -20;
     private static final int EFFECT_INTERVAL_TICKS = 2;
     private static final int DAMAGE_INTERVAL_TICKS = 10;

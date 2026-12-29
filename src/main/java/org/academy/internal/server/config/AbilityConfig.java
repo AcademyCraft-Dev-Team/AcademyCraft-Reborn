@@ -399,7 +399,7 @@ public class AbilityConfig {
     /**
      * Per-skill server tuning. Every registered skill is tunable; a skill without an entry simply
      * uses its builder-defined defaults, so the canonical numeric effects exist for all skills
-     * without hand-written entries. Numbers are multipliers (1.0 = unchanged) except
+     * without handwritten entries. Numbers are multipliers (1.0 = unchanged) except
      * {@code iterationTicks}/{@code maxStacks}, which use {@link #USE_DEFAULT} to keep the skill's
      * own value.
      */

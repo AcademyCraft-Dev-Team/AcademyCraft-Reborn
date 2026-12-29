@@ -190,7 +190,7 @@ public final class VectorSpaceEffects {
 
     /**
      * Relay up to three distinct shots in 10 s. Both directions describe flight, so an incoming
-     * arrow travelling north uses (0,0,-1). Only front-to-back crossings are accepted.
+     * arrow traveling north uses (0,0,-1). Only front-to-back crossings are accepted.
      */
     public static AbilityExecutionHandle relay(AbilityActorContext actor, Vec3 entry, Vec3 incoming,
                                                  Vec3 exit, Vec3 outgoing, Consumer<Projectile> onSuccess) {

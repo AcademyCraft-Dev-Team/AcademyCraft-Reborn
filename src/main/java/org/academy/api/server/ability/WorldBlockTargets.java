@@ -1,10 +1,12 @@
 package org.academy.api.server.ability;
 
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.SectionPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.ClipContext;
+import net.minecraft.world.level.LevelAccessor;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
@@ -22,6 +24,11 @@ import java.util.Optional;
 /** World-space aim points for skills, including rotated physical structures on either backend. */
 public final class WorldBlockTargets {
     private WorldBlockTargets() {}
+
+    public static boolean hasChunkAt(LevelAccessor level, BlockPos pos) {
+        Objects.requireNonNull(level, "level");
+        return level.hasChunk(SectionPos.blockToSectionCoord(pos.getX()), SectionPos.blockToSectionCoord(pos.getZ()));
+    }
 
     /**
      * A cast-time position, not a block address or a permission to edit blocks. In particular,
@@ -89,10 +96,10 @@ public final class WorldBlockTargets {
                     : StructureQueries.raycast(host, start, queryEnd, shape);
             var result = nearest(start, end,
                     hostHit.getType() == HitResult.Type.MISS ? null : hostHit.getLocation(),
-                    structure.isEmpty() ? null : structure.get().worldPoint());
+                    structure.map(StructureHit::worldPoint).orElse(null));
             if (result.source() == Source.TERRAIN) {
                 var pos = hostHit.getBlockPos();
-                var normal = host.hasChunkAt(pos) ? hostHit.getDirection().getUnitVec3() : null;
+                var normal = hasChunkAt(host, pos) ? hostHit.getDirection().getUnitVec3() : null;
                 return new Target(result.position(), true, Source.TERRAIN, pos, normal);
             }
             if (result.source() == Source.STRUCTURE) {

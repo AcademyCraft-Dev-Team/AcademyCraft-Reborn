@@ -209,7 +209,6 @@ public class BloodflowReverse extends Skill {
 
         private static final class TargetContext extends ClientContext {
             private final LocalPlayer player;
-            private @Nullable LivingEntity target;
 
             private TargetContext(LocalPlayer player) {
                 this.player = player;
@@ -232,8 +231,7 @@ public class BloodflowReverse extends Skill {
             }
 
             private @Nullable LivingEntity updateTarget(float partialTick) {
-                target = findTarget(player, partialTick);
-                return target;
+                return findTarget(player, partialTick);
             }
 
             private boolean hasTarget() {

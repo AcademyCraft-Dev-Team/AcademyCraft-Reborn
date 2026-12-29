@@ -53,7 +53,7 @@ public final class VectorReflectionRuntime {
         return true;
     }
 
-    public static void maintain(ServerPlayer player) {
+    public static void maintain(@Nullable ServerPlayer player) {
         if (player == null) return;
         var runtime = existing(player.level().getServer());
         if (runtime != null) runtime.maintainPlayer(player);
@@ -83,16 +83,18 @@ public final class VectorReflectionRuntime {
         rebuildObserversIfRequested(player, anchor);
     }
 
-    public static void deactivate(ServerPlayer player) {
+    public static void deactivate(@Nullable ServerPlayer player) {
         if (player == null) return;
-        if (!isAcademyStateCaller("deactivate")) return;
-        restoreOriginalInstance(player);
+        if (isAcademyStateCaller("deactivate")) {
+            restoreOriginalInstance(player);
+        }
     }
 
-    public static void deactivateForDeath(ServerPlayer player) {
+    public static void deactivateForDeath(@Nullable ServerPlayer player) {
         if (player == null) return;
-        if (!isAcademyStateCaller("deactivateForDeath")) return;
-        restoreOriginalInstance(player);
+        if (isAcademyStateCaller("deactivateForDeath")) {
+            restoreOriginalInstance(player);
+        }
     }
 
     private static void restoreOriginalInstance(ServerPlayer player) {
@@ -187,7 +189,7 @@ public final class VectorReflectionRuntime {
         SurvivalDefense.repairNow(player);
     }
 
-    private static void closeSurvivalDefense(Anchor anchor) {
+    private static void closeSurvivalDefense(@Nullable Anchor anchor) {
         if (anchor == null || anchor.survivalDefense == null) return;
         anchor.survivalDefense.close();
         anchor.survivalDefense = null;
@@ -203,7 +205,7 @@ public final class VectorReflectionRuntime {
                 .acquireTimeControlImmunity(player);
     }
 
-    private static void closeTemporalImmunity(Anchor anchor) {
+    private static void closeTemporalImmunity(@Nullable Anchor anchor) {
         if (anchor == null || anchor.temporalImmunity == null) return;
         anchor.temporalImmunity.close();
         anchor.temporalImmunity = null;
@@ -304,7 +306,7 @@ public final class VectorReflectionRuntime {
         }
     }
 
-    private static boolean finite(Vec3 value) {
+    private static boolean finite(@Nullable Vec3 value) {
         return value != null && Double.isFinite(value.x) && Double.isFinite(value.y)
                 && Double.isFinite(value.z);
     }

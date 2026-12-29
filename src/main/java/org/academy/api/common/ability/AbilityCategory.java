@@ -215,30 +215,30 @@ public abstract class AbilityCategory {
         private final String name;
         private final Identifier icon;
         private final boolean commonSkills;
-        private final Optional<AbilityResourceSpec> resource;
-        private final Optional<ResourceKey<DamageType>> damageType;
-        private final Optional<ResourceKey<AbilityDamageProfile>> damageProfile;
-        private final Optional<ProgramProfile> program;
+        private final @Nullable AbilityResourceSpec resource;
+        private final @Nullable ResourceKey<DamageType> damageType;
+        private final @Nullable ResourceKey<AbilityDamageProfile> damageProfile;
+        private final @Nullable ProgramProfile program;
 
         private DeclaredCategory(Builder builder) {
             super(builder.probability, builder.development);
             name = Objects.requireNonNull(builder.translationKey);
             icon = Objects.requireNonNull(builder.icon);
             commonSkills = builder.commonSkills;
-            resource = Optional.ofNullable(builder.resource);
-            damageType = Optional.ofNullable(builder.damageType);
-            damageProfile = Optional.ofNullable(builder.damageProfile);
-            program = Optional.ofNullable(builder.program);
+            resource = builder.resource;
+            damageType = builder.damageType;
+            damageProfile = builder.damageProfile;
+            program = builder.program;
         }
 
         @Override public String getDisplayName() { return L10nUtil.get(name); }
         @Override public String getDescriptionId() { return name; }
         @Override public Identifier getDeveloperIcon() { return icon; }
         @Override public boolean supportsCommonSkills() { return commonSkills; }
-        @Override public Optional<AbilityResourceSpec> getResourceSpec() { return resource; }
-        @Override public Optional<ResourceKey<DamageType>> getDefaultDamageType() { return damageType; }
-        @Override public Optional<ResourceKey<AbilityDamageProfile>> getDefaultDamageProfile() { return damageProfile; }
-        @Override public Optional<ProgramProfile> getProgramProfile() { return program; }
+        @Override public Optional<AbilityResourceSpec> getResourceSpec() { return Optional.ofNullable(resource); }
+        @Override public Optional<ResourceKey<DamageType>> getDefaultDamageType() { return Optional.ofNullable(damageType); }
+        @Override public Optional<ResourceKey<AbilityDamageProfile>> getDefaultDamageProfile() { return Optional.ofNullable(damageProfile); }
+        @Override public Optional<ProgramProfile> getProgramProfile() { return Optional.ofNullable(program); }
     }
 
     public void initClient() {

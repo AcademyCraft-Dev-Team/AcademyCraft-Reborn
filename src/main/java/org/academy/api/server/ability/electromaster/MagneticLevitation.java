@@ -14,13 +14,13 @@ import org.jspecify.annotations.Nullable;
  * <p>Keeps the mover inside the magnetic field and at a sane height above whatever is underfoot. Field
  * membership and terrain-following height are deliberately answered the same way: the ground under the
  * mover's footprint is itself valid support, found by a short downward column probe, and it is the only
- * input to altitude. Any-direction support (walls, ceilings, free-standing blocks, and the case of hovering
+ * input to altitude. Any-direction support (walls, ceilings, freestanding blocks, and the case of hovering
  * beside a wall over a void) is consulted in addition, but never as the height reference.</p>
  *
  * <p>Boundary enforcement asks whether the <em>destination</em> is in the field, using that same column
  * probe. Judging the step against a remembered block instead is what made the field feel sticky: a block's
- * distance grows merely because the mover travelled away from it, so horizontal motion got truncated over
- * perfectly good terrain. Only when the destination has neither ground nor a still-reaching neighbour does
+ * distance grows merely because the mover traveled away from it, so horizontal motion got truncated over
+ * perfectly good terrain. Only when the destination has neither ground nor a still-reaching neighbor does
  * the step get reduced, and then per component, so tangential motion survives rather than being
  * swallowed.</p>
  */
@@ -200,7 +200,7 @@ public final class MagneticLevitation {
         // Terrain case, and the overwhelmingly common one: ground under the destination. A short column
         // probe, and it is exactly the question admission asks, so the two can never disagree.
         if (groundQuery.groundBelow(level, moved, radius) != null) return true;
-        // Wall or ceiling case: a known neighbour that still measures inside the radius, one block read.
+        // Wall or ceiling case: a known neighbor that still measures inside the radius, one block read.
         if (MagneticSupportQuery.holds(level, moved, envelope, radius)) return true;
         var probed = MagneticSupportQuery.probeAt(level, moved, radius, maxSamples);
         if (probed == null) return false;

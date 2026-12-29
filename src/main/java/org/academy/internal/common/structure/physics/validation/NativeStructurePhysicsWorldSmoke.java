@@ -39,6 +39,8 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
 
+import static org.academy.api.server.ability.WorldBlockTargets.hasChunkAt;
+
 /** Opt-in server actions against real storage and host worlds; never simulates keyboard actions. */
 @EventBusSubscriber(modid = AcademyCraft.MOD_ID)
 public final class NativeStructurePhysicsWorldSmoke {
@@ -262,7 +264,7 @@ public final class NativeStructurePhysicsWorldSmoke {
                 sawGravity |= motion.linearVelocity().y < -0.3 && center(a).y < firstPose.localToWorldPoint(LOCAL_CENTER).y - 0.2;
                 require(motion.contentRevision() == beforeContent, "Rigid movement must not rewrite storage geometry");
                 require(minY(a) >= base.getY() + 0.85, "Compound crossed its host platform");
-                if (!settled(a, base.getY() + 1)) return;
+                if (stillSettling(a, base.getY() + 1)) return;
                 require(sawGravity && center(a).y < firstPose.localToWorldPoint(LOCAL_CENTER).y - 2,
                         "Real structure did not fall before landing");
                 require(rotationDifference(firstPose, a.pose()) > 1.0E-4, "Contact did not evolve the non-yaw orientation");
@@ -444,7 +446,7 @@ public final class NativeStructurePhysicsWorldSmoke {
             }
             case TERRAIN_LAND -> {
                 require(addedLowerFloor && minY(a) >= base.getY() - 2.2, "Structure crossed newly added terrain");
-                if (!settled(a, base.getY() - 2)) return;
+                if (stillSettling(a, base.getY() - 2)) return;
                 evidence.append("terrain_remove_fall=true\nterrain_add_contact=true\nterrain_epoch=")
                         .append(diagnostics().terrainEpoch()).append('\n');
                 var motion = region.motion(a.reference()).orElseThrow();
@@ -607,7 +609,7 @@ public final class NativeStructurePhysicsWorldSmoke {
                 require(diagnostics().terrainCache().partitions() == 0, "Closed region retained terrain cache references");
                 int farX = base.getX() + 32768;
                 farChunkProbe = new BlockPos(farX, base.getY(), base.getZ());
-                require(!host.hasChunkAt(farChunkProbe), "Boundary fixture must start in an unloaded chunk");
+                require(!hasChunkAt(host, farChunkProbe), "Boundary fixture must start in an unloaded chunk");
                 b.setPose(poseAt(farX + 0.5, base.getY() + 2, base.getZ() + 0.5, new Quaterniond()));
                 frozenPose = b.pose();
                 region = StructurePhysics.openRegion(host, new AABB(farX - 4, base.getY() - 2, base.getZ() - 4,
@@ -625,7 +627,7 @@ public final class NativeStructurePhysicsWorldSmoke {
             case BOUNDARY -> {
                 require(region.status() == StructurePhysicsRegion.Status.PAUSED, "Unloaded host region must pause: " + diagnostic());
                 require(diagnostics().steps() == 0 && samePose(frozenPose, b.pose()), "Unloaded region advanced or published motion");
-                require(!host.hasChunkAt(farChunkProbe), "Physics implicitly loaded an unavailable host chunk");
+                require(!hasChunkAt(host, farChunkProbe), "Physics implicitly loaded an unavailable host chunk");
                 require(loadedRegion.status() == StructurePhysicsRegion.Status.READY,
                         "Missing distant chunks paused the independent loaded region: " + loadedRegion.diagnostic());
                 if (phaseTicks < 20) return;
@@ -695,12 +697,12 @@ public final class NativeStructurePhysicsWorldSmoke {
         region.attach(a); region.attach(b);
     }
 
-    private boolean settled(StructureHandle handle, double floorTop) {
+    private boolean stillSettling(StructureHandle handle, double floorTop) {
         var motion = region.motion(handle.reference()).orElseThrow();
         if (Math.abs(minY(handle) - floorTop) < 0.12 && motion.linearVelocity().lengthSqr() < 0.0064
                 && motion.angularVelocity().lengthSqr() < 0.0064) stableTicks++;
         else stableTicks = 0;
-        return stableTicks >= 15;
+        return stableTicks < 15;
     }
 
     private double minY(StructureHandle handle) {
@@ -792,7 +794,7 @@ public final class NativeStructurePhysicsWorldSmoke {
     }
 
     private void positionCamera(ServerPlayer player) {
-        player.getAbilities().mayfly = true; player.getAbilities().flying = true; player.onUpdateAbilities();
+        NativePhysicsSmokeSupport.enableFlight(player);
         var feet = new Vec3(base.getX() + 6.5, base.getY() + 4.5, base.getZ() + 8.5);
         var target = new Vec3(base.getX() + 0.5, base.getY() + 2.5, base.getZ() + 0.5);
         var direction = target.subtract(feet.add(0, player.getEyeHeight(), 0));

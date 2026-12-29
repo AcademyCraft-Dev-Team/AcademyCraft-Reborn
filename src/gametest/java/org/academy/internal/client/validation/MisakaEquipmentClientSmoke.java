@@ -161,7 +161,7 @@ public final class MisakaEquipmentClientSmoke {
                     next();
                 }
                 case 1 -> {
-                    if (!ready() || waited < 50) return;
+                    if (waitingForResult() || waited < 50) return;
                     client.gui.setScreen(null);
                     open(MisakaDeviceQuotaApp.INSTANCE);
                     next();
@@ -210,7 +210,7 @@ public final class MisakaEquipmentClientSmoke {
                     next();
                 }
                 case 7 -> {
-                    if (!ready() || !captured || !client.isWindowActive()) return;
+                    if (waitingForResult() || !captured || !client.isWindowActive()) return;
                     var goggles = MisakaEquipmentSlots.equipped(client.player, MisakaEquipmentItem.Kind.GOGGLES);
                     if (goggles.isEmpty() || Items.ELECTROMAGNETIC_LOCKING_GOGGLES.get().getEnergyStored(goggles) <= 0) return;
                     if (TerminalHud.Companion.isActive()) {
@@ -257,7 +257,7 @@ public final class MisakaEquipmentClientSmoke {
                     next();
                 }
                 case 11 -> {
-                    if (!ready() || waited < 20) return;
+                    if (waitingForResult() || waited < 20) return;
                     require(MisakaEquipmentClient.state().targetUuid() == null, "Obstructed targets clear automatically");
                     CHECKS.add("Server validates mark and cycle actions, client tracks the head, walls remove the mark");
                     pending = server(player -> {
@@ -276,7 +276,7 @@ public final class MisakaEquipmentClientSmoke {
                     next();
                 }
                 case 12 -> {
-                    if (!ready() || waited < 40) return;
+                    if (waitingForResult() || waited < 40) return;
                     require(MisakaEquipmentClient.state().rows().stream().allMatch(row -> row.worn() && row.mskPerSecond() > 0),
                             "Alternate Curios/armor placements still compute across dimensions");
                     CHECKS.add("Both vanilla and Curios placements work, including remote energy and compute in the Nether");
@@ -290,7 +290,7 @@ public final class MisakaEquipmentClientSmoke {
                     next();
                 }
                 case 13 -> {
-                    if (!ready() || waited < 20) return;
+                    if (waitingForResult() || waited < 20) return;
                     require(MisakaEquipmentClient.state().rows().stream().allMatch(row -> row.mskPerSecond() == 0),
                             "Empty batteries stop all three compute consumers");
                     pending = server(player -> {
@@ -306,7 +306,7 @@ public final class MisakaEquipmentClientSmoke {
                     next();
                 }
                 case 14, 15, 16 -> {
-                    if (!ready() || waited < 20 || phase > 14 && !captured) return;
+                    if (waitingForResult() || waited < 20 || phase > 14 && !captured) return;
                     var page = new String[]{"electrode", "goggles", "bandage"}[phase - 14];
                     var button = (RadioButtonWidget) find(TerminalHud.INSTANCE.getRoot(), "misaka_" + page);
                     require(button != null, "Tutorial navigation for " + page);
@@ -339,7 +339,7 @@ public final class MisakaEquipmentClientSmoke {
                     next();
                 }
                 case 18 -> {
-                    if (!ready() || waited < 20) return;
+                    if (waitingForResult() || waited < 20) return;
                     pending = server(player -> {
                         var curios = CuriosApi.getCuriosInventory(player).orElseThrow();
                         var head = curios.getStacksHandler("head").orElseThrow();
@@ -353,7 +353,7 @@ public final class MisakaEquipmentClientSmoke {
                     next();
                 }
                 case 19 -> {
-                    if (!ready()) return;
+                    if (waitingForResult()) return;
                     var goggles = MisakaEquipmentSlots.equipped(client.player, MisakaEquipmentItem.Kind.GOGGLES);
                     if (Items.ELECTROMAGNETIC_LOCKING_GOGGLES.get().getEnergyStored(goggles)
                             != MisakaEquipmentItem.ENERGY_CAPACITY) return;
@@ -399,10 +399,10 @@ public final class MisakaEquipmentClientSmoke {
                 action.accept(Objects.requireNonNull(server.getPlayerList().getPlayer(id))), server);
     }
 
-    private static boolean ready() {
-        if (!pending.isDone()) return false;
+    private static boolean waitingForResult() {
+        if (!pending.isDone()) return true;
         pending.join();
-        return true;
+        return false;
     }
 
     private static void next() { phase++; waited = 0; }

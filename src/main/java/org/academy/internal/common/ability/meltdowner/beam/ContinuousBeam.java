@@ -70,7 +70,7 @@ public final class ContinuousBeam {
                 : MAIN_HAND_VISUAL_OFFSET;
     }
 
-    private static boolean follow(ServerPlayer player, HighSpeedElectronBeam beam,
+    private static boolean follow(ServerPlayer player, @Nullable HighSpeedElectronBeam beam,
                                   float length, float forwardOffset) {
         if (beam == null || beam.isRemoved() || beam.level() != player.level()) return false;
         beam.setPos(mainHandOrigin(player, forwardOffset));

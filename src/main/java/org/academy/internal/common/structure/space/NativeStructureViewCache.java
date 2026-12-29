@@ -7,6 +7,8 @@ import org.academy.api.common.structure.StructurePresentationStatus;
 
 import java.util.HashMap;
 import java.util.Map;
+import java.util.Optional;
+import java.util.function.UnaryOperator;
 
 /** Bounded state-only mirror. Initial scans skip empty sections; ordinary ticks read dirty cells. */
 public final class NativeStructureViewCache {
@@ -42,6 +44,7 @@ public final class NativeStructureViewCache {
         view = status == StructurePresentationStatus.VISIBLE
                 ? new NativeStructureView(cells.entrySet().stream()
                 .map(cell -> new NativeStructureView.Cell(cell.getKey(), cell.getValue())).toList())
+                .modelsFor(level, UnaryOperator.identity(), Optional.empty())
                 : NativeStructureView.EMPTY;
     }
 

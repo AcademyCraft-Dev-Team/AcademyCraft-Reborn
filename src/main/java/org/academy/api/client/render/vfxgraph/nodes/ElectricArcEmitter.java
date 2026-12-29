@@ -75,7 +75,7 @@ public final class ElectricArcEmitter {
                     path.addPoint(x, originY + direction * u * length, z, width * (strand == 0 ? 1 : 0.6f) * taper, 0);
                 }
                 float flicker = 0.82f + unit(random, 51) * 0.18f;
-                emit(ctx, path, group, random, opacity * flicker, "electricity");
+                emit(ctx, path, group, random, opacity * flicker);
                 if (strand != 0) continue;
                 for (int branch = 0; branch < forks; branch++) {
                     int at = Math.clamp(Math.round(segments * (0.2f + unit(random, branch + 70) * 0.55f)), 1, segments - 1);
@@ -89,7 +89,7 @@ public final class ElectricArcEmitter {
                                 path.y(at) + direction * u * reach, path.z(at) + (float) Math.sin(branchAngle) * lateral,
                                 width * 0.42f * (1 - u), 1);
                     }
-                    emit(ctx, fork, group, random + branch + 100, opacity * 0.72f, "electricity");
+                    emit(ctx, fork, group, random + branch + 100, opacity * 0.72f);
                 }
             }
         };
@@ -130,7 +130,7 @@ public final class ElectricArcEmitter {
                 float flow = 1 + motion * 0.15f * (float) Math.sin(angle * 2 - motionTime * 12);
                 path.addPoint(point.x, point.y, point.z, rimWidth * flow, 0);
             }
-            emit(ctx, path, group, random, alpha * 0.85f, "electricity");
+            emit(ctx, path, group, random, alpha * 0.85f);
             for (int piece = 0; piece < (hint ? 1 : 3); piece++) {
                 float phase = motionTime * (1.6f + piece * 0.12f) + piece * 2.094395f
                         + motion * (float) Math.sin(motionTime * 2.2f + piece) * 0.38f;
@@ -142,7 +142,7 @@ public final class ElectricArcEmitter {
                     float hot = (float) Math.pow(Math.sin(u * Math.PI), 0.8);
                     path.addPoint(point.x, point.y, point.z, width * (0.10f + hot), 0);
                 }
-                emit(ctx, path, group, random + piece, alpha, "electricity");
+                emit(ctx, path, group, random + piece, alpha);
             }
             int filaments = hint ? 0 : Math.round(value(block, ctx, "filaments", 4, 0, 6));
             float reach = value(block, ctx, "filament_reach", 1.15f, 0, 2);
@@ -165,7 +165,7 @@ public final class ElectricArcEmitter {
                     path.addPoint(startX + point.x, startY + point.y, startZ + point.z,
                             width * (0.16f + surge * 0.52f) * (1 - u * 0.92f), 0);
                 }
-                emit(ctx, path, group, random + tail + 50, alpha * 0.86f, "electricity");
+                emit(ctx, path, group, random + tail + 50, alpha * 0.86f);
                 // Thin forks inherit their root from the parent filament instead of radiating from the hand.
                 branch.clearPoints();
                 for (int i = 0; i <= 6; i++) {
@@ -176,7 +176,7 @@ public final class ElectricArcEmitter {
                     branch.addPoint(path.x(5) + point.x, path.y(5) + point.y, path.z(5) + point.z,
                             width * 0.09f * (1 - u), 0);
                 }
-                emit(ctx, branch, group, random + tail + 70, alpha * 0.68f, "electricity");
+                emit(ctx, branch, group, random + tail + 70, alpha * 0.68f);
             }
         };
     }
@@ -196,9 +196,9 @@ public final class ElectricArcEmitter {
                         + motion * 0.12f * (float) Math.sin(angle * 2 + time * 4))).rotate(rotation);
     }
 
-    static void emit(SimContext ctx, ArcCurve path, long group, long seed, float opacity, String layer) {
+    static void emit(SimContext ctx, ArcCurve path, long group, long seed, float opacity) {
         for (int shell = 0; shell < 2; shell++) {
-            var arc = BlueWhiteArcStyle.shell(ctx.arcs(), group, seed, opacity, shell, layer);
+            var arc = BlueWhiteArcStyle.shell(ctx.arcs(), group, seed, opacity, shell, "electricity");
             for (int i = 0; i < path.size(); i++) {
                 arc.addPoint(path.x(i), path.y(i), path.z(i), path.width(i) * BlueWhiteArcStyle.widthScale(shell),
                         path.generation(i), path.segment(i));

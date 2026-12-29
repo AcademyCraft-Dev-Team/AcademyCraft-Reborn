@@ -4,6 +4,7 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.phys.Vec3;
 import org.academy.AcademyCraft;
 import org.academy.internal.common.network.SpawnVfxGraphPacket;
+import org.jspecify.annotations.Nullable;
 
 import java.util.HashMap;
 import java.util.Map;
@@ -58,7 +59,7 @@ public final class ElectromasterGraphEffects {
     }
 
     /** A short pair of currents on the impacted face, normal to the incoming attack. */
-    public static void spawnShieldIntercept(ServerLevel level, Vec3 center, Vec3 direction) {
+    public static void spawnShieldIntercept(@Nullable ServerLevel level, @Nullable Vec3 center, @Nullable Vec3 direction) {
         if (level == null || center == null || direction == null
                 || !Double.isFinite(direction.lengthSqr()) || direction.lengthSqr() < 1e-8) return;
         SpawnVfxGraphPacket.broadcast(level, AcademyCraft.academy("vfxgraph/electromagnetic_shield"),
@@ -82,7 +83,7 @@ public final class ElectromasterGraphEffects {
      * A short body-to-body discharge for touch-range abilities, programs and other non-player emitters.
      * {@code strength} in [0.25, 1] dims the arc without changing its reach or timing.
      */
-    public static void spawnContactShock(ServerLevel level, Vec3 start, Vec3 end, float strength) {
+    public static void spawnContactShock(@Nullable ServerLevel level, @Nullable Vec3 start, @Nullable Vec3 end, float strength) {
         if (level == null || start == null || end == null) return;
         var direction = end.subtract(start);
         double length = direction.length();

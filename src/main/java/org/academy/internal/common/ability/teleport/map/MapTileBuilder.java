@@ -11,7 +11,7 @@ import org.jspecify.annotations.Nullable;
 import java.util.function.IntPredicate;
 
 /**
- * Rasterises the 区块跃迁 map from real blocks: one texel per block, shaded for relief.
+ * Draws the 区块跃迁 map from real blocks, one texel per block, shaded for relief.
  *
  * <p>Sampling cannot simply take the highest non-air block. In dimensions with a ceiling, such as the
  * Nether, that would always be the bedrock lid. Those dimensions are sampled from the main playable layer:
@@ -56,7 +56,7 @@ public final class MapTileBuilder {
     private static final int CEILING_MIN_VOID = 12;
     /** Cap on how far a column search descends, so a pathological column cannot stall a tick. */
     private static final int MAX_COLUMN_DESCENT = 160;
-    /** Height difference between neighbouring blocks that produces a full shade step. */
+    /** Height difference between neighboring blocks that produces a full shade step. */
     private static final float SLOPE_FULL = 6.0f;
     /** How strong the slope (relief) shading is. */
     private static final float SLOPE_STRENGTH = 0.30f;
@@ -90,15 +90,15 @@ public final class MapTileBuilder {
         var ceilingDimension = level.dimensionType().hasCeiling();
         var ceiling = ceilingDimension
                 ? NO_CEILING
-                : ceilingY(level, chunk, baseX, baseZ, minY, maxY);
+                : ceilingY(level, chunk, baseX, baseZ, minY);
 
-        // Two passes: heights first, so the colour pass can shade by slope as well as by altitude.
+        // Two passes: heights first, so the color pass can shade by slope as well as by altitude.
         var heights = new int[DETAIL * DETAIL];
         for (var subZ = 0; subZ < DETAIL; subZ++) {
             for (var subX = 0; subX < DETAIL; subX++) {
                 heights[subZ * DETAIL + subX] = ceilingDimension
                         ? resolveCeilingDimensionSurfaceY(level, baseX + subX, baseZ + subZ, minY, maxY)
-                        : resolveSurfaceY(level, baseX + subX, baseZ + subZ, ceiling, minY, maxY);
+                        : resolveSurfaceY(level, baseX + subX, baseZ + subZ, ceiling, minY);
             }
         }
         for (var subZ = 0; subZ < DETAIL; subZ++) {
@@ -128,14 +128,14 @@ public final class MapTileBuilder {
      * <ul>
      *   <li>solidity alone matches any surface level;</li>
      *   <li>solidity plus a void below would also match a cave under flat ground — which is exactly the bug
-     *       that made plains render as grey stone, because the map showed the cave's stone ceiling instead
+     *       that made plains render as gray stone, because the map showed the cave's stone ceiling instead
      *       of the grass above it;</li>
      *   <li>proximity to the top is what a cave cannot satisfy, since a cave always lies deeper.</li>
      * </ul>
      *
      * <p>Fluids do not count as plane blocks, so an ocean surface is never mistaken for a lid.
      */
-    static int ceilingY(ServerLevel level, LevelChunk chunk, int baseX, int baseZ, int minY, int maxY) {
+    static int ceilingY(ServerLevel level, LevelChunk chunk, int baseX, int baseZ, int minY) {
         var step = 16 / CEILING_SAMPLES;
         var columns = CEILING_SAMPLES * CEILING_SAMPLES;
         var tops = new int[columns];
@@ -224,7 +224,7 @@ public final class MapTileBuilder {
      * the ground the player walks on. Returning {@code minY - 1} means "nothing to show", and the caller
      * falls back to the lid so the column is not left blank.
      */
-    static int resolveSurfaceY(ServerLevel level, int blockX, int blockZ, int ceiling, int minY, int maxY) {
+    static int resolveSurfaceY(ServerLevel level, int blockX, int blockZ, int ceiling, int minY) {
         var chunk = level.getChunkSource().getChunkNow(blockX >> 4, blockZ >> 4);
         if (chunk == null) return minY - 1;
         var top = chunk.getHeight(Heightmap.Types.WORLD_SURFACE, blockX, blockZ);
@@ -236,7 +236,7 @@ public final class MapTileBuilder {
     /**
      * The visible surface of one column, given whether the chunk has a roof.
      *
-     * <p>Pure so the rule can be tested exactly, including the case that caused plains to render as grey
+     * <p>Pure so the rule can be tested exactly, including the case that caused plains to render as gray
      * stone: a shallow cave is a solid level with a void below it, and only the roof plane test — which a
      * single column cannot perform — distinguishes it from a lid. With {@code ceiling} already resolved,
      * this function merely walks past the lid and the gap beneath it.
@@ -318,18 +318,18 @@ public final class MapTileBuilder {
         var surface = level.dimensionType().hasCeiling()
                 ? resolveCeilingDimensionSurfaceY(level, blockX, blockZ, minY, maxY)
                 : resolveSurfaceY(level, blockX, blockZ,
-                        ceilingY(level, chunk, blockX & ~15, blockZ & ~15, minY, maxY), minY, maxY);
+                        ceilingY(level, chunk, blockX & ~15, blockZ & ~15, minY), minY);
         return Math.max(surface, minY);
     }
 
-    /** Shades a texel by altitude and by slope, so edges and cliffs read as relief rather than flat colour. */
+    /** Shades a texel by altitude and by slope, so edges and cliffs read as relief rather than flat color. */
     private static int shade(int rgb, int[] heights, int subX, int subZ, int height,
                              int minY, int maxY, BlockState state) {
         var stride = DETAIL;
         var span = Math.max(1, maxY - minY);
         var altitude = 0.80f + 0.40f * ((height - minY) / (float) span);
 
-        // Slope: compare against the west and north neighbours, which is enough to draw a consistent light
+        // Slope: compare against the west and north neighbors, which is enough to draw a consistent light
         // from the north-west without needing a full normal.
         var slope = 0;
         if (subX > 0 && heights[subZ * stride + subX - 1] >= minY) {

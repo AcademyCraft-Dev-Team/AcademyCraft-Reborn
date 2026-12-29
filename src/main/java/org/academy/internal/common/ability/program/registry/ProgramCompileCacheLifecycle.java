@@ -7,6 +7,7 @@ import net.neoforged.neoforge.client.event.ClientPlayerNetworkEvent;
 import net.neoforged.neoforge.client.event.lifecycle.ClientStoppedEvent;
 import net.neoforged.neoforge.event.server.ServerStoppedEvent;
 import org.academy.AcademyCraft;
+import org.jspecify.annotations.Nullable;
 
 /** Package-private handlers are supported by NeoForge's setAccessible/unreflect subscriber path. */
 @EventBusSubscriber(modid = AcademyCraft.MOD_ID)
@@ -16,16 +17,16 @@ final class ProgramCompileCacheLifecycle {
     static void clearAll() { AbilityProgramDefinitions.all().forEach(AbilityProgramDefinition::clearCompilationCache); }
 
     @SubscribeEvent
-    static void serverStopped(ServerStoppedEvent ignored) { clearAll(); }
+    static void serverStopped(@Nullable ServerStoppedEvent ignored) { clearAll(); }
 
     @EventBusSubscriber(modid = AcademyCraft.MOD_ID, value = Dist.CLIENT)
     static final class Client {
         private Client() {}
 
         @SubscribeEvent
-        static void loggedOut(ClientPlayerNetworkEvent.LoggingOut ignored) { clearAll(); }
+        static void loggedOut(ClientPlayerNetworkEvent.@Nullable LoggingOut ignored) { clearAll(); }
 
         @SubscribeEvent
-        static void stopped(ClientStoppedEvent ignored) { clearAll(); }
+        static void stopped(@Nullable ClientStoppedEvent ignored) { clearAll(); }
     }
 }

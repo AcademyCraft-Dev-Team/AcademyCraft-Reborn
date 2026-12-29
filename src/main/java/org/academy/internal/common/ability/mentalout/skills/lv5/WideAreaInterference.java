@@ -330,7 +330,7 @@ public final class WideAreaInterference extends Skill {
                     if (!entry.controller().equals(controller.getUUID().toString())
                             || !packet.targets.contains(UUID.fromString(entry.subject()))) continue;
                     states.addProperty(entry.subject(), GroupControlRuntime.workStatus(entry));
-                    if (!packet.targets.isEmpty() && entry.subject().equals(packet.targets.getFirst().toString()) && !payload.has("settings")) {
+                    if (entry.subject().equals(packet.targets.getFirst().toString()) && !payload.has("settings")) {
                         payload.add("settings", WorkSettings.CODEC.encodeStart(JsonOps.INSTANCE, entry.settings()).getOrThrow());
                         payload.add("first", BlockPos.CODEC.encodeStart(JsonOps.INSTANCE, entry.minimum()).getOrThrow());
                         payload.add("last", BlockPos.CODEC.encodeStart(JsonOps.INSTANCE, entry.maximum()).getOrThrow());

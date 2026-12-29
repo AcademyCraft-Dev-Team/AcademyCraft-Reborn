@@ -47,6 +47,8 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.*;
 
+import static org.academy.api.server.ability.WorldBlockTargets.hasChunkAt;
+
 /** Production node executors, category runtimes and scheduler with observation-only wrappers. */
 @EventBusSubscriber(modid = AcademyCraft.MOD_ID, value = Dist.CLIENT)
 public final class StructureProgramOrientationSmoke {
@@ -690,7 +692,7 @@ public final class StructureProgramOrientationSmoke {
         if (setup != null) {
             // Observe receipt of the actual teleport and seed before pinning the test aim.
             clientArenaReadyGeneration = aligned(client.player.position(), client.player.getYRot(), client.player.getXRot(), setup)
-                    && client.level.hasChunkAt(setup.seed()) && client.level.getBlockState(setup.seed()).is(
+                    && hasChunkAt(client.level, setup.seed()) && client.level.getBlockState(setup.seed()).is(
                             StructurePayloadFixtureSupport.ENABLED ? Blocks.CHEST : Blocks.IRON_BLOCK)
                     ? setup.generation() : -1;
             client.player.setYRot(setup.yaw()); client.player.setXRot(setup.pitch());

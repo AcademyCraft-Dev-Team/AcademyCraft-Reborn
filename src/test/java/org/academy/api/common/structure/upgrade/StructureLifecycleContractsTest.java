@@ -5,6 +5,7 @@ import net.minecraft.resources.Identifier;
 import net.minecraft.world.phys.Vec3;
 import org.academy.api.common.structure.StructurePose;
 import org.academy.api.common.structure.StructureRef;
+import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.Test;
 
 import java.util.ArrayList;
@@ -63,11 +64,11 @@ class StructureLifecycleContractsTest {
     @Test
     void fragmentMetadataRequiresAnExplicitParentAndCannotPrepareItsOwnParent() {
         var parent = reference();
-        var metadata = metadata(StructureProvenance.CreationKind.SKILL_FRAGMENT, Optional.of(parent));
+        var metadata = metadata(StructureProvenance.CreationKind.SKILL_FRAGMENT, parent);
         assertThrows(IllegalArgumentException.class,
-                () -> metadata(StructureProvenance.CreationKind.SKILL_FRAGMENT, Optional.empty()));
+                () -> metadata(StructureProvenance.CreationKind.SKILL_FRAGMENT, null));
         assertThrows(IllegalArgumentException.class,
-                () -> metadata(StructureProvenance.CreationKind.SKILL_CAPTURE, Optional.of(parent)));
+                () -> metadata(StructureProvenance.CreationKind.SKILL_CAPTURE, parent));
         assertThrows(IllegalArgumentException.class,
                 () -> new StructureProvenance.Preparation(parent, UUID.randomUUID(), 0, metadata));
         assertEquals(metadata, new StructureProvenance.Preparation(reference(), UUID.randomUUID(), 0,
@@ -121,8 +122,8 @@ class StructureLifecycleContractsTest {
     }
 
     private static StructureProvenance.Metadata metadata(StructureProvenance.CreationKind source,
-                                                         Optional<StructureRef> parent) {
-        return new StructureProvenance.Metadata(source, UUID.randomUUID(), UUID.randomUUID(), parent,
+                                                         @Nullable StructureRef parent) {
+        return new StructureProvenance.Metadata(source, UUID.randomUUID(), UUID.randomUUID(), Optional.ofNullable(parent),
                 Optional.empty(), Identifier.fromNamespaceAndPath("academy", "kinetic_throw"),
                 new StructureProvenance.GridRotation(0, 0, 0, 1),
                 new StructureProvenance.RestorePolicy(POLICY, 1, Map.of()), 0);

@@ -89,7 +89,7 @@ public final class MaterialGrid {
     private static final ThreadLocal<LinkedHashMap<AxisBore, MaterialGrid>> AXIS_MASKS =
             ThreadLocal.withInitial(LinkedHashMap::new);
 
-    // A beam spanning the entire cell has the same cross section in every layer of an axial bore.
+    // A beam spanning the entire cell has the same cross-section in every layer of an axial bore.
     private static AxisBore axisBore(Vec3 start, Vec3 end, double radius) {
         int axis;
         if (start.x == end.x && start.z == end.z && spansUnit(start.y, end.y)) axis = 1;
@@ -258,8 +258,10 @@ public final class MaterialGrid {
             double loZ = 0, hiZ = 1;
             if (step.z != 0) {
                 double a = (pz - radius) / step.z, b = (pz + radius) / step.z;
-                loZ = Math.max(0, Math.min(a,b));
-                hiZ = Math.min(1, Math.max(a,b));
+                var axisEntry = Math.min(a, b);
+                var axisExit = Math.max(a, b);
+                loZ = Math.max(0, axisEntry);
+                hiZ = Math.min(1, axisExit);
             }
             for (int y = 0; y < SIZE; y++) {
                 double py = bounds.minY + (y + .5) * dy - start.y;
@@ -267,8 +269,10 @@ public final class MaterialGrid {
                 double lo = loZ, hi = hiZ;
                 if (step.y != 0) {
                     double a = (py - radius) / step.y, b = (py + radius) / step.y;
-                    lo = Math.max(lo, Math.min(a,b));
-                    hi = Math.min(hi, Math.max(a,b));
+                    var axisEntry = Math.min(a, b);
+                    var axisExit = Math.max(a, b);
+                    lo = Math.max(lo, axisEntry);
+                    hi = Math.min(hi, axisExit);
                     if (lo > hi + 1e-12) continue;
                 }
                 // Clip this occupied row to the capsule envelope before the exact distance test.

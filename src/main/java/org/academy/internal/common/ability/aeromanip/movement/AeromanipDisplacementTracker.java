@@ -10,7 +10,6 @@ import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
-import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec3;
@@ -47,9 +46,6 @@ public final class AeromanipDisplacementTracker {
     private static final Map<LivingEntity, Long> INITIAL_HITS = new WeakHashMap<>();
     private static final double MOTION_EPSILON_SQUARED = 1.0e-8;
     private static final Map<UUID, Ticket> TICKETS = new HashMap<>();
-    private static final EquipmentSlot[] ARMOR_SLOTS = {
-            EquipmentSlot.HEAD, EquipmentSlot.CHEST, EquipmentSlot.LEGS, EquipmentSlot.FEET
-    };
 
     private AeromanipDisplacementTracker() {
     }
@@ -216,11 +212,12 @@ public final class AeromanipDisplacementTracker {
 
     private static boolean applyHit(ServerPlayer owner, LivingEntity target, float baseDamage,
                                     boolean collision, @Nullable CutPlane cutPlane) {
-                                        return applyHit(owner, target, baseDamage, collision, cutPlane, collision ? SkillSounds.TURBULENT_CAVITATION_BASH : SkillSounds.TURBULENT_CAVITATION_WEAR);
-                                        }
+        return applyHit(owner, target, baseDamage, collision, cutPlane,
+                collision ? SkillSounds.TURBULENT_CAVITATION_BASH : SkillSounds.TURBULENT_CAVITATION_WEAR);
+    }
 
-                                        private static boolean applyHit(ServerPlayer owner, LivingEntity target, float baseDamage,
-                                                                        boolean collision, @Nullable CutPlane cutPlane, SkillSound sound) {
+    private static boolean applyHit(@Nullable ServerPlayer owner, @Nullable LivingEntity target, float baseDamage,
+                                    boolean collision, @Nullable CutPlane cutPlane, SkillSound sound) {
         if (owner == null || target == null || owner.level() != target.level()
                 || !Float.isFinite(baseDamage) || baseDamage <= 0.0f
                 || !AeromanipTargeting.canAffectNegatively(owner, target)) return false;
@@ -252,7 +249,7 @@ public final class AeromanipDisplacementTracker {
         TICKETS.values().removeIf(ticket -> ticket.expiresAt < now);
     }
 
-    private static boolean finite(Vec3 value) {
+    private static boolean finite(@Nullable Vec3 value) {
         return value != null
                 && Double.isFinite(value.x)
                 && Double.isFinite(value.y)

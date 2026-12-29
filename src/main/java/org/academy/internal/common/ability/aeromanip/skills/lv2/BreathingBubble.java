@@ -241,7 +241,8 @@ public final class BreathingBubble extends Skill {
 
         public static boolean protects(LivingEntity target) {
             if (target instanceof ServerPlayer self && ACTIVE.get(self) == self.level()) return true;
-            var index = PROTECTION.get(target.level());
+            if (!(target.level() instanceof ServerLevel level)) return false;
+            var index = PROTECTION.get(level);
             if (index == null) return false;
             var eye = target.getEyePosition();
             return index.anyInBox(eye.x, eye.y, eye.z, 3, owner -> {

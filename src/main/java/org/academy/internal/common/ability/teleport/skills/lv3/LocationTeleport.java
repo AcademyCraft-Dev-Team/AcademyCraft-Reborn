@@ -93,9 +93,9 @@ public final class LocationTeleport extends Skill {
 
     static boolean addDeathMark(
             @Nullable LocationTeleportData data,
-            String dimension,
-            BlockPos position,
-            LocalDateTime deathTime
+            @Nullable String dimension,
+            @Nullable BlockPos position,
+            @Nullable LocalDateTime deathTime
     ) {
         if (data == null || dimension == null || position == null || deathTime == null) return false;
         while (data.getMarks().size() >= MAX_MARKS) {
@@ -366,7 +366,7 @@ public final class LocationTeleport extends Skill {
         private static void dirtyAndSync(ServerPlayer player, LocationTeleportData data) {
             var system = AbilitySystemServer.getSystem(player);
             var playerData = system.getPlayerData(player.getUUID());
-            if (playerData != null) playerData.markDirty();
+            playerData.markDirty();
             system.schedulePlayerSync(player.getUUID(), SyncTypes.SKILL_DATA);
             sync(player, data);
         }
@@ -417,7 +417,7 @@ public final class LocationTeleport extends Skill {
 
         public SaveMarkPacket(boolean useCurrent, String name, int x, int y, int z) {
             this.useCurrent = useCurrent;
-            this.name = name == null ? "" : name;
+            this.name = Objects.toString(name, "");
             this.x = x;
             this.y = y;
             this.z = z;

@@ -194,10 +194,11 @@ public final class SubLevelPhysicsUniverse {
     public boolean setVelocity(SubLevelId id, PhysicsVector linear, PhysicsVector angular) {
         var entry = entries.get(id);
         if (entry == null || entry.simulationPaused) return false;
-        return setVelocity(entry, readMotion(entry), linear, angular);
+        setVelocity(entry, readMotion(entry), linear, angular);
+        return true;
     }
 
-    private boolean setVelocity(Entry entry, Motion motion, PhysicsVector linear, PhysicsVector angular) {
+    private void setVelocity(Entry entry, Motion motion, PhysicsVector linear, PhysicsVector angular) {
         var center = worldCenter(motion.pose(), motion.localCenterOfMass());
         for (var body : entry.bodies) {
             var state = body.state();
@@ -207,7 +208,6 @@ public final class SubLevelPhysicsUniverse {
         }
         entry.motion = readMotion(entry);
         revision = Math.incrementExact(revision);
-        return true;
     }
 
     /**
@@ -219,7 +219,8 @@ public final class SubLevelPhysicsUniverse {
         var entry = entries.get(id);
         if (entry == null || entry.simulationPaused) return false;
         var motion = readMotion(entry);
-        return setVelocity(entry, motion, motion.linearVelocity(), angular);
+        setVelocity(entry, motion, motion.linearVelocity(), angular);
+        return true;
     }
 
     /** Moves all welded bodies together without replacing their identity or velocity. */

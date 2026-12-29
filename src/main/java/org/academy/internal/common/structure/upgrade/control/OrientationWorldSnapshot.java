@@ -78,7 +78,7 @@ final class OrientationWorldSnapshot implements ExtractionPlanner.ObstacleSnapsh
     public ExtractionPlanner.Query query(AABB bounds, int maximumShapes) {
         if (!complete) return unknown();
         var result = new ArrayList<ExtractionPlanner.Obstacle>();
-        // Neighbour cells are required for fences/walls whose shapes extend beyond their cell.
+        // Neighbor cells are required for fences/walls whose shapes extend beyond their cell.
         int minX = (int) Math.floor(bounds.minX) - 1, minY = (int) Math.floor(bounds.minY) - 1;
         int minZ = (int) Math.floor(bounds.minZ) - 1, maxX = (int) Math.floor(bounds.maxX) + 1;
         int maxY = (int) Math.floor(bounds.maxY) + 1, maxZ = (int) Math.floor(bounds.maxZ) + 1;

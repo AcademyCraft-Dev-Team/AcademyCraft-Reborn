@@ -93,13 +93,14 @@ public final class IronSandResourceManager implements AbilitySubsystem, IronSand
                     player.level().getBiome(player.blockPosition()).is(RICH_BIOMES)));
         }
         if (isDefenseActive(player)) {
-            if (!maintainDefense(player)) setDefense(player, false);
-            else {
+            if (maintainDefense(player)) {
                 ControlSovereignty.maintain(player, Skills.IRON_SAND_ARSENAL.get().getKey(), true);
                 HealthLossGuards.set(player, DEFENSE_SOURCE, account(player),
                         IronSandTuning.massCostMultiplier(Skills.IRON_SAND_ARSENAL.get().getEffectiveProficiencyMilestone(player)), true,
                         resolution -> onAbsorbed(player, resolution));
                 IronSandArsenal.Server.interceptNearby(player);
+            } else {
+                setDefense(player, false);
             }
         }
     }
@@ -144,10 +145,12 @@ public final class IronSandResourceManager implements AbilitySubsystem, IronSand
                            int iterationTicks, @Nullable String stackGroup, int stackLimit) {
         if (!available(player)) return false;
         reconcileCapacity(player);
-        if (!cpManager.tryOccupationAndConsumeMP(player, cpCost, massCost, skill,
-                iterationTicks, false, stackGroup, stackLimit)) return false;
-        changed(player.getUUID());
-        return true;
+        if (cpManager.tryOccupationAndConsumeMP(player, cpCost, massCost, skill,
+                iterationTicks, false, stackGroup, stackLimit)) {
+            changed(player.getUUID());
+            return true;
+        }
+        return false;
     }
 
     @Override public boolean isDefenseActive(ServerPlayer player) { return defending.contains(player.getUUID()); }

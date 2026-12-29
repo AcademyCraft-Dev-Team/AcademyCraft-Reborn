@@ -241,55 +241,13 @@ public final class AcademyCraftModelProvider extends ModelProvider {
         itemModels.generateFlatItem(Items.EMPTY_UNIT.get(), ModelTemplates.FLAT_ITEM);
         itemModels.generateFlatItem(Items.SPATIAL_STORAGE_UNIT.get(), ModelTemplates.FLAT_ITEM);
         itemModels.generateFlatItem(Items.IMAG_PHASE_UNIT.get(), ModelTemplates.FLAT_ITEM);
-        itemModels.itemModelOutput.accept(
-                Items.MISAKA_TOWER.get(),
-                ItemModelUtils.specialModel(
-                        academy("misaka_tower").withPrefix("item/"),
-                        new GeckolibItemSpecialRenderer.Unbaked<>()
-                )
-        );
-        itemModels.itemModelOutput.accept(
-                Items.MISAKA_TOWER_PROMAX.get(),
-                ItemModelUtils.specialModel(
-                        academy("misaka_tower_promax").withPrefix("item/"),
-                        new GeckolibItemSpecialRenderer.Unbaked<>()
-                )
-        );
-        itemModels.itemModelOutput.accept(
-                Items.SATELLITE_LAUNCH_PAD.get(),
-                ItemModelUtils.specialModel(
-                        academy("satellite_launch_pad").withPrefix("item/"),
-                        new GeckolibItemSpecialRenderer.Unbaked<>()
-                )
-        );
-        itemModels.itemModelOutput.accept(
-                Items.AEROSPACE_SIGNAL_CABIN.get(),
-                ItemModelUtils.specialModel(
-                        academy("aerospace_signal_cabin").withPrefix("item/"),
-                        new GeckolibItemSpecialRenderer.Unbaked<>()
-                )
-        );
-        itemModels.itemModelOutput.accept(
-                Items.ENERGY_LASER_TOWER.get(),
-                ItemModelUtils.specialModel(
-                        academy("energy_laser_tower").withPrefix("item/"),
-                        new GeckolibItemSpecialRenderer.Unbaked<>()
-                )
-        );
-        itemModels.itemModelOutput.accept(
-                Items.MISAKA_DINING_TABLE.get(),
-                ItemModelUtils.specialModel(
-                        academy("misaka_dining_table").withPrefix("item/"),
-                        new GeckolibItemSpecialRenderer.Unbaked<>()
-                )
-        );
-        itemModels.itemModelOutput.accept(
-                Items.HIBERNATION_POD.get(),
-                ItemModelUtils.specialModel(
-                        academy("hibernation_pod").withPrefix("item/"),
-                        new GeckolibItemSpecialRenderer.Unbaked<>()
-                )
-        );
+        itemModels.itemModelOutput.accept(Items.MISAKA_TOWER.get(), animatedItemModel("misaka_tower"));
+        itemModels.itemModelOutput.accept(Items.MISAKA_TOWER_PROMAX.get(), animatedItemModel("misaka_tower_promax"));
+        itemModels.itemModelOutput.accept(Items.SATELLITE_LAUNCH_PAD.get(), animatedItemModel("satellite_launch_pad"));
+        itemModels.itemModelOutput.accept(Items.AEROSPACE_SIGNAL_CABIN.get(), animatedItemModel("aerospace_signal_cabin"));
+        itemModels.itemModelOutput.accept(Items.ENERGY_LASER_TOWER.get(), animatedItemModel("energy_laser_tower"));
+        itemModels.itemModelOutput.accept(Items.MISAKA_DINING_TABLE.get(), animatedItemModel("misaka_dining_table"));
+        itemModels.itemModelOutput.accept(Items.HIBERNATION_POD.get(), animatedItemModel("hibernation_pod"));
         itemModels.itemModelOutput.accept(Items.MISAKA_SISTER_SPAWN_EGG.get(), ItemModelUtils.plainModel(
                 ModelTemplates.FLAT_ITEM.create(
                         ModelLocationUtils.getModelLocation(Items.MISAKA_SISTER_SPAWN_EGG.get()),
@@ -300,20 +258,8 @@ public final class AcademyCraftModelProvider extends ModelProvider {
                         itemModels.modelOutput
                 )
         ));
-        itemModels.itemModelOutput.accept(
-                Items.NETWORK_RELAY_SATELLITE.get(),
-                ItemModelUtils.specialModel(
-                        academy("relay_satellite").withPrefix("item/"),
-                        new GeckolibItemSpecialRenderer.Unbaked<>()
-                )
-        );
-        itemModels.itemModelOutput.accept(
-                Items.HYPER_NETWORK_RELAY_SATELLITE.get(),
-                ItemModelUtils.specialModel(
-                        academy("relay_satellite").withPrefix("item/"),
-                        new GeckolibItemSpecialRenderer.Unbaked<>()
-                )
-        );
+        itemModels.itemModelOutput.accept(Items.NETWORK_RELAY_SATELLITE.get(), animatedItemModel("relay_satellite"));
+        itemModels.itemModelOutput.accept(Items.HYPER_NETWORK_RELAY_SATELLITE.get(), animatedItemModel("relay_satellite"));
         itemModels.itemModelOutput.accept(Items.PAPER_AIRPLANE.get(), ItemModelUtils.plainModel(
                 ModelTemplates.FLAT_ITEM.create(
                         ModelLocationUtils.getModelLocation(Items.PAPER_AIRPLANE.get()),
@@ -436,6 +382,13 @@ public final class AcademyCraftModelProvider extends ModelProvider {
     ) {
         blockModels.createTrivialBlock(block, modelProvider);
         blockModels.registerSimpleItemModel(block, ModelLocationUtils.getModelLocation(block));
+    }
+
+    private static ItemModel.Unbaked animatedItemModel(String name) {
+        return ItemModelUtils.specialModel(
+                academy(name).withPrefix("item/"),
+                new GeckolibItemSpecialRenderer.Unbaked<>()
+        );
     }
 
     private static void generateDarkmatterSpear(ItemModelGenerators itemModels) {

@@ -354,7 +354,7 @@ public final class Flashing extends Skill {
             return isDashInvulnerable(playerId, now) && requestedHealth < currentHealth;
         }
 
-        static boolean tryAutoEscape(ServerPlayer player, @Nullable DamageSource source) {
+        static boolean tryAutoEscape(@Nullable ServerPlayer player, @Nullable DamageSource source) {
             if (player == null || source == null || !player.isAlive() || player.hasDisconnected()) return false;
             var attacker = source.getEntity();
             var directAttacker = source.getDirectEntity();

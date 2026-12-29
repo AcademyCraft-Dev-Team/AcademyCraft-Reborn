@@ -120,7 +120,7 @@ public final class TeleportedItems {
         if (recall && caster != null) {
             TimedSkillEffectRuntime.schedule(caster, 60, () -> {
                 if (!dropped.isAlive() || !ItemStack.isSameItemSameComponents(stack, dropped.getItem())) return;
-                // A neighbouring drop may have merged into this one. Recall only what was paid.
+                // A neighboring drop may have merged into this one. Recall only what was paid.
                 var remaining = dropped.getItem().copy();
                 var returning = remaining.split(stack.getCount());
                 if (remaining.isEmpty()) dropped.discard();

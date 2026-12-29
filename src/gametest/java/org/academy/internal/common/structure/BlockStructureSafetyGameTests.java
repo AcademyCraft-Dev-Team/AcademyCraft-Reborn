@@ -11,8 +11,12 @@ import net.minecraft.gametest.framework.TestEnvironmentDefinition;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
+import net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket;
+import net.minecraft.network.protocol.game.ClientboundBundlePacket;
+import net.minecraft.network.protocol.game.ClientboundLevelChunkWithLightPacket;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.util.ProblemReporter;
 import net.minecraft.world.entity.animal.golem.SnowGolem;
 import net.minecraft.world.entity.item.FallingBlockEntity;
@@ -20,6 +24,7 @@ import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.Rotation;
@@ -36,6 +41,8 @@ import net.neoforged.neoforge.event.RegisterGameTestsEvent;
 import net.neoforged.neoforge.event.entity.EntityJoinLevelEvent;
 import net.neoforged.neoforge.registries.RegisterEvent;
 import org.academy.AcademyCraft;
+import org.academy.api.common.ability.darkmatter.DarkmatterBlockBehavior;
+import org.academy.api.common.ability.darkmatter.DarkmatterBlockProfile;
 import org.academy.api.common.structure.BlockStructure;
 import org.academy.api.common.structure.BlockStructureApi;
 import org.academy.api.common.structure.BlockStructureCaptureOptions;
@@ -45,10 +52,13 @@ import org.academy.api.common.structure.BlockStructureSettlementMode;
 import org.academy.api.common.structure.BlockStructureSettlementResult;
 import org.academy.api.common.structure.BlockStructureSnapshot;
 import org.academy.internal.common.world.entity.structure.BlockStructureEntity;
+import org.academy.internal.common.world.level.block.entity.DarkmatterBlockEntity;
+import org.academy.internal.server.ability.DarkmatterBlockViews;
 import org.jspecify.annotations.NonNull;
 
 import java.util.List;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.function.Consumer;
 
 /** Runs transfers against real containers, entity admission events and the entity save format. */
@@ -85,8 +95,44 @@ public final class BlockStructureSafetyGameTests {
         verifySnowGolemPlacementCommitsOnce(helper);
         verifyPendingTransferSaveRoundTrip(helper);
         verifyChangedAfterImageBlocksRollback(helper);
+        verifyMovingBlockVisibility(helper);
         assertNoItemDrops(helper, "All structure safety scenarios must preserve inventory without drops");
         helper.succeed();
+    }
+
+    private static void verifyMovingBlockVisibility(GameTestHelper helper) {
+        var member = (ServerPlayer) helper.makeMockServerPlayer(GameType.SURVIVAL);
+        var other = (ServerPlayer) helper.makeMockServerPlayer(GameType.SURVIVAL);
+        var level = helper.getLevel();
+        var pos = helper.absolutePos(new BlockPos(5, 2, 5));
+        var block = org.academy.internal.common.world.level.block.Blocks.DARKMATTER_BLOCK.get();
+        var behavior = new DarkmatterBlockBehavior(
+                Optional.of(Identifier.withDefaultNamespace("gold_block")), 1, Optional.empty(), 0, 20,
+                DarkmatterBlockBehavior.Effect.NONE, DarkmatterBlockBehavior.AccessRule.NONE,
+                new DarkmatterBlockBehavior.AccessRule(false, List.of(member.getUUID())));
+        var profile = new DarkmatterBlockProfile(5, 30, false, behavior);
+        var state = block.stateForProfile(profile, level, pos);
+        level.setBlockAndUpdate(pos, state);
+        var entity = (DarkmatterBlockEntity) Objects.requireNonNull(level.getBlockEntity(pos));
+        entity.initialize(profile, member.getUUID());
+        var data = entity.saveWithFullMetadata(level.registryAccess());
+        helper.assertTrue(block.structureModel(state, data, Optional.of(member.getUUID()))
+                .filter(model -> model.is(Blocks.GOLD_BLOCK)).isPresent(), "Missing moving template");
+        helper.assertTrue(block.structureModel(state, data, Optional.of(other.getUUID())).isEmpty(),
+                "Moving template visible to a nonmember");
+        var chunk = new ClientboundLevelChunkWithLightPacket(level.getChunkAt(pos), level.getLightEngine(), null, null);
+        var bundle = new ClientboundBundlePacket(List.of(chunk));
+        var view = (ClientboundBundlePacket) DarkmatterBlockViews.forObserver(member, bundle);
+        boolean received = false;
+        for (var part : view.subPackets()) {
+            if (part instanceof ClientboundBlockEntityDataPacket update && pos.equals(update.getPos())) {
+                received = entity.updateFor(member.getUUID()).equals(update.getTag());
+            }
+        }
+        helper.assertTrue(received, "Bundled chunk lost its recipient's template");
+        helper.assertTrue(DarkmatterBlockViews.forObserver(other, bundle) == bundle,
+                "Bundled chunk reused another player's visibility");
+        clearCell(level, pos);
     }
 
     private static void verifyContainerCaptureAndRetainedSettlement(GameTestHelper helper) {

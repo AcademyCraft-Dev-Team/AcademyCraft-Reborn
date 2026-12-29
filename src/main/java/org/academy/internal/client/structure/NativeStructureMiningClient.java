@@ -52,11 +52,15 @@ public final class NativeStructureMiningClient {
         if (ineligible(input, missTime, picked)) { abort(mc); return true; }
         if (ticks < cooldownUntil || lastInputTick == ticks) return true;
         lastInputTick = ticks;
-        if (!click(mc, picked) || !input.current()) { abort(mc); return true; }
-        picked = pick(input);
-        if (picked == null || ineligible(input, missTime, picked)) { abort(mc); return true; }
-        if (session != null && matches(input, picked)) return true;
-        begin(input, picked);
+        if (click(mc, picked) && input.current()) {
+            picked = pick(input);
+            if (picked != null && !ineligible(input, missTime, picked)) {
+                if (session != null && matches(input, picked)) return true;
+                begin(input, picked);
+                return true;
+            }
+        }
+        abort(mc);
         return true;
     }
 
@@ -114,9 +118,11 @@ public final class NativeStructureMiningClient {
     }
 
     private static void send(Minecraft mc, NativeStructureMinePacket.Action action, long requestId, @Nullable StructureHit hit) {
-        if (action != NativeStructureMinePacket.Action.ABORT && !NativeStructureInputSync.send(mc)) return;
-        MisakaNetworkClient.send(new NativeStructureMinePacket(action, requestId, hit));
-        if (SMOKE) AcademyCraft.LOGGER.info("NATIVE_STRUCTURE_MINING_CLIENT_INPUT action={} request={} tick={}", action, requestId, ticks);
+        if (action == NativeStructureMinePacket.Action.ABORT || NativeStructureInputSync.send(mc)) {
+            MisakaNetworkClient.send(new NativeStructureMinePacket(action, requestId, hit));
+            if (SMOKE) AcademyCraft.LOGGER.info(
+                    "NATIVE_STRUCTURE_MINING_CLIENT_INPUT action={} request={} tick={}", action, requestId, ticks);
+        }
     }
 
     public static void abort(Minecraft mc) {
@@ -169,7 +175,7 @@ public final class NativeStructureMiningClient {
                 && packet.localPosition().equals(lastStartedHit.block().localPosition());
         boolean current = lastRequest && session != null && packet.requestId() == session.requestId;
         if (!own && mc.level.getEntity(packet.breakerEntityId()) == null) return;
-        if (!(own ? UPDATES.acceptOwn(packet, ticks, current) : UPDATES.accept(packet, ticks, true))) return;
+        if (!(own ? UPDATES.acceptOwn(packet, ticks, current) : UPDATES.accept(packet, ticks))) return;
         // Vanilla view updates can arrive before this ACK and locally cancel an already-finished
         // target. Its terminal acknowledgement still owns the cooldown, but cannot revive it.
         boolean terminal = switch (packet.status()) {

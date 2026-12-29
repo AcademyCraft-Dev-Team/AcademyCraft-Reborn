@@ -120,12 +120,12 @@ public final class ProgramEditorClientSmoke {
             if (ticks == 275) capture("text-split-inspector");
             if (ticks == 277) {
                 var current = editorScreen();
-                var zoom = doubleField(current, "zoom");
+                var zoom = inspectZoom(current);
                 for (var index = 0; index < 10; index++) {
                     current.mouseScrolled(canvasField(current, "canvasX") + canvasField(current, "canvasW") - 15,
                             canvasField(current, "canvasY") + canvasField(current, "canvasH") - 15, 0, -1);
                 }
-                if (doubleField(current, "zoom") != zoom) {
+                if (inspectZoom(current) != zoom) {
                     throw new IllegalStateException("Inspector scrolling changed canvas zoom");
                 }
                 if (canvasField(current, "canvasH") < 300 && canvasField(current, "inspectorPortScroll") == 0) {
@@ -223,9 +223,9 @@ public final class ProgramEditorClientSmoke {
         }
     }
 
-    private static double doubleField(ModularProgramScreen screen, String name) {
+    private static double inspectZoom(ModularProgramScreen screen) {
         try {
-            var field = ModularProgramScreen.class.getDeclaredField(name);
+            var field = ModularProgramScreen.class.getDeclaredField("zoom");
             field.setAccessible(true);
             return field.getDouble(screen);
         } catch (ReflectiveOperationException failure) {

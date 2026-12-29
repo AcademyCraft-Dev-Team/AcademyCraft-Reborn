@@ -34,8 +34,9 @@ public record DirectionalArea(Vec3 origin, Vec3 direction, Cone first, Cone seco
     public float airVisibility(Vec3 camera) {
         var delta = camera.subtract(origin);
         double distance = delta.length(), along = direction.dot(delta);
-        double edge = Math.max(Math.min(first.radius - distance, along - distance * first.minimumDot),
-                Math.min(second.radius - distance, along - distance * second.minimumDot));
+        double firstEdge = Math.min(first.radius - distance, along - distance * first.minimumDot);
+        double secondEdge = Math.min(second.radius - distance, along - distance * second.minimumDot);
+        double edge = Math.max(firstEdge, secondEdge);
         double inside = Math.clamp(0.5 + edge / 0.8, 0, 1);
         inside = inside * inside * (3 - 2 * inside);
         double apex = Math.clamp(1 - distance, 0, 1);

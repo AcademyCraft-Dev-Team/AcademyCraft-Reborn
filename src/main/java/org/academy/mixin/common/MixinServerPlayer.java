@@ -118,7 +118,7 @@ public abstract class MixinServerPlayer extends Player implements ImagineBreaker
             if (VectorReflection.Server.usesFullInstanceProtection(ServerPlayer.class.cast(this))) return false;
             return super.hurtServer(level, source, pair.getRight());
         }
-        var remainingDamage = pair.getRight();
+        float remainingDamage = pair.getRight();
         if (!(remainingDamage > 0.0f) || !Float.isFinite(remainingDamage)) return false;
         return !VectorReflection.Server.usesFullInstanceProtection(ServerPlayer.class.cast(this))
                 && super.hurtServer(level, source, remainingDamage);

@@ -303,24 +303,20 @@ public final class SubLevelServer {
     /** A new client level has no full-view baseline, even when the server player is unchanged. */
     @SubscribeEvent
     public static void dimensionChanged(PlayerEvent.PlayerChangedDimensionEvent event) {
-        SENT_VIEWS.remove(event.getEntity());
-        if (event.getEntity() instanceof ServerPlayer player) {
-            SubLevelEnhancementBootstrap.INTERACTIONS.cancelActor(player,
-                    StructureInteractionController.CancelReason.ACTOR_UNAVAILABLE, MINING_FEEDBACK);
-        }
+        resetPlayerView(event);
     }
 
     @SubscribeEvent
     public static void playerRespawned(PlayerEvent.PlayerRespawnEvent event) {
-        SENT_VIEWS.remove(event.getEntity());
-        if (event.getEntity() instanceof ServerPlayer player) {
-            SubLevelEnhancementBootstrap.INTERACTIONS.cancelActor(player,
-                    StructureInteractionController.CancelReason.ACTOR_UNAVAILABLE, MINING_FEEDBACK);
-        }
+        resetPlayerView(event);
     }
 
     @SubscribeEvent
     public static void playerLoggedOut(PlayerEvent.PlayerLoggedOutEvent event) {
+        resetPlayerView(event);
+    }
+
+    private static void resetPlayerView(PlayerEvent event) {
         SENT_VIEWS.remove(event.getEntity());
         if (event.getEntity() instanceof ServerPlayer player) {
             SubLevelEnhancementBootstrap.INTERACTIONS.cancelActor(player,
@@ -421,7 +417,10 @@ public final class SubLevelServer {
                         boxes = SEND_COLLISION_BOXES ? runtime.localCollisionBoxes(subLevel.id()) : List.of();
                         if (boxes.size() > MAX_SYNC_BOXES) boxes = boxes.subList(0, MAX_SYNC_BOXES);
                     }
-                    SubLevelStatePacket.send(player, subLevel.id(), subLevel.plot(), pose, boxes, view, false, true);
+                    var storage = runtime.storage();
+                    var models = view.modelsFor(storage.level(), pos -> storage.worldPosition(subLevel.plot(), pos),
+                            Optional.of(player.getUUID()));
+                    SubLevelStatePacket.send(player, subLevel.id(), subLevel.plot(), pose, boxes, models, false, true);
                     if (previous != null && previous.teleportRevision() != subLevel.teleportRevision()) {
                         poseBatches.computeIfAbsent(player, ignored -> new ArrayList<>())
                                 .add(new SubLevelPoseBatchPacket.Entry(subLevel.id(), pose, true));
@@ -462,8 +461,7 @@ public final class SubLevelServer {
     /** Sends one authoritative mining receipt; the actor entity id scopes multi-player cracks. */
     public static void publishMining(@Nullable ServerPlayer recipient, UUID actorId,
                                      StructureInteractionController.MiningReceipt receipt) {
-        if (recipient == null || receipt == null || recipient.connection == null
-                || !recipient.connection.isAcceptingMessages()) return;
+        if (recipient == null || receipt == null || !SubLevelMiningRules.acceptsMessages(recipient)) return;
         try {
             var server = recipient.level().getServer();
             ServerPlayer actor = server == null ? null

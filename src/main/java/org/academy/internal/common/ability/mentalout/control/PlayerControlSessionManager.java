@@ -424,7 +424,7 @@ public final class PlayerControlSessionManager {
     }
 
     /**
-     * Returns true when the packet was corrected and vanilla handling must be cancelled.
+     * Returns true when the packet was corrected and vanilla handling must be canceled.
      */
     public static boolean validateMovePlayer(ServerPlayer player, ServerboundMovePlayerPacket packet) {
         if (ImpressionRidingManager.validateControlledPlayerMovement(player)) return true;
@@ -881,8 +881,7 @@ public final class PlayerControlSessionManager {
         var range = subject.isCreative() ? 5.0 : 4.5;
         var entity = raycastEntity(subject, range, frame.yaw(), frame.pitch());
         if (entity != null) {
-            if (entity instanceof LivingEntity living
-                    && PvpSetting.shouldPrevent(session.controller, living)) return;
+            if (PvpSetting.shouldPrevent(session.controller, entity)) return;
             subject.interactOn(
                     entity,
                     hand,
@@ -937,7 +936,7 @@ public final class PlayerControlSessionManager {
         stop(session, reason, notify, true);
     }
 
-    private static void stop(Session session, EndReason reason, boolean notify, boolean applyResistance) {
+    private static void stop(@Nullable Session session, EndReason reason, boolean notify, boolean applyResistance) {
         if (session == null || session.state == State.CLOSED) return;
         var wasActive = session.state == State.ACTIVE;
         session.state = State.CLOSED;

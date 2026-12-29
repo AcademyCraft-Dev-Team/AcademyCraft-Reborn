@@ -114,21 +114,6 @@ public final class DarkmatterGeneration extends Skill {
         MisakaNetworkServer.NETWORK_MANAGER.register(Server.class);
     }
 
-    static float unitsForDuration(float baseCapacity, long heldTicks, boolean sixWings) {
-        return unitsForDuration(baseCapacity, heldTicks, 0.0f,
-                sixWings ? 1.0f : 0.0f, 0);
-    }
-
-    static float unitsForDuration(
-            float baseCapacity,
-            long heldTicks,
-            boolean sixWings,
-            int proficiencyMilestone
-    ) {
-        return unitsForDuration(baseCapacity, heldTicks, 0.0f,
-                sixWings ? 1.0f : 0.0f, proficiencyMilestone, 1.0f);
-    }
-
     public static float unitsForDuration(float baseCapacity, long heldTicks, float phasePower,
                                          float gammaPower, int proficiencyMilestone,
                                          float gammaMagnitudeMultiplier) {

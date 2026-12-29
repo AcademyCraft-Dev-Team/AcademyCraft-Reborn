@@ -28,6 +28,7 @@ import static org.academy.internal.common.ability.program.ProgramAssertions.asse
 import static org.junit.jupiter.api.Assertions.*;
 
 class ProgramSamplingVmTest {
+    private static final int SAMPLE_ID = 2;
     private static final Identifier CATEGORY = AcademyCraft.academy("mentalout");
     private static final Identifier ENTRY = AcademyCraft.academy("test/sample/entry");
     private static final Identifier SOURCE = AcademyCraft.academy("test/sample/source");
@@ -39,13 +40,13 @@ class ProgramSamplingVmTest {
         var seen = new ArrayList<>();
         var queries = new AtomicInteger();
         var fixture = new Fixture(ProgramValueTypes.INTEGER, seen, queries);
-        var graph = new ProgramGraph(List.of(node(1, ENTRY), sample(2, ProgramValueTypes.INTEGER),
+        var graph = new ProgramGraph(List.of(node(1, ENTRY), sample(ProgramValueTypes.INTEGER),
                 node(3, CAPTURE), node(4, CommonProgramNodeIds.WAIT), node(5, CAPTURE),
-                node(6, SOURCE), integer(7, 3)), List.of(
-                edge(1, "flow", 2, "flow"), edge(2, "flow", 3, "flow"),
+                node(6, SOURCE), threeTicks(7)), List.of(
+                edge(1, "flow", SAMPLE_ID, "flow"), edge(SAMPLE_ID, "flow", 3, "flow"),
                 edge(3, "flow", 4, "flow"), edge(4, "flow", 5, "flow"),
-                edge(6, "value", 2, "value"), edge(2, "value", 3, "value"),
-                edge(2, "value", 5, "value"), edge(7, "value", 4, "ticks")));
+                edge(6, "value", SAMPLE_ID, "value"), edge(SAMPLE_ID, "value", 3, "value"),
+                edge(SAMPLE_ID, "value", 5, "value"), edge(7, "value", 4, "ticks")));
         var session = new ProgramVm.Session(fixture.compile(graph));
 
         assertEquals(ProgramVmResult.Status.SUSPENDED, fixture.run(session, 10).status());
@@ -69,11 +70,11 @@ class ProgramSamplingVmTest {
             seen.add(inputs.require("value", ProgramValueTypes.INTEGER).value());
             return ProgramNodeStep.next(seen.size() < 2 ? "again" : "done");
         });
-        var graph = new ProgramGraph(List.of(node(1, ENTRY), sample(2, ProgramValueTypes.INTEGER),
+        var graph = new ProgramGraph(List.of(node(1, ENTRY), sample(ProgramValueTypes.INTEGER),
                 node(3, LOOP_CAPTURE), node(4, SOURCE)), List.of(
-                edge(1, "flow", 2, "flow"), edge(2, "flow", 3, "flow"),
-                edge(3, "again", 2, "flow"), edge(4, "value", 2, "value"),
-                edge(2, "value", 3, "value")));
+                edge(1, "flow", SAMPLE_ID, "flow"), edge(SAMPLE_ID, "flow", 3, "flow"),
+                edge(3, "again", SAMPLE_ID, "flow"), edge(4, "value", SAMPLE_ID, "value"),
+                edge(SAMPLE_ID, "value", 3, "value")));
 
         assertEquals(ProgramVmResult.Status.COMPLETED,
                 fixture.run(new ProgramVm.Session(fixture.compile(graph)), 0).status());
@@ -86,10 +87,10 @@ class ProgramSamplingVmTest {
         var seen = new ArrayList<>();
         var queries = new AtomicInteger();
         var fixture = new Fixture(ProgramValueTypes.INTEGER, seen, queries);
-        var graph = new ProgramGraph(List.of(node(1, ENTRY), sample(2, ProgramValueTypes.INTEGER),
-                node(3, CAPTURE), node(4, SOURCE)), List.of(edge(1, "flow", 2, "flow"),
-                edge(2, "flow", 3, "flow"), edge(4, "value", 2, "value"),
-                edge(2, "value", 3, "value")));
+        var graph = new ProgramGraph(List.of(node(1, ENTRY), sample(ProgramValueTypes.INTEGER),
+                node(3, CAPTURE), node(4, SOURCE)), List.of(edge(1, "flow", SAMPLE_ID, "flow"),
+                edge(SAMPLE_ID, "flow", 3, "flow"), edge(4, "value", SAMPLE_ID, "value"),
+                edge(SAMPLE_ID, "value", 3, "value")));
         var compiled = fixture.compile(graph);
         var first = new ProgramVm.Session(compiled);
         var second = new ProgramVm.Session(compiled);
@@ -106,12 +107,12 @@ class ProgramSamplingVmTest {
         var fixture = new Fixture(ProgramValueTypes.INTEGER, seen, queries);
         var falseConfig = new JsonObject();
         falseConfig.addProperty("value", false);
-        var graph = new ProgramGraph(List.of(node(1, ENTRY), sample(2, ProgramValueTypes.INTEGER),
+        var graph = new ProgramGraph(List.of(node(1, ENTRY), sample(ProgramValueTypes.INTEGER),
                 node(3, CAPTURE), node(4, CommonProgramNodeIds.BRANCH), node(5, SOURCE),
                 new ProgramGraph.Node(6, CommonProgramNodeIds.BOOLEAN_CONSTANT, 1, falseConfig)), List.of(
-                edge(1, "flow", 4, "flow"), edge(4, "true", 2, "flow"),
-                edge(4, "false", 3, "flow"), edge(2, "flow", 3, "flow"),
-                edge(5, "value", 2, "value"), edge(2, "value", 3, "value"),
+                edge(1, "flow", 4, "flow"), edge(4, "true", SAMPLE_ID, "flow"),
+                edge(4, "false", 3, "flow"), edge(SAMPLE_ID, "flow", 3, "flow"),
+                edge(5, "value", SAMPLE_ID, "value"), edge(SAMPLE_ID, "value", 3, "value"),
                 edge(6, "value", 4, "condition")));
 
         var result = fixture.run(new ProgramVm.Session(fixture.compile(graph)), 0);
@@ -177,11 +178,11 @@ class ProgramSamplingVmTest {
         random.addProperty("type", "float");
         random.addProperty("lower", "0");
         random.addProperty("upper", "1");
-        var graph = new ProgramGraph(List.of(node(1, ENTRY), sample(2, ProgramValueTypes.FLOAT),
+        var graph = new ProgramGraph(List.of(node(1, ENTRY), sample(ProgramValueTypes.FLOAT),
                 node(3, LOOP_CAPTURE), new ProgramGraph.Node(4, CommonProgramNodeIds.RANDOM_NUMBER, 1, random)),
-                List.of(edge(1, "flow", 2, "flow"), edge(2, "flow", 3, "flow"),
-                        edge(3, "again", 2, "flow"), edge(4, "value", 2, "value"),
-                        edge(2, "value", 3, "value")));
+                List.of(edge(1, "flow", SAMPLE_ID, "flow"), edge(SAMPLE_ID, "flow", 3, "flow"),
+                        edge(3, "again", SAMPLE_ID, "flow"), edge(4, "value", SAMPLE_ID, "value"),
+                        edge(SAMPLE_ID, "value", 3, "value")));
         assertEquals(ProgramVmResult.Status.COMPLETED,
                 fixture.run(new ProgramVm.Session(fixture.compile(graph)), 0).status());
         assertEquals(2, seen.size());
@@ -213,12 +214,12 @@ class ProgramSamplingVmTest {
             @Override public Optional<ProgramBlockPosition> raycastBlock(ProgramWorldPosition origin,
                     ProgramDirection direction, double maximumDistance) { return Optional.empty(); }
         };
-        var graph = new ProgramGraph(List.of(node(1, ENTRY), sample(2, ProgramValueTypes.STRUCTURE_REFERENCE),
+        var graph = new ProgramGraph(List.of(node(1, ENTRY), sample(ProgramValueTypes.STRUCTURE_REFERENCE),
                 node(3, CAPTURE), node(4, CommonProgramNodeIds.WAIT), node(5, CAPTURE), node(6, SOURCE),
-                integer(7, 3), node(8, CommonProgramNodeIds.STRUCTURE_VALID)), List.of(
-                edge(1, "flow", 2, "flow"), edge(2, "flow", 3, "flow"),
+                threeTicks(7), node(8, CommonProgramNodeIds.STRUCTURE_VALID)), List.of(
+                edge(1, "flow", SAMPLE_ID, "flow"), edge(SAMPLE_ID, "flow", 3, "flow"),
                 edge(3, "flow", 4, "flow"), edge(4, "flow", 5, "flow"),
-                edge(6, "value", 2, "value"), edge(2, "value", 8, "structure"),
+                edge(6, "value", SAMPLE_ID, "value"), edge(SAMPLE_ID, "value", 8, "structure"),
                 edge(8, "result", 3, "value"), edge(8, "result", 5, "value"),
                 edge(7, "value", 4, "ticks")));
         var session = new ProgramVm.Session(fixture.compile(graph));
@@ -231,26 +232,26 @@ class ProgramSamplingVmTest {
     }
 
     private static ProgramGraph waitThenCaptureEntities() {
-        return new ProgramGraph(List.of(node(1, ENTRY), sample(2, ProgramValueTypes.ENTITY_SET), node(3, CAPTURE),
-                node(4, CommonProgramNodeIds.WAIT), node(5, SOURCE), integer(6, 3)), List.of(
-                edge(1, "flow", 2, "flow"), edge(2, "flow", 4, "flow"),
-                edge(4, "flow", 3, "flow"), edge(5, "value", 2, "value"),
-                edge(2, "value", 3, "value"), edge(6, "value", 4, "ticks")));
+        return new ProgramGraph(List.of(node(1, ENTRY), sample(ProgramValueTypes.ENTITY_SET), node(3, CAPTURE),
+                node(4, CommonProgramNodeIds.WAIT), node(5, SOURCE), threeTicks(6)), List.of(
+                edge(1, "flow", SAMPLE_ID, "flow"), edge(SAMPLE_ID, "flow", 4, "flow"),
+                edge(4, "flow", 3, "flow"), edge(5, "value", SAMPLE_ID, "value"),
+                edge(SAMPLE_ID, "value", 3, "value"), edge(6, "value", 4, "ticks")));
     }
 
     private static ProgramGraph.Node node(int id, Identifier type) {
         return new ProgramGraph.Node(id, type, 1, new JsonObject());
     }
 
-    private static ProgramGraph.Node sample(int id, ProgramValueType type) {
+    private static ProgramGraph.Node sample(ProgramValueType type) {
         var configuration = new JsonObject();
         configuration.addProperty("type", type.id().toString());
-        return new ProgramGraph.Node(id, CommonProgramNodeIds.SAMPLE_VALUE, 1, configuration);
+        return new ProgramGraph.Node(SAMPLE_ID, CommonProgramNodeIds.SAMPLE_VALUE, 1, configuration);
     }
 
-    private static ProgramGraph.Node integer(int id, int value) {
+    private static ProgramGraph.Node threeTicks(int id) {
         var configuration = new JsonObject();
-        configuration.addProperty("value", value);
+        configuration.addProperty("value", 3);
         return new ProgramGraph.Node(id, CommonProgramNodeIds.INTEGER_CONSTANT, 1, configuration);
     }
 

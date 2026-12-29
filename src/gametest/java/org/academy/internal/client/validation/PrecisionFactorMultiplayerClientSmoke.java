@@ -32,7 +32,7 @@ public final class PrecisionFactorMultiplayerClientSmoke {
 
     @SubscribeEvent
     public static void chat(ClientChatReceivedEvent event) {
-        if (!clientRole()) return;
+        if (isNonClientRole()) return;
         var message = event.getMessage().getString();
         hiddenReceived |= message.contains(PRIVATE);
         visibleReceived |= message.contains(PUBLIC);
@@ -40,7 +40,7 @@ public final class PrecisionFactorMultiplayerClientSmoke {
 
     @SubscribeEvent
     public static void tick(ClientTickEvent.Post event) {
-        if (!clientRole()) return;
+        if (isNonClientRole()) return;
         var client = Minecraft.getInstance();
         try {
             require(++ticks < 5_000, "Timed out waiting for server and peer");
@@ -84,8 +84,8 @@ public final class PrecisionFactorMultiplayerClientSmoke {
         }
     }
 
-    private static boolean clientRole() {
-        return ROLE.equals("actor") || ROLE.equals("observer");
+    private static boolean isNonClientRole() {
+        return !ROLE.equals("actor") && !ROLE.equals("observer");
     }
 
     private static void report(String text) throws IOException {

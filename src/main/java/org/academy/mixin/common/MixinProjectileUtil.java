@@ -11,6 +11,7 @@ import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import org.academy.internal.common.ability.accelerator.reflection.compat.VectorProjectileCollisionPolicy;
 import org.academy.internal.server.time.TemporalEntityTracking;
+import org.jspecify.annotations.Nullable;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 
@@ -53,8 +54,8 @@ public abstract class MixinProjectileUtil {
     }
 
     @WrapMethod(method = "getEntityHitResult(Lnet/minecraft/world/level/Level;Lnet/minecraft/world/entity/Entity;Lnet/minecraft/world/phys/Vec3;Lnet/minecraft/world/phys/Vec3;Lnet/minecraft/world/phys/AABB;Ljava/util/function/Predicate;F)Lnet/minecraft/world/phys/EntityHitResult;")
-    private static EntityHitResult academy$nearestMaterial(Level level, Entity source, Vec3 from, Vec3 to, AABB bounds,
-            Predicate<Entity> filter, float margin, Operation<EntityHitResult> original) {
+    private static @Nullable EntityHitResult academy$nearestMaterial(Level level, Entity source, Vec3 from, Vec3 to, AABB bounds,
+            Predicate<Entity> filter, float margin, Operation<@Nullable EntityHitResult> original) {
         if (!(source instanceof Projectile)) return original.call(level, source, from, to, bounds, filter, margin);
         var refined = new ArrayList<EntityHitResult>();
         var nearest = original.call(level, source, from, to, bounds, academy$refine(source, filter, from, to, refined), margin);

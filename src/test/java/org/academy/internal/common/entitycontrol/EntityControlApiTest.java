@@ -23,9 +23,9 @@ class EntityControlApiTest {
                 target.getClass(), GETTERS, SETTERS, FIELDS
         );
 
-        assertEquals(64.0f, accessor.read(target, Float.NaN));
+        assertEquals(64.0f, accessor.read(target));
         assertTrue(accessor.write(target, 18.0f));
-        assertEquals(18.0f, accessor.read(target, Float.NaN));
+        assertEquals(18.0f, accessor.read(target));
         assertEquals(20.0f, target.getHealth());
     }
 
@@ -36,7 +36,7 @@ class EntityControlApiTest {
                 target.getClass(), GETTERS, SETTERS, FIELDS
         );
 
-        assertEquals(48.0f, accessor.read(target, Float.NaN));
+        assertEquals(48.0f, accessor.read(target));
         assertTrue(accessor.write(target, 12.0f));
         assertEquals(12.0f, target.getRealHealth());
         assertEquals(20.0f, target.getHealth());

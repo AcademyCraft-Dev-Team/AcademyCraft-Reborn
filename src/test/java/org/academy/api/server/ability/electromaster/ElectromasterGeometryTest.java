@@ -32,7 +32,7 @@ class ElectromasterGeometryTest {
 
     /**
      * Height control reads only ground references. A wall or ceiling contact is a valid field anchor but
-     * must never be mistaken for the floor, which is what made altitude depend on an arbitrary neighbour.
+     * must never be mistaken for the floor, which is what made altitude depend on an arbitrary neighbor.
      */
     @Test void onlyUpwardFacingContactsCountAsGround() {
         var pos = new BlockPos(1, 2, 3);

@@ -3,6 +3,7 @@ package org.academy.internal.client.render.erosion;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.renderer.Sheets;
 import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.client.renderer.entity.EntityRenderer;
 import net.minecraft.client.renderer.entity.EntityRendererProvider;
@@ -10,7 +11,6 @@ import net.minecraft.client.renderer.entity.state.EntityRenderState;
 import net.minecraft.client.renderer.rendertype.RenderTypes;
 import net.minecraft.client.renderer.state.level.CameraRenderState;
 import net.minecraft.client.renderer.texture.OverlayTexture;
-import net.minecraft.client.renderer.texture.TextureAtlas;
 import net.minecraft.client.renderer.texture.TextureAtlasSprite;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.Identifier;
@@ -121,7 +121,7 @@ public final class ErosionFragmentRenderer extends EntityRenderer<ErosionFragmen
             poses.mulPose(new Quaternionf(piece.rotation()));
             poses.scale((float)piece.size().x,(float)piece.size().y,(float)piece.size().z);
             var sprite = surface.sprite;
-            output.submitCustomGeometry(poses, RenderTypes.entityCutout(sprite == null ? SKIN : TextureAtlas.LOCATION_BLOCKS), (pose, buffer) -> {
+            output.submitCustomGeometry(poses, RenderTypes.entityCutout(sprite == null ? SKIN : Sheets.BLOCKS_MAPPER.sheet()), (pose, buffer) -> {
                 if (sprite == null) {
                     ErodedZombieModel.fragment(ZombieErosion.PARTS.get(piece.bodyPart()), piece.grid(), pose, buffer, state.lightCoords);
                     return;

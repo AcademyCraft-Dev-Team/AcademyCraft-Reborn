@@ -11,6 +11,7 @@ import java.io.Writer;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.Objects;
 
 public final class NeteaseCredentialManager {
     private static final Path CREDENTIAL_PATH = FMLPaths.GAMEDIR.get()
@@ -74,6 +75,6 @@ public final class NeteaseCredentialManager {
     }
 
     public static void setCookieHeader(String cookie) {
-        cookieHeader = cookie == null ? "" : cookie;
+        cookieHeader = Objects.toString(cookie, "");
     }
 }

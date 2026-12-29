@@ -2617,8 +2617,8 @@ public final class VfxBlocks {
         var frequency = propFloat(block, "frequency", 1f);
         var framePeriod = propInt(block, "frame_period", 3);
         var fps = propFloat(block, "fps", 30f);
-        var height = propFloat(block, "height", 1f);
-        var curve = propFloat(block, "curve", 0.78f);
+        propFloat(block, "height", 1f);
+        propFloat(block, "curve", 0.78f);
         var width = propFloat(block, "width", 0.01f);
         var segments = propInt(block, "segments", 12);
         var lifetime = propFloat(block, "lifetime", 1f);
@@ -2667,7 +2667,7 @@ public final class VfxBlocks {
         var probability = propFloat(block, "probability", 0.5f);
         var maxSparks = propInt(block, "max_sparks", 3);
         var splashSpeed = propFloat(block, "splash_speed", 1.3f);
-        var gravity = propFloat(block, "gravity", -0.9f);
+        propFloat(block, "gravity", -0.9f);
         var lifetime = propFloat(block, "lifetime", 0.5f);
         var scale = propFloat(block, "scale", 1.4f);
         var radius = propFloat(block, "radius", 0.005f);

@@ -9,6 +9,8 @@ import org.academy.internal.client.gui.screen.ChunkLeapLoadingScreen;
 import org.academy.internal.common.ability.teleport.chunk.ChunkLeapPackets;
 import org.jspecify.annotations.Nullable;
 
+import static org.academy.api.server.ability.WorldBlockTargets.hasChunkAt;
+
 /** One carrier, one ordered travel notification, at most one matching dimension change. */
 public final class ChunkLeapTransition {
     private static final long ENTER_MS = 95;
@@ -68,7 +70,7 @@ public final class ChunkLeapTransition {
         }
         boolean ready = !awaitingRespawn && !awaitingTerrain && target.equals(client.level.dimension().identifier())
                 && !(client.gui.screen() instanceof ChunkLeapLoadingScreen)
-                && client.level.hasChunkAt(client.player.blockPosition());
+                && hasChunkAt(client.level, client.player.blockPosition());
         if (revealAt == Long.MIN_VALUE && (ready || now - startedAt >= MAX_HOLD_MS)) {
             revealAt = Math.max(now, startedAt + ENTER_MS);
         }

@@ -129,7 +129,7 @@ public final class ZeroDimensionPoint extends Skill {
             return tryCast(player, direction, planeNormal, costMultiplier, 1.0f);
         }
 
-        public static boolean tryCast(ServerPlayer player, Vec3 direction, @Nullable Vec3 planeNormal,
+        public static boolean tryCast(ServerPlayer player, @Nullable Vec3 direction, @Nullable Vec3 planeNormal,
                                       float costMultiplier, float damageMultiplier) {
             if (direction == null || !Double.isFinite(direction.lengthSqr())
                     || direction.lengthSqr() < 1.0e-8 || !Float.isFinite(costMultiplier) || costMultiplier <= 0

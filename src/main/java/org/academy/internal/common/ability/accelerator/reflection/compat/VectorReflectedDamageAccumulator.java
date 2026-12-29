@@ -96,7 +96,7 @@ public final class VectorReflectedDamageAccumulator {
         }
     }
 
-    public static synchronized void clear(LivingEntity player) {
+    public static synchronized void clear(@Nullable LivingEntity player) {
         if (player == null) return;
         var uuid = player.getUUID();
         PENDING.keySet().removeIf(key -> key.redirectorId.equals(uuid) || key.targetId.equals(uuid));
@@ -176,7 +176,7 @@ public final class VectorReflectedDamageAccumulator {
         );
     }
 
-    private static boolean cannotDamage(LivingEntity redirector, LivingEntity target, float amount) {
+    private static boolean cannotDamage(@Nullable LivingEntity redirector, @Nullable LivingEntity target, float amount) {
         return redirector == null
                 || target == null
                 || target == redirector

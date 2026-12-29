@@ -276,7 +276,7 @@ public final class ElectromasterArcEffects {
         return value * value * (3.0 - 2.0 * value);
     }
 
-    private static boolean isInvalidVector(Vec3 value) {
+    private static boolean isInvalidVector(@Nullable Vec3 value) {
         return value == null || !Double.isFinite(value.x) || !Double.isFinite(value.y)
                 || !Double.isFinite(value.z);
     }

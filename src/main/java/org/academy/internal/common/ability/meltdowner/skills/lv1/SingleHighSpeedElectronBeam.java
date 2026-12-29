@@ -38,6 +38,7 @@ import org.academy.internal.common.sounds.SkillSounds;
 import org.academy.internal.common.world.damagesource.DestroyBlocksSetting;
 import org.academy.internal.common.world.entity.EntityTypes;
 import org.academy.internal.common.world.entity.skill.HighSpeedElectronBeam;
+import org.jspecify.annotations.Nullable;
 import org.misaka.MisakaNetworkClient;
 import org.misaka.MisakaNetworkServer;
 import org.misaka.api.common.network.ThreadType;
@@ -70,8 +71,8 @@ public final class SingleHighSpeedElectronBeam extends Skill {
 
     static Vec3 getCorrectedAimDirection(
             Vec3 originalDirection,
-            Vec3 spawnPosition,
-            Vec3 aimPoint,
+            @Nullable Vec3 spawnPosition,
+            @Nullable Vec3 aimPoint,
             float proficiency
     ) {
         if (!isFiniteDirection(originalDirection)
@@ -141,7 +142,7 @@ public final class SingleHighSpeedElectronBeam extends Skill {
                 && direction.lengthSqr() > 1.0E-12;
     }
 
-    private static boolean isFinitePosition(Vec3 position) {
+    private static boolean isFinitePosition(@Nullable Vec3 position) {
         return position != null
                 && Double.isFinite(position.x)
                 && Double.isFinite(position.y)

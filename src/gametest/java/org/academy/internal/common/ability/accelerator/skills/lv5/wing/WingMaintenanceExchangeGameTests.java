@@ -27,7 +27,6 @@ import net.minecraft.world.phys.Vec3;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.RegisterGameTestsEvent;
-import net.neoforged.neoforge.network.registration.NetworkRegistry;
 import net.neoforged.neoforge.registries.RegisterEvent;
 import org.academy.AcademyCraft;
 import org.academy.api.common.ability.pakcet.SyncAbilityDataPacket;
@@ -49,6 +48,7 @@ import org.academy.internal.common.ability.accelerator.reflection.VectorHealthLe
 import org.academy.internal.common.ability.program.CapturedProgramPlayer;
 import org.academy.internal.common.ability.program.ProgramActionTransaction;
 import org.academy.internal.common.attachment.AttachmentTypes;
+import org.academy.internal.common.entitycontrol.GameTestConnections;
 import org.academy.internal.common.network.PacketTypes;
 import org.academy.internal.common.world.item.Items;
 import org.academy.internal.server.config.AbilityConfig;
@@ -386,8 +386,7 @@ public final class WingMaintenanceExchangeGameTests {
         var cookie = CommonListenerCookie.createInitial(profile, false);
         var player = new ServerPlayer(level.getServer(), level, profile, cookie.clientInformation());
         var connection = new Connection(PacketFlow.SERVERBOUND);
-        var channel = new EmbeddedChannel(connection);
-        NetworkRegistry.configureMockConnection(connection);
+        var channel = GameTestConnections.connect(connection);
         var players = level.getServer().getPlayerList();
         players.placeNewPlayer(connection, player, cookie);
         player.connection.markClientLoaded();

@@ -9,6 +9,7 @@ import org.academy.api.common.ability.program.ProgramValueTypes;
 import org.academy.api.common.ability.program.ProgramVector;
 import org.academy.api.server.ability.AbilitySystemServer;
 import org.academy.internal.server.world.level.storage.Player;
+import org.jspecify.annotations.Nullable;
 
 import java.math.BigInteger;
 import java.util.ArrayList;
@@ -143,7 +144,7 @@ public final class ProgramSharedVariables {
         return data;
     }
 
-    static SavedValue encode(ProgramValue<?> value) {
+    static SavedValue encode(@Nullable ProgramValue<?> value) {
         if (value != null && ProgramValueTypes.canConnect(value.type(), ProgramValueTypes.FACTOR)
                 && value.value() instanceof ProgramFactor factor) {
             return new SavedValue(ProgramValueTypes.FACTOR.id().toString(), ProgramFactorStorage.encode(factor));

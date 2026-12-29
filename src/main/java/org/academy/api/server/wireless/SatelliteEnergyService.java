@@ -41,7 +41,7 @@ public final class SatelliteEnergyService {
 
     public static int playerChargeLimit(MinecraftServer server) {
         var academy = server.getAcademyCraftServer();
-        return academy == null ? 1000 : Math.max(0, academy.getGenericConfig().misakaEquipmentChargePerTick);
+        return Math.max(0, academy.getGenericConfig().misakaEquipmentChargePerTick);
     }
 
     public static List<Network> availableNetworks(ServerPlayer player) {
@@ -213,14 +213,17 @@ public final class SatelliteEnergyService {
         public @Nullable BlockPos getConnectedNodePosition() { return source.getConnectedNodePosition(); }
         public void setConnectedNodePosition(@Nullable BlockPos pos) { throw new UnsupportedOperationException(); }
         public int extractEnergy(int amount, boolean simulate) {
-            int extracted = source.extractEnergy(Math.min(Math.max(0, amount), limit - used), simulate);
+            int extracted = source.extractEnergy(transferAmount(amount, limit - used), simulate);
             if (!simulate) used += extracted;
             return extracted;
         }
         public int receiveEnergy(int amount, boolean simulate) {
-            int restored = source.receiveEnergy(Math.min(Math.max(0, amount), used), simulate);
+            int restored = source.receiveEnergy(transferAmount(amount, used), simulate);
             if (!simulate) used -= restored;
             return restored;
+        }
+        private static int transferAmount(int amount, int available) {
+            return Math.clamp(amount, Math.min(0, available), available);
         }
         public int getEnergyStored() { return Math.min(limit - used, source.getEnergyStored()); }
         public int getMaxEnergyStorage() { return limit; }

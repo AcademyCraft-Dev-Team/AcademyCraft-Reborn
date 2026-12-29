@@ -45,10 +45,7 @@ import org.misaka.api.common.network.packet.PacketType;
 
 
 public class LightningNova extends Skill {
-    private static final int MAX_RADIUS = 16;
     private static final float DAMAGE = 4.0f;
-    private static final int PULSE_DURATION = 200;
-    private static final int VISUAL_INTERVAL = 10;
 
     public LightningNova() {
         super(Builder
@@ -154,7 +151,7 @@ public class LightningNova extends Skill {
 
         @SubscribeEvent
         public void onTick(ServerTickEvent.Pre event) {
-            try (var sound = ProgramActionSound.enter(soundsMuted)) {
+            try (var _ = ProgramActionSound.enter(soundsMuted)) {
                 if (player.hasDisconnected() || !player.isAlive() || level() != castLevel || !effect.tick()) {
                     unregister();
                     return;

@@ -281,7 +281,7 @@ public final class ParticleWaveCannon extends Skill {
             if (damageTick) {
                 outboundResult = LinearAttackExecutor.executeOutbound(initialLevel, attack, payload);
             }
-            if (attack.isReflected() && DestroyBlocksSetting.canDestroyBlocks(player, Skills.PARTICLE_WAVE_CANNON.get())) {
+            if (attack.isRedirected() && DestroyBlocksSetting.canDestroyBlocks(player, Skills.PARTICLE_WAVE_CANNON.get())) {
                 var segment = attack.returnSegment().orElseThrow();
                 attack = attack.limitReturnLength(BeamMeltEffects.perforate(
                         initialLevel, attack.reflectionCandidate().orElseThrow().terrainActor(player),
@@ -332,7 +332,7 @@ public final class ParticleWaveCannon extends Skill {
 
         private static void updateVisual(HighSpeedElectronBeam visual, ResolvedLinearAttack attack) {
             visual.setBeamLength((float)attack.outbound().length());
-            if (attack.isReflected()) {
+            if (attack.isRedirected()) {
                 var returnSegment = attack.returnSegment().orElseThrow();
                 visual.setReflection(
                         (float) attack.outbound().length(),

@@ -528,12 +528,12 @@ public final class MentaloutGameTests {
                             helper.getLevel().dimension().identifier(), BlockPos.ZERO, BlockPos.ZERO,
                             WorkSettings.defaults(), 100, true, List.of(new ItemStack(Items.DIAMOND, 9))).asReturning();
                     data.put(entry);
-                    try (var storage = new SavedDataStorage(folder,
+                    try (var storage = new SavedDataStorage(null, folder,
                             DataFixers.getDataFixer(), helper.getLevel().registryAccess())) {
                         storage.set(WorkOrderData.TYPE, data);
                         storage.saveAndJoin();
                     }
-                    try (var storage = new SavedDataStorage(folder,
+                    try (var storage = new SavedDataStorage(null, folder,
                             DataFixers.getDataFixer(), helper.getLevel().registryAccess())) {
                         var restored = storage.computeIfAbsent(WorkOrderData.TYPE).selected(owner, List.of(worker));
                         helper.assertValueEqual(restored.size(), 1, "Disk reload lost the pending return");

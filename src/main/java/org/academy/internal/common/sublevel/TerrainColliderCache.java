@@ -496,7 +496,7 @@ public final class TerrainColliderCache implements AutoCloseable {
         if (failure != null) throw failure;
     }
 
-    /** Vertical sections share one FULL ticket; speculative halo and inter-body gaps do not. */
+    /** Vertical sections share one FULL ticket; speculative halo and gaps between bodies do not. */
     static ChunkPlan planRequiredChunks(Collection<SectionKey> requiredSections) {
         var chunks = new LinkedHashSet<ChunkPos>();
         boolean bounded = true;
@@ -512,7 +512,7 @@ public final class TerrainColliderCache implements AutoCloseable {
         return new ChunkPlan(List.copyOf(chunks), bounded);
     }
 
-    /** Plans each body's local neighbourhood; never fills the gap between separated bodies. */
+    /** Plans each body's local neighborhood; never fills the gap between separated bodies. */
     static CoveragePlan planCoverage(Collection<AABB> activeBounds, int minHeight, int maxHeight) {
         var relevant = new ArrayList<AABB>();
         for (var bounds : activeBounds) {

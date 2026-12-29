@@ -42,6 +42,8 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 
+import static org.academy.api.server.ability.WorldBlockTargets.hasChunkAt;
+
 @EventBusSubscriber(modid = AcademyCraft.MOD_ID)
 public final class PrecisionFactorMultiplayerSmoke {
     public static final String ROLE = System.getProperty("academy.factorSmokeRole", "");
@@ -205,7 +207,7 @@ public final class PrecisionFactorMultiplayerSmoke {
         var endpoint = UUID.fromString(expected.get(1));
         var remote = server.getLevel(Level.NETHER);
         var pos = new BlockPos(320_000, 104, 320_000);
-        require(remote != null && !remote.hasChunkAt(pos), "Restart endpoint chunk was loaded");
+        require(remote != null && !hasChunkAt(remote, pos), "Restart endpoint chunk was loaded");
         var ledger = DarkmatterEntanglementData.get(server);
         var address = new DarkmatterEntanglementData.Location(remote.dimension().identifier(), pos);
         require(endpoint.equals(ledger.find(owner, address)), "Restart lost the unloaded endpoint address");

@@ -14,7 +14,7 @@ import java.util.List;
 import java.util.PriorityQueue;
 import java.util.function.BiPredicate;
 
-/** Bounded nearest-neighbor search over loaded, nonempty sections. */
+/** Bounded nearest-neighbor search in loaded, nonempty sections. */
 record NearbyBlockQuery(Vec3 center, double radius, ProgramReach.Area area, int limit) {
     static final int SCAN_LIMIT = 65_536;
     private static final Comparator<Hit> ORDER = Comparator.comparingDouble(Hit::distanceSquared)
@@ -31,9 +31,10 @@ record NearbyBlockQuery(Vec3 center, double radius, ProgramReach.Area area, int 
         for (var section : sections(level)) {
             // Keep ties eligible: their position, not chunk traversal order, breaks the tie.
             if (hits.size() == limit && section.nearestSquared() > hits.element().distanceSquared()) break;
-            if (!selection.mayMatch(section.blocks())) continue;
-            remaining = scan(section, accepts, pos, hits, remaining);
-            if (remaining <= 0) break;
+            if (selection.mayMatch(section.blocks())) {
+                remaining = scan(section, accepts, pos, hits, remaining);
+                if (remaining <= 0) break;
+            }
         }
         return hits.stream().sorted(ORDER).<ProgramFactor>map(hit -> new ProgramFactor.Vector(
                 new ProgramVector(hit.x() + .5, hit.y() + .5, hit.z() + .5))).toList();

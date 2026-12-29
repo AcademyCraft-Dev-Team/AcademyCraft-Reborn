@@ -90,16 +90,16 @@ public final class DarkmatterSpearProjectile extends AbstractArrow implements It
     @Override
     protected void onHitEntity(EntityHitResult result) {
         if (returning || !(level() instanceof ServerLevel level)
-                || !(getOwner() instanceof ServerPlayer owner)
+                || !(getOwner() instanceof ServerPlayer projectileOwner)
                 || !(result.getEntity() instanceof LivingEntity target)
-                || !DarkmatterTargeting.isAttackableBy(owner, target)) return;
-        var source = SkillDamageSource.of(owner, Skills.DARKMATTER_SHAPING.get());
+                || !DarkmatterTargeting.isAttackableBy(projectileOwner, target)) return;
+        var source = SkillDamageSource.of(projectileOwner, Skills.DARKMATTER_SHAPING.get());
         hurtWithPenetration(level, target, source, phaseDamage, penetration);
         if (gammaPower > 0.0f) {
-            pursueNearby(level, owner, target, source);
+            pursueNearby(level, projectileOwner, target, source);
             beginReturn();
         } else discard();
-        Skills.DARKMATTER_SHAPING.get().reportActivity(owner, true);
+        Skills.DARKMATTER_SHAPING.get().reportActivity(projectileOwner, true);
     }
 
     @Override

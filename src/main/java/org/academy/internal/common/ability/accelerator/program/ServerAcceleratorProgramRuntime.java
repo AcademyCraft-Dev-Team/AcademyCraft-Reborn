@@ -70,6 +70,8 @@ import org.jspecify.annotations.Nullable;
 
 import java.util.*;
 
+import static org.academy.api.server.ability.WorldBlockTargets.hasChunkAt;
+
 public final class ServerAcceleratorProgramRuntime implements AcceleratorProgramRuntime, ForwardingProgramTargetResolver {
     private final ProgramImpulseAccumulator impulses =
             new ProgramImpulseAccumulator();
@@ -541,7 +543,7 @@ public final class ServerAcceleratorProgramRuntime implements AcceleratorProgram
                 } else {
                     requirePositionInRange(targets.requireSameDimensionPosition(position));
                     var block = BlockPos.containing(center);
-                    if (!player.level().hasChunkAt(block) || !player.level().getWorldBorder().isWithinBounds(block))
+                    if (!hasChunkAt(player.level(), block) || !player.level().getWorldBorder().isWithinBounds(block))
                         throw ProgramProjection.unavailable();
                 }
             }
@@ -765,7 +767,7 @@ public final class ServerAcceleratorProgramRuntime implements AcceleratorProgram
             @Override
             public ProgramActionTransaction.@NonNull Undo apply() {
                 if (projection != null) projection.requireBlock(player);
-                if (!world.hasChunkAt(sourcePos) || !world.hasChunkAt(destinationPos)
+                if (!hasChunkAt(world, sourcePos) || !hasChunkAt(world, destinationPos)
                         || !world.getBlockState(sourcePos).equals(sourceState)
                         || !world.getBlockState(destinationPos).isAir()) {
                     throw new IllegalStateException("Block displacement target changed before execution");
@@ -1169,14 +1171,14 @@ public final class ServerAcceleratorProgramRuntime implements AcceleratorProgram
     private void requireEntityMovementDestination(Entity entity, Vec3 destination) {
         var block = BlockPos.containing(destination);
         var moved = entity.getBoundingBox().move(destination.subtract(entity.position()));
-        if (!player.level().hasChunkAt(block)
+        if (!hasChunkAt(player.level(), block)
                 || !player.level().getWorldBorder().isWithinBounds(moved)) {
             throw new IllegalArgumentException("Entity movement destination is unavailable");
         }
     }
 
     private void requireEditableBlock(ServerLevel world, BlockPos position) {
-        if (!world.isInWorldBounds(position) || !world.hasChunkAt(position)
+        if (!world.isInWorldBounds(position) || !hasChunkAt(world, position)
                 || !world.getWorldBorder().isWithinBounds(position)
                 || !world.mayInteract(player, position) || player.blockActionRestricted(world, position, player.gameMode.getGameModeForPlayer())) {
             throw new IllegalArgumentException("Block position is not editable");
@@ -1184,10 +1186,8 @@ public final class ServerAcceleratorProgramRuntime implements AcceleratorProgram
     }
 
     private void charge(Skill skill, float cost) {
-        if (!AbilitySystemServer.getSystem(player).tryTimedOccupation(
-                player, cost * costMultiplier, skill)) {
-            throw new IllegalStateException("Insufficient CP for accelerator program action");
-        }
+        if (AbilitySystemServer.getSystem(player).tryTimedOccupation(player, cost * costMultiplier, skill)) return;
+        throw new IllegalStateException("Insufficient CP for accelerator program action");
     }
 
     private static float requireCostMultiplier(float multiplier) {
@@ -1220,7 +1220,7 @@ public final class ServerAcceleratorProgramRuntime implements AcceleratorProgram
             throw new IllegalArgumentException("Structure host block is outside program range");
         }
         var position = new BlockPos(block.x(), block.y(), block.z());
-        if (!player.level().hasChunkAt(position) || !player.level().isInWorldBounds(position)) {
+        if (!hasChunkAt(player.level(), position) || !player.level().isInWorldBounds(position)) {
             throw new IllegalArgumentException("Structure host block is unavailable");
         }
         return position;

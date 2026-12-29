@@ -202,7 +202,7 @@ public final class Skills {
     public static final DeferredHolder<Skill, DarkmatterPhaseTuning> DARKMATTER_PHASE_TUNING = SKILLS.register(SkillNames.DARKMATTER_PHASE_TUNING, DarkmatterPhaseTuning::new);
     public static final DeferredHolder<Skill, DarkmatterDisassemble> DARKMATTER_DISASSEMBLE = SKILLS.register(SkillNames.DARKMATTER_DISASSEMBLE, DarkmatterDisassemble::new);
     public static final DeferredHolder<Skill, DarkmatterCut> DARKMATTER_CUT = SKILLS.register(SkillNames.DARKMATTER_CUT, DarkmatterCut::new);
-    public static final DeferredHolder<Skill, DarkmatterRadiation> DARKMATTER_RADIATION = SKILLS.register(SkillNames.DARKMATTER_RADIATION, DarkmatterRadiation::new);
+    public static final DeferredHolder<Skill, DarkmatterRadiation> DARKMATTER_RADIATION = SKILLS.register(SkillNames.DARKMATTER_INTERFERENCE, DarkmatterRadiation::new);
     public static final DeferredHolder<Skill, DarkmatterRepair> DARKMATTER_REPAIR = SKILLS.register(SkillNames.DARKMATTER_REPAIR, DarkmatterRepair::new);
     public static final DeferredHolder<Skill, DarkmatterCreation> DARKMATTER_CREATION = SKILLS.register(SkillNames.DARKMATTER_CREATION, DarkmatterCreation::new);
     public static final DeferredHolder<Skill, DarkmatterSixWings> DARKMATTER_SIX_WINGS = SKILLS.register(SkillNames.DARKMATTER_SIX_WINGS, DarkmatterSixWings::new);

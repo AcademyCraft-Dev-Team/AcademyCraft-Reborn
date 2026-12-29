@@ -30,7 +30,7 @@ public final class QqAudioCache {
     private QqAudioCache() {
     }
 
-    public static boolean isCachedOnDisk(String mid) {
+    public static boolean isCachedOnDisk(@Nullable String mid) {
         return mid != null && !mid.isBlank()
                 && (Files.exists(resolveFile(mid)) || Files.exists(resolveLegacyFile(mid)));
     }
@@ -51,7 +51,7 @@ public final class QqAudioCache {
         }
     }
 
-    public static CompletableFuture<ByteBuffer> ensureCachedAsync(String mid) {
+    public static CompletableFuture<ByteBuffer> ensureCachedAsync(@Nullable String mid) {
         if (mid == null || mid.isBlank()) {
             return CompletableFuture.failedFuture(new IOException("Missing QQ music mid"));
         }

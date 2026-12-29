@@ -114,8 +114,13 @@ public final class DarkmatterVfxClient {
         while (iterator.hasNext()) {
             var entry = iterator.next();
             var visual = entry.getValue();
-            if (!visual.valid()) { visual.deactivate(); ADMISSION.remove(entry.getKey()); iterator.remove(); }
-            else ADMISSION.offer(entry.getKey(), visual.priority(), visual.distanceSquared());
+            if (visual.valid()) {
+                ADMISSION.offer(entry.getKey(), visual.priority(), visual.distanceSquared());
+            } else {
+                visual.deactivate();
+                ADMISSION.remove(entry.getKey());
+                iterator.remove();
+            }
         }
         var selected = ADMISSION.reconcile(world == null ? 0 : world.getGameTime());
         for (var entry : EFFECTS.entrySet()) {
@@ -433,8 +438,11 @@ public final class DarkmatterVfxClient {
         }
 
         boolean sampleSubject(int index, float u, float v, Vector3f p, Vector3f n) {
-            if (state.kind == Kind.GENERATION || state.kind == Kind.ELIMINATION || state.kind == Kind.SHAPING || state.kind == Kind.PHASE_TUNING)
-                return sampleFormation(index, u, v, p, n);
+            if (state.kind == Kind.GENERATION || state.kind == Kind.ELIMINATION
+                    || state.kind == Kind.SHAPING || state.kind == Kind.PHASE_TUNING) {
+                sampleFormation(index, u, v, p, n);
+                return true;
+            }
             if (state.kind == Kind.REPAIR) return sampleRepair(index, u, v, p, n);
             if (state.kind == Kind.DISASSEMBLE) return sampleDisassembly(index, u, v, p, n);
             if (posedAvailable) {
@@ -554,7 +562,7 @@ public final class DarkmatterVfxClient {
         static int directionOrdinal(int face) { return switch (face) { case 0 -> 4; case 1 -> 5; case 2 -> 0; case 3 -> 1; case 4 -> 2; default -> 3; }; }
 
         /** Small posed proxy surfaces show the completed shape without creating a second item entity. */
-        boolean sampleFormation(int index, float u, float v, Vector3f p, Vector3f n) {
+        void sampleFormation(int index, float u, float v, Vector3f p, Vector3f n) {
             SurfaceSampler.box(index, u, v, formationMin, formationMax, identity, p, n);
             if (state.kind == Kind.GENERATION || state.kind == Kind.ELIMINATION) {
                 float outward = state.kind == Kind.ELIMINATION ? progress : 1 - progress;
@@ -566,7 +574,6 @@ public final class DarkmatterVfxClient {
             } else p.fma((1 - density) * .05f * (float) Math.sin(visualAge * 5 + index), n);
             formationTransform.transformPosition(p);
             formationTransform.transformDirection(n).normalize();
-            return true;
         }
 
     }

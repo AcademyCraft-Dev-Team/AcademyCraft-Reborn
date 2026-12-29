@@ -76,6 +76,8 @@ import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
 
+import static org.academy.api.server.ability.WorldBlockTargets.hasChunkAt;
+
 /**
  * Authoritative Minecraft-server adapter for Teleport programs.
  */
@@ -170,12 +172,11 @@ public final class ServerTeleportProgramRuntime implements TeleportProgramRuntim
             return teleportProjected(targetReference, destination, direction, power);
         }
         return new ProgramActionTransaction.ProgramAction() {
-            private Entity target;
             private ProgramActionTransaction.ProgramAction action;
 
             @Override
             public void validate() throws Exception {
-                target = requireEntityTarget(targetReference);
+                var target = requireEntityTarget(targetReference);
                 requireEntityInRange(target);
                 if (target != player) requireMovementAllowed(target);
                 action = teleportAction(
@@ -292,7 +293,7 @@ public final class ServerTeleportProgramRuntime implements TeleportProgramRuntim
         var entity = requireEntityTarget(entityReference);
         var destination = targets.requireLocalPosition(position);
         var block = BlockPos.containing(destination);
-        if (!player.level().hasChunkAt(block)
+        if (!hasChunkAt(player.level(), block)
                 || block.getY() < player.level().getMinY()
                 || block.getY() >= player.level().getMaxY()) return false;
         var moved = entity.getBoundingBox().move(destination.subtract(entity.position()));
@@ -505,12 +506,15 @@ public final class ServerTeleportProgramRuntime implements TeleportProgramRuntim
                 var movedState = orient(state, direction);
                 var cost = entityCost(power, Math.sqrt(source.distSqr(destination))) * costMultiplier;
                 if (!AbilitySystemServer.getSystem(player).tryTimedOccupationIf(player, cost,
-                        Skills.QUICK_LOCATION_TELEPORT.get(), () -> moveBlock(movedState))) {
+                        Skills.QUICK_LOCATION_TELEPORT.get(), () -> {
+                            moveBlock(movedState);
+                            return true;
+                        })) {
                     throw new ProgramActionFailure(ProgramVmDiagnostic.INSUFFICIENT_CP, null);
                 }
                 AbilityCastPresentation.triggerPose(player, SkillCastPoseId.TELEPORT_SNAP_BLINK, 9);
                 ProgramActionTransaction.Undo rollback = () -> {
-                    if (!arrival.hasChunkAt(destination) || !level.hasChunkAt(source)) return;
+                    if (!hasChunkAt(arrival, destination) || !hasChunkAt(level, source)) return;
                     if (arrival.getBlockState(destination).equals(movedState)) {
                         arrival.setBlock(destination, replacedState,
                                 Block.UPDATE_CLIENTS | Block.UPDATE_NEIGHBORS);
@@ -536,7 +540,7 @@ public final class ServerTeleportProgramRuntime implements TeleportProgramRuntim
                 }
             }
 
-            private boolean moveBlock(BlockState movedState) {
+            private void moveBlock(BlockState movedState) {
                 int flags = Block.UPDATE_CLIENTS | Block.UPDATE_NEIGHBORS;
                 try {
                     if ((!replacedState.isAir() && !arrival.setBlock(destination, Blocks.AIR.defaultBlockState(), flags))
@@ -547,7 +551,6 @@ public final class ServerTeleportProgramRuntime implements TeleportProgramRuntim
                         throw new ProgramActionFailure(ProgramVmDiagnostic.TARGET_REJECTED, "block", null);
                     }
                     restoreBlockEntity(arrival, destination, movedState, blockEntityTag);
-                    return true;
                 } catch (RuntimeException failure) {
                     level.setBlock(source, state, flags);
                     restoreBlockEntity(level, source, state, blockEntityTag);
@@ -961,7 +964,7 @@ public final class ServerTeleportProgramRuntime implements TeleportProgramRuntim
                     target, level, requested, maximumDisplacement, limitDistance);
         }
         var block = BlockPos.containing(requested);
-        if (!level.hasChunkAt(block)
+        if (!hasChunkAt(level, block)
                 || block.getY() < level.getMinY()
                 || block.getY() >= level.getMaxY()) {
             throw new IllegalArgumentException("Teleport destination is not loaded");
@@ -1101,7 +1104,7 @@ public final class ServerTeleportProgramRuntime implements TeleportProgramRuntim
             throw new IllegalArgumentException("Teleport block is in another dimension");
         }
         var position = new BlockPos(x, y, z);
-        if (!player.level().hasChunkAt(position)
+        if (!hasChunkAt(player.level(), position)
                 || position.getY() < player.level().getMinY()
                 || position.getY() >= player.level().getMaxY()
                 || !actionReach.contains(Vec3.atCenterOf(position))) {
@@ -1256,10 +1259,14 @@ public final class ServerTeleportProgramRuntime implements TeleportProgramRuntim
                 target = requireEntityTarget(reference);
                 requireEntityInRange(target);
             }
-            if (target == player || !(target instanceof LivingEntity living)) {
+            if (!(target instanceof LivingEntity living)) {
                 throw new ProgramActionFailure(ProgramVmDiagnostic.TARGET_REJECTED, "entity");
             }
-            if (PvpSetting.shouldPrevent(player, living) || CtaFriendlyFireWhitelist.shouldProtect(player, living)) {
+            if (living == player) {
+                if (damage) {
+                    throw new ProgramActionFailure(ProgramVmDiagnostic.SPATIAL_INTERFERENCE_SELF_DAMAGE, "entity", null);
+                }
+            } else if (PvpSetting.shouldPrevent(player, living) || CtaFriendlyFireWhitelist.shouldProtect(player, living)) {
                 throw new ProgramActionFailure(ProgramVmDiagnostic.TARGET_PROTECTED, "entity");
             }
             charge(Skills.SELF_TELEPORT.get(), ProgramPowerScale.cost(10.0f, power));

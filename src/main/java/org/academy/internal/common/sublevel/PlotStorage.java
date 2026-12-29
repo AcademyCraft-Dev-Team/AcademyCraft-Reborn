@@ -197,7 +197,7 @@ public final class PlotStorage {
     /** Reserves tickets and the lease without loading chunks; the prewarm path fills them later. */
     private Lease reserve(PlotPos plot) {
         var chunks = new ArrayList<ChunkPos>(layout.sideChunks() * layout.sideChunks());
-        var acquired = new ArrayList<ChunkPos>(chunks.size());
+        var acquired = new ArrayList<ChunkPos>(0);
         try {
             for (int x = 0; x < layout.sideChunks(); x++) {
                 for (int z = 0; z < layout.sideChunks(); z++) {

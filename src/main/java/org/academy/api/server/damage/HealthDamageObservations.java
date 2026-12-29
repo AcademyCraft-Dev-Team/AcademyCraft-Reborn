@@ -281,7 +281,7 @@ public final class HealthDamageObservations {
         var scopes = ACTIVE.get();
         if (scopes == null || !CallerAuthority
                 .after(HealthDamageObservations.class, "recordDeathCompleted").isAcademy()) return;
-        if (scopes != null) for (var observation : scopes) {
+        for (var observation : scopes) {
             if (observation.subject == subject) {
                 observation.intent.deathCompleted = true;
                 return;
@@ -380,7 +380,7 @@ public final class HealthDamageObservations {
     }
 
     /**
-     * Returns the accepted remaining health, or NaN for cancelled, fully absorbed or unobserved hits.
+     * Returns the accepted remaining health, or NaN for canceled, fully absorbed or unobserved hits.
      * The event's declared damage is deliberately insufficient evidence of an accepted health loss.
      */
     public static float committedDamageHealth(LivingEntity subject, DamageSource source) {

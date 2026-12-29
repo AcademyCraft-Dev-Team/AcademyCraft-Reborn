@@ -39,8 +39,8 @@ public final class TrueDamageCompatibility {
      */
     public static void notifyCustomHurt(
             @Nullable LivingEntity target,
-            ServerLevel level,
-            DamageSource source,
+            @Nullable ServerLevel level,
+            @Nullable DamageSource source,
             float amount
     ) {
         if (target == null || level == null || source == null

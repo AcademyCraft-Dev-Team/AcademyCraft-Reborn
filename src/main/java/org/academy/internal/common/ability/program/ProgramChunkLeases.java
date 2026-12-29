@@ -65,7 +65,7 @@ public final class ProgramChunkLeases {
             }
             vm.setExecutorState(key, lease);
         }
-        if (lease.player != player || !lease.slot.equals(slot) || ACTIVE.get(slot) != lease || !lease.valid()) {
+        if (lease.player != player || !lease.slot.equals(slot) || ACTIVE.get(slot) != lease || lease.invalid()) {
             vm.removeExecutorState(key);
             throw new ProgramActionFailure(lease.failure, "position", null);
         }
@@ -81,7 +81,7 @@ public final class ProgramChunkLeases {
             var slot = locate(player, address);
             var lease = ACTIVE.get(slot);
             if (lease == null && RELEASED.containsKey(slot)) return new Status(false, "COOLDOWN", 0);
-            if (lease == null || lease.player != player || !lease.valid()) return new Status(false, "NONE", 0);
+            if (lease == null || lease.player != player || lease.invalid()) return new Status(false, "NONE", 0);
             if (lease.ready && lease.ticking()) return new Status(true, "READY", LEASE_TICKS - lease.age());
             return new Status(false, "PREPARING", LEASE_TICKS - lease.age());
         } catch (ProgramActionFailure denied) {
@@ -100,10 +100,10 @@ public final class ProgramChunkLeases {
         var level = player.level().getServer().getLevel(ResourceKey.create(Registries.DIMENSION, address.dimension()));
         if (level == null) throw new ProgramActionFailure(ProgramVmDiagnostic.WORLD_UNAVAILABLE, "dimension", null);
         var pos = BlockPos.containing(address.x(), address.y(), address.z());
-        if (!permitted(level, player, pos)) {
-            throw new ProgramActionFailure(ProgramVmDiagnostic.TARGET_PROTECTED, "position", null);
+        if (permitted(level, player, pos)) {
+            return new Slot(player.getUUID(), level, ChunkPos.containing(pos));
         }
-        return new Slot(player.getUUID(), level, ChunkPos.containing(pos));
+        throw new ProgramActionFailure(ProgramVmDiagnostic.TARGET_PROTECTED, "position", null);
     }
 
     private static boolean permitted(ServerLevel level, ServerPlayer player, BlockPos pos) {
@@ -169,18 +169,18 @@ public final class ProgramChunkLeases {
             if (!BUDGET.take(slot.owner, started, own, ACTIVE.size())) {
                 throw new ProgramActionFailure(ProgramVmDiagnostic.PHASE_CHUNK_LIMIT, null);
             }
-            scan = ProgramChunkPreflight.generated(slot.level, slot.chunk, RADIUS);
+            scan = ProgramChunkPreflight.generated(slot.level, slot.chunk);
             ACTIVE.put(slot, this);
             return this::close;
         }
 
         int age() { return slot.level.getServer().getTickCount() - started; }
 
-        boolean valid() {
+        boolean invalid() {
             var server = slot.level.getServer();
-            return age() < LEASE_TICKS && server.getLevel(slot.level.dimension()) == slot.level
-                    && server.getPlayerList().getPlayer(slot.owner) == player && ProgramSpacePolicy.hasCrossed(player)
-                    && permitted(slot.level, player, pos);
+            return age() >= LEASE_TICKS || server.getLevel(slot.level.dimension()) != slot.level
+                    || server.getPlayerList().getPlayer(slot.owner) != player || !ProgramSpacePolicy.hasCrossed(player)
+                    || !permitted(slot.level, player, pos);
         }
 
         boolean ticking() {
@@ -191,7 +191,7 @@ public final class ProgramChunkLeases {
         }
 
         void advance() {
-            if (!valid() || !ready && age() >= PREPARE_TICKS) {
+            if (invalid() || !ready && age() >= PREPARE_TICKS) {
                 if (!ready && age() >= PREPARE_TICKS) failure = ProgramVmDiagnostic.PHASE_CHUNK_TIMEOUT;
                 close();
                 return;

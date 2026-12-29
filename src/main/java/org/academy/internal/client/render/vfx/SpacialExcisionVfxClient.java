@@ -43,6 +43,7 @@ import org.lwjgl.system.MemoryStack;
 
 import java.nio.ByteBuffer;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -166,7 +167,7 @@ public final class SpacialExcisionVfxClient {
     }
 
     static void retainSourceValidationSides(
-            Map<Long, Integer> sides,
+            @Nullable Map<Long, Integer> sides,
             @Nullable Set<Long> activeIds
     ) {
         if (sides == null) return;
@@ -178,14 +179,15 @@ public final class SpacialExcisionVfxClient {
     }
 
     static int lineGrowthVertexRequirement(int writtenVertices) {
-        return growthVertexRequirement(writtenVertices, LINE_MAX_VERTICES_PER_SEGMENT, 64);
+        var required = (long) writtenVertices + LINE_MAX_VERTICES_PER_SEGMENT + 64;
+        return writtenVertices < 0 || required > Integer.MAX_VALUE ? -1 : (int) required;
     }
 
     static int clipLineVertices(
-            double[] input,
+            double @Nullable [] input,
             int inputCount,
             float minimumW,
-            double[] output
+            double @Nullable [] output
     ) {
         if (input == null || output == null || input == output
                 || inputCount < 3 || inputCount > LINE_CLIP_MAX_VERTICES
@@ -259,12 +261,6 @@ public final class SpacialExcisionVfxClient {
         return from + (to - from) * t;
     }
 
-    static int growthVertexRequirement(int writtenVertices, int additionalVertices, int paddingVertices) {
-        var required = (long) writtenVertices + additionalVertices + paddingVertices;
-        return writtenVertices < 0 || additionalVertices < 0 || paddingVertices < 0
-                || required > Integer.MAX_VALUE ? -1 : (int) required;
-    }
-
     static int growthByteCapacity(int oldByteCapacity, int requiredVertices, int stride) {
         if (oldByteCapacity < 0 || requiredVertices < 0 || stride <= 0) return -1;
         var requiredBytes = (long) requiredVertices * stride;
@@ -273,9 +269,9 @@ public final class SpacialExcisionVfxClient {
         return capacity > Integer.MAX_VALUE ? -1 : (int) capacity;
     }
 
-    static @Nullable ByteBuffer grow(ByteBuffer old, int requiredVertices, int stride) {
+    static @Nullable ByteBuffer grow(@Nullable ByteBuffer old, int requiredVertices) {
         var byteCapacity = old == null ? -1
-                : growthByteCapacity(old.capacity(), requiredVertices, stride);
+                : growthByteCapacity(old.capacity(), requiredVertices, LINE_VERTEX_STRIDE);
         if (byteCapacity < 0) return null;
         var replacement = BufferUtils.createByteBuffer(byteCapacity);
         old.flip();
@@ -292,11 +288,11 @@ public final class SpacialExcisionVfxClient {
     }
 
     public static void addSegment(
-            UUID sessionId,
+            @Nullable UUID sessionId,
             long sessionStartTick,
             long createdTick,
             long endTick,
-            Identifier dimension,
+            @Nullable Identifier dimension,
             Vec3 start,
             Vec3 end,
             float preTeleportYaw,
@@ -872,7 +868,7 @@ public final class SpacialExcisionVfxClient {
                         return;
                     }
                     if (lineData.remaining() < (long) LINE_MAX_VERTICES_PER_SEGMENT * LINE_VERTEX_STRIDE) {
-                        var grown = grow(lineData, lineGrowthRequirement, LINE_VERTEX_STRIDE);
+                        var grown = grow(lineData, lineGrowthRequirement);
                         if (grown == null) {
                             clearLatestFrame();
                             return;
@@ -945,7 +941,7 @@ public final class SpacialExcisionVfxClient {
         ) {
             var minimumW = Float.POSITIVE_INFINITY;
             var maximumW = Float.NEGATIVE_INFINITY;
-            for (var point : footprintPoints(segment, basis, Vec3.ZERO, falloffWidth)) {
+            for (var point : footprintPoints(segment, basis, falloffWidth)) {
                 var clip = projectClip(camera, point);
                 if (clip == null) return NearProxy.NONE;
                 minimumW = Math.min(minimumW, clip.w);
@@ -968,7 +964,7 @@ public final class SpacialExcisionVfxClient {
 
         private static List<Vec3> footprintPoints(VisibleCut visible, VfxCamera camera) {
             var original = footprintPoints(
-                    visible.segment(), visible.basis(), Vec3.ZERO, visible.falloffWidth());
+                    visible.segment(), visible.basis(), visible.falloffWidth());
             if (visible.clipOriginalToCameraFront()) {
                 original = clipWorldPolygonToFront(original, camera);
             }
@@ -981,9 +977,9 @@ public final class SpacialExcisionVfxClient {
         private static List<Vec3> footprintPoints(
                 Segment segment,
                 SpacialExcisionMath.PlaneBasis basis,
-                Vec3 proxyOffset,
                 float falloffWidth
         ) {
+            var proxyOffset = Vec3.ZERO;
             var visibleStart = segment.start.subtract(
                     basis.tangent().scale(falloffWidth))
                     .add(proxyOffset);
@@ -1012,7 +1008,7 @@ public final class SpacialExcisionVfxClient {
         }
 
         private static float effectiveFalloffWidth(
-                VfxCamera camera,
+                @Nullable VfxCamera camera,
                 Segment segment,
                 SpacialExcisionMath.PlaneBasis basis,
                 int viewportWidth,
@@ -1100,7 +1096,7 @@ public final class SpacialExcisionVfxClient {
                 vertices.add(new WorldClipVertex(point, clip.w));
             }
             var output = new ArrayList<WorldClipVertex>(vertices.size() + 1);
-            var previous = vertices.get(vertices.size() - 1);
+            var previous = vertices.getLast();
             var previousInside = previous.clipW() >= 0.0f;
             for (var current : vertices) {
                 var currentInside = current.clipW() >= 0.0f;
@@ -1476,7 +1472,7 @@ public final class SpacialExcisionVfxClient {
                 float minimumW
         ) {
             var output = new ArrayList<MaskClipVertex>(4);
-            var previous = input.get(input.size() - 1);
+            var previous = input.getLast();
             var previousInside = previous.clipW() >= minimumW;
             for (var current : input) {
                 var currentInside = current.clipW() >= minimumW;
@@ -1539,18 +1535,10 @@ public final class SpacialExcisionVfxClient {
                 VisibleCut visible,
                 VfxCamera camera
         ) {
-            if (!putLineClipVertex(
-                    lineClipScratchA, 0, a, flowA, materialUA, 0.0f,
-                    alphaA, camera)
-                    || !putLineClipVertex(
-                    lineClipScratchA, 1, b, flowB, materialUB, 1.0f,
-                    alphaB, camera)
-                    || !putLineClipVertex(
-                    lineClipScratchA, 2, c, flowC, materialUC, materialVC,
-                    alphaC, camera)) {
-                return 0;
-            }
-            var clippedCount = prepareLineVertices(visible, camera);
+            var clippedCount = putLineClipVertex(lineClipScratchA, 0, a, flowA, materialUA, 0.0f, alphaA, camera)
+                    && putLineClipVertex(lineClipScratchA, 1, b, flowB, materialUB, 1.0f, alphaB, camera)
+                    && putLineClipVertex(lineClipScratchA, 2, c, flowC, materialUC, materialVC, alphaC, camera)
+                    ? prepareLineVertices(visible, camera) : 0;
             if (clippedCount < 3) return 0;
             var clipped = visible.clipOriginalToCameraFront()
                     ? lineClipScratchA : lineClipScratchB;
@@ -1843,9 +1831,7 @@ public final class SpacialExcisionVfxClient {
             if (postUniforms != null) postUniforms.close();
             vertexBuffer = null;
             postUniforms = null;
-            for (var slot = 0; slot < MAX_SOURCE_VALIDATION_CUTS; slot++) {
-                selectedVertexData[slot] = null;
-            }
+            Arrays.fill(selectedVertexData, null);
             capacityVertices = 0;
         }
     }

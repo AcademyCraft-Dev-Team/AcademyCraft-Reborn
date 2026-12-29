@@ -8,6 +8,7 @@ import net.minecraft.server.network.ServerGamePacketListenerImpl;
 import org.academy.api.common.attribute.AbilityFactor;
 import org.academy.api.server.ability.AbilitySystemServer;
 import org.academy.internal.common.network.PacketTypes;
+import org.jspecify.annotations.Nullable;
 import org.misaka.api.common.network.ThreadType;
 import org.misaka.api.common.network.annotation.PacketTarget;
 import org.misaka.api.common.network.annotation.SubscribePacket;
@@ -86,7 +87,7 @@ public final class PropsPackets {
         private final int lockedMask;
         private final boolean started;
 
-        public SyncPacket(double[] values, int lockedMask, boolean started) {
+        public SyncPacket(double @Nullable [] values, int lockedMask, boolean started) {
             this.values = new double[AbilityFactor.values().length];
             if (values != null) {
                 System.arraycopy(values, 0, this.values, 0, Math.min(values.length, this.values.length));

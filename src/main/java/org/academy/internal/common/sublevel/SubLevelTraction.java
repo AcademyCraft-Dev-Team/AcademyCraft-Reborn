@@ -67,12 +67,12 @@ public final class SubLevelTraction {
         var session = new Session(host, actor, reference, hit.runtimeId(), token, hit.localPoint(),
                 hit.worldPoint(), settings, permission);
         try {
-            if (!session.submit()) {
-                session.finish(NOT_AVAILABLE);
-                return failed(NOT_AVAILABLE);
+            if (session.submit()) {
+                SESSIONS.put(token, session);
+                return new StructureTraction.Acquisition(ACTIVE, Optional.of(session));
             }
-            SESSIONS.put(token, session);
-            return new StructureTraction.Acquisition(ACTIVE, Optional.of(session));
+            session.finish(NOT_AVAILABLE);
+            return failed(NOT_AVAILABLE);
         } catch (RuntimeException | Error failure) {
             session.finish(NOT_AVAILABLE);
             throw failure;
@@ -222,7 +222,7 @@ public final class SubLevelTraction {
                 || host.getServer().getLevel(host.dimension()) != host || host.getEntity(actor.getUUID()) != actor) return true;
         return (actor instanceof ServerPlayer player)
                 && (host.getServer().getPlayerList().getPlayer(actor.getUUID()) != player
-                || player.connection == null || !player.connection.isAcceptingMessages() || player.hasDisconnected());
+                || !SubLevelMiningRules.acceptsMessages(player) || player.hasDisconnected());
     }
 
     private static boolean rejectsTarget(ServerLevel host, SubLevel body, Vec3 point, Vec3 target, Vec3 velocity) {
@@ -238,10 +238,12 @@ public final class SubLevelTraction {
     }
 
     static boolean fitsTarget(AABB limits, AABB body, Vec3 point, Vec3 target, Vec3 velocity) {
-        if (!SubLevelMotionController.finite(point) || !SubLevelMotionController.finite(target)
-                || !SubLevelMotionController.finite(velocity)) return false;
-        var moved = body.move(target.subtract(point));
-        return contains(limits, body) && contains(limits, moved) && contains(limits, moved.move(velocity.scale(0.05)));
+        if (SubLevelMotionController.finite(point) && SubLevelMotionController.finite(target)
+                && SubLevelMotionController.finite(velocity)) {
+            var moved = body.move(target.subtract(point));
+            return contains(limits, body) && contains(limits, moved) && contains(limits, moved.move(velocity.scale(0.05)));
+        }
+        return false;
     }
 
     private static boolean contains(AABB outer, AABB inner) {

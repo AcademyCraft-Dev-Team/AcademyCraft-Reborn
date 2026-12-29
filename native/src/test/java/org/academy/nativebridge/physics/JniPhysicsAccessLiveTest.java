@@ -47,11 +47,17 @@ class JniPhysicsAccessLiveTest {
             assertEquals(2, access.abiVersion());
         }
         var invalid = new NativePhysicsArtifact(alias, artifact.manifest(), "0".repeat(64), artifact.platform());
-        assertThrows(IOException.class, () -> JniPhysicsAccess.open(invalid));
+        assertThrows(IOException.class, () -> openUnexpectedArtifact(invalid));
         var copy = Files.copy(artifact.library(), directory.resolve(artifact.library().getFileName()));
         var other = NativePhysicsArtifact.verify(copy, artifact.manifest(), artifact.platform());
-        var conflict = assertThrows(IOException.class, () -> JniPhysicsAccess.open(other));
+        var conflict = assertThrows(IOException.class, () -> openUnexpectedArtifact(other));
         assertTrue(conflict.getMessage().contains("conflicting"));
+    }
+
+    private static void openUnexpectedArtifact(NativePhysicsArtifact artifact) throws IOException {
+        try (var ignored = JniPhysicsAccess.open(artifact)) {
+            fail("Unexpectedly opened native physics artifact");
+        }
     }
 
     @Test

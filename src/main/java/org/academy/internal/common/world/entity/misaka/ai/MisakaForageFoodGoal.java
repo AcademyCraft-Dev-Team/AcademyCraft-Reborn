@@ -84,14 +84,13 @@ public final class MisakaForageFoodGoal extends Goal {
                 for (int dz = -SEARCH_RADIUS; dz <= SEARCH_RADIUS; dz++) {
                     var pos = origin.offset(dx, dy, dz);
                     BlockEntity blockEntity = sister.level().getBlockEntity(pos);
-                    if (!(blockEntity instanceof Container container)
-                            || !MisakaFoodTraits.isForageContainer(blockEntity)) {
-                        continue;
-                    }
-                    if (containsConsumable(container, true)) {
-                        favorites.add(pos.immutable());
-                    } else if (containsConsumable(container, false)) {
-                        others.add(pos.immutable());
+                    if (blockEntity instanceof Container container
+                            && MisakaFoodTraits.isForageContainer(blockEntity)) {
+                        if (containsConsumable(container, true)) {
+                            favorites.add(pos.immutable());
+                        } else if (containsConsumable(container, false)) {
+                            others.add(pos.immutable());
+                        }
                     }
                 }
             }

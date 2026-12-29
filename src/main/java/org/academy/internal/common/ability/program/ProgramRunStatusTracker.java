@@ -47,16 +47,15 @@ final class ProgramRunStatusTracker {
         return handle;
     }
 
-    boolean update(Handle handle, Progress progress, long now) {
+    void update(Handle handle, Progress progress, long now) {
         var sub = current(handle.owner, now);
         if (sub == null || !sub.token.equals(handle.token) || !sub.target.equals(handle.target)
                 || sub.currentRun != handle.runSequence
-                || sub.latest.runSequence() == handle.runSequence && sub.latest.terminal()) return false;
+                || sub.latest.runSequence() == handle.runSequence && sub.latest.terminal()) return;
         sub.latest = new ProgramRunStatus(sub.token, sub.target, handle.runSequence, ++sub.update,
                 progress.phase, progress.waitKind, progress.nodeId, progress.sourceNodeId, progress.nodeType,
                 progress.logicalTick, progress.wakeAt, progress.worldTick, now,
                 progress.diagnostic, progress.port, progress.reason, progress.rollbackIncomplete);
-        return true;
     }
 
     @Nullable ProgramRunStatus poll(UUID owner, long now) {

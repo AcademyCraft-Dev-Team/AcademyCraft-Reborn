@@ -30,6 +30,8 @@ class WindGenScreen(
     private var pillarAlphaSetter: (Float) -> Unit = {}
     private var baseAlphaSetter: (Float) -> Unit = {}
     private var bufferValueSetter: (String) -> Unit = {}
+    override val infoPanelWidth = 128
+    private var updateGeneration: () -> Unit = {}
 
     override fun onInit(
         pageButtons: RadioGroupWidget,
@@ -82,6 +84,7 @@ class WindGenScreen(
         root.infoArea((leftPos + imageWidth).toFloat(), (topPos - 22).toFloat()) {
             val bufferValueLabel = infoRow("BUFFER", "icon_buffer", -0xda3b01, "0 AF")
             bufferValueSetter = { bufferValueLabel.text = it }
+            updateGeneration = generationRows(menu.energy, "no_wind")
 
             text("Information", "label_info") {
                 lp {
@@ -113,7 +116,8 @@ class WindGenScreen(
     }
 
     private fun updateInfo() {
-        bufferValueSetter(AF.format(blockEntity.energyStored))
+        bufferValueSetter(AF.format(menu.energy.stored()))
+        updateGeneration()
 
         when (blockEntity.completeness) {
             WindGenBaseBlockEntity.Completeness.NO_TOP -> {

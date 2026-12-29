@@ -85,7 +85,7 @@ public final class NativeStructurePhysicsGeometry {
             throw denied(Failure.INVALID_BOUNDS, "Expected a bounded native structure storage level");
         }
         long revision = NativeStructureChanges.revision(storage);
-        var getter = new LoadedGetter(storage, true, null);
+        var getter = new LoadedGetter(storage, true, null, MAX_READS);
         var result = new ArrayList<PhysicsBox>();
         int nonAir = 0;
         for (int chunkX = -2; chunkX < 2; chunkX++) for (int chunkZ = -2; chunkZ < 2; chunkZ++) {
@@ -214,7 +214,7 @@ public final class NativeStructurePhysicsGeometry {
         return new AABB(minX, minY, minZ, maxX + 1.0, maxY + 1.0, maxZ + 1.0);
     }
 
-    /** A partition owns cells, not clipped shapes; neighbours may use the original full read domain. */
+    /** A partition owns cells, not clipped shapes; neighbors may use the original full read domain. */
     static Snapshot captureTerrainPartition(ServerLevel host, AABB cells, AABB readBounds,
                                              PhysicsVector origin, int maxBoxes, int maxReads,
                                              IntConsumer scannedCells) {
@@ -241,7 +241,7 @@ public final class NativeStructurePhysicsGeometry {
         }
     }
 
-    /** Combines observations without losing air cells, neighbour reads or chunk identities. */
+    /** Combines observations without losing air cells, neighbor reads or chunk identities. */
     static Snapshot combineTerrain(ServerLevel host, List<Snapshot> partitions, int maxBoxes) {
         requireThread(host);
         var observations = new ArrayList<LoadedGetter>();
@@ -445,10 +445,6 @@ public final class NativeStructurePhysicsGeometry {
         private final Map<BlockPos, BlockState> states = new HashMap<>();
         private final int maxReads;
         private int reads;
-
-        private LoadedGetter(ServerLevel level, boolean structure, @Nullable AABB readBounds) {
-            this(level, structure, readBounds, MAX_READS);
-        }
 
         private LoadedGetter(ServerLevel level, boolean structure, @Nullable AABB readBounds, int maxReads) {
             this.level = level;

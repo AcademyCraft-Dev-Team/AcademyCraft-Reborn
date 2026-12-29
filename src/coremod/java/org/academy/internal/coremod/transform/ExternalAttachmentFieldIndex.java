@@ -91,10 +91,6 @@ final class ExternalAttachmentFieldIndex {
                 & (Opcodes.ACC_STATIC | Opcodes.ACC_FINAL | Opcodes.ACC_SYNTHETIC)) == 0 && NUMERIC.contains(field.desc));
     }
 
-    boolean writesStorage(FieldInsnNode field) {
-        return accessesStorage(field);
-    }
-
     boolean accessesStorage(FieldInsnNode field) {
         return storage.contains(field.owner) && NUMERIC.contains(field.desc);
     }

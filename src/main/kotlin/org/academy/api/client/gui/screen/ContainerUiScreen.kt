@@ -39,6 +39,7 @@ abstract class ContainerUiScreen<T : AbstractContainerMenu> protected constructo
 ) : AbstractContainerScreen<T>(menu, playerInventory, title), RenderRoot {
     override val root: FrameLayoutWidget = FrameLayoutWidget()
 
+    protected open val infoPanelWidth: Int = 0
     var isHandleContainer: Boolean = true
 
     /** 文本输入获得焦点时，容器不再消费按键/鼠标事件（IME 优先）。 */
@@ -55,6 +56,9 @@ abstract class ContainerUiScreen<T : AbstractContainerMenu> protected constructo
 
     override fun init() {
         super.init()
+        if (infoPanelWidth > 0 && leftPos + imageWidth + infoPanelWidth > width) {
+            leftPos = maxOf(16, width - imageWidth - infoPanelWidth)
+        }
         ImGuiUtilApi.clearEventsQueue()
 
         root.name = "root"
@@ -319,6 +323,6 @@ abstract class ContainerUiScreen<T : AbstractContainerMenu> protected constructo
     }
 
     override fun hasClickedOutside(mouseX: Double, mouseY: Double, guiLeft: Int, guiTop: Int): Boolean {
-        return mouseX < guiLeft || mouseY < guiTop - 22 || mouseX >= guiLeft + imageWidth || mouseY >= guiTop + 187
+        return mouseX < guiLeft || mouseY < guiTop - 22 || mouseX >= guiLeft + imageWidth + infoPanelWidth || mouseY >= guiTop + 187
     }
 }

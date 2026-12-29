@@ -44,11 +44,11 @@ class EnergyChargeHelperTest {
         var item = new TestEnergyItem();
         var source = new TestEnergySource();
 
-        assertEquals(30, EnergyChargeHelper.transferToAcademyItem(source, null, item, 30));
-        assertEquals(30, item.getEnergyStored(null));
+        assertEquals(30, EnergyChargeHelper.transferToAcademyItem(source, ItemStack.EMPTY, item, 30));
+        assertEquals(30, item.getEnergyStored(ItemStack.EMPTY));
         assertEquals(50, source.getEnergyStored());
-        assertEquals(50, EnergyChargeHelper.transferToAcademyItem(source, null, item, 100));
-        assertEquals(80, item.getEnergyStored(null));
+        assertEquals(50, EnergyChargeHelper.transferToAcademyItem(source, ItemStack.EMPTY, item, 100));
+        assertEquals(80, item.getEnergyStored(ItemStack.EMPTY));
         assertEquals(0, source.getEnergyStored());
     }
 

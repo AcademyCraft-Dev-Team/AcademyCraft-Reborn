@@ -389,8 +389,8 @@ public final class ProgramAdvancedTaskGameTests {
                 } catch (ProgramActionFailure failure) {
                     if (failure.diagnostic() != ProgramVmDiagnostic.INVENTORY_FULL) throw failure;
                 }
-                check(level.getBlockEntity(pos) instanceof ChestBlockEntity restored
-                        && restored.getItem(0).getCount() == 17, "Failed collection lost chest contents");
+                check(level.getBlockEntity(pos) instanceof ChestBlockEntity restoredChest
+                        && restoredChest.getItem(0).getCount() == 17, "Failed collection lost chest contents");
                 inventory.clearContent();
                 var undo = action.apply();
                 check(level.getBlockState(pos).isAir() && inventory.countItem(Items.DIAMOND) == 17
@@ -406,8 +406,8 @@ public final class ProgramAdvancedTaskGameTests {
                 inventory.setItem(8, ItemStack.EMPTY);
                 undo.close();
                 undo.close();
-                check(inventory.isEmpty() && level.getBlockEntity(pos) instanceof ChestBlockEntity restored
-                        && restored.getItem(0).getCount() == 17, "Rollback did not restore the original chest");
+                check(inventory.isEmpty() && level.getBlockEntity(pos) instanceof ChestBlockEntity restoredChest
+                        && restoredChest.getItem(0).getCount() == 17, "Rollback did not restore the original chest");
             } catch (Exception failure) {
                 throw new AssertionError("Collection rollback failed", failure);
             } finally {

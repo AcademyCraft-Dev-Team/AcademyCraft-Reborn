@@ -109,7 +109,10 @@ public final class InterferenceFieldClient {
                 entry.actor = actor;
                 entry.effect.bindReplaySubject(actor);
             }
-            if (!entry.valid()) { entry.effect.stop(); iterator.remove(); frameDirty = true; }
+            if (entry.valid()) continue;
+            entry.effect.stop();
+            iterator.remove();
+            frameDirty = true;
         }
     }
 
@@ -137,7 +140,7 @@ public final class InterferenceFieldClient {
         final Quaternionf rotation = new Quaternionf(), inverse = new Quaternionf();
         final Matrix4f cameraInverse = new Matrix4f();
         boolean constantsDirty = true, styleDirty = true;
-        DirectionalFieldStyle style;
+        DirectionalFieldStyle style = DirectionalFieldStyle.DEFAULT;
         @Nullable GraphEffect styleGraph;
         long styleTick = Long.MIN_VALUE;
         float surface, air, edge;

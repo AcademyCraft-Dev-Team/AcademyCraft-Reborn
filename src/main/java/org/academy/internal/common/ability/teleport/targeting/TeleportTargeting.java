@@ -7,12 +7,13 @@ import net.minecraft.world.entity.Pose;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.phys.AABB;
-import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 import org.academy.api.common.util.ViewTargetScanner;
 import org.jspecify.annotations.Nullable;
 import org.academy.internal.common.world.damagesource.PvpSetting;
+
+import static org.academy.api.server.ability.WorldBlockTargets.hasChunkAt;
 
 /**
  * Shared crosshair targeting for Teleport skills.
@@ -63,9 +64,9 @@ public final class TeleportTargeting {
                 ClipContext.Fluid.NONE,
                 source
         ));
-        if (blockHit.getType() == HitResult.Type.BLOCK && blockHit instanceof BlockHitResult hit) {
+        if (blockHit.getType() == HitResult.Type.BLOCK) {
             var dimensions = source.getDimensions(Pose.STANDING);
-            var block = hit.getBlockPos();
+            var block = blockHit.getBlockPos();
             var standingCenter = standingCenterAbove(block, dimensions.height());
             if (isSafeCenter(source, standingCenter)) return standingCenter;
         }
@@ -130,7 +131,7 @@ public final class TeleportTargeting {
         var direction = normalizedDirection(viewDirection);
         if (direction == null || invalidPlacementRequest(eyePosition, selectedDistance)) return null;
         var center = eyePosition.add(direction.scale(selectedDistance));
-        return source.level().hasChunkAt(BlockPos.containing(center)) ? center : null;
+        return hasChunkAt(source.level(), BlockPos.containing(center)) ? center : null;
     }
 
     public static @Nullable Vec3 findDefaultPiercingTeleportCenter(
@@ -175,7 +176,7 @@ public final class TeleportTargeting {
         return null;
     }
 
-    private static boolean invalidPlacementRequest(Vec3 eyePosition, double selectedDistance) {
+    private static boolean invalidPlacementRequest(@Nullable Vec3 eyePosition, double selectedDistance) {
         return eyePosition == null
                 || !Double.isFinite(eyePosition.x())
                 || !Double.isFinite(eyePosition.y())
@@ -192,7 +193,7 @@ public final class TeleportTargeting {
         );
     }
 
-    private static @Nullable Vec3 normalizedDirection(Vec3 direction) {
+    private static @Nullable Vec3 normalizedDirection(@Nullable Vec3 direction) {
         if (direction == null
                 || !Double.isFinite(direction.x())
                 || !Double.isFinite(direction.y())
@@ -204,7 +205,7 @@ public final class TeleportTargeting {
     }
 
     public static boolean isSafeCenter(LivingEntity source, Vec3 center) {
-        if (!source.level().hasChunkAt(BlockPos.containing(center))) return false;
+        if (!hasChunkAt(source.level(), BlockPos.containing(center))) return false;
         var dimensions = source.getDimensions(Pose.STANDING);
         var halfWidth = dimensions.width() / 2.0;
         var halfHeight = dimensions.height() / 2.0;

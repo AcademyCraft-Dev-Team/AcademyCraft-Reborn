@@ -166,7 +166,7 @@ public final class DarkmatterResourceManager implements AbilitySubsystem, Darkma
         return consume(player, requestedUnits, Skills.DARKMATTER_GENERATION.get(), iterationTicks);
     }
 
-    public boolean consume(ServerPlayer player, float requestedUnits, Skill consumer, int iterationTicks) {
+    public boolean consume(ServerPlayer player, float requestedUnits, @Nullable Skill consumer, int iterationTicks) {
         var units = normalizeUnits(requestedUnits);
         if (units <= 0.0f || consumer == null || lacksMatterAccess(player)) return false;
         reconcile(player);
@@ -236,7 +236,7 @@ public final class DarkmatterResourceManager implements AbilitySubsystem, Darkma
         return released;
     }
 
-    public void requestSync(ServerPlayer player) {
+    public void requestSync(@Nullable ServerPlayer player) {
         if (player != null) scheduleAllSync(player);
     }
 
@@ -454,8 +454,7 @@ public final class DarkmatterResourceManager implements AbilitySubsystem, Darkma
         if (!Float.isFinite(availableCp) || !Float.isFinite(releasedCp)
                 || !Float.isFinite(currentUnits) || resource == null) return 0.0f;
         var budget = Math.max(0.0f, availableCp) + Math.max(0.0f, releasedCp);
-        return Math.min(Math.max(0.0f, currentUnits),
-                Math.max(0.0f, budget / resource.occupiedCpPerUnit()));
+        return Math.clamp(currentUnits, 0.0f, budget / resource.occupiedCpPerUnit());
     }
 
     private static float unitsForOccupation(float occupiedCp) {

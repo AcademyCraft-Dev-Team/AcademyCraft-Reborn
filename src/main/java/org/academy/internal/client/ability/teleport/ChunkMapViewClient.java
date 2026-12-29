@@ -50,7 +50,7 @@ public final class ChunkMapViewClient {
     }
 
     /**
-     * Sends a view request when the visible rectangle has changed and the debounce has elapsed.
+     * Sends a view request when the visible rectangle has changed and the debounce interval has elapsed.
      *
      * @param visible the chunk rectangle currently on screen, before clamping
      */
@@ -87,7 +87,7 @@ public final class ChunkMapViewClient {
     }
 
     /**
-     * Shrinks an oversized rectangle around its centre so zooming out cannot flood the server.
+     * Shrinks an oversized rectangle around its center so zooming out cannot flood the server.
      *
      * <p>Bounded by the configured view radius, the hard side cap and the hard area cap; all three,
      * because a 48×12 rectangle fits the side cap but is still 576 chunks of terrain generation.

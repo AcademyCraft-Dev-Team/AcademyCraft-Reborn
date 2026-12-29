@@ -279,7 +279,7 @@ public final class SpacialExcision extends Skill {
 
         @SubscribeEvent
         public void onTeleportSkillStart(SkillExecutionStartEvent event) {
-            if (ended || !isOwnerTeleportExecution(event.context())) return;
+            if (ended || isNotOwnerTeleportExecution(event.context())) return;
             teleportExecutions.push(event.context());
             pending.put(event.context(), new ArrayList<>());
         }
@@ -293,11 +293,12 @@ public final class SpacialExcision extends Skill {
 
         @SubscribeEvent
         public void onTeleportSkillFinish(SkillExecutionFinishEvent event) {
-            if (!isOwnerTeleportExecution(event.context())) return;
+            if (isNotOwnerTeleportExecution(event.context())) return;
             var recorded = pending.remove(event.context());
             removeTeleportExecutionByIdentity(event.context());
-            if (!event.successful() || recorded == null) return;
-            for (var teleport : recorded) recordSuccessfulTeleport(teleport);
+            if (event.successful() && recorded != null) {
+                for (var teleport : recorded) recordSuccessfulTeleport(teleport);
+            }
         }
 
         private void removeTeleportExecutionByIdentity(ActiveExecutionContext target) {
@@ -402,11 +403,11 @@ public final class SpacialExcision extends Skill {
             return isEligibleCombatTarget(target) && !TeamRelations.areAllied(player, target);
         }
 
-        private boolean isOwnerTeleportExecution(ActiveExecutionContext context) {
-            if (context == null || context.player() != player || context.skill() == null) return false;
+        private boolean isNotOwnerTeleportExecution(@Nullable ActiveExecutionContext context) {
+            if (context == null || context.player() != player || context.skill() == null) return true;
             var skill = context.skill();
-            return skill != Skills.SPACIAL_EXCISION.get()
-                    && skill.getCategory() == AbilityCategories.TELEPORT.get();
+            return skill == Skills.SPACIAL_EXCISION.get()
+                    || skill.getCategory() != AbilityCategories.TELEPORT.get();
         }
 
         private void recordSuccessfulTeleport(TeleportCompletedEvent event) {
@@ -509,7 +510,7 @@ public final class SpacialExcision extends Skill {
         static boolean intersectsExpandedAabb(
                 Vec3 start, Vec3 end, AABB bounds, double halfExtent
         ) {
-            if (!isFinite(start) || !isFinite(end) || !isFinite(bounds)
+            if (!isFinite(start) || !isFinite(end) || isNonFinite(bounds)
                     || !Double.isFinite(halfExtent) || halfExtent < 0.0) {
                 return false;
             }
@@ -537,8 +538,10 @@ public final class SpacialExcision extends Skill {
                 var first = (minX - start.x) / directionX;
                 var second = (maxX - start.x) / directionX;
                 if (!Double.isFinite(first) || !Double.isFinite(second)) return false;
-                enter = Math.max(enter, Math.min(first, second));
-                exit = Math.min(exit, Math.max(first, second));
+                var axisEntry = Math.min(first, second);
+                var axisExit = Math.max(first, second);
+                enter = Math.max(enter, axisEntry);
+                exit = Math.min(exit, axisExit);
                 if (enter > exit) return false;
             }
             if (Math.abs(directionY) <= MIN_DISTANCE_SQUARED) {
@@ -547,8 +550,10 @@ public final class SpacialExcision extends Skill {
                 var first = (minY - start.y) / directionY;
                 var second = (maxY - start.y) / directionY;
                 if (!Double.isFinite(first) || !Double.isFinite(second)) return false;
-                enter = Math.max(enter, Math.min(first, second));
-                exit = Math.min(exit, Math.max(first, second));
+                var axisEntry = Math.min(first, second);
+                var axisExit = Math.max(first, second);
+                enter = Math.max(enter, axisEntry);
+                exit = Math.min(exit, axisExit);
                 if (enter > exit) return false;
             }
             if (Math.abs(directionZ) <= MIN_DISTANCE_SQUARED) {
@@ -557,8 +562,10 @@ public final class SpacialExcision extends Skill {
             var first = (minZ - start.z) / directionZ;
             var second = (maxZ - start.z) / directionZ;
             if (!Double.isFinite(first) || !Double.isFinite(second)) return false;
-            enter = Math.max(enter, Math.min(first, second));
-            exit = Math.min(exit, Math.max(first, second));
+            var axisEntry = Math.min(first, second);
+            var axisExit = Math.max(first, second);
+            enter = Math.max(enter, axisEntry);
+            exit = Math.min(exit, axisExit);
             return enter <= exit;
         }
 
@@ -597,7 +604,7 @@ public final class SpacialExcision extends Skill {
                 Vec3 velocity, AABB bounds, Vec3 start, Vec3 end, double knownDistance
         ) {
             var boundedVelocity = clampVelocity(isFinite(velocity) ? velocity : Vec3.ZERO);
-            if (!isFinite(bounds) || !isFinite(start) || !isFinite(end)) {
+            if (isNonFinite(bounds) || !isFinite(start) || !isFinite(end)) {
                 return boundedVelocity;
             }
 
@@ -650,7 +657,7 @@ public final class SpacialExcision extends Skill {
         }
 
         static double attractionDistance(AABB bounds, Vec3 start, Vec3 end) {
-            if (!isFinite(bounds) || !isFinite(start) || !isFinite(end)) {
+            if (isNonFinite(bounds) || !isFinite(start) || !isFinite(end)) {
                 return Double.POSITIVE_INFINITY;
             }
             var centerX = (bounds.minX + bounds.maxX) * 0.5;
@@ -689,16 +696,16 @@ public final class SpacialExcision extends Skill {
             return from + (to - from) * amount;
         }
 
-        static boolean isFinite(Vec3 value) {
+        static boolean isFinite(@Nullable Vec3 value) {
             return value != null && Double.isFinite(value.x)
                     && Double.isFinite(value.y) && Double.isFinite(value.z);
         }
 
-        private static boolean isFinite(AABB bounds) {
-            return bounds != null && Double.isFinite(bounds.minX)
-                    && Double.isFinite(bounds.minY) && Double.isFinite(bounds.minZ)
-                    && Double.isFinite(bounds.maxX) && Double.isFinite(bounds.maxY)
-                    && Double.isFinite(bounds.maxZ);
+        private static boolean isNonFinite(@Nullable AABB bounds) {
+            return bounds == null || !Double.isFinite(bounds.minX)
+                    || !Double.isFinite(bounds.minY) || !Double.isFinite(bounds.minZ)
+                    || !Double.isFinite(bounds.maxX) || !Double.isFinite(bounds.maxY)
+                    || !Double.isFinite(bounds.maxZ);
         }
 
         private static Vec3 clampVelocity(Vec3 velocity) {

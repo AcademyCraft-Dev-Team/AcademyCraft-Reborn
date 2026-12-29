@@ -54,7 +54,7 @@ public final class MisakaSisterRoster extends SavedData {
     }
 
     private MisakaSisterRoster(Map<UUID, MisakaSisterRecord> sisters) {
-        sisters.forEach((uuid, record) -> byUuid.put(uuid, record));
+        sisters.forEach(byUuid::put);
     }
 
     public static MisakaSisterRoster get(MinecraftServer server) {
@@ -140,7 +140,7 @@ public final class MisakaSisterRoster extends SavedData {
 
     /**
      * Removes the sister from the roster so her serial returns to the candidate pool.
-     * Call after death favor side-effects have been applied.
+     * Call after death favor side effects have been applied.
      */
     public boolean release(@Nullable UUID misakaUuid) {
         if (misakaUuid == null) {

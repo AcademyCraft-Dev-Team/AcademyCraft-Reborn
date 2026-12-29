@@ -147,10 +147,10 @@ public final class ProgramVm {
                 invocation.get().captureAttention(player);
                 invocation.get().captureCasterSight(player);
             }
-            var library = invocation.map(ProgramInvocationContext::packages).orElse(null);
-            if (library != null) context.bindPackages((call, inputs, pure) ->
-                    invokePackage(context.nodeId(), call, inputs, pure, library, gameTime, budget, executors, attachment),
-                    packageFrame, packagePath);
+            invocation.map(ProgramInvocationContext::packages).ifPresent(library ->
+                    context.bindPackages((call, inputs, pure) ->
+                            invokePackage(context.nodeId(), call, inputs, pure, library, gameTime, budget, executors, attachment),
+                            packageFrame, packagePath));
             var trace = packageFrame == null ? invocation.map(ProgramInvocationContext::runTrace).orElse(null) : null;
             while (true) {
                 // Existing graphs sometimes wire the end of a foreach body back explicitly.
@@ -160,7 +160,7 @@ public final class ProgramVm {
                 }
                 var node = program.nodes().get(currentNodeId);
                 if (node == null) return fail(ProgramVmDiagnostic.INVALID_FLOW_OUTPUT);
-                if (!budget.tryConsume()) {
+                if (budget.consumeFailed()) {
                     suspensionKind = ProgramRunStatus.WaitKind.FUEL;
                     suspensionSource = currentNodeId;
                     return new ProgramVmResult(
@@ -246,7 +246,7 @@ public final class ProgramVm {
                             if (result != null) return result;
                         }
                         case CALL -> {
-                            var target = program.flowEndpoint(node.id(), step.flowOutput());
+                            var target = program.flowEndpoint(node.id(), Objects.requireNonNull(step.flowOutput()));
                             if (target == null) {
                                 currentNodeId = node.id();
                                 currentFlowInput = "flow";
@@ -256,7 +256,7 @@ public final class ProgramVm {
                             }
                         }
                         case CONTINUE, YIELD -> {
-                            var target = program.flowEndpoint(node.id(), step.flowOutput());
+                            var target = program.flowEndpoint(node.id(), Objects.requireNonNull(step.flowOutput()));
                             var terminalYield = false;
                             if (target == null) {
                                 if (returnNodes.isEmpty()) {
@@ -593,7 +593,7 @@ public final class ProgramVm {
                         return value;
                     }
                 }
-                if (!fuel.tryConsume()) throw new FuelExhausted();
+                if (fuel.consumeFailed()) throw new FuelExhausted();
                 var executor = executors.find(source.typeId());
                 if (executor == null) {
                     throw new ExecutionFailure(ProgramVmDiagnostic.MISSING_EXECUTOR, source.id(), output.port(), null);
@@ -623,10 +623,10 @@ public final class ProgramVm {
                                        HashSet<Integer> evaluated, Fuel fuel) {
             var selection = new SpatialSelection(chain.filters().getLast().id());
             var query = chain.query();
-            if (!fuel.tryConsume()) throw new FuelExhausted();
+            if (fuel.consumeFailed()) throw new FuelExhausted();
             var inputs = resolveInputs(query, context, executors, dataCache, evaluated, fuel);
             for (var filter : chain.filters()) {
-                if (!fuel.tryConsume()) throw new FuelExhausted();
+                if (fuel.consumeFailed()) throw new FuelExhausted();
                 var options = resolveInputs(filter, context, executors, dataCache, evaluated, fuel, true);
                 selectionStep(filter, options, context, executors, selection);
             }
@@ -860,10 +860,10 @@ public final class ProgramVm {
             this.remaining = remaining;
         }
 
-        private boolean tryConsume() {
-            if (remaining <= 0) return false;
+        private boolean consumeFailed() {
+            if (remaining <= 0) return true;
             remaining--;
-            return true;
+            return false;
         }
     }
 
@@ -875,10 +875,6 @@ public final class ProgramVm {
         private final int nodeId;
         private final @Nullable String port;
         private final @Nullable String detail;
-
-        private ExecutionFailure(ProgramVmDiagnostic diagnostic) {
-            this(diagnostic, -1, null, null);
-        }
 
         private ExecutionFailure(ProgramVmDiagnostic diagnostic, int nodeId) {
             this(diagnostic, nodeId, null, null);

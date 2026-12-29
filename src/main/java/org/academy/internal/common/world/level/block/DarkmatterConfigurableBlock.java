@@ -5,6 +5,8 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.UUIDUtil;
 import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.NbtOps;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.stats.Stats;
@@ -44,16 +46,18 @@ import org.academy.internal.common.world.item.DarkmatterBlockItem;
 import org.academy.internal.common.world.item.Items;
 import org.academy.internal.common.world.level.block.entity.DarkmatterBlockEntity;
 import org.academy.internal.server.ability.DarkmatterEntanglementData;
+import org.academy.api.common.structure.StructureBlockData;
 import org.jspecify.annotations.Nullable;
 
 import java.util.function.BiConsumer;
 import java.util.Comparator;
 import java.util.Optional;
+import java.util.UUID;
 
 /**
  * Full-cube dark matter whose physical behavior is supplied by its block entity profile.
  */
-public final class DarkmatterConfigurableBlock extends FallingBlock implements EntityBlock {
+public final class DarkmatterConfigurableBlock extends FallingBlock implements EntityBlock, StructureBlockData.MovableBlock {
     public static final BooleanProperty GRAVITY = BooleanProperty.create("gravity");
     public static final BooleanProperty CUSTOM_APPEARANCE = BooleanProperty.create("custom_appearance");
     public static final BooleanProperty WEATHER_COVER = BooleanProperty.create("weather_cover");
@@ -94,6 +98,22 @@ public final class DarkmatterConfigurableBlock extends FallingBlock implements E
                 .map(template -> !template.getCollisionShape(level, pos).isEmpty()).orElse(true);
         return defaultBlockState().setValue(GRAVITY, profile.gravity())
                 .setValue(CUSTOM_APPEARANCE, behavior.customAppearance()).setValue(WEATHER_COVER, cover);
+    }
+
+    @Override
+    public Optional<BlockState> structureModel(BlockState state, CompoundTag data, Optional<UUID> observer) {
+        if (!state.getValue(CUSTOM_APPEARANCE)) return Optional.of(state);
+        var profile = Optional.ofNullable(data.get("profile"))
+                .flatMap(tag -> DarkmatterBlockProfile.CODEC.parse(NbtOps.INSTANCE, tag).result());
+        if (profile.isEmpty()) return Optional.empty();
+        var behavior = profile.get().behavior();
+        var visibility = behavior.visibility();
+        if (!visibility.equals(DarkmatterBlockBehavior.AccessRule.ALL) && observer.filter(visibility::permits).isEmpty()) {
+            return Optional.empty();
+        }
+        return behavior.template().flatMap(DarkmatterConfigurableBlock::resolveTemplate)
+                .filter(template -> template.getRenderShape() == RenderShape.MODEL && !template.hasBlockEntity())
+                .or(() -> Optional.of(state.setValue(CUSTOM_APPEARANCE, false)));
     }
 
     @Override
@@ -167,13 +187,13 @@ public final class DarkmatterConfigurableBlock extends FallingBlock implements E
     @Override
     protected InteractionResult useItemOn(ItemStack stack, BlockState state, Level level, BlockPos pos,
                                          Player player, InteractionHand hand, BlockHitResult hit) {
-        if (hand == InteractionHand.MAIN_HAND) fire(level, pos, Trigger.INTERACT, player, null);
+        if (hand == InteractionHand.MAIN_HAND) fire(level, pos, Trigger.INTERACT, player);
         return super.useItemOn(stack, state, level, pos, player, hand, hit);
     }
 
     @Override
     protected void attack(BlockState state, Level level, BlockPos pos, Player player) {
-        fire(level, pos, Trigger.MINE, player, null);
+        fire(level, pos, Trigger.MINE, player);
     }
 
     @Override
@@ -192,10 +212,10 @@ public final class DarkmatterConfigurableBlock extends FallingBlock implements E
             var owner = data.read("owner", UUIDUtil.CODEC).orElse(null);
             var endpoint = data.read("endpoint", UUIDUtil.CODEC).orElse(null);
             var behavior = data.read("profile", DarkmatterBlockProfile.CODEC).orElse(DarkmatterBlockProfile.DEFAULT).behavior();
-            var hit = level.getEntitiesOfClass(LivingEntity.class,
+            level.getEntitiesOfClass(LivingEntity.class,
                             falling.getBoundingBox().inflate(.1), Entity::isAlive).stream()
-                    .min(Comparator.comparingInt(Entity::getId)).orElse(null);
-            if (hit != null) DarkmatterBlocks.fire(server, pos, owner, endpoint, behavior, Trigger.IMPACT, null, hit);
+                    .min(Comparator.comparingInt(Entity::getId))
+                    .ifPresent(hit -> DarkmatterBlocks.fire(server, pos, owner, endpoint, behavior, Trigger.IMPACT, null, hit));
         }
     }
 
@@ -209,9 +229,9 @@ public final class DarkmatterConfigurableBlock extends FallingBlock implements E
         }
     }
 
-    private static void fire(Level level, BlockPos pos, Trigger trigger, @Nullable Entity actor, @Nullable Entity hit) {
+    private static void fire(Level level, BlockPos pos, Trigger trigger, @Nullable Entity actor) {
         if (level instanceof ServerLevel server && level.getBlockEntity(pos) instanceof DarkmatterBlockEntity block) {
-            DarkmatterBlocks.fire(server, pos, block, trigger, actor, hit);
+            DarkmatterBlocks.fire(server, pos, block, trigger, actor, null);
         }
     }
 

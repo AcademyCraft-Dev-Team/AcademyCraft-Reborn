@@ -22,6 +22,8 @@ import org.jspecify.annotations.Nullable;
 import java.util.UUID;
 import java.util.function.Predicate;
 
+import static org.academy.api.server.ability.WorldBlockTargets.hasChunkAt;
+
 /** Server-thread network operations scoped to a darkmatter owner. */
 public final class DarkmatterEntanglement {
     public static final int PRODUCTION_INTERVAL_TICKS = 20;
@@ -155,7 +157,7 @@ public final class DarkmatterEntanglement {
         var address = location(owner, target);
         if (address == null) return null;
         var level = owner.level().getServer().getLevel(ResourceKey.create(Registries.DIMENSION, address.dimension()));
-        if (level != null && level.hasChunkAt(address.pos())) {
+        if (level != null && hasChunkAt(level, address.pos())) {
             return level.getBlockEntity(address.pos()) instanceof DarkmatterBlockEntity block && ownerId.equals(block.owner())
                     ? block.ensureEndpoint() : null;
         }

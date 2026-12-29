@@ -23,6 +23,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
+import static org.academy.api.server.ability.WorldBlockTargets.hasChunkAt;
+
 /**
  * Temporary, overlapping water suppression leases for skills and non-player callers.
  * Refresh each tick on the server thread. The restoration journal survives saving and chunk unloads;
@@ -111,7 +113,7 @@ public final class WaterSuppression extends SavedData {
         var extent = (int) Math.ceil(zone.radius());
         for (var mutable : BlockPos.betweenClosed(origin.offset(-extent, -extent, -extent), origin.offset(extent, extent, extent))) {
             var pos = mutable.immutable();
-            if (!inside(zone.center(), zone.radius(), pos) || !level.hasChunkAt(pos)) continue;
+            if (!inside(zone.center(), zone.radius(), pos) || !hasChunkAt(level, pos)) continue;
             var current = level.getBlockState(pos);
             var dry = dryState(current);
             if (dry.equals(current)) continue;
@@ -126,7 +128,7 @@ public final class WaterSuppression extends SavedData {
         var iterator = journal.entrySet().iterator();
         while (iterator.hasNext()) {
             var entry = iterator.next().getValue();
-            if (covered(entry.pos(), level.getGameTime()) || !level.hasChunkAt(entry.pos())) continue;
+            if (covered(entry.pos(), level.getGameTime()) || !hasChunkAt(level, entry.pos())) continue;
             var current = level.getBlockState(entry.pos());
             var restored = restorationState(current, entry.original(), entry.dry());
             if (!restored.equals(current)) {

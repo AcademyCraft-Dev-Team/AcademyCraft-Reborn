@@ -205,7 +205,8 @@ public final class AreaQueryService {
         state.origins.remove(event.getEntity().getId()); state.centers.remove(event.getEntity().getId());
     }
     @SubscribeEvent public static void unload(LevelEvent.Unload event) {
-        var state = LEVELS.remove(event.getLevel());
+        if (!(event.getLevel() instanceof ServerLevel level)) return;
+        var state = LEVELS.remove(level);
         if (state != null) state.sessions.forEach(Session::close);
     }
     @SubscribeEvent public static void stopped(ServerStoppedEvent ignored) {

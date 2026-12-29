@@ -292,7 +292,7 @@ public final class BlockTransferRuntime {
     private static String rejection(ServerLevel source, BlockPos position, StructureBlockData image, boolean allowBeds) {
         if (image.state().getDestroySpeed(source, position) < 0) return "unbreakable";
         if (!image.state().getFluidState().isEmpty() && !image.state().hasProperty(BlockStateProperties.WATERLOGGED)) return "fluid_unsupported";
-        if (source.getBlockTicks().hasScheduledTick(position, image.state().getBlock()) && !StructureCellPayload.container(image.state())) {
+        if (source.getBlockTicks().hasScheduledTick(position, image.state().getBlock()) && !StructureCellPayload.inventoryContainer(image.state())) {
             return "scheduled_tick_pending";
         }
         var entity = source.getBlockEntity(position);

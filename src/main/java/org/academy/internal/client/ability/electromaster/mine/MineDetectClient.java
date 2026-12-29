@@ -187,7 +187,7 @@ public final class MineDetectClient {
     }
     @SubscribeEvent public static void chunkLoad(ChunkEvent.Load event) { chunkChanged(event); }
     @SubscribeEvent public static void chunkUnload(ChunkEvent.Unload event) { chunkChanged(event); }
-    private static void chunkChanged(ChunkEvent event) {
+    private static void chunkChanged(ChunkEvent<?> event) {
         if (instance != null && event.getLevel() == instance.level) {
             var pos = event.getChunk().getPos();
             instance.scan.invalidateChunk(pos.x(), pos.z());

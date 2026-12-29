@@ -4,9 +4,9 @@ import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.client.renderer.Sheets;
 import net.minecraft.client.renderer.rendertype.RenderTypes;
 import net.minecraft.client.renderer.texture.OverlayTexture;
-import net.minecraft.client.renderer.texture.TextureAtlas;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.resources.Identifier;
@@ -65,10 +65,9 @@ public final class BeamMeltClient {
         final LivingEntity entity;
         final long born;
         final BeamMeltPatch patch;
-        final EntityVisualSnapshot frozen;
         EntityVisualSnapshot posed;
         Wound(LivingEntity entity, long born, BeamMeltPatch patch, EntityVisualSnapshot frozen) {
-            this.entity = entity; this.born = born; this.patch = patch; this.frozen = this.posed = frozen;
+            this.entity = entity; this.born = born; this.patch = patch; this.posed = frozen;
         }
     }
 
@@ -221,7 +220,7 @@ public final class BeamMeltClient {
             int tint = tint((time-hole.born)/30);
             int fade = (int)(255*Math.clamp((76-time+hole.born)/18,0,1))<<24;
             var ridges = hole.ridges.stream().filter(r -> scene.getBlockState(r.support()) == r.state()).toList();
-            event.submitPoseGeometry(RenderTypes.entityTranslucent(TextureAtlas.LOCATION_BLOCKS), (pose,buffer) -> {
+            event.submitPoseGeometry(RenderTypes.entityTranslucent(Sheets.BLOCKS_MAPPER.sheet()), (pose,buffer) -> {
                 for (var r : ridges) {
                     var n = r.rootB().subtract(r.rootA()).cross(r.crestA().subtract(r.rootA())).normalize();
                     var deepNormal = r.deepA().subtract(r.crestA()).cross(r.crestB().subtract(r.crestA())).normalize();

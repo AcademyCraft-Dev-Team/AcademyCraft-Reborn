@@ -15,7 +15,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
-import java.util.function.LongSupplier;
 
 /**
  * Shared-VM execution gateway for Meltdowner programs.
@@ -81,17 +80,6 @@ public final class MeltdownerProgramExecutionBridge {
             MeltdownerProgramRuntime runtime,
             ProgramActionTransaction transaction
     ) {
-        return execute(program, gameTime, runtime, transaction, null, null);
-    }
-
-    private static ProgramVmResult execute(
-            CompiledProgram program,
-            long gameTime,
-            MeltdownerProgramRuntime runtime,
-            ProgramActionTransaction transaction,
-            ProgramInvocationContext invocation,
-            LongSupplier worldGameTime
-    ) {
         Objects.requireNonNull(program, "program");
         Objects.requireNonNull(runtime, "runtime");
         Objects.requireNonNull(transaction, "transaction");
@@ -100,7 +88,7 @@ public final class MeltdownerProgramExecutionBridge {
                 MAX_FUEL,
                 AbilityProgramDefinitions.require(
                         MeltdownerProgramNodeCatalog.MELTDOWNER).executors(),
-                new ProgramExecutionFrame(transaction, runtime, invocation, worldGameTime)
+                new ProgramExecutionFrame(transaction, runtime)
         );
     }
 

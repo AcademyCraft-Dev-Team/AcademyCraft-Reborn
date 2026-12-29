@@ -28,7 +28,7 @@ public final class ProgramSpacePolicy {
     /**
      * Enables the temporary chunk action as well. The id must be the skill granted on crossing:
      * it filters the editor, but only the server's hasCrossed check can grant or retain a lease.
-     * All predicates are called on the server thread and must be side-effect free.
+     * All predicates are called on the server thread and must be free of side effects.
      */
     public static synchronized void register(Identifier id, Predicate<ServerPlayer> canProject,
                                              Predicate<ServerPlayer> deepDamage, ToLongFunction<ServerPlayer> epoch,

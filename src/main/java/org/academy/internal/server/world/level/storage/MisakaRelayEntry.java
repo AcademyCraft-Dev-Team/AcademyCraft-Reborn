@@ -99,21 +99,13 @@ public final class MisakaRelayEntry {
             Phase.CODEC.fieldOf("phase").orElse(Phase.ORBIT).forGetter(e -> e.phase),
             Codec.BOOL.fieldOf("laser_bound").orElse(true).forGetter(e -> e.laserBound),
             Codec.BOOL.optionalFieldOf("last_laser_feed").forGetter(e -> Optional.ofNullable(e.lastLaserFeed))
-    ).apply(instance, (id, networkIdLoad, networkIdPos, dimension, hyper, laserPos, laserDimension, cabinPos, cabinDimension, entityUuid, phase, laserBound, lastLaserFeed) -> {
-        BlockPos legacy = networkIdLoad.legacyPos();
-        if (legacy == null) {
-            legacy = networkIdPos.orElse(null);
-        }
-        UUID networkId = networkIdLoad.networkId();
-        if (legacy != null && networkIdLoad.legacyPos() == null && networkIdPos.isPresent()) {
-            // Explicit network_id_pos with a real UUID in network_id — keep UUID, drop legacy.
-            legacy = null;
-        }
+    ).apply(instance, (id, networkIdLoad, _, dimension, hyper, laserPos, laserDimension, cabinPos, cabinDimension, entityUuid, phase, laserBound, lastLaserFeed) -> {
+        // Explicit network_id_pos with a real UUID in network_id — keep UUID, drop legacy.
         var entry = new MisakaRelayEntry(
-                id, networkId, dimension, hyper, laserPos, laserDimension, cabinPos, cabinDimension,
+                id, networkIdLoad.networkId(), dimension, hyper, laserPos, laserDimension, cabinPos, cabinDimension,
                 entityUuid.orElse(null), phase, laserBound
         );
-        entry.legacyNetworkIdPos = legacy;
+        entry.legacyNetworkIdPos = networkIdLoad.legacyPos();
         entry.lastLaserFeed = lastLaserFeed.orElse(null);
         return entry;
     }));

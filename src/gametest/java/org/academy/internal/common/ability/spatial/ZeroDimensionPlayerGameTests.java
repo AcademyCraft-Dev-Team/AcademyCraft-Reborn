@@ -2,7 +2,6 @@ package org.academy.internal.common.ability.spatial;
 
 import com.mojang.authlib.GameProfile;
 import com.mojang.serialization.MapCodec;
-import io.netty.channel.embedded.EmbeddedChannel;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
 import net.minecraft.core.registries.Registries;
@@ -25,7 +24,6 @@ import net.minecraft.world.phys.Vec3;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.RegisterGameTestsEvent;
-import net.neoforged.neoforge.network.registration.NetworkRegistry;
 import net.neoforged.neoforge.registries.RegisterEvent;
 import org.academy.AcademyCraft;
 import org.academy.api.common.ability.program.ProgramWorldPosition;
@@ -41,6 +39,7 @@ import org.academy.internal.common.ability.meltdowner.spatial.ZeroDimensionTrans
 import org.academy.internal.common.ability.meltdowner.spatial.ZeroDimensionTransferServer;
 import org.academy.internal.common.attachment.AttachmentTypes;
 import org.academy.internal.common.entitycontrol.EntityMotionGuard;
+import org.academy.internal.common.entitycontrol.GameTestConnections;
 import org.jspecify.annotations.NonNull;
 
 import java.util.List;
@@ -184,8 +183,7 @@ public final class ZeroDimensionPlayerGameTests {
         var connection = new Connection(PacketFlow.SERVERBOUND) {
             @Override public boolean isMemoryConnection() { return true; }
         };
-        new EmbeddedChannel(connection);
-        NetworkRegistry.configureMockConnection(connection);
+        GameTestConnections.connect(connection);
         level.getServer().getPlayerList().placeNewPlayer(connection, player, cookie);
         player.connection.markClientLoaded();
         player.setGameMode(GameType.SURVIVAL);

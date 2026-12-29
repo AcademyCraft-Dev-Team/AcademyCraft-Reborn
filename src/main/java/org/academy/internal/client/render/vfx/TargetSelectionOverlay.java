@@ -43,8 +43,8 @@ public final class TargetSelectionOverlay {
         request(event, key, target, bounds, palette, state, region, false);
     }
 
-    public static void request(LevelRenderEvent event, Object key, Object target, AABB bounds,
-                               Palette palette, State state, boolean region, boolean grounded) {
+    public static void request(LevelRenderEvent event, @Nullable Object key, Object target, @Nullable AABB bounds,
+                               @Nullable Palette palette, @Nullable State state, boolean region, boolean grounded) {
         var level = Minecraft.getInstance().level;
         if (level == null || key == null || bounds == null || palette == null || state == null) return;
         if (level != markerLevel) { MARKERS.clear(); markerLevel = level; }

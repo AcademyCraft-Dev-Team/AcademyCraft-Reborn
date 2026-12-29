@@ -137,7 +137,7 @@ final class ProgramFactorBoxQuery {
         while (start != null && first < ordered.size() && ordered.get(first).key().compareTo(start) < 0) first++;
         int end = first + Math.min(RESULT_LIMIT, ordered.size() - first);
         // Membership follows stable identities even when structures move. Within each page
-        // structures retain nearest-first order, with identity as the tie breaker.
+        // structures retain nearest-first order, with identity as the tiebreaker.
         ordered.subList(first, end).stream().sorted(Comparator.comparingDouble(Target::distance))
                 .map(Target::value).forEachOrdered(result::add);
         return end < ordered.size() ? ordered.get(end).key() : null;

@@ -203,7 +203,7 @@ public final class ActiveEffect {
     public boolean renderVisible() { return renderVisible; }
     void setRenderVisible(boolean visible) { renderVisible = visible; }
 
-    /** Coarse offscreen simulation preserves ageing without per-frame particle/arc work. */
+    /** Coarse offscreen simulation preserves aging without per-frame particle/arc work. */
     float simulationStep(float dt, boolean visible) {
         hiddenElapsed += dt;
         if (!visible && hiddenElapsed < 0.2f) return 0f;

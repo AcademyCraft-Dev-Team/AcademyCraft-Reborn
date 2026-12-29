@@ -14,11 +14,11 @@ import java.util.Set;
 
 /**
  * Bounded host-shape snapshot for one capture preview. The source selection is excluded because
- * those cells are about to leave the world, not because they are air. Neighbour cells are
+ * those cells are about to leave the world, not because they are air. Neighbor cells are
  * included so fences, walls and similar multi-cell shapes are not under-reported, and only
  * loaded chunks are read: an unknown section is never reported as an empty one.
  *
- * <p>Foreign rigid bodies are not modelled here. Any already loaded body inside the swept
+ * <p>Foreign rigid bodies are not modeled here. Any already loaded body inside the swept
  * envelope makes the whole snapshot UNKNOWN, which fails the preview conservatively instead of
  * certifying a path through another structure's solver state.</p>
  */

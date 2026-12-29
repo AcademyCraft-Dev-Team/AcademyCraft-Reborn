@@ -74,7 +74,7 @@ public record ProgramReach(ServerPlayer player, Identifier category, Use use) {
                 && level.mayInteract(player, center);
     }
 
-    /** Only the origin is extended. Callers still bound the effect around it. */
+    /** Only the origin is extended. Callers still bound the area affected around that origin. */
     public @Nullable ProgramProjection projection(ProgramWorldPosition address) {
         if (!ProgramProjection.remote(player, address, resolve())) return null;
         if (!ProgramSpacePolicy.canProject(player)) {

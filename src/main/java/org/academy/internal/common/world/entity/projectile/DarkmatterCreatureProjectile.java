@@ -120,24 +120,24 @@ public final class DarkmatterCreatureProjectile extends AbstractArrow implements
     @Override
     protected void onHitEntity(EntityHitResult result) {
         if (!(level() instanceof ServerLevel level)
-                || !(getOwner() instanceof ServerPlayer owner)
+                || !(getOwner() instanceof ServerPlayer projectileOwner)
                 || !(result.getEntity() instanceof LivingEntity target)
-                || !DarkmatterTargeting.isAttackableBy(owner, target)) {
+                || !DarkmatterTargeting.isAttackableBy(projectileOwner, target)) {
             discard();
             return;
         }
         var hurt = outputAdjustmentBypassed
-                ? OutputControl.callWithoutOutputAdjustment(() -> hurtWithPenetration(
+                ? OutputControl.testWithoutOutputAdjustment(() -> hurtWithPenetration(
                 level,
                 target,
-                SkillDamageSource.of(owner, Skills.DARKMATTER_CREATION.get()),
+                SkillDamageSource.of(projectileOwner, Skills.DARKMATTER_CREATION.get()),
                 damage,
                 penetration
         ))
                 : hurtWithPenetration(
                 level,
                 target,
-                SkillDamageSource.of(owner, Skills.DARKMATTER_CREATION.get()),
+                SkillDamageSource.of(projectileOwner, Skills.DARKMATTER_CREATION.get()),
                 damage,
                 penetration
         );
@@ -146,10 +146,10 @@ public final class DarkmatterCreatureProjectile extends AbstractArrow implements
             target.addEffect(new MobEffectInstance(
                     MobEffects.WEAKNESS, 20 + Math.round(10.0f * betaPower), 0, false, false));
             if (homing && betaPower > 0.0f) {
-                DarkmatterLawMark.apply(owner, target, betaPower,
+                DarkmatterLawMark.apply(projectileOwner, target, betaPower,
                         40 + Math.round(20.0f * betaPower));
             }
-            Skills.DARKMATTER_CREATION.get().reportActivity(owner, true);
+            Skills.DARKMATTER_CREATION.get().reportActivity(projectileOwner, true);
         }
         discard();
     }

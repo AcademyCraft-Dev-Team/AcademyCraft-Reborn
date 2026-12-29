@@ -4,7 +4,7 @@ import net.minecraft.world.phys.Vec3;
 
 /**
  * Explicit conversions at the legacy motion boundary, using the nominal 20 game ticks/second.
- * These are unit conversions, not a wall-clock tick-rate or ability time-scale adjustment.
+ * These are unit conversions, not a wall-clock tick-rate or ability timescale adjustment.
  * Legacy force values also depend on the mass model and must be calibrated separately.
  */
 public final class LegacyMotionUnits {

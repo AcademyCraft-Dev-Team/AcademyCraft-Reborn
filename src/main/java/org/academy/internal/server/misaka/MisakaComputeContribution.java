@@ -59,9 +59,6 @@ public final class MisakaComputeContribution {
 
     public static float cpPerMsk(MinecraftServer server) {
         var academy = server.getAcademyCraftServer();
-        if (academy == null) {
-            return CP_PER_MSK;
-        }
         return academy.getGenericConfig().misakaCpPerMsk;
     }
 
@@ -246,7 +243,7 @@ public final class MisakaComputeContribution {
                 float prioritySum = 0.0f;
                 for (var entry : playerPercents.entrySet()) {
                     UUID playerUuid = entry.getKey();
-                    int percent = entry.getValue() == null ? 0 : entry.getValue();
+                    int percent = entry.getValue();
                     if (percent <= 0) {
                         continue;
                     }
@@ -630,9 +627,6 @@ public final class MisakaComputeContribution {
 
     public static void refreshCpForNames(MinecraftServer server, Iterable<String> names) {
         var academy = server.getAcademyCraftServer();
-        if (academy == null) {
-            return;
-        }
         var ability = academy.getAbilitySystemServer();
         for (String name : names) {
             if (name == null || name.isEmpty()) {

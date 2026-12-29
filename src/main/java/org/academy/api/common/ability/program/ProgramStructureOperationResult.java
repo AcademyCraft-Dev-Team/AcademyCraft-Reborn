@@ -17,7 +17,7 @@ public record ProgramStructureOperationResult(
 ) {
     public ProgramStructureOperationResult {
         Objects.requireNonNull(status, "status");
-        detail = detail == null ? "" : detail;
+        detail = Objects.toString(detail, "");
     }
 
     public static ProgramStructureOperationResult completed(String detail) {

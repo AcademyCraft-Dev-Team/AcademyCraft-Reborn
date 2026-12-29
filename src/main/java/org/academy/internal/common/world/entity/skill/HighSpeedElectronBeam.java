@@ -297,7 +297,7 @@ public class HighSpeedElectronBeam extends RenderOnlyEntity {
             return;
         }
         var settled = outputAdjustmentBypassed
-                ? OutputControl.callWithoutOutputAdjustment(() -> fire(serverLevel, owner, skill))
+                ? OutputControl.testWithoutOutputAdjustment(() -> fire(serverLevel, owner, skill))
                 : fire(serverLevel, owner, skill);
         if (!settled) {
             setDeltaMovement(Vec3.ZERO);
@@ -449,7 +449,7 @@ public class HighSpeedElectronBeam extends RenderOnlyEntity {
         setReflection(distance, returnLength, getLookAngle().scale(-1.0));
     }
 
-    public void setReflection(float distance, float returnLength, Vec3 returnDirection) {
+    public void setReflection(float distance, float returnLength, @Nullable Vec3 returnDirection) {
         if (!Float.isFinite(distance)
                 || !Float.isFinite(returnLength)
                 || returnDirection == null

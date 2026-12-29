@@ -146,7 +146,7 @@ public final class MentalIntrusionManager {
         return StartResult.STARTED;
     }
 
-    public static @Nullable UUID startPrecision(ServerPlayer player, LivingEntity target, long expiresAt) {
+    public static @Nullable UUID startPrecision(@Nullable ServerPlayer player, @Nullable LivingEntity target, long expiresAt) {
         if (player == null || target == null || SESSIONS.containsKey(player.getUUID())) return null;
         var intrusion = Skills.MENTAL_INTRUSION.get();
         if (!intrusion.isEnabled(player)) return null;

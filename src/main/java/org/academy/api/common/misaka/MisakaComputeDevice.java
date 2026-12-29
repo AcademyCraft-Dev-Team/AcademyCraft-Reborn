@@ -121,7 +121,7 @@ public final class MisakaComputeDevice {
 
         /**
          * Observe this ACTUAL device's committed grant on the server thread. No callback
-         * is made for rejected or cancelled requests. The listener cannot spend recursively.
+         * is made for rejected or canceled requests. The listener cannot spend recursively.
          */
         public Builder onFinalGrant(BiConsumer<ServerPlayer, MisakaComputeAccess.FinalGrant> listener) {
             this.onFinalGrant = Objects.requireNonNull(listener, "listener");

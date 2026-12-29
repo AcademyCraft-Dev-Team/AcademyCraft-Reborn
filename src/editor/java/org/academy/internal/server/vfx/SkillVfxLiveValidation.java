@@ -47,7 +47,8 @@ public final class SkillVfxLiveValidation {
         caster.connection.teleport(0, 65, 12, backwards ? 0 : 180, pitch);
         observer.connection.teleport(18, 72, 18, backwards ? -45 : 145, pitch);
     }
-    private static void beams(ServerLevel level, int count, double z) {
+    private static void beams(ServerLevel level, double z) {
+        int count = 4;
         for (int i = 0; i < count; i++) {
             var beam = new HighSpeedElectronBeam(EntityTypes.HIGH_SPEED_ELECTRON_BEAM.get(), level);
             beam.setPos((i - count / 2.0) * 4, 72, z);
@@ -90,7 +91,7 @@ public final class SkillVfxLiveValidation {
         if (tick == 160) phase("shockwave");
         if (tick >= 160 && tick < 260 && tick % 4 == 0)
             SkillVfxService.shockwave(level, new Vec3(0, 69, -6), new Vec3(0, 1, 0), 12, 5);
-        if (tick == 260) { beams(level, 4, -8); phase("beam"); }
+        if (tick == 260) { beams(level, -8); phase("beam"); }
         if (tick == 380) {
             clearEffects(); pose(caster, observer, -48, false);
             plasma = plasma(level, caster, new Vec3(0, 96, -16)); phase("plasma_charge");
@@ -106,7 +107,7 @@ public final class SkillVfxLiveValidation {
             SkillVfxService.plasmaImpact(level, new Vec3(0, 72, -18), 20); phase("plasma_impact");
         }
         if (tick == 860) {
-            clearEffects(); pose(caster, observer, 0, false); beams(level, 4, -190);
+            clearEffects(); pose(caster, observer, 0, false); beams(level, -190);
             for (int i = 0; i < 4; i++) {
                 var p = plasma(level, caster, new Vec3((i - 1.5) * 10, 72, -185));
                 p.launch(caster.getUUID(), p.position().add(0, 0, -100), 0.05, 0, 0, 0, false, 0);

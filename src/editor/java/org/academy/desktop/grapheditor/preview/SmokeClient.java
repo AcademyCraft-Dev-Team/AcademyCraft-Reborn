@@ -1,12 +1,16 @@
 package org.academy.desktop.grapheditor.preview;
 
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.components.Button;
+import net.minecraft.client.input.MouseButtonEvent;
+import net.minecraft.client.input.MouseButtonInfo;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.client.server.IntegratedServer;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.ai.attributes.Attributes;
+import net.neoforged.neoforge.client.gui.LoadingErrorScreen;
 import org.academy.api.client.render.vfxgraph.GraphEffect;
 import org.academy.api.client.render.vfxgraph.arc.ArcBuffer;
 
@@ -16,6 +20,19 @@ import java.util.function.Consumer;
 
 final class SmokeClient {
     private SmokeClient() {
+    }
+
+    static void proceedToMainMenu(Minecraft mc) {
+        if (mc.gui.screen() instanceof LoadingErrorScreen warning) {
+            for (var widget : warning.children()) {
+                if (widget instanceof Button button
+                        && button.getMessage().getString().equals("Proceed to main menu")) {
+                    button.onPress(new MouseButtonEvent(0, 0,
+                            new MouseButtonInfo(0, 0)));
+                    break;
+                }
+            }
+        }
     }
 
     static LocalPlayer getPlayer() {

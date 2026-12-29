@@ -11,7 +11,7 @@ import java.util.OptionalDouble;
 
 /**
  * World-space collision boxes for a synced native structure view. The view resolves local
- * neighbours, so shape lookups match the stored geometry on both sides. Axis-aligned poses
+ * neighbors, so shape lookups match the stored geometry on both sides. Axis-aligned poses
  * transform exactly; other quaternion poses are approximated by a bounded uniform subdivision
  * of each local box, because Minecraft entity collision only accepts axis-aligned shapes.
  */

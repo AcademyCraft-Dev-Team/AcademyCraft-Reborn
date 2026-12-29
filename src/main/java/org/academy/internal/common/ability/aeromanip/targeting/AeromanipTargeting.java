@@ -195,7 +195,7 @@ public final class AeromanipTargeting {
         setClampedVelocity(entity, velocity, maxSpeed, null);
     }
 
-    private static void setClampedVelocity(Entity entity, Vec3 velocity, double maxSpeed, @Nullable CutPlane cutPlane) {
+    private static void setClampedVelocity(@Nullable Entity entity, Vec3 velocity, double maxSpeed, @Nullable CutPlane cutPlane) {
         if (entity == null || !finite(velocity)) return;
         var previousVelocity = entity.getDeltaMovement();
         var appliedVelocity = clampVelocity(velocity, maxSpeed);
@@ -229,7 +229,7 @@ public final class AeromanipTargeting {
         return horizontal.lengthSqr() > 1.0e-8 ? horizontal.normalize() : Vec3.ZERO;
     }
 
-    private static boolean finite(Vec3 value) {
+    private static boolean finite(@Nullable Vec3 value) {
         return value != null
                 && Double.isFinite(value.x)
                 && Double.isFinite(value.y)

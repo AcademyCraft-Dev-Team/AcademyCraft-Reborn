@@ -2,10 +2,7 @@ package org.academy.desktop.grapheditor.preview;
 
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.Screenshot;
-import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.screens.TitleScreen;
-import net.minecraft.client.input.MouseButtonEvent;
-import net.minecraft.client.input.MouseButtonInfo;
 import net.minecraft.client.tutorial.TutorialSteps;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.InteractionHand;
@@ -18,7 +15,6 @@ import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
-import net.neoforged.neoforge.client.gui.LoadingErrorScreen;
 import org.academy.api.client.ability.AbilitySystemClient;
 import org.academy.api.client.render.vfxgraph.runtime.VfxGraphManager;
 import org.academy.api.server.ability.AbilitySystemServer;
@@ -54,16 +50,7 @@ public final class RailgunClientSmoke {
         var mc = Minecraft.getInstance();
         if (++totalTicks > 2400) throw new IllegalStateException("Railgun smoke timed out");
         if (mc.level == null) {
-            if (mc.gui.screen() instanceof LoadingErrorScreen warning) {
-                for (var widget : warning.children()) {
-                    if (widget instanceof Button button
-                            && button.getMessage().getString().equals("Proceed to main menu")) {
-                        button.onPress(new MouseButtonEvent(0, 0,
-                                new MouseButtonInfo(0, 0)));
-                        break;
-                    }
-                }
-            }
+            SmokeClient.proceedToMainMenu(mc);
             if (!opened && mc.gui.screen() instanceof TitleScreen) {
                 opened = true;
                 mc.createWorldOpenFlows().openWorld("railgun", mc::stop);

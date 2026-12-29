@@ -150,7 +150,7 @@ public final class NativeStructureProjectionClientSmoke {
         if (!view.getBlockState(FURNACE).is(Blocks.FURNACE)
                 || !view.getBlockState(FURNACE).getValue(AbstractFurnaceBlock.LIT)) return;
         if (!useSent) {
-            if (!samePose(stamp.pose(), expectedPose) || !view.getBlockState(LEVER).is(Blocks.LEVER)
+            if (posesDiffer(stamp.pose(), expectedPose) || !view.getBlockState(LEVER).is(Blocks.LEVER)
                     || view.getBlockState(LEVER).getValue(LeverBlock.POWERED)
                     || view.cells().size() != CELLS.size()) return;
             var picked = NativeStructureRaycast.pick(minecraft.player,
@@ -178,7 +178,7 @@ public final class NativeStructureProjectionClientSmoke {
                     originalHit.geometryRevision(), stamp.revision());
             return;
         }
-        if (!visualReady || !samePose(stamp.pose(), expectedPose) || !view.getBlockState(LAMP).getValue(RedstoneLampBlock.LIT)) return;
+        if (!visualReady || posesDiffer(stamp.pose(), expectedPose) || !view.getBlockState(LAMP).getValue(RedstoneLampBlock.LIT)) return;
         var frames = NativeStructureProjectionRenderer.submittedFrames(projection.getId());
         if (NativeStructureProjectionRenderer.lastSubmittedRevision(projection.getId()) != stamp.revision()) return;
         if (firstRenderedFrame < 0) firstRenderedFrame = frames;
@@ -516,11 +516,11 @@ public final class NativeStructureProjectionClientSmoke {
         if (!condition) throw new IllegalStateException(message);
     }
 
-    private static boolean samePose(StructurePose actual, StructurePose expected) {
-        if (expected == null || actual.worldOrigin().distanceToSqr(expected.worldOrigin()) > 1.0E-16) return false;
+    private static boolean posesDiffer(StructurePose actual, StructurePose expected) {
+        if (expected == null || actual.worldOrigin().distanceToSqr(expected.worldOrigin()) > 1.0E-16) return true;
         var dot = actual.rotationX() * expected.rotationX() + actual.rotationY() * expected.rotationY()
                 + actual.rotationZ() * expected.rotationZ() + actual.rotationW() * expected.rotationW();
-        return Math.abs(dot) >= 1.0 - 1.0E-12;
+        return !(Math.abs(dot) >= 1.0 - 1.0E-12);
     }
 
     private static final class FixtureIndex extends SavedData {

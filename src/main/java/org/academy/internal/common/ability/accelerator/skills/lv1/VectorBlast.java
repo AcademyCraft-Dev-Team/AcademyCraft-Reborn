@@ -100,16 +100,12 @@ public final class VectorBlast extends Skill {
     }
 
     static boolean isInsideBeam(Vec3 origin, Vec3 direction, Vec3 target, double length) {
-        return isInsideBeam(origin, direction, target, length, BEAM_RADIUS);
-    }
-
-    static boolean isInsideBeam(Vec3 origin, Vec3 direction, Vec3 target, double length, double radius) {
         return direction.lengthSqr() > 1.0e-6
                 && ViewTargetScanner.matches(
                 origin,
                 direction,
                 length,
-                ViewTargetScanner.openCenteredCylinder(radius),
+                ViewTargetScanner.openCenteredCylinder(BEAM_RADIUS),
                 new AABB(target, target)
         );
     }
@@ -133,10 +129,11 @@ public final class VectorBlast extends Skill {
         }
 
         private static void use(InputSystem.BindingContext ignored) {
-            sendControl(UsePacket.Action.BLAST);
+            sendControl();
         }
 
-        private static void sendControl(UsePacket.Action action) {
+        private static void sendControl() {
+            var action = UsePacket.Action.BLAST;
             var player = Minecraft.getInstance().player;
             if (player == null || ClientUtil.hasScreen()
                     || !AbilitySystemClient.canUseSkill(Skills.VECTOR_BLAST.get())) return;

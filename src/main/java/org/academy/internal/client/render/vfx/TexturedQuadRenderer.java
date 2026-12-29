@@ -25,10 +25,6 @@ import java.util.*;
 public final class TexturedQuadRenderer implements VfxRenderer<WorldQuadData> {
     private static final int INSTANCE_STRIDE = 4 * (3 + 2 + 4) * Float.BYTES;
     private static final int INITIAL_QUADS = 16;
-    private static final Vector2f UV0 = new Vector2f(0.0f, 1.0f);
-    private static final Vector2f UV1 = new Vector2f(1.0f, 1.0f);
-    private static final Vector2f UV2 = new Vector2f(1.0f, 0.0f);
-    private static final Vector2f UV3 = new Vector2f(0.0f, 0.0f);
 
     private final boolean glow;
     private @Nullable GpuBuffer quadBuffer;

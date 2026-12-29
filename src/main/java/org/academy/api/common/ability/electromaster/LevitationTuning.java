@@ -3,7 +3,7 @@ package org.academy.api.common.ability.electromaster;
 /**
  * Gameplay tuning for magnetic levitation, supplied by skills, programs and entity controllers.
  *
- * <p>Height control is modelled on the clearance between the mover's feet and the ground reference below
+ * <p>Height control is modeled on the clearance between the mover's feet and the ground reference below
  * it, not on a fixed anchor point. Without vertical input the solver settles back to
  * {@link #restClearance()}; vertical input shifts the target clearance by
  * {@link #inputClearanceOffset()}, so holding jump climbs and releasing lets it settle again. The

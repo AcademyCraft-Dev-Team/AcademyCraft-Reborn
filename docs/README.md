@@ -16,4 +16,5 @@
 - [时间控制接入](temporal_external_control.md)与[时间逆流](temporal_rewind.md)
 - [服务端维度效果](server_dimension_effects.md)
 - [空间存储单元与联动接口](spatial_storage_unit.md)
+- [物理化方块的移动外观](api/movable_block.md)
 - [未元创生模型源文件与导出](models/darkmatter_creature/README.md)

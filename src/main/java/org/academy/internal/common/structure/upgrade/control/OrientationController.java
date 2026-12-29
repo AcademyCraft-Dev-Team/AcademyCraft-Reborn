@@ -32,7 +32,7 @@ public final class OrientationController {
     /**
      * Apply only nextAngularVelocity through an authorized adapter after the complete rotation arc
      * passes a trustworthy collision/coverage check. predictedPose is solely for that check, never
-     * setPose. converged describes the actual input observation, not predicted arrival. For spin it
+     * setPose. converged describes the actual input observation, not predicted arrival. For spin, it
      * means speed tracking, not completion of its duration; RELEASE_INERTIA converges immediately.
      */
     public record Step(Vec3 nextAngularVelocity, Vec3 deltaAngularVelocity, StructurePose predictedPose,

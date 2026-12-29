@@ -71,7 +71,7 @@ public final class JointBendField {
     private final float waistYawRad;
     private final float waistRollRad;
 
-    // Arc-length integrated centerline LUT across the bend band [bandStartY .. bandEndY]
+    // Arc-length integrated centerline LUT across the bend band [bandStartY, bandEndY]
     private final float[] lutX;
     private final float[] lutY;
     private final float[] lutZ;
@@ -379,7 +379,7 @@ public final class JointBendField {
     /**
      * Computes the exact 4x4 delta matrix (in block units, 1/16 pixel) mapping a vanilla rigid arm
      * hand frame onto the deformed curved wrist around the arm's actual baked cross-section center
-     * {@code twistPivotX} (accounting for Steve vs Alex slim arm center so forearm twist never drifts!).
+     * {@code twistPivotX}. It accounts for the different arm centers of Steve and Alex to prevent forearm twist drift.
      */
     public Matrix4f computeWristDeltaMatrix(float wristY, float twistPivotX) {
         Matrix4f m = new Matrix4f();

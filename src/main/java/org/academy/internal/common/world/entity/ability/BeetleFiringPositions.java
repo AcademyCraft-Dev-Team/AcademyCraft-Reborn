@@ -11,6 +11,8 @@ import java.util.List;
 import java.util.Set;
 import java.util.function.Predicate;
 
+import static org.academy.api.server.ability.WorldBlockTargets.hasChunkAt;
+
 /** A blocked candidate is a navigation hint, never a target shared with the swarm. */
 final class BeetleFiringPositions {
     static final int SCAN_INTERVAL = 10;
@@ -64,7 +66,7 @@ final class BeetleFiringPositions {
         var positions = new LinkedHashSet<BlockPos>();
         for (var position : candidates(beetle.position(), target.position(), flying)) {
             var level = beetle.level();
-            if (!level.isInWorldBounds(position) || !level.hasChunkAt(position)
+            if (!level.isInWorldBounds(position) || !hasChunkAt(level, position)
                     || !level.getWorldBorder().isWithinBounds(position)) continue;
             var feet = Vec3.atBottomCenterOf(position);
             if (DarkmatterCreatureProjectile.hasClearShot(beetle, feet, aim, homing)) positions.add(position);

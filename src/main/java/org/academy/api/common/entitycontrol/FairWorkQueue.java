@@ -6,7 +6,7 @@ import java.util.LinkedHashSet;
 import java.util.Map;
 import org.jspecify.annotations.Nullable;
 
-/** Persistent round robin by owner, then order, then worker. Add/remove only on lifecycle changes. */
+/** Persistent round-robin scheduling by owner, then order, then worker. Add/remove only on lifecycle changes. */
 public final class FairWorkQueue<T> {
     private record Assignment(Object owner, Object group) {}
     private final LinkedHashMap<Object, LinkedHashMap<Object, LinkedHashSet<T>>> owners = new LinkedHashMap<>();

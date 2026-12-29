@@ -196,7 +196,7 @@ public final class MentaloutControlContext extends ServerContext {
     }
 
     /** Adds a subject without the toggle/removal behavior used by the single-target key bind. */
-    public static ToggleResult addTarget(ServerPlayer player, LivingEntity target) {
+    public static ToggleResult addTarget(ServerPlayer player, @Nullable LivingEntity target) {
         var existing = get(player);
         if (existing != null && target != null && existing.entries.containsKey(target.getUUID())) {
             return ToggleResult.INVALID;
@@ -354,8 +354,8 @@ public final class MentaloutControlContext extends ServerContext {
     }
 
     private BatchResult applyTargetMisidentification(
-            LivingEntity forcedTarget,
-            Set<UUID> subjectIds,
+            @Nullable LivingEntity forcedTarget,
+            @Nullable Set<UUID> subjectIds,
             boolean globalTarget
     ) {
         if (ended || forcedTarget == null || !MentaloutTargetValidation.isValidForcedTarget(player, forcedTarget)) {
@@ -520,7 +520,7 @@ public final class MentaloutControlContext extends ServerContext {
         return changeStupor(subjectIds, false);
     }
 
-    private BatchResult changeStupor(Set<UUID> subjectIds, boolean toggle) {
+    private BatchResult changeStupor(@Nullable Set<UUID> subjectIds, boolean toggle) {
         if (ended || subjectIds == null || subjectIds.isEmpty()) return BatchResult.NONE;
         var requested = Set.copyOf(subjectIds);
         var candidates = entries.values().stream()
@@ -662,7 +662,7 @@ public final class MentaloutControlContext extends ServerContext {
         return changeImpression(subjectIds, false);
     }
 
-    private BatchResult changeImpression(Set<UUID> subjectIds, boolean toggle) {
+    private BatchResult changeImpression(@Nullable Set<UUID> subjectIds, boolean toggle) {
         if (ended || subjectIds == null || subjectIds.isEmpty()) return BatchResult.NONE;
         var requested = Set.copyOf(subjectIds);
         var candidates = entries.values().stream()
@@ -1287,7 +1287,7 @@ public final class MentaloutControlContext extends ServerContext {
         private MentaloutTargetValidation() {
         }
 
-        private static boolean isInvalidRosterTarget(ServerPlayer player, @Nullable LivingEntity subject) {
+        private static boolean isInvalidRosterTarget(@Nullable ServerPlayer player, @Nullable LivingEntity subject) {
             if (player == null || subject == null || subject == player) return true;
             if (subject instanceof ServerPlayer targetPlayer) {
                 if (!MentaloutConfig.allowPlayerRoster(player)

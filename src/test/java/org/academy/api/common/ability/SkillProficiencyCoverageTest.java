@@ -156,14 +156,6 @@ class SkillProficiencyCoverageTest {
         }
     }
 
-    private static void assertIterationSequence(String path, int base, int upgraded) {
-        var profile = SkillProficiencyProfiles.forSkill("academy:" + path);
-        assertEquals(base, profile.resolveIterationTicks(0, 40), path);
-        for (var milestone = 1; milestone <= 3; milestone++) {
-            assertEquals(upgraded, profile.resolveIterationTicks(milestone, 40), path);
-        }
-    }
-
     private static JsonObject loadLanguage(String language) {
         var path = "/assets/academy/lang/" + language + ".json";
         var stream = SkillProficiencyCoverageTest.class.getResourceAsStream(path);

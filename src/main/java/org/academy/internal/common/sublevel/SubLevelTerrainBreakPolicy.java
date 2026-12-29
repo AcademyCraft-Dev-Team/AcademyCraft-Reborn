@@ -29,6 +29,8 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.function.BooleanSupplier;
 
+import static org.academy.api.server.ability.WorldBlockTargets.hasChunkAt;
+
 /**
  * Bounded soft-terrain sweep for moving structures. The scan samples the real rotation/translation,
  * inverse-transforms each candidate block into the local grid and tests the local collision cells,
@@ -83,7 +85,7 @@ public final class SubLevelTerrainBreakPolicy implements StructureTerrainBreakPo
                 exhausted = true;
                 break;
             }
-            if (!host.hasChunkAt(position) || host.isOutsideBuildHeight(position)) continue;
+            if (!hasChunkAt(host, position) || host.isOutsideBuildHeight(position)) continue;
             var state = host.getBlockState(position);
             if (!eligible(host, position, state)) continue;
             boolean hit = false;
@@ -162,7 +164,7 @@ public final class SubLevelTerrainBreakPolicy implements StructureTerrainBreakPo
                 continue;
             }
             var position = candidate.position();
-            if (!host.hasChunkAt(position) || host.isOutsideBuildHeight(position)) {
+            if (!hasChunkAt(host, position) || host.isOutsideBuildHeight(position)) {
                 rejected.add(position);
                 continue;
             }

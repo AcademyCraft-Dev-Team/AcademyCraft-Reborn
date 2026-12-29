@@ -20,7 +20,7 @@ public final class SatelliteLaunchPadMenu extends AbstractContainerMenu {
     public static final int BUTTON_LAUNCH = 0;
     public static final int BUTTON_CYCLE_DIM = 1;
     public static final int BUTTON_CYCLE_LASER = 2;
-    /** Select a networked laser by list index: BASE + index (0..MAX-1). */
+    /** Select a networked laser by list index: BASE + index (0 through MAX-1). */
     public static final int BUTTON_SELECT_LASER_BASE = 100;
     public static final int BUTTON_SELECT_LASER_MAX = 64;
 

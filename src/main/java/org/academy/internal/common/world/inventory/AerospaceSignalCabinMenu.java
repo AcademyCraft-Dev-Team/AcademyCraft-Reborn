@@ -20,13 +20,13 @@ public final class AerospaceSignalCabinMenu extends AbstractContainerMenu {
     public static final int BUTTON_CANCEL_FORCE_CRASH = 6;
     public static final int BUTTON_BIND_DESIGNATOR = 7;
     public static final int BUTTON_UNBIND_DESIGNATOR = 8;
-    /** Select managed satellite by index: BASE + index (0..MAX-1). */
+    /** Select managed satellite by index: BASE + index (0 through MAX-1). */
     public static final int BUTTON_SELECT_SAT_BASE = 100;
     public static final int BUTTON_SELECT_SAT_MAX = 32;
-    /** Retarget selected satellite to network list index: BASE + index (0..MAX-1). */
+    /** Retarget selected satellite to network list index: BASE + index (0 through MAX-1). */
     public static final int BUTTON_RETARGET_NET_BASE = 200;
     public static final int BUTTON_RETARGET_NET_MAX = 64;
-    /** Rebind selected satellite to unbound laser list index: BASE + index (0..MAX-1). */
+    /** Rebind selected satellite to unbound laser list index: BASE + index (0 through MAX-1). */
     public static final int BUTTON_REBIND_LASER_BASE = 300;
     public static final int BUTTON_REBIND_LASER_MAX = 64;
     /** Permission tier granting the asset-management area (design §15.2). */

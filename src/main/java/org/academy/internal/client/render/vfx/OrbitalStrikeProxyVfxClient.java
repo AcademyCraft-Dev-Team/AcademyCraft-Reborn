@@ -286,7 +286,7 @@ public final class OrbitalStrikeProxyVfxClient {
         }
     }
 
-    /** Impact pad surface — not mid-air above the target block. */
+    /** Impact pad surface — not midair above the target block. */
     private static Vector3f impactSurface(BlockPos impact) {
         return new Vector3f(impact.getX() + 0.5f, impact.getY() + 0.05f, impact.getZ() + 0.5f);
     }

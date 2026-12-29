@@ -64,7 +64,7 @@ import java.util.UUID;
  */
 @EventBusSubscriber(modid = AcademyCraft.MOD_ID)
 public final class ChunkMapViewService {
-    /** Tiles rasterised per tick, per player. Detail sampling makes each chunk substantially more work
+    /** Tiles rasterized per tick, per player. Detail sampling makes each chunk substantially more work
      * than a single texel, so the millisecond guard is what actually bounds this. */
     private static final int TILE_BUDGET_PER_TICK = 48;
     /** Soft wall-clock budget per player per tick, in milliseconds. */
@@ -221,7 +221,7 @@ public final class ChunkMapViewService {
     /**
      * Re-queues chunks whose content changed, so the map repaints without the player reopening it.
      *
-     * <p>Called after a swap: only the chunks that actually moved are re-rasterised, and only for the
+     * <p>Called after a swap: only the chunks that actually moved are re-rasterized, and only for the
      * sessions currently looking at that dimension.
      */
     public static void invalidateChunks(@Nullable ServerLevel level, @Nullable ChunkLeapRegion changed) {

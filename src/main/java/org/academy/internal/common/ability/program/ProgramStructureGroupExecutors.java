@@ -21,7 +21,7 @@ public final class ProgramStructureGroupExecutors {
                                 ProgramVmDiagnostic.ACTION_UNAVAILABLE, "default_displacement_unavailable")), inputs)));
     }
 
-    public static ProgramNodeStep rotate(ProgramVmContext context, Object configuration, ProgramInputView inputs) {
+    public static ProgramNodeStep rotate(ProgramVmContext context, Object ignoredConfiguration, ProgramInputView inputs) {
         var runtime = runtime(context);
         return run(context, runtime, inputs, targets -> runtime.rotateStructures(targets,
                 inputs.first("pose").isPresent()
@@ -59,7 +59,7 @@ public final class ProgramStructureGroupExecutors {
             throw new ProgramActionFailure(ProgramVmDiagnostic.ACTION_REJECTED, "group_receipt_changed");
         }
         if (operation.result().status() == ProgramStructureOperationResult.Status.PENDING) {
-            context.setExecutorState(key, new Pending(operation.operationId(), targets));
+            context.setExecutorState(key, new Pending(Objects.requireNonNull(operation.operationId()), targets));
             return ProgramNodeStep.retry(1);
         }
         context.removeExecutorState(key);

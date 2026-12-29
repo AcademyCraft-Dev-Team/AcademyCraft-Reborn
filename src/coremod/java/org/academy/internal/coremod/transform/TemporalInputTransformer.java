@@ -8,7 +8,7 @@ import java.util.ArrayList;
 import java.util.Set;
 import java.util.function.Predicate;
 
-/** Known input/state operations, irrespective of the mod or method containing the write. */
+/** Known input/state operations, irrespective of the mod or method performing the operation. */
 final class TemporalInputTransformer {
     static final String RUNTIME = "org/academy/internal/client/time/TemporalClientRuntime";
     static final String ATTACK_INPUT = "org/academy/internal/client/ability/AbilityAttackInput";

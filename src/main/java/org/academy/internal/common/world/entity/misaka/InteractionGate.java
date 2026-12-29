@@ -81,7 +81,7 @@ public final class InteractionGate {
     }
 
     /**
-     * Privilege / CP side-effects for max-favor (BENEVOLENT) interactions.
+     * Privilege / CP side effects for max-favor (BENEVOLENT) interactions.
      * Always deferred to the next server tick so index rebuild + CP sync cannot
      * abort {@code mobInteract} / wash action-bar feedback on the interact tick.
      * At favor &lt; max these calls are mostly no-ops; at favor == max they become heavy.

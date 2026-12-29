@@ -28,6 +28,7 @@ import java.lang.StackWalker.StackFrame;
 import java.lang.ref.WeakReference;
 import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
 import java.util.function.Supplier;
 
@@ -102,7 +103,7 @@ public final class EntityMotionGuard {
         return shouldBlockMotion(entity);
     }
 
-    public static boolean shouldBlockMovement(Entity entity, @Nullable Vec3 movement) {
+    public static boolean shouldBlockMovement(@Nullable Entity entity, @Nullable Vec3 movement) {
         if (entity != null && movement != null) {
             noteAttemptedPosition(entity, entity.position().add(movement));
         }
@@ -113,7 +114,7 @@ public final class EntityMotionGuard {
         return shouldBlockMotion(entity);
     }
 
-    public static boolean shouldBlockTeleport(Entity entity) {
+    public static boolean shouldBlockTeleport(@Nullable Entity entity) {
         return entity != null && !isInternalCorrection(entity) && (DarkmatterModifierRuntime.isTeleportSuppressed(entity)
                 || SpatialInterference.blocksTeleport(entity))
                 || shouldBlockMotion(entity);
@@ -225,7 +226,7 @@ public final class EntityMotionGuard {
 
     public static void imprison(
             @Nullable LivingEntity entity,
-            String sourceId,
+            @Nullable String sourceId,
             long durationTicks,
             double forcedDisplacementThreshold,
             @Nullable Consumer<LivingEntity> forcedDisplacementReaction
@@ -345,7 +346,7 @@ public final class EntityMotionGuard {
         return true;
     }
 
-    public static void runInternalCorrection(Entity entity, Runnable action) {
+    public static void runInternalCorrection(@Nullable Entity entity, @Nullable Runnable action) {
         if (entity == null || action == null) return;
         var depths = INTERNAL_CORRECTIONS.get();
         if (depths == null) {
@@ -363,7 +364,7 @@ public final class EntityMotionGuard {
         }
     }
 
-    public static void runWithMotionSource(@Nullable Entity source, Runnable action) {
+    public static void runWithMotionSource(@Nullable Entity source, @Nullable Runnable action) {
         if (source == null || action == null) {
             if (action != null) action.run();
             return;
@@ -382,7 +383,7 @@ public final class EntityMotionGuard {
         }
     }
 
-    public static <T extends @Nullable Object> T callWithMotionSource(@Nullable Entity source, Supplier<T> action) {
+    public static <T extends @Nullable Object> T callWithMotionSource(@Nullable Entity source, @Nullable Supplier<T> action) {
         if (action == null) return null;
         if (source == null) return action.get();
         var sources = MOTION_SOURCES.get();
@@ -399,7 +400,11 @@ public final class EntityMotionGuard {
         }
     }
 
-    private static boolean shouldBlockMotion(Entity entity) {
+    public static boolean testWithMotionSource(@Nullable Entity source, BooleanSupplier action) {
+        return Boolean.TRUE.equals(callWithMotionSource(source, action::getAsBoolean));
+    }
+
+    private static boolean shouldBlockMotion(@Nullable Entity entity) {
         if (entity == null || entity.level().isClientSide()) return false;
         if (isInternalCorrection(entity)) return false;
         if (TemporalMutationProtection.shouldBlock(entity)) return true;
@@ -411,7 +416,7 @@ public final class EntityMotionGuard {
                 && lacksCooperativeMotion(source, entity) && PvpSetting.shouldPrevent(player, living)) return true;
         var protectedPlayer = hasForcedMovementProtection(entity);
         if (!protectedPlayer) return false;
-        var fallbackSelfSource = source == null && isPlayerSelfSourced((LivingEntity) entity);
+        var fallbackSelfSource = source == null && isPlayerSelfSourced(entity);
         var shouldProtect = EntityMotionPolicy.shouldBlock(
                 false,
                 false,
@@ -471,7 +476,7 @@ public final class EntityMotionGuard {
         return sources == null ? null : sources.peek();
     }
 
-    private static boolean isPlayerSelfSourced(LivingEntity player) {
+    private static boolean isPlayerSelfSourced(Entity player) {
         return STACK_WALKER.walk(frames -> frames
                 .filter(frame -> !isGuardInfrastructure(frame))
                 .map(frame -> classifyPlayerFrame(player.getClass(), frame))
@@ -484,7 +489,7 @@ public final class EntityMotionGuard {
         return isGuardInfrastructure(frame.getDeclaringClass(), frame.getMethodName());
     }
 
-    static boolean isGuardInfrastructure(Class<?> owner, String method) {
+    static boolean isGuardInfrastructure(@Nullable Class<?> owner, @Nullable String method) {
         if (owner == null || method == null) return false;
         if (owner == EntityMotionGuard.class) return true;
         var name = owner.getName();
@@ -549,7 +554,7 @@ public final class EntityMotionGuard {
         return entity.level().dimension().identifier().toString();
     }
 
-    private static void noteAttemptedPosition(Entity entity, Vec3 destination) {
+    private static void noteAttemptedPosition(Entity entity, @Nullable Vec3 destination) {
         if (!(entity instanceof LivingEntity living) || destination == null
                 || entity.level().isClientSide() || isInternalCorrection(entity)) {
             return;

@@ -367,9 +367,7 @@ final class NativeStructurePhysicsMagnetManipulationSmokeChecks implements AutoC
 
     private void snapTo(ServerPlayer target, Vec3 feet, float yaw, float pitch) {
         target.snapTo(feet.x, feet.y, feet.z, yaw, pitch);
-        target.getAbilities().mayfly = true;
-        target.getAbilities().flying = true;
-        target.onUpdateAbilities();
+        NativePhysicsSmokeSupport.enableFlight(target);
         target.connection.teleport(feet.x, feet.y, feet.z, yaw, pitch);
     }
 

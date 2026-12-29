@@ -220,7 +220,6 @@ public final class LightShield extends Skill {
             if (MIGRATED_PLAYERS.contains(player)) return;
             var system = AbilitySystemServer.getSystem(player);
             var playerData = system.getPlayerData(player.getUUID());
-            if (playerData == null) return;
             var map = playerData.getMutableSkillDataMap();
             var changed = false;
 
@@ -330,10 +329,8 @@ public final class LightShield extends Skill {
                 var forwardDistance = delta.dot(forward);
                 var sideDistance = Math.abs(delta.dot(right));
                 if (forwardDistance >= 0.0 && forwardDistance <= 3.0
-                        && sideDistance <= 1.0 && Math.abs(delta.y) <= 1.5) {
-                    if (!MeltdownerProjectileEffects.dissolve(player, projectile, false)) {
-                        continue;
-                    }
+                        && sideDistance <= 1.0 && Math.abs(delta.y) <= 1.5
+                        && MeltdownerProjectileEffects.dissolve(player, projectile, false)) {
                     SkillSounds.LIGHT_SHIELD_DEFLECT.pulse(player, projectile.position(), 3);
                     if (refundedThisSecond < 10) {
                         var refund = Math.min(2, 10 - refundedThisSecond);

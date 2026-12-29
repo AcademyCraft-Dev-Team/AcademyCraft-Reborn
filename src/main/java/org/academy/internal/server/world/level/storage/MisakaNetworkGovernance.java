@@ -17,6 +17,7 @@ import java.util.EnumSet;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
@@ -69,7 +70,7 @@ public final class MisakaNetworkGovernance extends SavedData {
         }
 
         private static Map<UUID, Set<MisakaNetworkPermission>> copyPermMap(
-                Map<UUID, Set<MisakaNetworkPermission>> source
+                Map<@Nullable UUID, @Nullable Set<MisakaNetworkPermission>> source
         ) {
             var out = new HashMap<UUID, Set<MisakaNetworkPermission>>();
             source.forEach((id, perms) -> {
@@ -90,11 +91,7 @@ public final class MisakaNetworkGovernance extends SavedData {
                                 Codec.list(PERMISSION_CODEC).xmap(
                                         list -> {
                                             var set = EnumSet.noneOf(MisakaNetworkPermission.class);
-                                            for (var p : list) {
-                                                if (p != null) {
-                                                    set.add(p);
-                                                }
-                                            }
+                                            set.addAll(list);
                                             return (Set<MisakaNetworkPermission>) set;
                                         },
                                         set -> set == null
@@ -197,7 +194,7 @@ public final class MisakaNetworkGovernance extends SavedData {
 
     /**
      * Empty admin/member lists are the first-bind open network: any listed permission
-     * passes. Otherwise the player needs at least one of {@code anyOf}.
+     * passes. Otherwise, the player needs at least one of {@code anyOf}.
      */
     public boolean hasPermissionOrOpen(
             @Nullable Player player,
@@ -249,7 +246,8 @@ public final class MisakaNetworkGovernance extends SavedData {
         return MisakaNetworkPermission.anyImplies(held == null ? Set.of() : held, required);
     }
 
-    public void grant(@Nullable UUID networkId, @Nullable UUID playerUuid, @Nullable String nameCache, MisakaNetworkPermission permission) {
+    public void grant(@Nullable UUID networkId, @Nullable UUID playerUuid, @Nullable String nameCache,
+            @Nullable MisakaNetworkPermission permission) {
         if (networkId == null || playerUuid == null || permission == null) {
             return;
         }
@@ -269,7 +267,7 @@ public final class MisakaNetworkGovernance extends SavedData {
         setDirty();
     }
 
-    public void revoke(@Nullable UUID networkId, @Nullable UUID playerUuid, MisakaNetworkPermission permission) {
+    public void revoke(@Nullable UUID networkId, @Nullable UUID playerUuid, @Nullable MisakaNetworkPermission permission) {
         if (networkId == null || playerUuid == null || permission == null) {
             return;
         }
@@ -329,7 +327,7 @@ public final class MisakaNetworkGovernance extends SavedData {
         }
         var names = new ArrayList<String>(gov.admins.size());
         for (var entry : gov.admins.values()) {
-            if (entry.nameCache() != null && !entry.nameCache().isEmpty()) {
+            if (!entry.nameCache().isEmpty()) {
                 names.add(entry.nameCache());
             } else {
                 String id = entry.playerUuid().toString();
@@ -353,13 +351,13 @@ public final class MisakaNetworkGovernance extends SavedData {
         for (var entry : gov.admins.values()) {
             var builder = byUuid.computeIfAbsent(entry.playerUuid(), ignored -> new MemberRowBuilder());
             builder.admin = true;
-            if (entry.nameCache() != null && !entry.nameCache().isEmpty()) {
+            if (!entry.nameCache().isEmpty()) {
                 builder.name = entry.nameCache();
             }
             builder.perms.add(MisakaNetworkPermission.ADMIN);
         }
         gov.memberPermissions.forEach((uuid, perms) -> {
-            if (uuid == null || perms == null || perms.isEmpty()) {
+            if (perms.isEmpty()) {
                 return;
             }
             var builder = byUuid.computeIfAbsent(uuid, ignored -> new MemberRowBuilder());
@@ -368,7 +366,7 @@ public final class MisakaNetworkGovernance extends SavedData {
         var rows = new ArrayList<MemberRow>(byUuid.size());
         byUuid.forEach((uuid, builder) -> {
             String name = builder.name;
-            if (name == null || name.isEmpty()) {
+            if (name.isEmpty()) {
                 String id = uuid.toString();
                 name = id.substring(0, Math.min(8, id.length()));
             }
@@ -387,7 +385,7 @@ public final class MisakaNetworkGovernance extends SavedData {
 
     public record MemberRow(UUID playerUuid, String name, boolean admin, List<MisakaNetworkPermission> permissions) {
         public MemberRow {
-            name = name == null ? "" : name;
+            name = Objects.toString(name, "");
             permissions = permissions == null ? List.of() : List.copyOf(permissions);
         }
     }

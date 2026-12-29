@@ -22,7 +22,7 @@ public final class NeteaseMusicService {
 
     public static String resolveStreamUrl(String songId) throws IOException {
         var candidate = provider().resolveTrack(songId, playerCredential());
-        return candidate.streamUrls().isEmpty() ? "" : candidate.streamUrls().get(0);
+        return candidate.streamUrls().isEmpty() ? "" : candidate.streamUrls().getFirst();
     }
 
     public static byte[] downloadStreamBytes(String songId) throws IOException {

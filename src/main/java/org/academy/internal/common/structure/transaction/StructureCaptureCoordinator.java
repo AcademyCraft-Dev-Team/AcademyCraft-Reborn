@@ -508,7 +508,7 @@ public final class StructureCaptureCoordinator {
     }
 
     private void stepCopy(PendingCapture capture) {
-        if (!copyPreconditions(capture)) return;
+        if (copyBlocked(capture)) return;
         for (int index = 0; index < capture.positions.size(); index++) {
             if (capture.seeded && index == capture.seedIndex && capture.data.get(index).blockEntityData() == null) continue;
             var offset = capture.positions.get(index).subtract(capture.origin);
@@ -528,19 +528,17 @@ public final class StructureCaptureCoordinator {
     }
 
     /** Common source/permission/readiness guards; false means the phase changed or settled. */
-    private boolean copyPreconditions(PendingCapture capture) {
+    private boolean copyBlocked(PendingCapture capture) {
         if (sourceChanged(capture)) {
             abort(capture, StructureCaptureResult.Status.SOURCE_CHANGED, "source_changed_before_copy");
-            return false;
+            return true;
         }
         if (!permissionHolds(capture)) {
             abort(capture, StructureCaptureResult.Status.PERMISSION_DENIED, "permission_revoked_before_commit");
-            return false;
+            return true;
         }
-        if (!capture.backend.ready(capture.target)) {
-            capture.phase = Phase.AWAIT_ACTIVATION;
-            return false;
-        }
+        if (capture.backend.ready(capture.target)) return false;
+        capture.phase = Phase.AWAIT_ACTIVATION;
         return true;
     }
 
@@ -563,11 +561,12 @@ public final class StructureCaptureCoordinator {
         }
         CaptureTimings.record(capture.transactionId.toString(), "copy_geometry_budget", budgetStarted);
         long finalizeStarted = CaptureTimings.begin();
-        if (!finalizeTarget(capture)) {
+        if (finalizeTarget(capture)) {
+            CaptureTimings.record(capture.transactionId.toString(), "copy_finalize_target", finalizeStarted);
+        } else {
             abort(capture, StructureCaptureResult.Status.TARGET_WRITE_FAILED, "target_finalize_failed");
             return;
         }
-        CaptureTimings.record(capture.transactionId.toString(), "copy_finalize_target", finalizeStarted);
         long physicsStarted = CaptureTimings.begin();
         if (capture.physical && !preparePhysics(capture)) {
             abort(capture, StructureCaptureResult.Status.TARGET_WRITE_FAILED, "target_physics_prepare_failed");
@@ -575,7 +574,7 @@ public final class StructureCaptureCoordinator {
         }
         CaptureTimings.record(capture.transactionId.toString(), "copy_prepare_physics", physicsStarted);
         long copiedJournalStarted = CaptureTimings.begin();
-        if (!persistStage(capture, StructureTransactionJournal.Stage.COPIED)) {
+        if (persistStageFailed(capture, StructureTransactionJournal.Stage.COPIED)) {
             abort(capture, StructureCaptureResult.Status.TARGET_WRITE_FAILED, "journal_copied_persist_failed");
             return;
         }
@@ -583,14 +582,15 @@ public final class StructureCaptureCoordinator {
         // Full payloads must be durable on the target before the source-removal decision.
         // A crash now can safely roll back; a crash after COMMIT has a complete target image.
         if (capture.data.stream().anyMatch(data -> data.blockEntityData() != null || !data.state().getFluidState().isEmpty())) {
-            if (!capture.backend.save(capture.target, capture.positions)) {
+            if (capture.backend.save(capture.target, capture.positions)) {
+                checkpoint(capture, CheckpointPhase.COPIED_SAVED);
+            } else {
                 abort(capture, StructureCaptureResult.Status.TARGET_WRITE_FAILED, "payload_checkpoint_failed");
                 return;
             }
-            checkpoint(capture, CheckpointPhase.COPIED_SAVED);
         }
         long decisionJournalStarted = CaptureTimings.begin();
-        if (!persistStage(capture, StructureTransactionJournal.Stage.COMMIT_DECIDED)) {
+        if (persistStageFailed(capture, StructureTransactionJournal.Stage.COMMIT_DECIDED)) {
             abort(capture, StructureCaptureResult.Status.TARGET_WRITE_FAILED, "journal_decision_persist_failed");
             return;
         }
@@ -643,7 +643,7 @@ public final class StructureCaptureCoordinator {
 
     /** Copies at most maximumCells cells from the slice cursor and stops at the time budget. */
     private int copySlice(PendingCapture capture, int maximumCells, long started, long maximumNanos) {
-        if (!copyPreconditions(capture)) return 0;
+        if (copyBlocked(capture)) return 0;
         int copied = 0;
         int size = capture.positions.size();
         while (capture.sliceCursor < size && copied < maximumCells) {
@@ -675,8 +675,8 @@ public final class StructureCaptureCoordinator {
      * Bounded capture advance for the v2 pipeline. Server-thread only; no live gameplay path
      * calls it while the pipeline is disabled.
      */
-    public static StructurePipeline.CaptureSlice advance(ServerLevel host, UUID transactionId,
-                                                         StructurePipeline.WorkLimit limit) {
+    public static StructurePipeline.CaptureSlice advance(@Nullable ServerLevel host, @Nullable UUID transactionId,
+                                                         StructurePipeline.@Nullable WorkLimit limit) {
         if (host == null || transactionId == null || limit == null) {
             return new StructurePipeline.CaptureSlice(StructurePipeline.CaptureStage.FAILED, 0, false,
                     "invalid_request");
@@ -852,7 +852,7 @@ public final class StructureCaptureCoordinator {
             retain(capture, "creation_metadata_commit_failed", null);
             return;
         }
-        if (!persistStage(capture, StructureTransactionJournal.Stage.PUBLISHED)) {
+        if (persistStageFailed(capture, StructureTransactionJournal.Stage.PUBLISHED)) {
             retain(capture, "publish_journal_persist_failed", null);
             return;
         }
@@ -996,17 +996,17 @@ public final class StructureCaptureCoordinator {
         }
     }
 
-    private boolean persistStage(PendingCapture capture, StructureTransactionJournal.Stage stage) {
+    private boolean persistStageFailed(PendingCapture capture, StructureTransactionJournal.Stage stage) {
         try {
             var journal = journal();
-            if (journal == null || !journal.healthy()) return false;
+            if (journal == null || !journal.healthy()) return true;
             capture.record = capture.record.withStage(stage);
             journal.persist(capture.record);
-            return true;
+            return false;
         } catch (IOException | RuntimeException failure) {
             AcademyCraft.LOGGER.error("Structure transaction journal stage {} failed: {}", stage,
                     capture.transactionId, failure);
-            return false;
+            return true;
         }
     }
 

@@ -86,7 +86,7 @@ public final class TranslationSweep {
         }
     }
 
-    /** Normal points out of the obstacle. Initial penetration is reported, never auto-corrected. */
+    /** Normal points out of the obstacle. Initial penetration is reported, never automatically corrected. */
     public record Hit(double timeOfImpact, Vec3 normal, boolean initialOverlap) {
         public Hit {
             if (!Double.isFinite(timeOfImpact) || timeOfImpact < 0.0 || timeOfImpact > 1.0) {
@@ -113,17 +113,17 @@ public final class TranslationSweep {
         var range = new Range();
         var distance = stationary.center.subtract(moving.center);
         for (var axis : moving.axes) {
-            if (!axis(moving, stationary, distance, displacement, axis, range)) return Optional.empty();
+            if (separatesOnAxis(moving, stationary, distance, displacement, axis, range)) return Optional.empty();
         }
         for (var axis : stationary.axes) {
-            if (!axis(moving, stationary, distance, displacement, axis, range)) return Optional.empty();
+            if (separatesOnAxis(moving, stationary, distance, displacement, axis, range)) return Optional.empty();
         }
         for (var first : moving.axes) {
             for (var second : stationary.axes) {
                 var cross = first.cross(second);
                 double length = Math.hypot(Math.hypot(cross.x, cross.y), cross.z);
                 // Exactly parallel edges contribute no separating axis. Keep near-parallel axes.
-                if (length > 0.0 && !axis(moving, stationary, distance, displacement,
+                if (length > 0.0 && separatesOnAxis(moving, stationary, distance, displacement,
                         new Vec3(cross.x / length, cross.y / length, cross.z / length), range)) return Optional.empty();
             }
         }
@@ -132,8 +132,8 @@ public final class TranslationSweep {
         return Optional.of(new Hit(Math.max(0.0, range.enter), range.enterNormal, false));
     }
 
-    private static boolean axis(Box moving, Box stationary, Vec3 distance, Vec3 displacement,
-                                Vec3 axis, Range range) {
+    private static boolean separatesOnAxis(Box moving, Box stationary, Vec3 distance, Vec3 displacement,
+                                           Vec3 axis, Range range) {
         double radius = moving.radius(axis) + stationary.radius(axis);
         double separation = distance.dot(axis);
         double speed = displacement.dot(axis);
@@ -143,7 +143,7 @@ public final class TranslationSweep {
             range.overlap = depth;
             range.overlapNormal = axis.scale(separation >= 0.0 ? -1.0 : 1.0);
         }
-        if (speed == 0.0) return depth > 0.0;
+        if (speed == 0.0) return !(depth > 0.0);
         double first = (separation - radius) / speed;
         double second = (separation + radius) / speed;
         if (first > second) {
@@ -156,7 +156,7 @@ public final class TranslationSweep {
             range.enterNormal = axis.scale(-Math.signum(speed));
         }
         range.exit = Math.min(range.exit, second);
-        return range.enter < range.exit;
+        return !(range.enter < range.exit);
     }
 
     static Vec3 vector(Vec3 value) {

@@ -652,7 +652,8 @@ public final class InputSystem {
             return;
         }
 
-        if (!inputEvent.isHandledByUi()) dispatch(InputType.KEYBOARD, key, action, dispatchModifiers);
+        if (inputEvent.isHandledByUi()) return;
+        dispatch(InputType.KEYBOARD, key, action, dispatchModifiers);
     }
 
     public static void handleMouseButton(int button, int action, int modifiers, CallbackInfo ci) {
@@ -675,7 +676,8 @@ public final class InputSystem {
             return;
         }
 
-        if (!event.isHandledByUi()) dispatch(InputType.MOUSE, button, action, dispatchModifiers);
+        if (event.isHandledByUi()) return;
+        dispatch(InputType.MOUSE, button, action, dispatchModifiers);
     }
 
     public static void handleMouseScroll(double xOffset, double yOffset, CallbackInfo ci) {

@@ -35,6 +35,8 @@ import org.jspecify.annotations.Nullable;
 import java.util.Optional;
 import java.util.UUID;
 
+import static org.academy.api.server.ability.WorldBlockTargets.hasChunkAt;
+
 /**
  * One-time openable hibernation pod. Right-click spawns a Misaka Sister inside (hidden),
  * plays {@code openning} with VFX cold mist (she becomes visible), then she walks out when {@code opened}.
@@ -230,7 +232,7 @@ public final class HibernationPodBlockEntity extends MultiBlockEntity implements
         var phased = ImaginaryDistrictPhase.isTemplateBlock(level, pos);
         for (var step = 0; !phased && step <= EXIT_DISTANCE; step++) {
             var floor = pos.relative(door, step).below();
-            phased = level.hasChunkAt(floor) && ImaginaryDistrictPhase.isPhased(level, floor, level.getBlockState(floor));
+            phased = hasChunkAt(level, floor) && ImaginaryDistrictPhase.isPhased(level, floor, level.getBlockState(floor));
         }
         if (phased) sister.setData(AttachmentTypes.IMAGINARY_DISTRICT_PERCEPTION, true);
     }

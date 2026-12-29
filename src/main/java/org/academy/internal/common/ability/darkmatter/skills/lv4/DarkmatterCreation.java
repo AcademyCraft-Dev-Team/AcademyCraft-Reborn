@@ -68,6 +68,8 @@ import java.util.UUID;
 import java.util.function.Consumer;
 import java.util.function.Predicate;
 
+import static org.academy.api.server.ability.WorldBlockTargets.hasChunkAt;
+
 /**
  * Blueprint-driven dark-matter creature creation and authoritative remote roster.
  */
@@ -394,7 +396,7 @@ public final class DarkmatterCreation extends Skill {
                 for (var offset : offsets) {
                     var candidate = origin.add(offset).add(0.0, vertical, 0.0);
                     var block = BlockPos.containing(candidate);
-                    if (!level.hasChunkAt(block) || !level.getWorldBorder().isWithinBounds(block)
+                    if (!hasChunkAt(level, block) || !level.getWorldBorder().isWithinBounds(block)
                             || block.getY() < level.getMinY() || block.getY() >= level.getMaxY()) {
                         continue;
                     }
@@ -432,18 +434,12 @@ public final class DarkmatterCreation extends Skill {
         }
 
         public static @Nullable SummonResult programCreationFailure(ServerPlayer player, Vec3 position, double maximumRange) {
-            return programCreationFailure(player, position, legacyReach(player, maximumRange), true);
+            return programCreationFailure(player, position, legacyReach(player, maximumRange));
         }
 
         public static @Nullable SummonResult programCreationFailure(ServerPlayer player, Vec3 position,
                                                                    Predicate<Vec3> reachable) {
-            return programCreationFailure(player, position, reachable, true);
-        }
-
-        private static @Nullable SummonResult programCreationFailure(
-                ServerPlayer player, Vec3 position, Predicate<Vec3> reachable, boolean checkCasterMatter
-        ) {
-            return programCreationFailure(player.level(), player, position, reachable, checkCasterMatter);
+            return programCreationFailure(player.level(), player, position, reachable, true);
         }
 
         public static @Nullable SummonResult programCreationFailure(ServerLevel level, ServerPlayer player,
@@ -695,7 +691,7 @@ public final class DarkmatterCreation extends Skill {
                 return false;
             }
             var block = BlockPos.containing(position);
-            return level.hasChunkAt(block) && level.getWorldBorder().isWithinBounds(block)
+            return hasChunkAt(level, block) && level.getWorldBorder().isWithinBounds(block)
                     && block.getY() >= level.getMinY() && block.getY() < level.getMaxY();
         }
     }

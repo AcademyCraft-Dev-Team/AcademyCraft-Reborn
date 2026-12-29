@@ -58,7 +58,9 @@ public final class MagneticLevitationVfxClient {
         var iterator = EFFECTS.values().iterator();
         while (iterator.hasNext()) {
             var effect = iterator.next();
-            if (!effect.valid()) { VfxGraphManager.INSTANCE.stop(effect.effect); iterator.remove(); }
+            if (effect.valid()) continue;
+            VfxGraphManager.INSTANCE.stop(effect.effect);
+            iterator.remove();
         }
     }
 

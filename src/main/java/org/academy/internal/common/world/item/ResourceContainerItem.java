@@ -64,7 +64,7 @@ public final class ResourceContainerItem extends Item implements AbilityResource
                         ? "message.academy.resource_container.requires_air" : "message.academy.resource_container.requires_electro"));
                 return InteractionResult.FAIL;
             }
-            if (!fill(serverPlayer, stack, INITIAL_FILL)) return InteractionResult.FAIL;
+            if (fillFailed(serverPlayer, stack, INITIAL_FILL)) return InteractionResult.FAIL;
         }
         player.startUsingItem(hand);
         return InteractionResult.CONSUME;
@@ -78,20 +78,20 @@ public final class ResourceContainerItem extends Item implements AbilityResource
         float maxCp = AbilitySystemServer.getSystem(player).getPlayerMaxCP(player.getUUID());
         float rate = Math.clamp(MAX_FILL_PER_SECOND * (maxCp / MAX_FILL_REFERENCE_CP),
                 INITIAL_FILL, MAX_FILL_PER_SECOND);
-        if (!fill(player, stack, rate) || getResourceStored(stack) >= CAPACITY) player.stopUsingItem();
+        if (fillFailed(player, stack, rate) || getResourceStored(stack) >= CAPACITY) player.stopUsingItem();
     }
 
-    private boolean fill(ServerPlayer player, ItemStack stack, float limit) {
+    private boolean fillFailed(ServerPlayer player, ItemStack stack, float limit) {
         float received = PortableAbilityResources.fill(player, stack, limit);
         if (received <= 0) {
             player.sendOverlayMessage(Component.translatable(getResourceStored(stack) >= CAPACITY
                     ? "message.academy.resource_container.full" : "message.academy.resource_container.no_cp", CAPACITY));
-            return false;
+            return true;
         }
         player.getCooldowns().addCooldown(stack, FILL_INTERVAL_TICKS);
         player.sendOverlayMessage(Component.translatable("message.academy.resource_container.filled",
                 stack.getHoverName(), String.format(Locale.ROOT, "%.1f", getResourceStored(stack)), CAPACITY));
-        return true;
+        return false;
     }
 
     @Override public int getUseDuration(ItemStack stack, LivingEntity entity) { return 72000; }

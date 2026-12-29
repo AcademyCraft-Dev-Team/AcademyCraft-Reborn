@@ -123,7 +123,7 @@ public final class MusicPlaybackClientSmoke {
                     next();
                 }
                 case 4 -> {
-                    if (!roomPlaying(backend) || ticks < 25) return;
+                    if (waitingForRoomPlayback(backend) || ticks < 25) return;
                     assertNormal(SHARED_TITLE, true);
                     remember(backend);
                     mode("ROOM");
@@ -159,7 +159,7 @@ public final class MusicPlaybackClientSmoke {
                     next();
                 }
                 case 9 -> {
-                    if (!roomPlaying(backend) || ticks < 10) return;
+                    if (waitingForRoomPlayback(backend) || ticks < 10) return;
                     mode("NORMAL");
                     next();
                 }
@@ -199,7 +199,7 @@ public final class MusicPlaybackClientSmoke {
                     next();
                 }
                 case 15 -> {
-                    if (!jukeboxPlaying(backend) || ticks < 25) return;
+                    if (waitingForJukeboxPlayback(backend) || ticks < 25) return;
                     assertNormal(SHARED_TITLE, true);
                     remember(backend);
                     mode("JUKEBOX");
@@ -265,12 +265,12 @@ public final class MusicPlaybackClientSmoke {
                     next();
                 }
                 case 24 -> {
-                    if (!jukeboxPlaying(backend) || ticks < 10) return;
+                    if (waitingForJukeboxPlayback(backend) || ticks < 10) return;
                     RoomSessionController.INSTANCE.createRoom("Playback smoke again");
                     next();
                 }
                 case 26 -> {
-                    if (!roomPlaying(backend) || ticks < 20) return;
+                    if (waitingForRoomPlayback(backend) || ticks < 20) return;
                     clickLocalTrack();
                     next();
                 }
@@ -290,8 +290,7 @@ public final class MusicPlaybackClientSmoke {
                     next();
                 }
                 case 29 -> {
-                    if (!collectSearchResult(client, OnlineMusicManager.Provider.NETEASE)) return;
-                    next();
+                    if (collectSearchResult(client, OnlineMusicManager.Provider.NETEASE)) next();
                 }
                 case 30 -> {
                     if (captures < 7 || ticks < 10) return;
@@ -299,8 +298,7 @@ public final class MusicPlaybackClientSmoke {
                     next();
                 }
                 case 31 -> {
-                    if (!collectSearchResult(client, OnlineMusicManager.Provider.QQ)) return;
-                    next();
+                    if (collectSearchResult(client, OnlineMusicManager.Provider.QQ)) next();
                 }
                 case 32 -> {
                     if (captures < 8) return;
@@ -408,13 +406,13 @@ public final class MusicPlaybackClientSmoke {
         return current != null && id.equals(current.getExternalId());
     }
 
-    private static boolean roomPlaying(MusicPlayerBackend backend) {
-        return RoomSessionController.INSTANCE.getRoomState() != null
-                && RoomSessionController.INSTANCE.expectedPlaying() && playing(backend, sharedTrack.trackId());
+    private static boolean waitingForRoomPlayback(MusicPlayerBackend backend) {
+        return RoomSessionController.INSTANCE.getRoomState() == null
+                || !RoomSessionController.INSTANCE.expectedPlaying() || !playing(backend, sharedTrack.trackId());
     }
 
-    private static boolean jukeboxPlaying(MusicPlayerBackend backend) {
-        return JukeboxSessionController.INSTANCE.isActivelyPlaying() && playing(backend, sharedTrack.trackId());
+    private static boolean waitingForJukeboxPlayback(MusicPlayerBackend backend) {
+        return !JukeboxSessionController.INSTANCE.isActivelyPlaying() || !playing(backend, sharedTrack.trackId());
     }
 
     private static void remember(MusicPlayerBackend backend) { previousPosition = backend.getCurrentTime(); }

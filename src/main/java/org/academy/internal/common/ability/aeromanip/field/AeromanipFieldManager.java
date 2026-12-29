@@ -160,7 +160,7 @@ public final class AeromanipFieldManager {
             }
             skill.reportActivity(player, false);
             if (field.type() == AirflowField.Type.TAILWIND) SkillSounds.TAILWIND_FIELD_CARRY.loop(player);
-                if (field.type() == AirflowField.Type.VORTEX) SkillSounds.VORTEX_PULL_SWIRL.loop(player);
+            if (field.type() == AirflowField.Type.VORTEX) SkillSounds.VORTEX_PULL_SWIRL.loop(player);
             if ((ageTicks & 1) != 0) return;
             skill.reportActivity(player, true);
             ticker.tick(player, field, ageTicks);

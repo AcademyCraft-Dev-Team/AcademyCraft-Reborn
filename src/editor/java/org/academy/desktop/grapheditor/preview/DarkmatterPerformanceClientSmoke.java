@@ -6,10 +6,7 @@ import com.mojang.blaze3d.systems.RenderSystem;
 import net.minecraft.client.CameraType;
 import net.minecraft.client.InactivityFpsLimit;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.screens.TitleScreen;
-import net.minecraft.client.input.MouseButtonEvent;
-import net.minecraft.client.input.MouseButtonInfo;
 import net.minecraft.client.tutorial.TutorialSteps;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerPlayer;
@@ -26,7 +23,6 @@ import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
 import net.neoforged.neoforge.client.event.RenderFrameEvent;
-import net.neoforged.neoforge.client.gui.LoadingErrorScreen;
 import net.neoforged.neoforge.event.tick.ServerTickEvent;
 import org.academy.api.client.render.vfxgraph.runtime.ActiveEffect;
 import org.academy.api.client.render.vfxgraph.runtime.VfxGraphManager;
@@ -92,23 +88,16 @@ public final class DarkmatterPerformanceClientSmoke {
     private static Window window;
     private DarkmatterPerformanceClientSmoke() { }
 
-    private static boolean enabled() { return Boolean.getBoolean("academy.darkmatterPerformanceSmoke"); }
+    private static boolean disabled() { return !Boolean.getBoolean("academy.darkmatterPerformanceSmoke"); }
 
     @SubscribeEvent
     public static void tick(ClientTickEvent.Post ignored) {
-        if (!enabled() || finished) return;
+        if (disabled() || finished) return;
         var mc = Minecraft.getInstance();
         if (serverFailure != null) throw new IllegalStateException("Performance fixture server failed", serverFailure);
         if (++total > 12_000) throw new IllegalStateException("Performance fixture timed out");
         if (mc.level == null) {
-            if (mc.gui.screen() instanceof LoadingErrorScreen warning) {
-                for (var widget : warning.children()) if (widget instanceof Button button
-                        && button.getMessage().getString().equals("Proceed to main menu")) {
-                    button.onPress(new MouseButtonEvent(0, 0,
-                            new MouseButtonInfo(0, 0)));
-                    break;
-                }
-            }
+            SmokeClient.proceedToMainMenu(mc);
             if (!opened && mc.gui.screen() instanceof TitleScreen) {
                 opened = true;
                 mc.createWorldOpenFlows().openWorld("railgun", mc::stop);
@@ -265,7 +254,7 @@ public final class DarkmatterPerformanceClientSmoke {
 
     @SubscribeEvent
     public static void serverTick(ServerTickEvent.Post ignored) {
-        if (!enabled() || !stageReady || stage == null) return;
+        if (disabled() || !stageReady || stage == null) return;
         var current = stage;
         try {
             for (int i = 0; i < serverActors.size(); i++) {
@@ -301,7 +290,7 @@ public final class DarkmatterPerformanceClientSmoke {
 
     @SubscribeEvent
     public static void beforeFrame(RenderFrameEvent.Pre ignored) {
-        if (!enabled() || window == null || window.samples.size() >= SAMPLE_FRAMES) return;
+        if (disabled() || window == null || window.samples.size() >= SAMPLE_FRAMES) return;
         window.observeAdmissions();
         if (window.initialInstancing == null) window.initialInstancing = VfxGraphManager.INSTANCE.instancingStatistics();
         window.recording = window.samples.size() * 2;
@@ -314,7 +303,7 @@ public final class DarkmatterPerformanceClientSmoke {
 
     @SubscribeEvent
     public static void afterFrame(RenderFrameEvent.Post ignored) {
-        if (!enabled() || window == null || window.recording < 0) return;
+        if (disabled() || window == null || window.recording < 0) return;
         RenderSystem.getDevice().createCommandEncoder().writeTimestamp(window.queries, window.recording + 1);
         double cpuMs = (System.nanoTime() - window.startedNanos) / 1_000_000.0;
         window.samples.add(new Sample(window.recording, cpuMs, window.intervalMs));

@@ -409,12 +409,12 @@ final class SubLevelProgramGraphSmoke {
                 node(definition, 7, CommonProgramNodeIds.INTEGER_CONSTANT, value(12)),
                 node(definition, 8, action("rotate"), new JsonObject()),
                 node(definition, 9, CommonProgramNodeIds.STRUCTURE_POSE, new JsonObject()),
-                node(definition, 10, CommonProgramNodeIds.DIRECTION_CONSTANT, direction(0, 0, 1)),
+                node(definition, 10, CommonProgramNodeIds.DIRECTION_CONSTANT, yzDirection(0, 1)),
                 node(definition, 11, CommonProgramNodeIds.FLOAT_CONSTANT, value(Math.PI / 2)),
                 node(definition, 12, CommonProgramNodeIds.WAIT, new JsonObject()),
                 node(definition, 13, CommonProgramNodeIds.INTEGER_CONSTANT, value(2)),
                 node(definition, 14, action("launch"), launch),
-                node(definition, 15, CommonProgramNodeIds.DIRECTION_CONSTANT, direction(0, 1, 0)),
+                node(definition, 15, CommonProgramNodeIds.DIRECTION_CONSTANT, yzDirection(1, 0)),
                 node(definition, 16, action("release"), new JsonObject()),
                 node(definition, 17, CommonProgramNodeIds.WAIT, new JsonObject()),
                 node(definition, 18, CommonProgramNodeIds.INTEGER_CONSTANT, value(4)),
@@ -458,9 +458,9 @@ final class SubLevelProgramGraphSmoke {
         return json;
     }
 
-    private static JsonObject direction(double x, double y, double z) {
+    private static JsonObject yzDirection(double y, double z) {
         var json = new JsonObject();
-        json.addProperty("x", x);
+        json.addProperty("x", 0.0D);
         json.addProperty("y", y);
         json.addProperty("z", z);
         return json;

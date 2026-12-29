@@ -108,8 +108,10 @@ final class VectorProjectileFlight {
         }
         if (!level.noCollision(shot, box)) return failure(BLOCKED);
         if (!execute) return result;
-        if (!VectorFlightGate.apply(level, owner, shot, result.position(), result.velocity())) return failure(BLOCKED);
-        return new ProjectileMove(true, "ok", shot.position(), shot.getDeltaMovement());
+        if (VectorFlightGate.apply(level, owner, shot, result.position(), result.velocity())) {
+            return new ProjectileMove(true, "ok", shot.position(), shot.getDeltaMovement());
+        }
+        return failure(BLOCKED);
     }
 
     private static ProjectileMove failure(TranslationReason reason) {

@@ -20,6 +20,8 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import java.util.ArrayList;
 import java.util.List;
 
+import static org.academy.api.server.ability.WorldBlockTargets.hasChunkAt;
+
 /** Adds real host-world viewers only for an exact registered native chest menu. */
 @Mixin(ContainerOpenersCounter.class)
 public abstract class MixinContainerOpenersCounterNativeStructure {
@@ -29,7 +31,7 @@ public abstract class MixinContainerOpenersCounterNativeStructure {
         // Closing callbacks may recheck the container before vanilla stopOpen executes.
         // A zero count has already been reconciled; decrementing again would become negative.
         if (NativeStructureDimensions.isStorageLevel(level.dimension()) && state.is(Blocks.CHEST)
-                && level.hasChunkAt(position) && level.getBlockEntity(position) instanceof ChestBlockEntity chest
+                && hasChunkAt(level, position) && level.getBlockEntity(position) instanceof ChestBlockEntity chest
                 && chest.getClass() == ChestBlockEntity.class
                 && ContainerOpenersCounter.class.cast(this).getOpenerCount() <= 0) callback.cancel();
     }

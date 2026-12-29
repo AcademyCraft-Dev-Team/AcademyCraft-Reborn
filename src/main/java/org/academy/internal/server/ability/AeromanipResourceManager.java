@@ -91,7 +91,7 @@ public final class AeromanipResourceManager implements AbilitySubsystem {
     /** Atomically pays a timed CP charge and compressed-air cost. */
     public boolean tryCast(
             ServerPlayer player,
-            Skill skill,
+            @Nullable Skill skill,
             float actualCpCost,
             float compressedAirCost,
             int iterationTicks,

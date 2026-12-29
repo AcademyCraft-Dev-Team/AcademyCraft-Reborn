@@ -820,7 +820,7 @@ public final class ChunkLeapPackets {
     /**
      * Asks what a chunk actually contains.
      *
-     * <p>The map shows colours sampled from real blocks; this reports the blocks themselves, which is
+     * <p>The map shows colors sampled from real blocks; this reports the blocks themselves, which is
      * what a player needs in order to decide whether a target is worth swapping to. It works in any
      * dimension, including ones the client holds no level for, because the server reads its own chunks.
      */

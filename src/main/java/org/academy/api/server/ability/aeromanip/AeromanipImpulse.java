@@ -20,9 +20,9 @@ public final class AeromanipImpulse {
 
     public static boolean applyProjected(ServerPlayer actor, Entity target,
             Vec3 delta, double speedLimit, ProgramProjection projection) {
-        if (projection.requireEntity(actor) != target
-                || !projection.permitsMovement(actor, target, target.position(), true)) return false;
-        return applyChecked(actor, target, delta, speedLimit);
+        return projection.requireEntity(actor) == target
+                && projection.permitsMovement(actor, target, target.position(), true)
+                && applyChecked(actor, target, delta, speedLimit);
     }
 
     private static boolean applyChecked(LivingEntity actor, Entity target, Vec3 delta, double speedLimit) {

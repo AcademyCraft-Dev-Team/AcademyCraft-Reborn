@@ -15,7 +15,6 @@ import java.util.HashMap;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
-import java.util.function.LongSupplier;
 
 /**
  * Shared-VM execution gateway for Teleport programs.
@@ -81,17 +80,6 @@ public final class TeleportProgramExecutionBridge {
             TeleportProgramRuntime runtime,
             ProgramActionTransaction transaction
     ) {
-        return execute(program, gameTime, runtime, transaction, null, null);
-    }
-
-    private static ProgramVmResult execute(
-            CompiledProgram program,
-            long gameTime,
-            TeleportProgramRuntime runtime,
-            ProgramActionTransaction transaction,
-            ProgramInvocationContext invocation,
-            LongSupplier worldGameTime
-    ) {
         Objects.requireNonNull(program, "program");
         Objects.requireNonNull(runtime, "runtime");
         Objects.requireNonNull(transaction, "transaction");
@@ -100,7 +88,7 @@ public final class TeleportProgramExecutionBridge {
                 MAX_FUEL,
                 AbilityProgramDefinitions.require(
                         TeleportProgramNodeCatalog.TELEPORT).executors(),
-                new ProgramExecutionFrame(transaction, runtime, invocation, worldGameTime)
+                new ProgramExecutionFrame(transaction, runtime)
         );
     }
 
@@ -108,8 +96,9 @@ public final class TeleportProgramExecutionBridge {
         var result = new HashMap<Identifier, ProgramNodeExecutor<?>>();
         put(result, TeleportProgramNodeIds.FILTER_SPATIAL_IMMUNITY, (context, _, inputs) -> {
             var caster = (Entity) runtime(context).caster();
-            return ProgramImmunityFilter.execute(inputs, target -> target instanceof Entity entity
-                    && SpatialTransferProtection.isTeleportBlocked(caster, entity));
+            return ProgramImmunityFilter.execute(inputs,
+                    target -> target instanceof Entity entity && !entity.isPassenger() && !entity.isVehicle(),
+                    target -> SpatialTransferProtection.isTeleportBlocked(caster, (Entity) target));
         });
         put(result, TeleportProgramNodeIds.CASTER, (context, _, _) -> data(
                 "entity", ProgramValueTypes.ENTITY_REFERENCE, runtime(context).caster()));

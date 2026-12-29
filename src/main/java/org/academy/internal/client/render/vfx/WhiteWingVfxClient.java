@@ -268,7 +268,7 @@ public final class WhiteWingVfxClient {
         var paths = new ArrayList<ArcPath>();
         var folded = FeatheredWingGeometry.paths(new FeatheredWingGeometry.Pose(1, -.04f, 0, 1, visual.flightBlend),
                 4, 3, 2, Math.min(8, visual.points));
-        // Two feathered poses mark already travelled positions without a central exhaust trail.
+        // Two feathered poses mark already traveled positions without a central exhaust trail.
         for (int index = visual.trail.size() - 2, copies = 0; index >= 0 && copies < 2; index -= 2, copies++) {
             var stroke = visual.trail.get(index);
             var translation = visual.root.getTranslation(new Vector3f())

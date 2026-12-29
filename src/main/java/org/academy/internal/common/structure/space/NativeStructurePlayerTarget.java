@@ -11,6 +11,8 @@ import org.jspecify.annotations.Nullable;
 
 import java.util.Objects;
 
+import static org.academy.api.server.ability.WorldBlockTargets.hasChunkAt;
+
 /** Player-owned rays and short-lived action receipts; no player or world state is rewound. */
 public final class NativeStructurePlayerTarget {
     private NativeStructurePlayerTarget() {}
@@ -54,7 +56,7 @@ public final class NativeStructurePlayerTarget {
 
     private static boolean isInteractionBlocked(ServerPlayer player, ServerLevel host, Vec3 point) {
         var position = BlockPos.containing(point);
-        return !host.hasChunkAt(position) || !host.getWorldBorder().isWithinBounds(position)
+        return !hasChunkAt(host, position) || !host.getWorldBorder().isWithinBounds(position)
                 || !host.mayInteract(player, position);
     }
 

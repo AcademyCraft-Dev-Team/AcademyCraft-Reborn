@@ -77,7 +77,7 @@ public final class EntityDeathRuntime {
                         target.getUUID(), error);
             }
             if (!COMPLETED.contains(target)) {
-                // A cancelled callback may heal, replace credit or clear the combat tracker.
+                // A canceled callback may heal, replace credit or clear the combat tracker.
                 // Keep the lethal receipt and its captured attribution authoritative.
                 enforceDepletedHealth(target);
                 attempt.simulating = true;

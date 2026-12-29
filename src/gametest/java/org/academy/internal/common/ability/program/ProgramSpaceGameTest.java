@@ -71,6 +71,7 @@ import java.util.Objects;
 import java.util.UUID;
 
 import static org.academy.api.common.ability.program.ProgramValueTypes.*;
+import static org.academy.api.server.ability.WorldBlockTargets.hasChunkAt;
 import static org.academy.internal.common.entitycontrol.GameTestAttributes.requireAttribute;
 
 /** Restricted test-only policy, never installed in a client, ordinary server, or an addon session. */
@@ -145,7 +146,7 @@ public final class ProgramSpaceGameTest {
             var localPhase = new Run(player).address(local, netherPos);
             check((boolean) localPhase.get("available").value(), "Far loaded local projection is unavailable");
             var missing = new Run(player).address(remote, absent);
-            check(!(boolean) missing.get("available").value() && !remote.hasChunkAt(absent), "A read loaded a chunk");
+            check(!(boolean) missing.get("available").value() && !hasChunkAt(remote, absent), "A read loaded a chunk");
             var repeat = new Run(player, ProgramActionTransaction.sequential());
             var ready = repeat.load(remote, netherPos);
             check(ready.directive() == ProgramNodeStep.Directive.CONTINUE
@@ -660,7 +661,7 @@ public final class ProgramSpaceGameTest {
             var missing = newAction();
             check(missing.load(remote, absent).directive() == ProgramNodeStep.Directive.RETRY, "Expected an async scan");
             after(22, () -> {
-                check(!ticket(absent) && !remote.hasChunkAt(absent), "Generated a missing chunk");
+                check(!ticket(absent) && !hasChunkAt(remote, absent), "Generated a missing chunk");
                 try {
                     missing.load(remote, absent);
                     throw new IllegalStateException("Accepted a missing chunk");
@@ -669,12 +670,12 @@ public final class ProgramSpaceGameTest {
                             "Unexpected scan result: " + denied.diagnostic());
                 }
                 missing.transaction.abort();
-                check(!remote.hasChunkAt(pos), "Fixture never unloaded");
+                check(!hasChunkAt(remote, pos), "Fixture never unloaded");
                 var cancelled = newAction();
                 check(cancelled.load(remote, pos).directive() == ProgramNodeStep.Directive.RETRY, "No preflight to abort");
                 cancelled.transaction.abort();
                 after(22, () -> {
-                    check(!ticket(pos) && !remote.hasChunkAt(pos), "A cancelled scan later added a ticket");
+                    check(!ticket(pos) && !hasChunkAt(remote, pos), "A cancelled scan later added a ticket");
                     await(newAction(), Finish.REVOKE);
                 });
             });
@@ -740,7 +741,7 @@ public final class ProgramSpaceGameTest {
             var start = pos.atY(140);
             var end = new BlockPos((player.getBlockX() & ~15) + 8, 90, (player.getBlockZ() & ~15) + 8);
             var home = player.level();
-            check(start.distSqr(end) > 64 * 64 && home.hasChunkAt(end), "Invalid long transfer fixture");
+            check(start.distSqr(end) > 64 * 64 && hasChunkAt(home, end), "Invalid long transfer fixture");
             var target = new Victim(remote);
             var center = Vec3.atCenterOf(start);
             target.setPos(center.x, center.y, center.z);
@@ -756,7 +757,7 @@ public final class ProgramSpaceGameTest {
                 rejected.migrate(transferInputs(rejected, target, start, absent));
                 throw new IllegalStateException("Zero dimension loaded missing endpoint");
             } catch (ProgramActionTransaction.SettlementException expected) {
-                check(cp() == before && !home.hasChunkAt(absent), "Denied transfer paid or loaded chunk");
+                check(cp() == before && !hasChunkAt(home, absent), "Denied transfer paid or loaded chunk");
             }
             var run = new Run(player, MeltdownerProgramNodeCatalog.MELTDOWNER,
                     new ServerMeltdownerProgramRuntime(player), ProgramActionTransaction.sequential());

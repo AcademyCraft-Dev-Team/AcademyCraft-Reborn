@@ -20,7 +20,7 @@ import java.util.Objects;
  *
  * <p>Cells carry host-world positions and the exact loaded block states. Block-entity content
  * is represented by a canonical full-payload digest, including unopened loot and item components.
- * Neighbour-dependent shapes are observed separately by the bounded planner. This value is
+ * Neighbor-dependent shapes are observed separately by the bounded planner. This value is
  * evidence only; it neither loads chunks nor grants a capture, a lease or a world write.</p>
  */
 public record CaptureSourceSnapshot(List<Cell> cells) {

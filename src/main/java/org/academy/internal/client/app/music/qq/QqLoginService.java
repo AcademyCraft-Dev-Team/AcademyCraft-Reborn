@@ -9,6 +9,7 @@ import java.io.BufferedReader;
 import java.io.IOException;
 import java.io.InputStreamReader;
 import java.net.HttpURLConnection;
+import java.net.URI;
 import java.net.URL;
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
@@ -113,7 +114,7 @@ public final class QqLoginService {
         }, EXECUTOR);
     }
 
-    public static CompletableFuture<LoginState> pollLogin(String qrsig) {
+    public static CompletableFuture<LoginState> pollLogin(@Nullable String qrsig) {
         return CompletableFuture.supplyAsync(() -> {
             try {
                 if (qrsig == null || qrsig.isBlank()) {
@@ -278,7 +279,7 @@ public final class QqLoginService {
             formBody.append(URLEncoder.encode(entry.getValue(), StandardCharsets.UTF_8));
         }
 
-        var connection = (HttpURLConnection) new URL(AUTHORIZE_URL).openConnection();
+        var connection = (HttpURLConnection) URI.create(AUTHORIZE_URL).toURL().openConnection();
         connection.setRequestMethod("POST");
         connection.setInstanceFollowRedirects(false);
         connection.setDoOutput(true);
@@ -351,7 +352,7 @@ public final class QqLoginService {
             appendFormField(formBody, "auth_time", String.valueOf(System.currentTimeMillis() / 1000));
             appendFormField(formBody, "ui", ui);
 
-            var connection = (HttpURLConnection) new URL(AUTHORIZE_URL).openConnection();
+            var connection = (HttpURLConnection) URI.create(AUTHORIZE_URL).toURL().openConnection();
             connection.setRequestMethod("POST");
             connection.setInstanceFollowRedirects(false);
             connection.setDoOutput(true);
@@ -409,7 +410,7 @@ public final class QqLoginService {
             body.add("comm", comm);
             body.add("req", req);
 
-            connection = (HttpURLConnection) new URL(MUSICU_URL).openConnection();
+            connection = (HttpURLConnection) URI.create(MUSICU_URL).toURL().openConnection();
             connection.setRequestMethod("POST");
             connection.setDoOutput(true);
             connection.setConnectTimeout(12000);
@@ -456,7 +457,7 @@ public final class QqLoginService {
         var responseKey = "";
         JsonObject data = null;
         try {
-            var parsed = JsonParser.parseString(responseBody == null ? "" : responseBody);
+            var parsed = JsonParser.parseString(Objects.toString(responseBody, ""));
             if (parsed.isJsonObject()) {
                 var root = parsed.getAsJsonObject();
                 rootCode = readResponseCode(root);
@@ -491,7 +492,7 @@ public final class QqLoginService {
         return new LoginExchangeResult(rootCode, serviceCode, responseKey, CredentialSource.NONE, null);
     }
 
-    private static @Nullable QqCredential credentialFromData(@Nullable JsonObject data, Map<String, String> cookies) {
+    private static @Nullable QqCredential credentialFromData(@Nullable JsonObject data, @Nullable Map<String, String> cookies) {
         if (data == null) {
             return null;
         }
@@ -521,7 +522,7 @@ public final class QqLoginService {
         return credential.isValid() ? credential : null;
     }
 
-    private static @Nullable QqCredential credentialFromCookies(Map<String, String> cookies) {
+    private static @Nullable QqCredential credentialFromCookies(@Nullable Map<String, String> cookies) {
         if (cookies == null || cookies.isEmpty()) {
             return null;
         }
@@ -532,7 +533,7 @@ public final class QqLoginService {
         return credential.isValid() ? credential : null;
     }
 
-    private static @Nullable JsonObject getObject(JsonObject object, String key) {
+    private static @Nullable JsonObject getObject(@Nullable JsonObject object, String key) {
         if (object == null || !object.has(key) || !object.get(key).isJsonObject()) {
             return null;
         }
@@ -550,7 +551,7 @@ public final class QqLoginService {
         }
     }
 
-    private static int readResponseCode(JsonObject object) {
+    private static int readResponseCode(@Nullable JsonObject object) {
         if (object == null || !object.has("code") || object.get("code").isJsonNull()) {
             return Integer.MIN_VALUE;
         }
@@ -694,7 +695,7 @@ public final class QqLoginService {
     private static @Nullable String requestLoginJumpCode() {
         HttpURLConnection connection = null;
         try {
-            connection = (HttpURLConnection) new URL(LOGIN_JUMP_URL).openConnection();
+            connection = (HttpURLConnection) URI.create(LOGIN_JUMP_URL).toURL().openConnection();
             connection.setRequestMethod("GET");
             connection.setInstanceFollowRedirects(false);
             connection.setRequestProperty("User-Agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36");
@@ -922,7 +923,7 @@ public final class QqLoginService {
     }
 
     private static void updateStatus(String text) {
-        lastStatusText = text == null || text.isBlank() ? "QQ 音乐：未登录" : text;
+        lastStatusText = text.isBlank() ? "QQ 音乐：未登录" : text;
     }
 
     private static synchronized void clearAuthSessionCookies() {
@@ -937,7 +938,7 @@ public final class QqLoginService {
         }
     }
 
-    private static String summarize(String text) {
+    private static String summarize(@Nullable String text) {
         if (text == null) {
             return "";
         }
@@ -959,7 +960,7 @@ public final class QqLoginService {
         return null;
     }
 
-    private static @Nullable String extractCode(@Nullable String... candidates) {
+    private static @Nullable String extractCode(@Nullable String @Nullable ... candidates) {
         if (candidates == null) {
             return null;
         }
@@ -975,7 +976,7 @@ public final class QqLoginService {
         return null;
     }
 
-    private static @Nullable String extractPortalCode(@Nullable String... candidates) {
+    private static @Nullable String extractPortalCode(@Nullable String @Nullable ... candidates) {
         if (candidates == null) {
             return null;
         }
@@ -991,7 +992,7 @@ public final class QqLoginService {
         return null;
     }
 
-    private static @Nullable String extractNumericField(String body, String fieldName) {
+    private static @Nullable String extractNumericField(@Nullable String body, String fieldName) {
         if (body == null || body.isBlank()) {
             return null;
         }
@@ -1009,7 +1010,7 @@ public final class QqLoginService {
         return numericMatcher.find() ? numericMatcher.group(1) : null;
     }
 
-    private static @Nullable String extractCallbackCode(String body) {
+    private static @Nullable String extractCallbackCode(@Nullable String body) {
         if (body == null || body.isBlank()) {
             return null;
         }
@@ -1041,7 +1042,7 @@ public final class QqLoginService {
         builder.append(URLEncoder.encode(value, StandardCharsets.UTF_8));
     }
 
-    private static @Nullable String firstNonBlank(String... values) {
+    private static @Nullable String firstNonBlank(@Nullable String @Nullable ... values) {
         if (values == null) {
             return null;
         }
@@ -1053,7 +1054,7 @@ public final class QqLoginService {
         return null;
     }
 
-    private static @Nullable String extractNextUrl(String body, @Nullable String refresh) {
+    private static @Nullable String extractNextUrl(@Nullable String body, @Nullable String refresh) {
         if (refresh != null && !refresh.isBlank()) {
             var refreshMatcher = META_REFRESH_PATTERN.matcher(refresh);
             if (refreshMatcher.find()) {
@@ -1081,7 +1082,7 @@ public final class QqLoginService {
         return null;
     }
 
-    private static synchronized void captureCookies(HttpURLConnection connection, Map<String, String> target) {
+    private static synchronized void captureCookies(@Nullable HttpURLConnection connection, @Nullable Map<String, String> target) {
         if (connection == null || target == null) {
             return;
         }
@@ -1103,7 +1104,7 @@ public final class QqLoginService {
         }
     }
 
-    private static String buildCookieHeader(Map<String, String> cookies) {
+    private static String buildCookieHeader(@Nullable Map<String, String> cookies) {
         if (cookies == null || cookies.isEmpty()) {
             return "";
         }
@@ -1120,7 +1121,7 @@ public final class QqLoginService {
         return builder.toString();
     }
 
-    private static String buildCookieHeader(String... parts) {
+    private static String buildCookieHeader(@Nullable String @Nullable ... parts) {
         var builder = new StringBuilder();
         if (parts == null) {
             return "";

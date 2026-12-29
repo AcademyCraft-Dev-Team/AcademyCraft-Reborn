@@ -15,7 +15,6 @@ import org.academy.internal.common.ability.program.registry.ProgramNodeExecutor;
 import org.jspecify.annotations.Nullable;
 
 import java.util.*;
-import java.util.function.LongSupplier;
 
 /**
  * Shared-VM execution gateway for vector-manipulation programs.
@@ -99,17 +98,6 @@ public final class AcceleratorProgramExecutionBridge {
             AcceleratorProgramRuntime runtime,
             ProgramActionTransaction transaction
     ) {
-        return execute(program, gameTime, runtime, transaction, null, null);
-    }
-
-    private static ProgramVmResult execute(
-            CompiledProgram program,
-            long gameTime,
-            AcceleratorProgramRuntime runtime,
-            ProgramActionTransaction transaction,
-            ProgramInvocationContext invocation,
-            LongSupplier worldGameTime
-    ) {
         Objects.requireNonNull(program, "program");
         Objects.requireNonNull(runtime, "runtime");
         Objects.requireNonNull(transaction, "transaction");
@@ -118,7 +106,7 @@ public final class AcceleratorProgramExecutionBridge {
                 MAX_FUEL,
                 AbilityProgramDefinitions.require(
                         AcceleratorProgramNodeCatalog.ACCELERATOR).executors(),
-                new ProgramExecutionFrame(transaction, runtime, invocation, worldGameTime)
+                new ProgramExecutionFrame(transaction, runtime)
         );
     }
 
@@ -323,11 +311,13 @@ public final class AcceleratorProgramExecutionBridge {
                     ProgramVmDiagnostic.structureFailure(result),
                     statusDetail(result));
         }
-        if (includeStructure && operation.structure() == null) {
+        var structure = includeStructure ? operation.structure() : null;
+        if (includeStructure && structure == null) {
             throw new ProgramActionFailure(ProgramVmDiagnostic.ACTION_REJECTED,
                     statusDetail(result, "structure_missing"));
         }
-        if (includeControl && operation.control() == null) {
+        var control = includeControl ? operation.control() : null;
+        if (includeControl && control == null) {
             throw new ProgramActionFailure(ProgramVmDiagnostic.ACTION_REJECTED,
                     statusDetail(result, "control_missing"));
         }
@@ -336,16 +326,16 @@ public final class AcceleratorProgramExecutionBridge {
                 ProgramValueTypes.STRUCTURE_OPERATION_RESULT,
                 result
         ));
-        if (includeStructure && operation.structure() != null) {
+        if (structure != null) {
             outputs.put("structure", new ProgramValue<>(
                     ProgramValueTypes.STRUCTURE_REFERENCE,
-                    operation.structure()
+                    structure
             ));
         }
-        if (includeControl && operation.control() != null) {
+        if (control != null) {
             outputs.put("control", new ProgramValue<>(
                     ProgramValueTypes.STRUCTURE_CONTROL,
-                    operation.control()
+                    control
             ));
         }
         return ProgramNodeStep.next("flow", outputs);

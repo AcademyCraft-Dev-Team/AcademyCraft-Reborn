@@ -55,6 +55,8 @@ import org.misaka.api.common.network.packet.PacketType;
 
 import java.util.*;
 
+import static org.academy.api.server.ability.WorldBlockTargets.hasChunkAt;
+
 public class LightningStorm extends Skill {
     private static final int STRIKE_COUNT = 21;
     private static final float RADIUS = 8.0f;
@@ -206,7 +208,7 @@ public class LightningStorm extends Skill {
             var skill = Skills.LIGHTNING_STORM.get();
             var milestone = skill.getEffectiveProficiencyMilestone(player);
             var center = WorldBlockTargets.aimedPoint(player, milestone >= 2 ? 60.0 : 50.0);
-            if (!player.level().hasChunkAt(BlockPos.containing(center))) return;
+            if (!hasChunkAt(player.level(), BlockPos.containing(center))) return;
             skill.executeActive(player,
                     (context, _) -> {
                         AbilitySystemServer.registerContext(new Context(player, center, context.milestone(), packet.ignite));

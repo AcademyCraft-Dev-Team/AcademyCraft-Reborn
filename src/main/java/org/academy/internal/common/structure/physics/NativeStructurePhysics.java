@@ -126,8 +126,8 @@ public final class NativeStructurePhysics implements AutoCloseable {
             var occupied = new ArrayList<AABB>();
             int dynamicBoxes = 0;
             for (var handle : handles) {
-                var geometry = StructureContexts.call(handle, ignored -> NativeStructurePhysicsGeometry.captureStructure(
-                        runtime.storageLevel(handle.reference()).orElseThrow()));
+                var geometry = Objects.requireNonNull(StructureContexts.call(handle, ignored ->
+                        NativeStructurePhysicsGeometry.captureStructure(runtime.storageLevel(handle.reference()).orElseThrow())));
                 captured.put(handle, geometry);
                 dynamicBoxes = Math.addExact(dynamicBoxes, geometry.boxes().size());
                 if (!geometry.boxes().isEmpty()) {
@@ -847,8 +847,9 @@ public final class NativeStructurePhysics implements AutoCloseable {
                 int dynamicBoxes = 0;
                 for (var member : members.values()) {
                     var handle = member.requireHandle();
-                    var next = StructureContexts.call(handle, ignored ->
-                            NativeStructurePhysicsGeometry.captureStructure(runtime.storageLevel(handle.reference()).orElseThrow()));
+                    var next = Objects.requireNonNull(StructureContexts.call(handle, ignored ->
+                            NativeStructurePhysicsGeometry.captureStructure(
+                                    runtime.storageLevel(handle.reference()).orElseThrow())));
                     geometry.put(member, next);
                     dynamicBoxes += next.boxes().size();
                     if (!next.boxes().isEmpty()) requireContained(next.bounds(), handle.pose());

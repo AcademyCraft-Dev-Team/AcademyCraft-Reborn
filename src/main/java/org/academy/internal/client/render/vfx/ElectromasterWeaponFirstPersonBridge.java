@@ -21,7 +21,7 @@ public final class ElectromasterWeaponFirstPersonBridge implements EffectRendere
     }
 
     private static void renderFirstPersonSweep(PoseStack poseStack, SubmitNodeCollector collector,
-                                               int packedLight, float handSide, float progress) {
+                                               float handSide, float progress) {
         for (var i = 0; i < FirstPersonSweepGeometry.IRON_SAND_PARTICLES; i++) {
             var point = FirstPersonSweepGeometry.ironSandPosition(handSide, progress, i);
             var scale = FirstPersonSweepGeometry.ironSandScale(i);
@@ -81,7 +81,7 @@ public final class ElectromasterWeaponFirstPersonBridge implements EffectRendere
             var progress = SweepAnimationTimeline.progress(
                     entry, currentTick, ElectromasterWeaponVfx.SWEEP_DURATION_TICKS);
             if (progress < 0.0f || progress >= 1.0f) continue;
-            renderFirstPersonSweep(poseStack, collector, packedLight, handSide, progress);
+            renderFirstPersonSweep(poseStack, collector, handSide, progress);
         }
     }
 

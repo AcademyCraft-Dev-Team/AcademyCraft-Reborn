@@ -155,9 +155,11 @@ public final class ChunkMapSelection {
 
     /** Applies the exact candidate seen in preview, but never to a different source snapshot. */
     public boolean apply(Candidate candidate) {
-        if (!candidate.valid() || candidate.original() != source || source.equals(candidate.replacement())) return false;
-        source = candidate.replacement();
-        return true;
+        if (candidate.valid() && candidate.original() == source && !source.equals(candidate.replacement())) {
+            source = candidate.replacement();
+            return true;
+        }
+        return false;
     }
 
     public boolean setTarget(Anchor next) {

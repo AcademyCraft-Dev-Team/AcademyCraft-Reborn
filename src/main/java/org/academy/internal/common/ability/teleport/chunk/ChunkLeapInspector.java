@@ -17,7 +17,7 @@ import java.util.List;
  * Reads a short, human-readable summary of one chunk: what its surface is, where it is, and roughly
  * what it is made of.
  *
- * <p>The map raster carries colours only, which is enough to navigate but not enough to judge whether a
+ * <p>The map raster carries colors only, which is enough to navigate but not enough to judge whether a
  * swap is a good idea. This reads the real blocks server-side — in any dimension, including ones the
  * client has no {@code ClientLevel} for — so the player can inspect a target before committing to it.
  *

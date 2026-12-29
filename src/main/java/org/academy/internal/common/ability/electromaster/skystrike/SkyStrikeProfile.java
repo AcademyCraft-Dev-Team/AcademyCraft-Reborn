@@ -2,19 +2,19 @@ package org.academy.internal.common.ability.electromaster.skystrike;
 
 public enum SkyStrikeProfile {
     LIGHTNING_STORM(
-            0, 68.0f, 48.0f, 1.3f,
+            0, 48.0f, 1.3f,
             5, 0, 8,
             1.0f, 6.0f, 4.0f,
             0.08f, 3.0f, 24.0f, 0.18f,
-            0.06f, 6.0f, 24.0f, 0.20f,
+            0.06f, 24.0f, 0.20f,
             1.8f, 1.0f, false
     ),
     THUNDERCLAP(
-            1, 68.0f, 72.0f, 3.1f,
+            1, 72.0f, 3.1f,
             12, 20, 24,
             1.5f, 14.0f, 6.0f,
             0.22f, 4.0f, 32.0f, 0.22f,
-            0.35f, 6.0f, 32.0f, 0.35f,
+            0.35f, 32.0f, 0.35f,
             5.0f, 2.0f, true
     );
 
@@ -42,7 +42,6 @@ public enum SkyStrikeProfile {
 
     SkyStrikeProfile(
             int wireId,
-            float lifetimeTicks,
             float columnHeight,
             float columnWidth,
             int aerialArcCount,
@@ -56,7 +55,6 @@ public enum SkyStrikeProfile {
             float feedbackRange,
             float flashCap,
             float shakeDegrees,
-            float shakeDurationTicks,
             float shakeRange,
             float shakeCapDegrees,
             float thunderVolume,
@@ -64,7 +62,7 @@ public enum SkyStrikeProfile {
             boolean restrike
     ) {
         this.wireId = wireId;
-        this.lifetimeTicks = lifetimeTicks;
+        this.lifetimeTicks = 68.0f;
         this.columnHeight = columnHeight;
         this.columnWidth = columnWidth;
         this.aerialArcCount = aerialArcCount;
@@ -78,7 +76,7 @@ public enum SkyStrikeProfile {
         this.feedbackRange = feedbackRange;
         this.flashCap = flashCap;
         this.shakeDegrees = shakeDegrees;
-        this.shakeDurationTicks = shakeDurationTicks;
+        this.shakeDurationTicks = 6.0f;
         this.shakeRange = shakeRange;
         this.shakeCapDegrees = shakeCapDegrees;
         this.thunderVolume = thunderVolume;

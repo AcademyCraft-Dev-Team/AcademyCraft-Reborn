@@ -53,6 +53,8 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.WeakHashMap;
 
+import static org.academy.api.server.ability.WorldBlockTargets.hasChunkAt;
+
 /**
  * Server-authoritative interaction sessions for plot-backed structures. Mining is clocked only by
  * server ticks; progress, tool wear, loot and experience are owned here. Placement and use are
@@ -452,8 +454,10 @@ public final class SubLevelInteractionController implements StructureInteraction
         }
         boolean[] completed = {false};
         try {
-            StructureContexts.run(handle, context ->
-                    completed[0] = destroyBlock(session, validated, blockState, blockEntity));
+            StructureContexts.run(handle, context -> {
+                destroyBlock(session, validated, blockState, blockEntity);
+                completed[0] = true;
+            });
         } catch (RuntimeException | Error failure) {
             AcademyCraft.LOGGER.error("SubLevel mining commit failed for {} at {}", session.reference,
                     session.local, failure);
@@ -470,8 +474,8 @@ public final class SubLevelInteractionController implements StructureInteraction
         return terminalReceipt(session, completed[0] ? MiningStatus.COMPLETED : MiningStatus.REJECTED);
     }
 
-    private boolean destroyBlock(Session session, StructureHit hit, BlockState state,
-                                 @Nullable BlockEntity blockEntity) {
+    private void destroyBlock(Session session, StructureHit hit, BlockState state,
+                              @Nullable BlockEntity blockEntity) {
         var actor = session.actor;
         var storage = session.runtime.storage();
         var level = storage.level();
@@ -535,7 +539,6 @@ public final class SubLevelInteractionController implements StructureInteraction
             session.host.sendParticles(new BlockParticleOption(
                             ParticleTypes.BLOCK, adjusted),
                     center.x, center.y, center.z, 24, 0.25, 0.25, 0.25, 0.05);
-            return true;
         } catch (RuntimeException | Error failure) {
             SubLevelMiningRecovery.retain(session.server, drops, failure);
             throw failure;
@@ -602,7 +605,7 @@ public final class SubLevelInteractionController implements StructureInteraction
         int maxZ = (int) Math.floor(Math.nextDown(bounds.maxZ));
         if ((long) (maxX - minX + 1) * (maxY - minY + 1) * (maxZ - minZ + 1) > MAX_HOST_CELLS) return true;
         for (var cell : BlockPos.betweenClosed(minX, minY, minZ, maxX, maxY, maxZ)) {
-            if (host.isOutsideBuildHeight(cell) || !host.hasChunkAt(cell)
+            if (host.isOutsideBuildHeight(cell) || !hasChunkAt(host, cell)
                     || !host.getWorldBorder().isWithinBounds(cell) || !host.mayInteract(actor, cell)) return true;
         }
         return false;
@@ -645,7 +648,7 @@ public final class SubLevelInteractionController implements StructureInteraction
         }
         for (var observer : session.observers) {
             if (result.size() > MAX_OBSERVERS) break;
-            if (observer.connection != null && observer.connection.isAcceptingMessages()
+            if (SubLevelMiningRules.acceptsMessages(observer)
                     && observer.level() == session.host) {
                 result.add(observer);
             }
@@ -740,7 +743,6 @@ public final class SubLevelInteractionController implements StructureInteraction
         private final ServerLevel host;
         private final SubLevelRuntime runtime;
         private final SubLevel subLevel;
-        private final SubLevelId id;
         private final StructureRef reference;
         private final UUID runtimeId;
         private final BlockPos local;
@@ -768,7 +770,6 @@ public final class SubLevelInteractionController implements StructureInteraction
             this.host = actor.level();
             this.runtime = runtime;
             this.subLevel = subLevel;
-            this.id = subLevel.id();
             this.reference = observation.block().structure();
             this.runtimeId = observation.runtimeId();
             this.local = observation.block().localPosition();
@@ -808,7 +809,7 @@ public final class SubLevelInteractionController implements StructureInteraction
             var storage = entry.storage();
             var plotPosition = storage.worldPosition(subLevel.plot(), local);
             var plotLevel = storage.level();
-            if (!plotLevel.hasChunkAt(plotPosition)) return true;
+            if (!hasChunkAt(plotLevel, plotPosition)) return true;
             var state = storage.blockState(subLevel.plot(), local);
             var entity = storage.blockEntity(subLevel.plot(), local);
             return entity != blockEntity

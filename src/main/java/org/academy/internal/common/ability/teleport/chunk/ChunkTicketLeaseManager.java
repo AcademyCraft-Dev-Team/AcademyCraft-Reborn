@@ -51,7 +51,7 @@ public final class ChunkTicketLeaseManager {
     private static final Map<String, Lease> LEASES = new HashMap<>();
     private static final Map<String, EntityWait> ENTITY_WAITS = new HashMap<>();
     private static final int ENTITY_LOAD_TIMEOUT = 200;
-    /** Desired-but-maybe-not-yet-materialised view leases, drained on tick. */
+    /** Desired-but-maybe-not-yet-materialized view leases, drained on tick. */
     private static final Map<String, ViewLease> VIEW_LEASES = new HashMap<>();
     private static final Map<ChunkKey, Integer> REFS = new HashMap<>();
 
@@ -98,7 +98,7 @@ public final class ChunkTicketLeaseManager {
     /**
      * Keeps every chunk of {@code region} loaded until {@code owner} is released.
      *
-     * @param radius extra ticket radius, so neighbours provide light and collision context
+     * @param radius extra ticket radius, so neighbors provide light and collision context
      */
     public static synchronized @Nullable Lease acquire(ServerLevel level, String owner, ChunkLeapRegion region, int radius) {
         return acquire(level, owner, region, radius, ChunkLeapTickets.MAP_VIEW.get());
@@ -108,7 +108,7 @@ public final class ChunkTicketLeaseManager {
         return acquire(level, owner, region, 0, ChunkLeapTickets.SPATIAL_TRANSFER.get());
     }
 
-    private static @Nullable Lease acquire(ServerLevel level, String owner, ChunkLeapRegion region, int radius, TicketType type) {
+    private static @Nullable Lease acquire(@Nullable ServerLevel level, @Nullable String owner, @Nullable ChunkLeapRegion region, int radius, TicketType type) {
         if (level == null || owner == null || owner.isBlank() || region == null) return null;
         var chunks = new ArrayList<ChunkPos>();
         for (var x = region.minChunkX(); x <= region.maxChunkX() && chunks.size() < IMMEDIATE_LEASE_CAP; x++) {
@@ -154,7 +154,7 @@ public final class ChunkTicketLeaseManager {
 
     /**
      * Acquires {@code owner} and returns a future that completes once every chunk of {@code region} is
-     * at {@code ChunkStatus.FULL}, including the neighbour radius held for lighting and collision context.
+     * at {@code ChunkStatus.FULL}, including the neighbor radius held for lighting and collision context.
      * Never blocks the server thread.
      */
     public static CompletableFuture<Void> acquireAndLoad(ServerLevel level, String owner, ChunkLeapRegion region) {
@@ -234,11 +234,12 @@ public final class ChunkTicketLeaseManager {
     // ---------------------------------------------------------------- budgeted (map view)
 
     /**
-     * Records the desired view rectangle for {@code owner}. Tickets are materialised by
+     * Records the desired view rectangle for {@code owner}. Tickets are materialized by
      * {@link #drainViewLeases()} over subsequent ticks; replacing the region (pan/zoom) or calling
      * {@link #cancelViewLease} converges without a spike.
      */
-    public static synchronized void requestViewLease(@Nullable ServerLevel level, String owner, @Nullable ChunkLeapRegion region) {
+    public static synchronized void requestViewLease(@Nullable ServerLevel level, @Nullable String owner,
+            @Nullable ChunkLeapRegion region) {
         if (level == null || owner == null || owner.isBlank() || region == null) return;
         var existing = VIEW_LEASES.get(owner);
         if (existing != null && existing.level == level) {
@@ -257,7 +258,7 @@ public final class ChunkTicketLeaseManager {
 
     private static ChunkLeapRegion clampViewRegion(ChunkLeapRegion region) {
         if (region.chunkCount() <= VIEW_LEASE_CAP) return region;
-        // Shrink around the centre until the area fits.
+        // Shrink around the center until the area fits.
         var width = region.width();
         var height = region.height();
         while ((long) width * height > VIEW_LEASE_CAP) {
@@ -323,7 +324,7 @@ public final class ChunkTicketLeaseManager {
                 acquireTicket(lease.level, ChunkPos.unpack(posLong));
                 additions--;
             }
-            // Cancelled and fully drained: forget the entry.
+            // Canceled and fully drained: forget the entry.
             if (lease.region == null && lease.held.isEmpty()) {
                 iterator.remove();
             }

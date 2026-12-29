@@ -134,7 +134,7 @@ public final class TemporalPresentationClock {
         boolean paused = mc.isPaused();
         var clock = ENTITY_CLOCKS.computeIfAbsent(
                 entity,
-                e -> new EntityClock(0.0D, frameNanos, frameId, effectiveEntityRate(e))
+                e -> new EntityClock(frameNanos, frameId, effectiveEntityRate(e))
         );
         if (clock.lastFrameId != frameId) {
             stepClock(entity, clock, frameNanos, frameId, paused);
@@ -250,8 +250,7 @@ public final class TemporalPresentationClock {
         long lastFrameId;
         double lastRate;
 
-        EntityClock(double initialTicks, long initialNanos, long initialFrameId, double initialRate) {
-            this.ticks = initialTicks;
+        EntityClock(long initialNanos, long initialFrameId, double initialRate) {
             this.lastNanos = initialNanos;
             this.lastFrameId = initialFrameId;
             this.lastRate = initialRate;

@@ -42,7 +42,7 @@ public final class DarkmatterProgramNodeCatalog implements ProgramNodeLookup {
         put(result, DarkmatterProgramNodeIds.DARKMATTER_INTERFERENCE, new FixedNodeType<>(
                 Codec.intRange(1, 3).optionalFieldOf("duration_seconds", 2).codec(),
                 darkmatterCutSchema(), ProgramNodeRole.ACTION, ProgramNodePurity.ACTION,
-                capabilityScope(AcademyCraft.academy(SkillNames.DARKMATTER_RADIATION))));
+                capabilityScope(AcademyCraft.academy(SkillNames.DARKMATTER_INTERFERENCE))));
         put(result, DarkmatterProgramNodeIds.CREATE_BEETLE, powerType(
                 createBeetleSchema(), DarkmatterProgramCapabilities.CREATE_BEETLE));
         types = Map.copyOf(result);

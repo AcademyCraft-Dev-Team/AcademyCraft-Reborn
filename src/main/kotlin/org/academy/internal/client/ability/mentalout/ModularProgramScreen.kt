@@ -4678,7 +4678,6 @@ class ModularProgramScreen(private val session: ModularProgramEditorSession) :
         private const val SECTION_BACKGROUND = 0x14000000
         private const val CANVAS_BACKGROUND = 0x28000000
         private const val CONTROL_BACKGROUND = 0x16000000
-        private const val INPUT_BACKGROUND = 0x28000000
         private const val ROW_BACKGROUND = 0x14FFFFFF
         private const val HOVER_BACKGROUND = 0x2AFFFFFF
         private const val SELECTED_BACKGROUND = 0x30FFFFFF
@@ -4711,9 +4710,6 @@ class ModularProgramScreen(private val session: ModularProgramEditorSession) :
         private val TOOL_LABELS = arrayOf(
             "delete", "copy", "paste", "undo", "redo", "auto_layout", "fit",
             "export", "import", "save", "restore", "upgrade_numeric"
-        )
-        private val TOOL_GLYPHS = arrayOf(
-            "X", "C", "P", "<", ">", "A", "F", "E", "I", "S", "R", "U"
         )
 
         @JvmStatic
@@ -5022,16 +5018,6 @@ class ModularProgramScreen(private val session: ModularProgramEditorSession) :
                 ProgramUiGraphics.HEADING_FONT_SIZE,
                 maxWidth.toFloat()
             )
-        }
-
-        private fun renderInstrumentFrame(
-            graphics: ProgramUiGraphics,
-            x: Int,
-            y: Int,
-            width: Int,
-            height: Int
-        ) {
-            SkillChromeDraw.drawTerminalFrame(graphics, x, y, width, height, bgColor = 0x00000000)
         }
 
         private fun renderSection(

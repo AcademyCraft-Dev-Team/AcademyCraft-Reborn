@@ -49,6 +49,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
+import static org.academy.api.server.ability.WorldBlockTargets.hasChunkAt;
+
 /** Shared program semantics over the same exclusive lease used by direct structure skills. */
 @EventBusSubscriber(modid = AcademyCraft.MOD_ID)
 public final class SubLevelProgramControl {
@@ -172,7 +174,7 @@ public final class SubLevelProgramControl {
         var destination = target == null ? subLevel.pose().localToWorldPoint(localPoint)
                 : new Vec3(target.x(), target.y(), target.z());
         var block = BlockPos.containing(destination);
-        if (!player.level().hasChunkAt(block) || !player.level().isInWorldBounds(block)
+        if (!hasChunkAt(player.level(), block) || !player.level().isInWorldBounds(block)
                 || !player.level().getWorldBorder().isWithinBounds(block)) return rejected("target_unavailable");
         if (!reach.permitsPoint(player.level(), destination)) {
             return rejected("target_out_of_range");

@@ -283,7 +283,7 @@ public final class ExternalAttachmentFields {
      * Restores the real stored value of an external numerical attachment field on the player
      * back to the pristine initial value produced when a brand-new attachment instance is created.
      */
-    public static RestoreOutcome restoreField(ServerPlayer player, String fieldId) {
+    public static RestoreOutcome restoreField(@Nullable ServerPlayer player, @Nullable String fieldId) {
         if (player == null || fieldId == null || fieldId.isBlank()) return RestoreOutcome.UNAVAILABLE;
         var level = player.level();
         if (!level.getServer().isSameThread()) {

@@ -71,7 +71,7 @@ public final class ElectricAttachmentEmitter {
                             (float) Math.sin(a) * (r + jitter), width * taper, 0);
                 }
                 float fade = impact ? 1 - time / duration : 0.82f + unit(seed, i + 40) * 0.18f;
-                emit(ctx, path, group, seed + i, alpha * fade, "electricity");
+                emit(ctx, path, group, seed + i, alpha * fade);
             }
         };
     }
@@ -117,7 +117,7 @@ public final class ElectricAttachmentEmitter {
             float taper = thickness == null ? 1 : Math.clamp(thickness.get(at), 0, 8);
             curve.addPoint(pos.x(), pos.y(), pos.z(), width * taper, depth);
         }
-        emit(ctx, curve, group, remaining[0]--, opacity, "electricity");
+        emit(ctx, curve, group, remaining[0]--, opacity);
         for (var branch : path.branches()) {
             int at = Math.clamp((int) (frames.size() * branch.attachmentProgress()), 0, frames.size() - 1);
             var frame = frames.get(at);

@@ -54,6 +54,8 @@ import java.util.Optional;
 import java.util.UUID;
 import java.util.function.Supplier;
 
+import static org.academy.api.server.ability.WorldBlockTargets.hasChunkAt;
+
 /** A bounded real-world container prototype. Each persistent identity exclusively owns one level. */
 @EventBusSubscriber(modid = AcademyCraft.MOD_ID)
 public final class NativeStructureRuntime implements StructureBackend {
@@ -523,7 +525,7 @@ public final class NativeStructureRuntime implements StructureBackend {
             dirty = false;
             return true;
         } catch (IOException | RuntimeException failure) {
-            // The atomic replace leaves the previous checkpoint intact on disk.
+            // Atomic replacement leaves the previous checkpoint intact on disk.
             manifest.putAll(entries);
             AcademyCraft.LOGGER.error("Physics region rebase persistence failed; previous bounds retained", failure);
             return false;
@@ -835,7 +837,7 @@ public final class NativeStructureRuntime implements StructureBackend {
             var host = server.getLevel(ResourceKey.create(Registries.DIMENSION, reference.dimension()));
             var pose = pose();
             var anchor = NativeStructureProjectionEntity.anchor(pose, viewCache.view());
-            if (host == null || !host.hasChunkAt(BlockPos.containing(anchor))) {
+            if (host == null || !hasChunkAt(host, BlockPos.containing(anchor))) {
                 discardProjection();
                 presentation = StructurePresentationStatus.HOST_UNAVAILABLE;
                 return;

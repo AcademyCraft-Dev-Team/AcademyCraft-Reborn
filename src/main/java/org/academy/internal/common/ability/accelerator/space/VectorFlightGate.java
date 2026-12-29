@@ -26,6 +26,8 @@ import java.util.function.Consumer;
 import java.util.function.Predicate;
 import java.util.function.Supplier;
 
+import static org.academy.api.server.ability.WorldBlockTargets.hasChunkAt;
+
 /** Runs inside the native flight step, before its collision event or damage has been dispatched. */
 public final class VectorFlightGate implements AbilityExecutionHandle {
     private static final Map<LivingEntity, List<VectorFlightGate>> ACTIVE = new IdentityHashMap<>();
@@ -70,7 +72,7 @@ public final class VectorFlightGate implements AbilityExecutionHandle {
     private boolean valid() {
         return !closed && level.getServer().getTickCount() - created < (incoming == null ? 160 : 200)
                 && passed.size() < (incoming == null ? 1 : 3) && VectorSpaceRuntime.live(owner, level)
-                && level.hasChunkAt(BlockPos.containing(entry)) && level.hasChunkAt(BlockPos.containing(exit));
+                && hasChunkAt(level, BlockPos.containing(entry)) && hasChunkAt(level, BlockPos.containing(exit));
     }
 
     @Override public boolean tick() {
@@ -187,7 +189,7 @@ public final class VectorFlightGate implements AbilityExecutionHandle {
         CROSSED.put(shot, level.getServer().getTickCount());
         boolean moved = false;
         try {
-            moved = EntityMotionGuard.callWithMotionSource(owner, () -> {
+            moved = EntityMotionGuard.testWithMotionSource(owner, () -> {
                 if (EntityMotionGuard.shouldBlockTeleport(shot, destination)
                         || EntityMotionGuard.shouldBlockVelocity(shot)) return false;
                 var old = shot.position();
