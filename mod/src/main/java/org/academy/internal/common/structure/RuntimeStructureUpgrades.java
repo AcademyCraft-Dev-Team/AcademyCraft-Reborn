@@ -90,9 +90,9 @@ public final class RuntimeStructureUpgrades implements StructureServices.Upgrade
 
     @Override
     public OptionalDouble estimateMass(ServerLevel host, StructureCaptureRequest capture) {
-        var backend = StructureBackendRouter.captureTarget(host, capture.physical());
-        if (backend.isEmpty()) return OptionalDouble.empty();
-        return OptionalDouble.of(backend.get().estimateMass(host, capture.positions()));
+        return StructureBackendRouter.captureTarget(host, capture.physical())
+                .map(backend -> OptionalDouble.of(backend.estimateMass(host, capture.positions())))
+                .orElseGet(OptionalDouble::empty);
     }
 
     @Override

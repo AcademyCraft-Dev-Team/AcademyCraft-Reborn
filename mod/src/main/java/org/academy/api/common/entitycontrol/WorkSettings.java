@@ -120,7 +120,7 @@ public record WorkSettings(Mode mode, boolean repeat, boolean harvest, boolean r
         if (filters.isEmpty()) return true;
         var compiled = compiled();
         var matched = compiled.ids.contains(BuiltInRegistries.ENTITY_TYPE.getKey(entity.getType()))
-                || compiled.entities.stream().anyMatch(tag -> entity.getType().builtInRegistryHolder().is(tag));
+                || compiled.entities.stream().anyMatch(tag -> entity.getType().is(tag));
         return denyList != matched;
     }
 

@@ -728,28 +728,25 @@ final class TemporalTickDebugCommands {
             String value
     ) throws CommandSyntaxException {
         var normalized = value.toLowerCase(Locale.ROOT);
-        if (normalized.equals("all")) {
-            return Set.copyOf(EnumSet.allOf(TemporalChannel.class));
-        }
-        if (normalized.equals("world")) {
-            return TemporalChannel.worldSimulation();
-        }
-        if (normalized.equals("integrated")) {
-            return TemporalChannel.worldSimulation();
-        }
-        if (normalized.equals("spatial")) return spatialChannels();
-        var channels = EnumSet.noneOf(TemporalChannel.class);
-        for (var token : normalized.split(",")) {
-            try {
-                channels.add(TemporalChannel.valueOf(
-                        token.strip().replace('-', '_').toUpperCase(Locale.ROOT)
-                ));
-            } catch (IllegalArgumentException exception) {
-                throw INVALID_CHANNEL.create(token);
+        return switch (normalized) {
+            case "all" -> Set.copyOf(EnumSet.allOf(TemporalChannel.class));
+            case "world", "integrated" -> TemporalChannel.worldSimulation();
+            case "spatial" -> spatialChannels();
+            default -> {
+                var channels = EnumSet.noneOf(TemporalChannel.class);
+                for (var token : normalized.split(",")) {
+                    try {
+                        channels.add(TemporalChannel.valueOf(
+                                token.strip().replace('-', '_').toUpperCase(Locale.ROOT)
+                        ));
+                    } catch (IllegalArgumentException exception) {
+                        throw INVALID_CHANNEL.create(token);
+                    }
+                }
+                if (channels.isEmpty()) throw INVALID_CHANNEL.create(value);
+                yield channels;
             }
-        }
-        if (channels.isEmpty()) throw INVALID_CHANNEL.create(value);
-        return channels;
+        };
     }
 
     static Set<TemporalPauseSource> parseSources(
@@ -801,7 +798,7 @@ final class TemporalTickDebugCommands {
     }
 
     private static CompletableFuture<Suggestions> suggestChannels(
-            CommandContext<CommandSourceStack> context,
+            CommandContext<CommandSourceStack> ignoredContext,
             SuggestionsBuilder builder
     ) {
         var values = new LinkedHashSet<String>();

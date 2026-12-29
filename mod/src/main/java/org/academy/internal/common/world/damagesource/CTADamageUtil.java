@@ -41,7 +41,7 @@ public final class CTADamageUtil {
     }
 
     public static void applyCompositeDamage(@Nullable LivingEntity target, @Nullable LivingEntity attacker,
-                                            DamageSource source, float damage) {
+                                            @Nullable DamageSource source, float damage) {
         if (target == null || attacker == null || source == null || damage <= 0.0f) return;
         if (target == attacker || !target.isAlive()) return;
         if (target instanceof Player player && DamageTypes.isImmunePlayer(player)) return;

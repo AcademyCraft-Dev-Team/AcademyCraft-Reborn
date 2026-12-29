@@ -406,16 +406,16 @@ public class MisakaSisterEntity extends PathfinderMob implements GeoEntity {
         if (!isSleeping()) {
             return;
         }
-        if (!MisakaDayTime.isNight(level())
-                || getWanderStyle() == WanderStyle.WAITING
-                || isStarving()
-                || isIncapacitated()
-                || isPassenger()
-                || getSleepingPos().filter(pos -> level().getBlockState(pos).is(BlockTags.BEDS)).isEmpty()) {
-            stopSleeping();
-        } else {
+        if (MisakaDayTime.isNight(level())
+                && getWanderStyle() != WanderStyle.WAITING
+                && !isStarving()
+                && !isIncapacitated()
+                && !isPassenger()
+                && getSleepingPos().filter(pos -> level().getBlockState(pos).is(BlockTags.BEDS)).isPresent()) {
             setDeltaMovement(Vec3.ZERO);
             getSleepingPos().ifPresent(pos -> setPos(Vec3.upFromBottomCenterOf(pos, 0.6875)));
+        } else {
+            stopSleeping();
         }
     }
 
@@ -433,8 +433,9 @@ public class MisakaSisterEntity extends PathfinderMob implements GeoEntity {
 
     @Override
     public void remove(RemovalReason reason) {
-        if (!MisakaLifecycleGuard.allowRemoval(this, reason)) return;
-        super.remove(reason);
+        if (MisakaLifecycleGuard.allowRemoval(this, reason)) {
+            super.remove(reason);
+        }
     }
 
     @Override
@@ -602,7 +603,7 @@ public class MisakaSisterEntity extends PathfinderMob implements GeoEntity {
             stack = player.getOffhandItem();
         }
         if (MisakaFoodTraits.isTower(stack) && downed) {
-            if (!InteractionGate.allow(record, name, InteractionGate.Intent.FEED_RECOVER, downed)) {
+            if (!InteractionGate.allow(record, name, InteractionGate.Intent.FEED_RECOVER, true)) {
                 MisakaInteractionFeedback.refuse(this, serverPlayer);
                 return InteractionResult.CONSUME;
             }

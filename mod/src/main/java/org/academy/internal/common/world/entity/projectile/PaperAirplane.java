@@ -73,7 +73,7 @@ public final class PaperAirplane extends AbstractArrow implements ItemSupplier {
         builder.define(BOOSTED, false);
     }
 
-    public boolean boost(ServerPlayer booster, @Nullable Vec3 direction) {
+    public boolean boost(@Nullable ServerPlayer booster, @Nullable Vec3 direction) {
         if (booster == null || booster.isRemoved() || attachedEntityId() >= 0) return false;
         var resolvedDirection = direction != null && direction.lengthSqr() > 1.0e-8
                 ? direction.normalize() : booster.getLookAngle();

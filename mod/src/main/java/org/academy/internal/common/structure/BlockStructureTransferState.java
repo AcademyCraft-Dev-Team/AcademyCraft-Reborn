@@ -48,7 +48,7 @@ public final class BlockStructureTransferState {
         attempted.add(cell);
         writePrepared(level, position, prepared, flags);
         cell.writeCompleted = true;
-        if (!matches(level, position, cell.after)) {
+        if (mismatches(level, position, cell.after)) {
             throw new IllegalStateException("Block payload changed during write at " + position);
         }
     }
@@ -58,7 +58,7 @@ public final class BlockStructureTransferState {
         try {
             for (var cell : attempted) {
                 if (!cell.writeCompleted || cell.rolledBack
-                        || !matches(level, cell.position, cell.after)) return false;
+                        || mismatches(level, cell.position, cell.after)) return false;
             }
             return true;
         } catch (RuntimeException failure) {
@@ -87,15 +87,15 @@ public final class BlockStructureTransferState {
                 var cell = attempted.get(index);
 
                 if (cannotRollback(level, cell)) return blockRollback();
-                if (!matches(level, cell.position, cell.before)) {
+                if (mismatches(level, cell.position, cell.before)) {
                     write(level, cell.position, cell.before.state, cell.before.blockEntityData, flags);
                 }
-                if (!matches(level, cell.position, cell.before)) return blockRollback();
+                if (mismatches(level, cell.position, cell.before)) return blockRollback();
                 cell.rolledBack = true;
             }
 
             for (var cell : attempted) {
-                if (!matches(level, cell.position, cell.before)) return blockRollback();
+                if (mismatches(level, cell.position, cell.before)) return blockRollback();
             }
             attempted.clear();
             return true;
@@ -111,9 +111,9 @@ public final class BlockStructureTransferState {
 
     private static boolean cannotRollback(ServerLevel level, Cell cell) {
         if (cell.after == null) return true;
-        if (cell.rolledBack) return !matches(level, cell.position, cell.before);
+        if (cell.rolledBack) return mismatches(level, cell.position, cell.before);
 
-        return !matches(level, cell.position, cell.after);
+        return mismatches(level, cell.position, cell.after);
     }
 
     public static void validateWrite(ServerLevel level, BlockPos position, BlockState state,
@@ -192,11 +192,11 @@ public final class BlockStructureTransferState {
                 : blockEntity.saveWithFullMetadata(level.registryAccess()));
     }
 
-    private static boolean matches(ServerLevel level, BlockPos position, @Nullable Image expected) {
-        if (expected == null || !level.isLoaded(position)) return false;
+    private static boolean mismatches(ServerLevel level, BlockPos position, @Nullable Image expected) {
+        if (expected == null || !level.isLoaded(position)) return true;
         var actual = readImage(level, position);
-        return actual.state.equals(expected.state)
-                && Objects.equals(actual.blockEntityData, expected.blockEntityData);
+        return !actual.state.equals(expected.state)
+                || !Objects.equals(actual.blockEntityData, expected.blockEntityData);
     }
 
     public void save(TagWriter output) {

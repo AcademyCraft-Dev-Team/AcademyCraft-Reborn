@@ -80,7 +80,7 @@ public final class DefaultPlayerNavigationAdapter implements PlayerNavigationAda
     }
 
     @Override
-    public boolean matches(ServerPlayer subject) {
+    public boolean matches(@Nullable ServerPlayer subject) {
         return subject != null;
     }
 

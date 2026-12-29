@@ -33,7 +33,7 @@ public final class MentalControlFeedbackRegistry {
         Objects.requireNonNull(fallback, "fallback");
         var instanceFeedback = MentalImmunity.feedback(subject);
         if (instanceFeedback.isPresent()) return instanceFeedback.get();
-        if (!subject.getType().builtInRegistryHolder().is(MentalControlTags.IMMUNE)) return fallback.copy();
+        if (!subject.getType().is(MentalControlTags.IMMUNE)) return fallback.copy();
         var id = BuiltInRegistries.ENTITY_TYPE.getKey(subject.getType());
         var provider = PROVIDERS.get(id);
         if (provider != null) {

@@ -110,7 +110,7 @@ public final class MapTileBuilder {
         var ceilingDimension = level.dimensionType().hasCeiling();
         var ceiling = ceilingDimension
                 ? NO_CEILING
-                : ceilingY(level, chunk, baseX, baseZ, minY, maxY);
+                : ceilingY(level, chunk, baseX, baseZ, minY);
 
         // Two passes: heights first, so the colour pass can shade by slope as well as by altitude.
         var heights = new int[DETAIL * DETAIL];
@@ -118,7 +118,7 @@ public final class MapTileBuilder {
             for (var subX = 0; subX < DETAIL; subX++) {
                 heights[subZ * DETAIL + subX] = ceilingDimension
                         ? resolveCeilingDimensionSurfaceY(level, baseX + subX, baseZ + subZ, minY, maxY)
-                        : resolveSurfaceY(level, baseX + subX, baseZ + subZ, ceiling, minY, maxY);
+                        : resolveSurfaceY(level, baseX + subX, baseZ + subZ, ceiling, minY);
             }
         }
         for (var subZ = 0; subZ < DETAIL; subZ++) {
@@ -155,7 +155,7 @@ public final class MapTileBuilder {
      *
      * <p>Fluids do not count as plane blocks, so an ocean surface is never mistaken for a lid.
      */
-    static int ceilingY(ServerLevel level, LevelChunk chunk, int baseX, int baseZ, int minY, int maxY) {
+    static int ceilingY(ServerLevel level, LevelChunk chunk, int baseX, int baseZ, int minY) {
         var step = 16 / CEILING_SAMPLES;
         var columns = CEILING_SAMPLES * CEILING_SAMPLES;
         var tops = new int[columns];
@@ -250,7 +250,7 @@ public final class MapTileBuilder {
      * the ground the player walks on. Returning {@code minY - 1} means "nothing to show", and the caller
      * falls back to the lid so the column is not left blank.
      */
-    static int resolveSurfaceY(ServerLevel level, int blockX, int blockZ, int ceiling, int minY, int maxY) {
+    static int resolveSurfaceY(ServerLevel level, int blockX, int blockZ, int ceiling, int minY) {
         var chunk = level.getChunkSource().getChunkNow(blockX >> 4, blockZ >> 4);
         if (chunk == null) return minY - 1;
         var top = chunk.getHeight(Heightmap.Types.WORLD_SURFACE, blockX, blockZ);
@@ -346,7 +346,7 @@ public final class MapTileBuilder {
         var surface = level.dimensionType().hasCeiling()
                 ? resolveCeilingDimensionSurfaceY(level, blockX, blockZ, minY, maxY)
                 : resolveSurfaceY(level, blockX, blockZ,
-                ceilingY(level, chunk, blockX & ~15, blockZ & ~15, minY, maxY), minY, maxY);
+                ceilingY(level, chunk, blockX & ~15, blockZ & ~15, minY), minY);
         return Math.max(surface, minY);
     }
 

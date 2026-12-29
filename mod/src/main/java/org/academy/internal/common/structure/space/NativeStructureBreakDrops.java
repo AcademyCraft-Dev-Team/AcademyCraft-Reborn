@@ -33,6 +33,8 @@ import java.util.Objects;
 import java.util.UUID;
 import java.util.function.Supplier;
 
+import static org.academy.api.server.ability.WorldBlockTargets.hasChunkAt;
+
 public final class NativeStructureBreakDrops {
     private static final int MAX_OUTPUTS = 512;
     private static final int MAX_EXPERIENCE = 32_767;
@@ -316,7 +318,7 @@ public final class NativeStructureBreakDrops {
                     || !host.getWorldBorder().isWithinBounds(center)) throw new IllegalStateException("Native drop host is unavailable");
 
             for (var cell : BlockPos.betweenClosed(center.offset(-2, -2, -2), center.offset(2, 2, 2))) {
-                if (!host.hasChunkAt(cell)) throw new IllegalStateException("Native drop host chunk is unloaded");
+                if (!hasChunkAt(host, cell)) throw new IllegalStateException("Native drop host chunk is unloaded");
             }
         }
 
@@ -324,7 +326,7 @@ public final class NativeStructureBreakDrops {
             requireFinite(point);
             var cell = BlockPos.containing(point);
             if (!storageBounds.contains(point) || storage.isOutsideBuildHeight(cell)
-                    || !storage.hasChunkAt(cell)) throw new IllegalStateException("Native drop left its loaded storage domain");
+                    || !hasChunkAt(storage, cell)) throw new IllegalStateException("Native drop left its loaded storage domain");
         }
 
         private boolean isProjectedHostPoint(Vec3 point) {

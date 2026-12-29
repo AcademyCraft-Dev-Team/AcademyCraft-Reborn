@@ -245,12 +245,8 @@ public final class SpacialExcision extends Skill {
                         .mul(amount);
             }
 
-            static float adaptiveFalloffWidth(
-                    float minimumWidth,
-                    float horizontalDistance,
-                    float verticalDistance
-            ) {
-                var minimum = finiteNonNegative(minimumWidth);
+            static float adaptiveFalloffWidth(float horizontalDistance, float verticalDistance) {
+                var minimum = finiteNonNegative(Vfx.MIN_DISPLACEMENT_FALLOFF_WIDTH);
                 var requested = finiteNonNegative(horizontalDistance)
                         + finiteNonNegative(verticalDistance);
                 return Math.max(minimum, FALLOFF_DISTANCE_FACTOR * requested);
@@ -433,30 +429,25 @@ public final class SpacialExcision extends Skill {
                 return previousSide < 0 ? -1 : 1;
             }
 
-            static NearProxyPlan nearMaskProxyPlan(
-                    float minimumClipW,
-                    float maximumClipW,
-                    float nearClipW
-            ) {
+            static NearProxyPlan nearMaskProxyPlan(float minimumClipW, float maximumClipW) {
                 if (!Float.isFinite(minimumClipW) || !Float.isFinite(maximumClipW)
-                        || !Float.isFinite(nearClipW) || nearClipW <= 0.0f
                         || minimumClipW > maximumClipW || maximumClipW <= 0.0f) {
                     return NearProxyPlan.NONE;
                 }
                 var clipsCameraFront = minimumClipW <= 0.0f;
                 var sourceMinimumW = clipsCameraFront ? 0.0f : minimumClipW;
-                var proxyTargetW = nearClipW + 0.01f;
+                var proxyTargetW = Vfx.NEAR_CLIP_MIN_W + 0.01f;
                 if (sourceMinimumW >= proxyTargetW) return NearProxyPlan.NONE;
                 return new NearProxyPlan(
                         proxyTargetW - sourceMinimumW,
                         clipsCameraFront);
             }
 
-            static double clippedProjectedArea(List<ClipPoint> input, float nearW) {
-                if (input.size() < 3 || !Float.isFinite(nearW) || nearW <= 0.0f) return 0.0;
+            static double clippedProjectedArea(List<ClipPoint> input) {
+                if (input.size() < 3) return 0.0;
                 var polygon = List.copyOf(input);
                 for (var boundary = 0; boundary < 5 && polygon.size() >= 3; boundary++) {
-                    polygon = clipPolygon(polygon, boundary, nearW);
+                    polygon = clipPolygon(polygon, boundary);
                 }
                 if (polygon.size() < 3) return 0.0;
 
@@ -465,7 +456,7 @@ public final class SpacialExcision extends Skill {
                     var current = polygon.get(i);
                     var next = polygon.get((i + 1) % polygon.size());
                     if (current.isNonFinite() || next.isNonFinite()
-                            || current.w() < nearW || next.w() < nearW) {
+                            || current.w() < Vfx.NEAR_CLIP_MIN_W || next.w() < Vfx.NEAR_CLIP_MIN_W) {
                         return 0.0;
                     }
                     var currentX = current.x() / current.w();
@@ -482,16 +473,14 @@ public final class SpacialExcision extends Skill {
                 return Double.isFinite(area) ? area : 0.0;
             }
 
-            private static List<ClipPoint> clipPolygon(
-                    List<ClipPoint> input, int boundary, float nearW
-            ) {
+            private static List<ClipPoint> clipPolygon(List<ClipPoint> input, int boundary) {
                 var output = new ArrayList<ClipPoint>(input.size() + 1);
                 var previous = input.getLast();
-                var previousDistance = clipDistance(previous, boundary, nearW);
+                var previousDistance = clipDistance(previous, boundary);
                 if (!Float.isFinite(previousDistance)) return List.of();
                 var previousInside = previousDistance >= 0.0f;
                 for (var current : input) {
-                    var currentDistance = clipDistance(current, boundary, nearW);
+                    var currentDistance = clipDistance(current, boundary);
                     if (!Float.isFinite(currentDistance)) return List.of();
                     var currentInside = currentDistance >= 0.0f;
                     if (currentInside != previousInside) {
@@ -503,7 +492,7 @@ public final class SpacialExcision extends Skill {
                         var intersection = previous.lerp(current, t);
                         if (boundary == 0) {
                             intersection = new ClipPoint(
-                                    intersection.x(), intersection.y(), nearW);
+                                    intersection.x(), intersection.y(), Vfx.NEAR_CLIP_MIN_W);
                         }
                         if (intersection.isNonFinite()) return List.of();
                         output.add(intersection);
@@ -516,10 +505,10 @@ public final class SpacialExcision extends Skill {
                 return output;
             }
 
-            private static float clipDistance(ClipPoint point, int boundary, float nearW) {
+            private static float clipDistance(ClipPoint point, int boundary) {
                 if (point.isNonFinite()) return Float.NaN;
                 return switch (boundary) {
-                    case 0 -> point.w() - nearW;
+                    case 0 -> point.w() - Vfx.NEAR_CLIP_MIN_W;
                     case 1 -> point.x() + point.w();
                     case 2 -> point.w() - point.x();
                     case 3 -> point.y() + point.w();
@@ -845,19 +834,9 @@ public final class SpacialExcision extends Skill {
                 }
             }
 
-            static void retainSourceValidationSides(
-                    Map<Long, Integer> sides,
-                    Set<Long> activeIds
-            ) {
-                if (activeIds.isEmpty()) {
-                    sides.clear();
-                    return;
-                }
-                sides.keySet().retainAll(activeIds);
-            }
-
             static int lineGrowthVertexRequirement(int writtenVertices) {
-                return growthVertexRequirement(writtenVertices, LINE_MAX_VERTICES_PER_SEGMENT, 64);
+                var required = (long) writtenVertices + LINE_MAX_VERTICES_PER_SEGMENT + 64;
+                return writtenVertices < 0 || required > Integer.MAX_VALUE ? -1 : (int) required;
             }
 
             static int clipLineVertices(
@@ -938,12 +917,6 @@ public final class SpacialExcision extends Skill {
                 return from + (to - from) * t;
             }
 
-            static int growthVertexRequirement(int writtenVertices, int additionalVertices, int paddingVertices) {
-                var required = (long) writtenVertices + additionalVertices + paddingVertices;
-                return writtenVertices < 0 || additionalVertices < 0 || paddingVertices < 0
-                        || required > Integer.MAX_VALUE ? -1 : (int) required;
-            }
-
             static int growthByteCapacity(int oldByteCapacity, int requiredVertices, int stride) {
                 if (oldByteCapacity < 0 || requiredVertices < 0 || stride <= 0) return -1;
                 var requiredBytes = (long) requiredVertices * stride;
@@ -952,8 +925,8 @@ public final class SpacialExcision extends Skill {
                 return capacity > Integer.MAX_VALUE ? -1 : (int) capacity;
             }
 
-            static @Nullable ByteBuffer grow(ByteBuffer old, int requiredVertices, int stride) {
-                var byteCapacity = growthByteCapacity(old.capacity(), requiredVertices, stride);
+            static @Nullable ByteBuffer grow(ByteBuffer old, int requiredVertices) {
+                var byteCapacity = growthByteCapacity(old.capacity(), requiredVertices, LINE_VERTEX_STRIDE);
                 if (byteCapacity < 0) return null;
                 var replacement = BufferUtils.createByteBuffer(byteCapacity);
                 old.flip();
@@ -1159,7 +1132,10 @@ public final class SpacialExcision extends Skill {
                     candidates.add(new RenderMath.BackgroundCandidate(
                             stableId, area, distanceSquared));
                 }
-                retainSourceValidationSides(sourceValidationSides, byId.keySet());
+                var sides = sourceValidationSides;
+                var activeIds = byId.keySet();
+                if (activeIds.isEmpty()) sides.clear();
+                else sides.keySet().retainAll(activeIds);
 
                 var selectedIds = RenderMath.selectBackgroundIds(
                         candidates, MAX_SOURCE_VALIDATION_CUTS);
@@ -1253,8 +1229,7 @@ public final class SpacialExcision extends Skill {
                     clipPoints.add(new RenderMath.ClipPoint(
                             clip.x, clip.y, clip.w));
                 }
-                return RenderMath.clippedProjectedArea(
-                        clipPoints, NEAR_CLIP_MIN_W);
+                return RenderMath.clippedProjectedArea(clipPoints);
             }
 
             private static @Nullable Vector4f sourceValidationPlane(
@@ -1532,7 +1507,7 @@ public final class SpacialExcision extends Skill {
                                 return;
                             }
                             if (lineData.remaining() < (long) LINE_MAX_VERTICES_PER_SEGMENT * LINE_VERTEX_STRIDE) {
-                                var grown = grow(lineData, lineGrowthRequirement, LINE_VERTEX_STRIDE);
+                                var grown = grow(lineData, lineGrowthRequirement);
                                 if (grown == null) {
                                     clearLatestFrame();
                                     return;
@@ -1608,14 +1583,13 @@ public final class SpacialExcision extends Skill {
                 ) {
                     var minimumW = Float.POSITIVE_INFINITY;
                     var maximumW = Float.NEGATIVE_INFINITY;
-                    for (var point : footprintPoints(segment, basis, Vec3.ZERO, falloffWidth)) {
+                    for (var point : footprintPoints(segment, basis, falloffWidth)) {
                         var clip = projectClip(camera, point);
                         if (clip == null) return NearProxy.NONE;
                         minimumW = Math.min(minimumW, clip.w);
                         maximumW = Math.max(maximumW, clip.w);
                     }
-                    var plan = RenderMath.nearMaskProxyPlan(
-                            minimumW, maximumW, NEAR_CLIP_MIN_W);
+                    var plan = RenderMath.nearMaskProxyPlan(minimumW, maximumW);
                     if (plan.offset() <= 0.0f) return NearProxy.NONE;
                     var worldForward = new Vector3f(0.0f, 0.0f, -1.0f);
                     new Matrix4f(camera.viewRotationMatrix()).invert()
@@ -1631,7 +1605,7 @@ public final class SpacialExcision extends Skill {
 
                 private static List<Vec3> footprintPoints(VisibleCut visible, CutCamera camera) {
                     var original = footprintPoints(
-                            visible.segment(), visible.basis(), Vec3.ZERO, visible.falloffWidth());
+                            visible.segment(), visible.basis(), visible.falloffWidth());
                     if (visible.clipOriginalToCameraFront()) {
                         original = clipWorldPolygonToFront(original, camera);
                     }
@@ -1644,9 +1618,9 @@ public final class SpacialExcision extends Skill {
                 private static List<Vec3> footprintPoints(
                         Segment segment,
                         SpacialExcisionMath.PlaneBasis basis,
-                        Vec3 proxyOffset,
                         float falloffWidth
                 ) {
+                    var proxyOffset = Vec3.ZERO;
                     var visibleStart = segment.start.subtract(
                                     basis.tangent().scale(falloffWidth))
                             .add(proxyOffset);
@@ -1669,7 +1643,6 @@ public final class SpacialExcision extends Skill {
                     var weights = RenderMath.worldOrientationWeights(
                             vector(basis.tangent()));
                     return RenderMath.adaptiveFalloffWidth(
-                            MIN_DISPLACEMENT_FALLOFF_WIDTH,
                             HORIZONTAL_SLIDE_DISTANCE_BLOCKS * weights.horizontal(),
                             VERTICAL_CONVERGENCE_DISTANCE_BLOCKS * weights.vertical());
                 }
@@ -2139,7 +2112,7 @@ public final class SpacialExcision extends Skill {
                         float minimumW
                 ) {
                     var output = new ArrayList<MaskClipVertex>(4);
-                    var previous = input.get(input.size() - 1);
+                    var previous = input.getLast();
                     var previousInside = previous.clipW() >= minimumW;
                     for (var current : input) {
                         var currentInside = current.clipW() >= minimumW;
@@ -2202,17 +2175,10 @@ public final class SpacialExcision extends Skill {
                         VisibleCut visible,
                         CutCamera camera
                 ) {
-                    if (!putLineClipVertex(
-                            lineClipScratchA, 0, a, flowA, materialUA, 0.0f,
-                            alphaA, camera)
-                            || !putLineClipVertex(
-                            lineClipScratchA, 1, b, flowB, materialUB, 1.0f,
-                            alphaB, camera)
-                            || !putLineClipVertex(
-                            lineClipScratchA, 2, c, flowC, materialUC, materialVC,
-                            alphaC, camera)) {
-                        return 0;
-                    }
+                    var verticesReady = putLineClipVertex(lineClipScratchA, 0, a, flowA, materialUA, 0.0f, alphaA, camera)
+                            && putLineClipVertex(lineClipScratchA, 1, b, flowB, materialUB, 1.0f, alphaB, camera)
+                            && putLineClipVertex(lineClipScratchA, 2, c, flowC, materialUC, materialVC, alphaC, camera);
+                    if (!verticesReady) return 0;
                     var clippedCount = prepareLineVertices(visible, camera);
                     if (clippedCount < 3) return 0;
                     var clipped = visible.clipOriginalToCameraFront()
@@ -2500,9 +2466,7 @@ public final class SpacialExcision extends Skill {
                     if (postUniforms != null) postUniforms.close();
                     vertexBuffer = null;
                     postUniforms = null;
-                    for (var slot = 0; slot < MAX_SOURCE_VALIDATION_CUTS; slot++) {
-                        selectedVertexData[slot] = null;
-                    }
+                    Arrays.fill(selectedVertexData, null);
                     capacityVertices = 0;
                 }
             }
@@ -2782,8 +2746,9 @@ public final class SpacialExcision extends Skill {
             if (isNotOwnerTeleportExecution(event.context())) return;
             var recorded = pending.remove(event.context());
             removeTeleportExecutionByIdentity(event.context());
-            if (!event.successful() || recorded == null) return;
-            for (var teleport : recorded) recordSuccessfulTeleport(teleport);
+            if (event.successful() && recorded != null) {
+                for (var teleport : recorded) recordSuccessfulTeleport(teleport);
+            }
         }
 
         private void removeTeleportExecutionByIdentity(ActiveExecutionContext target) {
@@ -3023,8 +2988,10 @@ public final class SpacialExcision extends Skill {
                 var first = (minX - start.x) / directionX;
                 var second = (maxX - start.x) / directionX;
                 if (!Double.isFinite(first) || !Double.isFinite(second)) return false;
-                enter = Math.max(enter, Math.min(first, second));
-                exit = Math.min(exit, Math.max(first, second));
+                var axisEntry = Math.min(first, second);
+                var axisExit = Math.max(first, second);
+                enter = Math.max(enter, axisEntry);
+                exit = Math.min(exit, axisExit);
                 if (enter > exit) return false;
             }
             if (Math.abs(directionY) <= MIN_DISTANCE_SQUARED) {
@@ -3033,8 +3000,10 @@ public final class SpacialExcision extends Skill {
                 var first = (minY - start.y) / directionY;
                 var second = (maxY - start.y) / directionY;
                 if (!Double.isFinite(first) || !Double.isFinite(second)) return false;
-                enter = Math.max(enter, Math.min(first, second));
-                exit = Math.min(exit, Math.max(first, second));
+                var axisEntry = Math.min(first, second);
+                var axisExit = Math.max(first, second);
+                enter = Math.max(enter, axisEntry);
+                exit = Math.min(exit, axisExit);
                 if (enter > exit) return false;
             }
             if (Math.abs(directionZ) <= MIN_DISTANCE_SQUARED) {
@@ -3043,8 +3012,10 @@ public final class SpacialExcision extends Skill {
             var first = (minZ - start.z) / directionZ;
             var second = (maxZ - start.z) / directionZ;
             if (!Double.isFinite(first) || !Double.isFinite(second)) return false;
-            enter = Math.max(enter, Math.min(first, second));
-            exit = Math.min(exit, Math.max(first, second));
+            var axisEntry = Math.min(first, second);
+            var axisExit = Math.max(first, second);
+            enter = Math.max(enter, axisEntry);
+            exit = Math.min(exit, axisExit);
             return enter <= exit;
         }
 

@@ -19,6 +19,8 @@ import org.jspecify.annotations.Nullable;
 import java.util.*;
 import java.util.function.Predicate;
 
+import static org.academy.api.server.ability.WorldBlockTargets.hasChunkAt;
+
 public final class SubLevelTerrainBreaker {
     private static final long GRANT_TICKS = 20L * 45L;
     private static final long SCAN_INTERVAL_TICKS = 1L;
@@ -34,7 +36,7 @@ public final class SubLevelTerrainBreaker {
         nonPlayerPolicy = policy == null ? entity -> false : policy;
     }
 
-    public static void remember(ServerLevel host, SubLevelId id, @Nullable Entity actor) {
+    public static void remember(@Nullable ServerLevel host, @Nullable SubLevelId id, @Nullable Entity actor) {
         if (host == null || id == null || !(actor instanceof Player)) return;
         GRANTS.put(id, new Grant(actor.getUUID(), host.dimension(), host.getGameTime() + GRANT_TICKS));
         HOSTS.put(host, Boolean.TRUE);
@@ -70,7 +72,7 @@ public final class SubLevelTerrainBreaker {
     }
 
     public static boolean canClearObstacle(ServerLevel host, Entity actor, BlockPos position) {
-        return actorAllowed(host, actor) && host.hasChunkAt(position)
+        return actorAllowed(host, actor) && hasChunkAt(host, position)
                 && (!(actor instanceof Player player) || host.mayInteract(player, position))
                 && SubLevelTerrainBreakPolicy.eligible(host, position, host.getBlockState(position));
     }
@@ -109,7 +111,8 @@ public final class SubLevelTerrainBreaker {
         return new StructurePose(center.subtract(orientation.localToWorldDirection(localCenterOfMass)), rotation);
     }
 
-    public static void sweep(ServerLevel host, SubLevel subLevel, @Nullable StructurePose previous, @Nullable StructurePose current,
+    public static void sweep(@Nullable ServerLevel host, @Nullable SubLevel subLevel,
+            @Nullable StructurePose previous, @Nullable StructurePose current,
                              List<AABB> localBoxes) {
         if (host == null || subLevel == null || previous == null || current == null || localBoxes.isEmpty()) return;
         if (previous.equals(current)) return;

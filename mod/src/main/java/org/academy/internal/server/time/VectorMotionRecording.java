@@ -128,7 +128,7 @@ final class VectorMotionRecording extends VectorTimeRuntime.Session implements V
         var next = fraction == 1 ? frame : new TemporalMotion(frame.entityId(),
                 target.position().lerp(frame.position(), fraction), Vec3.ZERO, frame.yaw(), frame.pitch(),
                 frame.body(), frame.head(), false, target.fallDistance);
-        if (!EntityMotionGuard.callWithMotionSource(actor, () -> next.apply(level, target))) return false;
+        if (!EntityMotionGuard.testWithMotionSource(actor, () -> next.apply(level, target))) return false;
         expected = target.position();
         if (time instanceof TemporalRuntime runtime) runtime.entityTracking().update(target, 0);
         return fraction == 1;
@@ -142,10 +142,11 @@ final class VectorMotionRecording extends VectorTimeRuntime.Session implements V
         var body = target.getBoundingBox().move(start.subtract(target.position()));
         var swept = body.expandTowards(delta);
         var dest = BlockPos.containing(end);
-        if (!VectorTimeRuntime.loadedArea(level, swept.inflate(1)) || !VectorTimeRuntime.permitted(level, actor, dest)) {
-            return 0;
+        if (VectorTimeRuntime.loadedArea(level, swept.inflate(1))
+                && VectorTimeRuntime.permitted(level, actor, dest)) {
+            return VectorTimeRuntime.travelFraction(level, target, body, delta);
         }
-        return VectorTimeRuntime.travelFraction(level, target, body, delta);
+        return 0;
     }
 
     @Override void release() {

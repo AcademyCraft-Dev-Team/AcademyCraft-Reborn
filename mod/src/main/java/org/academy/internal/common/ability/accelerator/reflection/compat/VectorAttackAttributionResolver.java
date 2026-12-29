@@ -25,7 +25,7 @@ public final class VectorAttackAttributionResolver {
     private VectorAttackAttributionResolver() {
     }
 
-    public static ResolvedAttribution resolve(LivingEntity defender, @Nullable DamageSource source) {
+    public static ResolvedAttribution resolve(@Nullable LivingEntity defender, @Nullable DamageSource source) {
         if (defender == null || source == null) return ResolvedAttribution.EMPTY;
         var attacker = resolveImmediate(defender, source);
         var damageTypeId = VectorCompatProfile.damageTypeId(source);
@@ -38,20 +38,20 @@ public final class VectorAttackAttributionResolver {
         return new ResolvedAttribution(attacker, source.getDirectEntity(), direction);
     }
 
-    public static void rememberFromSource(LivingEntity defender, DamageSource source) {
+    public static void rememberFromSource(@Nullable LivingEntity defender, @Nullable DamageSource source) {
         if (defender == null || source == null) return;
         var attacker = resolveImmediate(defender, source);
         if (attacker != null) remember(defender, attacker, VectorCompatProfile.damageTypeId(source));
     }
 
-    public static void captureProjectileOwner(Projectile projectile) {
+    public static void captureProjectileOwner(@Nullable Projectile projectile) {
         if (projectile == null || projectile.level().isClientSide()) return;
         var owner = projectile.getOwner();
         if (owner == null || projectile.getPersistentData().contains(ORIGINAL_OWNER_TAG)) return;
         projectile.getPersistentData().putString(ORIGINAL_OWNER_TAG, owner.getUUID().toString());
     }
 
-    public static @Nullable UUID originalProjectileOwnerId(Projectile projectile) {
+    public static @Nullable UUID originalProjectileOwnerId(@Nullable Projectile projectile) {
         if (projectile == null) return null;
         var value = TagValues.getString(projectile.getPersistentData(), ORIGINAL_OWNER_TAG).orElse("");
         if (!value.isBlank()) {
@@ -64,7 +64,7 @@ public final class VectorAttackAttributionResolver {
         return owner == null ? null : owner.getUUID();
     }
 
-    public static void clear(LivingEntity defender) {
+    public static void clear(@Nullable LivingEntity defender) {
         if (defender != null) RECENT.remove(defender.getUUID());
     }
 
@@ -163,7 +163,7 @@ public final class VectorAttackAttributionResolver {
         return normalize(defender.getLookAngle());
     }
 
-    private static Vec3 normalize(Vec3 value) {
+    private static Vec3 normalize(@Nullable Vec3 value) {
         if (value == null || !Double.isFinite(value.lengthSqr()) || value.lengthSqr() < 1.0E-8) {
             return Vec3.ZERO;
         }

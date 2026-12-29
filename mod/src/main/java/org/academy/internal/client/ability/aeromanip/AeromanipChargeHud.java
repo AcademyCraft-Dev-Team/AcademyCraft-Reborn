@@ -32,7 +32,7 @@ public final class AeromanipChargeHud {
     private AeromanipChargeHud() {
     }
 
-    public static void begin(Skill skill) {
+    public static void begin(@Nullable Skill skill) {
         var player = Minecraft.getInstance().player;
         if (player == null || skill == null) return;
         activeSkill = skill;

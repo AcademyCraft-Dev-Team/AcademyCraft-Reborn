@@ -44,7 +44,7 @@ public final class NeteaseProvider implements MusicProviderApi {
     }
 
     @Override
-    public List<ProviderSearchResult> search(String query, ProviderCredential credential) throws IOException {
+    public List<ProviderSearchResult> search(@Nullable String query, ProviderCredential credential) throws IOException {
         if (query == null || query.isBlank()) {
             return Collections.emptyList();
         }

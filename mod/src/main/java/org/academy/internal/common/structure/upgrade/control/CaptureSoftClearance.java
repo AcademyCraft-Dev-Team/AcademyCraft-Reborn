@@ -52,7 +52,7 @@ public final class CaptureSoftClearance {
                 || NativeStructureDimensions.isStorageLevel(host.dimension())) {
             return rejected("capture_host_or_mode_unavailable");
         }
-        var backend = StructureBackendRouter.captureTarget(host, capture.physical()).orElse(null);
+        var backend = StructureBackendRouter.captureTarget(host, true).orElse(null);
         if (backend == null) return rejected("extraction_backend_unavailable");
         if (capture.positions().isEmpty() || capture.positions().size() > capture.maximumBlocks()
                 || capture.positions().size() > backend.cellBudget()) return rejected("capture_selection_budget");
@@ -98,7 +98,7 @@ public final class CaptureSoftClearance {
         if (pendingTick) return new StructureOperation.Result<>(StructureOperation.Status.TERRAIN_PENDING,
                 "capture_source_scheduled_tick_pending", Optional.empty(), Optional.empty());
         var prepared = retained.equals(capture.positions()) ? capture : new StructureCaptureRequest(retained,
-                capture.maximumBlocks(), capture.maximumSpan(), capture.permission(), capture.physical(), capture.skillCreation());
+                capture.maximumBlocks(), capture.maximumSpan(), capture.permission(), true, capture.skillCreation());
         return new StructureOperation.Result<>(StructureOperation.Status.READY, "capture_selection_inspected",
                 Optional.empty(), Optional.of(new Selection(prepared, soft, images)));
     }
@@ -203,7 +203,7 @@ public final class CaptureSoftClearance {
         return clear(host, actor, capture, height, List.of(), () -> true);
     }
 
-    private static int clear(ServerLevel host, Entity actor, StructureCaptureRequest capture, double height,
+    private static int clear(ServerLevel host, @Nullable Entity actor, StructureCaptureRequest capture, double height,
                              List<BlockPos> additionalExcluded, BooleanSupplier active) {
         if (!host.getServer().isSameThread()) throw new IllegalStateException("Clearance requires server thread");
         if (!active.getAsBoolean()) return 0;

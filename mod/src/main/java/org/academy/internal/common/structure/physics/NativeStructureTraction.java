@@ -7,6 +7,7 @@ import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import org.academy.api.common.structure.*;
 import org.academy.internal.common.structure.NativeStructureRuntime;
+import org.jspecify.annotations.Nullable;
 
 import java.util.Objects;
 import java.util.Optional;
@@ -62,10 +63,11 @@ public final class NativeStructureTraction {
         Optional<StructurePhysicsLease> acquired;
         try { acquired = region.acquireEntityControl(reference, actor, controllerId, control, settings.leaseTicks()); }
         catch (IllegalStateException | IllegalArgumentException rejection) {
-            if (unavailable(runtime, host, nativeRegion, handle, guard) || !nativeRegion.tractionAvailable(reference)) {
-                return failure(NOT_AVAILABLE);
+            if (!unavailable(runtime, host, nativeRegion, handle, guard)
+                    && nativeRegion.tractionAvailable(reference)) {
+                throw rejection;
             }
-            throw rejection;
+            return failure(NOT_AVAILABLE);
         }
         if (acquired.isEmpty()) return failure(OCCUPIED);
         var lease = acquired.orElseThrow();
@@ -254,7 +256,7 @@ public final class NativeStructureTraction {
         return new StructureTraction.Acquisition(status, Optional.empty());
     }
 
-    private static boolean isInvalidVector(Vec3 value) {
+    private static boolean isInvalidVector(@Nullable Vec3 value) {
         return value == null || !Double.isFinite(value.x) || !Double.isFinite(value.y) || !Double.isFinite(value.z);
     }
 

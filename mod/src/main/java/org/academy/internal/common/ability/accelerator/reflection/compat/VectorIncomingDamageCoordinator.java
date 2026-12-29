@@ -5,6 +5,7 @@ import net.minecraft.world.damagesource.DamageSource;
 import org.academy.internal.common.ability.accelerator.skills.lv3.VectorDeviation;
 import org.academy.internal.common.ability.accelerator.skills.lv4.VectorReflection;
 import org.academy.internal.common.world.damagesource.VectorRedirectedDamageSourceInfo;
+import org.jspecify.annotations.Nullable;
 
 public final class VectorIncomingDamageCoordinator {
     private VectorIncomingDamageCoordinator() {
@@ -20,8 +21,8 @@ public final class VectorIncomingDamageCoordinator {
     }
 
     public static VectorIncomingDamageResult interceptReflection(
-            ServerPlayer defender,
-            DamageSource source,
+            @Nullable ServerPlayer defender,
+            @Nullable DamageSource source,
             float damage
     ) {
         if (defender == null || source == null) {
@@ -56,8 +57,8 @@ public final class VectorIncomingDamageCoordinator {
     }
 
     public static VectorIncomingDamageResult interceptReduction(
-            ServerPlayer defender,
-            DamageSource source,
+            @Nullable ServerPlayer defender,
+            @Nullable DamageSource source,
             float damage
     ) {
         if (defender == null || source == null) {

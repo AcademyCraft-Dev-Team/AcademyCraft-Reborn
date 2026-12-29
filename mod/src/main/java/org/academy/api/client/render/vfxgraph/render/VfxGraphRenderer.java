@@ -5,8 +5,8 @@ import com.mojang.blaze3d.vertex.ByteBufferBuilder;
 import com.mojang.blaze3d.vertex.DefaultVertexFormat;
 import com.mojang.blaze3d.vertex.VertexFormat;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.renderer.texture.TextureAtlas;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.inventory.InventoryMenu;
 import org.academy.api.client.compatibility.IrisIntegration;
 import org.academy.api.client.gui.environment.ResolvedTexture;
 import org.academy.api.client.gui.environment.UiEnvironment;
@@ -1134,7 +1134,7 @@ public final class VfxGraphRenderer {
 
     private void drawBlockMesh(RenderPass pass, PreparedBlockMesh prepared, RenderSpec spec) {
         var samplers = Graphics.getSamplerCache();
-        var atlas = Minecraft.getInstance().getTextureManager().getTexture(TextureAtlas.LOCATION_BLOCKS);
+        var atlas = Minecraft.getInstance().getTextureManager().getTexture(InventoryMenu.BLOCK_ATLAS);
         var atlasSampler = samplers.getSampler(AddressMode.CLAMP_TO_EDGE, AddressMode.CLAMP_TO_EDGE,
                 FilterMode.LINEAR, FilterMode.NEAREST, true);
         var vertices = Objects.requireNonNull(blockMeshVertexBuffer).slice(0, prepared.vertexBytes());

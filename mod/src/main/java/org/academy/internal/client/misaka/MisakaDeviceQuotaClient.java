@@ -16,7 +16,7 @@ public final class MisakaDeviceQuotaClient {
     private MisakaDeviceQuotaClient() {
     }
 
-    public static void apply(MisakaDeviceQuotaSyncPacket packet) {
+    public static void apply(@Nullable MisakaDeviceQuotaSyncPacket packet) {
         if (packet == null) {
             return;
         }

@@ -24,9 +24,10 @@ public final class MentaloutVisualEffects {
     }
 
     public static void painBlock(LivingEntity actor) {
-        if (!(actor.level() instanceof ServerLevel level)
-                || !AbilitySoundFeedback.tryAcquire(level, actor, "academy:pain_block_visual", 8)) return;
-        emit(actor, actor, Kind.PAIN_BLOCK, actor.getBoundingBox().getCenter(), 12);
+        if (actor.level() instanceof ServerLevel level
+                && AbilitySoundFeedback.tryAcquire(level, actor, "academy:pain_block_visual", 8)) {
+            emit(actor, actor, Kind.PAIN_BLOCK, actor.getBoundingBox().getCenter(), 12);
+        }
     }
 
     public static void mindDestruction(LivingEntity actor, LivingEntity target, boolean stripBurst) {

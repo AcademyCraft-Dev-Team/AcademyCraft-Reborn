@@ -114,9 +114,11 @@ public final class NativeStructureInteraction {
     }
 
     public static boolean canUseMenu(ServerPlayer player) {
-        if (!canMaintainMenu(player)) return false;
-        var context = (MinecraftServerContext) player.serverLevel().getServer();
-        return !context.hasAcademyCraftServer() || ((TemporalRuntime) context.getAcademyCraftServer()
-                .getTemporalService()).isPlayerActionTick(player);
+        if (canMaintainMenu(player)) {
+            var context = (MinecraftServerContext) player.serverLevel().getServer();
+            return !context.hasAcademyCraftServer() || ((TemporalRuntime) context.getAcademyCraftServer()
+                    .getTemporalService()).isPlayerActionTick(player);
+        }
+        return false;
     }
 }

@@ -34,6 +34,8 @@ import org.jspecify.annotations.Nullable;
 
 import java.util.*;
 
+import static org.academy.api.server.ability.WorldBlockTargets.hasChunkAt;
+
 public final class SubLevelInteractionController implements StructureInteractionController {
     private static final long LEASE_TICKS = 10L;
     private static final long PROGRESS_HEARTBEAT_TICKS = 20L;
@@ -65,7 +67,7 @@ public final class SubLevelInteractionController implements StructureInteraction
     }
 
     @Override
-    public MiningReceipt mine(ServerPlayer actor, MiningRequest request) {
+    public MiningReceipt mine(ServerPlayer actor, @Nullable MiningRequest request) {
         requireActor(actor);
         if (request == null || request.requestId() <= 0) {
             return rejected(0, "invalid_request");
@@ -202,7 +204,7 @@ public final class SubLevelInteractionController implements StructureInteraction
     }
 
     @Override
-    public ActionReceipt place(ServerPlayer actor, ActionRequest request) {
+    public ActionReceipt place(ServerPlayer actor, @Nullable ActionRequest request) {
         requireActor(actor);
         if (request == null) return actionRejected(0, "invalid_request");
         if (!SubLevelMiningRules.canUseMenu(actor)) return actionRejected(request.requestId(), "actor_busy");
@@ -298,7 +300,7 @@ public final class SubLevelInteractionController implements StructureInteraction
     }
 
     @Override
-    public ActionReceipt use(ServerPlayer actor, ActionRequest request) {
+    public ActionReceipt use(ServerPlayer actor, @Nullable ActionRequest request) {
         requireActor(actor);
         if (request == null) return actionRejected(0, "invalid_request");
         if (!SubLevelMiningRules.canUseMenu(actor)) return actionRejected(request.requestId(), "actor_busy");
@@ -321,7 +323,7 @@ public final class SubLevelInteractionController implements StructureInteraction
     }
 
     @Override
-    public void cancelActor(ServerPlayer actor, CancelReason reason, Feedback feedback) {
+    public void cancelActor(@Nullable ServerPlayer actor, CancelReason reason, Feedback feedback) {
         if (actor == null) return;
         var server = actor.serverLevel().getServer();
         var state = servers.get(server);
@@ -335,7 +337,7 @@ public final class SubLevelInteractionController implements StructureInteraction
     }
 
     @Override
-    public void cancelStructure(MinecraftServer server, StructureRef reference, UUID runtimeId,
+    public void cancelStructure(@Nullable MinecraftServer server, @Nullable StructureRef reference, UUID runtimeId,
                                 CancelReason reason, Feedback feedback) {
         if (server == null || reference == null) return;
         var state = servers.get(server);
@@ -349,7 +351,7 @@ public final class SubLevelInteractionController implements StructureInteraction
     }
 
     @Override
-    public void close(MinecraftServer server, Feedback feedback) {
+    public void close(@Nullable MinecraftServer server, Feedback feedback) {
         if (server == null) return;
         var state = servers.remove(server);
         if (state == null) return;
@@ -424,8 +426,10 @@ public final class SubLevelInteractionController implements StructureInteraction
         }
         boolean[] completed = {false};
         try {
-            StructureContexts.run(handle, context ->
-                    completed[0] = destroyBlock(session, validated, blockState, blockEntity));
+            StructureContexts.run(handle, context -> {
+                destroyBlock(session, validated, blockState, blockEntity);
+                completed[0] = true;
+            });
         } catch (RuntimeException | Error failure) {
             AcademyCraft.LOGGER.error("SubLevel mining commit failed for {} at {}", session.reference,
                     session.local, failure);
@@ -442,8 +446,8 @@ public final class SubLevelInteractionController implements StructureInteraction
         return terminalReceipt(session, completed[0] ? MiningStatus.COMPLETED : MiningStatus.REJECTED);
     }
 
-    private boolean destroyBlock(Session session, StructureHit hit, BlockState state,
-                                 @Nullable BlockEntity blockEntity) {
+    private void destroyBlock(Session session, StructureHit hit, BlockState state,
+                              @Nullable BlockEntity blockEntity) {
         var actor = session.actor;
         var storage = session.runtime.storage();
         var level = storage.level();
@@ -505,14 +509,13 @@ public final class SubLevelInteractionController implements StructureInteraction
             session.host.sendParticles(new BlockParticleOption(
                             ParticleTypes.BLOCK, adjusted),
                     center.x, center.y, center.z, 24, 0.25, 0.25, 0.25, 0.05);
-            return true;
         } catch (RuntimeException | Error failure) {
             SubLevelMiningRecovery.retain(session.server, drops, failure);
             throw failure;
         }
     }
 
-    private @Nullable StructureHit validateTarget(ServerPlayer actor, @Nullable StructureHit observation) {
+    private @Nullable StructureHit validateTarget(@Nullable ServerPlayer actor, @Nullable StructureHit observation) {
         if (actor == null || observation == null) return null;
         var server = actor.serverLevel().getServer();
         if (server == null || !server.isSameThread()) return null;
@@ -572,7 +575,7 @@ public final class SubLevelInteractionController implements StructureInteraction
         int maxZ = (int) Math.floor(Math.nextDown(bounds.maxZ));
         if ((long) (maxX - minX + 1) * (maxY - minY + 1) * (maxZ - minZ + 1) > MAX_HOST_CELLS) return true;
         for (var cell : BlockPos.betweenClosed(minX, minY, minZ, maxX, maxY, maxZ)) {
-            if (host.isOutsideBuildHeight(cell) || !host.hasChunkAt(cell)
+            if (host.isOutsideBuildHeight(cell) || !hasChunkAt(host, cell)
                     || !host.getWorldBorder().isWithinBounds(cell) || !host.mayInteract(actor, cell)) return true;
         }
         return false;
@@ -615,7 +618,7 @@ public final class SubLevelInteractionController implements StructureInteraction
         }
         for (var observer : session.observers) {
             if (result.size() > MAX_OBSERVERS) break;
-            if (observer.connection != null && observer.connection.isAcceptingMessages()
+            if (SubLevelMiningRules.acceptsMessages(observer)
                     && observer.level() == session.host) {
                 result.add(observer);
             }
@@ -708,7 +711,6 @@ public final class SubLevelInteractionController implements StructureInteraction
         private final ServerLevel host;
         private final SubLevelRuntime runtime;
         private final SubLevel subLevel;
-        private final SubLevelId id;
         private final StructureRef reference;
         private final UUID runtimeId;
         private final BlockPos local;
@@ -736,7 +738,6 @@ public final class SubLevelInteractionController implements StructureInteraction
             this.host = actor.serverLevel();
             this.runtime = runtime;
             this.subLevel = subLevel;
-            this.id = subLevel.id();
             this.reference = observation.block().structure();
             this.runtimeId = observation.runtimeId();
             this.local = observation.block().localPosition();
@@ -776,7 +777,7 @@ public final class SubLevelInteractionController implements StructureInteraction
             var storage = entry.storage();
             var plotPosition = storage.worldPosition(subLevel.plot(), local);
             var plotLevel = storage.level();
-            if (!plotLevel.hasChunkAt(plotPosition)) return true;
+            if (!hasChunkAt(plotLevel, plotPosition)) return true;
             var state = storage.blockState(subLevel.plot(), local);
             var entity = storage.blockEntity(subLevel.plot(), local);
             return entity != blockEntity

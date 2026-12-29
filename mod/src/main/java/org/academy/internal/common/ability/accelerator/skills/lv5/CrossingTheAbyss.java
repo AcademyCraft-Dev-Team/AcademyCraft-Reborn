@@ -261,7 +261,7 @@ public final class CrossingTheAbyss extends Skill {
                     && !EntityExecutionService.isPreparing(target) && !EntityExecutionService.isTerminal(target);
         }
 
-        private static boolean permittedSeparation(ServerPlayer player, LivingEntity target, boolean precision) {
+        private static boolean permittedSeparation(@Nullable ServerPlayer player, @Nullable LivingEntity target, boolean precision) {
             if (player == null || !player.isAlive() || player.hasDisconnected()
                     || (precision ? Skills.CROSSING_THE_ABYSS.get().getRuntimeData(player).isEmpty() : !isActive(player))
                     || player.isSpectator() || target == null || target == player
@@ -348,7 +348,7 @@ public final class CrossingTheAbyss extends Skill {
             var attacker = resolvePlayer(source);
             if (!(target.level() instanceof ServerLevel) || !isActive(attacker) || target == attacker || target.isRemoved()
                     || CtaFriendlyFireWhitelist.shouldProtect(attacker, target)) return;
-            var skill = Skills.CROSSING_THE_ABYSS.get();
+            Skills.CROSSING_THE_ABYSS.get();
             var duration = VitalSuppressionService.UNTIL_RELEASED;
             var key = new SuppressionKey(attacker.getUUID(), target.getUUID());
             var existing = SUPPRESSIONS.get(key);

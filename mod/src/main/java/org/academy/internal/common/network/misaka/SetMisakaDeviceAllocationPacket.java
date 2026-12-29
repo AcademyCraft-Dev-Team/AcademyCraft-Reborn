@@ -8,6 +8,7 @@ import net.minecraft.server.network.ServerGamePacketListenerImpl;
 import org.academy.internal.common.network.PacketTypes;
 import org.academy.internal.server.misaka.MisakaDeviceQuotaSync;
 import org.academy.internal.server.misaka.ServerMisakaComputeAccess;
+import org.jspecify.annotations.Nullable;
 import org.misaka.MisakaNetworkServer;
 import org.misaka.api.common.network.ThreadType;
 import org.misaka.api.common.network.annotation.PacketTarget;
@@ -33,7 +34,7 @@ public final class SetMisakaDeviceAllocationPacket
 
     private final List<DevicePercent> percents;
 
-    public SetMisakaDeviceAllocationPacket(List<DevicePercent> percents) {
+    public SetMisakaDeviceAllocationPacket(@Nullable List<DevicePercent> percents) {
         this.percents = percents == null ? List.of() : List.copyOf(percents);
     }
 

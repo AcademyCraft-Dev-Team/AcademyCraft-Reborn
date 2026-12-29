@@ -31,7 +31,7 @@ public final class CatEngineBlockEntity extends BlockEntity implements WirelessU
         super(BlockEntityTypes.CAT_ENGINE.get(), p_155229_, p_155230_);
     }
 
-    public static void tickAnim(Level level, BlockPos blockPos, BlockState blockState, CatEngineBlockEntity e) {
+    public static void tickAnim(Level level, BlockPos blockPos, BlockState ignoredBlockState, CatEngineBlockEntity e) {
         e.oRot = e.rot;
         var player = level.getNearestPlayer(blockPos.getX(), blockPos.getY(), blockPos.getZ(), 3, false);
         if (player != null) {
@@ -57,8 +57,9 @@ public final class CatEngineBlockEntity extends BlockEntity implements WirelessU
             e.tRot += (Mth.TWO_PI);
         }
 
-        float f2;
-        for (f2 = e.tRot - e.rot; f2 >= Mth.PI; f2 -= (Mth.TWO_PI)) {
+        float f2 = e.tRot - e.rot;
+        while (f2 >= Mth.PI) {
+            f2 -= Mth.TWO_PI;
         }
 
         while (f2 < -Mth.PI) {

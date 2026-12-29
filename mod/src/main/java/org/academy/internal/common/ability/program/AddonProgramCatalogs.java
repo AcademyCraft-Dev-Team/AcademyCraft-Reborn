@@ -163,7 +163,7 @@ public final class AddonProgramCatalogs implements ProgramCatalogs {
     @Override
     public ProgramNodeType<?> originalType(Entry entry) {
         var type = entry.type() instanceof ProgramGroupAction<?> group ? group.original() : entry.type();
-        return type instanceof ProgramFactorCatalog.Adapter<?> adapter && adapter.source().equals(entry.id())
-                ? adapter.original() : type;
+        return type instanceof ProgramFactorCatalog.Adapter<?>(var source, var wrapped) && source.equals(entry.id())
+                ? wrapped : type;
     }
 }

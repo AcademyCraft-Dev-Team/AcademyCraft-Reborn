@@ -1,5 +1,6 @@
 package org.academy.internal.common.ability.aeromanip.skills.lv2;
 
+import org.jspecify.annotations.Nullable;
 import org.lwjgl.glfw.GLFW;
 import com.mojang.blaze3d.platform.InputConstants;
 import io.netty.buffer.ByteBuf;
@@ -110,7 +111,7 @@ public final class FlowSense extends Skill {
 
     public static final class Client {
         public static final String KEY_NAME_TOGGLE = SkillNames.FLOW_SENSE + "_toggle";
-        public static AbilitySystemClient.SkillInfo SKILL_INFO;
+        public static AbilitySystemClient.@Nullable SkillInfo SKILL_INFO;
         public static Config CONFIG = new Config();
 
         private Client() {

@@ -24,20 +24,22 @@ public final class EffectParameterCache {
     public boolean putFloat(String id, float value) {
         var old = values.get(id);
         if (old instanceof Value.FloatVal(var scalar) && Float.floatToIntBits(scalar) == Float.floatToIntBits(value)) return false;
-        return put(id, Value.of(value));
+        put(id, Value.of(value));
+        return true;
     }
     public boolean putInt(String id, int value) {
         if (values.get(id) instanceof Value.IntVal(var scalar) && scalar == value) return false;
-        return put(id, Value.of(value));
+        put(id, Value.of(value));
+        return true;
     }
     public boolean putVec3(String id, Vector3fc value) {
         if (values.get(id) instanceof Value.Vec3Val(var x, var y, var z) && x == value.x() && y == value.y() && z == value.z()) return false;
-        return put(id, new Value.Vec3Val(value.x(), value.y(), value.z()));
+        put(id, new Value.Vec3Val(value.x(), value.y(), value.z()));
+        return true;
     }
-    private boolean put(String id, Value value) {
+    private void put(String id, Value value) {
         if (graph == null) throw new IllegalStateException("Call begin before binding parameters");
         values.put(id, value); graph.setLiveParam(id, value); writes++;
-        return true;
     }
     public long writeCount() { return writes; }
 }

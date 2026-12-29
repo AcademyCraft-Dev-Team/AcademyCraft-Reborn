@@ -151,7 +151,7 @@ public final class ProgramPaletteCatalog {
                 || contains(family.id(), query);
     }
 
-    private static boolean contains(String value, String query) {
+    private static boolean contains(@Nullable String value, String query) {
         return value != null && value.toLowerCase(Locale.ROOT).contains(query);
     }
 

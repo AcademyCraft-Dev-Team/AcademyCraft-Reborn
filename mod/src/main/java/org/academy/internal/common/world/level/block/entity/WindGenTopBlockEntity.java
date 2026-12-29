@@ -27,7 +27,7 @@ public final class WindGenTopBlockEntity extends BlockEntity implements Containe
         super(BlockEntityTypes.WIND_GEN_TOP.get(), pos, blockState);
     }
 
-    public static void tick(Level level, BlockPos pos, BlockState state, WindGenTopBlockEntity blockEntity) {
+    public static void tick(Level ignoredLevel, BlockPos ignoredPos, BlockState ignoredState, WindGenTopBlockEntity blockEntity) {
         blockEntity.ticks++;
         blockEntity.hasFan = blockEntity.getItem(0).getItem() == Items.WIND_GEN_FAN_ITEM.get();
     }

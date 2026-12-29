@@ -62,7 +62,7 @@ public final class ResourceContainerItem extends Item implements AbilityResource
                         ? "message.academy.resource_container.requires_air" : "message.academy.resource_container.requires_electro"), true);
                 return InteractionResultHolder.fail(player.getItemInHand(hand));
             }
-            if (!fill(serverPlayer, stack, INITIAL_FILL)) return InteractionResultHolder.fail(player.getItemInHand(hand));
+            if (fillFailed(serverPlayer, stack, INITIAL_FILL)) return InteractionResultHolder.fail(player.getItemInHand(hand));
         }
         player.startUsingItem(hand);
         return InteractionResultHolder.consume(player.getItemInHand(hand));
@@ -76,20 +76,20 @@ public final class ResourceContainerItem extends Item implements AbilityResource
         float maxCp = AbilitySystemServer.getSystem(player).getPlayerMaxCP(player.getUUID());
         float rate = Math.clamp(MAX_FILL_PER_SECOND * (maxCp / MAX_FILL_REFERENCE_CP),
                 INITIAL_FILL, MAX_FILL_PER_SECOND);
-        if (!fill(player, stack, rate) || getResourceStored(stack) >= CAPACITY) player.stopUsingItem();
+        if (fillFailed(player, stack, rate) || getResourceStored(stack) >= CAPACITY) player.stopUsingItem();
     }
 
-    private boolean fill(ServerPlayer player, ItemStack stack, float limit) {
+    private boolean fillFailed(ServerPlayer player, ItemStack stack, float limit) {
         float received = PortableAbilityResources.fill(player, stack, limit);
         if (received <= 0) {
             player.displayClientMessage(Component.translatable(getResourceStored(stack) >= CAPACITY
                     ? "message.academy.resource_container.full" : "message.academy.resource_container.no_cp", CAPACITY), true);
-            return false;
+            return true;
         }
         player.getCooldowns().addCooldown(stack.getItem(), FILL_INTERVAL_TICKS);
         player.displayClientMessage(Component.translatable("message.academy.resource_container.filled",
                 stack.getHoverName(), String.format(Locale.ROOT, "%.1f", getResourceStored(stack)), CAPACITY), true);
-        return true;
+        return false;
     }
 
     @Override public int getUseDuration(ItemStack stack, LivingEntity entity) { return 72000; }

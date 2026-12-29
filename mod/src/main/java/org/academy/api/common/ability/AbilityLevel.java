@@ -1,19 +1,19 @@
 package org.academy.api.common.ability;
 
 public enum AbilityLevel {
-    LEVEL0(0, 100f),
-    LEVEL1(1, 100f),
-    LEVEL2(2, 100f),
-    LEVEL3(3, 100f),
-    LEVEL4(4, 100f),
-    LEVEL5(5, 100f),
-    LEVEL6(6, 100f);
+    LEVEL0(0),
+    LEVEL1(1),
+    LEVEL2(2),
+    LEVEL3(3),
+    LEVEL4(4),
+    LEVEL5(5),
+    LEVEL6(6);
 
     final float basicCP;
     final int levelCode;
 
-    AbilityLevel(int levelCode, float basicCP) {
-        this.basicCP = basicCP;
+    AbilityLevel(int levelCode) {
+        this.basicCP = 100f;
         this.levelCode = levelCode;
     }
 

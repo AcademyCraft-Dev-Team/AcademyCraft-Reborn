@@ -169,12 +169,9 @@ public final class MisakaNetManageSupport {
         }
         var governance = MisakaNetworkGovernance.get(server);
         var clamped = MisakaNetworkAllocations.clampPlayerPercents(percents);
-        for (var entry : clamped.entrySet()) {
-            if (entry.getValue() == null || entry.getValue() <= 0) {
-                continue;
-            }
-            if (!governance.hasPermission(entry.getKey(), networkId, MisakaNetworkPermission.ACCESS)
-                    && !governance.hasPermission(entry.getKey(), networkId, MisakaNetworkPermission.ADMIN)) {
+        for (var playerId : clamped.keySet()) {
+            if (!governance.hasPermission(playerId, networkId, MisakaNetworkPermission.ACCESS)
+                    && !governance.hasPermission(playerId, networkId, MisakaNetworkPermission.ADMIN)) {
                 return false;
             }
         }
@@ -183,7 +180,7 @@ public final class MisakaNetManageSupport {
     }
 
     public static boolean disconnectSister(
-            ServerPlayer actor,
+            @Nullable ServerPlayer actor,
             @Nullable UUID consoleMisakaUuid,
             @Nullable UUID targetMisakaUuid
     ) {
@@ -217,10 +214,10 @@ public final class MisakaNetManageSupport {
     }
 
     public static boolean setMemberPermission(
-            ServerPlayer actor,
+            @Nullable ServerPlayer actor,
             @Nullable UUID misakaUuid,
             @Nullable String targetPlayerName,
-            MisakaNetworkPermission permission,
+            @Nullable MisakaNetworkPermission permission,
             boolean grant
     ) {
         if (actor == null || misakaUuid == null || targetPlayerName == null || targetPlayerName.isBlank()) {

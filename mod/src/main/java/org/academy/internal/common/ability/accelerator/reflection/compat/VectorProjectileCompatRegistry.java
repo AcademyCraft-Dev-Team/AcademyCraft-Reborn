@@ -1,5 +1,6 @@
 package org.academy.internal.common.ability.accelerator.reflection.compat;
 
+import org.jspecify.annotations.Nullable;
 import java.util.HashMap;
 import com.mojang.serialization.JsonOps;
 import com.google.gson.JsonElement;
@@ -35,7 +36,7 @@ public final class VectorProjectileCompatRegistry extends
         event.addListener(INSTANCE);
     }
 
-    public static boolean suppressesOwnerlessPeerCollision(EntityType<?> type) {
+    public static boolean suppressesOwnerlessPeerCollision(@Nullable EntityType<?> type) {
         return type != null && ownerlessPeerCollisionSuppressedTypes.contains(
                 BuiltInRegistries.ENTITY_TYPE.getKey(type));
     }

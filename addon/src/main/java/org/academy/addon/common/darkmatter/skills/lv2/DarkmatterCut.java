@@ -50,6 +50,7 @@ import org.academy.api.common.util.ViewTargetScanner;
 import org.academy.api.server.ability.AbilityCastPresentation;
 import org.academy.api.server.effect.EntityCutEffects;
 import org.academy.api.server.vanilla.MinecraftServerContext;
+import org.jspecify.annotations.Nullable;
 import org.misaka.MisakaNetworkClient;
 import org.misaka.MisakaNetworkServer;
 import org.misaka.api.common.network.ThreadType;
@@ -66,8 +67,6 @@ public final class DarkmatterCut extends Skill {
     static final double RADIUS = 7.0;
     static final double SIX_WINGS_RADIUS = 24.0;
     static final double MIN_DOT = 0.5;
-    static final float BASE_DAMAGE = 12.0f;
-    static final float SIX_WINGS_DAMAGE = 16.0f;
     static final float MATTER_COST = 3.0f;
     private static final ResourceLocation PENETRATION_ID = AcademyCraft.academy(
             "darkmatter_cut_phase_penetration");
@@ -243,8 +242,8 @@ public final class DarkmatterCut extends Skill {
         }
 
         private static boolean tryCastInternal(
-                ServerPlayer player,
-                Vec3 direction,
+                @Nullable ServerPlayer player,
+                @Nullable Vec3 direction,
                 double maximumRadius,
                 float damageScale,
                 float baseCost

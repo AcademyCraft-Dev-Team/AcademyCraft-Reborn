@@ -5,8 +5,14 @@ import net.minecraft.world.level.block.state.BlockState;
 import org.jspecify.annotations.Nullable;
 
 import java.util.Objects;
+import java.util.Optional;
+import java.util.UUID;
 
 public record StructureBlockData(BlockState state, @Nullable CompoundTag blockEntityData) {
+    public interface MovableBlock {
+        Optional<BlockState> structureModel(BlockState state, CompoundTag data, Optional<UUID> observer);
+    }
+
     public StructureBlockData {
         Objects.requireNonNull(state, "state");
         blockEntityData = blockEntityData == null ? null : blockEntityData.copy();

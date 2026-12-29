@@ -33,7 +33,9 @@ final class GpuRenderTarget extends TextureTarget {
 
     private void allocateColor() {
         if (color != GpuFormat.RGBA8_UNORM) {
-            new GpuTexture(getColorTextureId(), width, height, color, false).allocate(1);
+            try (var texture = new GpuTexture(getColorTextureId(), width, height, color, false)) {
+                texture.allocate(1);
+            }
         }
     }
 

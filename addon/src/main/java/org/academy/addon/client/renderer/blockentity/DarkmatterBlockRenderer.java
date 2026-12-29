@@ -35,7 +35,8 @@ public final class DarkmatterBlockRenderer implements BlockEntityRenderer<Darkma
                     .setDepthTestState(RenderStateShard.EQUAL_DEPTH_TEST)
                     .setTransparencyState(RenderStateShard.GLINT_TRANSPARENCY)
                     .setTexturingState(new RenderStateShard.TexturingStateShard("academy_darkmatter_shimmer", () -> {
-                        float phase = (System.nanoTime() / 1_000_000L % 32_000L) / 32_000.0f;
+                        long elapsedMillis = System.nanoTime() / 1_000_000L;
+                        float phase = (elapsedMillis % 32_000L) / 32_000.0f;
                         RenderSystem.setTextureMatrix(new Matrix4f().translation(-phase, phase * 2, 0).rotateZ(0.25f).scale(0.8f));
                     }, RenderSystem::resetTextureMatrix))
                     .createCompositeState(false));

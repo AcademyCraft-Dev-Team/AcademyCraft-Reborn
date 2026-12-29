@@ -22,7 +22,8 @@ public final class MisakaTowerRenderer<T extends Item & GeoAnimatable> extends G
 
     @Override
     public void renderCubesOfBone(PoseStack pose, GeoBone bone, VertexConsumer vertices, int light, int overlay, int color) {
-        if (!OutlineBoneGeoLayer.isOutline(bone)) super.renderCubesOfBone(pose, bone, vertices, light, overlay, color);
+        if (OutlineBoneGeoLayer.isOutline(bone)) return;
+        super.renderCubesOfBone(pose, bone, vertices, light, overlay, color);
     }
 
     @Override

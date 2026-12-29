@@ -49,9 +49,6 @@ public final class MisakaRelayOrbits {
             return DEFAULT_ORBIT_HEIGHT;
         }
         var academy = server.getAcademyCraftServer();
-        if (academy == null) {
-            return DEFAULT_ORBIT_HEIGHT;
-        }
         return Math.max(1, academy.getGenericConfig().misakaRelayOrbitHeight);
     }
 
@@ -60,9 +57,6 @@ public final class MisakaRelayOrbits {
             return DEFAULT_LAUNCH_TICKS;
         }
         var academy = server.getAcademyCraftServer();
-        if (academy == null) {
-            return DEFAULT_LAUNCH_TICKS;
-        }
         return Math.max(1, academy.getGenericConfig().misakaRelayLaunchTicks);
     }
 
@@ -86,8 +80,7 @@ public final class MisakaRelayOrbits {
         if (level == null) {
             return orbitHeightConfig;
         }
-        double ceiling = level.dimensionType().minY() + level.dimensionType().logicalHeight() - 16.0;
-        return Math.min(Math.max(1, orbitHeightConfig), ceiling);
+        return visualOrbitY(orbitHeightConfig, level.dimensionType().minY(), level.dimensionType().logicalHeight());
     }
 
     public static double visualOrbitY(Level level, @Nullable MinecraftServer server) {
@@ -96,7 +89,7 @@ public final class MisakaRelayOrbits {
 
     public static double visualOrbitY(int orbitHeightConfig, int minY, int logicalHeight) {
         double ceiling = minY + logicalHeight - 16.0;
-        return Math.min(Math.max(1, orbitHeightConfig), ceiling);
+        return Math.clamp(orbitHeightConfig, Math.min(1.0, ceiling), ceiling);
     }
 
     public static float orbitAngle(long gameTime, int angleSeed) {

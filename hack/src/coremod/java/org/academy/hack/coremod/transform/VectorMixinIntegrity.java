@@ -319,7 +319,7 @@ final class VectorMixinIntegrity {
         return origin(method.visibleAnnotations);
     }
 
-    private static @Nullable String origin(List<AnnotationNode> annotations) {
+    private static @Nullable String origin(@Nullable List<AnnotationNode> annotations) {
         if (annotations != null) for (var annotation : annotations) {
             if (!MERGED.equals(annotation.desc)) continue;
             var source = MixinInjectorMetadata.string(annotation, "mixin");

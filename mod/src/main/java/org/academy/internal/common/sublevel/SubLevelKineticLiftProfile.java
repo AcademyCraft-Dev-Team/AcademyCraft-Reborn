@@ -3,6 +3,7 @@ package org.academy.internal.common.sublevel;
 import net.minecraft.world.phys.Vec3;
 import org.academy.api.common.ability.accelerator.KineticLiftProfile;
 import org.academy.api.common.structure.StructureMotionState;
+import org.jspecify.annotations.Nullable;
 
 public final class SubLevelKineticLiftProfile implements KineticLiftProfile {
     public static final double[] HEIGHTS = {3.0, 5.0, 7.0};
@@ -51,7 +52,7 @@ public final class SubLevelKineticLiftProfile implements KineticLiftProfile {
         return Math.addExact(firstReachedServerTick, HOVER_TICKS);
     }
 
-    private static boolean isInvalidVector(Vec3 value) {
+    private static boolean isInvalidVector(@Nullable Vec3 value) {
         return value == null || !Double.isFinite(value.x) || !Double.isFinite(value.y) || !Double.isFinite(value.z);
     }
 }

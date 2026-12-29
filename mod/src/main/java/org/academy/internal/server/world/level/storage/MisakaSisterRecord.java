@@ -22,7 +22,7 @@ public final class MisakaSisterRecord {
     );
     private static final Codec<Set<String>> STRING_SET_CODEC = Codec.STRING.listOf().xmap(
             HashSet::new,
-            set -> new ArrayList<>(set)
+            ArrayList::new
     );
     private static final Codec<Map<String, Integer>> FAVOR_MAP_CODEC =
             Codec.unboundedMap(Codec.STRING, Codec.INT);

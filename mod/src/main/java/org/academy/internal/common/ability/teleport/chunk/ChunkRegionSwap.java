@@ -34,35 +34,18 @@ final class ChunkRegionSwap {
     private ChunkRegionSwap() {
     }
 
-    record Result(int entitiesMoved, List<ServerPlayer> playersMoved, CompletableFuture<Void> lightingTask) {
-        boolean movedPlayers() {
-            return !playersMoved.isEmpty();
-        }
-    }
+    record Result(int entitiesMoved, List<ServerPlayer> playersMoved, CompletableFuture<Void> lightingTask) {}
 
-    static Result apply(ServerLevel level, LevelChunk chunkA, LevelChunk chunkB,
-                        ChunkLeapRegion regionA, ChunkLeapRegion regionB, boolean movePlayers) {
-        return apply(level, chunkA, chunkB, regionA, regionB, movePlayers, null);
-    }
-
-    static Result apply(ServerLevel level, LevelChunk chunkA, LevelChunk chunkB,
-                        ChunkLeapRegion regionA, ChunkLeapRegion regionB, boolean movePlayers, @Nullable ServerPlayer actor) {
+    static Result apply(ServerLevel level, LevelChunk chunkA, LevelChunk chunkB) {
         if (chunkA == chunkB) return new Result(0, List.of(), CompletableFuture.completedFuture(null));
-        return applyBatch(level, level, List.of(new Pair(chunkA, chunkB)), movePlayers, actor);
+        return applyBatch(level, level, List.of(new Pair(chunkA, chunkB)), false, null);
     }
 
     static Result applyAcrossLevels(ServerLevel levelA, LevelChunk chunkA,
-                                    ServerLevel levelB, LevelChunk chunkB,
-                                    ChunkLeapRegion regionA, ChunkLeapRegion regionB, boolean movePlayers) {
-        return applyAcrossLevels(levelA, chunkA, levelB, chunkB, regionA, regionB, movePlayers, null);
-    }
-
-    static Result applyAcrossLevels(ServerLevel levelA, LevelChunk chunkA,
-                                    ServerLevel levelB, LevelChunk chunkB,
-                                    ChunkLeapRegion regionA, ChunkLeapRegion regionB, boolean movePlayers, @Nullable ServerPlayer actor) {
+                                    ServerLevel levelB, LevelChunk chunkB) {
         var band = ChunkVerticalBand.overlap(levelA, levelB);
         if (band.isEmpty()) return new Result(0, List.of(), CompletableFuture.completedFuture(null));
-        return applyBatch(levelA, levelB, List.of(new Pair(chunkA, chunkB)), movePlayers, actor);
+        return applyBatch(levelA, levelB, List.of(new Pair(chunkA, chunkB)), false, null);
     }
 
     record Pair(LevelChunk a, LevelChunk b) {

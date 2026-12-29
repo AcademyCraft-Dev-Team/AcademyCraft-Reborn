@@ -67,6 +67,7 @@ import java.util.concurrent.ConcurrentHashMap;
 
 import static org.academy.AcademyServices.ABILITIES;
 import static org.academy.AcademyServices.WORLD_ACTIONS;
+import static org.academy.api.server.ability.WorldBlockTargets.hasChunkAt;
 
 public final class DarkmatterModifierRuntime {
     private static final ResourceLocation GRAVITY_ID = AcademyCraft.academy("shaping_antigravity");
@@ -217,14 +218,14 @@ public final class DarkmatterModifierRuntime {
 
     static float creatureBonus(LivingEntity target, ItemStack weapon) {
         var level = 0;
-        if (target.getType().builtInRegistryHolder().is(EntityTypeTags.UNDEAD)) {
+        if (target.getType().is(EntityTypeTags.UNDEAD)) {
             level = DarkmatterItemUtil.modifierLevel(weapon, DarkmatterModifiers.HOLY);
-        } else if (target.getType().builtInRegistryHolder().is(EntityTypeTags.ARTHROPOD)) {
+        } else if (target.getType().is(EntityTypeTags.ARTHROPOD)) {
             level = DarkmatterItemUtil.modifierLevel(weapon, DarkmatterModifiers.DISMEMBER);
         } else if (target instanceof Player || target instanceof Villager
                 || target instanceof AbstractIllager) {
             level = DarkmatterItemUtil.modifierLevel(weapon, DarkmatterModifiers.SLAUGHTER);
-        } else if (target.getType().builtInRegistryHolder().is(EntityTypeTags.AQUATIC)) {
+        } else if (target.getType().is(EntityTypeTags.AQUATIC)) {
             level = DarkmatterItemUtil.modifierLevel(weapon, DarkmatterModifiers.DRYING);
         } else if (target.fireImmune()) {
             level = DarkmatterItemUtil.modifierLevel(weapon, DarkmatterModifiers.EXTINGUISH);
@@ -432,7 +433,7 @@ public final class DarkmatterModifierRuntime {
             for (var z = -radius; z <= radius; z++) {
                 if (!usable(held) || player.getItemInHand(hand) != held) return changed;
                 var pos = center.offset(x, 0, z);
-                if (!world.hasChunkAt(pos) || !player.mayInteract(world, pos)) continue;
+                if (!hasChunkAt(world, pos) || !player.mayInteract(world, pos)) continue;
                 if (!player.mayBuild() && !held.canPlaceOnBlockInAdventureMode(
                         new BlockInWorld(world, pos, false))) continue;
                 var hit = new BlockHitResult(Vec3.atCenterOf(pos), Direction.UP, pos, false);

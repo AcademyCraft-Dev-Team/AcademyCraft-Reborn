@@ -14,6 +14,7 @@ import org.academy.api.common.ability.program.ProgramCatalogs.PresentationStatus
 import org.academy.api.common.ability.program.*;
 import org.academy.api.common.ability.program.registry.CommonProgramNodeIds;
 import org.academy.api.common.ability.program.registry.PrecisionProgramNodeIds;
+import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 
@@ -339,13 +340,13 @@ class ProgramPaletteCatalogTest {
 
     @Test
     void extensionFamiliesPreserveMemberOrderAndSeparateNamespacesGroupsAndKeys() {
-        var shared = Optional.of("screen.fixture.family");
+        var shared = "screen.fixture.family";
         var first = extension("first:a", Group.ACTION, shared, true);
         var second = extension("first:b", Group.ACTION, shared, true);
         var otherMod = extension("second:a", Group.ACTION, shared, true);
         var query = extension("first:query", Group.TARGET, shared, true);
-        var otherFamily = extension("first:c", Group.ACTION, Optional.of("screen.fixture.other"), true);
-        var advancedOnly = extension("first:legacy", Group.ACTION, Optional.empty(), true);
+        var otherFamily = extension("first:c", Group.ACTION, "screen.fixture.other", true);
+        var advancedOnly = extension("first:legacy", Group.ACTION, null, true);
         var entries = List.of(first, otherMod, query, second, otherFamily, advancedOnly);
         var common = cards(entries, Set.of(), ProgramEditors.Layer.COMMON, "");
         assertEquals(List.of(List.of(first, second), List.of(otherMod), List.of(query), List.of(otherFamily)),
@@ -364,7 +365,7 @@ class ProgramPaletteCatalogTest {
 
     @Test
     void extensionFamiliesAndTheirLocalizedSearchRespectEachMembersPermissions() {
-        var key = Optional.of("screen.fixture.family");
+        var key = "screen.fixture.family";
         var base = ResourceLocation.parse("fixture:base");
         var extra = ResourceLocation.parse("fixture:extra");
         var unlocked = extension("fixture:a", Group.ACTION, key, true, base);
@@ -388,11 +389,12 @@ class ProgramPaletteCatalogTest {
         }
     }
 
-    private static Entry extension(String id, Group group, Optional<String> family, boolean visible,
+    private static Entry extension(String id, Group group, @Nullable String family, boolean visible,
                                    ResourceLocation... capabilities) {
         var metadata = new ProgramNodeEditorMetadata(new JsonObject(), ProgramNodeEditorMetadata.Group.valueOf(group.name()),
                 "fixture.node." + id, "fixture.port.", visible, Map.of());
-        var type = new PaletteExtension(metadata, new ProgramNodeScope(Set.of(), Set.of(capabilities)), family);
+        var type = new PaletteExtension(metadata, new ProgramNodeScope(Set.of(), Set.of(capabilities)),
+                Optional.ofNullable(family));
         return PROGRAM_CATALOGS.entry(ResourceLocation.parse(id), type, metadata.defaultConfiguration(), type.schema(false), group,
                 id, metadata.translationKey(), metadata.portTranslationPrefix(), visible, metadata);
     }

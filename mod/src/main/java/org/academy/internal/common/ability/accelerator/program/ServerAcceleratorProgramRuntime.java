@@ -39,6 +39,8 @@ import org.jspecify.annotations.Nullable;
 
 import java.util.*;
 
+import static org.academy.api.server.ability.WorldBlockTargets.hasChunkAt;
+
 public final class ServerAcceleratorProgramRuntime implements AcceleratorProgramRuntime, ForwardingProgramTargetResolver {
     private final ProgramImpulseAccumulator impulses =
             new ProgramImpulseAccumulator();
@@ -393,8 +395,8 @@ public final class ServerAcceleratorProgramRuntime implements AcceleratorProgram
         var initialProjection = entityReference instanceof ProgramProjection handle ? handle : null;
         var maximumSpeed = ProgramPowerScale.interpolate(power, 0.4, 1.2, 2.4);
         return new ProgramActionTransaction.ProgramAction() {
-            private Entity target;
-            private Vec3 boundedMotion;
+            private @Nullable Entity target;
+            private @Nullable Vec3 boundedMotion;
             private @Nullable ProgramProjection activeProjection;
 
             @Override
@@ -430,6 +432,8 @@ public final class ServerAcceleratorProgramRuntime implements AcceleratorProgram
             @Override
             public ProgramActionTransaction.Undo apply() {
                 validate();
+                var target = Objects.requireNonNull(this.target);
+                var boundedMotion = Objects.requireNonNull(this.boundedMotion);
                 if (!EntityMotionGuard.canApplyMotionFrom(player, target)) {
                     throw new IllegalStateException("Target rejected forced movement");
                 }
@@ -440,8 +444,10 @@ public final class ServerAcceleratorProgramRuntime implements AcceleratorProgram
                 setVelocity(target, boundedMotion);
                 var projection = activeProjection;
                 return () -> {
-                    if (projection == null ? sameUsableLevel(target) : target.level() == projection.level() && !target.isRemoved())
-                        setVelocity(target, previous);
+                    var rollbackTarget = Objects.requireNonNull(this.target);
+                    if (projection == null ? sameUsableLevel(rollbackTarget)
+                            : rollbackTarget.level() == projection.level() && !rollbackTarget.isRemoved())
+                        setVelocity(rollbackTarget, previous);
                 };
             }
         };
@@ -510,7 +516,7 @@ public final class ServerAcceleratorProgramRuntime implements AcceleratorProgram
                 } else {
                     requirePositionInRange(targets.requireSameDimensionPosition(position));
                     var block = BlockPos.containing(center);
-                    if (!level().hasChunkAt(block) || !level().getWorldBorder().isWithinBounds(block))
+                    if (!hasChunkAt(level(), block) || !level().getWorldBorder().isWithinBounds(block))
                         throw ProgramProjection.unavailable();
                 }
             }
@@ -734,7 +740,7 @@ public final class ServerAcceleratorProgramRuntime implements AcceleratorProgram
             @Override
             public ProgramActionTransaction.Undo apply() {
                 if (projection != null) projection.requireBlock(player);
-                if (!world.hasChunkAt(sourcePos) || !world.hasChunkAt(destinationPos)
+                if (!hasChunkAt(world, sourcePos) || !hasChunkAt(world, destinationPos)
                         || !world.getBlockState(sourcePos).equals(sourceState)
                         || !world.getBlockState(destinationPos).isAir()) {
                     throw new IllegalStateException("Block displacement target changed before execution");
@@ -786,11 +792,12 @@ public final class ServerAcceleratorProgramRuntime implements AcceleratorProgram
                 return StructureOperation.rejected("capture_session_unavailable");
             }
         }
-        if (pendingExtractionHost != player.serverLevel()) {
+        var currentLevel = player.serverLevel();
+        if (pendingExtractionHost != currentLevel) {
             clearPendingExtraction();
             return StructureOperation.rejected("capture_host_changed");
         }
-        var captureFailure = captureMonitor.pollFailure(id -> StructureCaptureExtractions.poll(pendingExtractionHost, player, id));
+        var captureFailure = captureMonitor.pollFailure(id -> StructureCaptureExtractions.poll(currentLevel, player, id));
         if (captureFailure.isPresent()) {
             clearPendingExtraction();
             return StructureOperation.result(captureFailure.get());
@@ -1138,14 +1145,14 @@ public final class ServerAcceleratorProgramRuntime implements AcceleratorProgram
     private void requireEntityMovementDestination(Entity entity, Vec3 destination) {
         var block = BlockPos.containing(destination);
         var moved = entity.getBoundingBox().move(destination.subtract(entity.position()));
-        if (!level().hasChunkAt(block)
+        if (!hasChunkAt(level(), block)
                 || !level().getWorldBorder().isWithinBounds(moved)) {
             throw new IllegalArgumentException("Entity movement destination is unavailable");
         }
     }
 
     private void requireEditableBlock(ServerLevel world, BlockPos position) {
-        if (!world.isInWorldBounds(position) || !world.hasChunkAt(position)
+        if (!world.isInWorldBounds(position) || !hasChunkAt(world, position)
                 || !world.getWorldBorder().isWithinBounds(position)
                 || !world.mayInteract(player, position) || player.blockActionRestricted(world, position, player.gameMode.getGameModeForPlayer())) {
             throw new IllegalArgumentException("Block position is not editable");
@@ -1189,7 +1196,7 @@ public final class ServerAcceleratorProgramRuntime implements AcceleratorProgram
             throw new IllegalArgumentException("Structure host block is outside program range");
         }
         var position = new BlockPos(block.x(), block.y(), block.z());
-        if (!level().hasChunkAt(position) || !level().isInWorldBounds(position)) {
+        if (!hasChunkAt(level(), position) || !level().isInWorldBounds(position)) {
             throw new IllegalArgumentException("Structure host block is unavailable");
         }
         return position;
@@ -1218,7 +1225,7 @@ public final class ServerAcceleratorProgramRuntime implements AcceleratorProgram
         return SubLevelStructureRefs.isSubLevel(control.reference()) ? subLevelControls.validate(control) : null;
     }
 
-    private @Nullable String validateControl(ProgramStructureControl control) {
+    private @Nullable String validateControl(@Nullable ProgramStructureControl control) {
         if (control == null) return "missing_structure_control";
         if (!control.actorId().equals(player.getUUID())) return "control_actor_mismatch";
         if (!control.runtimeToken().equals(runtimeToken)) return "control_runtime_expired";
@@ -1281,7 +1288,7 @@ public final class ServerAcceleratorProgramRuntime implements AcceleratorProgram
         return result.normalize();
     }
 
-    private static boolean isFiniteNonZero(Vec3 value) {
+    private static boolean isFiniteNonZero(@Nullable Vec3 value) {
         return value != null
                 && Double.isFinite(value.x)
                 && Double.isFinite(value.y)

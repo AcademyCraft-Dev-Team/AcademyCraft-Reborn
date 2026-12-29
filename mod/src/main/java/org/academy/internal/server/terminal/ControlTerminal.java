@@ -138,10 +138,11 @@ public final class ControlTerminal {
     }
 
     public static void handle(ServerPlayer player, RewindRequest packet) {
-        if (!canUse(player)) return;
-        var state = SERVERS.get(player.serverLevel().getServer());
-        var setting = state == null ? null : state.players.get(player.getUUID());
-        if (setting != null && setting.mode == Mode.REWIND) setting.rewind.handle(player, packet);
+        if (canUse(player)) {
+            var state = SERVERS.get(player.serverLevel().getServer());
+            var setting = state == null ? null : state.players.get(player.getUUID());
+            if (setting != null && setting.mode == Mode.REWIND) setting.rewind.handle(player, packet);
+        }
     }
 
     private static void click(ServerPlayer player, Settings setting, RuntimeState state, boolean left) {

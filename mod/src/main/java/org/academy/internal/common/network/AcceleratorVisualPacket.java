@@ -7,6 +7,7 @@ import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.phys.Vec3;
+import org.jspecify.annotations.Nullable;
 import org.misaka.api.common.network.ThreadType;
 import org.misaka.api.common.network.annotation.PacketTarget;
 import org.misaka.api.common.network.packet.Packet;
@@ -70,7 +71,7 @@ public final class AcceleratorVisualPacket extends Packet<ClientPacketListener, 
         return !Double.isFinite(value) || Math.abs(value) > 30_000_000.0;
     }
 
-    private static boolean finite(Vec3 vector) {
+    private static boolean finite(@Nullable Vec3 vector) {
         return vector != null && Double.isFinite(vector.x) && Double.isFinite(vector.y) && Double.isFinite(vector.z);
     }
 

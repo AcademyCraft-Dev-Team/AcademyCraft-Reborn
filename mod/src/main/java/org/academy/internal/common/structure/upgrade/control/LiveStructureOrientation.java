@@ -291,7 +291,7 @@ public final class LiveStructureOrientation implements StructureOrientation {
         };
     }
 
-    private static boolean actorUnavailable(ServerLevel host, Entity actor) {
+    private static boolean actorUnavailable(ServerLevel host, @Nullable Entity actor) {
         return actor == null || !actor.isAlive() || actor.isRemoved() || actor.level() != host
                 || (actor instanceof ServerPlayer player && player.hasDisconnected());
     }

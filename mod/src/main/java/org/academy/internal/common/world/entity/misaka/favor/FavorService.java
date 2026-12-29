@@ -59,7 +59,7 @@ public final class FavorService {
 
     public static void modifyFavorLan(
             MinecraftServer server,
-            Collection<MisakaSisterRecord> seeds,
+            @Nullable Collection<MisakaSisterRecord> seeds,
             @Nullable String name,
             int delta
     ) {

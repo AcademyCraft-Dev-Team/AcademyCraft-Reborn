@@ -48,7 +48,7 @@ final class VectorProjectileFlight {
                 && descriptor.supports(EffectOperation.REDIRECT_EXISTING);
     }
 
-    static TranslationReason admit(LivingEntity owner, Projectile shot) {
+    static TranslationReason admit(@Nullable LivingEntity owner, @Nullable Projectile shot) {
         if (owner == null || shot == null || !(owner.level() instanceof ServerLevel home)) return INVALID_TARGET;
         var binding = PrecisionTarget.current(owner);
         var level = binding == null ? home : binding.level();
@@ -106,8 +106,10 @@ final class VectorProjectileFlight {
         }
         if (!level.noCollision(shot, box)) return failure(BLOCKED);
         if (!execute) return result;
-        if (!VectorFlightGate.apply(level, owner, shot, result.position(), result.velocity())) return failure(BLOCKED);
-        return new ProjectileMove(true, "ok", shot.position(), shot.getDeltaMovement());
+        if (VectorFlightGate.apply(level, owner, shot, result.position(), result.velocity())) {
+            return new ProjectileMove(true, "ok", shot.position(), shot.getDeltaMovement());
+        }
+        return failure(BLOCKED);
     }
 
     private static ProjectileMove failure(TranslationReason reason) {

@@ -37,6 +37,7 @@ import java.util.function.Supplier;
 import java.util.stream.Collectors;
 
 import static org.academy.AcademyServices.*;
+import static org.academy.api.server.ability.WorldBlockTargets.hasChunkAt;
 
 public final class MentaloutEffects {
     private static final double RANGE = 32;
@@ -76,8 +77,8 @@ public final class MentaloutEffects {
                 cost -> skill.getCpCost(caster), (ctx, cost) -> {
                     if (subject instanceof ServerPlayer player) {
                         ATTENTION.put(player, replacement.getUUID());
-                    } else if (subject instanceof Mob mob) {
-                        mob.setTarget(replacement);
+                    } else {
+                        ((Mob) subject).setTarget(replacement);
                     }
                     feedback(subject);
                 });
@@ -325,12 +326,12 @@ public final class MentaloutEffects {
                 : level == caster.level() && caster.position().distanceToSqr(point) <= COMBAT_RANGE * COMBAT_RANGE;
         return !reachable || level.getServer() != caster.serverLevel().getServer() || !level.mayInteract(caster, block)
                 || level.isOutsideBuildHeight(block) || !level.getWorldBorder().isWithinBounds(block)
-                || !level.hasChunkAt(block);
+                || !hasChunkAt(level, block);
     }
 
     private static boolean invalidWorkPosition(ServerPlayer caster, ServerLevel level, BlockPos pos) {
         return pos.getY() < level.getMinBuildHeight() || pos.getY() >= level.getMaxBuildHeight()
-                || !level.getWorldBorder().isWithinBounds(pos) || !level.hasChunkAt(pos)
+                || !level.getWorldBorder().isWithinBounds(pos) || !hasChunkAt(level, pos)
                 || !level.mayInteract(caster, pos)
                 || (!inProgram(caster) && !(pos.distToCenterSqr(caster.getX(), caster.getY(), caster.getZ()) <= RANGE * RANGE));
     }

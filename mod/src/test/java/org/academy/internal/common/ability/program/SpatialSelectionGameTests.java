@@ -2,7 +2,6 @@ package org.academy.internal.common.ability.program;
 
 import com.google.gson.JsonObject;
 import com.mojang.authlib.GameProfile;
-import io.netty.channel.embedded.EmbeddedChannel;
 import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTestGenerator;
 import net.minecraft.gametest.framework.GameTestHelper;
@@ -25,7 +24,6 @@ import net.minecraft.world.level.block.Rotation;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.gametest.GameTestHolder;
-import net.neoforged.neoforge.network.registration.NetworkRegistry;
 import org.academy.AcademyCraft;
 import org.academy.api.common.ability.program.*;
 import org.academy.api.common.ability.program.compile.CompiledProgram;
@@ -72,8 +70,7 @@ public final class SpatialSelectionGameTests {
         var level = helper.getLevel();
         var player = new ServerPlayer(level.getServer(), level, profile, cookie.clientInformation());
         var connection = new Connection(PacketFlow.SERVERBOUND);
-        new EmbeddedChannel(connection);
-        NetworkRegistry.configureMockConnection(connection);
+        GameTestData.connect(connection);
         level.getServer().getPlayerList().placeNewPlayer(connection, player, cookie);
         player.moveTo(position);
         AbilitySystemServer.getSystem(player).setPlayerAbilityCategory(player.getUUID(), AbilityCategories.ACCELERATOR.get());

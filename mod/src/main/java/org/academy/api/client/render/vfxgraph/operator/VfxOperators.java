@@ -105,7 +105,7 @@ public final class VfxOperators {
 
         // ==================== math（二元 FLOAT） ====================
 
-        registerBinary(metadata, ops, "vfx.op.add", "Add", (a, b) -> a + b);
+        registerBinary(metadata, ops, "vfx.op.add", "Add", Float::sum);
         registerBinary(metadata, ops, "vfx.op.sub", "Subtract", (a, b) -> a - b);
         registerBinary(metadata, ops, "vfx.op.mul", "Multiply", (a, b) -> a * b);
         registerBinary(metadata, ops, "vfx.op.div", "Divide", (a, b) -> b == 0f ? 0f : a / b);
@@ -113,7 +113,7 @@ public final class VfxOperators {
         // ==================== curve / gradient ====================
 
         metadata.register(new NodeType("vfx.op.curve", "curve", "Sample Curve",
-                List.of(in("t", "T", ValueType.FLOAT, Value.of(0f)),
+                List.of(floatInput("t", "T"),
                         out(ValueType.FLOAT, Value.of(0f))),
                 List.of(prop("curve", "Curve", ValueType.STRING, Value.string("")))));
         ops.register("vfx.op.curve", (node, inputs) -> {
@@ -129,7 +129,7 @@ public final class VfxOperators {
         });
 
         metadata.register(new NodeType("vfx.op.gradient", "curve", "Sample Gradient",
-                List.of(in("t", "T", ValueType.FLOAT, Value.of(0f)),
+                List.of(floatInput("t", "T"),
                         out(ValueType.COLOR, Value.color(1f, 1f, 1f, 1f))),
                 List.of(prop("gradient", "Gradient", ValueType.STRING, Value.string("")))));
         ops.register("vfx.op.gradient", (node, inputs) -> {
@@ -195,8 +195,8 @@ public final class VfxOperators {
                                        String typeId, String name, BinaryFloat fn) {
         metadata.register(new NodeType(typeId, "math", name,
                 List.of(
-                        in("a", "A", ValueType.FLOAT, Value.of(0f)),
-                        in("b", "B", ValueType.FLOAT, Value.of(0f)),
+                        floatInput("a", "A"),
+                        floatInput("b", "B"),
                         out(ValueType.FLOAT, Value.of(0f))),
                 List.of()));
         ops.register(typeId, (node, inputs) -> {
@@ -255,8 +255,8 @@ public final class VfxOperators {
         return node.properties().getOrDefault(id, "");
     }
 
-    private static PortSpec in(String id, String name, ValueType type, Value def) {
-        return new PortSpec(id, name, PortDirection.INPUT, type, def);
+    private static PortSpec floatInput(String id, String name) {
+        return new PortSpec(id, name, PortDirection.INPUT, ValueType.FLOAT, Value.of(0f));
     }
 
     private static PortSpec out(ValueType type, Value def) {

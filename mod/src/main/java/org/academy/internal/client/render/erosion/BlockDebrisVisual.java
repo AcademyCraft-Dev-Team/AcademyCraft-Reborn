@@ -1,12 +1,12 @@
 package org.academy.internal.client.render.erosion;
 
+import net.minecraft.world.inventory.InventoryMenu;
 import org.academy.api.client.render.state.PoseTransforms;
 import net.minecraft.client.renderer.RenderType;
 import com.mojang.blaze3d.vertex.PoseStack;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 
-import net.minecraft.client.renderer.texture.TextureAtlas;
 import org.academy.api.client.render.state.LightCoordsUtil;
 import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.level.block.Block;
@@ -35,8 +35,8 @@ public final class BlockDebrisVisual {
         var pos = packet.pos;
         var piece = new ErosionFragment.Piece(Vec3.ZERO, new Vec3(1, 1, 1), new Quaternionf(), state, -1, packet.grid);
         var sprite = Minecraft.getInstance().getBlockRenderer().getBlockModelShaper().getTexture(state, level, pos);
-        var surface = new ErosionFragmentRenderer.Surface(piece, sprite, ThermalFinish.sprite(MaterialGrid.Finish.CHARRED, level, pos),
-                ThermalFinish.sprite(MaterialGrid.Finish.MOLTEN, level, pos));
+        var surface = new ErosionFragmentRenderer.Surface(piece, sprite, ThermalFinish.sprite(MaterialGrid.Finish.CHARRED, pos),
+                ThermalFinish.sprite(MaterialGrid.Finish.MOLTEN, pos));
         var origin = Vec3.atLowerCornerOf(pos);
         var bounds = packet.grid.shape().bounds();
         var from = origin.add(bounds.getCenter().x, -.001, bounds.getCenter().z);
@@ -54,7 +54,7 @@ public final class BlockDebrisVisual {
             var pose = new PoseStack();
             PoseTransforms.copy(pose.last(), event.poseStack().last());
             pose.translate(at.x, at.y - Math.min(chip.floor, .02 * age * age), at.z);
-            event.submitPoseGeometry(pose, RenderType.entityCutoutNoCull(TextureAtlas.LOCATION_BLOCKS),
+            event.submitPoseGeometry(pose, RenderType.entityCutoutNoCull(InventoryMenu.BLOCK_ATLAS),
                     (p, vertices) -> ErosionFragmentRenderer.drawBlock(chip.surface, now, chip.light, p, vertices));
         }
     }

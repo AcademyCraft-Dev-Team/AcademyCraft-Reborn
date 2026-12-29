@@ -109,9 +109,9 @@ public final class MagneticTargets {
         if (entity instanceof ItemEntity itemEntity && isMagnetic(itemEntity.getItem())) return true;
 
         var type = entity.getType();
-        if (type.builtInRegistryHolder().is(MAGNETIC_ENTITY_TYPES)
+        if (type.is(MAGNETIC_ENTITY_TYPES)
                 || hasMagneticKeyword(BuiltInRegistries.ENTITY_TYPE.getKey(type).getPath())
-                || type.builtInRegistryHolder().tags()
+                || type.getTags()
                 .anyMatch(tag -> isMagneticTagPath(tag.location().getPath()))) {
             return true;
         }

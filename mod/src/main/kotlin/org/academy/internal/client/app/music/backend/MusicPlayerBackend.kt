@@ -41,6 +41,12 @@ class MusicPlayerBackend private constructor() {
 
     val uiState = UiState(0)
 
+    internal data class Progress(val title: String, val elapsed: Float, val duration: Float)
+
+    @Volatile
+    internal var progress: Progress? = null
+        private set
+
     private fun bumpUiState() {
         Minecraft.getInstance().execute { uiState.value += 1 }
     }
@@ -95,6 +101,7 @@ class MusicPlayerBackend private constructor() {
 
     fun update() {
         audioPlayer.update()
+        publishProgress()
         if (bufferingTrackIndex.get() != -1) return
         if (playbackController != PlaybackController.LOCAL) return
         if (audioPlayer.state == PlaybackState.IDLE && isSessionActive.get()) {
@@ -102,6 +109,26 @@ class MusicPlayerBackend private constructor() {
                 val index = playlistManager.getCurrentTrackIndex()
                 if (index != -1) performPlay(index)
             } else performPlayNext()
+        }
+    }
+
+    private fun publishProgress() {
+        if (!hasLoadedTrack || (!isPlaying && !isPaused)) {
+            progress = null
+            return
+        }
+        val track = currentMusicInfo
+        if (track == null) {
+            progress = null
+            return
+        }
+        val duration = totalDuration.takeIf { it.isFinite() && it > 0f }
+            ?: track.durationSeconds.coerceAtLeast(0).toFloat()
+        val position = currentTime.takeIf { it.isFinite() && it > 0f } ?: 0f
+        val elapsed = if (duration > 0f) minOf(position, duration) else position
+        val previous = progress
+        if (previous?.title != track.name || previous.duration != duration || previous.elapsed != elapsed) {
+            progress = Progress(track.name, elapsed, duration)
         }
     }
 
@@ -270,6 +297,7 @@ class MusicPlayerBackend private constructor() {
     ) {
         audioPlayer.stop()
         currentTrackData = null
+        progress = null
         isSessionActive.set(false)
         resumeAfterGamePause.set(false)
         bufferingTrackIndex.set(trackIndex)
@@ -335,6 +363,7 @@ class MusicPlayerBackend private constructor() {
         playlistManager.setCurrentTrackIndex(-1)
         audioPlayer.stop()
         currentTrackData = null
+        progress = null
         bumpUiState()
     }
 
@@ -439,7 +468,7 @@ class MusicPlayerBackend private constructor() {
     val currentTrackIndex: Int get() = playlistManager.getCurrentTrackIndex()
     val playlistRevision: Int get() = playlistRevisionCounter.get()
     val currentMusicInfo: MusicInfo?
-        get() = if (currentTrackIndex == -1) null else playlist[currentTrackIndex]
+        get() = playlistManager.getTrack(currentTrackIndex).orElse(null)
 
     var volume: Float
         get() = audioPlayer.volume

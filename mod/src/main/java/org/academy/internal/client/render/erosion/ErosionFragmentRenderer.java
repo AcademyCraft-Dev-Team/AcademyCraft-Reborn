@@ -6,12 +6,12 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.RenderType;
 import net.minecraft.client.renderer.entity.EntityRendererProvider;
 import net.minecraft.client.renderer.texture.OverlayTexture;
-import net.minecraft.client.renderer.texture.TextureAtlas;
 import net.minecraft.client.renderer.texture.TextureAtlasSprite;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.inventory.InventoryMenu;
 import net.minecraft.world.phys.Vec3;
 import org.academy.api.client.render.entitycut.EntityVisualSnapshot;
 import org.academy.api.client.render.state.CameraRenderState;
@@ -102,8 +102,8 @@ public final class ErosionFragmentRenderer extends EntityRenderer<ErosionFragmen
             }
             var sprite = p.bodyPart() < 0 ? models.getTexture(p.material(), level, entity.blockPosition()) : null;
             state.surfaces.add(new Surface(p, sprite,
-                    sprite == null ? null : ThermalFinish.sprite(MaterialGrid.Finish.CHARRED, level, entity.blockPosition()),
-                    sprite == null ? null : ThermalFinish.sprite(MaterialGrid.Finish.MOLTEN, level, entity.blockPosition())));
+                    sprite == null ? null : ThermalFinish.sprite(MaterialGrid.Finish.CHARRED, entity.blockPosition()),
+                    sprite == null ? null : ThermalFinish.sprite(MaterialGrid.Finish.MOLTEN, entity.blockPosition())));
         }
     }
     @Override public void submit(State state, PoseStack poses, SubmitNodeCollector output, CameraRenderState camera) {
@@ -123,7 +123,7 @@ public final class ErosionFragmentRenderer extends EntityRenderer<ErosionFragmen
             poses.mulPose(new Quaternionf(piece.rotation()));
             poses.scale((float)piece.size().x,(float)piece.size().y,(float)piece.size().z);
             var sprite = surface.sprite;
-            output.submitCustomGeometry(poses, RenderType.entityCutoutNoCull(sprite == null ? SKIN : TextureAtlas.LOCATION_BLOCKS), (pose, buffer) -> {
+            output.submitCustomGeometry(poses, RenderType.entityCutoutNoCull(sprite == null ? SKIN : InventoryMenu.BLOCK_ATLAS), (pose, buffer) -> {
                 if (sprite == null) {
                     ErodedZombieModel.fragment(ZombieErosion.PARTS.get(piece.bodyPart()), piece.grid(), pose, buffer, state.lightCoords);
                     return;

@@ -368,7 +368,7 @@ public final class PlatinumWing extends Skill {
             if (!isActive(player)) return;
             if (!WingFlightSupport.trySweepCost(player, Skills.PLATINUM_WING.get())) return;
             try {
-                WingFlightSupport.broadcastSweep(player, AdvancedWingSweepPacket.WingKind.PLATINUM);
+                WingFlightSupport.broadcastSweep(player);
                 if (player.isShiftKeyDown()) executeCrosshairTarget(player);
                 else {
                     WingFlightSupport.fanAttack(player, Skills.PLATINUM_WING.get());

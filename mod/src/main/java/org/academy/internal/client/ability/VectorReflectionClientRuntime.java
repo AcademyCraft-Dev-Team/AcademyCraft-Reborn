@@ -71,7 +71,7 @@ public final class VectorReflectionClientRuntime {
                 && AbilitySystemClient.getSkillData(Skills.VECTOR_REFLECTION.get())
                 .map(data -> data.isEnabled() && AbilitySystemClient.getAvailableCP() > 0.0f)
                 .orElse(false);
-        var protectedByVectorDefense = reflection || isVectorDeviationFullyProtected(player);
+        var protectedByVectorDefense = reflection || isVectorDeviationFullyProtected();
         var uuid = player.getUUID();
         if (!protectedByVectorDefense) {
             FORCED_DEACTIVATIONS.remove(uuid);
@@ -111,22 +111,21 @@ public final class VectorReflectionClientRuntime {
         return effect == null || shouldReflectEffect(player, effect);
     }
 
-    private static boolean isVectorDeviationActive(LocalPlayer player) {
-        return player != null
-                && AbilitySystemClient.isSkillLearned(Skills.VECTOR_DEVIATION.get())
+    private static boolean isVectorDeviationActive() {
+        return AbilitySystemClient.isSkillLearned(Skills.VECTOR_DEVIATION.get())
                 && AbilitySystemClient.getSkillData(Skills.VECTOR_DEVIATION.get())
                 .map(data -> data.isEnabled() && AbilitySystemClient.getAvailableCP() > 0.0f)
                 .orElse(false);
     }
 
-    private static boolean isVectorDeviationFullyProtected(LocalPlayer player) {
-        return isVectorDeviationActive(player)
+    private static boolean isVectorDeviationFullyProtected() {
+        return isVectorDeviationActive()
                 && ProficiencyPolicy.client().enabled()
                 && AbilitySystemClient.getSkillProficiencyMilestone(
                 Skills.VECTOR_DEVIATION.get()) >= 3;
     }
 
-    public static void imaginebreaker(LocalPlayer player, float amount) {
+    public static void imaginebreaker(@Nullable LocalPlayer player, float amount) {
         if (player == null || !Float.isFinite(amount) || !(amount > 0.0f)) return;
         if (!isProtected(player)) return;
 
@@ -137,7 +136,7 @@ public final class VectorReflectionClientRuntime {
         if (accepted && remaining <= 0.0f) markImagineBreakerDepleted(player);
     }
 
-    public static void markImagineBreakerDepleted(LocalPlayer player) {
+    public static void markImagineBreakerDepleted(@Nullable LocalPlayer player) {
         if (player != null) FORCED_DEACTIVATIONS.add(player.getUUID());
     }
 

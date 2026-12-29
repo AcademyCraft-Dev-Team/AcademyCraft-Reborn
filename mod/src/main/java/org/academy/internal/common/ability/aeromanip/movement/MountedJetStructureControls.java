@@ -109,7 +109,7 @@ final class MountedJetStructureControls {
         final StructureRef reference;
         final UUID runtimeId;
         @Nullable StructurePhysicsLease lease;
-        StructurePhysicsRegion region;
+        @Nullable StructurePhysicsRegion region;
         boolean direct;
 
         Control(ServerLevel host, StructureRef reference, UUID runtimeId) {
@@ -120,7 +120,7 @@ final class MountedJetStructureControls {
 
         boolean update(ServerPlayer player, StructurePhysicsControl command) {
             if (direct) return StructureDirectControl.submit(host, reference, player, id, command);
-            if (lease == null || lease.state() != StructurePhysicsLease.State.ACTIVE) return false;
+            if (region == null || lease == null || lease.state() != StructurePhysicsLease.State.ACTIVE) return false;
             try {
                 lease.setControl(command);
                 lease.renew(3);

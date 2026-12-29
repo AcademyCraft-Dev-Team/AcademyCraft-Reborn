@@ -54,8 +54,7 @@ public final class TemporalAnimationHistory {
     }
 
     static void leave(Entity entity) {
-        if (!TemporalReplayClient.inLevel(entity.level())) return;
-        var actor = ACTORS.get(entity.getUUID());
+        var actor = TemporalReplayClient.inLevel(entity.level()) ? ACTORS.get(entity.getUUID()) : null;
         if (actor == null) return;
         var track = TemporalReplayClient.track(entity);
         if (track != null && track.id().equals(actor.session) && track.world()

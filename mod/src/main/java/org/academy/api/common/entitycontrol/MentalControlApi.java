@@ -163,7 +163,7 @@ public final class MentalControlApi {
         var current = backend;
         return subject != null && !MentalImmunity.isSuppressed(subject)
                 && ((current != null && current.isProtectedTarget(subject))
-                || subject.getType().builtInRegistryHolder().is(MentalControlTags.RESISTANCE));
+                || subject.getType().is(MentalControlTags.RESISTANCE));
     }
 
     public static void suppressMentalProtection(LivingEntity subject) {

@@ -268,7 +268,7 @@ public final class HealthDamageObservations {
     public static void recordDeathCompleted(LivingEntity subject) {
         var scopes = ACTIVE.get();
         if (scopes == null || !provider().admitsCompletion()) return;
-        if (scopes != null) for (var observation : scopes) {
+        for (var observation : scopes) {
             if (observation.subject == subject) {
                 observation.intent.deathCompleted = true;
                 return;

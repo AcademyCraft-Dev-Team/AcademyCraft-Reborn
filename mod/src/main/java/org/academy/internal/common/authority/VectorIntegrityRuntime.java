@@ -10,11 +10,12 @@ import org.academy.internal.common.ability.accelerator.skills.lv5.CrossingTheAby
 import org.academy.internal.common.world.damagesource.PvpSetting;
 import org.academy.api.server.time.TemporalPauseSource;
 import org.academy.api.server.vanilla.MinecraftServerContext;
+import org.jspecify.annotations.Nullable;
 
 public final class VectorIntegrityRuntime {
     private VectorIntegrityRuntime() {}
 
-    public static boolean isTemporalProtected(Entity entity) {
+    public static boolean isTemporalProtected(@Nullable Entity entity) {
         if (entity == null || entity.level().isClientSide()) return false;
         var server = entity.level().getServer();
         if (!(server instanceof MinecraftServerContext context) || !context.hasAcademyCraftServer()) return false;
@@ -25,7 +26,7 @@ public final class VectorIntegrityRuntime {
         return true;
     }
 
-    public static boolean isVectorDamage(DamageSource source) {
+    public static boolean isVectorDamage(@Nullable DamageSource source) {
         if (source == null) return false;
         if (source instanceof SkillDamageSource skillSource
                 && skillSource.getSkill().getCategory() == AbilityCategories.ACCELERATOR.get()) return true;
@@ -35,7 +36,7 @@ public final class VectorIntegrityRuntime {
         return CrossingTheAbyss.Server.isActive(actor);
     }
 
-    public static boolean isVectorDamage(DamageContainer damage) {
+    public static boolean isVectorDamage(@Nullable DamageContainer damage) {
         return damage != null && isVectorDamage(damage.getSource());
     }
 }

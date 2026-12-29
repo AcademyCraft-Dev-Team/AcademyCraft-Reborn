@@ -39,7 +39,7 @@ public final class SectionEntityIndex<T> {
         for (int sx = section(x - radius); sx <= section(x + radius); sx++)
             for (int sy = section(y - radius); sy <= section(y + radius); sy++)
                 for (int sz = section(z - radius); sz <= section(z + radius); sz++) {
-                    var bucket = sections.get(SectionPos.asLong(sx, sy, sz));
+                    var bucket = bucketAt(sx, sy, sz);
                     if (bucket == null) continue;
                     var entry = bucket.firstEntry();
                     while (entry != null) {
@@ -49,6 +49,11 @@ public final class SectionEntityIndex<T> {
                 }
         return false;
     }
+
+    private @Nullable TreeMap<Integer, T> bucketAt(int x, int y, int z) {
+        return sections.get(SectionPos.asLong(x, y, z));
+    }
+
     private static int section(double position) { return (int) Math.floor(position / 16.0); }
 
     public Cursor cursor(double x, double y, double z, double radius) {
@@ -87,7 +92,7 @@ public final class SectionEntityIndex<T> {
                     dx = index / inner - shell + 1; dy = index % inner - shell + 1;
                 }
             }
-            var bucket = sections.get(SectionPos.asLong(x + dx, y + dy, z + dz));
+            var bucket = bucketAt(x + dx, y + dy, z + dz);
             var next = bucket == null ? null : bucket.higherEntry(lastId);
             if (next != null) {
                 lastId = next.getKey();

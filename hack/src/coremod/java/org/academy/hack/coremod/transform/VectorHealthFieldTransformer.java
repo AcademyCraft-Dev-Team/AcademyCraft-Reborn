@@ -21,10 +21,6 @@ final class VectorHealthFieldTransformer {
 
     private VectorHealthFieldTransformer() {}
 
-    static int apply(ClassNode owner, Predicate<FieldInsnNode> selected) {
-        return apply(owner, selected, field -> 0);
-    }
-
     static int apply(ClassNode owner, Predicate<FieldInsnNode> selected, ToIntFunction<FieldInsnNode> direction) {
         int changed = 0;
         for (var method : owner.methods) {

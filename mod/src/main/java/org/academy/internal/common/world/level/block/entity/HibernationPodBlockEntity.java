@@ -36,6 +36,8 @@ import org.jspecify.annotations.Nullable;
 import java.util.Optional;
 import java.util.UUID;
 
+import static org.academy.api.server.ability.WorldBlockTargets.hasChunkAt;
+
 public final class HibernationPodBlockEntity extends MultiBlockEntity implements GeoBlockEntity, OwnedDevice {
 
     public static final int OPENING_TICKS = 11;
@@ -220,7 +222,7 @@ public final class HibernationPodBlockEntity extends MultiBlockEntity implements
         var phased = ImaginaryDistrictPhase.isTemplateBlock(level, pos);
         for (var step = 0; !phased && step <= EXIT_DISTANCE; step++) {
             var floor = pos.relative(door, step).below();
-            phased = level.hasChunkAt(floor) && ImaginaryDistrictPhase.isPhased(level, floor, level.getBlockState(floor));
+            phased = hasChunkAt(level, floor) && ImaginaryDistrictPhase.isPhased(level, floor, level.getBlockState(floor));
         }
         if (phased) sister.setData(AttachmentTypes.IMAGINARY_DISTRICT_PERCEPTION, true);
     }

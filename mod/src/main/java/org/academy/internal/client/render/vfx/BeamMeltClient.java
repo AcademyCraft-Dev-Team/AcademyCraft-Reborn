@@ -7,12 +7,12 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 
 import net.minecraft.client.renderer.texture.OverlayTexture;
-import net.minecraft.client.renderer.texture.TextureAtlas;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.client.ParticleStatus;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.inventory.InventoryMenu;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
@@ -66,10 +66,9 @@ public final class BeamMeltClient {
         final LivingEntity entity;
         final long born;
         final BeamMeltPatch patch;
-        final EntityVisualSnapshot frozen;
         EntityVisualSnapshot posed;
         Wound(LivingEntity entity, long born, BeamMeltPatch patch, EntityVisualSnapshot frozen) {
-            this.entity = entity; this.born = born; this.patch = patch; this.frozen = this.posed = frozen;
+            this.entity = entity; this.born = born; this.patch = patch; this.posed = frozen;
         }
     }
 
@@ -222,7 +221,7 @@ public final class BeamMeltClient {
             int tint = tint((time-hole.born)/30);
             int fade = (int)(255*Math.clamp((76-time+hole.born)/18,0,1))<<24;
             var ridges = hole.ridges.stream().filter(r -> scene.getBlockState(r.support()) == r.state()).toList();
-            event.submitPoseGeometry(RenderType.entityTranslucent(TextureAtlas.LOCATION_BLOCKS), (pose,buffer) -> {
+            event.submitPoseGeometry(RenderType.entityTranslucent(InventoryMenu.BLOCK_ATLAS), (pose,buffer) -> {
                 for (var r : ridges) {
                     var n = r.rootB().subtract(r.rootA()).cross(r.crestA().subtract(r.rootA())).normalize();
                     var deepNormal = r.deepA().subtract(r.crestA()).cross(r.crestB().subtract(r.crestA())).normalize();

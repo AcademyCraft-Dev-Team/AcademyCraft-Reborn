@@ -258,7 +258,10 @@ public class PlayerCPManager implements AbilitySubsystem, AbilityCapacity {
 
         dirty |= switch (cpData.getStatus()) {
             case NORMAL -> tickNormal(cpData, player, bonuses.overloadImmune());
-            case PERSONAL_REALITY_OVERLOAD -> tickWarning(cpData, player, bonuses.overloadImmune());
+            case PERSONAL_REALITY_OVERLOAD -> {
+                tickWarning(cpData, player, bonuses.overloadImmune());
+                yield true;
+            }
             case OVERLOAD -> builtin
                     ? recoverOverload(cpData, occupations, player)
                     : tickOverload(cpData, occupations, player);
@@ -304,14 +307,13 @@ public class PlayerCPManager implements AbilitySubsystem, AbilityCapacity {
         return true;
     }
 
-    private boolean tickWarning(AbilityData cpData, ServerPlayer player, boolean overloadImmune) {
+    private void tickWarning(AbilityData cpData, ServerPlayer player, boolean overloadImmune) {
         if (overloadImmune) {
             cpData.setStatus(AbilityData.Status.NORMAL);
             cpData.setStateTimer(0);
-            return true;
+            return;
         }
         enterOverload(cpData, player);
-        return true;
     }
 
     private boolean enterOverloadIfDepleted(UUID uuid, AbilityData cpData) {
@@ -1087,9 +1089,8 @@ public class PlayerCPManager implements AbilitySubsystem, AbilityCapacity {
         if (categoryId == null) return 1f;
 
         var categoryRef = Registries.ABILITY_CATEGORIES.getHolder(ResourceLocation.parse(categoryId));
-        if (categoryRef.isEmpty()) return 1f;
-
-        return LearningHelper.getAbilityExpRequirement(categoryRef.get().value(), getLevel(uuid));
+        return categoryRef.map(category -> LearningHelper.getAbilityExpRequirement(category.value(), getLevel(uuid)))
+                .orElse(1f);
     }
 
     public boolean canLevelUp(UUID uuid) {

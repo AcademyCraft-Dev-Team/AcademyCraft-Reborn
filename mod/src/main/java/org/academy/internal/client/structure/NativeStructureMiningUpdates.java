@@ -14,7 +14,7 @@ final class NativeStructureMiningUpdates {
     private final Map<Integer, Entry> entries = new HashMap<>();
     private final Entry own = new Entry();
 
-    boolean accept(NativeStructureMiningProgressPacket packet, long tick, boolean updateVisual) {
+    boolean accept(NativeStructureMiningProgressPacket packet, long tick) {
         var entry = entries.get(packet.breakerEntityId());
         if (entry != null && packet.updateSequence() <= entry.sequence) return false;
         if (entry == null) {
@@ -22,7 +22,7 @@ final class NativeStructureMiningUpdates {
             entry = new Entry();
             entries.put(packet.breakerEntityId(), entry);
         }
-        update(entry, packet, tick, updateVisual);
+        update(entry, packet, tick, true);
         return true;
     }
 

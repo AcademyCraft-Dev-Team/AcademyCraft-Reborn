@@ -47,8 +47,8 @@ public final class AbilityProgramTriggerRuntime {
     }
 
     static Optional<UUID> currentLaunch(Object caster) {
-        return LAUNCH.isBound() && LAUNCH.get().player() == caster
-                ? Optional.of(LAUNCH.get().projectile()) : Optional.empty();
+        var launch = LAUNCH.isBound() ? LAUNCH.get() : null;
+        return launch != null && launch.player() == caster ? Optional.of(launch.projectile()) : Optional.empty();
     }
 
     private record Launch(ServerPlayer player, UUID projectile) {}

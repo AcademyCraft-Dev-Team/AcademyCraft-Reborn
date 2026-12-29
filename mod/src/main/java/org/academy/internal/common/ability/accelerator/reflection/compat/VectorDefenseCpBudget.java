@@ -3,6 +3,7 @@ package org.academy.internal.common.ability.accelerator.reflection.compat;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.server.level.ServerPlayer;
 import org.academy.internal.server.ability.AbilitySystemServer;
+import org.jspecify.annotations.Nullable;
 
 import java.util.ArrayDeque;
 import java.util.HashMap;
@@ -18,8 +19,8 @@ public final class VectorDefenseCpBudget {
     }
 
     public static float limitBaseCost(
-            ServerPlayer player,
-            Channel channel,
+            @Nullable ServerPlayer player,
+            @Nullable Channel channel,
             float requestedBaseCost
     ) {
         if (player == null || channel == null) return Float.NaN;
@@ -62,14 +63,14 @@ public final class VectorDefenseCpBudget {
         return Float.isFinite(allowedBaseCost) ? allowedBaseCost : Float.NaN;
     }
 
-    public static void record(LivingEntity player, Channel channel, float actualCpCost) {
+    public static void record(@Nullable LivingEntity player, @Nullable Channel channel, float actualCpCost) {
         if (player == null || channel == null
                 || !(actualCpCost > 0.0f) || !Float.isFinite(actualCpCost)) return;
         WINDOWS.computeIfAbsent(new BudgetKey(player.getUUID(), channel), unused -> new Window())
                 .record(player.level().getGameTime(), actualCpCost);
     }
 
-    public static void clear(LivingEntity player) {
+    public static void clear(@Nullable LivingEntity player) {
         if (player != null) {
             WINDOWS.keySet().removeIf(key -> key.playerId().equals(player.getUUID()));
         }

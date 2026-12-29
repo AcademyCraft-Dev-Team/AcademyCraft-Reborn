@@ -282,7 +282,7 @@ public final class NativeStructureProjectionEntity extends Entity implements Blo
     }
 
     @Override
-    public void collectCollisionShapes(AABB bounds, Consumer<VoxelShape> output) {
+    public void collectCollisionShapes(@Nullable AABB bounds, @Nullable Consumer<VoxelShape> output) {
         if (clientOnly || bounds == null || output == null || isRemoved()) return;
         var query = bounds.inflate(SHAPE_MERGE_EPSILON);
         for (var box : worldCollisionBoxes()) {
@@ -291,7 +291,7 @@ public final class NativeStructureProjectionEntity extends Entity implements Blo
     }
 
     @Override
-    public boolean supports(AABB entityBounds, double tolerance) {
+    public boolean supports(@Nullable AABB entityBounds, double tolerance) {
         return !clientOnly && entityBounds != null && NativeStructureCollisionBoxes.supports(
                 worldCollisionBoxes(), entityBounds, tolerance);
     }

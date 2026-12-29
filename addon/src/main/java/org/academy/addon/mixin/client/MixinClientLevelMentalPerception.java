@@ -5,6 +5,7 @@ import net.minecraft.client.renderer.LevelRenderer;
 import net.minecraft.core.particles.ParticleOptions;
 import net.minecraft.core.registries.BuiltInRegistries;
 import org.academy.addon.client.mentalout.MentalIntrusionClientState;
+import org.jspecify.annotations.Nullable;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
@@ -23,7 +24,7 @@ public abstract class MixinClientLevelMentalPerception {
             double ignoredVelocityX,
             double ignoredVelocityY,
             double ignoredVelocityZ,
-            CallbackInfoReturnable<Particle> ci
+            CallbackInfoReturnable<@Nullable Particle> ci
     ) {
         var id = BuiltInRegistries.PARTICLE_TYPE.getKey(options.getType());
         if (id == null || isCombatParticle(id.getPath())) return;

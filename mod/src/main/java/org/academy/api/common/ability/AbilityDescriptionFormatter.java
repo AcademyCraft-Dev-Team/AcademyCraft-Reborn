@@ -60,12 +60,12 @@ public final class AbilityDescriptionFormatter {
 
         public Context {
             floatParams = floatParams == null ? Map.of() : Map.copyOf(floatParams);
-            categoryTuning = categoryTuning == null ? SkillTuning.CategoryTuningSnapshot.DEFAULT : categoryTuning;
-            proficiencyPolicy = proficiencyPolicy == null ? Policy.DEFAULT : proficiencyPolicy;
+            if (categoryTuning == null) categoryTuning = SkillTuning.CategoryTuningSnapshot.DEFAULT;
+            if (proficiencyPolicy == null) proficiencyPolicy = Policy.DEFAULT;
             if (!Double.isFinite(precisionRangeMultiplier) || precisionRangeMultiplier <= 0.0) {
                 precisionRangeMultiplier = 1.0;
             }
-            skillLookup = skillLookup == null ? SkillLookup.DEFAULT : skillLookup;
+            if (skillLookup == null) skillLookup = SkillLookup.DEFAULT;
         }
 
         public float floatParam(@Nullable String key, float fallback) {

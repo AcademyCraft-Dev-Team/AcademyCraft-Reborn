@@ -167,7 +167,7 @@ public final class ProgramFactorAlgebra {
         };
     }
 
-    private static ProgramNodeStep vectorOperation(ProgramVmContext context, String operator, ProgramInputView inputs) {
+    private static ProgramNodeStep vectorOperation(ProgramVmContext ignoredContext, String operator, ProgramInputView inputs) {
         var left = vector(inputs, "left");
         return switch (operator) {
             case "dot" -> number("result", left.dot(vector(inputs, "right")));

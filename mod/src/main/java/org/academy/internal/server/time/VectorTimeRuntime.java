@@ -185,9 +185,11 @@ public final class VectorTimeRuntime {
 
     public static boolean translateMob(ServerLevel level, LivingEntity target, BooleanSupplier movement) {
         var server = level.getServer();
-        if (!canTranslateMob(level, target)) return false;
-        var claims = SERVERS.computeIfAbsent(server, unused -> new State()).claims;
-        return claims.instant(target.getUUID(), server.getTickCount(), movement);
+        if (canTranslateMob(level, target)) {
+            var claims = SERVERS.computeIfAbsent(server, unused -> new State()).claims;
+            return claims.instant(target.getUUID(), server.getTickCount(), movement);
+        }
+        return false;
     }
 
     public static double travelFraction(ServerLevel level, LivingEntity target, AABB body, Vec3 delta) {
@@ -395,10 +397,12 @@ public final class VectorTimeRuntime {
         }
 
         boolean allowed() {
-            if (!eligible(target, scale == 0) || !permitted(level, actor, target.blockPosition())) return false;
-            if (scale == 0.5) return target instanceof LivingEntity living && hostile(living);
-            if (target == actor) return scale == 1.5;
-            return target instanceof Projectile projectile && originalFlight(actor, projectile);
+            if (eligible(target, scale == 0) && permitted(level, actor, target.blockPosition())) {
+                if (scale == 0.5) return target instanceof LivingEntity living && hostile(living);
+                if (target == actor) return scale == 1.5;
+                return target instanceof Projectile projectile && originalFlight(actor, projectile);
+            }
+            return false;
         }
 
         @Override boolean advance() {

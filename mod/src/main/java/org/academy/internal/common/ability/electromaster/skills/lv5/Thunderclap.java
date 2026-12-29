@@ -225,7 +225,7 @@ public class Thunderclap extends Skill {
             var level = player.serverLevel();
             var skill = Skills.THUNDERCLAP.get();
             var milestone = skill.getEffectiveProficiencyMilestone(player);
-            var targetPos = resolveTarget(player, level, milestone);
+            var targetPos = resolveTarget(player, milestone);
             if (targetPos == null) return;
             skill.executeActive(player, (context, unused) -> {
                 strike(player, level, targetPos, context.milestone(), p.ignite);
@@ -233,7 +233,7 @@ public class Thunderclap extends Skill {
             });
         }
 
-        private static @Nullable Vec3 resolveTarget(ServerPlayer player, ServerLevel level, int milestone) {
+        private static @Nullable Vec3 resolveTarget(ServerPlayer player, int milestone) {
             var start = player.getEyePosition();
             var range = Skills.THUNDERCLAP.get().scaledRange(player, milestone >= 2 ? 80.0 : RANGE);
             var end = start.add(player.getLookAngle().scale(range));

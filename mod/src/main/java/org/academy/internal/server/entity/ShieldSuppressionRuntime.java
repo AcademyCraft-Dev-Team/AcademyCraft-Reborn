@@ -19,6 +19,7 @@ import org.academy.api.server.damage.ShieldDamageCommitEvent;
 import org.academy.api.server.damage.ShieldDamageIntentEvent;
 import org.academy.api.server.entity.*;
 import org.academy.internal.common.world.damagesource.TrueDamageCompatibility;
+import org.jetbrains.annotations.Contract;
 import org.jspecify.annotations.Nullable;
 
 import java.util.*;
@@ -76,7 +77,8 @@ public final class ShieldSuppressionRuntime {
     private static synchronized ResourceLocation id(ShieldPoolAdapter adapter) { return IDS.get(adapter); }
     private static boolean enabled(ShieldPoolAdapter adapter) { return !disabled.contains(adapter); }
 
-    private static <T extends @Nullable Object> T provider(ShieldPoolAdapter adapter, Supplier<T> call, T fallback) {
+    @Contract("_, _, !null -> !null")
+    private static <T> @Nullable T provider(ShieldPoolAdapter adapter, Supplier<T> call, @Nullable T fallback) {
         if (!enabled(adapter)) return fallback;
         try { return call.get(); }
         catch (Throwable failure) {

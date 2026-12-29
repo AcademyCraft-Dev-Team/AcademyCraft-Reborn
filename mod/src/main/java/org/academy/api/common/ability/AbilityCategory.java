@@ -194,20 +194,20 @@ public abstract class AbilityCategory {
         private final String name;
         private final ResourceLocation icon;
         private final boolean commonSkills;
-        private final Optional<AbilityResourceSpec> resource;
-        private final Optional<ResourceKey<DamageType>> damageType;
-        private final Optional<ResourceKey<AbilityDamageProfile>> damageProfile;
-        private final Optional<ProgramProfile> program;
+        private final @Nullable AbilityResourceSpec resource;
+        private final @Nullable ResourceKey<DamageType> damageType;
+        private final @Nullable ResourceKey<AbilityDamageProfile> damageProfile;
+        private final @Nullable ProgramProfile program;
 
         private DeclaredCategory(Builder builder) {
             super(builder.probability, builder.development);
             name = Objects.requireNonNull(builder.translationKey);
             icon = Objects.requireNonNull(builder.icon);
             commonSkills = builder.commonSkills;
-            resource = Optional.ofNullable(builder.resource);
-            damageType = Optional.ofNullable(builder.damageType);
-            damageProfile = Optional.ofNullable(builder.damageProfile);
-            program = Optional.ofNullable(builder.program);
+            resource = builder.resource;
+            damageType = builder.damageType;
+            damageProfile = builder.damageProfile;
+            program = builder.program;
         }
 
         @Override
@@ -232,22 +232,22 @@ public abstract class AbilityCategory {
 
         @Override
         public Optional<AbilityResourceSpec> getResourceSpec() {
-            return resource;
+            return Optional.ofNullable(resource);
         }
 
         @Override
         public Optional<ResourceKey<DamageType>> getDefaultDamageType() {
-            return damageType;
+            return Optional.ofNullable(damageType);
         }
 
         @Override
         public Optional<ResourceKey<AbilityDamageProfile>> getDefaultDamageProfile() {
-            return damageProfile;
+            return Optional.ofNullable(damageProfile);
         }
 
         @Override
         public Optional<ProgramProfile> getProgramProfile() {
-            return program;
+            return Optional.ofNullable(program);
         }
     }
 

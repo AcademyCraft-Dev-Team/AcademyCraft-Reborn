@@ -55,19 +55,19 @@ final class StandardProjectileEffectProvider implements ExternalEffectProvider {
 
     private static boolean usesVanillaCanHitEntity(Class<?> type)
             throws NoSuchMethodException {
-        return firstDeclaration(type, "canHitEntity", Entity.class).getName().startsWith("net.minecraft.world.entity.");
+        return firstCanHitEntityDeclaration(type).getName().startsWith("net.minecraft.world.entity.");
     }
 
-    private static Class<?> firstDeclaration(Class<?> type, String name, Class<?> parameter)
+    private static Class<?> firstCanHitEntityDeclaration(Class<?> type)
             throws NoSuchMethodException {
         for (Class<?> current = type; current != null; current = current.getSuperclass()) {
             try {
-                return current.getDeclaredMethod(name, parameter).getDeclaringClass();
+                return current.getDeclaredMethod("canHitEntity", Entity.class).getDeclaringClass();
             } catch (NoSuchMethodException ignored) {
 
             }
         }
-        throw new NoSuchMethodException(name);
+        throw new NoSuchMethodException("canHitEntity");
     }
 
     @Override

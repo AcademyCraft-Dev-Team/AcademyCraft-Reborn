@@ -56,6 +56,8 @@ import org.misaka.api.common.network.packet.PacketType;
 
 import java.util.*;
 
+import static org.academy.api.server.ability.WorldBlockTargets.hasChunkAt;
+
 public final class CurrentRecharge extends Skill {
     static final double CHARGE_REACH = 5.0;
     static final float CP_COST_PER_CHARGE_TICK = 30.0f;
@@ -246,10 +248,10 @@ public final class CurrentRecharge extends Skill {
                     0.3f
             );
             if (entityHit != null && entityHit.getEntity() instanceof LivingEntity living) {
-                return ChargeTarget.forEntity(living);
+                return new EntityCharge(living);
             }
             if (blockHit.getType() == HitResult.Type.BLOCK) {
-                return ChargeTarget.forBlock(blockHit.getBlockPos(), blockHit.getDirection());
+                return new BlockCharge(blockHit.getBlockPos(), blockHit.getDirection());
             }
             return null;
         }
@@ -295,7 +297,6 @@ public final class CurrentRecharge extends Skill {
             if (MIGRATED_PLAYERS.contains(player)) return;
             var system = AbilitySystemServer.getSystem(player);
             var playerData = system.getPlayerData(player.getUUID());
-            if (playerData == null) return;
             var map = playerData.getMutableSkillDataMap();
             var legacy = map.remove(LEGACY_PULSE_CHARGE);
             if (legacy != null) {
@@ -394,23 +395,19 @@ public final class CurrentRecharge extends Skill {
                 return;
             }
 
-            boolean effective;
-            if (target.entity() != null) {
-                clearPoweredBlock();
-                effective = EnergyChargeHelper.chargeEntity(target.entity());
-                if (milestone >= 2) effective |= EnergyChargeHelper.chargeEntity(player);
-            } else {
-                effective = EnergyChargeHelper.chargeBlock(
-                        startedLevel,
-                        target.blockPos(),
-                        target.side()
-                );
-                if (effective) clearPoweredBlock();
-                else {
-                    setPoweredBlock(target.blockPos());
-                    effective = true;
+            var effective = switch (target) {
+                case EntityCharge(var entity) -> {
+                    clearPoweredBlock();
+                    var charged = EnergyChargeHelper.chargeEntity(entity);
+                    if (milestone >= 2) charged |= EnergyChargeHelper.chargeEntity(player);
+                    yield charged;
                 }
-            }
+                case BlockCharge(var pos, var side) -> {
+                    if (EnergyChargeHelper.chargeBlock(startedLevel, pos, side)) clearPoweredBlock();
+                    else setPoweredBlock(pos);
+                    yield true;
+                }
+            };
             setChanneling(effective);
             if (effective) skill.reportActivity(player, true);
             if (!effective && costTick) clearPoweredBlock();
@@ -482,8 +479,7 @@ public final class CurrentRecharge extends Skill {
     private static final class ProgramChargeContext extends ChargeContext {
         private final @Nullable ProgramProjection projection;
         private final ServerLevel startedLevel;
-        private final @Nullable LivingEntity entity;
-        private final @Nullable BlockPos block;
+        private final ChargeTarget target;
         private boolean artificialSignal;
         private int ticks;
 
@@ -498,32 +494,40 @@ public final class CurrentRecharge extends Skill {
             }
             this.projection = projection;
             startedLevel = projection == null ? player.serverLevel() : projection.level();
-            this.entity = entity;
-            this.block = block == null ? null : block.immutable();
+            target = entity != null ? new EntityCharge(entity) : new BlockCharge(block, null);
+        }
+
+        private boolean targetAvailable() {
+            if (projection == null) return level() == startedLevel;
+            return switch (target) {
+                case EntityCharge(var entity) -> projection.permitsEntity(player, entity, true);
+                case BlockCharge(var pos, var ignoredSide) -> projection.blockAvailable(player, true)
+                        && Server.signalAreaLoaded(startedLevel, pos);
+            };
         }
 
         @SubscribeEvent
         public void onTick(ServerTickEvent.Pre ignored) {
             if (player.hasDisconnected()
                     || !player.isAlive()
-                    || (projection == null ? level() != startedLevel
-                    : entity == null ? !projection.blockAvailable(player, true) || !Server.signalAreaLoaded(startedLevel, block)
-                    : !projection.permitsEntity(player, entity, true))
+                    || !targetAvailable()
                     || !Skills.CURRENT_RECHARGE.get().isEnabled(player)
                     || ++ticks > 10) {
                 unregister();
                 return;
             }
             SkillSounds.CURRENT_RECHARGE_POWER.loop(player);
-            if (entity != null) {
-                if (!entity.isAlive() || entity.level() != startedLevel) {
-                    unregister();
-                    return;
+            switch (target) {
+                case EntityCharge(var entity) -> {
+                    if (!entity.isAlive() || entity.level() != startedLevel) unregister();
+                    else EnergyChargeHelper.chargeEntity(entity);
                 }
-                EnergyChargeHelper.chargeEntity(entity);
-                return;
+                case BlockCharge(var pos, var ignoredSide) -> chargeBlock(pos);
             }
-            if (!startedLevel.hasChunkAt(block)) {
+        }
+
+        private void chargeBlock(BlockPos block) {
+            if (!hasChunkAt(startedLevel, block)) {
                 unregister();
                 return;
             }
@@ -540,20 +544,20 @@ public final class CurrentRecharge extends Skill {
         @Override
         protected void onUnregistered() {
             setChanneling(false);
-            if (artificialSignal) {
+            if (artificialSignal && target instanceof BlockCharge(var block, var ignoredSide)) {
                 artificialSignal = false;
                 Server.removeArtificialSignal(startedLevel, block);
             }
         }
     }
 
-    private record ChargeTarget(@Nullable LivingEntity entity, @Nullable BlockPos blockPos, @Nullable Direction side) {
-        private static ChargeTarget forEntity(LivingEntity entity) {
-            return new ChargeTarget(entity, null, null);
-        }
+    private sealed interface ChargeTarget {}
 
-        private static ChargeTarget forBlock(BlockPos pos, Direction side) {
-            return new ChargeTarget(null, pos.immutable(), side);
+    private record EntityCharge(LivingEntity entity) implements ChargeTarget {}
+
+    private record BlockCharge(BlockPos pos, @Nullable Direction side) implements ChargeTarget {
+        private BlockCharge {
+            pos = pos.immutable();
         }
     }
 

@@ -71,7 +71,7 @@ public final class NativeStructurePhysicsGeometry {
             throw denied(Failure.INVALID_BOUNDS, "Expected a bounded native structure storage level");
         }
         long revision = NativeStructureChanges.revision(storage);
-        var getter = new LoadedGetter(storage, true, null);
+        var getter = new LoadedGetter(storage, true, null, MAX_READS);
         var result = new ArrayList<PhysicsBox>();
         int nonAir = 0;
         for (int chunkX = -2; chunkX < 2; chunkX++) for (int chunkZ = -2; chunkZ < 2; chunkZ++) {
@@ -408,10 +408,6 @@ public final class NativeStructurePhysicsGeometry {
         private final Map<BlockPos, BlockState> states = new HashMap<>();
         private final int maxReads;
         private int reads;
-
-        private LoadedGetter(ServerLevel level, boolean structure, @Nullable AABB readBounds) {
-            this(level, structure, readBounds, MAX_READS);
-        }
 
         private LoadedGetter(ServerLevel level, boolean structure, @Nullable AABB readBounds, int maxReads) {
             this.level = level;

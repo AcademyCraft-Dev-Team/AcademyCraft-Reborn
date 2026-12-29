@@ -246,7 +246,7 @@ public final class MisakaComputeIndex extends SavedData {
         applyMskDelta(networkId, groupKey(record), delta);
     }
 
-    private void applyMskDelta(UUID networkId, String groupKey, float delta) {
+    private void applyMskDelta(@Nullable UUID networkId, @Nullable String groupKey, float delta) {
         if (delta == 0.0f || networkId == null) {
             return;
         }
@@ -264,7 +264,7 @@ public final class MisakaComputeIndex extends SavedData {
     }
 
     public void testingApplyMskDelta(UUID networkId, String groupKey, float delta) {
-        applyMskDelta(networkId, groupKey == null ? UNASSIGNED : groupKey, delta);
+        applyMskDelta(networkId, groupKey, delta);
     }
 
     public void testingClearAggregates() {

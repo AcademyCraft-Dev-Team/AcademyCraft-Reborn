@@ -61,6 +61,7 @@ import java.util.function.Consumer;
 import java.util.function.Predicate;
 
 import static org.academy.AcademyServices.ABILITIES;
+import static org.academy.api.server.ability.WorldBlockTargets.hasChunkAt;
 
 public final class DarkmatterCreation extends Skill {
     public static final int MAX_CREATURES = 16;
@@ -271,7 +272,7 @@ public final class DarkmatterCreation extends Skill {
             return packet.getPacketListener().getPlayer();
         }
 
-        private static boolean isUsable(ServerPlayer player) {
+        private static boolean isUsable(@Nullable ServerPlayer player) {
             return player != null && player.isAlive()
                     && AddonSkills.DARKMATTER_CREATION.get().isEnabled(player);
         }
@@ -281,7 +282,7 @@ public final class DarkmatterCreation extends Skill {
                     .getPhaseSnapshot(player).abilityLevel();
         }
 
-        private static void summonSelected(ServerPlayer player) {
+        private static void summonSelected(@Nullable ServerPlayer player) {
             if (player == null) return;
             var slot = data(player).map(DarkmatterCreationData::getSelectedSlot).orElse(0);
             var result = prepareAndSummon(player, slot, null);
@@ -313,7 +314,7 @@ public final class DarkmatterCreation extends Skill {
             if (data.getSummons().size() >= MAX_CREATURES) return SummonResult.LIMIT_REACHED;
             var blueprint = data.getBlueprint(normalizedSlot, abilityLevel);
             if (!blueprint.validate(abilityLevel).isEmpty()) return SummonResult.INVALID_BLUEPRINT;
-            var system = ABILITIES.system(player);
+            ABILITIES.system(player);
             var resource = Darkmatter.resourceService();
             var investment = blueprint.investment();
             var view = resource.getView(player);
@@ -377,7 +378,7 @@ public final class DarkmatterCreation extends Skill {
                 for (var offset : offsets) {
                     var candidate = origin.add(offset).add(0.0, vertical, 0.0);
                     var block = BlockPos.containing(candidate);
-                    if (!level.hasChunkAt(block) || !level.getWorldBorder().isWithinBounds(block)
+                    if (!hasChunkAt(level, block) || !level.getWorldBorder().isWithinBounds(block)
                             || block.getY() < level.getMinBuildHeight() || block.getY() >= level.getMaxBuildHeight()) {
                         continue;
                     }
@@ -415,18 +416,12 @@ public final class DarkmatterCreation extends Skill {
         }
 
         public static @Nullable SummonResult programCreationFailure(ServerPlayer player, Vec3 position, double maximumRange) {
-            return programCreationFailure(player, position, legacyReach(player, maximumRange), true);
+            return programCreationFailure(player, position, legacyReach(player, maximumRange));
         }
 
         public static @Nullable SummonResult programCreationFailure(ServerPlayer player, Vec3 position,
                                                                    Predicate<Vec3> reachable) {
-            return programCreationFailure(player, position, reachable, true);
-        }
-
-        private static @Nullable SummonResult programCreationFailure(
-                ServerPlayer player, Vec3 position, Predicate<Vec3> reachable, boolean checkCasterMatter
-        ) {
-            return programCreationFailure(player.serverLevel(), player, position, reachable, checkCasterMatter);
+            return programCreationFailure(player.serverLevel(), player, position, reachable, true);
         }
 
         public static @Nullable SummonResult programCreationFailure(ServerLevel level, ServerPlayer player,
@@ -538,7 +533,7 @@ public final class DarkmatterCreation extends Skill {
             return wasRecorded && !isRecorded(player, uuid);
         }
 
-        private static boolean discardAll(ServerPlayer player) {
+        private static boolean discardAll(@Nullable ServerPlayer player) {
             if (player == null) return false;
             var startedAt = System.nanoTime();
             var drainedCount = new int[1];
@@ -666,7 +661,7 @@ public final class DarkmatterCreation extends Skill {
                     && player.position().distanceToSqr(point) <= maximumRange * maximumRange;
         }
 
-        private static boolean validProgramPosition(ServerLevel level, Vec3 position,
+        private static boolean validProgramPosition(ServerLevel level, @Nullable Vec3 position,
                                                     Predicate<Vec3> reachable) {
             if (position == null
                     || !Double.isFinite(position.x) || !Double.isFinite(position.y)
@@ -674,7 +669,7 @@ public final class DarkmatterCreation extends Skill {
                 return false;
             }
             var block = BlockPos.containing(position);
-            return level.hasChunkAt(block) && level.getWorldBorder().isWithinBounds(block)
+            return hasChunkAt(level, block) && level.getWorldBorder().isWithinBounds(block)
                     && block.getY() >= level.getMinBuildHeight() && block.getY() < level.getMaxBuildHeight();
         }
     }

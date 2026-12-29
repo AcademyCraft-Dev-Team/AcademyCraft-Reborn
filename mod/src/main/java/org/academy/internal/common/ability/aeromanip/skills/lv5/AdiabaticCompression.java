@@ -150,7 +150,7 @@ public final class AdiabaticCompression extends Skill {
                         AbilityCategories.AEROMANIP.get(),
                         new AbilitySystemClient.SkillInfo(
                                 Skills.ADIABATIC_COMPRESSION.get(),
-                                List.of(VortexPull.Client.SKILL_INFO),
+                                List.of(Objects.requireNonNull(VortexPull.Client.SKILL_INFO)),
                                 R.textures.adiabatic_compression_icon,
                                 150,
                                 168));
@@ -249,7 +249,7 @@ public final class AdiabaticCompression extends Skill {
                 Predicate<Vec3> reachable, @Nullable ProgramProjection projection) {
             var skill = Skills.ADIABATIC_COMPRESSION.get();
             if (ACTIVE.containsKey(player) || !skill.isEnabled(player)) return null;
-            if (center != null && !OutputControl.callWithoutOutputAdjustment(() -> payMaintenance(player, skill))) {
+            if (center != null && !OutputControl.testWithoutOutputAdjustment(() -> payMaintenance(player, skill))) {
                 return null;
             }
             var context = new Context(player, center, durationTicks, reachable, projection);

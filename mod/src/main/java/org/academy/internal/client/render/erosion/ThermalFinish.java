@@ -1,7 +1,6 @@
 package org.academy.internal.client.render.erosion;
 
 import net.minecraft.client.Minecraft;
-import net.minecraft.world.level.BlockAndTintGetter;
 import net.minecraft.client.renderer.texture.TextureAtlasSprite;
 import net.minecraft.core.BlockPos;
 import net.minecraft.util.FastColor.ARGB32;
@@ -12,7 +11,7 @@ import org.academy.api.common.geometry.MaterialGrid.Finish;
 final class ThermalFinish {
     private ThermalFinish() {}
 
-    static TextureAtlasSprite sprite(Finish finish, BlockAndTintGetter level, BlockPos pos) {
+    static TextureAtlasSprite sprite(Finish finish, BlockPos pos) {
         var state = (finish == Finish.MOLTEN ? Blocks.MAGMA_BLOCK : Blocks.COAL_BLOCK).defaultBlockState();
         return Minecraft.getInstance().getBlockRenderer().getBlockModel(state).getParticleIcon();
     }

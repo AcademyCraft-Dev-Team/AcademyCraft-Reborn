@@ -30,9 +30,10 @@ record NearbyBlockQuery(Vec3 center, double radius, ProgramReach.Area area, int 
         for (var section : sections(level)) {
 
             if (hits.size() == limit && section.nearestSquared() > hits.element().distanceSquared()) break;
-            if (!selection.mayMatch(section.blocks())) continue;
-            remaining = scan(section, accepts, pos, hits, remaining);
-            if (remaining <= 0) break;
+            if (selection.mayMatch(section.blocks())) {
+                remaining = scan(section, accepts, pos, hits, remaining);
+                if (remaining <= 0) break;
+            }
         }
         return hits.stream().sorted(ORDER).<ProgramFactor>map(hit -> new ProgramFactor.Vector(
                 new ProgramVector(hit.x() + .5, hit.y() + .5, hit.z() + .5))).toList();

@@ -854,8 +854,7 @@ public final class PlayerControlSessionManager {
         var range = subject.isCreative() ? 5.0 : 4.5;
         var entity = raycastEntity(subject, range, frame.yaw(), frame.pitch());
         if (entity != null) {
-            if (entity instanceof LivingEntity living
-                    && COMBAT.preventsPvp(session.controller, living)) return;
+            if (COMBAT.preventsPvp(session.controller, entity)) return;
             var hit = entity.getBoundingBox().getCenter().subtract(entity.position());
             if (!entity.interactAt(subject, hit, hand).consumesAction()) subject.interactOn(entity, hand);
             closeUnauthorizedContainer(subject);
@@ -907,7 +906,7 @@ public final class PlayerControlSessionManager {
         stop(session, reason, notify, true);
     }
 
-    private static void stop(Session session, EndReason reason, boolean notify, boolean applyResistance) {
+    private static void stop(@Nullable Session session, EndReason reason, boolean notify, boolean applyResistance) {
         if (session == null || session.state == State.CLOSED) return;
         var wasActive = session.state == State.ACTIVE;
         session.state = State.CLOSED;

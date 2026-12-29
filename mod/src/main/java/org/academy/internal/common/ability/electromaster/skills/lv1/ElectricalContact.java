@@ -4,7 +4,6 @@ import org.lwjgl.glfw.GLFW;
 import com.mojang.blaze3d.platform.InputConstants;
 import io.netty.buffer.ByteBuf;
 import net.minecraft.network.codec.StreamCodec;
-import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.network.ServerGamePacketListenerImpl;
 import net.minecraft.world.entity.LivingEntity;
@@ -158,8 +157,7 @@ public class ElectricalContact extends Skill {
                             && !TeamRelations.areAllied(player, e)
                             && !PvpSetting.shouldPrevent(player, e));
 
-            if (!(level instanceof ServerLevel)) return;
-            var damageSource = SkillDamageSource.of(player, skill,
+            SkillDamageSource.of(player, skill,
                     DamageTypes.ELECTRO_DAMAGE);
             var system = AbilitySystemServer.getSystem(player);
             var damage = calculateDamage(

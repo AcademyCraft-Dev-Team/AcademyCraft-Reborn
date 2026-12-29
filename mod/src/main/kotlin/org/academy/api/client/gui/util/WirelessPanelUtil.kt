@@ -12,6 +12,7 @@ import org.academy.api.client.gui.layout.SizeMode
 import org.academy.api.client.gui.text.model.Ellipsize
 import org.academy.api.client.gui.widget.*
 import org.academy.api.client.resources.R
+import org.academy.api.client.resources.R.ui.wireless_panel as WirelessLayout
 import org.academy.api.common.wireless.ConnectNodePacket
 import org.academy.api.common.wireless.DisconnectNodePacket
 import org.academy.api.common.wireless.GetAvailableNodesPacket
@@ -20,8 +21,8 @@ import org.misaka.MisakaNetworkClient
 import java.util.function.Consumer
 
 object WirelessPanelUtil {
-    const val PANEL_WIDTH: Float = 176.0f
-    const val PANEL_HEIGHT: Float = 187.0f
+    const val PANEL_WIDTH: Float = WirelessLayout.panel_width
+    const val PANEL_HEIGHT: Float = WirelessLayout.panel_height
 
     fun create(position: BlockPos, withBackground: Boolean): FrameLayoutWidget =
         FrameLayoutWidget().apply {
@@ -120,12 +121,12 @@ object WirelessPanelUtil {
 
 }
 
-private const val MARGIN_HORIZONTAL = 12.0f
-private const val MARGIN_VERTICAL = 10.0f
-private const val SPACING_MAJOR = 8.0f
-private const val SPACING_MINOR = 4.0f
-private const val LIST_ITEM_HEIGHT = 18.0f
-private const val SCROLLBAR_WIDTH = 5.0f
+private const val MARGIN_HORIZONTAL = WirelessLayout.margin_horizontal
+private const val MARGIN_VERTICAL = WirelessLayout.margin_vertical
+private const val SPACING_MAJOR = WirelessLayout.spacing_major
+private const val SPACING_MINOR = WirelessLayout.spacing_minor
+private const val LIST_ITEM_HEIGHT = WirelessLayout.list_item_height
+private const val SCROLLBAR_WIDTH = WirelessLayout.scrollbar_width
 
 fun WidgetContainer.wirelessPanel(
     position: BlockPos,

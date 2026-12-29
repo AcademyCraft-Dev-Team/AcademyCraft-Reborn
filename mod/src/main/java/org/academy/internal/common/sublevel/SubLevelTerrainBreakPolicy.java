@@ -23,6 +23,8 @@ import org.jspecify.annotations.Nullable;
 import java.util.*;
 import java.util.function.BooleanSupplier;
 
+import static org.academy.api.server.ability.WorldBlockTargets.hasChunkAt;
+
 public final class SubLevelTerrainBreakPolicy implements StructureTerrainBreakPolicy {
     private static final double MAX_SOFT_HARDNESS = 0.5;
     private static final double SAMPLE_SPACING = 0.22;
@@ -72,7 +74,7 @@ public final class SubLevelTerrainBreakPolicy implements StructureTerrainBreakPo
                 exhausted = true;
                 break;
             }
-            if (!host.hasChunkAt(position) || host.isOutsideBuildHeight(position)) continue;
+            if (!hasChunkAt(host, position) || host.isOutsideBuildHeight(position)) continue;
             var state = host.getBlockState(position);
             if (!eligible(host, position, state)) continue;
             boolean hit = false;
@@ -115,7 +117,7 @@ public final class SubLevelTerrainBreakPolicy implements StructureTerrainBreakPo
     }
 
     @Override
-    public BreakResult apply(ServerLevel host, Entity actor, BreakPlan plan, Limits limits) {
+    public BreakResult apply(ServerLevel host, @Nullable Entity actor, @Nullable BreakPlan plan, Limits limits) {
         requireHost(host);
         var checked = requireLimits(limits);
         if (plan == null || actor == null || plan.sweep() == null
@@ -149,7 +151,7 @@ public final class SubLevelTerrainBreakPolicy implements StructureTerrainBreakPo
                 continue;
             }
             var position = candidate.position();
-            if (!host.hasChunkAt(position) || host.isOutsideBuildHeight(position)) {
+            if (!hasChunkAt(host, position) || host.isOutsideBuildHeight(position)) {
                 rejected.add(position);
                 continue;
             }
@@ -274,7 +276,7 @@ public final class SubLevelTerrainBreakPolicy implements StructureTerrainBreakPo
         return new Vec3(x / boxes.size(), y / boxes.size(), z / boxes.size());
     }
 
-    private static Limits requireLimits(Limits limits) {
+    private static Limits requireLimits(@Nullable Limits limits) {
         if (limits == null) return new Limits(4_096, 16_384, 48);
         if (limits.visitedCells() <= 0 || limits.shapeTests() <= 0 || limits.destroyedBlocks() <= 0) {
             throw new IllegalArgumentException("Terrain break limits must be positive");

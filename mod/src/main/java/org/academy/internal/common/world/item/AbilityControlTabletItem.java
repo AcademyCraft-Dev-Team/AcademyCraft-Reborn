@@ -96,7 +96,7 @@ public final class AbilityControlTabletItem extends Item implements AcademyEnerg
     }
 
     @Override
-    public int receiveEnergy(ItemStack stack, int maxReceive, boolean simulate) {
+    public int receiveEnergy(@Nullable ItemStack stack, int maxReceive, boolean simulate) {
         if (maxReceive <= 0 || stack == null || !stack.is(this)) return 0;
         var stored = storedEnergy(stack);
         var received = Math.min(maxReceive, ENERGY_CAPACITY - stored);
@@ -105,7 +105,7 @@ public final class AbilityControlTabletItem extends Item implements AcademyEnerg
     }
 
     @Override
-    public int extractEnergy(ItemStack stack, int maxExtract, boolean simulate) {
+    public int extractEnergy(@Nullable ItemStack stack, int maxExtract, boolean simulate) {
         if (maxExtract <= 0 || stack == null || !stack.is(this)) return 0;
         var stored = storedEnergy(stack);
         var extracted = Math.min(maxExtract, stored);

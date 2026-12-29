@@ -6,6 +6,7 @@ import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.ClientPlayerNetworkEvent;
 import net.neoforged.neoforge.event.GameShuttingDownEvent;
 import net.neoforged.neoforge.event.server.ServerStoppedEvent;
+import org.jspecify.annotations.Nullable;
 
 @EventBusSubscriber
 final class ProgramCompileCacheLifecycle {
@@ -14,16 +15,16 @@ final class ProgramCompileCacheLifecycle {
     static void clearAll() { AbilityProgramDefinitions.all().forEach(AbilityProgramDefinition::clearCompilationCache); }
 
     @SubscribeEvent
-    static void serverStopped(ServerStoppedEvent ignored) { clearAll(); }
+    static void serverStopped(@Nullable ServerStoppedEvent ignored) { clearAll(); }
 
     @EventBusSubscriber(value = Dist.CLIENT)
     static final class Client {
         private Client() {}
 
         @SubscribeEvent
-        static void loggedOut(ClientPlayerNetworkEvent.LoggingOut ignored) { clearAll(); }
+        static void loggedOut(ClientPlayerNetworkEvent.@Nullable LoggingOut ignored) { clearAll(); }
 
         @SubscribeEvent
-        static void stopped(GameShuttingDownEvent ignored) { clearAll(); }
+        static void stopped(@Nullable GameShuttingDownEvent ignored) { clearAll(); }
     }
 }

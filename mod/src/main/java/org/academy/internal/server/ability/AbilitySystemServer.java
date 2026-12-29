@@ -211,9 +211,8 @@ public final class AbilitySystemServer implements SkillSystem, ServerAbilities {
         }
 
         for (var cond : skill.getDevConditions()) {
-            if (!cond.accepts(player, developer)) {
-                return new StartSkillDevPacket.Response(false, cond.getHintText());
-            }
+            if (cond.accepts(player, developer)) continue;
+            return new StartSkillDevPacket.Response(false, cond.getHintText());
         }
 
         var started = developData.start(new DevelopAction() {
@@ -864,7 +863,8 @@ public final class AbilitySystemServer implements SkillSystem, ServerAbilities {
     }
 
     @Override
-    public boolean enableSkillReplacingMaintenance(ServerPlayer player, Skill target, Collection<Skill> replacedSkills) {
+    public boolean enableSkillReplacingMaintenance(ServerPlayer player, @Nullable Skill target,
+            @Nullable Collection<Skill> replacedSkills) {
         if (target == null || replacedSkills == null || !minecraftServer.isSameThread() || player.serverLevel().getServer() != minecraftServer
                 || !player.isAlive() || player.isSpectator() || player.hasDisconnected()
                 || !isStateMutationCallerAllowed("enableSkillReplacingMaintenance", target.getClass())
@@ -1140,15 +1140,15 @@ public final class AbilitySystemServer implements SkillSystem, ServerAbilities {
         var uuid = player.getUUID();
         var actualCost = Math.max(0, OutputControl.adjustCpCost(this, uuid, skill, cost)
                 * playerCPManager.getCalculationIntensity(uuid));
-        var level = getPlayerSkillLevel(uuid, skill.getKeyString());
+        getPlayerSkillLevel(uuid, skill.getKeyString());
         if (!playerCPManager.tryOccupationIf(
                 uuid,
                 actualCost,
                 skill,
                 resolveIterationPoints(skill.getIterationTicks(player), cost),
-                () -> EntityMotionGuard.callWithMotionSource(
+                () -> EntityMotionGuard.testWithMotionSource(
                         player,
-                        action::getAsBoolean
+                        action
                 )
         )) {
             return false;
@@ -1191,7 +1191,7 @@ public final class AbilitySystemServer implements SkillSystem, ServerAbilities {
         var actual = Math.max(0, scaled * playerCPManager.getCalculationIntensity(player.getUUID()));
         return playerCPManager.tryOccupationIf(player.getUUID(), actual, skill,
                 resolveIterationPoints(skill.getIterationTicks(player), scaled),
-                () -> EntityMotionGuard.callWithMotionSource(player, action::getAsBoolean));
+                () -> EntityMotionGuard.testWithMotionSource(player, action));
     }
 
     public boolean tryTimedOccupation(ServerPlayer player, float amount, Skill skill) {
@@ -1294,7 +1294,7 @@ public final class AbilitySystemServer implements SkillSystem, ServerAbilities {
             float permanentAmount,
             List<TimedOccupationCharge> timedCharges
     ) {
-        var actual = prepareMixedOccupationCharges(uuid, skill, permanentAmount, timedCharges);
+        var actual = prepareMixedOccupationCharges(uuid, permanentAmount, timedCharges);
         return actual != null && playerCPManager.replacePermanentOccupationAndTryTimedOccupations(
                 uuid, skill, actual.permanentAmount(), actual.timedCharges());
     }
@@ -1305,14 +1305,13 @@ public final class AbilitySystemServer implements SkillSystem, ServerAbilities {
             float permanentAmount,
             List<TimedOccupationCharge> timedCharges
     ) {
-        var actual = prepareMixedOccupationCharges(uuid, skill, permanentAmount, timedCharges);
+        var actual = prepareMixedOccupationCharges(uuid, permanentAmount, timedCharges);
         return actual != null && playerCPManager.canReplacePermanentOccupationAndTryTimedOccupations(
                 uuid, skill, actual.permanentAmount(), actual.timedCharges());
     }
 
     private @Nullable MixedOccupationCharges prepareMixedOccupationCharges(
             UUID uuid,
-            Skill skill,
             float permanentAmount,
             List<TimedOccupationCharge> timedCharges
     ) {
@@ -1408,8 +1407,9 @@ public final class AbilitySystemServer implements SkillSystem, ServerAbilities {
     }
 
     public void setPlayerAbilityExp(UUID uuid, float amount) {
-        if (!allowCurrentCategoryMutation(uuid, "setPlayerAbilityExp")) return;
-        playerCPManager.setAbilityExp(uuid, amount);
+        if (allowCurrentCategoryMutation(uuid, "setPlayerAbilityExp")) {
+            playerCPManager.setAbilityExp(uuid, amount);
+        }
     }
 
     public void addPlayerAbilityExp(UUID uuid, float amount) {
@@ -1425,8 +1425,9 @@ public final class AbilitySystemServer implements SkillSystem, ServerAbilities {
     }
 
     public void setPlayerAvailableCP(UUID uuid, float availableCP) {
-        if (!allowCurrentCategoryMutation(uuid, "setPlayerAvailableCP")) return;
-        playerCPManager.setAvailableCP(uuid, availableCP);
+        if (allowCurrentCategoryMutation(uuid, "setPlayerAvailableCP")) {
+            playerCPManager.setAvailableCP(uuid, availableCP);
+        }
     }
 
     public float getPlayerMaxCP(UUID uuid) {
@@ -1434,13 +1435,15 @@ public final class AbilitySystemServer implements SkillSystem, ServerAbilities {
     }
 
     public void setPlayerMaxCP(UUID uuid, float maxCP) {
-        if (!allowCurrentCategoryMutation(uuid, "setPlayerMaxCP")) return;
-        playerCPManager.setMaxCP(uuid, maxCP);
+        if (allowCurrentCategoryMutation(uuid, "setPlayerMaxCP")) {
+            playerCPManager.setMaxCP(uuid, maxCP);
+        }
     }
 
     public void setPlayerBaseMaxCP(UUID uuid, float maxCP) {
-        if (!allowCurrentCategoryMutation(uuid, "setPlayerBaseMaxCP")) return;
-        playerCPManager.setBaseMaxCP(uuid, maxCP);
+        if (allowCurrentCategoryMutation(uuid, "setPlayerBaseMaxCP")) {
+            playerCPManager.setBaseMaxCP(uuid, maxCP);
+        }
     }
 
     public AbilityData.Status getPlayerStatus(UUID uuid) {
@@ -1448,8 +1451,9 @@ public final class AbilitySystemServer implements SkillSystem, ServerAbilities {
     }
 
     public void setPlayerStatus(UUID uuid, AbilityData.Status status) {
-        if (!allowCurrentCategoryMutation(uuid, "setPlayerStatus")) return;
-        playerCPManager.setStatus(uuid, status);
+        if (allowCurrentCategoryMutation(uuid, "setPlayerStatus")) {
+            playerCPManager.setStatus(uuid, status);
+        }
     }
 
     public int getPlayerStateTimer(UUID uuid) {
@@ -1457,8 +1461,9 @@ public final class AbilitySystemServer implements SkillSystem, ServerAbilities {
     }
 
     public void setPlayerStateTimer(UUID uuid, int stateTimer) {
-        if (!allowCurrentCategoryMutation(uuid, "setPlayerStateTimer")) return;
-        playerCPManager.setStateTimer(uuid, stateTimer);
+        if (allowCurrentCategoryMutation(uuid, "setPlayerStateTimer")) {
+            playerCPManager.setStateTimer(uuid, stateTimer);
+        }
     }
 
     public int getPlayerCurrSP(UUID uuid) {
@@ -1466,13 +1471,15 @@ public final class AbilitySystemServer implements SkillSystem, ServerAbilities {
     }
 
     public void setPlayerCurrSP(UUID uuid, int currSP) {
-        if (!allowCurrentCategoryMutation(uuid, "setPlayerCurrSP")) return;
-        playerCPManager.setCurrSP(uuid, currSP);
+        if (allowCurrentCategoryMutation(uuid, "setPlayerCurrSP")) {
+            playerCPManager.setCurrSP(uuid, currSP);
+        }
     }
 
     public void addPlayerCurrSP(UUID uuid, int currSP) {
-        if (!allowCurrentCategoryMutation(uuid, "addPlayerCurrSP")) return;
-        playerCPManager.addCurrSP(uuid, currSP);
+        if (allowCurrentCategoryMutation(uuid, "addPlayerCurrSP")) {
+            playerCPManager.addCurrSP(uuid, currSP);
+        }
     }
 
     public int getPlayerMaxSP(UUID uuid) {
@@ -1480,8 +1487,9 @@ public final class AbilitySystemServer implements SkillSystem, ServerAbilities {
     }
 
     public void setPlayerMaxSP(UUID uuid, int maxSP) {
-        if (!allowCurrentCategoryMutation(uuid, "setPlayerMaxSP")) return;
-        playerCPManager.setMaxSP(uuid, maxSP);
+        if (allowCurrentCategoryMutation(uuid, "setPlayerMaxSP")) {
+            playerCPManager.setMaxSP(uuid, maxSP);
+        }
     }
 
     public float getPlayerFreeCPRatio(UUID uuid) {
@@ -1517,13 +1525,15 @@ public final class AbilitySystemServer implements SkillSystem, ServerAbilities {
     }
 
     public void setPlayerCurrMP(UUID uuid, float currMP) {
-        if (!allowCurrentCategoryMutation(uuid, "setPlayerCurrMP")) return;
-        playerCPManager.setCurrMP(uuid, currMP);
+        if (allowCurrentCategoryMutation(uuid, "setPlayerCurrMP")) {
+            playerCPManager.setCurrMP(uuid, currMP);
+        }
     }
 
     public void addPlayerCurrMP(UUID uuid, float addMP) {
-        if (!allowCurrentCategoryMutation(uuid, "addPlayerCurrMP")) return;
-        playerCPManager.addCurrMP(uuid, addMP);
+        if (allowCurrentCategoryMutation(uuid, "addPlayerCurrMP")) {
+            playerCPManager.addCurrMP(uuid, addMP);
+        }
     }
 
     public boolean tryConsumePlayerMP(UUID uuid, float amount) {
@@ -1535,8 +1545,9 @@ public final class AbilitySystemServer implements SkillSystem, ServerAbilities {
     }
 
     public void setPlayerMaxMP(UUID uuid, float maxMP) {
-        if (!allowCurrentCategoryMutation(uuid, "setPlayerMaxMP")) return;
-        playerCPManager.setMaxMP(uuid, maxMP);
+        if (allowCurrentCategoryMutation(uuid, "setPlayerMaxMP")) {
+            playerCPManager.setMaxMP(uuid, maxMP);
+        }
     }
 
     private boolean allowCurrentCategoryMutation(UUID uuid, String entryMethod) {

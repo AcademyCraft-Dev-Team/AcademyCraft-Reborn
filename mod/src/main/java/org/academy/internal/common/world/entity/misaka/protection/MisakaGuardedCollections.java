@@ -36,7 +36,7 @@ public final class MisakaGuardedCollections {
         return section.getEntities().allMatch(membership(MisakaLifecycleGuard.IndexOperation.SECTION));
     }
 
-    public static LongPredicate sectionKeys(Long2ObjectMap<? extends EntitySection<?>> sections) {
+    public static LongPredicate sectionKeys(Long2ObjectMap<? extends @Nullable EntitySection<?>> sections) {
         return key -> {
             var section = sections.get(key);
             return section == null || mayRemoveSection(section);
@@ -101,7 +101,7 @@ public final class MisakaGuardedCollections {
         return new GuardedSet<>(source, mayRemove, mayAdd);
     }
 
-    private static final class GuardedMap<K extends @Nullable Object, V> extends AbstractMap<K, V> {
+    private static final class GuardedMap<K extends @Nullable Object, V extends @Nullable Object> extends AbstractMap<K, V> {
         private final Map<K, V> source;
         private final Predicate<? super V> mayRemove;
         private final UnaryOperator<V> protectValue;
@@ -186,7 +186,7 @@ public final class MisakaGuardedCollections {
         }
     }
 
-    private static final class GuardedInts<V> extends AbstractInt2ObjectMap<V> {
+    private static final class GuardedInts<V extends @Nullable Object> extends AbstractInt2ObjectMap<V> {
         private final Int2ObjectMap<V> source;
         private final Predicate<? super V> mayRemove;
         private final boolean cacheKeys;
@@ -289,7 +289,7 @@ public final class MisakaGuardedCollections {
             V old = source.get(index);
             return mayRemove.test(old) ? source.remove(index) : old;
         }
-        @Override public boolean remove(Object value) {
+        @Override public boolean remove(@Nullable Object value) {
             int index = source.indexOf(value);
             return index >= 0 && mayRemove.test(source.get(index)) && source.remove(value);
         }
@@ -312,7 +312,7 @@ public final class MisakaGuardedCollections {
             var snapshot = new ArrayList<>(source);
             var iterator = snapshot.listIterator(start);
             return new ListIterator<>() {
-                private V current;
+                private @Nullable V current;
                 private boolean editable;
                 @Override public boolean hasNext() { return iterator.hasNext(); }
                 @Override public V next() { current = iterator.next(); editable = true; return current; }
@@ -341,7 +341,7 @@ public final class MisakaGuardedCollections {
         }
     }
 
-    private static final class GuardedLongs<V> extends AbstractLong2ObjectMap<V> {
+    private static final class GuardedLongs<V extends @Nullable Object> extends AbstractLong2ObjectMap<V> {
         private final Long2ObjectMap<V> source;
         private final Predicate<? super V> mayRemove;
 

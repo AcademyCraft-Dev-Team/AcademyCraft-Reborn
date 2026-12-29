@@ -33,8 +33,8 @@ public final class SkillDamageUtil {
     private SkillDamageUtil() {
     }
 
-    public static boolean apply(@Nullable ServerPlayer attacker, @Nullable LivingEntity target, Skill skill,
-                                ResourceKey<DamageType> type, float amount) {
+    public static boolean apply(@Nullable ServerPlayer attacker, @Nullable LivingEntity target, @Nullable Skill skill,
+                                @Nullable ResourceKey<DamageType> type, float amount) {
         if (attacker == null || target == null || skill == null || type == null) return false;
         if (!(amount > 0.0f) || !Float.isFinite(amount) || !target.isAlive()) return false;
         if (target == attacker || DamageTypes.isImmunePlayer(target instanceof Player p ? p : null)) {
@@ -57,8 +57,8 @@ public final class SkillDamageUtil {
                 () -> target.hurt(source, scaledAmount));
     }
 
-    public static boolean apply(@Nullable ServerPlayer attacker, @Nullable LivingEntity target, Skill skill,
-                                ResourceKey<DamageType> type, float amount, float maximumHealthPart) {
+    public static boolean apply(@Nullable ServerPlayer attacker, @Nullable LivingEntity target, @Nullable Skill skill,
+                                @Nullable ResourceKey<DamageType> type, float amount, float maximumHealthPart) {
         if (attacker == null || target == null || skill == null || type == null) return false;
         if (!(target.level() instanceof ServerLevel level) || !target.isAlive()
                 || target == attacker || FriendlyFireSetting.shouldPrevent(attacker, target)
@@ -99,8 +99,8 @@ public final class SkillDamageUtil {
         return applyDirectDamage(level, attacker, target, null, source, amount);
     }
 
-    private static boolean cannotApplyDirectDamage(ServerLevel level, LivingEntity target,
-                                                DamageSource source, float amount) {
+    private static boolean cannotApplyDirectDamage(@Nullable ServerLevel level, @Nullable LivingEntity target,
+                                                @Nullable DamageSource source, float amount) {
 
         return level == null || target == null || source == null || target.level() != level
                 || !(amount > 0.0f) || !Float.isFinite(amount) || target.isRemoved() || !target.isAlive()
@@ -145,7 +145,7 @@ public final class SkillDamageUtil {
             var handler = new CTAEntityActuallyHurt(target);
             return notifyCustomHurt
                     ? handler.actuallyHurt(effectiveSource, scaledAmount, true)
-                    : handler.actuallyHurtFromHurtServer(effectiveSource, scaledAmount, true);
+                    : handler.actuallyHurtFromHurtServer(effectiveSource, scaledAmount);
         }
         return applyDirectDamage(level, attacker, target, source.getSkill(), effectiveSource, scaledAmount);
     }

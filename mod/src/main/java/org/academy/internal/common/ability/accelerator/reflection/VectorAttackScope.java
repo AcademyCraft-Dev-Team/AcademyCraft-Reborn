@@ -34,12 +34,18 @@ public final class VectorAttackScope {
         return ScopedBinding.where(ACTIVE, new VectorAttackScope(victim, source, true)).call(operation::getAsBoolean);
     }
 
-    private static boolean matches(ServerPlayer victim, DamageSource source) {
-        return ACTIVE.isBound() && ACTIVE.get().victim == victim && ACTIVE.get().source == source;
+    private static @Nullable VectorAttackScope current() {
+        return ACTIVE.isBound() ? ACTIVE.get() : null;
+    }
+
+    private static @Nullable VectorAttackScope matching(ServerPlayer victim, DamageSource source) {
+        var frame = current();
+        return frame != null && frame.victim == victim && frame.source == source ? frame : null;
     }
 
     public static boolean blockRejectedHit(ServerPlayer victim, ServerPlayer attacker, DamageSource source) {
-        return matches(victim, source) && ACTIVE.get().query && victim != attacker && source.getEntity() == attacker
+        var frame = matching(victim, source);
+        return frame != null && frame.query && victim != attacker && source.getEntity() == attacker
                 && victim.serverLevel().getServer().isSameThread() && !VectorRedirectedDamageSourceInfo.isRedirected(source)
                 && VectorReflection.Server.shouldReflection(victim, source);
     }
@@ -47,8 +53,8 @@ public final class VectorAttackScope {
     public static boolean blockExternalIncrease(ServerPlayer victim, int previous, int increment, int requested) {
         if (increment <= 0 || previous < 0 || requested <= 0 || requested < previous
                 || !victim.serverLevel().getServer().isSameThread()) return false;
-        if (ACTIVE.isBound() && ACTIVE.get().victim == victim) {
-            var frame = ACTIVE.get();
+        var frame = current();
+        if (frame != null && frame.victim == victim) {
             if ((frame.result != null && frame.result.getRight() > 0)
                     || VectorRedirectedDamageSourceInfo.isRedirected(frame.source)
                     || !VectorReflection.Server.canReflectSource(victim, frame.source)) return false;
@@ -57,15 +63,16 @@ public final class VectorAttackScope {
     }
 
     public static boolean readOnly(ServerPlayer victim, DamageSource source) {
-        return TrueDamageCompatibility.isHurtProbe(victim, source)
-                || matches(victim, source) && (ACTIVE.get().query || ACTIVE.get().resolving);
+        if (TrueDamageCompatibility.isHurtProbe(victim, source)) return true;
+        var frame = matching(victim, source);
+        return frame != null && (frame.query || frame.resolving);
     }
 
     public static Pair<Boolean, Float> resolve(ServerPlayer victim, DamageSource source, float damage,
                                                Supplier<Pair<Boolean, Float>> operation) {
         if (readOnly(victim, source)) return Pair.of(false, damage);
-        if (!matches(victim, source)) return operation.get();
-        var frame = ACTIVE.get();
+        var frame = matching(victim, source);
+        if (frame == null) return operation.get();
         if (frame.result != null) return frame.result;
         frame.resolving = true;
         try {

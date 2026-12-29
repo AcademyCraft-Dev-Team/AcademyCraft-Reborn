@@ -96,8 +96,8 @@ public final class TrueHealthOffsetRuntime {
         if (entity instanceof ServerPlayer player) {
             if (VectorReflection.Server.usesFullInstanceProtection(player)
                     || Flashing.Server.blocksNegativeHealthWrite(player, expected)) return false;
-            if (VectorDeviation.Server.limitHealthWrite(player,
-                    EntityControlApi.getAuthoritativeHealth(player), expected) > expected + 0.0001f) return false;
+            return !(VectorDeviation.Server.limitHealthWrite(player,
+                    EntityControlApi.getAuthoritativeHealth(player), expected) > expected + 0.0001f);
         }
         return true;
     }

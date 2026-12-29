@@ -20,6 +20,7 @@ import org.academy.internal.server.entity.SurvivalDefense;
 import org.academy.internal.server.team.TeamRelations;
 import org.academy.internal.server.time.TemporalEntityTracking;
 import org.academy.internal.server.world.level.storage.UnavailablePlayerItems;
+import org.jspecify.annotations.Nullable;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
@@ -173,7 +174,7 @@ public abstract class MixinEntity {
             at = @At("HEAD"), cancellable = true)
     private void academy$guardTeleportTransition(
             DimensionTransition ignoredTransition,
-            CallbackInfoReturnable<Entity> cir
+            CallbackInfoReturnable<@Nullable Entity> cir
     ) {
         if (EntityMotionGuard.shouldBlockTeleport(Entity.class.cast(this))) cir.setReturnValue(null);
     }

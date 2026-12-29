@@ -83,7 +83,7 @@ public final class ChunkTicketLeaseManager {
         return acquire(level, owner, region, 0, ChunkLeapTickets.SPATIAL_TRANSFER);
     }
 
-    private static @Nullable Lease acquire(ServerLevel level, String owner, ChunkLeapRegion region, int radius, TicketType<ChunkPos> type) {
+    private static @Nullable Lease acquire(@Nullable ServerLevel level, @Nullable String owner, @Nullable ChunkLeapRegion region, int radius, TicketType<ChunkPos> type) {
         if (level == null || owner == null || owner.isBlank() || region == null) return null;
         var chunks = new ArrayList<ChunkPos>();
         for (var x = region.minChunkX(); x <= region.maxChunkX() && chunks.size() < IMMEDIATE_LEASE_CAP; x++) {
@@ -199,7 +199,8 @@ public final class ChunkTicketLeaseManager {
         }
     }
 
-    public static synchronized void requestViewLease(@Nullable ServerLevel level, String owner, @Nullable ChunkLeapRegion region) {
+    public static synchronized void requestViewLease(@Nullable ServerLevel level, @Nullable String owner,
+            @Nullable ChunkLeapRegion region) {
         if (level == null || owner == null || owner.isBlank() || region == null) return;
         var existing = VIEW_LEASES.get(owner);
         if (existing != null && existing.level == level) {

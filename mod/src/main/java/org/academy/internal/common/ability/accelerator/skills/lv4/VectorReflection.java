@@ -500,7 +500,7 @@ public class VectorReflection extends Skill {
 
         static float calculateReflectedDamage(float damage, float availableCP,
                                               float calculationIntensity, boolean devMode) {
-            return calculateReflection(damage, availableCP, calculationIntensity, 3, devMode).reflectedDamage();
+            return calculateReflection(damage, availableCP, calculationIntensity, devMode).reflectedDamage();
         }
 
         public static boolean shouldPreventInvisibility(ServerPlayer player) {
@@ -515,14 +515,6 @@ public class VectorReflection extends Skill {
             return calculateReflection(
                     damage, availableCP, Float.MAX_VALUE,
                     calculationIntensity, 3, 0.0f, devMode);
-        }
-
-        static ReflectionResult calculateReflection(float damage, float availableCP,
-                                                    float calculationIntensity, int milestone,
-                                                    boolean devMode) {
-            return calculateReflection(
-                    damage, availableCP, Float.MAX_VALUE,
-                    calculationIntensity, milestone, 0.0f, devMode);
         }
 
         public static boolean isVectorDefenseActive(ServerPlayer player) {
@@ -560,10 +552,12 @@ public class VectorReflection extends Skill {
         }
 
         public static boolean shouldReflectProjectileFor(ServerPlayer player, Projectile projectile) {
-            if (!isActive(player) || !canRedirectProjectileGeometry(player, projectile)) return false;
-            var velocity = projectile.getDeltaMovement();
-            var toPlayer = player.getBoundingBox().getCenter().subtract(projectile.position());
-            return toPlayer.lengthSqr() <= 1.0E-8 || velocity.dot(toPlayer) > 0.0;
+            if (isActive(player) && canRedirectProjectileGeometry(player, projectile)) {
+                var velocity = projectile.getDeltaMovement();
+                var toPlayer = player.getBoundingBox().getCenter().subtract(projectile.position());
+                return toPlayer.lengthSqr() <= 1.0E-8 || velocity.dot(toPlayer) > 0.0;
+            }
+            return false;
         }
 
         public static boolean canRedirectProjectileGeometry(LivingEntity player, Projectile projectile) {

@@ -8,6 +8,7 @@ import net.minecraft.network.codec.StreamCodec;
 import org.academy.internal.client.gui.screen.MisakaNetworkPanelScreen;
 import org.academy.internal.common.network.PacketTypes;
 import org.academy.internal.server.world.level.storage.MisakaNetworkAllocations;
+import org.jspecify.annotations.Nullable;
 import org.misaka.MisakaNetworkClient;
 import org.misaka.api.common.network.ThreadType;
 import org.misaka.api.common.network.annotation.PacketTarget;
@@ -19,6 +20,7 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.UUID;
 
 @PacketTarget(ThreadType.CLIENT)
@@ -60,11 +62,11 @@ public final class MisakaNetManageDataPacket
             float yourSatisfaction,
             float priorityAllocatedMsk,
             float sharedAllocatedMsk,
-            List<SisterSummary> sisters,
-            List<PlayerPercent> playerPercents,
+            @Nullable List<SisterSummary> sisters,
+            @Nullable List<PlayerPercent> playerPercents,
             boolean integrated,
-            List<String> adminNames,
-            List<MemberSummary> members,
+            @Nullable List<String> adminNames,
+            @Nullable List<MemberSummary> members,
             boolean viewerCanEditMembers
     ) {
         this.misakaUuid = misakaUuid;
@@ -87,7 +89,7 @@ public final class MisakaNetManageDataPacket
         this.viewerCanEditMembers = viewerCanEditMembers;
     }
 
-    private static Map<UUID, Integer> toMap(List<PlayerPercent> list) {
+    private static Map<UUID, Integer> toMap(@Nullable List<@Nullable PlayerPercent> list) {
         var map = new LinkedHashMap<UUID, Integer>();
         if (list == null) {
             return map;
@@ -301,7 +303,7 @@ public final class MisakaNetManageDataPacket
             boolean inCoverage
     ) {
         public SisterSummary {
-            nodeName = nodeName == null ? "" : nodeName;
+            nodeName = Objects.toString(nodeName, "");
         }
     }
 
@@ -310,7 +312,7 @@ public final class MisakaNetManageDataPacket
 
     public record MemberSummary(UUID playerUuid, String name, boolean admin, List<String> permissions) {
         public MemberSummary {
-            name = name == null ? "" : name;
+            name = Objects.toString(name, "");
             permissions = permissions == null ? List.of() : List.copyOf(permissions);
         }
     }

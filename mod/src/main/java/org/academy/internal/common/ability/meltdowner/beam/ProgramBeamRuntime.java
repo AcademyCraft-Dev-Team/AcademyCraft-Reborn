@@ -28,6 +28,8 @@ import java.util.ArrayList;
 import java.util.LinkedHashSet;
 import java.util.Set;
 
+import static org.academy.api.server.ability.WorldBlockTargets.hasChunkAt;
+
 @EventBusSubscriber
 public final class ProgramBeamRuntime {
     private static final int MAX_PENDING = 4096;
@@ -156,7 +158,7 @@ public final class ProgramBeamRuntime {
         boolean available() {
             return (projection == null ? owner.level() == level : level == projection.level() && loaded(projection, owner, path))
                     && owner.isAlive() && !owner.hasDisconnected()
-                    && pulse.skill().isEnabled(owner) && level.hasChunkAt(BlockPos.containing(path.start()));
+                    && pulse.skill().isEnabled(owner) && hasChunkAt(level, BlockPos.containing(path.start()));
         }
 
         boolean fire() {

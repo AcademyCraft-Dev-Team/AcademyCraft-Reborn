@@ -265,7 +265,7 @@ final class LiveExtractionMotion {
         var projected = new OrientationBackendAccess.Body(body.reference(), body.runtimeId(), body.contentRevision(),
                 body.poseRevision(), new OrientationController.State(body.motion().pose(), body.motion().localCenterOfMass(),
                 angular.nextAngularVelocity(), body.motion().maximumInertia()), step.velocity(), body.freeAcceleration(), body.localBoxes(),
-                body.baselines(), body.terrainReady());
+                body.baselines(), true);
         var world = new OrientationWorldSnapshot(host, projected, sequence, seconds, cells);
         var clearance = sweep(projected, step.displacement(), seconds, sequence,
                 entry.plan.request().limits().maxShapeTests(), world, entry.access.positionRounding(body));

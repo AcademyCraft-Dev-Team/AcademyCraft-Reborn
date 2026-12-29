@@ -37,11 +37,7 @@ final class MentalControlProtection {
                 : ControlRejectionReason.PROTECTED_PLAYER;
     }
 
-    static @Nullable Kind kind(LivingEntity subject) {
-        return kind(subject, false);
-    }
-
-    private static @Nullable Kind kind(LivingEntity subject, boolean intervention) {
+    private static @Nullable Kind kind(@Nullable LivingEntity subject, boolean intervention) {
         if (subject == null) return Kind.IMMUNE_TAG;
         if (MentalImmunity.isSuppressed(subject)) return null;
         if (subject instanceof DarkmatterBeetle) return Kind.DARKMATTER_NETWORK;
@@ -60,7 +56,7 @@ final class MentalControlProtection {
         notifyBlocked(controller, subject, false);
     }
 
-    static void notifyBlocked(ServerPlayer controller, LivingEntity subject, boolean intervention) {
+    static void notifyBlocked(@Nullable ServerPlayer controller, LivingEntity subject, boolean intervention) {
         var kind = kind(subject, intervention);
         if (controller == null || subject == null || kind == null) return;
         controller.displayClientMessage(MentalControlFeedbackRegistry.resolve(
@@ -88,7 +84,7 @@ final class MentalControlProtection {
     }
 
     static boolean isBossCost(LivingEntity subject) {
-        return subject.getType().builtInRegistryHolder().is(BOSS_COST_ENTITY_TYPES);
+        return subject.getType().is(BOSS_COST_ENTITY_TYPES);
     }
 
     enum Kind {

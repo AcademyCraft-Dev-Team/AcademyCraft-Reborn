@@ -81,7 +81,7 @@ public abstract class MixinServerPlayer extends Player implements ImagineBreaker
     )
     private void academy$guardPlayerTeleportTransition(
             DimensionTransition ignoredTransition,
-            CallbackInfoReturnable<Entity> cir
+            CallbackInfoReturnable<@Nullable Entity> cir
     ) {
         if (EntityMotionGuard.shouldBlockTeleport(ServerPlayer.class.cast(this))) {
             cir.setReturnValue(null);
@@ -161,7 +161,7 @@ public abstract class MixinServerPlayer extends Player implements ImagineBreaker
             if (VectorReflection.Server.usesFullInstanceProtection(ServerPlayer.class.cast(this))) return false;
             return super.hurt(source, pair.getRight());
         }
-        var remainingDamage = pair.getRight();
+        float remainingDamage = pair.getRight();
         if (!(remainingDamage > 0.0f) || !Float.isFinite(remainingDamage)) return false;
         return VectorReflection.Server.usesFullInstanceProtection(ServerPlayer.class.cast(this))
                 ? false : super.hurt(source, remainingDamage);

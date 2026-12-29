@@ -28,6 +28,8 @@ import org.jspecify.annotations.Nullable;
 
 import java.util.*;
 
+import static org.academy.api.server.ability.WorldBlockTargets.hasChunkAt;
+
 @EventBusSubscriber
 public final class SubLevelProgramControl {
     private static final long LEASE_TICKS = 1_200;
@@ -148,7 +150,7 @@ public final class SubLevelProgramControl {
         var destination = target == null ? subLevel.pose().localToWorldPoint(localPoint)
                 : new Vec3(target.x(), target.y(), target.z());
         var block = BlockPos.containing(destination);
-        if (!player.level().hasChunkAt(block) || !player.level().isInWorldBounds(block)
+        if (!hasChunkAt(player.level(), block) || !player.level().isInWorldBounds(block)
                 || !player.level().getWorldBorder().isWithinBounds(block)) return rejected("target_unavailable");
         if (!reach.permitsPoint(player.serverLevel(), destination)) {
             return rejected("target_out_of_range");

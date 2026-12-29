@@ -47,7 +47,6 @@ public final class RelaySatelliteEntity extends RenderOnlyEntity implements GeoE
             SynchedEntityData.defineId(RelaySatelliteEntity.class, EntityDataSerializers.VECTOR3);
     private static final double ORBIT_SPEED = 0.01;
     private static final double METEOR_AIR_DRAG = 0.995;
-    private static final float DEFAULT_CRASH_EXPLOSION_POWER = 5.0f;
 
     private final AnimatableInstanceCache geoCache = GeckoLibUtil.createInstanceCache(this);
     private @Nullable UUID satelliteId;
@@ -300,14 +299,9 @@ public final class RelaySatelliteEntity extends RenderOnlyEntity implements GeoE
     }
 
     private void explodeOnImpact(ServerLevel serverLevel) {
-        var power = DEFAULT_CRASH_EXPLOSION_POWER;
-        var destroyBlocks = true;
-        var academy = serverLevel.getServer().getAcademyCraftServer();
-        if (academy != null) {
-            var config = academy.getGenericConfig();
-            power = Math.max(0.0f, config.misakaRelayCrashExplosionPower);
-            destroyBlocks = config.general.blockDestruction;
-        }
+        var config = serverLevel.getServer().getAcademyCraftServer().getGenericConfig();
+        var power = Math.max(0.0f, config.misakaRelayCrashExplosionPower);
+        var destroyBlocks = config.general.blockDestruction;
         if (power <= 0.0f) {
             return;
         }

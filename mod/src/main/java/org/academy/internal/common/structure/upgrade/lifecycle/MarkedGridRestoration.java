@@ -135,7 +135,7 @@ public final class MarkedGridRestoration implements StructureGridRestoration {
         }
         var target = target(host, access.reference()).orElse(null);
         var current = plan(access, administrative);
-        if (target == null || current == null || !prepared.plan().same(current)) {
+        if (target == null || current == null || prepared.plan().differsFrom(current)) {
             return failure(StructureOperation.Status.STALE, "restoration_preview_changed");
         }
         if (!administrative && !atRest(host, current.body())) return failure(StructureOperation.Status.BLOCKED, "restoration_not_at_rest");
@@ -147,7 +147,7 @@ public final class MarkedGridRestoration implements StructureGridRestoration {
         if (NeoForge.EVENT_BUS.post(event).isCanceled()) return failure(StructureOperation.Status.DENIED, "restoration_event_cancelled");
 
         current = plan(access, administrative);
-        if (current == null || !prepared.plan().same(current)
+        if (current == null || prepared.plan().differsFrom(current)
                 || activityBusy(access, administrative)) {
             return failure(StructureOperation.Status.STALE, "restoration_changed_by_event");
         }
@@ -155,7 +155,9 @@ public final class MarkedGridRestoration implements StructureGridRestoration {
         var evidence = target.restorationEvidence(access.reference()).orElse(null);
         if (evidence == null) return failure(StructureOperation.Status.BLOCKED, "restoration_source_evidence_unavailable");
         var checkpointedPlan = plan(access, administrative);
-        if (checkpointedPlan == null || !current.same(checkpointedPlan)) return failure(StructureOperation.Status.STALE, "restoration_source_checkpoint_changed");
+        if (checkpointedPlan == null || current.differsFrom(checkpointedPlan)) {
+            return failure(StructureOperation.Status.STALE, "restoration_source_checkpoint_changed");
+        }
         var record = record(access, metadata, current, evidence);
         var written = new ArrayList<Cell>();
         boolean deciding = false;
@@ -649,7 +651,9 @@ public final class MarkedGridRestoration implements StructureGridRestoration {
         BlockState placed() { return placedData.state(); }
     }
     private record Plan(OrientationBackendAccess.Body body, RestorationGrid.Alignment alignment, List<Cell> cells) {
-        boolean same(Plan other) { return body.sameObservation(other.body) && alignment.equals(other.alignment) && cells.equals(other.cells); }
+        boolean differsFrom(Plan other) {
+            return !body.sameObservation(other.body) || !alignment.equals(other.alignment) || !cells.equals(other.cells);
+        }
     }
     private record Prepared(Access access, Preview preview, Plan plan, long tick, boolean administrative) {}
     private record Held(StructureOperation.Context context, Hold hold) {}
@@ -672,8 +676,8 @@ public final class MarkedGridRestoration implements StructureGridRestoration {
             var host = server.getLevel(ResourceKey.create(Registries.DIMENSION, record.hostDimension()));
             if (host == null) return;
             PayloadIsolation.lock(host, record.cells().stream().map(StructureTransactionJournal.Cell::position).toList(), record.transactionId());
-            var backend = target(host, reference(record)).orElse(null);
-            if (backend != null) backend.lockPayload(reference(record), decodeCells(host, record).stream().map(Cell::local).toList(), record.transactionId());
+            target(host, reference(record)).ifPresent(backend -> backend.lockPayload(
+                    reference(record), decodeCells(host, record).stream().map(Cell::local).toList(), record.transactionId()));
         }
         void put(StructureTransactionJournal.Record record) {
             isolate(record);

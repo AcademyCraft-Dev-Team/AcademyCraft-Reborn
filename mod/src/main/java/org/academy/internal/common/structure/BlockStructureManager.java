@@ -606,7 +606,7 @@ public final class BlockStructureManager {
     }
 
     private static Optional<BlockStructure> spawn(
-            ServerLevel level, BlockStructureSnapshot snapshot, Vec3 position,
+            @Nullable ServerLevel level, @Nullable BlockStructureSnapshot snapshot, Vec3 position,
             boolean gravityEnabled, boolean restoreWhenSettled, @Nullable BlockStructureTransferState transfer
     ) {
         if (level == null || snapshot == null || snapshot.isEmpty() || isInvalidVector(position)) {
@@ -729,7 +729,7 @@ public final class BlockStructureManager {
         return BlockStructureSettlementResult.failure(status);
     }
 
-    public static void beginGravitySettlement(BlockStructureEntity entity) {
+    public static void beginGravitySettlement(@Nullable BlockStructureEntity entity) {
         if (entity == null || entity.isRemoved() || entity.isTransferPending()
                 || !(entity.level() instanceof ServerLevel level) || entity.snapshot().isEmpty()) return;
         entity.deferSettlement();
@@ -806,7 +806,7 @@ public final class BlockStructureManager {
                 && cell.blockEntityData == null && !cell.state.hasBlockEntity();
     }
 
-    private static List<BlockPos> normalizedPositions(Iterable<BlockPos> positions) {
+    private static List<BlockPos> normalizedPositions(Iterable<@Nullable BlockPos> positions) {
         var unique = new HashSet<BlockPos>();
         for (var position : positions) {
             if (position != null) unique.add(position.immutable());
@@ -879,7 +879,7 @@ public final class BlockStructureManager {
                 : blockEntity.saveWithFullMetadata(level.registryAccess());
     }
 
-    private static boolean isInvalidVector(Vec3 value) {
+    private static boolean isInvalidVector(@Nullable Vec3 value) {
         return value == null
                 || !Double.isFinite(value.x)
                 || !Double.isFinite(value.y)

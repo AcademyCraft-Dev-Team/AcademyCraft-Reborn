@@ -9,6 +9,8 @@ import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.phys.Vec3;
 import org.academy.internal.common.entitycontrol.EntityMotionGuard;
 
+import static org.academy.api.server.ability.WorldBlockTargets.hasChunkAt;
+
 record TemporalMotion(int entityId, Vec3 position, Vec3 velocity, float yaw, float pitch,
                       float body, float head, boolean grounded, double fallDistance) {
     static TemporalMotion capture(Entity entity) {
@@ -47,7 +49,7 @@ record TemporalMotion(int entityId, Vec3 position, Vec3 velocity, float yaw, flo
                 || !Double.isFinite(velocity.lengthSqr()) || !Float.isFinite(yaw) || !Float.isFinite(pitch)
                 || !Float.isFinite(head) || !Float.isFinite(body) || !Double.isFinite(fallDistance)) return false;
         var pos = BlockPos.containing(position);
-        if (!level.isInWorldBounds(pos) || !level.hasChunkAt(pos) || !level.getWorldBorder().isWithinBounds(pos)
+        if (!level.isInWorldBounds(pos) || !hasChunkAt(level, pos) || !level.getWorldBorder().isWithinBounds(pos)
                 || EntityMotionGuard.shouldBlockPositionSnap(entity)) return false;
         if (entity instanceof LivingEntity && !entity.noPhysics && !entity.position().equals(position)
                 && !level.noCollision(entity, entity.getBoundingBox().move(position.subtract(entity.position())))) {

@@ -296,9 +296,9 @@ public final class WideAreaInterferenceClientState {
     }
 
     public static void captureRenderCamera(
-            Vec3 position,
-            Matrix4fc viewRotation,
-            Matrix4fc projection
+            @Nullable Vec3 position,
+            @Nullable Matrix4fc viewRotation,
+            @Nullable Matrix4fc projection
     ) {
         if (mode != Mode.RTS || position == null || viewRotation == null || projection == null) return;
         frameCameraPosition = position;

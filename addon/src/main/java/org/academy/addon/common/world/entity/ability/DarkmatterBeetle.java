@@ -375,7 +375,7 @@ public final class DarkmatterBeetle extends Monster {
         var ranged = !head.equals(HEAD_JAW_KEY);
         var scan = (tickCount + getId()) % BeetleFiringPositions.SCAN_INTERVAL == 0;
         var previous = getTarget();
-        if (previous != null && (!isCommandedTarget(owner, previous)
+        if (previous != null && (isInvalidCommandTarget(owner, previous)
                 || (ranged && !previous.closerThan(this, targetingRange())))) setTarget(null);
         if (scan && (getTarget() == null || (ranged && isShotBlocked(getTarget())))) {
             findTarget(serverLevel, owner, flying);
@@ -686,8 +686,8 @@ public final class DarkmatterBeetle extends Monster {
         }
     }
 
-    private boolean isCommandedTarget(ServerPlayer owner, LivingEntity target) {
-        return isCommandedTarget(owner, target, null);
+    private boolean isInvalidCommandTarget(ServerPlayer owner, LivingEntity target) {
+        return !isCommandedTarget(owner, target, null);
     }
 
     private boolean isCommandedTarget(ServerPlayer owner, LivingEntity target,
@@ -711,7 +711,7 @@ public final class DarkmatterBeetle extends Monster {
         if (!(level() instanceof ServerLevel level)) return false;
         if (!(entity instanceof LivingEntity target)) return false;
         var owner = getOwnerPlayer();
-        if (owner == null || !isCommandedTarget(owner, target)) return false;
+        if (owner == null || isInvalidCommandTarget(owner, target)) return false;
         var alpha = alphaPower(headAlpha);
         var beta = betaPower(headAlpha);
         var base = getAttributeValue(Attributes.ATTACK_DAMAGE) * (1.0 + 0.16 * alpha);
@@ -914,7 +914,7 @@ public final class DarkmatterBeetle extends Monster {
         output.put("academy_cargo", ContainerHelper.saveAllItems(new CompoundTag(), cargo, false, registryAccess()));
     }
 
-    private static List<String> parseModules(String raw) {
+    private static List<String> parseModules(@Nullable String raw) {
         if (raw == null || raw.isBlank()) return List.of();
         return Arrays.stream(raw.split(";")).filter(value -> !value.isBlank())
                 .limit(32).toList();

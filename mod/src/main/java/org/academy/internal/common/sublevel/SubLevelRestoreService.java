@@ -21,6 +21,8 @@ import java.util.List;
 import java.util.Objects;
 import java.util.function.Predicate;
 
+import static org.academy.api.server.ability.WorldBlockTargets.hasChunkAt;
+
 public final class SubLevelRestoreService {
     private SubLevelRestoreService() {
     }
@@ -64,7 +66,7 @@ public final class SubLevelRestoreService {
         for (var cell : view.cells()) {
             var world = new BlockPos(cell.position().getX() + base.getX(),
                     cell.position().getY() + base.getY(), cell.position().getZ() + base.getZ());
-            if (!host.hasChunkAt(world) || !host.isInWorldBounds(world)) return new Result(0, "out_of_world");
+            if (!hasChunkAt(host, world) || !host.isInWorldBounds(world)) return new Result(0, "out_of_world");
             if (actor != null) {
                 if (actor.level() != host) return new Result(0, "actor_dimension_mismatch");
                 if (!reachable.test(Vec3.atCenterOf(world))) {

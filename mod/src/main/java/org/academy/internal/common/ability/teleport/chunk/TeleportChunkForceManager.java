@@ -27,7 +27,7 @@ public final class TeleportChunkForceManager {
         forceRegion(level, operationId, blockX, blockZ, blockX, blockZ, timeoutTicks);
     }
 
-    public static void forceRegion(@Nullable ServerLevel level, String operationId,
+    public static void forceRegion(@Nullable ServerLevel level, @Nullable String operationId,
                                    int minBlockX, int minBlockZ,
                                    int maxBlockX, int maxBlockZ,
                                    long timeoutTicks) {

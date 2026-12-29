@@ -70,7 +70,7 @@ class DarkmatterProgramExecutionBridgeTest {
                         node(1, CommonProgramNodeIds.DIRECTION_CONSTANT, directionConfiguration()),
                         node(2, DarkmatterProgramNodeIds.DARKMATTER_CUT, powerConfiguration())
                 ),
-                List.of(edge(1, "direction", 2, "direction"))
+                List.of(edgeToSkill("direction", "direction"))
         );
         var compiled = assertCompiled(AddonProgramFixture.require(
                         DarkmatterProgramNodeCatalog.DARKMATTER)
@@ -94,7 +94,7 @@ class DarkmatterProgramExecutionBridgeTest {
                         node(1, CommonProgramNodeIds.WORLD_POSITION_CONSTANT, worldPositionConfiguration()),
                         node(2, DarkmatterProgramNodeIds.CREATE_BEETLE, powerConfiguration())
                 ),
-                List.of(edge(1, "position", 2, "position"))
+                List.of(edgeToSkill("position", "position"))
         );
         var compiled = assertCompiled(AddonProgramFixture.require(
                         DarkmatterProgramNodeCatalog.DARKMATTER)
@@ -124,7 +124,7 @@ class DarkmatterProgramExecutionBridgeTest {
                         node(1, collection, new JsonObject()),
                         node(2, DarkmatterProgramNodeIds.DISASSEMBLE, powerConfiguration())
                 ), List.of(
-                        edge(1, "value", 2, "targets")
+                        edgeToSkill("value", "targets")
                 )
         );
         var definition = AddonProgramFixture.require(DarkmatterProgramNodeCatalog.DARKMATTER);
@@ -179,15 +179,10 @@ class DarkmatterProgramExecutionBridgeTest {
         return configuration;
     }
 
-    private static ProgramGraph.Edge edge(
-            int fromNode,
-            String fromPort,
-            int toNode,
-            String toPort
-    ) {
+    private static ProgramGraph.Edge edgeToSkill(String fromPort, String toPort) {
         return new ProgramGraph.Edge(
-                new ProgramGraph.Endpoint(fromNode, fromPort),
-                new ProgramGraph.Endpoint(toNode, toPort)
+                new ProgramGraph.Endpoint(1, fromPort),
+                new ProgramGraph.Endpoint(2, toPort)
         );
     }
 

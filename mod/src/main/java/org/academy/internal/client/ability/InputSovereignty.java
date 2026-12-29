@@ -18,6 +18,8 @@ import org.academy.api.common.ability.sovereignty.ControlSovereignty;
 import org.academy.internal.client.time.TemporalClientRuntime;
 import org.academy.internal.common.ability.accelerator.flight.WingFlightPose;
 
+import static org.academy.api.server.ability.WorldBlockTargets.hasChunkAt;
+
 @EventBusSubscriber(Dist.CLIENT)
 public final class InputSovereignty {
     private static boolean base;
@@ -49,7 +51,7 @@ public final class InputSovereignty {
         try {
             var mc = Minecraft.getInstance();
             if (mc.player != player || mc.isPaused() || !player.connection.isAcceptingMessages()
-                    || !player.level().hasChunkAt(player.blockPosition())
+                    || !hasChunkAt(player.level(), player.blockPosition())
                     || player.isRemoved() || !player.isAlive() || TemporalClientRuntime.worldInputFrozen(mc)) return;
             compensated = true;
             if (!ControlSovereignty.inputGuard(player)) {

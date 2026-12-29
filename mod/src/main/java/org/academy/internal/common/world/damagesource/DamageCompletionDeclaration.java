@@ -68,8 +68,10 @@ public final class DamageCompletionDeclaration {
                         .onHurt(source, target, inflictedDamage)) return;
                 if (source instanceof SkillDamageSource skillSource
                         && source.getEntity() instanceof ServerPlayer attacker) {
-                    if (source instanceof ReflectedSkillDamageSource reflected && !reflected.shouldTriggerSkillCallbacks()) return;
-                    skillSource.getSkill().onHurt(attacker, target, inflictedDamage);
+                    if (!(source instanceof ReflectedSkillDamageSource reflected)
+                            || reflected.shouldTriggerSkillCallbacks()) {
+                        skillSource.getSkill().onHurt(attacker, target, inflictedDamage);
+                    }
                 }
             } catch (RuntimeException error) {
                 LOGGER.warn("Completed skill damage callback failed for {}", target.getUUID(), error);

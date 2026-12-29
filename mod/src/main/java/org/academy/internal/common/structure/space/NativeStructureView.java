@@ -4,6 +4,7 @@ import io.netty.handler.codec.DecoderException;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.codec.StreamCodec;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
@@ -15,6 +16,7 @@ import net.minecraft.world.level.block.state.properties.ChestType;
 import net.minecraft.world.level.material.FluidState;
 import net.minecraft.world.level.material.Fluids;
 import net.minecraft.world.phys.AABB;
+import org.academy.api.common.structure.StructureBlockData;
 import org.jspecify.annotations.Nullable;
 
 import java.util.ArrayList;
@@ -23,6 +25,9 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Optional;
+import java.util.UUID;
+import java.util.function.UnaryOperator;
 
 public final class NativeStructureView implements BlockGetter {
     public static final int MAX_CELLS = 4_096;
@@ -89,9 +94,29 @@ public final class NativeStructureView implements BlockGetter {
         return solid;
     }
 
+    public NativeStructureView modelsFor(ServerLevel storage, UnaryOperator<BlockPos> storagePosition, Optional<UUID> observer) {
+        if (cells.stream().noneMatch(cell -> cell.state().getRenderShape() == RenderShape.INVISIBLE)) return this;
+        var visible = new ArrayList<Cell>(cells.size());
+        for (var cell : cells) {
+            var state = cell.state();
+            if (state.getRenderShape() != RenderShape.INVISIBLE
+                    || !(state.getBlock() instanceof StructureBlockData.MovableBlock block)) {
+                visible.add(cell);
+                continue;
+            }
+            var entity = storage.getBlockEntity(storagePosition.apply(cell.position()));
+            if (entity == null || !entity.getType().isValid(state)) continue;
+            block.structureModel(state, entity.saveWithFullMetadata(storage.registryAccess()), observer)
+                    .filter(NativeStructureView::isSupportedState)
+                    .ifPresent(model -> visible.add(new Cell(cell.position(), model)));
+        }
+        return visible.isEmpty() ? EMPTY : new NativeStructureView(visible, false);
+    }
+
     public static boolean isSupportedState(BlockState state) {
         Objects.requireNonNull(state, "state");
         if (isSingleChestState(state)) return true;
+        if (state.getBlock() instanceof StructureBlockData.MovableBlock) return state.getFluidState().isEmpty();
         if (state.isAir() || state.getRenderShape() != RenderShape.MODEL
                 || !state.getFluidState().isEmpty()) return false;
         if (!state.hasBlockEntity()) return true;

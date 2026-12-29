@@ -305,7 +305,7 @@ public final class ChunkSwapService {
 
     private static final ArrayDeque<CarrierResync> CARRIER_RESYNCS = new ArrayDeque<>();
 
-    private static void scheduleCarrierResync(ServerPlayer player, long tick, boolean resetCacheCenter) {
+    private static void scheduleCarrierResync(@Nullable ServerPlayer player, long tick, boolean resetCacheCenter) {
         if (player == null) return;
         var dimension = player.serverLevel().dimension();
         for (var pass = 1; pass <= CARRIER_RESYNC_PASSES; pass++) {
@@ -825,7 +825,7 @@ public final class ChunkSwapService {
         return ChunkTicketLeaseManager.preloadOwner(player.getUUID()) + ":god";
     }
 
-    private static void invalidateGodView(ServerPlayer player) {
+    private static void invalidateGodView(@Nullable ServerPlayer player) {
         if (player == null) return;
         GOD_VIEW_GENERATIONS.remove(player.getUUID());
         ChunkTicketLeaseManager.release(godViewOwner(player));

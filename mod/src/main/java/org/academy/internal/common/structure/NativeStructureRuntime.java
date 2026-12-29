@@ -39,6 +39,8 @@ import java.io.IOException;
 import java.util.*;
 import java.util.function.Supplier;
 
+import static org.academy.api.server.ability.WorldBlockTargets.hasChunkAt;
+
 @EventBusSubscriber
 public final class NativeStructureRuntime implements StructureBackend {
     public static final ResourceLocation ID = AcademyCraft.academy("native_level");
@@ -373,7 +375,7 @@ public final class NativeStructureRuntime implements StructureBackend {
                 || expected.isEmpty() || expected.size() != replacements.size()) {
             throw new IllegalStateException("Saved physics cohort changed during recovery");
         }
-        if (expected.stream().allMatch(entry -> entry.physicsAttachment().resumeAllowed())) {
+        if (expected.stream().allMatch(entry -> Objects.requireNonNull(entry.physicsAttachment()).resumeAllowed())) {
             throw new IllegalStateException("Only failed physics checkpoints can be recovered");
         }
         var replacementById = new LinkedHashMap<UUID, Entry>();
@@ -439,7 +441,7 @@ public final class NativeStructureRuntime implements StructureBackend {
     public List<Entry> savedPhysicsEntries(ServerLevel host, UUID regionId) {
         Objects.requireNonNull(regionId, "regionId");
         return savedPhysicsEntries(host).stream()
-                .filter(entry -> entry.physicsAttachment().regionId().equals(regionId)).toList();
+                .filter(entry -> Objects.requireNonNull(entry.physicsAttachment()).regionId().equals(regionId)).toList();
     }
 
     public void setPhysicsAttachment(StructureRef reference, @Nullable NativeStructurePhysicsAttachment attachment) {
@@ -609,7 +611,7 @@ public final class NativeStructureRuntime implements StructureBackend {
     public int presentedCellCount(StructureRef reference) {
         requireThread();
         if (!isPresented(reference)) return -1;
-        return loaded.get(reference.id()).projection.view().cells().size();
+        return Objects.requireNonNull(loaded.get(reference.id()).projection).view().cells().size();
     }
 
     public boolean runInteraction(StructureRef reference, Runnable action) {
@@ -778,7 +780,7 @@ public final class NativeStructureRuntime implements StructureBackend {
             var host = server.getLevel(ResourceKey.create(Registries.DIMENSION, reference.dimension()));
             var pose = pose();
             var anchor = NativeStructureProjectionEntity.anchor(pose, viewCache.view());
-            if (host == null || !host.hasChunkAt(BlockPos.containing(anchor))) {
+            if (host == null || !hasChunkAt(host, BlockPos.containing(anchor))) {
                 discardProjection();
                 presentation = StructurePresentationStatus.HOST_UNAVAILABLE;
                 return;

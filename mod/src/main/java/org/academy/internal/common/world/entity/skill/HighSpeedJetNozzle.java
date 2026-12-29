@@ -206,7 +206,7 @@ public final class HighSpeedJetNozzle extends Entity {
     }
 
     public boolean rebindFragment(StructureMount expected, @Nullable UUID expectedOwner, StructureRef child,
-                                  BlockPos childOffset, Direction childFace) {
+                                  @Nullable BlockPos childOffset, @Nullable Direction childFace) {
         if (isRemoved() || !(level() instanceof ServerLevel host)
                 || childOffset == null || childFace == null
                 || !Objects.equals(expectedOwner, ownerUuid())
@@ -426,7 +426,7 @@ public final class HighSpeedJetNozzle extends Entity {
         setXRot((float) -Math.toDegrees(Math.asin(Math.clamp(normalized.y, -1.0, 1.0))));
     }
 
-    static boolean insideCapsule(Vec3 point, Vec3 start, Vec3 end, double radius) {
+    static boolean insideCapsule(@Nullable Vec3 point, @Nullable Vec3 start, @Nullable Vec3 end, double radius) {
         if (point == null || start == null || end == null || !Double.isFinite(radius)) return false;
         var segment = end.subtract(start);
         var lengthSqr = segment.lengthSqr();

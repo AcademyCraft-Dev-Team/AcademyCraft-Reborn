@@ -15,10 +15,14 @@ import net.minecraft.world.item.Items;
 import net.minecraft.world.level.Explosion;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.RedStoneWireBlock;
 import net.minecraft.world.level.block.Rotation;
+import net.minecraft.world.level.chunk.LevelChunkSection;
+import net.minecraft.world.level.chunk.PalettedContainer;
 import net.neoforged.neoforge.event.EventHooks;
 import org.academy.AcademyCraft;
 import org.academy.internal.common.attachment.AttachmentTypes;
+import org.academy.internal.common.world.ChunkSections;
 import org.academy.internal.common.world.level.block.ImaginaryDistrictPhase;
 import org.academy.internal.common.world.level.levelgen.structure.ImaginaryDistrictFragmentChunk;
 
@@ -73,6 +77,24 @@ public final class ImaginaryDistrictExplosionGameTests {
         EventHooks.onExplosionDetonate(level, explosion, new ArrayList<>(), 8.0);
     }
 
+    private static void verifySectionCopy(GameTestHelper helper, LevelChunkSection section) {
+        var wire = Blocks.REDSTONE_WIRE.defaultBlockState();
+        var states = new PalettedContainer<>(Block.BLOCK_STATE_REGISTRY, wire, PalettedContainer.Strategy.SECTION_STATES);
+        for (int power = 1; power < 16; power++) {
+            states.set(power, 0, 0, wire.setValue(RedStoneWireBlock.POWER, power));
+        }
+        var original = new LevelChunkSection(states, section.getBiomes());
+        var size = states.getSerializedSize();
+        var masked = ChunkSections.copy(original);
+        masked.setBlockState(0, 0, 0, Blocks.AIR.defaultBlockState());
+        helper.assertTrue(masked.getBlockState(0, 0, 0).isAir(), "Mask could not grow a full section palette");
+        helper.assertTrue(states.getSerializedSize() == size && original.getBlockState(0, 0, 0) == wire,
+                "Mask resized the live chunk palette");
+        for (int power = 1; power < 16; power++) {
+            helper.assertTrue(masked.getBlockState(power, 0, 0) == states.get(power, 0, 0), "Mask changed another block");
+        }
+    }
+
     private static void verify(GameTestHelper helper) {
         var level = helper.getLevel();
         verifyLaboratory(helper);
@@ -85,6 +107,7 @@ public final class ImaginaryDistrictExplosionGameTests {
         var phaseIron = org.academy.internal.common.world.level.block.Blocks.PHASED_IRON.get();
         var phaseField = org.academy.internal.common.world.level.block.Blocks.INERT_AIM_DIFFUSION_FIELD.get();
         var chunk = level.getChunkAt(template);
+        verifySectionCopy(helper, chunk.getSection(chunk.getSectionIndex(template.getY())));
         var templates = AttachmentTypes.IMAGINARY_DISTRICT_TEMPLATE_BLOCKS.get();
         var fragments = AttachmentTypes.IMAGINARY_DISTRICT_FRAGMENT.get();
         var oldTemplates = chunk.getExistingDataOrNull(templates);

@@ -367,7 +367,7 @@ public final class DefensiveTeleport extends Skill {
             return living instanceof Enemy || living instanceof Mob mob && mob.getTarget() == player;
         }
 
-        private static boolean finite(Vec3 value) {
+        private static boolean finite(@Nullable Vec3 value) {
             return value != null && Double.isFinite(value.x)
                     && Double.isFinite(value.y) && Double.isFinite(value.z);
         }

@@ -48,6 +48,8 @@ import org.jspecify.annotations.Nullable;
 import java.util.*;
 import java.util.function.Supplier;
 
+import static org.academy.api.server.ability.WorldBlockTargets.hasChunkAt;
+
 @EventBusSubscriber
 public final class ServerElectromasterProgramRuntime implements ElectromasterProgramRuntime, ForwardingProgramTargetResolver {
     private final ProgramImpulseAccumulator impulses =
@@ -473,11 +475,12 @@ public final class ServerElectromasterProgramRuntime implements ElectromasterPro
                 return StructureOperation.rejected("capture_session_unavailable");
             }
         }
-        if (extractionHost != player.serverLevel()) {
+        var currentLevel = player.serverLevel();
+        if (extractionHost != currentLevel) {
             clearPendingExtraction(true);
             return StructureOperation.rejected("capture_host_changed");
         }
-        var captureFailure = captureMonitor.pollFailure(id -> StructureCaptureExtractions.poll(extractionHost, player, id));
+        var captureFailure = captureMonitor.pollFailure(id -> StructureCaptureExtractions.poll(currentLevel, player, id));
         if (captureFailure.isPresent()) {
             clearPendingExtraction(true);
             return StructureOperation.result(captureFailure.get());
@@ -791,7 +794,7 @@ public final class ServerElectromasterProgramRuntime implements ElectromasterPro
             if (result.size() >= MAX_QUERY_RESULTS) break;
             if (Vec3.atCenterOf(pos).distanceToSqr(origin) > bounded * bounded
                     || !area.contains(Vec3.atCenterOf(pos))
-                    || !level.hasChunkAt(pos)
+                    || !hasChunkAt(level, pos)
                     || !level.mayInteract(player, pos)
                     || !EnergyChargeHelper.hasBlockEnergyStorage(level, pos)) continue;
             result.add(new ProgramBlockPosition(dimension, pos.getX(), pos.getY(), pos.getZ()));
@@ -1054,7 +1057,7 @@ public final class ServerElectromasterProgramRuntime implements ElectromasterPro
             throw new IllegalArgumentException("Block target is in another dimension");
         }
         var position = new BlockPos(x, y, z);
-        if (!player.level().hasChunkAt(position)
+        if (!hasChunkAt(player.level(), position)
                 || position.getY() < player.level().getMinBuildHeight()
                 || position.getY() >= (player.level().getMaxBuildHeight() - 1)
                 || !actionReach.contains(Vec3.atCenterOf(position))) {
@@ -1073,7 +1076,7 @@ public final class ServerElectromasterProgramRuntime implements ElectromasterPro
             throw new IllegalArgumentException("Structure host block is outside program range");
         }
         var position = new BlockPos(block.x(), block.y(), block.z());
-        if (!player.level().hasChunkAt(position) || !player.level().isInWorldBounds(position)) {
+        if (!hasChunkAt(player.level(), position) || !player.level().isInWorldBounds(position)) {
             throw new IllegalArgumentException("Structure host block is unavailable");
         }
         return position;
@@ -1103,7 +1106,7 @@ public final class ServerElectromasterProgramRuntime implements ElectromasterPro
         return SubLevelStructureRefs.isSubLevel(control.reference()) ? subLevelControls.validate(control) : null;
     }
 
-    private @Nullable String validateControl(ProgramStructureControl control) {
+    private @Nullable String validateControl(@Nullable ProgramStructureControl control) {
         if (control == null) return "missing_structure_control";
         if (!control.actorId().equals(player.getUUID())) return "control_actor_mismatch";
         if (!control.runtimeToken().equals(runtimeToken)) return "control_runtime_expired";
@@ -1364,7 +1367,7 @@ public final class ServerElectromasterProgramRuntime implements ElectromasterPro
         return value.normalize();
     }
 
-    private static boolean finiteNonZero(Vec3 value) {
+    private static boolean finiteNonZero(@Nullable Vec3 value) {
         return value != null
                 && Double.isFinite(value.x)
                 && Double.isFinite(value.y)

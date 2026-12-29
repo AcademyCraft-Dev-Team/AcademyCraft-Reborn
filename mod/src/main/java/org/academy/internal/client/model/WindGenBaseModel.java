@@ -16,7 +16,7 @@ import org.academy.internal.client.renderer.blockentity.state.WindGenBaseRenderS
 /**
  * @author MapleBadd
  */
-@SuppressWarnings({"unused", "SpellCheckingInspection"})
+@SuppressWarnings("unused")
 public class WindGenBaseModel extends Model<WindGenBaseRenderState> {
     public static final WindGenBaseModel MODEL = new WindGenBaseModel(createBodyLayer().bakeRoot());
     private final KeyframeAnimation setup;

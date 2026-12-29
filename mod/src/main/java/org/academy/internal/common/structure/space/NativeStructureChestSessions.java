@@ -35,6 +35,8 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.function.Supplier;
 
+import static org.academy.api.server.ability.WorldBlockTargets.hasChunkAt;
+
 @EventBusSubscriber
 public final class NativeStructureChestSessions {
     private static final Map<MinecraftServer, Set<Session>> SESSIONS = new IdentityHashMap<>();
@@ -57,7 +59,7 @@ public final class NativeStructureChestSessions {
         if (handle == null || !handle.runtimeId().equals(hit.runtimeId())) return false;
         var storage = runtime.storageLevel(reference).orElse(null);
         var position = hit.block().localPosition();
-        if (storage == null || !storage.hasChunkAt(position)) return false;
+        if (storage == null || !hasChunkAt(storage, position)) return false;
         var state = storage.getBlockState(position);
         if (!state.is(Blocks.CHEST) || state.getValue(ChestBlock.TYPE) != ChestType.SINGLE
                 || state.getValue(ChestBlock.WATERLOGGED)
@@ -78,8 +80,7 @@ public final class NativeStructureChestSessions {
                 session.menu = menu;
                 return menu;
             }, chest.getDisplayName()));
-            if (opened.isEmpty() || session.closed || session.menu == null
-                    || player.containerMenu != session.menu || !session.canRead()) return false;
+            if (opened.isEmpty() || !session.menuAttached() || !session.canRead()) return false;
             session.opening = false;
 
             chest.recheckOpen();
@@ -131,7 +132,7 @@ public final class NativeStructureChestSessions {
 
         for (var session : snapshot(server)) {
             if (session.ownsMenu() && session.chest.getLevel() == level
-                    && session.position.equals(position) && level.hasChunkAt(position)
+                    && session.position.equals(position) && hasChunkAt(level, position)
                     && level.getBlockEntity(position) == session.chest
                     && !viewers.contains(session.player)) viewers.add(session.player);
         }
@@ -206,8 +207,12 @@ public final class NativeStructureChestSessions {
             this.lastPose = pose;
         }
 
+        private boolean menuAttached() {
+            return !closed && menu != null && player.containerMenu == menu;
+        }
+
         private boolean ownsMenu() {
-            return !opening && !closed && menu != null && player.containerMenu == menu;
+            return !opening && menuAttached();
         }
 
         boolean canRead() {
@@ -218,11 +223,10 @@ public final class NativeStructureChestSessions {
                     || !player.level().dimension().location().equals(reference.dimension())) return false;
             try {
                 var runtime = NativeStructureRuntime.backend(server);
-                if (!runtime.isAvailableForMenu(reference)) return false;
-                var handle = runtime.resolve(reference).orElse(null);
+                var handle = runtime.isAvailableForMenu(reference) ? runtime.resolve(reference).orElse(null) : null;
                 if (handle == null || !handle.runtimeId().equals(runtimeId)) return false;
                 var level = runtime.storageLevel(reference).orElse(null);
-                if (level == null || level != chest.getLevel() || !level.hasChunkAt(position)
+                if (level == null || level != chest.getLevel() || !hasChunkAt(level, position)
                         || chest.isRemoved() || level.getBlockEntity(position) != chest) return false;
                 var state = level.getBlockState(position);
                 if (!state.is(Blocks.CHEST) || state.getValue(ChestBlock.TYPE) != ChestType.SINGLE
@@ -230,7 +234,7 @@ public final class NativeStructureChestSessions {
                 lastPose = handle.pose();
                 if (!withinReach(lastPose, position, player.getEyePosition(), player.blockInteractionRange())) return false;
                 var worldPosition = BlockPos.containing(lastPose.localToWorldPoint(Vec3.atCenterOf(position)));
-                return player.level().hasChunkAt(worldPosition)
+                return hasChunkAt(player.level(), worldPosition)
                         && player.serverLevel().mayInteract(player, worldPosition)
                         && player.level().getWorldBorder().isWithinBounds(worldPosition);
             } catch (IllegalStateException unavailable) {

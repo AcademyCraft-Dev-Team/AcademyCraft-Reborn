@@ -303,10 +303,11 @@ public final class AtmosphereShield extends Skill {
             if (!system.tryTimedOccupation(player.getUUID(),
                     defenseCost,
                     skill, 5)) return;
-            if (!tryConsumeEffectAir(player)) return;
-            beginDefenseResistance(player);
-            event.setAmount(event.getAmount() - prevented);
-            SkillSounds.ATMOSPHERE_SHIELD_SOFT.pulse(player, player.position(), 3);
+            if (tryConsumeEffectAir(player)) {
+                beginDefenseResistance(player);
+                event.setAmount(event.getAmount() - prevented);
+                SkillSounds.ATMOSPHERE_SHIELD_SOFT.pulse(player, player.position(), 3);
+            }
         }
 
         @SubscribeEvent

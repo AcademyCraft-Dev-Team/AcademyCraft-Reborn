@@ -382,7 +382,7 @@ public final class DamagePenetrationGameTests {
             immuneTypes.add(BuiltInRegistries.ENTITY_TYPE.wrapAsHolder(EntityType.COW));
             testTags.put(MentalControlTags.IMMUNE, immuneTypes);
             registry.bindTags(testTags);
-            helper.assertTrue(target.getType().builtInRegistryHolder().is(MentalControlTags.IMMUNE),
+            helper.assertTrue(target.getType().is(MentalControlTags.IMMUNE),
                     "Fixture must be immune to mental control");
             helper.assertTrue(AbilityCategories.ELECTROMASTER.get().addCharge(target, 5, source) == 1,
                     "Mental protection must not prevent electrical paralysis");

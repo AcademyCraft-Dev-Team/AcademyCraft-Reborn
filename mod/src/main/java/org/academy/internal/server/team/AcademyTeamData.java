@@ -170,7 +170,7 @@ public final class AcademyTeamData extends SavedData {
         return MutationResult.SUCCESS;
     }
 
-    private static boolean isValidName(String name) {
+    private static boolean isValidName(@Nullable String name) {
         return name != null && VALID_NAME.matcher(name).matches();
     }
 

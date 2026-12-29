@@ -11,7 +11,6 @@ import java.util.HashMap;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
-import java.util.function.LongSupplier;
 
 import static org.academy.AcademyServices.PROGRAM_CATALOGS;
 import static org.academy.AcademyServices.PROGRAM_RUNTIME;
@@ -78,17 +77,6 @@ public final class DarkmatterProgramExecutionBridge {
             DarkmatterProgramRuntime runtime,
             ProgramActionTransaction transaction
     ) {
-        return execute(program, gameTime, runtime, transaction, null, null);
-    }
-
-    private static ProgramVmResult execute(
-            CompiledProgram program,
-            long gameTime,
-            DarkmatterProgramRuntime runtime,
-            ProgramActionTransaction transaction,
-            @Nullable Invocation invocation,
-            @Nullable LongSupplier worldGameTime
-    ) {
         Objects.requireNonNull(program, "program");
         Objects.requireNonNull(runtime, "runtime");
         Objects.requireNonNull(transaction, "transaction");
@@ -97,7 +85,7 @@ public final class DarkmatterProgramExecutionBridge {
                 MAX_FUEL,
                 PROGRAM_CATALOGS.require(
                         DarkmatterProgramNodeCatalog.DARKMATTER).executors(),
-                PROGRAM_RUNTIME.frame(transaction, runtime, invocation, worldGameTime)
+                PROGRAM_RUNTIME.frame(transaction, runtime, null, null)
         );
     }
 

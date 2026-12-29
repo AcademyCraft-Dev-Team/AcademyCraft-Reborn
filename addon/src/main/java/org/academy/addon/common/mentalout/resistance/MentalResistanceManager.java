@@ -62,7 +62,7 @@ public final class MentalResistanceManager {
                 || !controller.isAlive() || !subject.isAlive() || subject.isRemoved()
                 || controller.serverLevel().getServer() != subject.level().getServer()
                 || MentalImmunity.isSuppressed(subject) || isResistant(subject)
-                || !subject.getType().builtInRegistryHolder().is(MentalControlTags.RESISTANCE)) return;
+                || !subject.getType().is(MentalControlTags.RESISTANCE)) return;
         AUTOMATIC.mark(subject.getUUID(), subject.level().getGameTime());
     }
 
@@ -91,7 +91,7 @@ public final class MentalResistanceManager {
             var subject = findSubject(server, id);
             return subject != null && subject.isAlive() && !subject.isRemoved()
                     && !MentalImmunity.isSuppressed(subject)
-                    && subject.getType().builtInRegistryHolder().is(MentalControlTags.RESISTANCE);
+                    && subject.getType().is(MentalControlTags.RESISTANCE);
         })) {
             var subject = findSubject(server, subjectId);
             if (subject != null) breakFreeAutomatically(server, subject);

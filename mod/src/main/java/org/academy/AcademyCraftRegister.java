@@ -173,7 +173,7 @@ public final class AcademyCraftRegister {
         event.registerBlockEntity(Capabilities.ItemHandler.BLOCK, BlockEntityTypes.MISAKA_DINING_TABLE.get(),
                 (table, side) -> new InvWrapper(table));
         event.registerBlockEntity(Capabilities.EnergyStorage.BLOCK, BlockEntityTypes.WIRELESS_NODE.get(),
-                (node, side) -> node.feOutput());
+                (node, side) -> node.fePort(side));
         event.registerItem(Capabilities.EnergyStorage.ITEM, (access, unused) -> new StackEnergyStorage(
                         access, ItemDataComponents.ENERGY.get(), MisakaEquipmentItem.ENERGY_CAPACITY,
                         MisakaEquipmentItem.ENERGY_CAPACITY, MisakaEquipmentItem.ENERGY_CAPACITY),

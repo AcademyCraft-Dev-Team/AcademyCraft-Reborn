@@ -58,7 +58,7 @@ public final class MisakaOrbitalChargeHud {
         }
         lastOverlayTick = tick;
         String statusKey = MisakaOrbitalChargeDisplay.statusKey();
-        if (statusKey != null && !statusKey.isEmpty()) {
+        if (!statusKey.isEmpty()) {
             player.displayClientMessage(Component.translatable(statusKey), true);
             return;
         }

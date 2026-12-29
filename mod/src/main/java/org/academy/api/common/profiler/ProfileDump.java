@@ -41,7 +41,7 @@ public final class ProfileDump {
             var pct = snapshot.parentPercent(child);
             var rootTotal = snapshot.getRootTotalNs();
             var gpct = rootTotal > 0 ? child.totalNs() * 100.0 / rootTotal : 0.0;
-            sb.append("  ".repeat(depth))
+            sb.repeat("  ", depth)
                     .append(child.name())
                     .append(" - ")
                     .append(String.format("%.2f%% / %.2f%%", pct, gpct))

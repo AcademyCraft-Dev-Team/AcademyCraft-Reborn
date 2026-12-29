@@ -89,7 +89,8 @@ public final class PneumaticGrasp extends Skill {
         InputSystem.addKeyBinding(Client.KEY_NAME_STOP, Client.CONFIG.getKeyBinding(Client.KEY_NAME_STOP,
                 InputSystem.combo(InputSystem.InputType.KEYBOARD, InputConstants.KEY_G, InputConstants.RELEASE, 0)), unused -> Client.stop());
         Client.SKILL_INFO = AbilitySystemClient.addSkillInfo(AbilityCategories.AEROMANIP.get(),
-                new AbilitySystemClient.SkillInfo(Skills.PNEUMATIC_GRASP.get(), List.of(FlowSense.Client.SKILL_INFO),
+                new AbilitySystemClient.SkillInfo(Skills.PNEUMATIC_GRASP.get(),
+                        List.of(Objects.requireNonNull(FlowSense.Client.SKILL_INFO)),
                         R.textures.pneumatic_grasp_icon, 75, 72));
     }
 
@@ -101,7 +102,7 @@ public final class PneumaticGrasp extends Skill {
     public static final class Client {
         public static final String KEY_NAME_START = SkillNames.PNEUMATIC_GRASP + "_start";
         public static final String KEY_NAME_STOP = SkillNames.PNEUMATIC_GRASP + "_stop";
-        public static AbilitySystemClient.SkillInfo SKILL_INFO;
+        public static AbilitySystemClient.@Nullable SkillInfo SKILL_INFO;
         public static Config CONFIG = new Config();
         private static @Nullable ControlContext currentContext;
 
@@ -452,12 +453,12 @@ public final class PneumaticGrasp extends Skill {
                 }
                 var skill = Skills.PNEUMATIC_GRASP.get();
 
-                if (!consumeControlTick(skill)) return;
-                if (ended || structureControl != control) return;
-                spawnStructureEffect(eye, control.worldPoint(), control.targetPosition());
-                if (ended || structureControl != control) return;
-                setGraspPose(true);
-                skill.reportActivity(player, true);
+                if (consumeControlTick(skill) && !ended && structureControl == control) {
+                    spawnStructureEffect(eye, control.worldPoint(), control.targetPosition());
+                    if (ended || structureControl != control) return;
+                    setGraspPose(true);
+                    skill.reportActivity(player, true);
+                }
             }
 
             private void spawnStructureEffect(Vec3 eye, Vec3 anchor, Vec3 destination) {
@@ -465,7 +466,7 @@ public final class PneumaticGrasp extends Skill {
                 spawnControlEffects(player.serverLevel(), eye, anchor, destination, 0.4);
             }
 
-            private boolean isControllable(Entity entity, int skillLevel) {
+            private boolean isControllable(@Nullable Entity entity, int skillLevel) {
                 if (entity == null || entity == player || !entity.isAlive() || entity.isSpectator()) return false;
                 if (entity instanceof ItemEntity || entity instanceof ExperienceOrb || entity instanceof Projectile) {
                     return true;

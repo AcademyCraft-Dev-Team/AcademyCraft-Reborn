@@ -49,6 +49,8 @@ import java.util.Optional;
 import java.util.UUID;
 import java.util.function.BooleanSupplier;
 
+import static org.academy.api.server.ability.WorldBlockTargets.hasChunkAt;
+
 public final class ServerMeltdownerProgramRuntime implements MeltdownerProgramRuntime, ForwardingProgramTargetResolver {
     public static final double MAX_QUERY_RANGE = AbilityProgramSpatialRanges.forCategory(
             MeltdownerProgramNodeCatalog.MELTDOWNER).queryRange();
@@ -269,8 +271,8 @@ public final class ServerMeltdownerProgramRuntime implements MeltdownerProgramRu
             boolean destroyBlocks
     ) {
         return new ProgramActionTransaction.ProgramAction() {
-            private Entity target;
-            private Vec3 launchDirection;
+            private @Nullable Entity target;
+            private @Nullable Vec3 launchDirection;
             private @Nullable ProgramProjection activeProjection;
 
             @Override
@@ -306,6 +308,8 @@ public final class ServerMeltdownerProgramRuntime implements MeltdownerProgramRu
             @Override
             public ProgramActionTransaction.Undo apply() {
                 validate();
+                var target = Objects.requireNonNull(this.target);
+                var launchDirection = Objects.requireNonNull(this.launchDirection);
                 var skill = Skills.JET_STRIKE.get();
                 var previousMotion = target.getDeltaMovement();
                 var origin = target.getBoundingBox().getCenter();
@@ -331,9 +335,10 @@ public final class ServerMeltdownerProgramRuntime implements MeltdownerProgramRu
                 }
                 return () -> {
                     cancel.run();
-                    if (targets.sameUsableLevel(target) || projection != null
-                            && target.level() == projection.level() && !target.isRemoved()) {
-                        setVelocity(player, target, previousMotion);
+                    var rollbackTarget = Objects.requireNonNull(this.target);
+                    if (targets.sameUsableLevel(rollbackTarget) || projection != null
+                            && rollbackTarget.level() == projection.level() && !rollbackTarget.isRemoved()) {
+                        setVelocity(player, rollbackTarget, previousMotion);
                     }
                 };
             }
@@ -395,7 +400,7 @@ public final class ServerMeltdownerProgramRuntime implements MeltdownerProgramRu
         var position = new BlockPos(legacyTarget.x(), legacyTarget.y(), legacyTarget.z());
         if (position.getY() < level.getMinBuildHeight()
                 || position.getY() >= (level.getMaxBuildHeight() - 1)
-                || !level.hasChunkAt(position)) {
+                || !hasChunkAt(level, position)) {
             throw new IllegalArgumentException("Mining target is outside loaded world bounds");
         }
         var state = level.getBlockState(position);

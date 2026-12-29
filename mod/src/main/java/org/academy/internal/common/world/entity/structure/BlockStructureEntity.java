@@ -452,7 +452,7 @@ public final class BlockStructureEntity extends Entity
     }
 
     @Override
-    public void collectCollisionShapes(AABB bounds, Consumer<VoxelShape> output) {
+    public void collectCollisionShapes(@Nullable AABB bounds, @Nullable Consumer<VoxelShape> output) {
         if (bounds == null || output == null || collisionGeometry.isEmpty() || isTransferPending()) return;
         collisionGeometry.collectCollisionShapes(
                 bounds,
@@ -464,7 +464,7 @@ public final class BlockStructureEntity extends Entity
     }
 
     @Override
-    public boolean supports(AABB entityBounds, double tolerance) {
+    public boolean supports(@Nullable AABB entityBounds, double tolerance) {
         return !isTransferPending() && entityBounds != null && collisionGeometry.supports(
                 entityBounds,
                 tolerance,
@@ -506,7 +506,7 @@ public final class BlockStructureEntity extends Entity
     }
 
     @Override
-    public void setPosition(Vec3 position) {
+    public void setPosition(@Nullable Vec3 position) {
         if (pendingTransfer != null) return;
         if (position == null
                 || !Double.isFinite(position.x)
@@ -539,7 +539,7 @@ public final class BlockStructureEntity extends Entity
     }
 
     @Override
-    public void addImpulse(Vec3 impulse) {
+    public void addImpulse(@Nullable Vec3 impulse) {
         if (impulse == null) return;
         setVelocity(getDeltaMovement().add(impulse.scale(1.0 / mass())));
     }
@@ -646,7 +646,7 @@ public final class BlockStructureEntity extends Entity
         if (pendingTransfer != null) pendingTransfer.save(output.child("academy_pending_transfer"));
     }
 
-    private static Vec3 finiteVelocity(Vec3 velocity) {
+    private static Vec3 finiteVelocity(@Nullable Vec3 velocity) {
         if (velocity == null
                 || !Double.isFinite(velocity.x)
                 || !Double.isFinite(velocity.y)

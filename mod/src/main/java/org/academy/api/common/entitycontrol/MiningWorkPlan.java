@@ -105,9 +105,10 @@ public final class MiningWorkPlan {
         return target != null && !target.resolved && worker.equals(target.owner);
     }
     public void changed(BlockPos pos) {
-        if (positionSet.isEmpty() ? !region.contains(pos) : !positionSet.contains(pos)) return;
-        dirty.add(pos.immutable());
-        finalVerified = false;
+        if (positionSet.isEmpty() ? region.contains(pos) : positionSet.contains(pos)) {
+            dirty.add(pos.immutable());
+            finalVerified = false;
+        }
     }
 
     public @Nullable BlockPos claim(UUID worker, Vec3 position, long now, Predicate<BlockPos> exposed) {

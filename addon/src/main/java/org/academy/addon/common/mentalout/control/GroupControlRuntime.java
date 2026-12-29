@@ -54,6 +54,7 @@ import java.util.function.Predicate;
 
 import static org.academy.AcademyServices.COMBAT;
 import static org.academy.AcademyServices.WORLD_ACTIONS;
+import static org.academy.api.server.ability.WorldBlockTargets.hasChunkAt;
 
 public final class GroupControlRuntime {
     public static final ResourceLocation PROJECTED_WORK = AcademyCraft.academy("precision_projected_work");
@@ -406,7 +407,7 @@ public final class GroupControlRuntime {
         INSTANCE;
 
         @Override
-        public boolean supports(LivingEntity subject, GroupControlCommand command) {
+        public boolean supports(@Nullable LivingEntity subject, GroupControlCommand command) {
             return subject != null && subject.isAlive() && !subject.isRemoved()
                     && MentalControlApi.supports(subject, ControlCapability.PATH_CONTROL)
                     && (!(command instanceof GroupControlCommand.GatherResources
@@ -635,8 +636,7 @@ public final class GroupControlRuntime {
                 tickMove(controller, destination);
                 return;
             }
-            var region = command instanceof GroupControlCommand.GatherResources(var gather)
-                    ? gather : ((GroupControlCommand.Farm) command).region();
+            var region = workRegion();
             if (!region.dimension().equals(subject.level().dimension().location())) {
                 finish(GroupControlTaskEvent.Status.PATH_FAILED);
                 return;
@@ -672,7 +672,7 @@ public final class GroupControlRuntime {
             }
             var budget = WorkScheduling.budget(level);
             if (settings.mode() == WorkSettings.Mode.EQUIPPING) {
-                if (!approachSupplyOrder(controller, region, sourcePos)) return;
+                if (deferForSupplyApproach(controller, region, sourcePos)) return;
                 var automatic = settings.filters().isEmpty();
                 int equipped = 0;
                 var usedSlots = EnumSet.noneOf(EquipmentSlot.class);
@@ -698,13 +698,14 @@ public final class GroupControlRuntime {
                 return;
             }
 
+            var sharedWork = workPlan();
             if (sharedWork.constructionFinished()) {
                 finish(GroupControlTaskEvent.Status.COMPLETED);
                 return;
             }
             var material = bufferedDrops.isEmpty() ? ItemStack.EMPTY : bufferedDrops.getFirst();
             if (material.isEmpty()) {
-                if (!approachSupplyOrder(controller, region, sourcePos)) return;
+                if (deferForSupplyApproach(controller, region, sourcePos)) return;
                 material = CommandedSupplies.take(level, sourcePos, budget, stack ->
                         stack.getItem() instanceof BlockItem && settings.matches(stack) ? 1 : 0);
                 if (material.isEmpty()) {
@@ -715,7 +716,7 @@ public final class GroupControlRuntime {
                 saveOrder();
             }
             var target = sharedWork.claimConstruction(subject.getUUID());
-            if (target == null || !approachSupplyOrder(controller, region, target)) return;
+            if (target == null || deferForSupplyApproach(controller, region, target)) return;
             if (!budget.spend(WorkBudget.Operation.ACTION)) return;
             var state = level.getBlockState(target);
             if (!state.canBeReplaced()) {
@@ -741,23 +742,23 @@ public final class GroupControlRuntime {
             sharedWork.completeConstruction();
         }
 
-        private boolean approachSupplyOrder(ServerPlayer controller, BlockWorkRegion region, BlockPos pos) {
+        private boolean deferForSupplyApproach(ServerPlayer controller, BlockWorkRegion region, BlockPos pos) {
             var level = (ServerLevel) subject.level();
-            if (!level.hasChunkAt(pos) || !level.getWorldBorder().isWithinBounds(pos)
+            if (!hasChunkAt(level, pos) || !level.getWorldBorder().isWithinBounds(pos)
                     || !controller.mayBuild() || !level.mayInteract(controller, pos)
                     || controller.blockActionRestricted(level, pos, controller.gameMode.getGameModeForPlayer())) {
                 finish(GroupControlTaskEvent.Status.PATH_FAILED);
-                return false;
+                return true;
             }
             if (subject.distanceToSqr(Vec3.atCenterOf(pos)) > 12.25) {
                 Vec3 approach = workApproach(pos);
                 if (approach == null || !ensureMovement(controller, new ControlDestination.Position(region.dimension(), approach), 0.75)
                         || hasStalledPath(approach)) finish(GroupControlTaskEvent.Status.PATH_FAILED);
-                return false;
+                return true;
             }
             closeMovement();
             clearWorkApproach();
-            return true;
+            return false;
         }
 
         private void waitForSupplies(ServerLevel level) {
@@ -775,11 +776,10 @@ public final class GroupControlRuntime {
                 finish(GroupControlTaskEvent.Status.COMPLETED);
                 return;
             }
-            if (!ensureMovement(controller,
+            if (ensureMovement(controller,
                     resolvedMoveDestination == null ? destination : resolvedMoveDestination,
-                    1.25) || hasStalledPath(point)) {
-                finish(GroupControlTaskEvent.Status.PATH_FAILED);
-            }
+                    1.25) && !hasStalledPath(point)) return;
+            finish(GroupControlTaskEvent.Status.PATH_FAILED);
         }
 
         private @Nullable Vec3 resolveMove(ControlDestination destination, ServerPlayer controller) {
@@ -823,7 +823,7 @@ public final class GroupControlRuntime {
                 return;
             }
             if (settings != null) {
-                if (!subject.level().hasChunkAt(currentBlock)) { deferCurrentBlock(); return; }
+                if (!hasChunkAt(subject.level(), currentBlock)) { deferCurrentBlock(); return; }
                 var blockState = subject.level().getBlockState(currentBlock);
                 if (blockState.isAir() || !matchesWorkBlock(currentBlock, blockState)) { advanceBlock(); return; }
                 if (!isHarvestable(blockState, miningTool(blockState))
@@ -876,7 +876,7 @@ public final class GroupControlRuntime {
 
         private void refreshMiningPlan(MiningWorkPlan plan, ServerLevel level, boolean finalCheck) {
             plan.refresh(level.getGameTime(), finalCheck, pos -> {
-                if (!level.hasChunkAt(pos)) return MiningWorkPlan.Eligibility.UNLOADED;
+                if (!hasChunkAt(level, pos)) return MiningWorkPlan.Eligibility.UNLOADED;
                 return matchesWorkBlock(pos, level.getBlockState(pos))
                         ? MiningWorkPlan.Eligibility.ELIGIBLE : MiningWorkPlan.Eligibility.EXCLUDED;
             }, 64, () -> WorkScheduling.budget(level).spend(WorkBudget.Operation.BLOCK));
@@ -898,6 +898,7 @@ public final class GroupControlRuntime {
         private void tickPlannedMining(ServerPlayer controller, BlockWorkRegion region,
                                        SharedWorkPlan sharedWork, MiningWorkPlan plan) {
             var level = (ServerLevel) subject.level();
+            var settings = workSettings();
             var now = level.getGameTime();
             refreshMiningPlan(plan, level, false);
             if (currentBlock == null) currentBlock = plan.claim(subject.getUUID(), subject.position(), now,
@@ -917,7 +918,7 @@ public final class GroupControlRuntime {
                 return;
             }
             if (!plan.owns(subject.getUUID(), currentBlock)) { clearMiningTarget(); return; }
-            if (!level.hasChunkAt(currentBlock)) { blockMiningTarget(plan, currentBlock, "unloaded", 20); return; }
+            if (!hasChunkAt(level, currentBlock)) { blockMiningTarget(plan, currentBlock, "unloaded", 20); return; }
             var state = level.getBlockState(currentBlock);
             if (!matchesWorkBlock(currentBlock, state)) {
                 plan.resolve(currentBlock);
@@ -926,11 +927,12 @@ public final class GroupControlRuntime {
             }
             var tool = miningTool(state);
             if (!isHarvestable(state, tool)) {
-                if (!supplyTool(controller, region, stack -> !stack.isEmpty() && isHarvestable(state, stack))) {
+                if (supplyTool(controller, region, stack -> !stack.isEmpty() && isHarvestable(state, stack))) {
+                    tool = miningTool(state);
+                } else {
                     if (movement == null || workStatus.equals("path")) blockMiningTarget(plan, currentBlock, "tool", 100);
                     return;
                 }
-                tool = miningTool(state);
             }
             var target = Vec3.atCenterOf(currentBlock);
             var inReach = subject.distanceToSqr(target) <= 12.25;
@@ -1009,7 +1011,7 @@ public final class GroupControlRuntime {
                 closeMovement();
                 return;
             }
-            if (!subject.level().hasChunkAt(currentBlock)) { deferCurrentBlock(); return; }
+            if (!hasChunkAt(subject.level(), currentBlock)) { deferCurrentBlock(); return; }
             if (settings != null && subject.level().getBlockState(currentBlock).isAir()) {
                 if (!subject.level().getBlockState(currentBlock.below()).is(Blocks.FARMLAND)
                         && !ControlledEquipment.tool(subject, Items.IRON_HOE).is(ItemTags.HOES)
@@ -1031,7 +1033,7 @@ public final class GroupControlRuntime {
             }
             closeMovement();
             if (subject.level() instanceof ServerLevel level) {
-                if (!level.hasChunkAt(currentBlock)) { deferCurrentBlock(); return; }
+                if (!hasChunkAt(level, currentBlock)) { deferCurrentBlock(); return; }
                 if (!WorkScheduling.budget(level).spend(WorkBudget.Operation.ACTION)) return;
                 if (settings != null && level.getBlockState(currentBlock).isAir()) plantCrop(controller, level, currentBlock);
                 else harvestCrop(controller, level, currentBlock);
@@ -1062,7 +1064,7 @@ public final class GroupControlRuntime {
             while (checked++ < 16 && (sharedWork != null ? sharedWork.hasPending() : !pendingBlocks.isEmpty())) {
                 var candidate = pollBlock();
                 if (candidate == null) return null;
-                if (!subject.level().hasChunkAt(candidate)) { enqueueBlock(candidate); return null; }
+                if (!hasChunkAt(subject.level(), candidate)) { enqueueBlock(candidate); return null; }
                 var state = subject.level().getBlockState(candidate);
                 if (!state.isAir() && (settings == null ? isHarvestable(state, miningTool(state))
                         : matchesWorkBlock(candidate, state))) return candidate;
@@ -1240,7 +1242,7 @@ public final class GroupControlRuntime {
 
         private boolean canBreak(ServerPlayer controller, ServerLevel level, BlockPos pos) {
             if (!COMBAT.canDestroyBlocks(controller)
-                    || !level.hasChunkAt(pos)
+                    || !hasChunkAt(level, pos)
                     || !level.getWorldBorder().isWithinBounds(pos)
                     || pos.getY() < level.getMinBuildHeight() || pos.getY() >= level.getMaxBuildHeight()
                     || !level.mayInteract(controller, pos)) return false;
@@ -1262,7 +1264,7 @@ public final class GroupControlRuntime {
             if (bufferedDrops.isEmpty() || !(subject.level() instanceof ServerLevel level)) return;
             if (sharedWork != null) {
                 var pos = sharedWork.nextContainer(level);
-                if (pos != null && level.hasChunkAt(pos) && level.mayInteract(controller, pos)) {
+                if (pos != null && hasChunkAt(level, pos) && level.mayInteract(controller, pos)) {
                     var container = HopperBlockEntity.getContainerAt(level, pos);
                     if (container != null) {
                         var result = WorkInventoryTransfer.insert(container, bufferedDrops.getFirst(), farmOutputSlot, 16, WorkScheduling.budget(level));
@@ -1321,6 +1323,14 @@ public final class GroupControlRuntime {
                     : ((GroupControlCommand.GatherResources) command).region();
         }
 
+        private WorkSettings workSettings() {
+            return Objects.requireNonNull(settings, "Work order settings");
+        }
+
+        private SharedWorkPlan workPlan() {
+            return Objects.requireNonNull(sharedWork, "Shared work plan");
+        }
+
         private void saveOrder() {
             if (settings == null || closed || !(subject.level() instanceof ServerLevel level)) return;
             WorkOrderData.get(level.getServer()).put(orderSnapshot());
@@ -1330,7 +1340,7 @@ public final class GroupControlRuntime {
             var region = workRegion();
             return new WorkOrderData.Entry(controllerId.toString(),
                     subject.getUUID().toString(), source, region.dimension(), region.minimum(), region.maximum(),
-                    settings, priority, paused, bufferedDrops, sharedWork.orderId, revision, false, faulted);
+                    workSettings(), priority, paused, bufferedDrops, workPlan().orderId, revision, false, faulted);
         }
 
         private void finishPersistent(GroupControlTaskEvent.Status status) {
@@ -1354,6 +1364,7 @@ public final class GroupControlRuntime {
         }
 
         private boolean matchesWorkBlock(BlockPos pos, BlockState state) {
+            var settings = workSettings();
             if (state.isAir() || !settings.harvest() || !settings.matches(state) || state.getDestroySpeed(subject.level(), pos) < 0
                     || subject.level().getBlockEntity(pos) != null) return false;
             return switch (settings.mode()) {
@@ -1384,7 +1395,7 @@ public final class GroupControlRuntime {
             var item = (ItemEntity) selectWorkEntity(candidate -> candidate instanceof ItemEntity drop
                     && !drop.hasPickUpDelay() && !drop.getItem().isEmpty() && settings.matches(drop.getItem()));
             if (item == null) {
-                if (entitySelectionDeferred || sharedWork.entityScanPending() || !sharedWork.entityClaims.isEmpty()) { workStatus = "scanning"; return; }
+                if (entitySelectionDeferred || workPlan().hasEntityWork()) { workStatus = "scanning"; return; }
                 workStatus = "waiting";
                 if (!depositWorkCargo(controller, region)) return;
                 closeMovement();
@@ -1415,10 +1426,11 @@ public final class GroupControlRuntime {
                                    Predicate<ItemStack> suitable) {
             workStatus = "tool";
             if (subject.level().getGameTime() < nextSupplyCheck) return false;
+            var settings = workSettings();
             if (settings.input().isEmpty()) { closeMovement(); return false; }
             var pos = settings.input().get();
             var level = (ServerLevel) subject.level();
-            if (!level.hasChunkAt(pos) || !level.mayInteract(controller, pos)) return false;
+            if (!hasChunkAt(level, pos) || !level.mayInteract(controller, pos)) return false;
             if (subject.distanceToSqr(Vec3.atCenterOf(pos)) > 12.25) {
                 var approach = workApproach(pos);
                 if (approach == null || !ensureMovement(controller,
@@ -1469,7 +1481,7 @@ public final class GroupControlRuntime {
                 default -> false;
             });
             if (target == null) {
-                if (entitySelectionDeferred || sharedWork.entityScanPending() || !sharedWork.entityClaims.isEmpty()) { workStatus = "scanning"; return; }
+                if (entitySelectionDeferred || workPlan().hasEntityWork()) { workStatus = "scanning"; return; }
                 workStatus = "waiting";
                 closeMovement();
                 if (!depositWorkCargo(controller, region)) return;
@@ -1521,16 +1533,17 @@ public final class GroupControlRuntime {
 
         private boolean isSeed(ItemStack stack) {
             return !stack.isEmpty() && stack.getItem() instanceof BlockItem item
-                    && item.getBlock() instanceof CropBlock crop && settings.matches(crop.defaultBlockState());
+                    && item.getBlock() instanceof CropBlock crop && workSettings().matches(crop.defaultBlockState());
         }
 
         private boolean collectSeeds(ServerPlayer controller, BlockWorkRegion region) {
             workStatus = "materials";
             if (subject.level().getGameTime() < nextSeedCheck) return false;
+            var settings = workSettings();
             if (settings.input().isEmpty()) { closeMovement(); return false; }
             var pos = settings.input().get();
             var level = (ServerLevel) subject.level();
-            if (!level.hasChunkAt(pos) || !level.mayInteract(controller, pos)) return false;
+            if (!hasChunkAt(level, pos) || !level.mayInteract(controller, pos)) return false;
             if (subject.distanceToSqr(Vec3.atCenterOf(pos)) > 12.25) {
                 var approach = workApproach(pos);
                 if (approach == null || !ensureMovement(controller,
@@ -1586,6 +1599,7 @@ public final class GroupControlRuntime {
             bufferedDrops.removeIf(ItemStack::isEmpty);
             if (bufferedDrops.isEmpty()) return true;
             if (subject.level().getGameTime() < nextDepositCheck) { workStatus = "output"; return false; }
+            var settings = workSettings();
             if (settings.output().isEmpty()) {
                 if (bufferedDrops.size() < 18) return true;
                 workStatus = "output";
@@ -1594,7 +1608,7 @@ public final class GroupControlRuntime {
             }
             var pos = settings.output().get();
             var level = (ServerLevel) subject.level();
-            if (!level.hasChunkAt(pos) || !level.mayInteract(controller, pos)) { workStatus = "output"; return false; }
+            if (!hasChunkAt(level, pos) || !level.mayInteract(controller, pos)) { workStatus = "output"; return false; }
             var target = Vec3.atCenterOf(pos);
             if (subject.distanceToSqr(target) > 12.25) {
                 var approach = workApproach(pos);
@@ -1733,6 +1747,7 @@ public final class GroupControlRuntime {
         }
 
         private @Nullable Entity selectWorkEntity(Predicate<Entity> filter) {
+            var sharedWork = workPlan();
             if (workEntity != null && sharedWork.validEntity(workEntity)
                     && subject.getUUID().equals(sharedWork.entityClaims.get(workEntity.getUUID())) && filter.test(workEntity)) return workEntity;
             releaseEntity();
@@ -1899,7 +1914,7 @@ public final class GroupControlRuntime {
             return surfaces.computeIfAbsent(pos, candidate -> {
                 for (var direction : Direction.values()) {
                     var adjacent = candidate.relative(direction);
-                    if (level.hasChunkAt(adjacent) && level.getBlockState(adjacent).isAir()) return true;
+                    if (hasChunkAt(level, adjacent) && level.getBlockState(adjacent).isAir()) return true;
                 }
                 return false;
             });
@@ -1926,6 +1941,10 @@ public final class GroupControlRuntime {
                 if (entity != null && validEntity(entity)) entities.put(entity.getUUID(), entity);
             }
             if (entityScan.finished()) { entityScan = null; entitiesScanned = true; nextEntityScan = now + 20; }
+        }
+
+        private boolean hasEntityWork() {
+            return entityScanPending() || !entityClaims.isEmpty();
         }
 
         private boolean entityScanPending() { return !entitiesScanned || entityScan != null; }
@@ -1995,14 +2014,14 @@ public final class GroupControlRuntime {
             int visited = 0;
             while (!changedBlocks.isEmpty() && visited < 64 && budget.spend(WorkBudget.Operation.BLOCK)) {
                 var pos = changedBlocks.removeFirst();
-                if (!level.hasChunkAt(pos)) scanUnloaded = true;
+                if (!hasChunkAt(level, pos)) scanUnloaded = true;
                 else if (filter.test(pos, level.getBlockState(pos))) queue(pos);
                 else { pending.remove(pos); queued.remove(pos); }
                 visited++;
             }
             while (scan.hasNext() && visited++ < 64 && budget.spend(WorkBudget.Operation.BLOCK)) {
                 var pos = scan.next();
-                if (!level.hasChunkAt(pos)) { scanUnloaded = true; continue; }
+                if (!hasChunkAt(level, pos)) { scanUnloaded = true; continue; }
                 if (filter.test(pos, level.getBlockState(pos))) queue(pos);
                 else { pending.remove(pos); queued.remove(pos); }
             }
@@ -2033,8 +2052,11 @@ public final class GroupControlRuntime {
                 var budget = WorkScheduling.budget(level);
                 for (int i = 0; i < 64 && containerScan.hasNext() && budget.spend(WorkBudget.Operation.BLOCK); i++) {
                     var pos = containerScan.next();
-                    if (level.hasChunkAt(pos) && HopperBlockEntity.getContainerAt(level, pos) != null) containerPositions.add(pos.immutable());
-                    else containerPositions.remove(pos);
+                    if (hasChunkAt(level, pos) && HopperBlockEntity.getContainerAt(level, pos) != null) {
+                        containerPositions.add(pos.immutable());
+                    } else {
+                        containerPositions.remove(pos);
+                    }
                 }
                 if (!containerScan.hasNext()) { containerScan = null; nextContainerScan = now + 100; }
             }

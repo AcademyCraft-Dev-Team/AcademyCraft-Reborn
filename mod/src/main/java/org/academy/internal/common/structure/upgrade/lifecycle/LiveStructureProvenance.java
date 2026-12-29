@@ -101,28 +101,30 @@ public final class LiveStructureProvenance implements StructureProvenance {
     @Override
     public StructureOperation.Result<Metadata> query(StructureOperation.Context context) {
         var validity = validity(context);
-        if (validity != null) return result(StructureOperation.Status.STALE, validity, Optional.empty());
+        if (validity != null) return emptyResult(StructureOperation.Status.STALE, validity);
         var host = context.host();
         if (!healthy(host.getServer())) {
-            return result(StructureOperation.Status.BLOCKED, "provenance_ledger_unavailable", Optional.empty());
+            return emptyResult(StructureOperation.Status.BLOCKED, "provenance_ledger_unavailable");
         }
         var metadata = metadata(host.getServer(), context.reference());
-        return result(StructureOperation.Status.READY, metadata.isPresent() ? "marked_creation" : "unmarked_creation", metadata);
+        return new StructureOperation.Result<>(StructureOperation.Status.READY,
+                metadata.isPresent() ? "marked_creation" : "unmarked_creation", Optional.empty(), metadata);
     }
 
     @Override
     public StructureOperation.Result<Preparation> prepare(StructureOperation.Context context, Metadata metadata) {
         var validity = validity(context);
-        if (validity != null) return result(StructureOperation.Status.STALE, validity, Optional.empty());
+        if (validity != null) return emptyResult(StructureOperation.Status.STALE, validity);
         var host = context.host();
         if (!healthy(host.getServer())) {
-            return result(StructureOperation.Status.BLOCKED, "provenance_ledger_unavailable", Optional.empty());
+            return emptyResult(StructureOperation.Status.BLOCKED, "provenance_ledger_unavailable");
         }
         var existing = metadata(host.getServer(), context.reference());
         if (existing.isPresent() && !existing.get().equals(metadata)) {
-            return result(StructureOperation.Status.CONFLICT, "creation_metadata_immutable", Optional.empty());
+            return emptyResult(StructureOperation.Status.CONFLICT, "creation_metadata_immutable");
         }
-        return result(StructureOperation.Status.READY, "creation_image_prepared", Optional.of(new Preparation(
+        return new StructureOperation.Result<>(StructureOperation.Status.READY, "creation_image_prepared",
+                Optional.empty(), Optional.of(new Preparation(
                 context.reference(), context.runtimeId(), context.expectedContentRevision(), metadata)));
     }
 
@@ -137,8 +139,8 @@ public final class LiveStructureProvenance implements StructureProvenance {
                 && body.contentRevision() == context.expectedContentRevision() ? null : "stale_structure_activation";
     }
 
-    private static <T> StructureOperation.Result<T> result(StructureOperation.Status status, String detail, Optional<T> value) {
-        return new StructureOperation.Result<>(status, detail, Optional.empty(), value);
+    private static <T> StructureOperation.Result<T> emptyResult(StructureOperation.Status status, String detail) {
+        return new StructureOperation.Result<>(status, detail, Optional.empty(), Optional.empty());
     }
 
     private static Optional<StructureProvenanceLedger> ledger(MinecraftServer server) {

@@ -50,10 +50,16 @@ public record ProgramImmunityFilter(ResourceLocation category) implements Progra
     }
 
     public static ProgramNodeStep execute(ProgramInputView inputs, Predicate<Object> protectedTarget) {
+        return execute(inputs, target -> true, protectedTarget);
+    }
+
+    public static ProgramNodeStep execute(ProgramInputView inputs, Predicate<Object> eligible,
+                                          Predicate<Object> protectedTarget) {
         var values = (List<?>) inputs.requireCompatible("entities", ProgramValueTypes.ENTITY_SET).value();
         var admitted = new ArrayList<>();
         var immune = new ArrayList<>();
         for (var entity : new LinkedHashSet<>(values)) {
+            if (!eligible.test(entity)) continue;
             if (protectedTarget.test(entity)) immune.add(entity);
             else admitted.add(entity);
         }

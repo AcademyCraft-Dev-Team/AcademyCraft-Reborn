@@ -29,6 +29,18 @@ class ProgramImmunityFilterTest {
     }
 
     @Test
+    void excludedTargetsDoNotEnterEitherPartitionOrTriggerImmunity() {
+        var result = ProgramImmunityFilter.execute(inputs(List.of("rider", "free", "mount", "rider")),
+                "free"::equals, target -> {
+                    assertEquals("free", target);
+                    return false;
+                });
+        assertEquals(List.of("free"), result.outputs().get("entities").value());
+        assertEquals(List.of(), result.outputs().get("immune_entities").value());
+        assertEquals(false, result.outputs().get("result").value());
+    }
+
+    @Test
     void emptyAndFullyProtectedCollectionsProduceUsableEmptyOutputs() {
         var empty = ProgramImmunityFilter.execute(inputs(List.of()), unused -> fail("Empty input must not query protection"));
         assertEquals(List.of(), empty.outputs().get("entities").value());

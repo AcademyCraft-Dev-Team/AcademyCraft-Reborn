@@ -115,7 +115,7 @@ public final class TemporalEntityPresentation {
             TemporalAnimationHistory.leave(event.getEntity());
             FROZEN.remove(event.getEntity());
             SCALED.remove(event.getEntity());
-            DEATH_TAILS.remove(event.getEntity());
+            replaceEntity(event.getEntity());
         }
     }
 
@@ -143,7 +143,7 @@ public final class TemporalEntityPresentation {
         var dying = sample != null && sample.deathTime() > 0;
         if (dying && state.death == null) state.death = new DeathClock(sample.deathTime());
         else if (state.death != null && sample != null && !dying
-                && !DEATH_TAILS.containsKey(entity)) state.death = null;
+                && (!(entity instanceof LivingEntity living) || !DEATH_TAILS.containsKey(living))) state.death = null;
         if (state.death != null) {
             state.death.advance(state.scale);
             if (dying) state.death.catchUp(sample.deathTime());
@@ -304,14 +304,15 @@ public final class TemporalEntityPresentation {
     }
 
     public static boolean deferDeathRemoval(@Nullable Entity entity) {
-        var tail = DEATH_TAILS.get(entity);
+        if (!(entity instanceof LivingEntity living)) return false;
+        var tail = DEATH_TAILS.get(living);
         if (tail == null) return false;
         tail.removeRequested = true;
         return true;
     }
 
     public static void replaceEntity(@Nullable Entity entity) {
-        DEATH_TAILS.remove(entity);
+        if (entity instanceof LivingEntity living) DEATH_TAILS.remove(living);
     }
 
     @SubscribeEvent
@@ -416,7 +417,7 @@ public final class TemporalEntityPresentation {
 
         void catchUp(int serverAge) {
 
-            span = Math.min(2 * span, Math.max(span, serverAge - age));
+            span = Math.clamp(serverAge - age, span, 2 * span);
         }
 
         float sample(float frame) {

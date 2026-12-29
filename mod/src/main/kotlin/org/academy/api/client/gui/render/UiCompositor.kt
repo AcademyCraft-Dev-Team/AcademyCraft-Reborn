@@ -19,7 +19,7 @@ object UiCompositor {
         blur: BackdropBlurEngine,
     ) {
         if (regions.isEmpty()) return
-        val targetView = applyBlurRegions(target, regions, blur) ?: return
+        val targetView = applyBlurRegions(target, regions, blur)
 
         blitSource(targetView, above)
     }
@@ -36,7 +36,7 @@ object UiCompositor {
             return
         }
 
-        val targetView = applyBlurRegions(target, regions, blur) ?: return
+        val targetView = applyBlurRegions(target, regions, blur)
 
         blitSource(targetView, source)
     }
@@ -45,7 +45,7 @@ object UiCompositor {
         target: RenderTarget,
         regions: List<BlurRegion>,
         blur: BackdropBlurEngine,
-    ): GpuTextureView? {
+    ): GpuTextureView {
         val targetView = Graphics.colorView(target)
 
         blur.capture(targetView, regions.maxOf { it.radius })

@@ -109,7 +109,7 @@ final class TemporalReplaySession implements TemporalTimeline {
     }
 
     private void requireTarget() {
-        if (subject != null && !liveSubject() && noPendingDeath()) {
+        if (subject != null && !liveSubject(subject) && noPendingDeath()) {
             throw new IllegalStateException("Target is immune or no longer available for time reversal");
         }
     }
@@ -204,7 +204,7 @@ final class TemporalReplaySession implements TemporalTimeline {
 
     void tick() {
         if (level.getServer().getLevel(level.dimension()) != level
-                || subject != null && !subjectPresent() && noPendingDeath()) {
+                || subject != null && !subjectPresent(subject) && noPendingDeath()) {
             stop();
             return;
         }
@@ -283,16 +283,16 @@ final class TemporalReplaySession implements TemporalTimeline {
         return life == null ? entity.getId() : life.recordedId(entity);
     }
 
-    private boolean liveSubject() {
-        return subjectPresent() && eligible(level.getEntity(subject));
+    private boolean liveSubject(UUID id) {
+        return subjectPresent(id) && eligible(level.getEntity(id));
     }
 
     private boolean noPendingDeath() {
         return life == null || !life.pending(subject);
     }
 
-    private boolean subjectPresent() {
-        var entity = level.getEntity(subject);
+    private boolean subjectPresent(UUID id) {
+        var entity = level.getEntity(id);
         return entity != null && entity.isAlive() && recordedId(entity) == originalId;
     }
 

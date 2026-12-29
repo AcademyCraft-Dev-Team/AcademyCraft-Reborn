@@ -31,7 +31,8 @@ public final class Screens {
                         var windGenMenu = menuType.create(containerId, inventory);
                         var windGenScreen = WindGenScreen.Companion.create(windGenMenu, inventory, Component.literal(title), pos);
                         if (windGenScreen != null && Minecraft.getInstance().player != null) {
-                            Minecraft.getInstance().player.containerMenu = windGenMenu;
+                            windGenScreen.getMenu().readOpeningData(buf);
+                            Minecraft.getInstance().player.containerMenu = windGenScreen.getMenu();
                         }
                         Minecraft.getInstance().setScreen(windGenScreen);
                     }
@@ -49,10 +50,10 @@ public final class Screens {
                     if (Minecraft.getInstance().player != null) {
                         var inventory = Minecraft.getInstance().player.getInventory();
                         var menu = MenuTypes.NODE.get().create(containerId, inventory);
-                        Minecraft.getInstance().player.containerMenu = menu;
                         var screen = WirelessNodeScreen.Companion.create(menu, inventory, Component.literal(title), pos);
                         if (screen != null && Minecraft.getInstance().player != null) {
-                            Minecraft.getInstance().player.containerMenu = menu;
+                            screen.getMenu().readOpeningData(buf);
+                            Minecraft.getInstance().player.containerMenu = screen.getMenu();
                         }
                         Minecraft.getInstance().setScreen(screen);
                     }
@@ -129,7 +130,8 @@ public final class Screens {
                         var windGenMenu = menuType.create(containerId, inventory);
                         var screen = SolarGenScreen.Companion.create(windGenMenu, inventory, Component.literal(title), pos);
                         if (screen != null && Minecraft.getInstance().player != null) {
-                            Minecraft.getInstance().player.containerMenu = windGenMenu;
+                            screen.getMenu().readOpeningData(buf);
+                            Minecraft.getInstance().player.containerMenu = screen.getMenu();
                         }
                         Minecraft.getInstance().setScreen(screen);
                     }

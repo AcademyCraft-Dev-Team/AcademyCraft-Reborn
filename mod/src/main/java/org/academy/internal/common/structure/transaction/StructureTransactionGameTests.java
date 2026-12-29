@@ -142,7 +142,7 @@ public final class StructureTransactionGameTests {
                 require(handle.world().read(offset).state().equals(captureStates.get(index)),
                         "Target cell must match the captured source state");
             }
-            require(!journalExists(Objects.requireNonNull(captureId)), "Committed capture must recycle its journal record");
+            require(journalMissing(Objects.requireNonNull(captureId)), "Committed capture must recycle its journal record");
             var area = new AABB(Vec3.atLowerCornerOf(origin(captureCells)),
                     Vec3.atLowerCornerOf(origin(captureCells).offset(4, 4, 4)));
             require(host.getEntitiesOfClass(ItemEntity.class, area).isEmpty(),
@@ -178,7 +178,7 @@ public final class StructureTransactionGameTests {
             var empty = StructureTransactions.capture(host,
                     new StructureCaptureRequest(List.of(), 16, 8, StructureCaptureRequest.ALLOW));
             require(empty.status() == StructureCaptureResult.Status.EMPTY, "Empty selections must be rejected");
-            require(!journalExists(empty.transactionId()), "Rejected captures must not journal");
+            require(journalMissing(empty.transactionId()), "Rejected captures must not journal");
             var tooLarge = StructureTransactions.capture(host, new StructureCaptureRequest(captureCells, 1, 8,
                     StructureCaptureRequest.ALLOW));
             require(tooLarge.status() == StructureCaptureResult.Status.TOO_LARGE,
@@ -230,7 +230,7 @@ public final class StructureTransactionGameTests {
                 require(handle.world().read(position.subtract(origin)).state().equals(randomTickStates.get(index)),
                         "Random-tick target cell must match the captured source state at " + position);
             }
-            require(!journalExists(Objects.requireNonNull(randomTickId)), "Committed random-tick capture must recycle its journal record");
+            require(journalMissing(Objects.requireNonNull(randomTickId)), "Committed random-tick capture must recycle its journal record");
             for (int index = 0; index < randomTickCells.size(); index++) {
                 var offset = randomTickCells.get(index).subtract(origin);
                 require(handle.world().compareAndSet(offset, new StructureBlockData(randomTickStates.get(index)),
@@ -278,7 +278,7 @@ public final class StructureTransactionGameTests {
                 require(handle.world().read(position.subtract(origin)).state().equals(resourceStates.get(index)),
                         "Resource target cell must match the captured source state at " + position);
             }
-            require(!journalExists(Objects.requireNonNull(resourceId)), "Committed resource capture must recycle its journal record");
+            require(journalMissing(Objects.requireNonNull(resourceId)), "Committed resource capture must recycle its journal record");
             for (int index = 0; index < resourceCells.size(); index++) {
                 var offset = resourceCells.get(index).subtract(origin);
                 require(handle.world().compareAndSet(offset, new StructureBlockData(resourceStates.get(index)),
@@ -316,7 +316,7 @@ public final class StructureTransactionGameTests {
                     "Expected " + status + "/" + expectedDetail + ", got " + result.status() + "/" + result.detail());
             require(host.getBlockState(position).equals(placed),
                     "Rejected captures must preserve the source block");
-            require(!journalExists(result.transactionId()), "Rejected captures must not journal");
+            require(journalMissing(result.transactionId()), "Rejected captures must not journal");
             host.removeBlockEntity(position);
             host.setBlock(position, Blocks.AIR.defaultBlockState(), QUIET_FLAGS);
         }
@@ -399,7 +399,7 @@ public final class StructureTransactionGameTests {
         }
 
         private void rollbackResolved() {
-            require(!journalExists(Objects.requireNonNull(rollbackId)), "Rollback recovery did not resolve its journal record");
+            require(journalMissing(Objects.requireNonNull(rollbackId)), "Rollback recovery did not resolve its journal record");
         }
 
         private void verifyRollbackRecovery() {
@@ -412,7 +412,7 @@ public final class StructureTransactionGameTests {
         }
 
         private void forwardResolved() {
-            require(!journalExists(Objects.requireNonNull(forwardId)), "Forward recovery did not resolve its journal record");
+            require(journalMissing(Objects.requireNonNull(forwardId)), "Forward recovery did not resolve its journal record");
         }
 
         private void verifyForwardRecovery() {
@@ -467,8 +467,8 @@ public final class StructureTransactionGameTests {
             return output.tag();
         }
 
-        private boolean journalExists(UUID transactionId) {
-            return Files.exists(journalPath().resolve(transactionId + ".dat"));
+        private boolean journalMissing(UUID transactionId) {
+            return !Files.exists(journalPath().resolve(transactionId + ".dat"));
         }
 
         private Path journalPath() {

@@ -47,7 +47,7 @@ public final class ProgramEditorDocument implements ProgramCatalogs.Document {
     private ProgramEditorDocument(
             AbilityProgram program,
             ProgramEditorNodeCatalog catalog,
-            Set<ResourceLocation> capabilities,
+            @Nullable Set<ResourceLocation> capabilities,
             ProgramLimits limits
     ) {
         if (program == null || catalog == null) {
@@ -175,20 +175,24 @@ public final class ProgramEditorDocument implements ProgramCatalogs.Document {
         return success(replace(new ProgramGraph(nodes, program.graph().edges()), positions));
     }
 
+    private @Nullable EditResult validateNodeSelection(Set<@Nullable Integer> nodeIds) {
+        for (var nodeId : nodeIds) {
+            if (nodeId == null) return failure(ProgramDiagnosticCode.INVALID_NODE, -1, null);
+            if (node(nodeId) == null) return failure(ProgramDiagnosticCode.INVALID_NODE, nodeId, null);
+        }
+        return null;
+    }
+
     public EditResult removeNode(int nodeId) {
         return removeNodes(Set.of(nodeId));
     }
 
-    public EditResult removeNodes(Set<Integer> nodeIds) {
+    public EditResult removeNodes(@Nullable Set<Integer> nodeIds) {
         if (nodeIds == null || nodeIds.isEmpty()) {
             return failure(ProgramDiagnosticCode.INVALID_NODE, -1, null);
         }
-        for (var nodeId : nodeIds) {
-            if (nodeId == null || node(nodeId) == null) {
-                return failure(ProgramDiagnosticCode.INVALID_NODE,
-                        nodeId == null ? -1 : nodeId, null);
-            }
-        }
+        var selectionError = validateNodeSelection(nodeIds);
+        if (selectionError != null) return selectionError;
         var nodes = program.graph().nodes().stream()
                 .filter(node -> !nodeIds.contains(node.id())).toList();
         var edges = program.graph().edges().stream().filter(edge ->
@@ -208,17 +212,13 @@ public final class ProgramEditorDocument implements ProgramCatalogs.Document {
         return success(replace(program.graph(), positions));
     }
 
-    public EditResult translateNodes(Set<Integer> nodeIds, double deltaX, double deltaY) {
+    public EditResult translateNodes(@Nullable Set<Integer> nodeIds, double deltaX, double deltaY) {
         if (nodeIds == null || nodeIds.isEmpty()
                 || !Double.isFinite(deltaX) || !Double.isFinite(deltaY)) {
             return failure(ProgramDiagnosticCode.INVALID_NODE, -1, null);
         }
-        for (var nodeId : nodeIds) {
-            if (nodeId == null || node(nodeId) == null) {
-                return failure(ProgramDiagnosticCode.INVALID_NODE,
-                        nodeId == null ? -1 : nodeId, null);
-            }
-        }
+        var selectionError = validateNodeSelection(nodeIds);
+        if (selectionError != null) return selectionError;
         var positions = new HashMap<>(program.editorLayout().nodePositions());
         for (var nodeId : nodeIds) {
             var position = positions.get(nodeId);
@@ -232,7 +232,7 @@ public final class ProgramEditorDocument implements ProgramCatalogs.Document {
         return success(replace(program.graph(), positions));
     }
 
-    public EditResult configureNode(int nodeId, JsonElement configuration) {
+    public EditResult configureNode(int nodeId, @Nullable JsonElement configuration) {
         var existing = node(nodeId);
         if (existing == null || configuration == null) {
             return failure(ProgramDiagnosticCode.INVALID_CONFIGURATION, nodeId, null);
@@ -251,7 +251,7 @@ public final class ProgramEditorDocument implements ProgramCatalogs.Document {
                 : new EditResult(null, edgeDiagnostic);
     }
 
-    public EditResult connect(ProgramGraph.Endpoint from, ProgramGraph.Endpoint to) {
+    public EditResult connect(ProgramGraph.@Nullable Endpoint from, ProgramGraph.@Nullable Endpoint to) {
         if (from == null || to == null) return failure(ProgramDiagnosticCode.INVALID_EDGE, -1, null);
         var fromSchema = schema(from.nodeId());
         var toSchema = schema(to.nodeId());
@@ -287,7 +287,7 @@ public final class ProgramEditorDocument implements ProgramCatalogs.Document {
         return success(replace(graph, program.editorLayout().nodePositions()));
     }
 
-    public EditResult disconnect(ProgramGraph.Endpoint from, ProgramGraph.Endpoint to) {
+    public EditResult disconnect(ProgramGraph.@Nullable Endpoint from, ProgramGraph.@Nullable Endpoint to) {
         if (from == null || to == null) return failure(ProgramDiagnosticCode.INVALID_EDGE, -1, null);
         var edges = program.graph().edges().stream().filter(edge ->
                 !edge.from().equals(from) || !edge.to().equals(to)).toList();

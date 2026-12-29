@@ -23,7 +23,7 @@ public final class CtaFriendlyFireWhitelist {
     private CtaFriendlyFireWhitelist() {
     }
 
-    public static boolean shouldProtect(@Nullable Player attacker, LivingEntity target) {
+    public static boolean shouldProtect(@Nullable Player attacker, @Nullable LivingEntity target) {
         if (attacker == null || target == null) return false;
         if (attacker instanceof ServerPlayer serverAttacker
                 && CoordinatedEmpowermentQuery.isCoordinatedAlly(serverAttacker, target)) {
@@ -48,7 +48,7 @@ public final class CtaFriendlyFireWhitelist {
                 && target.tickCount - target.getLastHurtMobTimestamp() <= RECENT_PLAYER_HOSTILITY_TICKS;
     }
 
-    public static boolean isWhitelisted(Entity entity) {
+    public static boolean isWhitelisted(@Nullable Entity entity) {
         if (entity == null) return false;
         for (var entry : getList(entity)) if (matchesEntry(entity, entry)) return true;
         return false;
@@ -65,7 +65,7 @@ public final class CtaFriendlyFireWhitelist {
         }
     }
 
-    private static boolean matchesEntry(Entity entity, String entry) {
+    private static boolean matchesEntry(@Nullable Entity entity, @Nullable String entry) {
         if (entity == null || entry == null || entry.isBlank()) return false;
         if ("tamed".equalsIgnoreCase(entry)) return FriendlyFireSetting.getOwnerUuid(entity) != null;
         if (entry.regionMatches(true, 0, TAG_PREFIX, 0, TAG_PREFIX.length())) {

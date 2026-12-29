@@ -132,6 +132,6 @@ public record ChunkLeapRegion(ResourceKey<Level> dimension, int minChunkX, int m
     }
 
     static int clamp(int value, int min, int max) {
-        return Math.max(min, Math.min(max, value));
+        return Math.clamp(value, min, Math.max(min, max));
     }
 }

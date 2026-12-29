@@ -1,5 +1,7 @@
 package org.academy.internal.common.ability.program;
 
+import com.google.gson.JsonObject;
+import com.mojang.serialization.JsonOps;
 import org.academy.api.common.ability.program.ProgramActionFailure;
 import org.academy.api.common.ability.program.ProgramActionTransaction;
 import org.academy.api.common.ability.program.ProgramVmDiagnostic;
@@ -24,6 +26,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 
+import static org.academy.internal.common.ability.program.editor.DeclaredProgramCatalogFixture.assertNode;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
@@ -51,9 +54,11 @@ class ProgramActionableFailureTest {
         assertEquals(9.0, run(node, config,
                 new ProgramInputView(Map.of("lower", List.of(number(9)), "upper", List.of(number(9)))))
                 .outputs().get("value").value());
+        var wait = assertNode(CommonProgramNodeCatalog.INSTANCE, CommonProgramNodeIds.WAIT);
+        var waitConfig = wait.configurationCodec().parse(JsonOps.INSTANCE, new JsonObject()).getOrThrow();
         for (int invalid : List.of(0, 72001)) {
             assertFailure(ProgramVmDiagnostic.WAIT_DURATION_RANGE, "ticks",
-                    () -> run(CommonProgramNodeIds.WAIT, null, new ProgramInputView(Map.of(
+                    () -> run(CommonProgramNodeIds.WAIT, waitConfig, new ProgramInputView(Map.of(
                             "ticks", List.of(new ProgramValue<>(ProgramValueTypes.INTEGER, invalid))))));
         }
     }
@@ -127,7 +132,7 @@ class ProgramActionableFailureTest {
     @SuppressWarnings("unchecked")
     private static ProgramNodeStep run(ResourceLocation node, Object configuration, ProgramInputView inputs) {
         var executor = (ProgramNodeExecutor<Object>) CommonProgramExecutors.INSTANCE.executors().get(node);
-        return executor.execute(null, configuration, inputs);
+        return executor.execute(new ProgramVmContext(0, Map.of(), Map.of(), null), configuration, inputs);
     }
 
     private static void assertFailure(ProgramVmDiagnostic diagnostic, @Nullable String port, Runnable action) {

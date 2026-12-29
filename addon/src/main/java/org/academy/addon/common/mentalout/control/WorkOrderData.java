@@ -13,6 +13,7 @@ import org.academy.api.common.data.SavedDataType;
 import org.academy.AcademyCraft;
 import org.academy.api.common.entitycontrol.BlockWorkRegion;
 import org.academy.api.common.entitycontrol.WorkSettings;
+import org.jspecify.annotations.Nullable;
 
 import java.nio.charset.StandardCharsets;
 import java.util.*;
@@ -57,7 +58,7 @@ public final class WorkOrderData extends SavedData {
         }
         @Override
         public List<ItemStack> cargo() { return copyNonEmpty(cargo); }
-        private static List<ItemStack> copyNonEmpty(List<ItemStack> stacks) {
+        private static List<ItemStack> copyNonEmpty(List<@Nullable ItemStack> stacks) {
             return stacks.stream().filter(stack -> stack != null && !stack.isEmpty())
                     .map(ItemStack::copy).toList();
         }

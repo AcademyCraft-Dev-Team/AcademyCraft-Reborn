@@ -7,6 +7,7 @@ import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.resources.ResourceLocation;
 import org.academy.internal.client.misaka.MisakaDeviceQuotaClient;
 import org.academy.internal.common.network.PacketTypes;
+import org.jspecify.annotations.Nullable;
 import org.misaka.MisakaNetworkClient;
 import org.misaka.api.common.network.ThreadType;
 import org.misaka.api.common.network.annotation.PacketTarget;
@@ -33,7 +34,7 @@ public final class MisakaDeviceQuotaSyncPacket
     public MisakaDeviceQuotaSyncPacket(
             float playerBudgetMskPerSec,
             int remainingPercentSlots,
-            List<DeviceQuotaRow> rows
+            @Nullable List<DeviceQuotaRow> rows
     ) {
         this.playerBudgetMskPerSec = playerBudgetMskPerSec;
         this.remainingPercentSlots = remainingPercentSlots;

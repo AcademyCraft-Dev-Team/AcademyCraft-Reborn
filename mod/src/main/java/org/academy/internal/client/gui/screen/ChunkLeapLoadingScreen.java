@@ -18,12 +18,14 @@ public final class ChunkLeapLoadingScreen extends ReceivingLevelScreen {
 
     @Override
     public void renderBackground(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
-        if (!ChunkLeapTransition.active()) super.renderBackground(graphics, mouseX, mouseY, partialTick);
+        if (ChunkLeapTransition.active()) return;
+        super.renderBackground(graphics, mouseX, mouseY, partialTick);
     }
 
     @Override
     public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
-        if (!ChunkLeapTransition.active()) super.render(graphics, mouseX, mouseY, partialTick);
+        if (ChunkLeapTransition.active()) return;
+        super.render(graphics, mouseX, mouseY, partialTick);
     }
 
     @Override

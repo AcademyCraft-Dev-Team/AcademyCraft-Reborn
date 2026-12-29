@@ -52,12 +52,12 @@ public final class AcademyBeamEffects {
         }
         if (simulate) return OptionalDouble.of(result.distance());
         presentPath(level, start, end, result.removedWorldCells(),
-                result.obstruction().flatMap(StructureDamage.Cell::worldPosition));
+                result.obstruction().flatMap(StructureDamage.Cell::worldPosition).orElse(null));
         return OptionalDouble.of(result.distance());
     }
 
     private static void presentPath(ServerLevel level, Vec3 start, Vec3 end, List<BlockPos> opened,
-                                    Optional<BlockPos> obstruction) {
+                                    @Nullable BlockPos obstruction) {
         if (!opened.isEmpty()) {
             var direction = end.subtract(start).normalize();
             var dimension = level.dimension().location();
@@ -71,19 +71,19 @@ public final class AcademyBeamEffects {
                 }
             }
         }
-        obstruction.ifPresent(pos -> {
-            var state = level.getBlockState(pos);
-            var shape = state.getShape(level, pos);
-            var contact = shape.clip(start, end, pos);
+        if (obstruction != null) {
+            var state = level.getBlockState(obstruction);
+            var shape = state.getShape(level, obstruction);
+            var contact = shape.clip(start, end, obstruction);
             if (contact == null) return;
             var point = contact.getLocation();
             var face = contact.getDirection();
             var packet = new BeamMeltPacket(level.dimension().location(), BeamMeltPacket.SURFACE_CONTACT, point,
-                    new Vec3(face.getStepX(), face.getStepY(), face.getStepZ()), List.of(pos));
+                    new Vec3(face.getStepX(), face.getStepY(), face.getStepZ()), List.of(obstruction));
             for (var observer : level.players()) {
                 if (observer.distanceToSqr(point) < 64 * 64) MisakaNetworkServer.send(observer, packet);
             }
-        });
+        }
     }
 
     public static void meltHit(ServerLevel level, LivingEntity target, Vec3 start, Vec3 end, float radius) {

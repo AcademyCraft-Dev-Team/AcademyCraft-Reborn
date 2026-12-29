@@ -140,7 +140,9 @@ public final class MindDestruction extends Skill {
                     || controller.level() != target.level() || now > effect.expiresAt
                     || MentalResistanceManager.isAutomaticallyResistant(target)) {
                 if (target != null) AddonSkillSounds.MIND_DESTRUCTION_PRESSURE.stop(target);
-                    if (controller != null && !controller.hasDisconnected()) AddonSkillSounds.MIND_DESTRUCTION_END.pulse(controller, controller.position(), 4);
+                if (controller != null && !controller.hasDisconnected()) {
+                    AddonSkillSounds.MIND_DESTRUCTION_END.pulse(controller, controller.position(), 4);
+                }
                 close(effect);
                 continue;
             }
@@ -264,7 +266,7 @@ public final class MindDestruction extends Skill {
                 AddonSoundEvents.MENTAL_MIND_DESTRUCTION.get(), SoundSource.PLAYERS, 0.9f, 0.65f);
     }
 
-    private static void close(ActiveEffect effect) {
+    private static void close(@Nullable ActiveEffect effect) {
         if (effect == null) return;
         ACTIVE.remove(effect.key, effect);
         if (effect.stupor != null) effect.stupor.close();

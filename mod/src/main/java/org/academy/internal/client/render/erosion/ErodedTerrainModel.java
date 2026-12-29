@@ -109,8 +109,8 @@ public final class ErodedTerrainModel extends BakedModelWrapper<BakedModel> {
         }
         if (source.isEmpty()) return List.of();
         var quads = new ArrayList<BakedQuad>();
-        var charred = ThermalFinish.sprite(MaterialGrid.Finish.CHARRED, world, pos);
-        var molten = ThermalFinish.sprite(MaterialGrid.Finish.MOLTEN, world, pos);
+        var charred = ThermalFinish.sprite(MaterialGrid.Finish.CHARRED, pos);
+        var molten = ThermalFinish.sprite(MaterialGrid.Finish.MOLTEN, pos);
         long now = world.getGameTime();
         var heat = cell.solid().heat();
         long until = heat.lastTick() + MaterialHeat.LIFETIME;

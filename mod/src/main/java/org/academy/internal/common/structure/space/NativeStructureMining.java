@@ -26,6 +26,8 @@ import org.jspecify.annotations.Nullable;
 import java.util.Objects;
 import java.util.function.Supplier;
 
+import static org.academy.api.server.ability.WorldBlockTargets.hasChunkAt;
+
 public final class NativeStructureMining {
     private NativeStructureMining() {}
 
@@ -46,16 +48,16 @@ public final class NativeStructureMining {
         var runtime = NativeStructureRuntime.backend(host.getServer());
         var handle = runtime.resolve(hit.block().structure()).orElse(null);
         if (handle == null || !handle.runtimeId().equals(hit.runtimeId()) || !runtime.isPresented(handle.reference())
-                || !allowedActor(player, host)) return false;
+                || actorUnavailable(player, host)) return false;
         var storage = runtime.storageLevel(handle.reference()).orElse(null);
         var position = hit.block().localPosition();
         if (storage == null || !NativeStructureDimensions.contains(position) || storage.isOutsideBuildHeight(position)
-                || !storage.hasChunkAt(position)) return false;
+                || !hasChunkAt(storage, position)) return false;
         var outcome = new Outcome();
         boolean guarded;
         try {
             guarded = runtime.runInteraction(handle.reference(), () -> StructureContexts.run(handle, context -> {
-                if (!hit.equals(revalidate.get()) || !hit.equals(targetReceipt.get()) || !allowedActor(player, host)) return;
+                if (!hit.equals(revalidate.get()) || !hit.equals(targetReceipt.get()) || actorUnavailable(player, host)) return;
                 var before = handle.world().read(position);
                 var blockEntity = storage.getBlockEntity(position);
                 var tool = player.getMainHandItem();
@@ -144,11 +146,11 @@ public final class NativeStructureMining {
                                       NativeStructureRuntime runtime, StructureHandle handle, StructureHit hit,
                                       Ownership initial, boolean unchangedTool,
                                       Supplier<@Nullable StructureHit> targetReceipt) {
-        if (!owns(player, host, initial, unchangedTool) || !runtime.isPresented(handle.reference())
+        if (ownershipLost(player, host, initial, unchangedTool) || !runtime.isPresented(handle.reference())
                 || storage.getBlockEntity(hit.block().localPosition()) != initial.blockEntity
                 || !initial.before.equals(handle.world().read(hit.block().localPosition()))
                 || player.blockActionRestricted(storage, hit.block().localPosition(), initial.gameType)
-                || !hostMayBreak(player, host, handle, hit.block().localPosition())) return true;
+                || hostDeniesBreak(player, host, handle, hit.block().localPosition())) return true;
         if (!hit.equals(targetReceipt.get())) return true;
         var from = player.getEyePosition();
 
@@ -162,12 +164,12 @@ public final class NativeStructureMining {
                     from, to, targetDistance)) return true;
         }
 
-        return !hostMayBreak(player, host, handle, hit.block().localPosition())
+        return hostDeniesBreak(player, host, handle, hit.block().localPosition())
                 || !hit.equals(targetReceipt.get())
                 || !runtime.isPresented(handle.reference())
                 || storage.getBlockEntity(hit.block().localPosition()) != initial.blockEntity
                 || !initial.before.equals(handle.world().read(hit.block().localPosition()))
-                || !owns(player, host, initial, unchangedTool);
+                || ownershipLost(player, host, initial, unchangedTool);
     }
 
     private static @Nullable StructureHit strictTarget(ServerPlayer player, StructureHit hit) {
@@ -178,16 +180,16 @@ public final class NativeStructureMining {
         return StructureQueries.validate(player.serverLevel(), from, to, hit).currentHit().orElse(null);
     }
 
-    private static boolean owns(ServerPlayer player, ServerLevel host, Ownership initial, boolean unchangedTool) {
-        return allowedActor(player, host) && player.gameMode.getGameModeForPlayer() == initial.gameType
-                && player.hasInfiniteMaterials() == initial.creative && player.getAbilities().instabuild == initial.preventDrops
-                && player.getInventory().selected == initial.slot && player.getMainHandItem() == initial.tool
-                && (unchangedTool ? ItemStack.matches(initial.tool, initial.toolBefore) : expectedToolWear(initial))
-                && NativeStructureMiningPolicy.canUseTool(initial.tool)
-                && initial.tool.isItemEnabled(host.enabledFeatures()) && !player.getCooldowns().isOnCooldown(initial.tool.getItem())
-                && player.getOffhandItem() == initial.otherTool && ItemStack.matches(initial.otherTool, initial.otherBefore)
-                && player.position().equals(initial.position) && player.getEyePosition().equals(initial.eye)
-                && player.getLookAngle().equals(initial.look);
+    private static boolean ownershipLost(ServerPlayer player, ServerLevel host, Ownership initial, boolean unchangedTool) {
+        return actorUnavailable(player, host) || player.gameMode.getGameModeForPlayer() != initial.gameType
+                || player.hasInfiniteMaterials() != initial.creative || player.getAbilities().instabuild != initial.preventDrops
+                || player.getInventory().selected != initial.slot || player.getMainHandItem() != initial.tool
+                || !(unchangedTool ? ItemStack.matches(initial.tool, initial.toolBefore) : expectedToolWear(initial))
+                || !NativeStructureMiningPolicy.canUseTool(initial.tool)
+                || !initial.tool.isItemEnabled(host.enabledFeatures()) || player.getCooldowns().isOnCooldown(initial.tool.getItem())
+                || player.getOffhandItem() != initial.otherTool || !ItemStack.matches(initial.otherTool, initial.otherBefore)
+                || !player.position().equals(initial.position) || !player.getEyePosition().equals(initial.eye)
+                || !player.getLookAngle().equals(initial.look);
     }
 
     private static boolean expectedToolWear(Ownership initial) {
@@ -198,25 +200,25 @@ public final class NativeStructureMining {
         return ItemStack.matches(initial.tool, expected);
     }
 
-    private static boolean allowedActor(ServerPlayer player, ServerLevel host) {
-        return player.level() == host && NativeStructureInteraction.canUseMenu(player)
-                && player.connection.getPlayer() == player && !player.isUsingItem() && player.containerMenu == player.inventoryMenu;
+    private static boolean actorUnavailable(ServerPlayer player, ServerLevel host) {
+        return player.level() != host || !NativeStructureInteraction.canUseMenu(player)
+                || player.connection.getPlayer() != player || player.isUsingItem() || player.containerMenu != player.inventoryMenu;
     }
 
-    private static boolean hostMayBreak(ServerPlayer player, ServerLevel host, StructureHandle handle, BlockPos position) {
+    private static boolean hostDeniesBreak(ServerPlayer player, ServerLevel host, StructureHandle handle, BlockPos position) {
         var bounds = BlockStructureOrientedBox.transform(new AABB(position), handle.pose()).bounds();
         if (bounds.minX < -30_000_000 || bounds.maxX > 30_000_000
                 || bounds.minZ < -30_000_000 || bounds.maxZ > 30_000_000
-                || bounds.minY < host.getMinBuildHeight() || bounds.maxY > (host.getMaxBuildHeight() - 1) + 1.0) return false;
+                || bounds.minY < host.getMinBuildHeight() || bounds.maxY > (host.getMaxBuildHeight() - 1) + 1.0) return true;
         var min = BlockPos.containing(bounds.minX, bounds.minY, bounds.minZ);
         var max = BlockPos.containing(Math.nextDown(bounds.maxX), Math.nextDown(bounds.maxY), Math.nextDown(bounds.maxZ));
         if ((long) (max.getX() - min.getX() + 1) * (max.getY() - min.getY() + 1)
-                * (max.getZ() - min.getZ() + 1) > 64) return false;
+                * (max.getZ() - min.getZ() + 1) > 64) return true;
         for (var cell : BlockPos.betweenClosed(min, max)) {
-            if (host.isOutsideBuildHeight(cell) || !host.hasChunkAt(cell)
-                    || !host.getWorldBorder().isWithinBounds(cell) || !host.mayInteract(player, cell)) return false;
+            if (host.isOutsideBuildHeight(cell) || !hasChunkAt(host, cell)
+                    || !host.getWorldBorder().isWithinBounds(cell) || !host.mayInteract(player, cell)) return true;
         }
-        return true;
+        return false;
     }
 
     private static final class Ownership {

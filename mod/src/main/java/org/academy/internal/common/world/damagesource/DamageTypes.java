@@ -53,7 +53,7 @@ public final class DamageTypes {
         return source != null && (ACADEMY_DAMAGE_TYPES.stream().anyMatch(source::is) || AbilityDamageProfiles.find(source).isPresent());
     }
 
-    public static boolean usesResistanceBackdoor(DamageSource source) {
+    public static boolean usesResistanceBackdoor(@Nullable DamageSource source) {
         return TrueHealthDamageSource.matches(source)
                 || source instanceof LawDetonationDamageSource
                 || source instanceof AsphyxiationDamageSource
@@ -83,7 +83,7 @@ public final class DamageTypes {
         }
     }
 
-    public static boolean usesDirectActuallyHurt(DamageSource source) {
+    public static boolean usesDirectActuallyHurt(@Nullable DamageSource source) {
         return TrueHealthDamageSource.matches(source)
                 || source instanceof LawDetonationDamageSource
                 || source instanceof AsphyxiationDamageSource
@@ -97,7 +97,7 @@ public final class DamageTypes {
         return VERIFIED_TRUE_HEALTH_TYPES.contains(type) || AbilityDamageProfiles.uses(type, DamageSettlement.TRUE_HEALTH);
     }
 
-    public static boolean usesVerifiedTrueHealth(DamageSource source) {
+    public static boolean usesVerifiedTrueHealth(@Nullable DamageSource source) {
         return TrueHealthDamageSource.matches(source)
                 || source instanceof LawDetonationDamageSource
                 || source instanceof AsphyxiationDamageSource

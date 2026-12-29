@@ -191,7 +191,7 @@ public final class CallerAuthority {
         };
     }
 
-    public static boolean sameOwner(Caller caller, Origin owner) {
+    public static boolean sameOwner(@Nullable Caller caller, @Nullable Origin owner) {
         return caller != null && owner != null && !owner.artifact.isEmpty()
                 && owner.artifact.equals(caller.origin().artifact);
     }
@@ -204,7 +204,7 @@ public final class CallerAuthority {
         return sameOwner(caller, CLASS_ORIGINS.get(type));
     }
 
-    public static boolean isMergedFrom(Caller caller, String mixinName) {
+    public static boolean isMergedFrom(@Nullable Caller caller, String mixinName) {
         return caller != null && caller.merged() && !caller.origin().artifact.isEmpty()
                 && mixinName.equals(MERGED_METHODS.get(caller.declaringClass())
                 .get(caller.method() + caller.descriptor()));
