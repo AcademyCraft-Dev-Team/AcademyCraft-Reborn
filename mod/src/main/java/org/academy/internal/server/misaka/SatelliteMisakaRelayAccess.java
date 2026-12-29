@@ -15,7 +15,7 @@ public final class SatelliteMisakaRelayAccess implements MisakaRelayAccess {
     }
 
     @Override
-    public boolean grantsAccess(@Nullable ServerLevel level, BlockPos samplePos, UUID networkId) {
+    public boolean grantsAccess(@Nullable ServerLevel level, BlockPos samplePos, @Nullable UUID networkId) {
         if (level == null || networkId == null) {
             return false;
         }

@@ -12,6 +12,10 @@ import org.misaka.api.common.network.packet.S2CPacket;
 import java.util.function.Consumer;
 
 public final class ServerPlayerUtil {
+    public interface OpeningData {
+        void writeOpeningData(FriendlyByteBuf buffer);
+    }
+
     private ServerPlayerUtil() {
     }
 
@@ -30,6 +34,8 @@ public final class ServerPlayerUtil {
             payload.writeVarInt(abstractContainerMenu.containerId);
             payload.writeUtf(menuProvider.getDisplayName().getString());
             payloadWriter.accept(payload);
+            // The custom screen handler can run after vanilla's initial data packets.
+            if (abstractContainerMenu instanceof OpeningData menu) menu.writeOpeningData(payload);
 
             var readableBytes = payload.readableBytes();
             var payloadBytes = new byte[readableBytes];

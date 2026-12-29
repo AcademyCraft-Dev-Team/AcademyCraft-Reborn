@@ -6,6 +6,7 @@ import net.minecraft.world.phys.Vec3;
 import org.academy.api.client.render.LevelRenderEvent;
 import org.academy.api.client.renderer.TargetSelectionModel;
 import org.academy.internal.client.time.TemporalEntityPresentation;
+import org.jspecify.annotations.Nullable;
 
 public final class TargetSelectionRenderer {
     private TargetSelectionRenderer() { }
@@ -26,7 +27,7 @@ public final class TargetSelectionRenderer {
         public float opacity() { return opacity; }
     }
 
-    public static void renderEntity(LevelRenderEvent event, Object selectionKey, Entity target,
+    public static void renderEntity(LevelRenderEvent event, Object selectionKey, @Nullable Entity target,
                                     Palette palette, State state) {
         if (target == null || target.isRemoved()) return;
         var bounds = TargetSelectionModel.interpolatedBounds(target.getBoundingBox(),
@@ -36,7 +37,7 @@ public final class TargetSelectionRenderer {
         TargetSelectionOverlay.request(event, selectionKey, target.getUUID(), bounds, palette, state, false, grounded);
     }
 
-    public static void renderDestination(LevelRenderEvent event, Object selectionKey, Vec3 center, Palette palette) {
+    public static void renderDestination(LevelRenderEvent event, Object selectionKey, @Nullable Vec3 center, Palette palette) {
         if (center == null) return;
         var bounds = new AABB(center.x - 0.5, center.y - 0.5, center.z - 0.5,
                 center.x + 0.5, center.y + 0.5, center.z + 0.5);

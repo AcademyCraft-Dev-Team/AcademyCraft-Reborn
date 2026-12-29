@@ -20,9 +20,9 @@ public final class LinearAttackExecutor {
     }
 
     public static ExecutionResult execute(
-            ServerLevel level,
+            @Nullable ServerLevel level,
             @Nullable ResolvedLinearAttack attack,
-            LinearAttackPayload payload
+            @Nullable LinearAttackPayload payload
     ) {
         if (level == null || attack == null || payload == null) return ExecutionResult.EMPTY;
         var outbound = executeOutbound(level, attack, payload);
@@ -31,9 +31,9 @@ public final class LinearAttackExecutor {
     }
 
     public static SegmentExecutionResult executeOutbound(
-            ServerLevel level,
+            @Nullable ServerLevel level,
             @Nullable ResolvedLinearAttack attack,
-            LinearAttackPayload payload
+            @Nullable LinearAttackPayload payload
     ) {
         if (level == null || attack == null || payload == null) return SegmentExecutionResult.EMPTY;
         var candidate = attack.reflectionCandidate().orElse(null);
@@ -49,9 +49,9 @@ public final class LinearAttackExecutor {
     }
 
     public static SegmentExecutionResult executeReturn(
-            ServerLevel level,
+            @Nullable ServerLevel level,
             @Nullable ResolvedLinearAttack attack,
-            LinearAttackPayload payload,
+            @Nullable LinearAttackPayload payload,
             @Nullable SegmentExecutionResult outboundResult
     ) {
         if (level == null || attack == null || payload == null || outboundResult == null) {

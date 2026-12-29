@@ -135,13 +135,15 @@ final class BatchedBlockGeometry {
                 case FALSE -> false;
             } : modelAo);
             for (var quad : part.getQuads(null)) {
-                if (!putLightInput(result, new LightQuad(quad,
-                        partAo && quad.materialInfo().ambientOcclusion(), null))) return null;
+                if (putLightInput(result, new LightQuad(quad,
+                        partAo && quad.materialInfo().ambientOcclusion(), null))) continue;
+                return null;
             }
             for (var face : Direction.values()) for (var quad : part.getQuads(face)) {
                 boolean quadAo = partAo && quad.materialInfo().ambientOcclusion();
 
-                if (!putLightInput(result, new LightQuad(quad, quadAo, partAo ? null : face))) return null;
+                if (putLightInput(result, new LightQuad(quad, quadAo, partAo ? null : face))) continue;
+                return null;
             }
         }
         return result;

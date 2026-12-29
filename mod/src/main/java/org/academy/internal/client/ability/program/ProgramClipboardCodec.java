@@ -67,9 +67,9 @@ public final class ProgramClipboardCodec {
     }
 
     private static @Nullable AbilityProgram decode(
-            String clipboard,
+            @Nullable String clipboard,
             String prefix,
-            Identifier category
+            @Nullable Identifier category
     ) {
         if (clipboard == null || category == null || !clipboard.startsWith(prefix)) return null;
         try {

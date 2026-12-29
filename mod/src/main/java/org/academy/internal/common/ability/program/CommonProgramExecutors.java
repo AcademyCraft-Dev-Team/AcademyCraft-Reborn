@@ -1481,10 +1481,9 @@ public final class CommonProgramExecutors implements ProgramExecutorLookup {
     }
 
     private static ProgramTargetResolver resolver(ProgramVmContext context) {
-        var direct = context.attachment(ProgramTargetResolver.class);
-        if (direct.isPresent()) return direct.get();
-        return context.attachment(ProgramExecutionFrame.class)
-                .flatMap(frame -> frame.environment(ProgramTargetResolver.class))
+        return context.attachment(ProgramTargetResolver.class)
+                .or(() -> context.attachment(ProgramExecutionFrame.class)
+                        .flatMap(frame -> frame.environment(ProgramTargetResolver.class)))
                 .orElseThrow(() -> new IllegalStateException("No program target resolver is available"));
     }
 

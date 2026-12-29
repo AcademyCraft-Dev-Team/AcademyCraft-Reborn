@@ -89,9 +89,10 @@ public final class VectorOperationRuntime {
     }
 
     private static Selection select(Projectile projectile) {
-        Selection selected = null;
+        ExternalEffectProvider selected = null;
+        EffectDescriptor effect = null;
         for (var provider : PROVIDERS) {
-            if (selected != null && provider.priority() < selected.provider.priority()) break;
+            if (selected != null && provider.priority() < selected.priority()) break;
             try {
                 var descriptor = provider.describe(projectile).orElse(null);
                 if (descriptor == null) continue;
@@ -99,12 +100,13 @@ public final class VectorOperationRuntime {
                     return unavailable(projectile, "provider_identity_mismatch");
                 }
                 if (selected != null) return unavailable(projectile, "ambiguous_providers");
-                selected = new Selection(provider, descriptor);
+                selected = provider;
+                effect = descriptor;
             } catch (RuntimeException failure) {
                 return unavailable(projectile, "provider_description_failed:" + provider.id());
             }
         }
-        return selected == null ? unavailable(projectile, "no_provider") : selected;
+        return effect == null ? unavailable(projectile, "no_provider") : new Selection(selected, effect);
     }
 
     private static Selection unavailable(Projectile projectile, String reason) {
@@ -156,8 +158,9 @@ public final class VectorOperationRuntime {
         }
         long bindingGeneration;
         try {
-            reason = selected.provider.rejectionReason(actor, projectile, request);
-            if (reason == null || !reason.isEmpty()) return rejectedPreparation(reason == null ? "invalid_provider_result" : reason);
+            reason = Objects.toString(
+                    selected.provider.rejectionReason(actor, projectile, request), "invalid_provider_result");
+            if (!reason.isEmpty()) return rejectedPreparation(reason);
             bindingGeneration = selected.provider.bindingGeneration(projectile);
         } catch (RuntimeException failure) {
             return rejectedPreparation("provider_preflight_failed");
@@ -214,10 +217,9 @@ public final class VectorOperationRuntime {
             if (pending.provider.bindingGeneration(projectile) != pending.bindingGeneration) {
                 return finish(pending, VectorOperationResult.Status.STALE, "provider_binding_changed");
             }
-            reason = pending.provider.rejectionReason(actor, projectile, pending.request);
-            if (reason == null || !reason.isEmpty()) {
-                return finish(pending, VectorOperationResult.Status.REJECTED, reason == null ? "invalid_provider_result" : reason);
-            }
+            reason = Objects.toString(
+                    pending.provider.rejectionReason(actor, projectile, pending.request), "invalid_provider_result");
+            if (!reason.isEmpty()) return finish(pending, VectorOperationResult.Status.REJECTED, reason);
         } catch (RuntimeException failure) {
             return finish(pending, VectorOperationResult.Status.FAILED, "provider_preflight_failed");
         }

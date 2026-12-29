@@ -21,6 +21,7 @@ import org.academy.internal.common.ability.electromaster.skills.lv3.magneticweap
 import org.academy.internal.common.world.damagesource.PvpSetting;
 import org.academy.internal.common.world.damagesource.VectorRedirectedDamageSourceInfo;
 import org.academy.internal.server.team.TeamRelations;
+import org.jspecify.annotations.Nullable;
 
 import java.util.Map;
 import java.util.WeakHashMap;
@@ -47,7 +48,7 @@ public final class HostileTargetRuntime {
         return expires != null && now(attacker) < expires;
     }
 
-    private static boolean cannotMark(LivingEntity attacker, LivingEntity target) {
+    private static boolean cannotMark(@Nullable LivingEntity attacker, @Nullable LivingEntity target) {
         return attacker == null || target == null || attacker == target
                 || !(attacker.level() instanceof ServerLevel) || attacker.level() != target.level()
                 || !attacker.isAlive() || attacker.isRemoved() || attacker.isSpectator()

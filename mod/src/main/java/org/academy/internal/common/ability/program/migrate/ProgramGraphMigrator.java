@@ -126,7 +126,7 @@ public final class ProgramGraphMigrator {
 
         public Diagnostic {
             Objects.requireNonNull(code, "code");
-            detail = detail == null ? "" : detail;
+            detail = Objects.toString(detail, "");
         }
     }
 

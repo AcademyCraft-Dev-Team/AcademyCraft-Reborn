@@ -33,6 +33,7 @@ import java.util.function.Function;
 import java.util.function.Predicate;
 
 import static org.academy.AcademyServices.PROGRAM_RUNTIME;
+import static org.academy.api.server.ability.WorldBlockTargets.hasChunkAt;
 
 public final class ServerDarkmatterProgramRuntime implements DarkmatterProgramRuntime, ForwardingProgramTargetResolver {
     public static final double MAX_QUERY_RANGE = AbilityProgramSpatialRanges.forCategory(
@@ -379,7 +380,7 @@ public final class ServerDarkmatterProgramRuntime implements DarkmatterProgramRu
             throw new IllegalArgumentException("Block is in another dimension");
         }
         var position = new BlockPos(block.x(), block.y(), block.z());
-        if (!targets.level().hasChunkAt(position) || !actionReach.contains(Vec3.atCenterOf(position)))
+        if (!hasChunkAt(targets.level(), position) || !actionReach.contains(Vec3.atCenterOf(position)))
             throw PROGRAM_RUNTIME.unavailable();
         requireInBlockRange(Vec3.atCenterOf(position));
         return position;

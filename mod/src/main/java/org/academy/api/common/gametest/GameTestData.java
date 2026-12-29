@@ -1,12 +1,15 @@
 package org.academy.api.common.gametest;
 
+import io.netty.channel.embedded.EmbeddedChannel;
 import net.minecraft.gametest.framework.TestData;
+import net.minecraft.network.Connection;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.TicketType;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Rotation;
+import net.neoforged.neoforge.network.registration.NetworkRegistry;
 
 /**
  * 26.3 added {@code TestData.dimension}; this factory preserves the previous 11-argument call shape
@@ -14,6 +17,12 @@ import net.minecraft.world.level.block.Rotation;
  */
 public final class GameTestData {
     private GameTestData() {
+    }
+
+    public static EmbeddedChannel connect(Connection connection) {
+        var channel = new EmbeddedChannel(connection);
+        NetworkRegistry.configureMockConnection(connection);
+        return channel;
     }
 
     public static boolean forceTickingChunk(ServerLevel level, ChunkPos chunk) {

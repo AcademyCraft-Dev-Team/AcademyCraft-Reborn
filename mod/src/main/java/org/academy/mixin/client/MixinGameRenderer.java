@@ -129,9 +129,11 @@ public abstract class MixinGameRenderer {
         ThirdPersonItemSurface.beginFrame();
     }
 
-    @Inject(method = "renderItemInHand", at = @At("HEAD"))
-    private void academy$beginFirstPersonHands(CallbackInfo ignoredCi) {
+    @Inject(method = "renderItemInHand", at = @At("HEAD"), cancellable = true)
+    private void academy$beginFirstPersonHands(CameraRenderState cameraState, PlayerRenderState playerState,
+                                               GpuTextureView depthTextureView, CallbackInfo ci) {
         FirstPersonHandSurface.beginFrame();
+        if (playerState.getRenderDataOrDefault(ClientAddonHooks.HIDE_FIRST_PERSON_HANDS, false)) ci.cancel();
     }
 
     @Inject(method = "renderItemInHand", at = @At("RETURN"))

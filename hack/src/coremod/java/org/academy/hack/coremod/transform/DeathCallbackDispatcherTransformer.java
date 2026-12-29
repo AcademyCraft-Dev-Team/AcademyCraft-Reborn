@@ -94,7 +94,7 @@ final class DeathCallbackDispatcherTransformer {
             decisionType = "L" + resultCall.owner + ";";
             stopValue = -1;
         } else {
-            if ((opcode(stopping) != ICONST_0 && opcode(stopping) != ICONST_1)
+            if (stopping == null || (stopping.getOpcode() != ICONST_0 && stopping.getOpcode() != ICONST_1)
                     || opcode(nextCode(stopping)) != IRETURN) return null;
             stopValue = stopping.getOpcode();
         }

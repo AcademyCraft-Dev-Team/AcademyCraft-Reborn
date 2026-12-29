@@ -66,7 +66,7 @@ public final class EntityRadarThumbnailRenderer {
     /**
      * Renders a front-facing entity thumbnail, or returns false so the caller can draw its category square.
      */
-    boolean render(GuiGraphicsExtractor graphics, ChunkLeapPackets.Marker marker,
+    boolean render(@Nullable GuiGraphicsExtractor graphics, ChunkLeapPackets.@Nullable Marker marker,
                    int centerX, int centerY, int diameter, boolean priority) {
         if (graphics == null || marker == null || marker.playerId() != null || diameter < MIN_DIAMETER
                 || marker.category() == ChunkLeapPackets.CAT_ITEM
@@ -137,7 +137,8 @@ public final class EntityRadarThumbnailRenderer {
      * Fits the head region inside the square icon; very broad entities remain centered and intentionally cropped.
      */
     static int fitScale(double width, double height, int diameter) {
-        var extent = Math.max(0.5, Math.min(Math.max(0.0, width), Math.max(0.0, height) * 0.45));
+        var headExtent = Math.min(width, height * 0.45);
+        var extent = Math.max(0.5, headExtent);
         var contentDiameter = Math.max(1, diameter - CONTENT_INSET);
         return Math.clamp((int) Math.floor(contentDiameter / extent), 1, MAX_SCALE);
     }

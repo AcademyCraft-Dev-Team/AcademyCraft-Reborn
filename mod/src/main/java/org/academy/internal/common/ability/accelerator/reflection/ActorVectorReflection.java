@@ -33,6 +33,7 @@ import java.util.Map;
 import java.util.function.Predicate;
 
 public final class ActorVectorReflection implements AbilityExecutionHandle {
+    private static final float INTENSITY = 1.0f;
     private static final Map<LivingEntity, ActorVectorReflection> ACTIVE = new IdentityHashMap<>();
     private final AbilityActorContext actor;
     private final SurvivalDefenseLease survival;
@@ -104,18 +105,14 @@ public final class ActorVectorReflection implements AbilityExecutionHandle {
     private VectorDefenseProficiency.Result quote(float amount) {
         var capacity = (float) actor.resource().capacity();
         return VectorDefenseProficiency.calculate(amount, (float) actor.resource().current(), capacity,
-                intensity(), actor.milestone(), capacity * .01f, false);
-    }
-
-    private float intensity() {
-        return 1.0f;
+                INTENSITY, actor.milestone(), capacity * .01f, false);
     }
 
     private boolean pay(VectorDefenseCpBudget.Channel channel, float raw) {
         var entity = actor.subject();
-        float budget = VectorDefenseCpBudget.limitBaseCost(entity, channel, raw, intensity(), (float) actor.resource().capacity());
+        float budget = VectorDefenseCpBudget.limitBaseCost(entity, channel, raw, INTENSITY, (float) actor.resource().capacity());
         float adjusted = actor.skill().getProficiencyProfile().adjustCost(SkillProficiencyProfile.CostKind.CONTINUOUS, actor.milestone(), budget);
-        double cost = adjusted * SkillTuning.costMultiplier(entity.level().getServer(), actor.skill()) * intensity();
+        double cost = adjusted * SkillTuning.costMultiplier(entity.level().getServer(), actor.skill()) * INTENSITY;
         if (cost > 0) {
             int points = actor.skill().getProficiencyProfile().resolveIterationTicks(actor.milestone(), actor.skill().getIterationTicks(1));
             int duration = 20 * Math.max(1, SkillTuning.iterationTicks(entity.level().getServer(), actor.skill(), points));

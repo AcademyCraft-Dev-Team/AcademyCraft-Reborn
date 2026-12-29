@@ -14,8 +14,8 @@ import com.mojang.renderpearl.api.pipeline.*;
 import com.mojang.renderpearl.api.textures.*;
 import com.mojang.renderpearl.api.vertex.VertexFormat;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.renderer.Sheets;
 import net.minecraft.client.renderer.chunk.ChunkSectionLayer;
-import net.minecraft.client.renderer.texture.TextureAtlas;
 import net.minecraft.resources.Identifier;
 import org.academy.api.client.compatibility.IrisIntegration;
 import org.academy.api.client.gui.environment.ResolvedTexture;
@@ -1137,7 +1137,7 @@ public final class VfxGraphRenderer {
 
     private void drawBlockMesh(RenderPass pass, PreparedBlockMesh prepared, RenderSpec spec) {
         var samplers = RenderSystem.getSamplerCache();
-        var atlas = Minecraft.getInstance().getTextureManager().getTexture(TextureAtlas.LOCATION_BLOCKS);
+        var atlas = Minecraft.getInstance().getTextureManager().getTexture(Sheets.BLOCKS_MAPPER.sheet());
         var atlasSampler = samplers.getSampler(AddressMode.CLAMP_TO_EDGE, AddressMode.CLAMP_TO_EDGE,
                 FilterMode.LINEAR, FilterMode.NEAREST, true);
         var vertices = Objects.requireNonNull(blockMeshVertexBuffer).slice(0, prepared.vertexBytes());

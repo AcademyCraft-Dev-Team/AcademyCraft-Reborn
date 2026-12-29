@@ -66,7 +66,7 @@ public final class ElectricRingEmitter {
                     path.addPoint((float) Math.cos(angle) * r, y, (float) Math.sin(angle) * r,
                             width * taper, 0);
                 }
-                emit(ctx, path, group, seed + piece, opacity, "electricity");
+                emit(ctx, path, group, seed + piece, opacity);
             }
         };
     }

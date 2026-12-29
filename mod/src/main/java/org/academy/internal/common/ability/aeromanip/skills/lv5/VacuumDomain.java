@@ -3,6 +3,7 @@ package org.academy.internal.common.ability.aeromanip.skills.lv5;
 import com.mojang.blaze3d.platform.InputConstants;
 import io.netty.buffer.ByteBuf;
 import it.unimi.dsi.fastutil.ints.Int2LongOpenHashMap;
+import java.util.Objects;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -65,8 +66,6 @@ import java.util.Map;
 public final class VacuumDomain extends Skill {
     static final double RADIUS = 50.0;
     static final double MILESTONE_THREE_RADIUS = 100.0;
-    static final int BASE_AIR_DRAIN_PER_PULSE = 40;
-    static final int MILESTONE_TWO_AIR_DRAIN_PER_PULSE = 60;
     static final int DROWNING_AIR_THRESHOLD = -20;
     private static final int EFFECT_INTERVAL_TICKS = 2;
     private static final int DAMAGE_INTERVAL_TICKS = 10;
@@ -146,7 +145,7 @@ public final class VacuumDomain extends Skill {
                         AbilityCategories.AEROMANIP.get(),
                         new AbilitySystemClient.SkillInfo(
                                 Skills.VACUUM_DOMAIN.get(),
-                                List.of(VortexPull.Client.SKILL_INFO),
+                                List.of(Objects.requireNonNull(VortexPull.Client.SKILL_INFO)),
                                 R.textures.vacuum_domain_icon,
                                 130,
                                 72));

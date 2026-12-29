@@ -141,8 +141,8 @@ public final class DarkmatterRadiation extends Skill {
                         40
                 )
         );
-        public static final String KEY_NAME_CAST = AddonSkillNames.DARKMATTER_RADIATION + "_cast";
-        public static final String KEY_NAME_TOGGLE = AddonSkillNames.DARKMATTER_RADIATION + "_channel";
+        public static final String KEY_NAME_CAST = AddonSkillNames.DARKMATTER_INTERFERENCE + "_cast";
+        public static final String KEY_NAME_TOGGLE = AddonSkillNames.DARKMATTER_INTERFERENCE + "_channel";
         private static final String LEGACY_KEY_NAME_CAST = "darkmatter_radiation_cast";
         private static final String LEGACY_KEY_NAME_START = "darkmatter_radiation_start";
         private static final String LEGACY_KEY_NAME_END = "darkmatter_radiation_end";
@@ -271,14 +271,14 @@ public final class DarkmatterRadiation extends Skill {
             var state = new RadiationState(now, skill.getEffectiveProficiencyMilestone(player),
                     direction.normalize(), now + durationTicks);
             if (ACTIVE.putIfAbsent(player.getUUID(), state) != null) return null;
-            if (!payMaintenance(player, skill)) {
-                endChannel(player, state);
-                return null;
+            if (payMaintenance(player, skill)) {
+                state.nextCostTick = now + 20;
+                AbilityCastPresentation.setLoopPose(player, SkillCastPoseId.MATTER_WEAVE, DarkmatterRadiation.class, true);
+                skill.reportTrigger(player);
+                return () -> endChannel(player, state);
             }
-            state.nextCostTick = now + 20;
-            AbilityCastPresentation.setLoopPose(player, SkillCastPoseId.MATTER_WEAVE, DarkmatterRadiation.class, true);
-            skill.reportTrigger(player);
-            return () -> endChannel(player, state);
+            endChannel(player, state);
+            return null;
         }
 
         @SubscribePacket
@@ -334,15 +334,11 @@ public final class DarkmatterRadiation extends Skill {
             target.addEffect(new MobEffectInstance(MobEffects.WEAKNESS, duration, 0));
         }
         static boolean insideFrontHemisphere(Vec3 eye, Vec3 look, Vec3 target) {
-            return insideFrontHemisphere(eye, look, target, RANGE);
-        }
-
-        static boolean insideFrontHemisphere(Vec3 eye, Vec3 look, Vec3 target, double range) {
             return ViewTargetScanner.matches(
                     eye,
                     look,
-                    range,
-                    ViewTargetScanner.cone(range, 0.0),
+                    RANGE,
+                    ViewTargetScanner.cone(RANGE, 0.0),
                     new AABB(target, target)
             );
         }

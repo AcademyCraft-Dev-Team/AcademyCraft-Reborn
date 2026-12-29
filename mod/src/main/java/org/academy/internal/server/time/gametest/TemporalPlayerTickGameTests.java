@@ -3,7 +3,6 @@ package org.academy.internal.server.time.gametest;
 import com.mojang.authlib.GameProfile;
 import com.mojang.serialization.MapCodec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
-import io.netty.channel.embedded.EmbeddedChannel;
 import io.netty.util.ReferenceCountUtil;
 import net.minecraft.core.Holder;
 import net.minecraft.core.registries.Registries;
@@ -31,7 +30,6 @@ import net.minecraft.world.phys.Vec3;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.RegisterGameTestsEvent;
-import net.neoforged.neoforge.network.registration.NetworkRegistry;
 import net.neoforged.neoforge.registries.RegisterEvent;
 import org.academy.AcademyCraft;
 import org.academy.api.common.damage.ReactionSlowdown;
@@ -116,8 +114,7 @@ public final class TemporalPlayerTickGameTests {
                 return true;
             }
         };
-        var channel = new EmbeddedChannel(connection);
-        NetworkRegistry.configureMockConnection(connection);
+        var channel = GameTestData.connect(connection);
         var server = helper.getLevel().getServer();
         server.getConnection().getConnections().add(connection);
         try {

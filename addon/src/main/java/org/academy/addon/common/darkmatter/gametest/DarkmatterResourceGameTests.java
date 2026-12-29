@@ -19,6 +19,9 @@ import net.minecraft.network.Connection;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.network.protocol.PacketFlow;
+import net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket;
+import net.minecraft.network.protocol.game.ClientboundBundlePacket;
+import net.minecraft.network.protocol.game.ClientboundLevelChunkWithLightPacket;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.network.CommonListenerCookie;
@@ -49,6 +52,8 @@ import net.neoforged.neoforge.event.tick.PlayerTickEvent;
 import net.neoforged.neoforge.registries.RegisterEvent;
 import org.academy.AcademyCraft;
 import org.academy.addon.common.darkmatter.Darkmatter;
+import org.academy.addon.common.darkmatter.DarkmatterBlockBehavior;
+import org.academy.addon.common.darkmatter.DarkmatterBlockProfile;
 import org.academy.addon.common.darkmatter.DarkmatterShape;
 import org.academy.addon.common.darkmatter.damage.DarkmatterLawMark;
 import org.academy.addon.common.darkmatter.equipment.DarkmatterEnchantments;
@@ -66,10 +71,13 @@ import org.academy.addon.common.world.entity.ability.DarkmatterBeetle;
 import org.academy.addon.common.world.entity.projectile.DarkmatterFeatherProjectile;
 import org.academy.addon.common.world.item.DarkmatterItemUtil;
 import org.academy.addon.common.world.item.DarkmatterNativeItemSupport;
+import org.academy.addon.common.world.level.block.entity.DarkmatterBlockEntity;
 import org.academy.addon.registry.AddonAbilityCategories;
+import org.academy.addon.registry.AddonBlocks;
 import org.academy.addon.registry.AddonEntityTypes;
 import org.academy.addon.registry.AddonItems;
 import org.academy.addon.registry.AddonSkills;
+import org.academy.addon.server.ability.DarkmatterBlockViews;
 import org.academy.api.common.damage.LawDetonationDamageSource;
 import org.academy.api.common.damage.SkillDamageSource;
 import org.academy.api.common.gametest.GameTestData;
@@ -189,6 +197,48 @@ public final class DarkmatterResourceGameTests {
     }
 
     private enum Scenario {
+        MOVING_BLOCK_VISIBILITY("moving_block_visibility", 40) {
+            @Override
+            void run(GameTestHelper helper) {
+                var member = createPlayer(helper, 4);
+                var other = createPlayer(helper, 4);
+                try {
+                    var level = helper.getLevel();
+                    var pos = helper.absolutePos(new BlockPos(3, 2, 1));
+                    var block = AddonBlocks.DARKMATTER_BLOCK.get();
+                    var behavior = new DarkmatterBlockBehavior(
+                            Optional.of(Identifier.withDefaultNamespace("gold_block")), 1, Optional.empty(), 0, 20,
+                            DarkmatterBlockBehavior.Effect.NONE, DarkmatterBlockBehavior.AccessRule.NONE,
+                            new DarkmatterBlockBehavior.AccessRule(false, List.of(member.getUUID())));
+                    var profile = new DarkmatterBlockProfile(5, 30, false, behavior);
+                    var state = block.stateForProfile(profile, level, pos);
+                    level.setBlockAndUpdate(pos, state);
+                    var entity = (DarkmatterBlockEntity) Objects.requireNonNull(level.getBlockEntity(pos));
+                    entity.initialize(profile, member.getUUID());
+                    var data = entity.saveWithFullMetadata(level.registryAccess());
+                    helper.assertTrue(block.structureModel(state, data, Optional.of(member.getUUID()))
+                            .filter(model -> model.is(Blocks.GOLD_BLOCK)).isPresent(), "Missing moving template");
+                    helper.assertTrue(block.structureModel(state, data, Optional.of(other.getUUID())).isEmpty(),
+                            "Moving template visible to a nonmember");
+                    var chunk = new ClientboundLevelChunkWithLightPacket(level.getChunkAt(pos), level.getLightEngine(), null, null);
+                    var bundle = new ClientboundBundlePacket(List.of(chunk));
+                    var view = (ClientboundBundlePacket) DarkmatterBlockViews.forObserver(member, bundle);
+                    boolean received = false;
+                    for (var part : view.subPackets()) {
+                        if (part instanceof ClientboundBlockEntityDataPacket update && pos.equals(update.getPos())) {
+                            received = entity.updateFor(member.getUUID()).equals(update.getTag());
+                        }
+                    }
+                    helper.assertTrue(received, "Bundled chunk lost its recipient's template");
+                    helper.assertTrue(DarkmatterBlockViews.forObserver(other, bundle) == bundle,
+                            "Bundled chunk reused another player's visibility");
+                } finally {
+                    removePlayer(helper, other);
+                    removePlayer(helper, member);
+                }
+                helper.succeed();
+            }
+        },
         ADDON_INTERACTIONS("addon_interactions", 100) {
             @Override
             void run(GameTestHelper helper) {
@@ -509,7 +559,7 @@ public final class DarkmatterResourceGameTests {
                 helper.assertTrue(tool.getEnchantmentLevel(efficiency) == 5
                                 && tool.getEnchantmentLevel(fortune) == 0,
                         "Item phase changed after player phase state changed");
-                helper.assertTrue(!tool.getItem().supportsEnchantment(tool, mending),
+                helper.assertTrue(!tool.supportsEnchantment(mending),
                         "Native dark-matter equipment still accepts Mending");
 
                 for (var step = 0; step < 10; step++) {

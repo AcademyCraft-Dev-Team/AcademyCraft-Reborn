@@ -20,6 +20,7 @@ import org.misaka.api.common.network.packet.PacketType;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Objects;
 
 public final class MusicRoomPackets {
     private static boolean initialized;
@@ -184,9 +185,9 @@ public final class MusicRoomPackets {
 
     public record RoomSummary(String code, String name, String hostName, int memberCount) {
         public RoomSummary {
-            code = code == null ? "" : code;
-            name = name == null ? "" : name;
-            hostName = hostName == null ? "" : hostName;
+            code = Objects.toString(code, "");
+            name = Objects.toString(name, "");
+            hostName = Objects.toString(hostName, "");
             memberCount = Math.max(0, memberCount);
         }
 
@@ -359,9 +360,9 @@ public final class MusicRoomPackets {
     public static final class PendingNoticePacket extends Packet<ClientPacketListener, PendingNoticePacket> {
         public record PendingItem(String token, boolean apply, String roomName, String otherPlayer) {
             public PendingItem {
-                token = token == null ? "" : token;
-                roomName = roomName == null ? "" : roomName;
-                otherPlayer = otherPlayer == null ? "" : otherPlayer;
+                token = Objects.toString(token, "");
+                roomName = Objects.toString(roomName, "");
+                otherPlayer = Objects.toString(otherPlayer, "");
             }
 
             public static final StreamCodec<ByteBuf, PendingItem> CODEC = StreamCodec.of(

@@ -22,14 +22,14 @@ final class MisakaRelayLifecycle {
     }
 
     boolean launch(
-            MinecraftServer server,
-            UUID networkId,
-            ResourceKey<Level> dimension,
+            @Nullable MinecraftServer server,
+            @Nullable UUID networkId,
+            @Nullable ResourceKey<Level> dimension,
             boolean hyper,
-            BlockPos laserPos,
-            ResourceKey<Level> laserDimension,
-            BlockPos cabinPos,
-            ResourceKey<Level> cabinDimension
+            @Nullable BlockPos laserPos,
+            @Nullable ResourceKey<Level> laserDimension,
+            @Nullable BlockPos cabinPos,
+            @Nullable ResourceKey<Level> cabinDimension
     ) {
         if (server == null || networkId == null || dimension == null || laserPos == null || laserDimension == null || cabinPos == null || cabinDimension == null) {
             return false;
@@ -60,7 +60,7 @@ final class MisakaRelayLifecycle {
         return true;
     }
 
-    boolean retargetNetwork(@Nullable MinecraftServer server, UUID satelliteId, UUID newNetworkId) {
+    boolean retargetNetwork(@Nullable MinecraftServer server, UUID satelliteId, @Nullable UUID newNetworkId) {
         var entry = registry.get(satelliteId);
         if (entry == null || newNetworkId == null || !entry.phase.isActive()) {
             return false;
@@ -85,8 +85,8 @@ final class MisakaRelayLifecycle {
     boolean rebindLaser(
             @Nullable MinecraftServer server,
             UUID satelliteId,
-            BlockPos newLaserPos,
-            ResourceKey<Level> newLaserDimension
+            @Nullable BlockPos newLaserPos,
+            @Nullable ResourceKey<Level> newLaserDimension
     ) {
         var entry = registry.get(satelliteId);
         if (entry == null || newLaserPos == null || newLaserDimension == null || !entry.phase.isActive()) {

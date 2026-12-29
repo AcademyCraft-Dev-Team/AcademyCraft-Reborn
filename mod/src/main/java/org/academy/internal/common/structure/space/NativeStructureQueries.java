@@ -32,6 +32,8 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
 
+import static org.academy.api.server.ability.WorldBlockTargets.hasChunkAt;
+
 public final class NativeStructureQueries {
     private static final double HIT_POINT_TOLERANCE_SQUARED = 1.0 / (64.0 * 64.0);
     private static final double POSE_TOLERANCE = 1.0E-10;
@@ -305,7 +307,7 @@ public final class NativeStructureQueries {
         }
 
         private void requireLoaded(BlockPos position) {
-            if (!level.hasChunkAt(position)) throw new UnavailableRay();
+            if (!hasChunkAt(level, position)) throw new UnavailableRay();
         }
 
         @Override

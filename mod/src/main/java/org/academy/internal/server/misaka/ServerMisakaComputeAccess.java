@@ -184,7 +184,7 @@ public final class ServerMisakaComputeAccess implements MisakaComputeAccess {
     }
 
     @Override
-    public float consumeRate(ServerPlayer player, Identifier deviceId, float mskPerSecond) {
+    public float consumeRate(@Nullable ServerPlayer player, @Nullable Identifier deviceId, float mskPerSecond) {
         if (reentrantOnCompute.get()) {
             return 0.0f;
         }
@@ -361,7 +361,7 @@ public final class ServerMisakaComputeAccess implements MisakaComputeAccess {
     }
 
     @Override
-    public float playerBudgetMskPerSecond(ServerPlayer player) {
+    public float playerBudgetMskPerSecond(@Nullable ServerPlayer player) {
         if (player == null) {
             return 0.0f;
         }
@@ -369,7 +369,7 @@ public final class ServerMisakaComputeAccess implements MisakaComputeAccess {
     }
 
     @Override
-    public int effectivePercent(ServerPlayer player, Identifier deviceId) {
+    public int effectivePercent(@Nullable ServerPlayer player, @Nullable Identifier deviceId) {
         if (player == null || deviceId == null) {
             return 0;
         }
@@ -381,7 +381,7 @@ public final class ServerMisakaComputeAccess implements MisakaComputeAccess {
     }
 
     @Override
-    public int lastPercent(ServerPlayer player, Identifier deviceId) {
+    public int lastPercent(@Nullable ServerPlayer player, @Nullable Identifier deviceId) {
         if (player == null || deviceId == null || server == null) {
             return 0;
         }
@@ -389,7 +389,7 @@ public final class ServerMisakaComputeAccess implements MisakaComputeAccess {
     }
 
     @Override
-    public int remainingPercentSlots(ServerPlayer player) {
+    public int remainingPercentSlots(@Nullable ServerPlayer player) {
         if (player == null) {
             return 100;
         }

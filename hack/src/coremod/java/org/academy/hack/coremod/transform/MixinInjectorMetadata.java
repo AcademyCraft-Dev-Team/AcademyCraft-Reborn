@@ -96,7 +96,7 @@ final class MixinInjectorMetadata {
         return value instanceof String string ? string : null;
     }
 
-    private static @Nullable AnnotationNode annotation(List<AnnotationNode> annotations, String descriptor) {
+    private static @Nullable AnnotationNode annotation(@Nullable List<AnnotationNode> annotations, String descriptor) {
         if (annotations != null) for (var annotation : annotations) if (annotation.desc.equals(descriptor)) return annotation;
         return null;
     }

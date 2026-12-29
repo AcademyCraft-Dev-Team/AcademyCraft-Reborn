@@ -27,7 +27,8 @@ public final class SubLevelDamageAccess {
             if (!body.worldBounds().intersects(area)) continue;
             if (result.size() >= limit) throw new IllegalStateException("damage_body_budget");
             var domain = new Domain(runtime, body);
-            if (!domain.transactionPending()) result.add(domain);
+            if (domain.transactionPending()) continue;
+            result.add(domain);
         }
         return List.copyOf(result);
     }

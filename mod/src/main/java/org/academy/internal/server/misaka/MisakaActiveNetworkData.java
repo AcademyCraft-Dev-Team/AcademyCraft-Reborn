@@ -92,9 +92,6 @@ public final class MisakaActiveNetworkData extends SavedData {
             return DEFAULT_SWITCH_COOLDOWN_TICKS;
         }
         var academy = server.getAcademyCraftServer();
-        if (academy == null) {
-            return DEFAULT_SWITCH_COOLDOWN_TICKS;
-        }
         GenericConfig config = academy.getGenericConfig();
         if (config.misakaActiveNetworkCooldownTicks > 0) {
             return config.misakaActiveNetworkCooldownTicks;

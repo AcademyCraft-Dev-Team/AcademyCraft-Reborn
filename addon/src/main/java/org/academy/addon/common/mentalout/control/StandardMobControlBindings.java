@@ -154,20 +154,20 @@ final class StandardMobControlBindings {
                 navigator.stop();
                 attackIfReady();
             } else {
-                navigator.advance(destination, 1.1, true);
+                navigator.advance(destination, 1.1);
             }
         }
 
         @Override
         public void beforeNavigationTick() {
             if (isCombatBlocked() || destination == null || isInAttackPosition()) return;
-            navigator.advance(destination, 1.1, true);
+            navigator.advance(destination, 1.1);
         }
 
         @Override
         public void beforeMoveControlTick() {
             if (isCombatBlocked() || destination == null || isInAttackPosition()) return;
-            navigator.reassert(destination, 1.1, true);
+            navigator.reassert(destination, 1.1);
             reassertCombatIntent();
         }
 
@@ -344,7 +344,7 @@ final class StandardMobControlBindings {
                 return;
             }
             invalidDestinationTicks = 0;
-            switch (navigator.advance(target, 1.0, false)) {
+            switch (navigator.advance(target, 1.0)) {
                 case ARRIVED -> complete = true;
                 case FAILED -> fail(ControlFailureReason.UNREACHABLE_DESTINATION);
                 case MOVING -> {
@@ -355,7 +355,7 @@ final class StandardMobControlBindings {
         @Override
         public void beforeNavigationTick() {
             if (complete || target == null) return;
-            switch (navigator.advance(target, 1.0, false)) {
+            switch (navigator.advance(target, 1.0)) {
                 case ARRIVED -> complete = true;
                 case FAILED -> fail(ControlFailureReason.UNREACHABLE_DESTINATION);
                 case MOVING -> {
@@ -366,7 +366,7 @@ final class StandardMobControlBindings {
         @Override
         public void beforeMoveControlTick() {
 
-            if (!complete && target != null) navigator.reassert(target, 1.0, false);
+            if (!complete && target != null) navigator.reassert(target, 1.0);
         }
 
         @Override
@@ -464,7 +464,7 @@ final class StandardMobControlBindings {
 
         private void advanceDesired() {
             if (complete || desired == null) return;
-            var result = navigator.advance(desired, threat == null ? 1.0 : 1.1, threat != null);
+            var result = navigator.advance(desired, threat == null ? 1.0 : 1.1);
             if (result == NavigationResult.FAILED) {
                 failureReason = ControlFailureReason.UNREACHABLE_DESTINATION;
                 complete = true;
@@ -475,7 +475,7 @@ final class StandardMobControlBindings {
         @Override
         public void beforeNavigationTick() {
             if (complete || desired == null) return;
-            var result = navigator.advance(desired, threat == null ? 1.0 : 1.1, threat != null);
+            var result = navigator.advance(desired, threat == null ? 1.0 : 1.1);
             if (result == NavigationResult.FAILED) {
                 failureReason = ControlFailureReason.UNREACHABLE_DESTINATION;
                 complete = true;
@@ -486,7 +486,7 @@ final class StandardMobControlBindings {
         @Override
         public void beforeMoveControlTick() {
             if (!complete && desired != null) {
-                navigator.reassert(desired, threat == null ? 1.0 : 1.1, threat != null);
+                navigator.reassert(desired, threat == null ? 1.0 : 1.1);
             }
         }
 
@@ -632,7 +632,7 @@ final class StandardMobControlBindings {
             arrivalRadiusSqr = arrivalRadius * arrivalRadius;
         }
 
-        private NavigationResult advance(ResolvedDestination target, double speed, boolean aggressive) {
+        private NavigationResult advance(ResolvedDestination target, double speed) {
             if (mob.position().distanceToSqr(target.position()) <= arrivalRadiusSqr) {
                 stop();
                 return NavigationResult.ARRIVED;
@@ -640,7 +640,7 @@ final class StandardMobControlBindings {
 
             var gameTime = mob.level().getGameTime();
             if (lastAdvanceTime == gameTime) {
-                reassert(target, speed, aggressive);
+                reassert(target, speed);
                 return NavigationResult.MOVING;
             }
             lastAdvanceTime = gameTime;
@@ -695,14 +695,14 @@ final class StandardMobControlBindings {
                 if (navigation.getPath() == activePath) {
                     lastDirectDistanceSqr = Double.NaN;
                     lastDirectPosition = null;
-                    reinforceSpecialMovement(target, speed, aggressive);
+                    reinforceSpecialMovement(target, speed);
                     return NavigationResult.MOVING;
                 }
                 navigation.stop();
                 if (navigation.moveTo(activePath, speed)) {
                     lastDirectDistanceSqr = Double.NaN;
                     lastDirectPosition = null;
-                    reinforceSpecialMovement(target, speed, aggressive);
+                    reinforceSpecialMovement(target, speed);
                     return NavigationResult.MOVING;
                 }
                 activePath = null;
@@ -746,7 +746,7 @@ final class StandardMobControlBindings {
                 return recordFailure();
             }
             directApproach = false;
-            reinforceSpecialMovement(target, speed, aggressive);
+            reinforceSpecialMovement(target, speed);
             return NavigationResult.MOVING;
         }
 
@@ -785,7 +785,7 @@ final class StandardMobControlBindings {
 
         private void applyDirectMovement(ResolvedDestination target, double speed) {
             if (isCubeMob()) {
-                reinforceSpecialMovement(target, speed, false);
+                reinforceSpecialMovement(target, speed);
             } else if (mob instanceof DirectMobMovementAccess directMovement) {
                 directMovement.academy$moveDirectly(target.position(), speed);
             } else {
@@ -808,7 +808,7 @@ final class StandardMobControlBindings {
             }
         }
 
-        private void reassert(ResolvedDestination target, double speed, boolean aggressive) {
+        private void reassert(ResolvedDestination target, double speed) {
             if (mob.position().distanceToSqr(target.position()) <= arrivalRadiusSqr) return;
             if (directApproach || usesDirectMovement()) {
                 applyDirectMovement(target, speed);
@@ -833,7 +833,7 @@ final class StandardMobControlBindings {
                         0.0
                 );
             }
-            reinforceSpecialMovement(target, speed, aggressive);
+            reinforceSpecialMovement(target, speed);
         }
 
         private boolean usesDirectMovement() {
@@ -866,11 +866,7 @@ final class StandardMobControlBindings {
             return true;
         }
 
-        private void reinforceSpecialMovement(
-                ResolvedDestination target,
-                double speed,
-                boolean aggressive
-        ) {
+        private void reinforceSpecialMovement(ResolvedDestination target, double speed) {
             if (!(mob.getMoveControl() instanceof CubeMobMoveControlAccess cubeMove)) return;
             var waypoint = activePath != null && !activePath.isDone()
                     ? activePath.getNextEntityPos(mob)

@@ -66,7 +66,6 @@ import org.misaka.api.common.network.packet.Packet;
 import org.misaka.api.common.network.packet.PacketType;
 
 import java.util.List;
-import java.util.Objects;
 
 public final class DefensiveTeleport extends Skill {
     static final double SELECTION_SIZE = 5.0;
@@ -182,7 +181,6 @@ public final class DefensiveTeleport extends Skill {
                                         player, MultipartEntityTargeting.resolve(entity)))
                         .stream()
                         .map(MultipartEntityTargeting::resolve)
-                        .filter(Objects::nonNull)
                         .distinct()
                         .toList();
                 TargetSelectionRenderer.renderRegion(event, this, box, TargetSelectionRenderer.Palette.TELEPORT);
@@ -290,7 +288,6 @@ public final class DefensiveTeleport extends Skill {
                                     player, MultipartEntityTargeting.resolve(entity)))
                     .stream()
                     .map(MultipartEntityTargeting::resolve)
-                    .filter(Objects::nonNull)
                     .distinct()
                     .toList();
             final List<OrientationBackendAccess.Body> structures;
@@ -366,7 +363,7 @@ public final class DefensiveTeleport extends Skill {
             return living instanceof Enemy || living instanceof Mob mob && mob.getTarget() == player;
         }
 
-        private static boolean finite(Vec3 value) {
+        private static boolean finite(@Nullable Vec3 value) {
             return value != null && Double.isFinite(value.x)
                     && Double.isFinite(value.y) && Double.isFinite(value.z);
         }

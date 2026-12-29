@@ -5,6 +5,7 @@ import net.minecraft.client.Camera;
 import net.minecraft.client.renderer.fog.FogData;
 import net.minecraft.client.renderer.state.level.CameraRenderState;
 import net.minecraft.resources.Identifier;
+import net.minecraft.util.context.ContextKey;
 import net.minecraft.world.entity.Avatar;
 import net.minecraft.world.entity.LivingEntity;
 import org.academy.api.client.gui.widget.WidgetContainer;
@@ -23,6 +24,9 @@ import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.function.*;
 
 public final class ClientAddonHooks {
+    public static final ContextKey<Boolean> HIDE_FIRST_PERSON_HANDS =
+            new ContextKey<>(Identifier.fromNamespaceAndPath("academy", "hide_first_person_hands"));
+
     public interface CameraOverrides {
         void academy$applyAddonView();
 

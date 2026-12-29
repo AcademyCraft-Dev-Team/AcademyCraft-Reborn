@@ -80,7 +80,7 @@ public final class SatelliteLaunchPadBlockEntity extends BlockEntity
         super(BlockEntityTypes.SATELLITE_LAUNCH_PAD.get(), pos, state);
     }
 
-    public static void tick(Level level, BlockPos pos, BlockState state, SatelliteLaunchPadBlockEntity be) {
+    public static void tick(Level level, BlockPos pos, BlockState ignoredState, SatelliteLaunchPadBlockEntity be) {
         if (!(level instanceof ServerLevel serverLevel)) {
             return;
         }
@@ -202,7 +202,7 @@ public final class SatelliteLaunchPadBlockEntity extends BlockEntity
         laserPickList = MisakaNetworkLasers.listUnboundRows(level, connectedNodePos, LASER_PICK_LIMIT);
     }
 
-    public void cycleHyperDimension(ServerLevel serverLevel) {
+    public void cycleHyperDimension(@Nullable ServerLevel serverLevel) {
         ItemStack stack = items.get(SLOT_SATELLITE);
         if (!NetworkRelaySatelliteItem.isHyper(stack) || serverLevel == null) {
             return;
@@ -489,7 +489,7 @@ public final class SatelliteLaunchPadBlockEntity extends BlockEntity
     @Override
     public int receiveEnergy(int maxReceive, boolean simulate) {
         int space = getMaxEnergyStorage() - energyStored;
-        int take = Math.min(space, Math.max(0, maxReceive));
+        int take = Math.clamp(maxReceive, Math.min(0, space), space);
         if (!simulate && take > 0) {
             energyStored += take;
             setChanged();

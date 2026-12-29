@@ -1,6 +1,7 @@
 package org.academy.internal.common.ability.accelerator.reflection.compat;
 
 import net.minecraft.server.level.ServerPlayer;
+import org.jspecify.annotations.Nullable;
 
 import java.util.HashMap;
 import java.util.Map;
@@ -54,7 +55,7 @@ public final class VectorContinuousInterceptionLeases {
                 ));
     }
 
-    public static void clear(ServerPlayer defender) {
+    public static void clear(@Nullable ServerPlayer defender) {
         if (defender != null) LEASES.remove(defender.getUUID());
     }
 

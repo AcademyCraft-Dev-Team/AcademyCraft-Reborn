@@ -41,6 +41,7 @@ object HudManager {
         add("ability" to AbilityInfoHud.instance.root)
         add("toggle_status" to ToggleStatusHud.instance.root)
         add("equipment_lock" to EquipmentLockHud.root)
+        add("music" to MusicPlaybackHud.root)
         for (overlay in ClientAddonHooks.hudOverlays()) {
             add(overlay.id() to overlay.root())
         }
@@ -52,6 +53,7 @@ object HudManager {
         AbilityInfoHud.initMain()
         ToggleStatusHud.initMain()
         EquipmentLockHud.init()
+        MusicPlaybackHud.init()
         for (overlay in ClientAddonHooks.hudOverlays()) {
             overlay.initMain()
         }
@@ -84,6 +86,7 @@ object HudManager {
         AbilityInfoHud.instance.perform(mouseX, mouseY, deltaPartialTick)
         ToggleStatusHud.instance.perform(mouseX, mouseY, deltaPartialTick)
         EquipmentLockHud.perform(mouseX, mouseY, deltaPartialTick)
+        MusicPlaybackHud.perform(mouseX, mouseY, deltaPartialTick)
         for (overlay in ClientAddonHooks.hudOverlays()) {
             overlay.perform(mouseX, mouseY, deltaPartialTick)
         }
@@ -132,6 +135,7 @@ object HudManager {
                 AcademyProfiler.popPush("academy.hud.toggle")
                 ToggleStatusHud.instance.render(main)
                 EquipmentLockHud.render(main)
+                MusicPlaybackHud.render(main)
                 for (overlay in ClientAddonHooks.hudOverlays()) {
                     overlay.render(main)
                 }

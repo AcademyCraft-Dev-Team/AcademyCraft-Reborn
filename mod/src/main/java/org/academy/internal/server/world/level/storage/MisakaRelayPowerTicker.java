@@ -62,14 +62,14 @@ final class MisakaRelayPowerTicker {
         for (var entry : registry.byId.values()) {
             boolean forceArmed = entry.forceCrashCountdownTicks > 0;
             if (forceArmed) {
-                if (!entry.phase.isActive()) {
-                    entry.forceCrashCountdownTicks = 0;
-                    forceArmed = false;
-                } else {
+                if (entry.phase.isActive()) {
                     entry.forceCrashCountdownTicks--;
                     if (entry.forceCrashCountdownTicks <= 0) {
                         forceDue.add(entry.satelliteId);
                     }
+                } else {
+                    entry.forceCrashCountdownTicks = 0;
+                    forceArmed = false;
                 }
             }
             if (!entry.phase.isActive()) {
@@ -172,9 +172,6 @@ final class MisakaRelayPowerTicker {
             return 6000;
         }
         var academy = server.getAcademyCraftServer();
-        if (academy == null) {
-            return 6000;
-        }
         return Math.max(1, academy.getGenericConfig().misakaRelayCrashTicks);
     }
 

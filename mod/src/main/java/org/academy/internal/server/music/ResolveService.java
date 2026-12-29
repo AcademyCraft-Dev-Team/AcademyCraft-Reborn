@@ -14,6 +14,7 @@ import org.misaka.MisakaNetworkServer;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Objects;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
 
@@ -29,7 +30,7 @@ public final class ResolveService {
     public record ResolveResult(List<String> urls, String error) {
         public ResolveResult {
             urls = urls == null ? List.of() : List.copyOf(urls);
-            error = error == null ? "" : error;
+            error = Objects.toString(error, "");
         }
 
         public boolean success() {

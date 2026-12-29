@@ -173,7 +173,7 @@ public final class TeleportTargeting {
         return null;
     }
 
-    private static boolean invalidPlacementRequest(Vec3 eyePosition, double selectedDistance) {
+    private static boolean invalidPlacementRequest(@Nullable Vec3 eyePosition, double selectedDistance) {
         return eyePosition == null
                 || !Double.isFinite(eyePosition.x())
                 || !Double.isFinite(eyePosition.y())
@@ -190,7 +190,7 @@ public final class TeleportTargeting {
         );
     }
 
-    private static @Nullable Vec3 normalizedDirection(Vec3 direction) {
+    private static @Nullable Vec3 normalizedDirection(@Nullable Vec3 direction) {
         if (direction == null
                 || !Double.isFinite(direction.x())
                 || !Double.isFinite(direction.y())

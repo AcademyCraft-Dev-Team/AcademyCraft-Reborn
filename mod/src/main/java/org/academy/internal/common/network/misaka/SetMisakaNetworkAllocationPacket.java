@@ -7,6 +7,7 @@ import net.minecraft.server.network.ServerGamePacketListenerImpl;
 import org.academy.internal.common.network.PacketTypes;
 import org.academy.internal.server.misaka.MisakaNetManageSupport;
 import org.academy.internal.server.world.level.storage.MisakaNetworkAllocations;
+import org.jspecify.annotations.Nullable;
 import org.misaka.MisakaNetworkServer;
 import org.misaka.api.common.network.ThreadType;
 import org.misaka.api.common.network.annotation.PacketTarget;
@@ -50,7 +51,7 @@ public final class SetMisakaNetworkAllocationPacket
                 .toList(), pageIndex);
     }
 
-    private static Map<UUID, Integer> toMap(List<PlayerPercent> list) {
+    private static Map<UUID, Integer> toMap(@Nullable List<@Nullable PlayerPercent> list) {
         var map = new LinkedHashMap<UUID, Integer>();
         if (list == null) {
             return map;

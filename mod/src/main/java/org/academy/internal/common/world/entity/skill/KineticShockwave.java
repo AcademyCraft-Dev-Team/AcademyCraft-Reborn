@@ -8,6 +8,7 @@ import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec3;
 import org.academy.api.common.world.entity.RenderOnlyEntity;
+import org.jspecify.annotations.Nullable;
 
 public final class KineticShockwave extends RenderOnlyEntity {
     public static final int MIN_LIFE_TICKS = 4;
@@ -31,7 +32,7 @@ public final class KineticShockwave extends RenderOnlyEntity {
         setNoGravity(true);
     }
 
-    private static Vec3 normalizeOrDefault(Vec3 direction) {
+    private static Vec3 normalizeOrDefault(@Nullable Vec3 direction) {
         if (direction == null || !Double.isFinite(direction.x) || !Double.isFinite(direction.y)
                 || !Double.isFinite(direction.z) || direction.lengthSqr() < 1.0E-6) {
             return new Vec3(0.0, 1.0, 0.0);

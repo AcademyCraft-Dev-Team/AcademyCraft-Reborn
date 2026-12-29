@@ -22,6 +22,7 @@ import org.academy.api.common.ability.SkillCastPoseId;
 import org.joml.Matrix4f;
 import org.joml.Vector2f;
 import org.joml.Vector3f;
+import org.jspecify.annotations.Nullable;
 
 import java.util.List;
 
@@ -200,7 +201,7 @@ public final class FirstPersonCastRenderer {
         return true;
     }
 
-    public static boolean isTwoHandedMapState(ItemStack mainHand, ItemStack offHand) {
+    public static boolean isTwoHandedMapState(@Nullable ItemStack mainHand, @Nullable ItemStack offHand) {
         return mainHand != null && mainHand.is(Items.FILLED_MAP) && (offHand == null || offHand.isEmpty());
     }
 
@@ -797,7 +798,7 @@ public final class FirstPersonCastRenderer {
         EMPTY, COIN, REMOTE, WEAPON, OTHER
     }
 
-    private static ItemKind classifyItem(ItemStack stack) {
+    private static ItemKind classifyItem(@Nullable ItemStack stack) {
         if (stack == null || stack.isEmpty()) return ItemKind.EMPTY;
         String path = BuiltInRegistries.ITEM.getKey(stack.getItem()).getPath();
         if (path.contains("coin")) return ItemKind.COIN;

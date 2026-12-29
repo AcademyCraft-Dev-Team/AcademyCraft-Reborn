@@ -29,7 +29,10 @@ public final class DamagePathRegion {
             } else {
                 double a = (min - origin) / delta;
                 double b = (max - origin) / delta;
-                lo = Math.max(lo, Math.min(a, b)); hi = Math.min(hi, Math.max(a, b));
+                var axisEntry = Math.min(a, b);
+                var axisExit = Math.max(a, b);
+                lo = Math.max(lo, axisEntry);
+                hi = Math.min(hi, axisExit);
                 if (lo > hi) return Double.POSITIVE_INFINITY;
             }
         }

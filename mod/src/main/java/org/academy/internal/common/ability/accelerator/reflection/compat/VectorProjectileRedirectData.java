@@ -21,7 +21,7 @@ public record VectorProjectileRedirectData(
 
     public VectorProjectileRedirectData {
         redirectDepth = Math.max(0, redirectDepth);
-        kind = kind == null ? VectorRedirectKind.REFLECTION : kind;
+        if (kind == null) kind = VectorRedirectKind.REFLECTION;
     }
 
     public static VectorProjectileRedirectData none() {

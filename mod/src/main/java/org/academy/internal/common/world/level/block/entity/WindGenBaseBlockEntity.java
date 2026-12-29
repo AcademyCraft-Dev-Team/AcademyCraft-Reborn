@@ -28,6 +28,7 @@ import java.util.Objects;
 
 public final class WindGenBaseBlockEntity extends MultiBlockEntity implements Container, WirelessUser {
     private final EnergyUpdateThrottle energyUpdates = new EnergyUpdateThrottle();
+    public final EnergyRate generation = new EnergyRate();
     private static final String NBT_COMPLETENESS = "Completeness";
     private static final int OUTPUT_TRANSFER_RATE = 1_000;
     public final AnimationState setupState = new AnimationState();
@@ -71,16 +72,18 @@ public final class WindGenBaseBlockEntity extends MultiBlockEntity implements Co
     }
 
     public static void tickServer(ServerLevel level, BlockPos pos, BlockState state, WindGenBaseBlockEntity blockEntity) {
-        blockEntity.serverTick();
+        blockEntity.serverTick(level.getGameTime());
     }
 
-    private void serverTick() {
+    private void serverTick(long gameTime) {
         energyUpdates.flush(this, energyStored);
         if (!isMain()) return;
         updateState();
-        if (level != null && completeness == Completeness.COMPLETE && topBlockEntity != null && topBlockEntity.hasFan) {
-            setEnergyStorage(energyStored + GeneratorOutput.WIND_PER_TICK);
+        var before = energyStored;
+        if (completeness == Completeness.COMPLETE && topBlockEntity != null && topBlockEntity.hasFan) {
+            setEnergyStorage(before + GeneratorOutput.WIND_PER_TICK);
         }
+        generation.recordGeneration(gameTime, before, energyStored, getMaxEnergyStorage());
         if (EnergyChargeHelper.transferToItem(this, this, 0, OUTPUT_TRANSFER_RATE) > 0) {
             setChanged();
         }

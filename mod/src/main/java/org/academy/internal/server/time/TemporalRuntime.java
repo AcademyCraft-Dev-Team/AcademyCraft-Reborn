@@ -32,6 +32,7 @@ import org.academy.internal.common.authority.CallerAuthority;
 import org.academy.internal.common.network.TemporalImmunitySyncPacket;
 import org.academy.internal.common.time.ControlTerminalImmunity;
 import org.academy.internal.common.time.TemporalPlayerImmunity;
+import org.jetbrains.annotations.Contract;
 import org.jspecify.annotations.Nullable;
 
 import java.lang.ref.WeakReference;
@@ -178,24 +179,24 @@ public final class TemporalRuntime implements TemporalService {
         if (historyTicks < 1 || historyTicks > TemporalTimeline.MAX_TICKS) {
             throw new IllegalArgumentException("History must be 1.." + TemporalTimeline.MAX_TICKS + " ticks");
         }
-        ServerLevel level;
-        if (scope instanceof TemporalScope.Dimension(var dimension)) {
-            level = server.getLevel(dimension);
-        } else if (scope instanceof TemporalScope.Sphere sphere && sphere.radius() <= TemporalTimeline.MAX_RADIUS) {
-            level = server.getLevel(sphere.dimension());
-        } else if (scope instanceof TemporalScope.Entities(var entityIds) && entityIds.size() == 1) {
-            var entity = resolveEntity(entityIds.iterator().next());
-            if (entity == null || !entity.isAlive() || entity.isPassenger() || entity.isVehicle()) {
-                throw new IllegalArgumentException("Target must be alive, loaded and not riding or carrying passengers");
+        ServerLevel level = switch (scope) {
+            case TemporalScope.Dimension(var dimension) -> server.getLevel(dimension);
+            case TemporalScope.Sphere sphere when sphere.radius() <= TemporalTimeline.MAX_RADIUS ->
+                    server.getLevel(sphere.dimension());
+            case TemporalScope.Entities(var entityIds) when entityIds.size() == 1 -> {
+                var entity = resolveEntity(entityIds.iterator().next());
+                if (entity == null || !entity.isAlive() || entity.isPassenger() || entity.isVehicle()) {
+                    throw new IllegalArgumentException("Target must be alive, loaded and not riding or carrying passengers");
+                }
+                if (isImmune(entity, TemporalPauseSource.ACADEMY_PAUSE)
+                        || isRateImmune(entity, TemporalPauseSource.ACADEMY_PAUSE)) {
+                    throw new IllegalArgumentException("Target is immune to Academy time reversal");
+                }
+                yield (ServerLevel) entity.level();
             }
-            if (isImmune(entity, TemporalPauseSource.ACADEMY_PAUSE)
-                    || isRateImmune(entity, TemporalPauseSource.ACADEMY_PAUSE)) {
-                throw new IllegalArgumentException("Target is immune to Academy time reversal");
-            }
-            level = (ServerLevel) entity.level();
-        } else {
-            throw new IllegalArgumentException("Select one entity, a sphere of radius <= 64, or one dimension");
-        }
+            case null, default -> throw new IllegalArgumentException(
+                    "Select one entity, a sphere of radius <= 64, or one dimension");
+        };
         if (level == null) throw new IllegalStateException("Timeline dimension is unavailable");
         timelines.check(level, scope);
         var session = new TemporalReplaySession(this, level, scope, historyTicks, owner, debug, profile);
@@ -276,7 +277,7 @@ public final class TemporalRuntime implements TemporalService {
     }
 
     @Override
-    public double effectiveScale(ServerLevel level, TemporalChannel channel) {
+    public double effectiveScale(@Nullable ServerLevel level, TemporalChannel channel) {
         if (stopped || level == null || level.getServer() != server) return 1.0D;
         if (channel == TemporalChannel.SERVER_CLOCK) {
             return resolveSaveScale(channel);
@@ -285,7 +286,7 @@ public final class TemporalRuntime implements TemporalService {
     }
 
     @Override
-    public double effectiveScale(Entity entity, TemporalChannel channel) {
+    public double effectiveScale(@Nullable Entity entity, TemporalChannel channel) {
         if (stopped || entity == null
                 || !(entity.level() instanceof ServerLevel level)
                 || level.getServer() != server) {
@@ -299,8 +300,8 @@ public final class TemporalRuntime implements TemporalService {
 
     @Override
     public double effectiveScale(
-            ServerLevel level,
-            BlockPos position,
+            @Nullable ServerLevel level,
+            @Nullable BlockPos position,
             TemporalChannel channel
     ) {
         if (stopped || level == null || position == null
@@ -560,7 +561,7 @@ public final class TemporalRuntime implements TemporalService {
     }
 
     @Override
-    public boolean isRateImmune(Entity entity, TemporalPauseSource source) {
+    public boolean isRateImmune(@Nullable Entity entity, TemporalPauseSource source) {
         return !stopped && entity != null && entity.level().getServer() == server
                 && (TemporalPlayerImmunity.isAutomatic(entity)
                     || hasTerminalImmunity(entity, source)
@@ -1054,13 +1055,13 @@ public final class TemporalRuntime implements TemporalService {
         );
         var key = new ScheduledTickKey(type, position);
         if (relativeScale == 0.0D
-                && !hasScheduledTickUnchecked(queue, position, type)) {
+                && lacksScheduledTickUnchecked(queue, position, type)) {
             binding.frozenRemaining.putIfAbsent(
                     key,
                     (double) Math.max(0, delay)
             );
         } else if (relativeScale > 0.0D
-                && !hasScheduledTickUnchecked(queue, position, type)) {
+                && lacksScheduledTickUnchecked(queue, position, type)) {
             binding.frozenRemaining.remove(key);
         }
         return TemporalScheduledTickMath.scaleNewDelay(delay, relativeScale);
@@ -1666,12 +1667,12 @@ public final class TemporalRuntime implements TemporalService {
     }
 
     @SuppressWarnings({"unchecked", "rawtypes"})
-    private static boolean hasScheduledTickUnchecked(
+    private static boolean lacksScheduledTickUnchecked(
             LevelTicks<?> queue,
             BlockPos position,
             Object type
     ) {
-        return ((LevelTicks) queue).hasScheduledTick(position, type);
+        return !((LevelTicks) queue).hasScheduledTick(position, type);
     }
 
     private double resolveScale(
@@ -1884,6 +1885,7 @@ public final class TemporalRuntime implements TemporalService {
         snapshots.clear();
     }
 
+    @Contract("null, _, _ -> false")
     private boolean shouldFallback(
             @Nullable Entity entity,
             @Nullable ServerLevel expectedLevel,

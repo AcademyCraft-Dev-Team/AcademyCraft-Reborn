@@ -73,7 +73,7 @@ public final class VectorProjectileRedirects {
         return data;
     }
 
-    public static boolean allowsOriginalOwnerPickup(Projectile projectile, Entity picker) {
+    public static boolean allowsOriginalOwnerPickup(@Nullable Projectile projectile, @Nullable Entity picker) {
         if (projectile == null || picker == null) return false;
         var data = get(projectile);
         var redirected = data.isRedirected()

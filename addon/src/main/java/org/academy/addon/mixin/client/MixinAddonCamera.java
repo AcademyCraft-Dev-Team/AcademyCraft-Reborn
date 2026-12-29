@@ -67,6 +67,7 @@ public abstract class MixinAddonCamera implements CameraSmoothingBridge, ClientA
         }
         if (!WideAreaInterferenceClientState.hasCameraOverride()) return;
         if (WideAreaInterferenceClientState.isRtsView()) {
+            WideAreaInterferenceClientState.advanceFrame();
             depthFar = Math.max(depthFar, (float) WideAreaInterferenceClientState.pickDistance());
         }
         Camera.class.cast(this).setPosition(WideAreaInterferenceClientState.cameraPosition());

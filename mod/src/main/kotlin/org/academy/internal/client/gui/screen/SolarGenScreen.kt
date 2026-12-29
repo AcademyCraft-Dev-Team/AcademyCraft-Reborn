@@ -11,6 +11,8 @@ import org.academy.api.client.gui.layout.Gravity
 import org.academy.api.client.gui.layout.Orientation
 import org.academy.api.client.gui.layout.SizeMode
 import org.academy.api.client.gui.screen.ContainerUiScreen
+import org.academy.api.client.gui.util.infoArea
+import org.academy.api.client.gui.util.infoRow
 import org.academy.api.client.gui.widget.*
 import org.academy.api.client.resources.R
 import org.academy.internal.common.world.inventory.SolarGenMenu
@@ -24,6 +26,8 @@ class SolarGenScreen private constructor(
 ) : ContainerUiScreen<SolarGenMenu>(menu, playerInventory, title) {
     private val mainPos: BlockPos = blockEntity.blockPos
     private var stateConsumer: (SolarGenBlockEntity.State) -> Unit = {}
+    override val infoPanelWidth = 128
+    private var updateEnergy: () -> Unit = {}
 
     override fun onInit(
         buttonGroupPage: RadioGroupWidget,
@@ -46,21 +50,21 @@ class SolarGenScreen private constructor(
                     marginTop = 25f
                 }
             })
-            val output = pageInv.text("${blockEntity.geothermalOutput()} E/t", "geothermal_output") {
-                lp {
-                    size(48f, 12f)
-                    gravity(Gravity.CENTER_TOP)
-                    marginTop = 52f
-                }
-                gravity = Gravity.CENTER
-                textSize = 8f
-            }
-            stateConsumer = { output.text = "${blockEntity.geothermalOutput()} E/t" }
         } else {
             addSolarEffect(pageInv)
         }
 
         setupWirelessPage(buttonGroupPage, buttonInv, content, pageInv, mainPos, createButtonPage(R.textures.gui.icon.icon_wireless))
+
+        root.infoArea((leftPos + imageWidth).toFloat(), (topPos - 22).toFloat()) {
+            val buffer = infoRow("BUFFER", "icon_buffer", -0xda3b01, "0 AF")
+            val generation = generationRows(menu.energy, if (blockEntity.isGeothermal) "no_heat" else "no_sun")
+            updateEnergy = {
+                buffer.text = WindGenScreen.AF.format(menu.energy.stored())
+                generation()
+            }
+        }
+        updateEnergy()
 
         buttonGroupPage.startAnimation(
             ObjectAnimator.ofFloat({ buttonGroupPage.alpha = it }, 0f, 1f).setDuration(childDuration)
@@ -112,6 +116,7 @@ class SolarGenScreen private constructor(
     override fun containerTick() {
         super.containerTick()
         stateConsumer(blockEntity.state)
+        updateEnergy()
     }
 
     companion object {

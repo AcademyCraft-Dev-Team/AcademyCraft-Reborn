@@ -65,6 +65,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.WeakHashMap;
 
+import static org.academy.api.server.ability.WorldBlockTargets.hasChunkAt;
+
 public final class LaminarBuffer extends Skill {
     static final float TOGGLE_CP_OCCUPATION = 12.0f;
     static final float HOVER_CP_COST = 10.0f;
@@ -340,7 +342,7 @@ public final class LaminarBuffer extends Skill {
 
         private static boolean tryPlacePlatform(ServerPlayer player, ServerLevel level, BlockPos pos) {
             if (!level.getServer().isSameThread()
-                    || !level.hasChunkAt(pos) || !level.isInWorldBounds(pos) || !level.getWorldBorder().isWithinBounds(pos)
+                    || !hasChunkAt(level, pos) || !level.isInWorldBounds(pos) || !level.getWorldBorder().isWithinBounds(pos)
                     || !player.mayBuild() || !level.mayInteract(player, pos)
                     || player.blockActionRestricted(level, pos, player.gameMode.getGameModeForPlayer())
                     || isPlatformObstructed(level, pos)) return false;

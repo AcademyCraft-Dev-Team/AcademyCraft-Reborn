@@ -46,7 +46,6 @@ public final class SubLevelMiningClient {
         }
         entry.sequence = packet.sequence();
         entry.stage = packet.stage();
-        entry.status = packet.status();
         entry.updatedTick = ticks;
     }
 
@@ -79,7 +78,6 @@ public final class SubLevelMiningClient {
     private static final class Entry {
         private long sequence = -1;
         private int stage = -1;
-        private SubLevelMiningProgressPacket.Status status = SubLevelMiningProgressPacket.Status.STARTED;
         private long updatedTick;
     }
 }

@@ -81,7 +81,7 @@ public final class EntityControlApi {
             }
             var reader = HEALTH_ACCESSORS.get(entity.getClass());
             var value = reader.shape().slot() != null
-                    ? safeVisibleHealth(entity) : reader.numeric().read(entity, Float.NaN);
+                    ? safeVisibleHealth(entity) : reader.numeric().read(entity);
             if (!Float.isFinite(value)) value = safeVisibleHealth(entity);
             return value;
         });
@@ -108,7 +108,7 @@ public final class EntityControlApi {
         return writeTrueHealth(entity, value, true);
     }
 
-    private static boolean writeTrueHealth(LivingEntity entity, double value, boolean force) {
+    private static boolean writeTrueHealth(@Nullable LivingEntity entity, double value, boolean force) {
         if (entity == null || !Double.isFinite(value)) return false;
         var target = VitalSuppressionService.clampHealthWrite(entity, Math.max(0.0f, (float) value));
         var previous = BYPASS_GUARDS.get();
@@ -173,7 +173,7 @@ public final class EntityControlApi {
         if (MisakaVitalState.protects(entity)) {
             return MisakaVitalState.maximum(entity, 20.0f);
         }
-        var value = MAX_HEALTH_ACCESSORS.get(entity.getClass()).read(entity, Float.NaN);
+        var value = MAX_HEALTH_ACCESSORS.get(entity.getClass()).read(entity);
         if (!Float.isFinite(value) || value <= 0.0f) {
             try {
                 value = entity.getMaxHealth();
@@ -567,16 +567,16 @@ public final class EntityControlApi {
             return value.replace("_", "").toLowerCase(Locale.ROOT);
         }
 
-        float read(Object instance, float fallback) {
+        float read(Object instance) {
             try {
                 Object value;
                 if (readsVisibleHealth && instance instanceof LivingEntity living) return living.getHealth();
                 if (getter != null) value = getter.invoke(instance);
                 else if (field != null) value = field.get(instance);
-                else return fallback;
-                return value instanceof Number number ? number.floatValue() : fallback;
+                else return Float.NaN;
+                return value instanceof Number number ? number.floatValue() : Float.NaN;
             } catch (Throwable ignored) {
-                return fallback;
+                return Float.NaN;
             }
         }
 

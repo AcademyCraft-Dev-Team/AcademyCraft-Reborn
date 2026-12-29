@@ -326,7 +326,7 @@ public final class SubLevelContactResolver implements StructureContactResolver {
         return level.getGameTime();
     }
 
-    private static Limits safeLimits(Limits limits) {
+    private static Limits safeLimits(@Nullable Limits limits) {
         if (limits == null) return new Limits(DEFAULT_STRUCTURES, DEFAULT_PAIRS, DEFAULT_ITERATIONS, DEFAULT_MAX_CORRECTION);
         return new Limits(Math.max(1, limits.candidateStructures()), Math.max(1, limits.shapePairs()),
                 Math.max(1, limits.iterations()),

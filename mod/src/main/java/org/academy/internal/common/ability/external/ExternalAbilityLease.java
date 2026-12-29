@@ -33,33 +33,43 @@ final class ExternalAbilityLease implements ExternalAbilityExecution {
         if (state != State.RUNNING) return false;
         try {
             var reason = Objects.requireNonNull(admission.get(), "Missing admission result");
-            if (!reason.isEmpty()) return finish(State.FAILED, reason);
+            if (!reason.isEmpty()) {
+                finish(State.FAILED, reason);
+                return false;
+            }
             long now = clock.getAsLong();
-            if (now < startedAt || now - startedAt >= duration) return finish(State.COMPLETED, "Duration elapsed");
+            if (now < startedAt || now - startedAt >= duration) {
+                finish(State.COMPLETED, "Duration elapsed");
+                return false;
+            }
             if (now == lastTick) return true;
             lastTick = now;
             if (delegate.tick()) return true;
             if (delegate instanceof ExternalAbilityExecution execution) {
                 var terminal = execution.state();
-                if (terminal == State.RUNNING) return finish(State.FAILED, "Native execution ended without a terminal state");
-                return finish(terminal, execution.detail());
+                if (terminal == State.RUNNING) {
+                    finish(State.FAILED, "Native execution ended without a terminal state");
+                } else {
+                    finish(terminal, execution.detail());
+                }
+            } else {
+                finish(State.COMPLETED, "");
             }
-            return finish(State.COMPLETED, "");
         } catch (RuntimeException | LinkageError failure) {
-            return finish(State.FAILED, failure.getClass().getSimpleName() + ": " + failure.getMessage());
+            finish(State.FAILED, failure.getClass().getSimpleName() + ": " + failure.getMessage());
         }
+        return false;
     }
     @Override public void stop() {
         requireThread.run();
         if (state == State.RUNNING) finish(State.CANCELLED, "Cancelled");
     }
-    private boolean finish(State next, String reason) {
+    private void finish(State next, String reason) {
         state = next; detail = reason;
         try { delegate.stop(); }
         catch (RuntimeException | LinkageError failure) {
             state = State.FAILED;
             detail = reason + "; cleanup: " + failure.getClass().getSimpleName() + ": " + failure.getMessage();
         }
-        return false;
     }
 }

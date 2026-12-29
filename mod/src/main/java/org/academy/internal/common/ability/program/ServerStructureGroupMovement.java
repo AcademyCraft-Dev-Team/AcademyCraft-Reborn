@@ -27,6 +27,7 @@ import java.util.*;
 import java.util.function.Supplier;
 
 import static org.academy.api.common.ability.program.ProgramStructureOrientationRuntime.Operation;
+import static org.academy.api.server.ability.WorldBlockTargets.hasChunkAt;
 
 public final class ServerStructureGroupMovement implements AutoCloseable {
 
@@ -75,7 +76,10 @@ public final class ServerStructureGroupMovement implements AutoCloseable {
 
     @Nullable String rejection() {
         var block = BlockPos.containing(target);
-        if (!host.isInWorldBounds(block) || !host.hasChunkAt(block) || !host.getWorldBorder().isWithinBounds(block)) return "group_target_unavailable";
+        if (!host.isInWorldBounds(block) || !hasChunkAt(host, block)
+                || !host.getWorldBorder().isWithinBounds(block)) {
+            return "group_target_unavailable";
+        }
         if (!reach.permitsPoint(host, target)) return "group_target_out_of_range";
         var settings = profile.get();
         if (settings.mode() == Mode.MAGNETIC && settings.participation() <= 0) return "no_magnetic_participation";

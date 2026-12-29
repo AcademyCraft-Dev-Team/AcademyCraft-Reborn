@@ -5,9 +5,9 @@ import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.renderpearl.api.pipeline.PrimitiveTopology;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.client.renderer.Sheets;
 import net.minecraft.client.renderer.rendertype.RenderType;
 import net.minecraft.client.renderer.rendertype.RenderTypes;
-import net.minecraft.client.renderer.texture.TextureAtlas;
 import net.minecraft.core.BlockPos;
 import net.minecraft.tags.BlockTags;
 import net.minecraft.world.level.block.SoundType;
@@ -70,7 +70,7 @@ final class BeamFracture {
             var v2 = vertex(intoHole.scale(span*.65),ridge.u0,ridge.v1,normal);
             var velocity = outward.scale(exit ? 2.4 : 1.05).add(intoHole.scale(.8)).add(0,.45,0);
             emit(v0,v1,v2,normal,Math.min(span*.42,.06),center,velocity,
-                    RenderTypes.entityTranslucent(TextureAtlas.LOCATION_BLOCKS),level.getGameTime());
+                    RenderTypes.entityTranslucent(Sheets.BLOCKS_MAPPER.sheet()),level.getGameTime());
         }
     }
 

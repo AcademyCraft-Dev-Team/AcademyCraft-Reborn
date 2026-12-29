@@ -3,9 +3,9 @@ package org.academy.mixin.client;
 import com.llamalad7.mixinextras.sugar.Local;
 import com.mojang.renderpearl.api.textures.GpuSampler;
 import net.minecraft.client.renderer.LevelRenderer;
+import net.minecraft.client.renderer.Sheets;
 import net.minecraft.client.renderer.chunk.ChunkSectionLayerGroup;
 import net.minecraft.client.renderer.chunk.ChunkSectionsToRender;
-import net.minecraft.client.renderer.texture.TextureAtlas;
 import net.minecraft.client.renderer.texture.TextureManager;
 import org.academy.api.client.render.post.WorldSurfaceMasks;
 import org.jspecify.annotations.Nullable;
@@ -29,7 +29,7 @@ public abstract class MixinChunkSectionsSurfaceMask {
             render.run();
             var sampler = chunkLayerSampler;
             if (sampler == null) return;
-            var atlas = textureManager.getTexture(TextureAtlas.LOCATION_BLOCKS).getTextureView();
+            var atlas = textureManager.getTexture(Sheets.BLOCKS_MAPPER.sheet()).getTextureView();
             WorldSurfaceMasks.captureMasks(sampler, atlas, pass ->
                     chunks.renderGroup(ChunkSectionLayerGroup.TRANSLUCENT, pass, sampler, atlas, false));
         };

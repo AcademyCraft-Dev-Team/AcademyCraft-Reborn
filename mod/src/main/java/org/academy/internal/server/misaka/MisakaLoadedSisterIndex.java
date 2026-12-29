@@ -165,7 +165,7 @@ public final class MisakaLoadedSisterIndex {
             return previous;
         }
 
-        @Override public synchronized boolean remove(Object key, Object expected) {
+        @Override public synchronized boolean remove(Object key, @Nullable Object expected) {
             if (expected == null || get(key) != expected) return false;
             remove(key);
             return true;
@@ -178,7 +178,7 @@ public final class MisakaLoadedSisterIndex {
         }
     }
 
-    private static boolean isUnavailable(MisakaSisterEntity sister) {
+    private static boolean isUnavailable(@Nullable MisakaSisterEntity sister) {
         return sister == null || sister.isRemoved() || sister.level().isClientSide();
     }
 }

@@ -189,8 +189,7 @@ public final class PlayerData implements AbilityPlayerData {
     }
 
     public Map<String, SkillData> getMutableSkillDataMap() {
-        if (!isStateMutationCallerAllowed("getMutableSkillDataMap")) return Map.of();
-        return skillDataMap;
+        return isStateMutationCallerAllowed("getMutableSkillDataMap") ? skillDataMap : Map.of();
     }
 
     public Optional<Boolean> getPersistedSkillEnabled(String skillId) {
@@ -252,9 +251,11 @@ public final class PlayerData implements AbilityPlayerData {
         if (key.type().isInstance(existing)) {
             return key.type().cast(existing);
         }
-        T loaded = null;
+        T loaded;
         var raw = addonStatesMap().get(key.id().toString());
-        if (raw != null && !raw.isJsonNull()) {
+        if (raw == null || raw.isJsonNull()) {
+            loaded = null;
+        } else {
             try {
                 loaded = WorldData.createGson().fromJson(raw, key.type());
             } catch (RuntimeException ignored) {
@@ -396,8 +397,7 @@ public final class PlayerData implements AbilityPlayerData {
     }
 
     public List<AbilityData.CpOccupationData> getMutableCpOccupations() {
-        if (!isStateMutationCallerAllowed("getMutableCpOccupations")) return List.of();
-        return cpOccupations;
+        return isStateMutationCallerAllowed("getMutableCpOccupations") ? cpOccupations : List.of();
     }
 
     public void setCpOccupations(List<AbilityData.CpOccupationData> cpOccupations) {

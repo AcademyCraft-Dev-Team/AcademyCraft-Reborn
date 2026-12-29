@@ -270,19 +270,17 @@ public final class AbilityProgramEditorClient {
         if (encoded == null || encoded.isBlank()) return ProgramBook.empty(SLOT_COUNT);
         try {
             var decoded = ProgramBookCodec.decode(Base64.getDecoder().decode(encoded));
-            if (decoded.valid()) {
-                var book = decoded.book();
-                if (book.schemaVersion() == ProgramBook.CURRENT_SCHEMA_VERSION
-                        && !book.slots().isEmpty()
-                        && book.slots().size() <= SLOT_COUNT
-                        && book.hasCompatiblePrograms(category)) {
-                    var definition = AbilityProgramDefinitions.find(category);
-                    if (definition != null) {
-                        var lookup = definition.nodeLookup();
-                        book = ProgramStoredGraphRecovery.book(ProgramGraphMigrations.migrateBook(book, category, lookup), lookup);
-                    }
-                    return book.resize(SLOT_COUNT);
+            var book = decoded.valid() ? decoded.book() : null;
+            if (book != null && book.schemaVersion() == ProgramBook.CURRENT_SCHEMA_VERSION
+                    && !book.slots().isEmpty()
+                    && book.slots().size() <= SLOT_COUNT
+                    && book.hasCompatiblePrograms(category)) {
+                var definition = AbilityProgramDefinitions.find(category);
+                if (definition != null) {
+                    var lookup = definition.nodeLookup();
+                    book = ProgramStoredGraphRecovery.book(ProgramGraphMigrations.migrateBook(book, category, lookup), lookup);
                 }
+                return book.resize(SLOT_COUNT);
             }
         } catch (IllegalArgumentException ignored) {
 
@@ -327,9 +325,10 @@ public final class AbilityProgramEditorClient {
         if (encoded.isEmpty() || encoded.length() > ((ProgramBookCodec.MAX_BOOK_ENCODED_BYTES + 2) / 3) * 4) return null;
         try {
             var decoded = ProgramBookCodec.decode(Base64.getDecoder().decode(encoded));
-            if (decoded.valid() && decoded.book().schemaVersion() == ProgramBook.CURRENT_SCHEMA_VERSION
-                    && decoded.book().slots().size() == 1) {
-                var draft = decoded.book().slot(0).program();
+            var book = decoded.valid() ? decoded.book() : null;
+            if (book != null && book.schemaVersion() == ProgramBook.CURRENT_SCHEMA_VERSION
+                    && book.slots().size() == 1) {
+                var draft = book.slot(0).program();
                 if (draft != null && draft.schemaVersion() == AbilityProgram.CURRENT_SCHEMA_VERSION
                         && draft.category().equals(category)) {
                     var definition = AbilityProgramDefinitions.find(category);
@@ -453,6 +452,10 @@ public final class AbilityProgramEditorClient {
         }
     }
 
+    private static boolean matchesCategory(@Nullable AbilityCategory current, Identifier category) {
+        return current != null && current.getKey().equals(category);
+    }
+
     public static void handleSync(Identifier category, byte[] encoded, boolean dismissedStarter) {
         try (var scope = ProgramNetworkMetrics.begin(ProgramNetworkMetrics.Kind.SYNC,
                 ProgramNetworkMetrics.Phase.CLIENT_SYNC_APPLY)) {
@@ -514,8 +517,7 @@ public final class AbilityProgramEditorClient {
         var currentCategory = AbilitySystemClient.category;
         if (screen != null
                 && Minecraft.getInstance().gui.screen() == screen
-                && currentCategory != null
-                && currentCategory.getKey().equals(category)) {
+                && matchesCategory(currentCategory, category)) {
             var editable = state.editable(selected);
             screen.applyServerState(selected, editable == null ? emptyProgram(player.getUUID(), category, selected) : editable,
                     state.saved.revision());
@@ -537,8 +539,7 @@ public final class AbilityProgramEditorClient {
         var currentCategory = AbilitySystemClient.category;
         if (screen != null
                 && minecraft.gui.screen() == screen
-                && currentCategory != null
-                && currentCategory.getKey().equals(category)) {
+                && matchesCategory(currentCategory, category)) {
             minecraft.gui.setScreen(null);
         }
     }
@@ -633,7 +634,7 @@ public final class AbilityProgramEditorClient {
             }
             var currentCategory = AbilitySystemClient.category;
             if (displayedRun && screen != null && Minecraft.getInstance().gui.screen() == screen
-                    && currentCategory != null && currentCategory.getKey().equals(category)) {
+                    && matchesCategory(currentCategory, category)) {
                 screen.applyRunTrace(slot, trace, traceTruncated);
                 screen.applyProgramResult(slot, revision, null, nodeId,
                         code == AbilityProgramManager.ResultCode.EXECUTION_FAILED
@@ -702,8 +703,7 @@ public final class AbilityProgramEditorClient {
         var currentCategory = AbilitySystemClient.category;
         if (screen != null
                 && Minecraft.getInstance().gui.screen() == screen
-                && currentCategory != null
-                && currentCategory.getKey().equals(category)
+                && matchesCategory(currentCategory, category)
                 && (!runtimeFeedback || displayedRun)) {
             screen.applyProgramResult(
                     slot,

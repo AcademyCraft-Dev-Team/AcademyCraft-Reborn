@@ -128,10 +128,10 @@ public final class ProgramVm {
                 invocation.get().captureAttention(player);
                 invocation.get().captureCasterSight(player);
             }
-            var library = invocation.map(ProgramInvocationContext::packages).orElse(null);
-            if (library != null) context.bindPackages((call, inputs, pure) ->
-                    invokePackage(context.nodeId(), call, inputs, pure, library, gameTime, budget, executors, attachment),
-                    packageFrame, packagePath);
+            invocation.map(ProgramInvocationContext::packages).ifPresent(library ->
+                    context.bindPackages((call, inputs, pure) ->
+                            invokePackage(context.nodeId(), call, inputs, pure, library, gameTime, budget, executors, attachment),
+                            packageFrame, packagePath));
             var trace = packageFrame == null ? invocation.map(ProgramInvocationContext::runTrace).orElse(null) : null;
             while (true) {
 
@@ -140,7 +140,7 @@ public final class ProgramVm {
                 }
                 var node = program.nodes().get(currentNodeId);
                 if (node == null) return fail(ProgramVmDiagnostic.INVALID_FLOW_OUTPUT);
-                if (!budget.tryConsume()) {
+                if (budget.consumeFailed()) {
                     suspensionKind = ProgramRunStatus.WaitKind.FUEL;
                     suspensionSource = currentNodeId;
                     return new ProgramVmResult(
@@ -226,7 +226,7 @@ public final class ProgramVm {
                             if (result != null) return result;
                         }
                         case CALL -> {
-                            var target = program.flowEndpoint(node.id(), step.flowOutput());
+                            var target = program.flowEndpoint(node.id(), Objects.requireNonNull(step.flowOutput()));
                             if (target == null) {
                                 currentNodeId = node.id();
                                 currentFlowInput = "flow";
@@ -236,7 +236,7 @@ public final class ProgramVm {
                             }
                         }
                         case CONTINUE, YIELD -> {
-                            var target = program.flowEndpoint(node.id(), step.flowOutput());
+                            var target = program.flowEndpoint(node.id(), Objects.requireNonNull(step.flowOutput()));
                             var terminalYield = false;
                             if (target == null) {
                                 if (returnNodes.isEmpty()) {
@@ -304,8 +304,9 @@ public final class ProgramVm {
                 }
                 var definition = AbilityProgramDefinitions.require(library.category());
                 var compiled = definition.compile(target.program(), library.capabilities());
-                if (!compiled.valid()) throw packageFailure("package_compile_failed", name);
-                if (pure && compiled.program().nodes().values().stream().anyMatch(node ->
+                var compiledProgram = compiled.valid() ? compiled.program() : null;
+                if (compiledProgram == null) throw packageFailure("package_compile_failed", name);
+                if (pure && compiledProgram.nodes().values().stream().anyMatch(node ->
                         node.role().requiresFlow() && !node.typeId().equals(ProgramPackageNodes.RETURN))) {
                     throw packageFailure("package_requires_flow", name);
                 }
@@ -317,16 +318,17 @@ public final class ProgramVm {
                 }
                 var path = new ArrayList<>(packagePath);
                 path.add(name);
-                child = new Session(compiled.program(), variables, List.copyOf(path),
+                child = new Session(compiledProgram, variables, List.copyOf(path),
                         new ProgramVmContext.PackageFrame(bound, required, pure ? "flow" : currentFlowInput,
                                 exit -> pure || program.flowEndpoint(nodeId, exit) != null));
                 packageCalls.put(nodeId, child);
             }
+            var childFrame = Objects.requireNonNull(child.packageFrame);
             var result = child.resumeExportedBody();
             if (result == null) result = child.runSlice(gameTime, budget, executors, attachment);
             if (result == null) {
-                return ProgramNodeStep.call(Objects.requireNonNull(child.packageFrame.outlet),
-                        Objects.requireNonNull(child.packageFrame.outputs));
+                return ProgramNodeStep.call(Objects.requireNonNull(childFrame.outlet),
+                        Objects.requireNonNull(childFrame.outputs));
             }
             switch (result.status()) {
                 case FUEL_EXHAUSTED -> throw new FuelExhausted();
@@ -352,13 +354,13 @@ public final class ProgramVm {
                             && frame.invocation().map(ProgramInvocationContext::loopStopRequested).orElse(false)) {
                         return ProgramNodeStep.stop();
                     }
-                    var outputs = child.packageFrame.outputs;
+                    var outputs = childFrame.outputs;
                     if (outputs == null && pure) {
                         throw packageFailure("package_outputs_unavailable", child.packagePath.getLast());
                     }
                     var values = outputs == null ? Map.<String, ProgramValue<?>>of() : outputs;
                     if (pure) return ProgramNodeStep.data(values);
-                    if (child.packageFrame.outlet != null) return ProgramNodeStep.next(child.packageFrame.outlet, values);
+                    if (childFrame.outlet != null) return ProgramNodeStep.next(childFrame.outlet, values);
                     return call.signature().outputs().stream().anyMatch(port -> port.type().equals(ProgramValueTypes.FLOW))
                             ? ProgramNodeStep.stop() : ProgramNodeStep.next("flow", values);
                 }
@@ -571,7 +573,7 @@ public final class ProgramVm {
                         return value;
                     }
                 }
-                if (!fuel.tryConsume()) throw new FuelExhausted();
+                if (fuel.consumeFailed()) throw new FuelExhausted();
                 var executor = executors.find(source.typeId());
                 if (executor == null) {
                     throw new ExecutionFailure(ProgramVmDiagnostic.MISSING_EXECUTOR, source.id(), output.port(), null);
@@ -601,10 +603,10 @@ public final class ProgramVm {
                                        HashSet<Integer> evaluated, Fuel fuel) {
             var selection = new SpatialSelection(chain.filters().getLast().id());
             var query = chain.query();
-            if (!fuel.tryConsume()) throw new FuelExhausted();
+            if (fuel.consumeFailed()) throw new FuelExhausted();
             var inputs = resolveInputs(query, context, executors, dataCache, evaluated, fuel);
             for (var filter : chain.filters()) {
-                if (!fuel.tryConsume()) throw new FuelExhausted();
+                if (fuel.consumeFailed()) throw new FuelExhausted();
                 var options = resolveInputs(filter, context, executors, dataCache, evaluated, fuel, true);
                 selectionStep(filter, options, context, executors, selection);
             }
@@ -838,10 +840,10 @@ public final class ProgramVm {
             this.remaining = remaining;
         }
 
-        private boolean tryConsume() {
-            if (remaining <= 0) return false;
+        private boolean consumeFailed() {
+            if (remaining <= 0) return true;
             remaining--;
-            return true;
+            return false;
         }
     }
 
@@ -853,10 +855,6 @@ public final class ProgramVm {
         private final int nodeId;
         private final @Nullable String port;
         private final @Nullable String detail;
-
-        private ExecutionFailure(ProgramVmDiagnostic diagnostic) {
-            this(diagnostic, -1, null, null);
-        }
 
         private ExecutionFailure(ProgramVmDiagnostic diagnostic, int nodeId) {
             this(diagnostic, nodeId, null, null);

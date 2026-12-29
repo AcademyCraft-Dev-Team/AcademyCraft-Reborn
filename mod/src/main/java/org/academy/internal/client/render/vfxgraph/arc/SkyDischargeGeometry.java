@@ -1,5 +1,6 @@
 package org.academy.internal.client.render.vfxgraph.arc;
 
+import org.academy.api.client.render.vfxgraph.VfxNoise;
 import org.joml.Vector3f;
 
 /**
@@ -85,11 +86,7 @@ public final class SkyDischargeGeometry {
      * Stable [0,1) value without consuming another emitter's random stream.
      */
     public static float unit(long seed, int index) {
-        var x = seed + index * 0x9E3779B97F4A7C15L;
-        x = (x ^ (x >>> 30)) * 0xBF58476D1CE4E5B9L;
-        x = (x ^ (x >>> 27)) * 0x94D049BB133111EBL;
-        x ^= x >>> 31;
-        return (x >>> 40) / 16777216f;
+        return VfxNoise.unit(seed, index);
     }
 
     private static float noise(float position, long seed) {

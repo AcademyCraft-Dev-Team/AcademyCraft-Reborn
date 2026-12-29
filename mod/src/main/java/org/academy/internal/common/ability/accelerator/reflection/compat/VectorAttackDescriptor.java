@@ -28,9 +28,7 @@ public record VectorAttackDescriptor(
         Objects.requireNonNull(attribution, "attribution");
         Objects.requireNonNull(tier, "tier");
         Objects.requireNonNull(confidence, "confidence");
-        executionPolicy = executionPolicy == null
-                ? VectorExecutionPolicy.safeDefault()
-                : executionPolicy;
+        if (executionPolicy == null) executionPolicy = VectorExecutionPolicy.safeDefault();
         direction = normalizeFinite(direction);
         if (!Double.isFinite(range) || range < 0.0) range = 0.0;
         range = Math.min(range, executionPolicy.maximumRange());

@@ -209,10 +209,9 @@ public final class Darkmatter extends AbilityCategory {
                 var iterator = EFFECTS.values().iterator();
                 while (iterator.hasNext()) {
                     var visual = iterator.next();
-                    if (!visual.valid()) {
-                        visual.effect.stop();
-                        iterator.remove();
-                    }
+                    if (visual.valid()) continue;
+                    visual.effect.stop();
+                    iterator.remove();
                 }
             }
 
@@ -498,8 +497,11 @@ public final class Darkmatter extends AbilityCategory {
                 }
 
                 boolean sampleSubject(int index, float u, float v, Vector3f p, Vector3f n) {
-                    if (state.kind == Kind.GENERATION || state.kind == Kind.ELIMINATION || state.kind == Kind.SHAPING || state.kind == Kind.PHASE_TUNING)
-                        return sampleFormation(index, u, v, p, n);
+                    if (state.kind == Kind.GENERATION || state.kind == Kind.ELIMINATION
+                            || state.kind == Kind.SHAPING || state.kind == Kind.PHASE_TUNING) {
+                        sampleFormation(index, u, v, p, n);
+                        return true;
+                    }
                     if (state.kind == Kind.REPAIR) return sampleRepair(index, u, v, p, n);
                     if (state.kind == Kind.DISASSEMBLE) return sampleDisassembly(index, u, v, p, n);
                     if (posedAvailable) {
@@ -610,7 +612,7 @@ public final class Darkmatter extends AbilityCategory {
                 }
                 static int directionOrdinal(int face) { return switch (face) { case 0 -> 4; case 1 -> 5; case 2 -> 0; case 3 -> 1; case 4 -> 2; default -> 3; }; }
 
-                boolean sampleFormation(int index, float u, float v, Vector3f p, Vector3f n) {
+                void sampleFormation(int index, float u, float v, Vector3f p, Vector3f n) {
                     SurfaceSampler.box(index, u, v, formationMin, formationMax, identity, p, n);
                     if (state.kind == Kind.GENERATION || state.kind == Kind.ELIMINATION) {
                         float outward = state.kind == Kind.ELIMINATION ? progress : 1 - progress;
@@ -622,7 +624,6 @@ public final class Darkmatter extends AbilityCategory {
                     } else p.fma((1 - density) * .05f * (float) Math.sin(visualAge * 5 + index), n);
                     formationTransform.transformPosition(p);
                     formationTransform.transformDirection(n).normalize();
-                    return true;
                 }
 
             }
@@ -792,7 +793,7 @@ public final class Darkmatter extends AbilityCategory {
                             && (actor == null || !actor.isRemoved() && actor.isAlive() && level.getEntity(actor.getId()) == actor);
                 }
 
-                boolean render(ActiveEffect active, GraphCamera camera, float partialTick) {
+                boolean render(ActiveEffect active, GraphCamera camera, float ignoredPartialTick) {
                     if (!valid()) return false;
                     active.setPosition(origin);
                     active.setRotation(rotation);

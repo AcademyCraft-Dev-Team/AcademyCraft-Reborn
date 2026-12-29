@@ -16,7 +16,7 @@ public final class VanillaLightningEffects {
         trigger(level, impact, cause, true);
     }
 
-    public static void trigger(ServerLevel level, Vec3 impact, @Nullable ServerPlayer cause, boolean ignite) {
+    public static void trigger(@Nullable ServerLevel level, @Nullable Vec3 impact, @Nullable ServerPlayer cause, boolean ignite) {
         if (level == null || impact == null || !isFinite(impact)
                 || !level.isLoaded(BlockPos.containing(impact))) return;
 

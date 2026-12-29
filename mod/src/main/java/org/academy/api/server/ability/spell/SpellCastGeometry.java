@@ -10,6 +10,7 @@ import org.jspecify.annotations.Nullable;
 
 import java.util.Objects;
 
+import static org.academy.api.server.ability.WorldBlockTargets.hasChunkAt;
 import static org.academy.api.server.ability.spell.SpellGeometryException.Reason.*;
 
 public final class SpellCastGeometry {
@@ -38,21 +39,21 @@ public final class SpellCastGeometry {
         var resolved = resolve(request, caster.getEyePosition(), caster.getLookAngle(), unbounded);
         if (request.origin() != null) {
             var originPos = BlockPos.containing(resolved.origin);
-            if (!level.hasChunkAt(originPos)
+            if (!hasChunkAt(level, originPos)
                     || (unbounded && !level.mayInteract(caster, originPos))) {
                 throw new SpellGeometryException(INVALID_INPUT, "Origin chunk is not loaded");
             }
         }
         if (request.endpoint() != null) {
             var endpointPos = BlockPos.containing(request.endpoint());
-            if (!level.hasChunkAt(endpointPos)
+            if (!hasChunkAt(level, endpointPos)
                     || (unbounded && !level.mayInteract(caster, endpointPos))) {
                 throw new SpellGeometryException(INVALID_INPUT, "Endpoint chunk is not loaded");
             }
         }
         if (unbounded && target != null) {
             var targetPos = target.blockPosition();
-            if (!level.hasChunkAt(targetPos) || !level.mayInteract(caster, targetPos)) {
+            if (!hasChunkAt(level, targetPos) || !level.mayInteract(caster, targetPos)) {
                 throw new SpellGeometryException(TARGET_UNREACHABLE, "Target chunk is not loaded");
             }
         }

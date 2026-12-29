@@ -34,6 +34,8 @@ import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
 
+import static org.academy.api.server.ability.WorldBlockTargets.hasChunkAt;
+
 public final class NativeStructurePlacementCollision {
     private static final int MAX_BLOCK_VISITS = 4_096;
     private static final int MAX_STATE_READS = 8_192;
@@ -324,7 +326,7 @@ public final class NativeStructurePlacementCollision {
 
         private void check(BlockPos pos) {
             budget.read();
-            if (!level.hasChunkAt(pos)) throw new Denied();
+            if (!hasChunkAt(level, pos)) throw new Denied();
         }
 
         @Override public BlockState getBlockState(BlockPos pos) {

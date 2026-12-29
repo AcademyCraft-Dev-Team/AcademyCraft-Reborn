@@ -174,7 +174,7 @@ public class AbilityConfig implements AbilitySettings {
                 || object.has("maxStacks") || object.has("enabled");
     }
 
-    private static void migrateFloatMap(SkillSettings settings) {
+    private static void migrateFloatMap(@Nullable SkillSettings settings) {
         if (settings == null) return;
         if (settings.damageMultiplier == 1.0f) {
             settings.damageMultiplier = settings.floatMap.getOrDefault(

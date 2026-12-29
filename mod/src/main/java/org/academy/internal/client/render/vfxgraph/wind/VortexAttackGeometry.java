@@ -16,7 +16,6 @@ public final class VortexAttackGeometry {
     private final float[] whipX = new float[WHIP_SEGMENTS + 1];
     private final float[] whipY = new float[WHIP_SEGMENTS + 1];
     private final float[] whipZ = new float[WHIP_SEGMENTS + 1];
-    private final Vector3f idle = new Vector3f();
     private final Vector3f direction = new Vector3f();
     private final Vector3f swingNormal = new Vector3f();
     private final Vector3f before = new Vector3f();

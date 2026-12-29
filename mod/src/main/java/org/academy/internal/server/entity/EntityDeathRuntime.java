@@ -49,7 +49,7 @@ public final class EntityDeathRuntime {
         return COMPLETED.contains(target) || VANILLA_DEATH_OBSERVED.contains(target);
     }
 
-    public static boolean complete(ServerLevel level, @Nullable LivingEntity target, DamageSource source) {
+    public static boolean complete(@Nullable ServerLevel level, @Nullable LivingEntity target, @Nullable DamageSource source) {
         if (level == null || target == null || source == null) return false;
         if (target.level() != level || !level.getServer().isSameThread()) {
             throw new IllegalStateException("Lethal death settlement requires the owning server thread");

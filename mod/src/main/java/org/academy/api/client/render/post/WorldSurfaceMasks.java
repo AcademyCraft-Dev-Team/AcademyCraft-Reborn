@@ -117,8 +117,7 @@ public final class WorldSurfaceMasks {
     }
 
     public static void captureMasks(GpuSampler sampler, GpuTextureView atlas, Consumer<RenderPass> drawTranslucent) {
-        if (!active()) return;
-        var sceneDepth = sceneDepth();
+        var sceneDepth = active() ? sceneDepth() : null;
         if (sceneDepth == null) return;
         ensureTargets();
         if (IrisIntegration.isShaderPackInUse()) {

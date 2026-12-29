@@ -70,12 +70,10 @@ public final class MisakaNetworkRegistry extends SavedData {
     ) {
         var registry = new MisakaNetworkRegistry();
         registry.dataVersion = Math.max(dataVersion, CURRENT_DATA_VERSION);
-        networks.forEach((id, meta) -> registry.networks.put(id, meta == null ? new NetworkMeta(id) : meta));
+        networks.forEach(registry.networks::put);
         nodeBinding.forEach((pos, id) -> {
-            if (pos != null && id != null) {
-                registry.nodeBinding.put(pos.immutable(), id);
-                registry.networks.putIfAbsent(id, new NetworkMeta(id));
-            }
+            registry.nodeBinding.put(pos.immutable(), id);
+            registry.networks.putIfAbsent(id, new NetworkMeta(id));
         });
         return registry;
     }

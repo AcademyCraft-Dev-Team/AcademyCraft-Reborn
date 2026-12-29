@@ -437,7 +437,7 @@ public abstract class Skill {
         }
     }
 
-    public final boolean enableReplacingMaintenance(ServerPlayer player, Collection<Skill> replacedSkills) {
+    public final boolean enableReplacingMaintenance(ServerPlayer player, @Nullable Collection<Skill> replacedSkills) {
         if (replacedSkills == null || !isStateMutationCallerAllowed("enableReplacingMaintenance", getClass())) return false;
         for (var replaced : replacedSkills) {
             if (replaced == null || !isStateMutationCallerAllowed("enableReplacingMaintenance", replaced.getClass())) return false;

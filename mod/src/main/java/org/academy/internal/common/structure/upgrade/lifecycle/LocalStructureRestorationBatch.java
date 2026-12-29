@@ -120,8 +120,8 @@ public final class LocalStructureRestorationBatch {
                 var id = new SubLevelId(job.current.id());
                 var body = runtime == null ? null : runtime.get(id).orElse(null);
                 if (body == null) {
-                    if (runtime != null && !runtime.hasPersisted(id)) absent(job);
-                    else retain(job, "persisted_structure_unavailable");
+                    if (runtime == null || runtime.hasPersisted(id)) retain(job, "persisted_structure_unavailable");
+                    else absent(job);
                     return;
                 }
                 var image = runtime.view(id).cells();

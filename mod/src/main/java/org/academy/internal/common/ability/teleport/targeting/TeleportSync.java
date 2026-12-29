@@ -63,7 +63,7 @@ public final class TeleportSync {
     }
 
     private static @Nullable Entity teleportResolved(
-            Entity entity, ServerLevel destinationLevel, Vec3 destination,
+            @Nullable Entity entity, @Nullable ServerLevel destinationLevel, @Nullable Vec3 destination,
             float yaw, float pitch, boolean preserveViewRotation
     ) {
         if (entity == null || destinationLevel == null || destination == null

@@ -43,8 +43,9 @@ public final class AbilitySoundFeedback {
     public static void playThrottled(LivingEntity actor, Vec3 position, String channelKey, int cooldownTicks,
                                      SoundEvent sound, SoundSource source, float volume, float pitch) {
         if (!(actor.level() instanceof ServerLevel level)) return;
-        if (!tryAcquire(level, actor, channelKey, cooldownTicks)) return;
-        play(level, position, sound, source, volume, pitch);
+        if (tryAcquire(level, actor, channelKey, cooldownTicks)) {
+            play(level, position, sound, source, volume, pitch);
+        }
     }
 
     public static boolean tryAcquire(ServerLevel level, LivingEntity actor, String channelKey, int cooldownTicks) {

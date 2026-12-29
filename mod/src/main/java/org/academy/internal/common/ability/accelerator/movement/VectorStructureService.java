@@ -48,6 +48,8 @@ import java.util.*;
 import java.util.function.BiFunction;
 import java.util.function.BiPredicate;
 
+import static org.academy.api.server.ability.WorldBlockTargets.hasChunkAt;
+
 public final class VectorStructureService {
     private static final int NATIVE_CELL_BUDGET = 128;
     private static final int TRACTION_LEASE_TICKS = 20;
@@ -269,7 +271,6 @@ public final class VectorStructureService {
             session.stiffness = settings.stiffness();
             session.damping = settings.damping();
             session.maxForce = settings.maxForce();
-            session.liftStartY = point.y;
             session.liftTarget = point;
             session.stage = Stage.LIFTING;
             session.expiresAt = level.getGameTime() + KineticThrow.HOVER_TICKS;
@@ -382,7 +383,7 @@ public final class VectorStructureService {
         if (isInvalidVector(target)) return ProgramResult.rejected("invalid_target");
         var level = player.level();
         var block = BlockPos.containing(target);
-        if (!level.hasChunkAt(block) || !level.getWorldBorder().isWithinBounds(block)) {
+        if (!hasChunkAt(level, block) || !level.getWorldBorder().isWithinBounds(block)) {
             return ProgramResult.rejected("target_unavailable");
         }
         var canProject = ProgramSpacePolicy.canProject(player);
@@ -415,7 +416,7 @@ public final class VectorStructureService {
         var permitted = canProject
                 ? StructureQueries.proximity(level, reference, player.position()).filter(hit ->
                         hit.runtimeId().equals(runtimeId)
-                                && level.hasChunkAt(BlockPos.containing(hit.closestPoint()))
+                                && hasChunkAt(level, BlockPos.containing(hit.closestPoint()))
                                 && level.mayInteract(player, BlockPos.containing(hit.closestPoint()))).isPresent()
                 : areas.stream().anyMatch(area ->
                         StructureQueries.proximity(level, reference, area.center()).filter(hit ->
@@ -709,8 +710,8 @@ public final class VectorStructureService {
         double depth = KineticThrow.verticalRadius(tier);
         int upper = KineticThrow.cylinderHeight(tier);
         if (plannedLift) {
-            depth = Math.max(0.5, Math.min(depth, seed.getY() - level.getMinY()));
-            upper = Math.max(1, Math.min(upper, level.getMaxY() - seed.getY()));
+            depth = Math.clamp(seed.getY() - level.getMinY(), 0.5, depth);
+            upper = Math.clamp(level.getMaxY() - seed.getY(), 1, upper);
         }
         var selection = BlockStructureApi.selectLowerEllipsoidWithUpperCylinder(
                 level,
@@ -811,7 +812,7 @@ public final class VectorStructureService {
         return handle != null && handle.runtimeId().equals(runtimeId);
     }
 
-    private static boolean isInvalidVector(Vec3 value) {
+    private static boolean isInvalidVector(@Nullable Vec3 value) {
         return value == null
                 || !Double.isFinite(value.x)
                 || !Double.isFinite(value.y)
@@ -844,7 +845,7 @@ public final class VectorStructureService {
 
         if (expired) return;
         if (held.stage == Stage.LIFTING && held.lifted) SkillSounds.KINETIC_THROW_HOVER.loop(player);
-            if (held.stage == Stage.FLYING) SkillSounds.KINETIC_THROW_TRAVEL.loop(player);
+        if (held.stage == Stage.FLYING) SkillSounds.KINETIC_THROW_TRAVEL.loop(player);
         switch (held.stage) {
             case AWAITING_PHYSICS -> tickAwaitingPhysics(player, held);
             case LIFTING -> tickLifting(player, held);
@@ -1050,7 +1051,6 @@ public final class VectorStructureService {
         var plan = new KineticLiftProfile.LiftTarget(tier, capture.liftHeight(), sourceCenter,
                 sourceCenter.add(0, capture.liftHeight(), 0));
         held.liftPlan = plan;
-        held.liftStartY = plan.sourceWorldCenterOfMass().y;
         held.liftTarget = plan.targetWorldCenterOfMass();
         held.controlTarget = held.liftTarget;
 
@@ -1088,7 +1088,6 @@ public final class VectorStructureService {
         traceLiftProbeBaseline(player, reference, motion, sourceOrigin, plan.sourceWorldCenterOfMass());
         held.liftPlan = plan;
         held.holdPose = StructurePose.identity(sourceOrigin);
-        held.liftStartY = plan.sourceWorldCenterOfMass().y;
         held.liftTarget = plan.targetWorldCenterOfMass();
         held.controlTarget = held.liftTarget;
         held.expiresAt = level.getGameTime() + KineticThrow.HOVER_TICKS;
@@ -1237,7 +1236,6 @@ public final class VectorStructureService {
         var plan = SubLevelEnhancementBootstrap.KINETIC_LIFT.planTarget(Mth.clamp(held.tier, 0, 2),
                 new KineticLiftProfile.SourceBaseline(motion.pose(), motion.localCenterOfMass()));
         held.liftPlan = plan;
-        held.liftStartY = plan.sourceWorldCenterOfMass().y;
         held.liftTarget = plan.targetWorldCenterOfMass();
         held.controlTarget = KineticStructureControl.gravityCompensatedTarget(held.liftTarget,
                 motion.mass(), settings.stiffness());
@@ -1371,8 +1369,8 @@ public final class VectorStructureService {
             terminate(player.getUUID());
             return;
         }
-        var motion = StructureDynamics.motion(level, held.reference).orElse(null);
-        if (motion != null) held.velocity = motion.linearVelocity();
+        StructureDynamics.motion(level, held.reference)
+                .ifPresent(motion -> held.velocity = motion.linearVelocity());
         if (!held.lifted && StructureCaptureExtractions.arrived(result)) {
             held.lifted = true;
         }
@@ -1493,26 +1491,23 @@ public final class VectorStructureService {
                 level.getWorldBorder().getMaxX(), level.getMaxY(), level.getWorldBorder().getMaxZ());
         var candidate = followBounds(bounds, predicted, motion.linearVelocity(), FOLLOW_LOOKAHEAD_SECONDS,
                 FOLLOW_TRAILING_MARGIN, level.getMinY(), level.getMaxY(), limits);
-        if (candidate == null || candidate.equals(bounds) || !tryRebind(held.region, candidate)) {
+        if (candidate != null && !candidate.equals(bounds) && tryRebind(held.region, candidate)) return;
 
-            var conservative = followBounds(bounds, occupied, motion.linearVelocity(), FOLLOW_LOOKAHEAD_SECONDS,
-                    FOLLOW_TRAILING_MARGIN, level.getMinY(), level.getMaxY(), limits);
-            if (conservative == null || conservative.equals(bounds) || !tryRebind(held.region, conservative)) {
-                try {
-
-                    held.closeControl();
-                    held.region.setVelocity(held.reference, Vec3.ZERO, Vec3.ZERO);
-                    AcademyCraft.LOGGER.warn("Kinetic Throw region follow could not rebase {}; "
-                                    + "linear and angular velocity cleared before ending the session",
-                            held.reference);
-                } catch (RuntimeException | AssertionError | LinkageError failure) {
-                    AcademyCraft.LOGGER.error("Kinetic Throw region follow could not stop motion for {}; "
-                                    + "ending the skill session with the structure retained",
-                            held.reference, failure);
-                } finally {
-                    terminate(player.getUUID());
-                }
-            }
+        var conservative = followBounds(bounds, occupied, motion.linearVelocity(), FOLLOW_LOOKAHEAD_SECONDS,
+                FOLLOW_TRAILING_MARGIN, level.getMinY(), level.getMaxY(), limits);
+        if (conservative != null && !conservative.equals(bounds) && tryRebind(held.region, conservative)) return;
+        try {
+            held.closeControl();
+            held.region.setVelocity(held.reference, Vec3.ZERO, Vec3.ZERO);
+            AcademyCraft.LOGGER.warn("Kinetic Throw region follow could not rebase {}; "
+                            + "linear and angular velocity cleared before ending the session",
+                    held.reference);
+        } catch (RuntimeException | AssertionError | LinkageError failure) {
+            AcademyCraft.LOGGER.error("Kinetic Throw region follow could not stop motion for {}; "
+                            + "ending the skill session with the structure retained",
+                    held.reference, failure);
+        } finally {
+            terminate(player.getUUID());
         }
     }
 
@@ -1867,7 +1862,6 @@ public final class VectorStructureService {
         private Vec3 controlTarget = Vec3.ZERO;
         private KineticLiftProfile.@Nullable LiftTarget liftPlan;
         private @Nullable StructurePose holdPose;
-        private double liftStartY;
         private double stiffness;
         private double damping;
         private double maxForce;

@@ -117,7 +117,7 @@ public final class AerospaceSignalCabinBlockEntity extends MultiBlockEntity
         );
     }
 
-    public static void tick(Level level, BlockPos pos, BlockState state, AerospaceSignalCabinBlockEntity be) {
+    public static void tick(Level level, BlockPos ignoredPos, BlockState ignoredState, AerospaceSignalCabinBlockEntity be) {
         if (level.isClientSide() || !(level instanceof ServerLevel serverLevel) || !be.isMain()) {
             return;
         }
@@ -657,7 +657,7 @@ public final class AerospaceSignalCabinBlockEntity extends MultiBlockEntity
     @Override
     public int receiveEnergy(int maxReceive, boolean simulate) {
         int space = getMaxEnergyStorage() - energyStored;
-        int take = Math.min(space, Math.max(0, maxReceive));
+        int take = Math.clamp(maxReceive, Math.min(0, space), space);
         if (!simulate && take > 0) {
             energyStored += take;
             setChanged();

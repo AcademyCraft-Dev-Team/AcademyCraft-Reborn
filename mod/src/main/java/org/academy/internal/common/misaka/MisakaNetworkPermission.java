@@ -1,5 +1,7 @@
 package org.academy.internal.common.misaka;
 
+import org.jspecify.annotations.Nullable;
+
 public enum MisakaNetworkPermission {
     ACCESS,
     CONFIGURE,
@@ -13,7 +15,7 @@ public enum MisakaNetworkPermission {
     ADMIN,
     OWNER;
 
-    public boolean implies(MisakaNetworkPermission required) {
+    public boolean implies(@Nullable MisakaNetworkPermission required) {
         if (required == null || this == required) {
             return true;
         }
@@ -26,7 +28,7 @@ public enum MisakaNetworkPermission {
         return false;
     }
 
-    public static boolean anyImplies(Iterable<MisakaNetworkPermission> held, MisakaNetworkPermission required) {
+    public static boolean anyImplies(@Nullable Iterable<MisakaNetworkPermission> held, @Nullable MisakaNetworkPermission required) {
         if (held == null || required == null) {
             return false;
         }

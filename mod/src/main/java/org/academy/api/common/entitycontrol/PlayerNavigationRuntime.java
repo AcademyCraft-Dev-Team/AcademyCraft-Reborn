@@ -7,7 +7,6 @@ import java.util.*;
 
 public final class PlayerNavigationRuntime {
     public static final int MAX_GLOBAL_EXPANSIONS_PER_TICK = 1024;
-    private static final Object LOCK = new Object();
     private static volatile List<Registration> registrations = List.of();
     private static long budgetTick = Long.MIN_VALUE;
     private static int remainingBudget;

@@ -36,7 +36,7 @@ class TemporalReplayStateTest {
         try {
             TemporalReplayState.CODEC.encode(buffer, packet);
             assertEquals(Profile.MOTION, packet.profile());
-            buffer.writeEnum(Profile.WORLD);
+            buffer.writeVarInt(Profile.WORLD.ordinal());
             assertEquals(Profile.WORLD, TemporalReplayState.CODEC.decode(buffer).profile());
             assertFalse(buffer.isReadable());
         } finally {

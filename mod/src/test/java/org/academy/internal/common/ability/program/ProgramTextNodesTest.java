@@ -62,28 +62,30 @@ class ProgramTextNodesTest {
 
     @Test
     void dynamicIndexOverridesConfigurationAndEmptyFragmentsHaveAnExistenceSignal() {
+        var context = new ProgramVmContext(0, Map.of(), Map.of(), null);
         var configuration = new CommonProgramNodeCatalog.TextSplitConfiguration("delimiter", "|", 0, true, false);
-        var step = execute(CommonProgramNodeIds.TEXT_SPLIT, configuration, null,
+        var step = execute(CommonProgramNodeIds.TEXT_SPLIT, configuration, context,
                 Map.of("text", text("A||C"), "fragment_index", integer(1)));
         assertEquals("", step.outputs().get("text").value());
         assertEquals(3, step.outputs().get("count").value());
         assertEquals(true, step.outputs().get("exists").value());
-        var missing = execute(CommonProgramNodeIds.TEXT_SPLIT, configuration, null,
+        var missing = execute(CommonProgramNodeIds.TEXT_SPLIT, configuration, context,
                 Map.of("text", text("A||C"), "fragment_index", integer(-1)));
         assertEquals(false, missing.outputs().get("exists").value());
     }
 
     @Test
     void directionIsNormalizedWithoutOverflowAndZeroOrMalformedInputHasNoResult() {
+        var context = new ProgramVmContext(0, Map.of(), Map.of(), null);
         var configuration = new CommonProgramNodeCatalog.TextToVec3Configuration(
                 CommonProgramNodeCatalog.Vec3Kind.DIRECTION, "exact", 0);
         for (var input : List.of("0 0 7", "0 0 1e308", "0 0 1e-300")) {
-            var step = execute(CommonProgramNodeIds.TEXT_TO_VEC3, configuration, null, Map.of("text", text(input)));
+            var step = execute(CommonProgramNodeIds.TEXT_TO_VEC3, configuration, context, Map.of("text", text(input)));
             assertEquals(new ProgramDirection(0, 0, 1), step.outputs().get("result").value());
             assertEquals(true, step.outputs().get("success").value());
         }
         for (var input : List.of("0 0 0", "1e309 0 1", "~ ~ ~", "^1 ~2 ^3")) {
-            var step = execute(CommonProgramNodeIds.TEXT_TO_VEC3, configuration, null, Map.of("text", text(input)));
+            var step = execute(CommonProgramNodeIds.TEXT_TO_VEC3, configuration, context, Map.of("text", text(input)));
             assertEquals(false, step.outputs().get("success").value());
             assertFalse(step.outputs().containsKey("result"));
         }

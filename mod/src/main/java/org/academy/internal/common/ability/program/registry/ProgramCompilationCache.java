@@ -165,7 +165,8 @@ final class ProgramCompilationCache {
             }
             AcademyProfiler.incrementCounter("program.compile.cache_miss");
             var result = compiler.get();
-            if (!result.valid() || result.program().nodes().values().stream()
+            var compiled = result.valid() ? result.program() : null;
+            if (compiled == null || compiled.nodes().values().stream()
                     .anyMatch(node -> !immutableConfiguration(node.configuration(), 0))) {
                 AcademyProfiler.incrementCounter("program.compile.cache_bypass");
                 AcademyProfiler.incrementCounter("program.compile.cache_result_not_admitted");

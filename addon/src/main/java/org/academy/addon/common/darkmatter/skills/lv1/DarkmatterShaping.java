@@ -647,7 +647,7 @@ public final class DarkmatterShaping extends Skill {
 
         private CastPacket(Usage usage, DarkmatterShape shape, int alphaPercent,
                            Map<String, Integer> modifiers,
-                           DarkmatterBlockProfile blockProfile, int slotOrBatches, DarkmatterLiquid liquid) {
+                           @Nullable DarkmatterBlockProfile blockProfile, int slotOrBatches, DarkmatterLiquid liquid) {
             this.usage = usage;
             this.shape = shape;
             this.alphaPercent = alphaPercent;

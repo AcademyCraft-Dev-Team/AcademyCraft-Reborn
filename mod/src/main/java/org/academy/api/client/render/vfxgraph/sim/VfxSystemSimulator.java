@@ -243,7 +243,7 @@ public final class VfxSystemSimulator {
                 if (factory == null) {
                     throw new IllegalStateException("no VFX block factory for: " + block.type());
                 }
-                var portSource = blockPortSource(block.id(), blockPortInputs.getOrDefault(block.id(), Map.of()), operators);
+                var portSource = blockPortSource(blockPortInputs.getOrDefault(block.id(), Map.of()), operators);
                 nodes.add(new BlockNode(block.id(), factory.create(block, portSource)));
             }
             switch (ctx.type()) {
@@ -299,7 +299,7 @@ public final class VfxSystemSimulator {
         building.remove(opId);
     }
 
-    private PortValueSource blockPortSource(String blockId, Map<String, Edge.PortRef> portInputs,
+    private PortValueSource blockPortSource(Map<String, Edge.PortRef> portInputs,
                                             Map<String, VfxOperator> operators) {
         if (portInputs.isEmpty()) {
             return PortValueSource.none();

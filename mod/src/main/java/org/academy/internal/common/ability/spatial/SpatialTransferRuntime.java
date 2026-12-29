@@ -106,7 +106,7 @@ public final class SpatialTransferRuntime {
         private final AbilityResourceAccount.Debit fee;
         private Status status = Status.LOADING;
         private String detail = "loading";
-        private CompletableFuture<Void> loaded;
+        private @Nullable CompletableFuture<Void> loaded;
         private List<BlockPos> destinationRegion;
         private @Nullable Preview preview;
         private @Nullable LivingEntity entity;
@@ -180,7 +180,7 @@ public final class SpatialTransferRuntime {
             if (terminal || committing) return;
             if (unauthorized()) { finish(Status.CANCELLED, "cast_interrupted", false); return; }
             if (server.overworld().getGameTime() >= deadline) { finish(Status.CANCELLED, "expired", status == Status.LOADING); return; }
-            if (status == Status.LOADING && loaded.isDone()) {
+            if (status == Status.LOADING && Objects.requireNonNull(loaded).isDone()) {
                 if (loaded.isCompletedExceptionally() || loaded.isCancelled()) { finish(Status.FAILED, "load_failed", true); return; }
                 if (invalidAddress(destination, arrival().position())) { finish(Status.CANCELLED, "blocked", false); return; }
                 if (differentChunks(destinationRegion, region(arrival().position()))) {
@@ -199,8 +199,9 @@ public final class SpatialTransferRuntime {
                 } else initialize();
             }
             if (status == Status.CHARGING || status == Status.READY) {
-                if (entity != null && targetInvalid()) { finish(Status.CANCELLED, "target_left", false); return; }
-                if (request.followCasterDestination() && !arrival().position().equals(preview.destination().position())
+                if (entity != null && targetInvalid(entity)) { finish(Status.CANCELLED, "target_left", false); return; }
+                if (request.followCasterDestination()
+                        && !arrival().position().equals(Objects.requireNonNull(preview).destination().position())
                         && server.getTickCount() % 2 == 0) {
                     refreshArrival();
                     notifyChange();
@@ -239,9 +240,10 @@ public final class SpatialTransferRuntime {
 
         private void refreshArrival() {
             var next = arrival();
-            var offset = BlockPos.containing(next.position()).subtract(BlockPos.containing(preview.destination().position()));
-            preview = new Preview(preview.source(), next, preview.target(), preview.candidates(), preview.sourceBlocks(),
-                    preview.destinationBlocks().stream().map(position -> position.offset(offset)).toList(), preview.quote());
+            var current = Objects.requireNonNull(preview);
+            var offset = BlockPos.containing(next.position()).subtract(BlockPos.containing(current.destination().position()));
+            preview = new Preview(current.source(), next, current.target(), current.candidates(), current.sourceBlocks(),
+                    current.destinationBlocks().stream().map(position -> position.offset(offset)).toList(), current.quote());
         }
 
         private void initialize() {
@@ -309,7 +311,7 @@ public final class SpatialTransferRuntime {
                 finish(Status.FAILED, prepared.detail(), prepared.status() == BlockSpatialTransfers.Status.UNAVAILABLE);
                 return;
             }
-            blockPlan = prepared.preview();
+            blockPlan = Objects.requireNonNull(prepared.preview());
             if (exceedsSpan(blockPlan.sources(), authority.maximumBlockSpan())) {
                 finish(Status.CANCELLED, "selection_span", false);
                 return;
@@ -327,7 +329,7 @@ public final class SpatialTransferRuntime {
             notifyChange();
         }
 
-        private boolean targetInvalid() {
+        private boolean targetInvalid(LivingEntity entity) {
             if (!entity.isAlive() || entity.isRemoved() || entity.level() != source || !authority.targets().test(entity)) return true;
             if (authority.cooperative().test(entity) != cooperativeTarget) return true;
             if (request.trackLocalTarget()) {
@@ -335,21 +337,22 @@ public final class SpatialTransferRuntime {
                 var end = WorldBlockTargets.clip(source, caster, caster.getEyePosition(), entity.getBoundingBox().getCenter(), ClipContext.Block.COLLIDER);
                 return end.hit() && !(end.position().distanceToSqr(entity.getBoundingBox().getCenter()) < .01);
             }
-            return !(entity.position().distanceToSqr(pinned) <= 1);
+            return !(entity.position().distanceToSqr(Objects.requireNonNull(pinned)) <= 1);
         }
 
         @Override public boolean commit() {
             requireThread();
             if (terminal || committing) return false;
             if (status != Status.READY) { cancel(); return false; }
-            if (unauthorized() || entity != null && targetInvalid()) { finish(Status.CANCELLED, "cast_interrupted", false); return false; }
+            if (unauthorized() || entity != null && targetInvalid(entity)) { finish(Status.CANCELLED, "cast_interrupted", false); return false; }
             if (differentChunks(destinationRegion, region(arrival().position()))
                     || hasUnloadedEntities(destination, region(arrival().position()))) {
                 finish(Status.CANCELLED, "cast_interrupted", false);
                 return false;
             }
             if (blockPlan != null && request.followCasterDestination()
-                    && (!BlockPos.containing(arrival().position()).equals(BlockPos.containing(preview.destination().position()))
+                    && (!BlockPos.containing(arrival().position()).equals(
+                            BlockPos.containing(Objects.requireNonNull(preview).destination().position()))
                     || !blockPlan.destinations().equals(preview.destinationBlocks()))) {
                 var refreshed = BlockSpatialTransfers.relocate(caster, blockPlan.id(), BlockPos.containing(arrival().position()), authority.blocks());
                 if (refreshed.status() != BlockSpatialTransfers.Status.READY) {
@@ -358,8 +361,9 @@ public final class SpatialTransferRuntime {
                 }
                 blockPlan = refreshed.preview();
             }
-            preview = new Preview(preview.source(), arrival(), preview.target(), preview.candidates(),
-                    blockPlan == null ? List.of() : blockPlan.sources(), blockPlan == null ? List.of() : blockPlan.destinations(), preview.quote());
+            var current = Objects.requireNonNull(preview);
+            preview = new Preview(current.source(), arrival(), current.target(), current.candidates(),
+                    blockPlan == null ? List.of() : blockPlan.sources(), blockPlan == null ? List.of() : blockPlan.destinations(), current.quote());
             var payment = authority.charge().debit(preview.quote().cp() - 20, preview.quote().iterationPoints());
             if (payment == null) { finish(Status.CANCELLED, "insufficient_cp", false); return false; }
             committing = true;
@@ -369,7 +373,7 @@ public final class SpatialTransferRuntime {
                 String resultDetail;
                 boolean recovery;
                 if (request.kind() == Kind.ENTITY) {
-                    var sourceAddress = new EntitySpatialTransfers.Address(source.dimension(), entity.position());
+                    var sourceAddress = new EntitySpatialTransfers.Address(source.dimension(), Objects.requireNonNull(entity).position());
                     var result = SingleEntityTransfer.transfer(caster, new EntitySpatialTransfers.Target(entity.getUUID(), sourceAddress), arrival(),
                             new EntitySpatialTransfers.Admission(authority.targets(), true, true, true, true, cooperativeTarget), residentOnly);
                     success = result.transferred();

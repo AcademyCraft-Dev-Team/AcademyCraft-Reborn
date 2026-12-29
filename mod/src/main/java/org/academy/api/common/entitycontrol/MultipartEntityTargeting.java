@@ -3,6 +3,7 @@ package org.academy.api.common.entitycontrol;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.neoforged.neoforge.entity.PartEntity;
+import org.jetbrains.annotations.Contract;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -12,6 +13,7 @@ public final class MultipartEntityTargeting {
     private MultipartEntityTargeting() {
     }
 
+    @Contract("null -> null; !null -> !null")
     public static @Nullable Entity resolve(@Nullable Entity entity) {
         var resolved = entity;
         while (resolved instanceof PartEntity<?> part) {

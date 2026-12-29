@@ -10,6 +10,8 @@ import org.jspecify.annotations.Nullable;
 
 import java.util.ArrayList;
 
+import static org.academy.api.server.ability.WorldBlockTargets.hasChunkAt;
+
 /**
  * Collision-shape support from any direction, without loading chunks. Keep one cache per mover.
  *
@@ -273,7 +275,7 @@ public final class MagneticSupportQuery {
 
     private static @Nullable SupportReference reference(ServerLevel level, AABB bounds, BlockPos pos,
                                                         @Nullable Direction requiredFace, double limit) {
-        if (!level.hasChunkAt(pos)) return null;
+        if (!hasChunkAt(level, pos)) return null;
         var shape = level.getBlockState(pos).getCollisionShape(level, pos);
         if (shape.isEmpty()) return null;
         var limitSquared = limit * limit;

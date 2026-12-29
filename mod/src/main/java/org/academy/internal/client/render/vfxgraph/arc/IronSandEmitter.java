@@ -92,7 +92,7 @@ public final class IronSandEmitter {
                     path.addPoint(point.x, point.y + jitter, point.z,
                             width * (0.12f + (float) Math.sin(f * Math.PI)), 0);
                 }
-                emit(ctx, path, group, frameSeed + a, fade * 0.8f, "electricity");
+                emit(ctx, path, group, frameSeed + a, fade * 0.8f);
             }
         };
     }

@@ -72,7 +72,7 @@ public final class StructureCaptureExtractions {
         requireThread(host);
         var preparation = PREPARATIONS.get(operationId);
         if (preparation == null) return StructureTransactions.poll(host.getServer(), operationId);
-        if (!preparation.owned(host, actor)) return Optional.empty();
+        if (preparation.ownershipMismatch(host, actor)) return Optional.empty();
         if (preparation.result == null) {
             try { return Optional.of(prepare(preparation)); }
             catch (RuntimeException | LinkageError failure) {
@@ -91,7 +91,7 @@ public final class StructureCaptureExtractions {
     public static boolean cancel(ServerLevel host, Entity actor, UUID operationId) {
         requireThread(host);
         var preparation = PREPARATIONS.get(operationId);
-        if (preparation == null || !preparation.owned(host, actor)) return false;
+        if (preparation == null || preparation.ownershipMismatch(host, actor)) return false;
         preparation.cancelled = true;
         if (preparation.result != null) preparation.result.structure().ifPresent(ref -> release(preparation.actor, ref));
         if (preparation.result == null || !preparation.result.pending()) PREPARATIONS.remove(operationId, preparation);
@@ -268,7 +268,7 @@ public final class StructureCaptureExtractions {
     }
 
     static boolean owns(@Nullable Object expectedHost, UUID expectedActor, UUID expectedControl,
-                        Object host, UUID actor, UUID control) {
+                        @Nullable Object host, UUID actor, UUID control) {
         return expectedHost != null && expectedHost == host && expectedActor.equals(actor) && expectedControl.equals(control);
     }
 
@@ -378,9 +378,9 @@ public final class StructureCaptureExtractions {
             this.host = host; this.actor = actor; this.request = request; this.startedAt = host.getGameTime();
         }
 
-        boolean owned(ServerLevel host, Entity actor) {
-            return actor != null && this.host == host && this.actor.getUUID().equals(actor.getUUID())
-                    && actor.level().getServer() == host.getServer();
+        boolean ownershipMismatch(ServerLevel host, @Nullable Entity actor) {
+            return actor == null || this.host != host || !this.actor.getUUID().equals(actor.getUUID())
+                    || actor.level().getServer() != host.getServer();
         }
 
         boolean actorValid() {

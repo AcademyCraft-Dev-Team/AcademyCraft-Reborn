@@ -140,20 +140,20 @@ public final class DarkmatterFeatherProjectile extends AbstractArrow implements 
 
         if (hasPassedTarget()) return;
         if (!(level() instanceof ServerLevel level)
-                || !(getOwner() instanceof LivingEntity owner)
+                || !(getOwner() instanceof LivingEntity projectileOwner)
                 || !(result.getEntity() instanceof LivingEntity target)
-                || !DarkmatterTargeting.isAttackableBy(owner, target)) {
+                || !DarkmatterTargeting.isAttackableBy(projectileOwner, target)) {
             discard();
             return;
         }
-        var source = SkillDamageSource.of(owner, owner instanceof ServerPlayer
+        var source = SkillDamageSource.of(projectileOwner, projectileOwner instanceof ServerPlayer
                 ? AddonSkills.DARKMATTER_RADIATION.get() : AddonSkills.DARKMATTER_SHAPING.get());
         target.damageCooldownTime = 0;
         var hit = outputAdjustmentBypassed
                 ? SKILL_ACTIONS.callWithoutOutputAdjustment(() -> hurtTarget(
                 level, target, source, damage, exposureBurstDamage))
                 : hurtTarget(level, target, source, damage, exposureBurstDamage);
-        if (hit && owner instanceof ServerPlayer player) {
+        if (hit && projectileOwner instanceof ServerPlayer player) {
             AddonSkills.DARKMATTER_RADIATION.get().reportActivity(player, true);
             DarkmatterGraphEffects.lightContact(target);
         }

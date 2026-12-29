@@ -20,6 +20,8 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 import java.util.ArrayList;
 import java.util.List;
 
+import static org.academy.api.server.ability.WorldBlockTargets.hasChunkAt;
+
 @Mixin(ContainerOpenersCounter.class)
 public abstract class MixinContainerOpenersCounterNativeStructure {
     @Inject(method = "decrementOpeners", at = @At("HEAD"), cancellable = true)
@@ -27,7 +29,7 @@ public abstract class MixinContainerOpenersCounterNativeStructure {
             BlockState state, CallbackInfo callback) {
 
         if (NativeStructureDimensions.isStorageLevel(level.dimension()) && state.is(Blocks.CHEST)
-                && level.hasChunkAt(position) && level.getBlockEntity(position) instanceof ChestBlockEntity chest
+                && hasChunkAt(level, position) && level.getBlockEntity(position) instanceof ChestBlockEntity chest
                 && chest.getClass() == ChestBlockEntity.class
                 && ContainerOpenersCounter.class.cast(this).getOpenerCount() <= 0) callback.cancel();
     }

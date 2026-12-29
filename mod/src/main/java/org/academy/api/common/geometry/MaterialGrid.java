@@ -244,8 +244,10 @@ public final class MaterialGrid {
             double loZ = 0, hiZ = 1;
             if (step.z != 0) {
                 double a = (pz - radius) / step.z, b = (pz + radius) / step.z;
-                loZ = Math.max(0, Math.min(a,b));
-                hiZ = Math.min(1, Math.max(a,b));
+                var axisEntry = Math.min(a, b);
+                var axisExit = Math.max(a, b);
+                loZ = Math.max(0, axisEntry);
+                hiZ = Math.min(1, axisExit);
             }
             for (int y = 0; y < SIZE; y++) {
                 double py = bounds.minY + (y + .5) * dy - start.y;
@@ -253,8 +255,10 @@ public final class MaterialGrid {
                 double lo = loZ, hi = hiZ;
                 if (step.y != 0) {
                     double a = (py - radius) / step.y, b = (py + radius) / step.y;
-                    lo = Math.max(lo, Math.min(a,b));
-                    hi = Math.min(hi, Math.max(a,b));
+                    var axisEntry = Math.min(a, b);
+                    var axisExit = Math.max(a, b);
+                    lo = Math.max(lo, axisEntry);
+                    hi = Math.min(hi, axisExit);
                     if (lo > hi + 1e-12) continue;
                 }
 

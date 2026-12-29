@@ -68,14 +68,16 @@ public final class HumanoidSurfaceSampler implements SurfaceSampler {
             return false;
         }
         var bones = HumanoidSurfacePose.get(entityId);
-        if (bones == null || !resolveRoot()) return false;
-        var part = Math.floorMod(index, PARTS);
-        var face = Math.floorMod(index / PARTS, FACES);
-        var min = (slim ? SLIM_MIN : WIDE_MIN)[part];
-        var max = (slim ? SLIM_MAX : WIDE_MAX)[part];
-        transform.set(adjustedRoot).mul(bones[part]);
-        SurfaceSampler.box(face, Math.clamp(u, 0f, 1f), Math.clamp(v, 0f, 1f), min, max, transform, position, normal);
-        return true;
+        if (bones != null && resolveRoot()) {
+            var part = Math.floorMod(index, PARTS);
+            var face = Math.floorMod(index / PARTS, FACES);
+            var min = (slim ? SLIM_MIN : WIDE_MIN)[part];
+            var max = (slim ? SLIM_MAX : WIDE_MAX)[part];
+            transform.set(adjustedRoot).mul(bones[part]);
+            SurfaceSampler.box(face, Math.clamp(u, 0f, 1f), Math.clamp(v, 0f, 1f), min, max, transform, position, normal);
+            return true;
+        }
+        return false;
     }
 
     @Override
