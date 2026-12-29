@@ -118,7 +118,7 @@ public final class SurvivalDefenseRuntime {
         return entry != null && maintain(entity, entry);
     }
 
-    public static void tickAll(MinecraftServer server) {
+    public static void tickAll(@Nullable MinecraftServer server) {
         requireAcademyCaller("tickAll");
         if (server == null) return;
         for (var mapEntry : ENTRIES.entrySet()) {
@@ -274,7 +274,7 @@ public final class SurvivalDefenseRuntime {
         }
     }
 
-    private static boolean isMissingOrClientSide(LivingEntity entity) {
+    private static boolean isMissingOrClientSide(@Nullable LivingEntity entity) {
         return entity == null || entity.level().isClientSide();
     }
 

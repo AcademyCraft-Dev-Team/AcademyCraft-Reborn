@@ -1,5 +1,6 @@
 package org.academy.internal.common.music.provider;
 
+import java.util.Objects;
 import java.util.function.Supplier;
 
 /**
@@ -15,9 +16,9 @@ public record ProviderCredential(
     public static final ProviderCredential ANONYMOUS = new ProviderCredential("", "", "", 0L);
 
     public ProviderCredential {
-        cookie = cookie == null ? "" : cookie;
-        qqMusicId = qqMusicId == null ? "" : qqMusicId;
-        qqMusicKey = qqMusicKey == null ? "" : qqMusicKey;
+        cookie = Objects.toString(cookie, "");
+        qqMusicId = Objects.toString(qqMusicId, "");
+        qqMusicKey = Objects.toString(qqMusicKey, "");
         qqKeyExpiresAtEpochSeconds = Math.max(0L, qqKeyExpiresAtEpochSeconds);
     }
 

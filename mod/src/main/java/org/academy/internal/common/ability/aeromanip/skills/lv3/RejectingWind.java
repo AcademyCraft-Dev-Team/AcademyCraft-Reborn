@@ -41,6 +41,7 @@ import org.academy.internal.common.entitycontrol.EntityMotionGuard;
 import org.academy.internal.common.network.PacketTypes;
 import org.academy.internal.common.sounds.SkillSounds;
 import org.academy.internal.server.ability.AbilitySystemServer;
+import org.jspecify.annotations.Nullable;
 import org.misaka.MisakaNetworkClient;
 import org.misaka.MisakaNetworkServer;
 import org.misaka.api.common.network.ThreadType;
@@ -124,7 +125,7 @@ public final class RejectingWind extends Skill {
                 AbilityCategories.AEROMANIP.get(),
                 new AbilitySystemClient.SkillInfo(
                         Skills.REJECTING_WIND.get(),
-                        List.of(TailwindField.Client.SKILL_INFO),
+                        List.of(Objects.requireNonNull(TailwindField.Client.SKILL_INFO)),
                         R.textures.atmosphere_blast_gun_icon,
                         130,
                         104));
@@ -189,7 +190,7 @@ public final class RejectingWind extends Skill {
             if (context != null) context.release();
         }
 
-        public static boolean tryAutomatedAttack(ServerPlayer player) {
+        public static boolean tryAutomatedAttack(@Nullable ServerPlayer player) {
             if (player == null) return false;
             var skill = Skills.REJECTING_WIND.get();
             return skill.executeActiveWithResource(

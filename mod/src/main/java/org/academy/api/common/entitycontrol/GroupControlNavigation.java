@@ -12,6 +12,8 @@ import org.jspecify.annotations.Nullable;
 import java.util.*;
 import java.util.stream.Stream;
 
+import static org.academy.api.server.ability.WorldBlockTargets.hasChunkAt;
+
 public final class GroupControlNavigation {
     public enum Status { READY, DEFERRED, NO_PATH, UNLOADED, INVALID }
     public record Result(Status status, @Nullable Vec3 position, @Nullable Path path) {}
@@ -91,9 +93,7 @@ public final class GroupControlNavigation {
             search = positionSearch(subject, preferred);
             LEGACY.put(subject, search);
         }
-        var result = search.poll();
-        if (result.status != Status.DEFERRED) LEGACY.remove(subject);
-        return Optional.ofNullable(result.position);
+        return pollLegacy(subject, search);
     }
 
     public static Optional<Vec3> findNearestWorkPosition(LivingEntity subject, BlockPos block) {
@@ -103,6 +103,10 @@ public final class GroupControlNavigation {
             search = workSearch(subject, block);
             LEGACY.put(subject, search);
         }
+        return pollLegacy(subject, search);
+    }
+
+    private static Optional<Vec3> pollLegacy(LivingEntity subject, Search search) {
         var result = search.poll();
         if (result.status != Status.DEFERRED) LEGACY.remove(subject);
         return Optional.ofNullable(result.position);
@@ -117,7 +121,7 @@ public final class GroupControlNavigation {
         if (!isFinite(candidate)) return false;
         var level = subject.level();
         var block = BlockPos.containing(candidate);
-        if (block.getY() < level.getMinY() || block.getY() >= level.getMaxY() || !level.hasChunkAt(block)) return false;
+        if (block.getY() < level.getMinY() || block.getY() >= level.getMaxY() || !hasChunkAt(level, block)) return false;
         var moved = subject.getBoundingBox().move(candidate.subtract(subject.position()));
         return level.getWorldBorder().isWithinBounds(moved) && level.noCollision(subject, moved);
     }
@@ -166,7 +170,7 @@ public final class GroupControlNavigation {
         private void attempt(WorkBudget budget) {
             while (cursor < candidates.size()) {
                 var candidate = candidates.get(cursor);
-                if (!level.hasChunkAt(BlockPos.containing(candidate))) { unloaded = true; cursor++; continue; }
+                if (!hasChunkAt(level, BlockPos.containing(candidate))) { unloaded = true; cursor++; continue; }
                 if (requireReachable && !canOccupy(subject, candidate)) { cursor++; continue; }
                 if (!(subject instanceof Mob mob)) { result = new Result(Status.READY, candidate, null); return; }
                 if (!budget.spend(WorkBudget.Operation.PATH)) return;

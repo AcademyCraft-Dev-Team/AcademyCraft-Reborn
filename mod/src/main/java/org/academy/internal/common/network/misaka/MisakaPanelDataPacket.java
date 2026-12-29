@@ -60,7 +60,7 @@ public final class MisakaPanelDataPacket extends Packet<ClientPacketListener, Mi
             int personality,
             boolean awakened,
             @Nullable String currentNodeName,
-            List<String> availableNodes,
+            @Nullable List<String> availableNodes,
             int relation,
             boolean privilege,
             boolean reconstructionWork,

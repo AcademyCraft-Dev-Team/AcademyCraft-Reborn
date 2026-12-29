@@ -36,7 +36,7 @@ public final class VectorProjectileStateAdapter {
     /**
      * Restarts embedded or resting projectiles without changing their owner or target.
      */
-    public static boolean resumeFlight(Projectile projectile, Vec3 velocity) {
+    public static boolean resumeFlight(@Nullable Projectile projectile, Vec3 velocity) {
         if (projectile == null || !isFiniteMotion(velocity)) return false;
         projectile.setDeltaMovement(velocity);
         projectile.setOnGround(false);
@@ -59,7 +59,7 @@ public final class VectorProjectileStateAdapter {
         return true;
     }
 
-    private static boolean isFiniteMotion(Vec3 velocity) {
+    private static boolean isFiniteMotion(@Nullable Vec3 velocity) {
         return velocity != null
                 && Double.isFinite(velocity.x)
                 && Double.isFinite(velocity.y)

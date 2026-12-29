@@ -145,10 +145,7 @@ public final class TransferJournal {
     }
 
     public static TransferJournal atomicOnly(Path directory) throws IOException {
-        return atomicOnly(directory, DurableFile.FileOperations.DEFAULT);
-    }
-
-    static TransferJournal atomicOnly(Path directory, DurableFile.FileOperations operations) throws IOException {
+        var operations = DurableFile.FileOperations.DEFAULT;
         return new TransferJournal(directory, (source, target, atomic) -> {
             if (!atomic) throw new IOException("Atomic transaction replacement is required");
             operations.move(source, target, true);

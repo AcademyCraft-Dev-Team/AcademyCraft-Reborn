@@ -40,6 +40,7 @@ abstract class ContainerUiScreen<T : AbstractContainerMenu> protected constructo
         name = "root"
     }
 
+    protected open val infoPanelWidth: Int = 0
     var isHandleContainer: Boolean = true
 
     private val handleContainer: Boolean
@@ -55,6 +56,10 @@ abstract class ContainerUiScreen<T : AbstractContainerMenu> protected constructo
 
     override fun init() {
         super.init()
+        if (infoPanelWidth > 0 && leftPos + imageWidth + infoPanelWidth > width) {
+            leftPos = maxOf(16, width - imageWidth - infoPanelWidth)
+            updateSlotWidgets()
+        }
         ImGuiUtilApi.clearEventsQueue()
 
         root.apply {
@@ -330,6 +335,6 @@ abstract class ContainerUiScreen<T : AbstractContainerMenu> protected constructo
     }
 
     override fun hasClickedOutside(mouseX: Double, mouseY: Double): Boolean {
-        return mouseX < leftPos || mouseY < topPos - 22 || mouseX >= leftPos + imageWidth || mouseY >= topPos + 187
+        return mouseX < leftPos || mouseY < topPos - 22 || mouseX >= leftPos + imageWidth + infoPanelWidth || mouseY >= topPos + 187
     }
 }

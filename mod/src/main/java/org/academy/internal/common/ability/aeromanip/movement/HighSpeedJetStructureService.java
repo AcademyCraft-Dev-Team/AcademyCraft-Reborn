@@ -43,6 +43,8 @@ import org.jspecify.annotations.Nullable;
 import java.util.*;
 import java.util.function.BiPredicate;
 
+import static org.academy.api.server.ability.WorldBlockTargets.hasChunkAt;
+
 public final class HighSpeedJetStructureService {
     public static final double DEFAULT_STRUCTURE_RADIUS = 2.0;
     public static final double MAXIMUM_STRUCTURE_RADIUS = 8.0;
@@ -249,11 +251,11 @@ public final class HighSpeedJetStructureService {
         }
         var reference = result.structure().orElse(null);
         if (reference == null) return ProgramResult.rejected("committed_without_reference");
-        if (!beginProgramSession(player, result.transactionId(), reference, request, nozzles, plan.targetNozzle,
+        if (beginProgramSession(player, result.transactionId(), reference, request, nozzles, plan.targetNozzle,
                 plan.launchDirection, positions, level)) {
-            return ProgramResult.rejected("session_start_failed");
+            return ProgramResult.completed("committed", reference);
         }
-        return ProgramResult.completed("committed", reference);
+        return ProgramResult.rejected("session_start_failed");
     }
 
     public static ProgramResult programControl(
@@ -383,7 +385,7 @@ public final class HighSpeedJetStructureService {
             var canProject = ProgramSpacePolicy.canProject(player);
             if (canProject) {
                 var targetBlock = BlockPos.containing(target);
-                if (!hostLevel.hasChunkAt(targetBlock) || !hostLevel.mayInteract(player, targetBlock)) {
+                if (!hasChunkAt(hostLevel, targetBlock) || !hostLevel.mayInteract(player, targetBlock)) {
                     return ProgramResult.rejected("target_out_of_range");
                 }
             }
@@ -563,7 +565,7 @@ public final class HighSpeedJetStructureService {
 
     public static Optional<LaunchHandle> launch(
             ServerPlayer player,
-            LaunchRequest request,
+            @Nullable LaunchRequest request,
             float costMultiplier
     ) {
         requireThread(player);
@@ -671,7 +673,7 @@ public final class HighSpeedJetStructureService {
                 blockCount, previousTicks, new SubLevelImpacts(subLevel.pose())));
     }
 
-    static Optional<LaunchPlan> plan(ServerPlayer player, LaunchRequest request) {
+    static Optional<LaunchPlan> plan(@Nullable ServerPlayer player, @Nullable LaunchRequest request) {
         if (player == null || request == null
                 || !(player.level() instanceof ServerLevel level)
                 || !level.isInWorldBounds(request.seed)
@@ -846,15 +848,12 @@ public final class HighSpeedJetStructureService {
                 return;
             }
         }
-        if (session.stage == Stage.SUBLEVEL_DIRECT) {
-            tickSubLevelDirect(player, session);
-            return;
-        }
-        if (session.program && (!session.controlled || !session.engaged)) {
+        var stage = session.stage;
+        if (stage != Stage.SUBLEVEL_DIRECT && session.program && (!session.controlled || !session.engaged)) {
             tickProgramIdle(player, session);
             return;
         }
-        switch (session.stage) {
+        switch (stage) {
             case AWAITING_PHYSICS -> tickAwait(player, session);
             case THRUSTING -> tickThrust(player, session);
             case SUBLEVEL_DIRECT -> tickSubLevelDirect(player, session);
@@ -1501,16 +1500,13 @@ public final class HighSpeedJetStructureService {
         var limits = new AABB(level.getWorldBorder().getMinX(), level.getMinY(), level.getWorldBorder().getMinZ(),
                 level.getWorldBorder().getMaxX(), level.getMaxY(), level.getWorldBorder().getMaxZ());
         var candidate = followBounds(bounds, predicted, motion.linearVelocity(), level.getMinY(), level.getMaxY(), limits);
-        if (candidate == null || candidate.equals(bounds) || !tryRebind(region, candidate)) {
+        if (candidate != null && !candidate.equals(bounds) && tryRebind(region, candidate)) return true;
 
-            var conservative = followBounds(bounds, occupied, motion.linearVelocity(), level.getMinY(), level.getMaxY(), limits);
-            if (conservative == null || conservative.equals(bounds) || !tryRebind(region, conservative)) {
-                AcademyCraft.LOGGER.warn("High-Speed Jet region follow could not rebase {}; ending thrust safely",
-                        reference);
-                return false;
-            }
-        }
-        return true;
+        var conservative = followBounds(bounds, occupied, motion.linearVelocity(), level.getMinY(), level.getMaxY(), limits);
+        if (conservative != null && !conservative.equals(bounds) && tryRebind(region, conservative)) return true;
+        AcademyCraft.LOGGER.warn("High-Speed Jet region follow could not rebase {}; ending thrust safely",
+                reference);
+        return false;
     }
 
     private static boolean tryRebind(StructurePhysicsRegion region, AABB candidate) {
@@ -1623,9 +1619,9 @@ public final class HighSpeedJetStructureService {
         double sizeX = region.getXsize(), sizeY = region.getYsize(), sizeZ = region.getZsize();
         if (limits.getXsize() < sizeX || limits.getZsize() < sizeZ || maximumY - minimumY < sizeY) return null;
         var center = occupied.getCenter().add(
-                limitedShift(velocity.x * FOLLOW_LOOKAHEAD_SECONDS, sizeX, occupied.getXsize(), FOLLOW_TRAILING_MARGIN),
-                limitedShift(velocity.y * FOLLOW_LOOKAHEAD_SECONDS, sizeY, occupied.getYsize(), FOLLOW_TRAILING_MARGIN),
-                limitedShift(velocity.z * FOLLOW_LOOKAHEAD_SECONDS, sizeZ, occupied.getZsize(), FOLLOW_TRAILING_MARGIN));
+                limitedShift(velocity.x * FOLLOW_LOOKAHEAD_SECONDS, sizeX, occupied.getXsize()),
+                limitedShift(velocity.y * FOLLOW_LOOKAHEAD_SECONDS, sizeY, occupied.getYsize()),
+                limitedShift(velocity.z * FOLLOW_LOOKAHEAD_SECONDS, sizeZ, occupied.getZsize()));
         double x = Math.clamp(center.x, limits.minX + sizeX / 2.0, limits.maxX - sizeX / 2.0);
         double y = Math.clamp(center.y, minimumY + sizeY / 2.0, maximumY - sizeY / 2.0);
         double z = Math.clamp(center.z, limits.minZ + sizeZ / 2.0, limits.maxZ - sizeZ / 2.0);
@@ -1634,8 +1630,8 @@ public final class HighSpeedJetStructureService {
         return contains(candidate, occupied) ? candidate : null;
     }
 
-    private static double limitedShift(double desired, double regionSize, double boxSize, double trailing) {
-        double maximum = Math.max(0, (regionSize - boxSize) / 2.0 - trailing);
+    private static double limitedShift(double desired, double regionSize, double boxSize) {
+        double maximum = Math.max(0, (regionSize - boxSize) / 2.0 - FOLLOW_TRAILING_MARGIN);
         return Math.clamp(desired, -maximum, maximum);
     }
 
@@ -1717,7 +1713,7 @@ public final class HighSpeedJetStructureService {
     }
 
     private static List<HighSpeedJetNozzle> candidateNozzles(
-            ServerPlayer player, Vec3 center, double radius, Vec3 desiredDirection, double casterRange
+            @Nullable ServerPlayer player, Vec3 center, double radius, Vec3 desiredDirection, double casterRange
     ) {
         if (player == null || isInvalidVector(center)
                 || !Double.isFinite(radius) || radius < 1.0) {

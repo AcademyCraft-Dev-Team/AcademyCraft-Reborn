@@ -181,6 +181,16 @@ public final class MentaloutEmpowermentRuntime {
         session.appliedTargets.add(target.getUUID());
     }
 
+    private static void collectWideTarget(
+            List<LivingEntity> activeTargets, ServerPlayer controller, @Nullable LivingEntity living
+    ) {
+        if (living != null && living != controller && living.isAlive() && !living.isRemoved()
+                && living.level() == controller.level()
+                && living.distanceToSqr(controller) <= WideAreaInterference.MAX_COMMAND_RANGE * WideAreaInterference.MAX_COMMAND_RANGE) {
+            activeTargets.add(living);
+        }
+    }
+
     private static void syncWideArea(ServerPlayer controller, Session session) {
         var server = controller.level().getServer();
         var abilityPower = ABILITIES.system(controller)
@@ -191,20 +201,11 @@ public final class MentaloutEmpowermentRuntime {
         List<LivingEntity> activeTargets = new ArrayList<>();
         if (session.explicitWideTargets != null) {
             for (var id : session.explicitWideTargets) {
-                var living = findLiving(server, id);
-                if (living != null && living != controller && living.isAlive() && !living.isRemoved()
-                        && living.level() == controller.level()
-                        && living.distanceToSqr(controller) <= WideAreaInterference.MAX_COMMAND_RANGE * WideAreaInterference.MAX_COMMAND_RANGE) {
-                    activeTargets.add(living);
-                }
+                collectWideTarget(activeTargets, controller, findLiving(server, id));
             }
         } else {
             for (var living : MentaloutControlContext.subjects(controller)) {
-                if (living != null && living != controller && living.isAlive() && !living.isRemoved()
-                        && living.level() == controller.level()
-                        && living.distanceToSqr(controller) <= WideAreaInterference.MAX_COMMAND_RANGE * WideAreaInterference.MAX_COMMAND_RANGE) {
-                    activeTargets.add(living);
-                }
+                collectWideTarget(activeTargets, controller, living);
             }
         }
 
@@ -351,7 +352,7 @@ public final class MentaloutEmpowermentRuntime {
         @Override
         public @Nullable ServerPlayer coordinatorOf(LivingEntity target) {
             var server = currentServer;
-            if (server == null || target == null) return null;
+            if (server == null) return null;
             var ownerId = COORDINATED_TARGET_TO_CONTROLLER.get(target.getUUID());
             if (ownerId == null) return null;
             var owner = server.getPlayerList().getPlayer(ownerId);
@@ -366,7 +367,7 @@ public final class MentaloutEmpowermentRuntime {
         @Override
         public @Nullable LivingEntity coordinatedTargetOf(ServerPlayer coordinator) {
             var server = currentServer;
-            if (server == null || coordinator == null) return null;
+            if (server == null) return null;
             var session = BY_CONTROLLER.get(coordinator.getUUID());
             if (session == null || session.mode != Mode.COORDINATED || session.coordinatedTarget == null) return null;
             var target = findLiving(server, session.coordinatedTarget);
@@ -379,7 +380,7 @@ public final class MentaloutEmpowermentRuntime {
         }
 
         @Override
-        public boolean isCoordinatedAlly(ServerPlayer player, LivingEntity candidate) {
+        public boolean isCoordinatedAlly(@Nullable ServerPlayer player, @Nullable LivingEntity candidate) {
             if (player == null || candidate == null) return false;
             var coordinator = coordinatorOf(player);
             if (coordinator != null) {
@@ -394,7 +395,7 @@ public final class MentaloutEmpowermentRuntime {
         }
 
         @Override
-        public boolean isHostileToCoordinatedPair(ServerPlayer empoweredPlayer, LivingEntity candidate) {
+        public boolean isHostileToCoordinatedPair(@Nullable ServerPlayer empoweredPlayer, @Nullable LivingEntity candidate) {
             if (empoweredPlayer == null || candidate == null || candidate == empoweredPlayer
                     || !candidate.isAlive() || candidate.isRemoved()) return false;
             if (isCoordinatedAlly(empoweredPlayer, candidate)) return false;
@@ -406,7 +407,7 @@ public final class MentaloutEmpowermentRuntime {
         }
 
         @Override
-        public List<LivingEntity> hostileTargetsForCoordinatedPair(ServerPlayer empoweredPlayer, double range, int limit) {
+        public List<LivingEntity> hostileTargetsForCoordinatedPair(@Nullable ServerPlayer empoweredPlayer, double range, int limit) {
             if (empoweredPlayer == null || !(empoweredPlayer.level() instanceof ServerLevel level)
                     || range <= 0.0 || limit <= 0) {
                 return List.of();
@@ -422,7 +423,7 @@ public final class MentaloutEmpowermentRuntime {
         }
 
         @Override
-        public boolean hasCoordinatorPainSuppression(LivingEntity target) {
+        public boolean hasCoordinatorPainSuppression(@Nullable LivingEntity target) {
             if (target == null) return false;
             var mod = target.getAttribute(PlayerAttributes.TRUE_RESISTANCE);
             return mod != null && mod.getModifier(RESISTANCE_MOD_ID) != null;

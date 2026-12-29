@@ -135,8 +135,8 @@ public final class PropsManager implements AbilitySubsystem {
             curingPlayers.entrySet().removeIf(entry -> entry.getValue().expiresAt < gameTime);
         }
 
-        var lastSync = lastSyncTick.computeIfAbsent(player.getUUID(), _ -> gameTime);
-        var lastFullSync = lastFullSyncTick.computeIfAbsent(player.getUUID(), _ -> gameTime);
+        long lastSync = lastSyncTick.computeIfAbsent(player.getUUID(), _ -> gameTime);
+        long lastFullSync = lastFullSyncTick.computeIfAbsent(player.getUUID(), _ -> gameTime);
         boolean fullSync = gameTime < lastFullSync || gameTime - lastFullSync >= FULL_SYNC_INTERVAL_TICKS;
         if (fullSync
                 || dirtySync.contains(player.getUUID())

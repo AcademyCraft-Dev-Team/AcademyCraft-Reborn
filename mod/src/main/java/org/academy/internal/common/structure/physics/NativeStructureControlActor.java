@@ -19,9 +19,8 @@ final class NativeStructureControlActor {
         originalId = actor.getUUID();
         this.host = host;
         this.server = server;
-        if (!available()) {
-            throw new UnavailableActor();
-        }
+        if (available()) return;
+        throw new UnavailableActor();
     }
 
     static final class UnavailableActor extends IllegalArgumentException {

@@ -22,6 +22,8 @@ import net.neoforged.neoforge.event.tick.PlayerTickEvent;
 import org.academy.internal.common.world.level.block.entity.AbilityDeveloperBlockEntity;
 import org.jspecify.annotations.Nullable;
 
+import static org.academy.api.server.ability.WorldBlockTargets.hasChunkAt;
+
 /**
  * Server-side rules for using the Ability Developer as a rest pod.
  */
@@ -157,7 +159,7 @@ public final class AbilityDeveloperSleep {
                 var row = middle.relative(facing, longitudinal).above(dy);
                 for (int lateral : new int[]{1, -1, 0}) {
                     var feet = row.relative(facing.getClockWise(), lateral);
-                    if (!level.hasChunkAt(feet) || !level.isInWorldBounds(feet)) continue;
+                    if (!hasChunkAt(level, feet) || !level.isInWorldBounds(feet)) continue;
                     var exit = DismountHelper.findSafeDismountLocation(player.getType(), level, feet, true);
                     if (exit == null || !level.getFluidState(feet).isEmpty()) continue;
                     var bounds = player.getDimensions(Pose.STANDING).makeBoundingBox(exit);

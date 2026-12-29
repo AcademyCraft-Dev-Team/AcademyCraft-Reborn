@@ -88,7 +88,7 @@ public final class SingleEntityTransfer {
         try (var _ = EntityMotionGuard.cooperativeMotion(caster, entity, admission.cooperative())) {
             if (disallowed(caster, entity, admission)
                     || !EntityMotionGuard.canApplyMotionFrom(caster, entity)
-                    || EntityMotionGuard.callWithMotionSource(caster, () -> EntityMotionGuard.shouldBlockTeleport(entity))) {
+                    || EntityMotionGuard.testWithMotionSource(caster, () -> EntityMotionGuard.shouldBlockTeleport(entity))) {
                 return result(Status.DENIED, entity);
             }
             var bounds = entity.getBoundingBox().move(destination.position().subtract(entity.position()));
@@ -124,7 +124,7 @@ public final class SingleEntityTransfer {
                 }
                 if (unsupported(entity, admission)) return result(Status.UNSUPPORTED, entity);
                 if (!admission.targets().test(entity)) return result(Status.DENIED, entity);
-                if (EntityMotionGuard.callWithMotionSource(caster, () -> EntityMotionGuard.shouldBlockTeleport(entity))) {
+                if (EntityMotionGuard.testWithMotionSource(caster, () -> EntityMotionGuard.shouldBlockTeleport(entity))) {
                     return result(Status.DENIED, entity);
                 }
                 var output = TagValueOutput.createWithContext(ProblemReporter.DISCARDING, source.registryAccess());

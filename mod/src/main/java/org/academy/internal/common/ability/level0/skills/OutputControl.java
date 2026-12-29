@@ -55,6 +55,7 @@ import java.util.ArrayDeque;
 import java.util.Deque;
 import java.util.List;
 import java.util.UUID;
+import java.util.function.BooleanSupplier;
 import java.util.function.Supplier;
 
 public final class OutputControl extends Skill {
@@ -197,6 +198,10 @@ public final class OutputControl extends Skill {
             if (depth <= 0) OUTPUT_ADJUSTMENT_BYPASS_DEPTH.remove();
             else OUTPUT_ADJUSTMENT_BYPASS_DEPTH.set(depth);
         }
+    }
+
+    public static boolean testWithoutOutputAdjustment(BooleanSupplier action) {
+        return Boolean.TRUE.equals(callWithoutOutputAdjustment(action::getAsBoolean));
     }
 
     public static void runWithoutOutputAdjustment(Runnable action) {

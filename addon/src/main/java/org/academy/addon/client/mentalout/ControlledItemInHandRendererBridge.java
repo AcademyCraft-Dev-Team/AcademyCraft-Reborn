@@ -7,12 +7,17 @@ import net.minecraft.client.renderer.state.level.FirstPersonHandsAndItemsRenderS
 import net.minecraft.client.renderer.state.level.PlayerRenderState;
 import net.minecraft.world.entity.HumanoidArm;
 import net.minecraft.world.item.ItemDisplayContext;
+import org.academy.api.client.ability.ClientAddonHooks;
 
 public final class ControlledItemInHandRendererBridge {
     private ControlledItemInHandRendererBridge() {
     }
 
     public static void extract(PlayerRenderState state, float partialTick) {
+        if (MentalIntrusionClientState.isActive() && !PlayerControlClientState.isController()) {
+            state.setRenderData(ClientAddonHooks.HIDE_FIRST_PERSON_HANDS, true);
+            return;
+        }
         var view = PlayerControlClientState.targetViewState();
         if (view == null || !(PlayerControlClientState.controlledViewEntity() instanceof AbstractClientPlayer player)) return;
         var client = Minecraft.getInstance();

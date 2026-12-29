@@ -33,8 +33,8 @@ public final class TimedSkillEffectRuntime {
     public static synchronized boolean put(
             @Nullable LivingEntity source,
             @Nullable UUID target,
-            Skill skill,
-            String effect,
+            @Nullable Skill skill,
+            @Nullable String effect,
             int durationTicks,
             float value
     ) {
@@ -134,15 +134,11 @@ public final class TimedSkillEffectRuntime {
         SCHEDULED.clear();
     }
 
-    static synchronized int size() {
-        return EFFECTS.size();
-    }
-
     public static synchronized boolean schedule(ServerPlayer source, int delayTicks, Runnable action) {
         return schedule((LivingEntity) source, delayTicks, action);
     }
 
-    public static synchronized boolean schedule(@Nullable LivingEntity source, int delayTicks, Runnable action) {
+    public static synchronized boolean schedule(@Nullable LivingEntity source, int delayTicks, @Nullable Runnable action) {
         if (source == null || delayTicks < 0 || action == null || SCHEDULED.size() >= MAX_EFFECTS) return false;
         var sourceCount = SCHEDULED.stream().filter(entry -> entry.source() == source).count();
         if (sourceCount >= MAX_EFFECTS_PER_SOURCE) return false;

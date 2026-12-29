@@ -61,6 +61,11 @@ import kotlin.math.roundToInt
 
 @EventBusSubscriber(Dist.CLIENT)
 object MusicApp : App {
+    internal fun formatTime(totalSeconds: Float): String {
+        if (totalSeconds.isNaN() || totalSeconds < 0) return "00:00"
+        return "%02d:%02d".format((totalSeconds / 60).toInt(), (totalSeconds % 60).toInt())
+    }
+
     @SubscribeEvent
     fun registerSearchTextures(event: AddClientReloadListenersEvent) {
         val textures = Minecraft.getInstance().textureManager
@@ -1195,11 +1200,6 @@ object MusicApp : App {
                     vinyl.setSampler(FilterMode.LINEAR, false)
                 }
             }
-        }
-
-        fun formatTime(totalSeconds: Float): String {
-            if (totalSeconds.isNaN() || totalSeconds < 0) return "00:00"
-            return "%02d:%02d".format((totalSeconds / 60).toInt(), (totalSeconds % 60).toInt())
         }
 
         private lateinit var header: FrameLayoutWidget

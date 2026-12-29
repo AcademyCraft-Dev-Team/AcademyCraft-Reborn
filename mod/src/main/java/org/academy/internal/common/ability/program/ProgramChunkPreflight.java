@@ -24,7 +24,8 @@ import java.util.concurrent.CompletableFuture;
 final class ProgramChunkPreflight {
     private ProgramChunkPreflight() {}
 
-    static CompletableFuture<Boolean> generated(ServerLevel level, ChunkPos center, int radius) {
+    static CompletableFuture<Boolean> generated(ServerLevel level, ChunkPos center) {
+        int radius = ProgramChunkLeases.RADIUS;
         var source = level.getChunkSource();
         var dependencies = ChunkPyramid.LOADING_PYRAMID.getStepTo(ChunkStatus.FULL).accumulatedDependencies();
         int extent = radius + dependencies.getRadius();

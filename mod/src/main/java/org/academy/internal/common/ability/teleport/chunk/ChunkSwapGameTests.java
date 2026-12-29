@@ -34,7 +34,6 @@ import net.minecraft.world.phys.Vec3;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.RegisterGameTestsEvent;
-import net.neoforged.neoforge.network.registration.NetworkRegistry;
 import net.neoforged.neoforge.registries.RegisterEvent;
 import org.academy.AcademyCraft;
 import org.academy.api.common.data.AbilityData;
@@ -198,8 +197,7 @@ public final class ChunkSwapGameTests {
             var cookie = CommonListenerCookie.createInitial(player.getGameProfile(), false);
             var server = level.getServer();
             var connection = new Connection(PacketFlow.SERVERBOUND);
-            var channel = new EmbeddedChannel(connection);
-            NetworkRegistry.configureMockConnection(connection);
+            var channel = GameTestData.connect(connection);
             server.getPlayerList().placeNewPlayer(connection, player, cookie);
             var op = UUID.randomUUID();
             var result = new ChunkLeapPackets.SwapResultPacket[1];
@@ -385,12 +383,11 @@ public final class ChunkSwapGameTests {
                                     .hasOnlyAir(),
                             "the glowstone must make the target section non-empty before the direct exchange");
 
-                    var regionA = ChunkLeapRegion.ofChunks(
+                    ChunkLeapRegion.ofChunks(
                             overworld.dimension(), sourceChunkX, CHUNK_A_Z, 1, 1);
-                    var regionB = ChunkLeapRegion.ofChunks(
+                    ChunkLeapRegion.ofChunks(
                             nether.dimension(), targetChunkX, CHUNK_A_Z, 1, 1);
-                    var result = ChunkRegionSwap.applyAcrossLevels(
-                            overworld, chunkA, nether, chunkB, regionA, regionB, false);
+                    var result = ChunkRegionSwap.applyAcrossLevels(overworld, chunkA, nether, chunkB);
 
                     helper.assertTrue(overworld.getBlockState(sourceMarker).is(Blocks.GLOWSTONE),
                             "the non-empty Nether section must move into the empty Overworld section");
@@ -435,10 +432,10 @@ public final class ChunkSwapGameTests {
             }
             chest.setItem(0, new ItemStack(Items.APPLE, 7));
 
-            var regionA = ChunkLeapRegion.ofChunks(level.dimension(), chunkAX, CHUNK_A_Z, 1, 1);
-            var regionB = ChunkLeapRegion.ofChunks(level.dimension(), chunkBX, CHUNK_A_Z, 1, 1);
+            ChunkLeapRegion.ofChunks(level.dimension(), chunkAX, CHUNK_A_Z, 1, 1);
+            ChunkLeapRegion.ofChunks(level.dimension(), chunkBX, CHUNK_A_Z, 1, 1);
 
-            ChunkRegionSwap.apply(level, chunkA, chunkB, regionA, regionB, false);
+            ChunkRegionSwap.apply(level, chunkA, chunkB);
 
             helper.assertTrue(level.getBlockState(posA).is(Blocks.GOLD_BLOCK),
                     "chunk A must now hold chunk B's gold block");
@@ -458,7 +455,7 @@ public final class ChunkSwapGameTests {
             }
 
             // Swap back: the world must be exactly as it was.
-            ChunkRegionSwap.apply(level, chunkA, chunkB, regionA, regionB, false);
+            ChunkRegionSwap.apply(level, chunkA, chunkB);
             helper.assertTrue(level.getBlockState(posA).is(Blocks.DIAMOND_BLOCK),
                     "a second swap must restore the diamond block");
             helper.assertTrue(level.getBlockState(posB).is(Blocks.GOLD_BLOCK),

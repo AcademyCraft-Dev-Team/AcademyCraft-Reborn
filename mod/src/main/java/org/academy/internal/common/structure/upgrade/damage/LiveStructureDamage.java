@@ -513,7 +513,7 @@ public final class LiveStructureDamage implements StructureDamage {
 
             for (var domain : StructureBackendRouter.damageDomains(host,
                     DamageRegion.bounds(operation.request.center(), operation.request.radius()), 256)) {
-                if (!operation.accepts(domain)) continue;
+                if (operation.excludes(domain)) continue;
                 var key = new Activation(domain.handle().reference(), domain.handle().runtimeId());
                 if (operation.activations.contains(key)) continue;
                 if (operation.activations.size() >= 512) throw new IllegalStateException("damage_activation_budget");
@@ -785,25 +785,25 @@ public final class LiveStructureDamage implements StructureDamage {
             for (var domain : domains) initialSources.add(stable(domain.handle().reference()));
 
             for (var domain : domains) {
-                if (!accepts(domain)) continue;
+                if (excludes(domain)) continue;
                 activations.add(new Activation(domain.handle().reference(), domain.handle().runtimeId()));
                 cursors.add(cursor(domain));
             }
             if (request.targets().host()) cursors.add(new Cursor(null, DamageRegion.cells(request.center(), request.radius(),
                     new AABB(-30_000_000, host.getMinY(), -30_000_000, 30_000_000, host.getMaxY(), 30_000_000))));
         }
-        boolean accepts(DamageDomain domain) {
+        boolean excludes(DamageDomain domain) {
             var reference = domain.handle().reference();
-            if (request.targets().includes(reference) || targetFamily.contains(stable(reference))) return true;
+            if (request.targets().includes(reference) || targetFamily.contains(stable(reference))) return false;
 
-            if (!request.targets().descendants() || initialSources.contains(stable(reference))) return false;
+            if (!request.targets().descendants() || initialSources.contains(stable(reference))) return true;
             var metadata = LiveStructureProvenance
                     .metadata(context.host().getServer(), reference).orElse(null);
             if (metadata != null && metadata.createdGameTime() >= started
                     && metadata.parent().map(value -> targetFamily.contains(stable(value))).orElse(false)) {
-                targetFamily.add(stable(reference)); return true;
+                targetFamily.add(stable(reference)); return false;
             }
-            return false;
+            return true;
         }
         private static StructureRef stable(StructureRef value) {
             return new StructureRef(value.id(), value.dimension(), value.backend(), 0);

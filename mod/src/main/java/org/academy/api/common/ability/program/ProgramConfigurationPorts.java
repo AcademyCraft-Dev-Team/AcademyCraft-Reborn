@@ -21,7 +21,7 @@ public final class ProgramConfigurationPorts {
 
     public static <C> List<ProgramConfigurationPort> infer(
             Codec<C> codec,
-            C configuration,
+            @Nullable C configuration,
             ProgramNodeRole role
     ) {
         if (configuration == null || role == ProgramNodeRole.ENTRY

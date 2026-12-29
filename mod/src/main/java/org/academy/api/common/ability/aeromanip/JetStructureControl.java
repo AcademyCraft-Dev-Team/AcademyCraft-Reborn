@@ -165,7 +165,7 @@ public final class JetStructureControl {
         }
     }
 
-    private static boolean finite(Vec3 value) {
+    private static boolean finite(@Nullable Vec3 value) {
         return value != null
                 && Double.isFinite(value.x)
                 && Double.isFinite(value.y)

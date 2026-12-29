@@ -108,13 +108,18 @@ public final class AreaTeleportState {
         return new Region(state.destinationDimension, state.destination, max);
     }
 
+    private static int axisEnd(int first, int second, int minimum, int maxAxis) {
+        int end = Math.max(first, second);
+        return Math.min(end, minimum + maxAxis - 1);
+    }
+
     private static Region clamp(ResourceKey<Level> dimension, BlockPos first, BlockPos second, int maxAxis) {
         var minX = Math.min(first.getX(), second.getX());
         var minY = Math.min(first.getY(), second.getY());
         var minZ = Math.min(first.getZ(), second.getZ());
-        var maxX = Math.min(Math.max(first.getX(), second.getX()), minX + maxAxis - 1);
-        var maxY = Math.min(Math.max(first.getY(), second.getY()), minY + maxAxis - 1);
-        var maxZ = Math.min(Math.max(first.getZ(), second.getZ()), minZ + maxAxis - 1);
+        var maxX = axisEnd(first.getX(), second.getX(), minX, maxAxis);
+        var maxY = axisEnd(first.getY(), second.getY(), minY, maxAxis);
+        var maxZ = axisEnd(first.getZ(), second.getZ(), minZ, maxAxis);
         return new Region(dimension, new BlockPos(minX, minY, minZ), new BlockPos(maxX, maxY, maxZ));
     }
 

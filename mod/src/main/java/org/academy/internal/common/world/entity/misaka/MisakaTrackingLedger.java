@@ -35,7 +35,7 @@ public final class MisakaTrackingLedger {
         return lease != null && lease.uuid().equals(uuid) && lease.generation() == generation;
     }
 
-    private boolean isInvalidSequence(UUID session, long sequence) {
+    private boolean isInvalidSequence(@Nullable UUID session, long sequence) {
         return session == null || sequence <= 0 || sequence <= this.sequence
                 || (this.session != null && !this.session.equals(session));
     }

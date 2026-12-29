@@ -2,12 +2,14 @@ package org.academy.internal.client.gui.screen
 
 import net.minecraft.client.Minecraft
 import net.minecraft.core.BlockPos
+import net.minecraft.core.Direction
 import net.minecraft.network.chat.Component
 import net.minecraft.world.entity.player.Inventory
 import net.minecraft.world.inventory.ContainerLevelAccess
 import org.academy.api.client.gui.animation.EasingFunctions
 import org.academy.api.client.gui.animation.ObjectAnimator
 import org.academy.api.client.gui.dsl.*
+import org.academy.api.client.gui.event.OnClickListener
 import org.academy.api.client.gui.layout.Gravity
 import org.academy.api.client.gui.layout.Orientation
 import org.academy.api.client.gui.screen.ContainerUiScreen
@@ -34,6 +36,10 @@ class WirelessNodeScreen(
     private var energyValueSetter = { _: String -> }
     private var capacityValueSetter = { _: String -> }
     private var rangeValueSetter = { _: String -> }
+    override val infoPanelWidth = 128
+    private var updateInput: () -> Unit = {}
+    private var updateOutput: () -> Unit = {}
+    private val faceUpdates = mutableListOf<() -> Unit>()
 
     override fun onInit(
         buttonGroupPage: RadioGroupWidget,
@@ -82,6 +88,8 @@ class WirelessNodeScreen(
         root.infoArea((leftPos + imageWidth).toFloat(), (topPos - 22).toFloat()) {
             val energyValueLabel = infoRow("ENERGY", "icon_energy", -0xda3b01, "0 AF")
             energyValueSetter = { energyValueLabel.text = it }
+            updateInput = rateRow("input", -0xda3b01, menu.energy::inputTotal)
+            updateOutput = rateRow("output", -0x9400, menu.energy::outputTotal)
 
             val capacityValueLabel = infoRow("CAPACITY", "icon_capacity", -0x9400, "0 / 0")
             capacityValueSetter = { capacityValueLabel.text = it }
@@ -117,6 +125,17 @@ class WirelessNodeScreen(
                     }
                 }
             }
+
+            text(energyLabel("faces"), "face_title") {
+                lp { paddingLeft(8f) }
+            }
+            faceUpdates.clear()
+            for (pair in Direction.entries.chunked(2)) {
+                row(spacing = 2f) {
+                    lp { padding(8f, 0f) }
+                    for (side in pair) faceButton(side)
+                }
+            }
         }
 
         buttonGroupPage.startAnimation(
@@ -133,12 +152,41 @@ class WirelessNodeScreen(
         updateInfo()
     }
 
+    private fun WidgetContainer.faceButton(side: Direction) {
+        val control = button("face_${side.name}") {
+            lp { size(55f, 14f) }
+            background = MisakaNetworkPanelScreen.actionBackground(false)
+            onClickListener = OnClickListener {
+                Minecraft.getInstance().gameMode?.handleInventoryButtonClick(menu.containerId, side.ordinal)
+            }
+        }
+        val label = control.text("") {
+            lp { matchParent() }
+            textSize = 7f
+            gravity = Gravity.CENTER
+        }
+        val direction = energyLabel(side.name.lowercase())
+        var lastMode: WirelessNodeBlockEntity.FaceMode? = null
+        faceUpdates += {
+            val mode = wirelessNodeBlockEntity.faceMode(side)
+            if (mode != lastMode) {
+                lastMode = mode
+                label.text = direction + "  " + energyLabel(mode.name.lowercase())
+            }
+            control.isEnabled = menu.canEditFaces()
+            control.alpha = if (control.isEnabled) 1f else 0.5f
+        }
+    }
+
     private fun updateInfo() {
         ticks++
 
         capacityValueSetter(wirelessNodeBlockEntity.connectedUsersCount.toString() + " / " + wirelessNodeBlockEntity.maxConnectedUsers)
-        energyValueSetter(WindGenScreen.AF.format(wirelessNodeBlockEntity.energyStored))
+        energyValueSetter(WindGenScreen.AF.format(menu.energy.stored()))
         rangeValueSetter(wirelessNodeBlockEntity.radius.toString() + "")
+        updateInput()
+        updateOutput()
+        faceUpdates.forEach { it() }
     }
 
     override fun containerTick() {

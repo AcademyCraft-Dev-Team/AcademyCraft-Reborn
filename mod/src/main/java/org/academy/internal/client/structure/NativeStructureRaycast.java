@@ -16,6 +16,7 @@ import org.academy.api.common.structure.StructureHit;
 import org.academy.api.common.structure.StructurePose;
 import org.academy.api.common.structure.StructureRef;
 import org.academy.internal.common.world.entity.structure.NativeStructureProjectionEntity;
+import org.jspecify.annotations.Nullable;
 
 import java.util.Optional;
 import java.util.UUID;
@@ -76,7 +77,7 @@ public final class NativeStructureRaycast {
                 worldStart.distanceToSqr(worldPoint), localHit.isInside()));
     }
 
-    private static boolean isInvalidVector(Vec3 point) {
+    private static boolean isInvalidVector(@Nullable Vec3 point) {
         return point == null || !Double.isFinite(point.x) || !Double.isFinite(point.y) || !Double.isFinite(point.z);
     }
 

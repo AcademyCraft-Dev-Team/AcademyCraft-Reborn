@@ -3,8 +3,8 @@ package org.academy.internal.client.render.erosion;
 import com.mojang.blaze3d.vertex.PoseStack;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.client.renderer.Sheets;
 import net.minecraft.client.renderer.rendertype.RenderTypes;
-import net.minecraft.client.renderer.texture.TextureAtlas;
 import net.minecraft.util.LightCoordsUtil;
 import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.level.block.Block;
@@ -52,7 +52,7 @@ public final class BlockDebrisVisual {
             var pose = new PoseStack();
             pose.last().set(event.poseStack().last());
             pose.translate(at.x, at.y - Math.min(chip.floor, .02 * age * age), at.z);
-            event.submitPoseGeometry(pose, RenderTypes.entityCutout(TextureAtlas.LOCATION_BLOCKS),
+            event.submitPoseGeometry(pose, RenderTypes.entityCutout(Sheets.BLOCKS_MAPPER.sheet()),
                     (p, vertices) -> ErosionFragmentRenderer.drawBlock(chip.surface, now, chip.light, p, vertices));
         }
     }

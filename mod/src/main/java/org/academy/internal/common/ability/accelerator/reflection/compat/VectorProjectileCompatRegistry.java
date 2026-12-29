@@ -11,6 +11,7 @@ import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.AddServerReloadListenersEvent;
 import org.academy.AcademyCraft;
+import org.jspecify.annotations.Nullable;
 
 import java.util.Map;
 import java.util.Set;
@@ -35,7 +36,7 @@ public final class VectorProjectileCompatRegistry extends
         event.addListener(AcademyCraft.academy("vector_projectile_compat_profiles"), INSTANCE);
     }
 
-    public static boolean suppressesOwnerlessPeerCollision(EntityType<?> type) {
+    public static boolean suppressesOwnerlessPeerCollision(@Nullable EntityType<?> type) {
         return type != null && ownerlessPeerCollisionSuppressedTypes.contains(
                 BuiltInRegistries.ENTITY_TYPE.getKey(type));
     }

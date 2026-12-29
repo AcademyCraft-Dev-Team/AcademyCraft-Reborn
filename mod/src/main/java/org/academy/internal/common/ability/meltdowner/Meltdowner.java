@@ -246,7 +246,7 @@ public final class Meltdowner extends AbilityCategory {
                         .rotateZ((90.0f + xRot) * Mth.DEG_TO_RAD);
             }
 
-            private boolean sample(ActiveEffect effect, GraphCamera camera, float partialTick) {
+            private boolean sample(ActiveEffect effect, GraphCamera ignoredCamera, float partialTick) {
                 if (expired) return false;
                 if (beam.isRemoved() || !beam.isAlive()) {
                     expire();

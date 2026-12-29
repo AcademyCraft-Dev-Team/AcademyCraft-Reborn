@@ -60,15 +60,16 @@ public interface ProgramTargetResolver {
             ProgramEntityPositionAnchor anchor
     ) {
         var feet = positionOf(entityReference);
-        if (feet.isEmpty() || anchor == ProgramEntityPositionAnchor.FEET
-                || !(entityReference instanceof Entity entity)) return feet;
-        var position = switch (anchor) {
-            case FEET -> entity.position();
-            case CENTER -> entity.getBoundingBox().getCenter();
-            case EYES -> entity.getEyePosition();
+        if (feet.isEmpty() || !(entityReference instanceof Entity entity)) return feet;
+        return switch (anchor) {
+            case FEET -> feet;
+            case CENTER, EYES -> {
+                var position = anchor == ProgramEntityPositionAnchor.CENTER
+                        ? entity.getBoundingBox().getCenter() : entity.getEyePosition();
+                yield Optional.of(new ProgramWorldPosition(
+                        feet.get().dimension(), position.x, position.y, position.z));
+            }
         };
-        return Optional.of(new ProgramWorldPosition(
-                feet.get().dimension(), position.x, position.y, position.z));
     }
 
     Optional<ProgramDirection> lookDirectionOf(@Nullable Object entityReference);

@@ -4,18 +4,17 @@ import net.minecraft.world.Container;
 import net.minecraft.world.SimpleContainer;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
-import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.inventory.ContainerLevelAccess;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
 import org.academy.internal.common.util.EnergyChargeHelper;
 import org.academy.internal.common.world.level.block.Blocks;
 
-public final class WindGenMenu extends AbstractContainerMenu {
+public final class WindGenMenu extends EnergyMenu {
     public final ContainerLevelAccess access;
 
     public WindGenMenu(int containerId, Inventory playerInventory, ContainerLevelAccess pAccess, Container windgenContainer) {
-        super(MenuTypes.WIND_GEN.get(), containerId);
+        super(MenuTypes.WIND_GEN.get(), containerId, windgenContainer);
         access = pAccess;
         addSlot(new Slot(windgenContainer, 0, 44, 59, Slot.Section.INPUT) {
             @Override

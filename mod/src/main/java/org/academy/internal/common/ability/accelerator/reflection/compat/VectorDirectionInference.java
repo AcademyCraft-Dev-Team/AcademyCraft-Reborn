@@ -14,7 +14,7 @@ public record VectorDirectionInference(
         Objects.requireNonNull(origin, "origin");
         Objects.requireNonNull(direction, "direction");
         Objects.requireNonNull(confidence, "confidence");
-        reason = Objects.requireNonNullElse(reason, "unknown");
+        reason = Objects.toString(reason, "unknown");
     }
 
     public static VectorDirectionInference none(Vec3 fallbackOrigin, String reason) {

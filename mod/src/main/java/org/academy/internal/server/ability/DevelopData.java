@@ -12,6 +12,7 @@ import org.academy.api.common.wireless.WirelessUser;
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 
+import java.util.Objects;
 import java.util.UUID;
 
 public class DevelopData {
@@ -122,18 +123,18 @@ public class DevelopData {
         message = "Developing... " + (int) (progress * 100.0f) + "%";
         if (elapsedTicks < totalTicks) return;
 
-        if (!action.validate(player, developer)) {
+        if (action.validate(player, developer)) {
+            try {
+                action.onComplete(player, developer);
+                state = DevState.DONE;
+                progress = 1.0f;
+                message = "Success!";
+            } catch (RuntimeException exception) {
+                LOGGER.error("Failed to complete ability development for player {}", playerId, exception);
+                fail("Completion failed");
+            }
+        } else {
             fail("Conditions changed");
-            return;
-        }
-        try {
-            action.onComplete(player, developer);
-            state = DevState.DONE;
-            progress = 1.0f;
-            message = "Success!";
-        } catch (RuntimeException exception) {
-            LOGGER.error("Failed to complete ability development for player {}", playerId, exception);
-            fail("Completion failed");
         }
     }
 
@@ -144,8 +145,7 @@ public class DevelopData {
 
     static String targetIdOf(@Nullable DevelopAction action) {
         if (action == null) return "";
-        var targetId = action.getTargetId();
-        return targetId == null ? "" : targetId;
+        return Objects.toString(action.getTargetId(), "");
     }
 
     private @Nullable WirelessUser resolveDeveloper(ServerPlayer player) {

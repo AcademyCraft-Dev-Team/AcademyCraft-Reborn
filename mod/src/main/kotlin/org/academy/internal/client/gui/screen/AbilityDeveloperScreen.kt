@@ -27,6 +27,7 @@ import org.academy.api.client.gui.util.wirelessPanel
 import org.academy.api.client.gui.widget.*
 import org.academy.api.client.resources.R
 import org.academy.api.client.resources.R.textures.gui.developer.*
+import org.academy.api.client.resources.R.ui.ability_developer as DeveloperLayout
 import org.academy.api.common.ability.*
 import org.academy.api.common.registries.Registries
 import org.academy.api.common.util.L10n
@@ -139,7 +140,7 @@ class AbilityDeveloperScreen(val developmentSource: DevelopmentSource) : UiScree
             frame("parent_left") {
                 gravity(Gravity.LEFT or Gravity.CENTER_VERTICAL)
                 margin(4f, 0f, 0f, 0f)
-                size(108.5f, 187f)
+                size(DeveloperLayout.panel_left_width, PANEL_MAIN_HEIGHT)
                 image(
                     parent_background_developerleft,
                     "left_bg"
@@ -148,11 +149,11 @@ class AbilityDeveloperScreen(val developmentSource: DevelopmentSource) : UiScree
                 }
                 image(ui_developerleft, "ui_left") {
                     gravity(Gravity.RIGHT or Gravity.CENTER_VERTICAL)
-                    size(108.5f, 187f)
+                    size(DeveloperLayout.panel_left_width, PANEL_MAIN_HEIGHT)
                 }
                 frame("panel_machine") {
                     gravity(Gravity.TOP_LEFT)
-                    size(108.5f, 187f)
+                    size(DeveloperLayout.panel_left_width, PANEL_MAIN_HEIGHT)
                     fillMachinePanel(this)
                 }
                 frame("panel_ability") {
@@ -166,7 +167,7 @@ class AbilityDeveloperScreen(val developmentSource: DevelopmentSource) : UiScree
             frame("parent_right") {
                 gravity(Gravity.RIGHT or Gravity.CENTER_VERTICAL)
                 margin(0f, 0f, 4f, 0f)
-                size(278f, 187f)
+                size(DeveloperLayout.panel_right_width, PANEL_MAIN_HEIGHT)
                 image(
                     parent_background_developerright,
                     "right_bg"
@@ -175,13 +176,13 @@ class AbilityDeveloperScreen(val developmentSource: DevelopmentSource) : UiScree
                 }
                 image(ui_developerright, "ui_right") {
                     gravity(Gravity.RIGHT or Gravity.CENTER_VERTICAL)
-                    size(278f, 187f)
+                    size(DeveloperLayout.panel_right_width, PANEL_MAIN_HEIGHT)
                 }
                 val category = AbilitySystemClient.getCategory()
                 frame("area") {
                     gravity(Gravity.TOP_LEFT)
                     margin(10f, 18f, 0f, 0f)
-                    size(257f, 139f)
+                    size(DeveloperLayout.tree_area_width, DeveloperLayout.tree_area_height)
                     area = this
                     if (category !is Level0) {
                         fillSkillTreeArea(area)
@@ -1865,12 +1866,12 @@ class AbilityDeveloperScreen(val developmentSource: DevelopmentSource) : UiScree
     }
 
     companion object {
-        const val PANEL_MAIN_WIDTH: Float = 400f
-        const val PANEL_MAIN_HEIGHT: Float = 187f
+        const val PANEL_MAIN_WIDTH: Float = DeveloperLayout.panel_main_width
+        const val PANEL_MAIN_HEIGHT: Float = DeveloperLayout.panel_main_height
         private const val BLUR_KEY = "blur"
-        private const val COVER_ANIM_MS = 300L
-        private const val BLUR_MAX_RADIUS = 8f
-        private const val CONSOLE_CHAR_DELAY_MS: Long = 10L
-        private const val CONSOLE_REVEAL_FADE_LEN: Float = 12f
+        private const val COVER_ANIM_MS = DeveloperLayout.cover_anim_ms
+        private const val BLUR_MAX_RADIUS = DeveloperLayout.blur_max_radius
+        private const val CONSOLE_CHAR_DELAY_MS: Long = DeveloperLayout.console_char_delay_ms
+        private const val CONSOLE_REVEAL_FADE_LEN: Float = DeveloperLayout.console_reveal_fade_len
     }
 }

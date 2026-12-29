@@ -46,9 +46,6 @@ public final class MisakaComputeContribution {
 
     public static float cpPerMsk(MinecraftServer server) {
         var academy = server.getAcademyCraftServer();
-        if (academy == null) {
-            return CP_PER_MSK;
-        }
         return academy.getGenericConfig().misakaCpPerMsk;
     }
 
@@ -163,9 +160,7 @@ public final class MisakaComputeContribution {
             Map<String, Boolean> online = onlineByNetwork.getOrDefault(networkId, Map.of());
             float totalSupply = 0.0f;
             for (var bucket : groupsForNet) {
-                if (bucket != null) {
-                    totalSupply += Math.max(0.0f, bucket.mskTick());
-                }
+                totalSupply += Math.max(0.0f, bucket.mskTick());
             }
 
             if (index.reconstructionSisterUuid(networkId) == null) {
@@ -223,7 +218,7 @@ public final class MisakaComputeContribution {
                 float prioritySum = 0.0f;
                 for (var entry : playerPercents.entrySet()) {
                     UUID playerUuid = entry.getKey();
-                    int percent = entry.getValue() == null ? 0 : entry.getValue();
+                    int percent = entry.getValue();
                     if (percent <= 0) {
                         continue;
                     }
@@ -299,7 +294,7 @@ public final class MisakaComputeContribution {
         access.reopenWindow(player);
     }
 
-    static float computeDeviceBudgetMsk(MinecraftServer server, @Nullable ServerPlayer player, @Nullable UUID networkId) {
+    static float computeDeviceBudgetMsk(@Nullable MinecraftServer server, @Nullable ServerPlayer player, @Nullable UUID networkId) {
         if (server == null || player == null || networkId == null) {
             return 0.0f;
         }
@@ -335,12 +330,12 @@ public final class MisakaComputeContribution {
             }
             groupsForNet.add(new MisakaComputeSettle.GroupBucket(
                     entry.getKey().groupNames(),
-                    entry.getValue() == null ? 0.0f : entry.getValue()
+                    entry.getValue()
             ));
         }
         float networkBurn = MisakaComputeUsageTracker.networkSnapshot().getOrDefault(networkId, 0.0f);
         for (var entry : MisakaComputeUsageTracker.chargeSnapshot().entrySet()) {
-            float charge = entry.getValue() == null ? 0.0f : entry.getValue();
+            float charge = entry.getValue();
             if (!(charge > 0.0f)) {
                 continue;
             }
@@ -454,13 +449,13 @@ public final class MisakaComputeContribution {
     }
 
     private static Set<String> sharedAccessNames(
-            MisakaNetworkGovernance governance,
-            UUID networkId,
+            @Nullable MisakaNetworkGovernance governance,
+            @Nullable UUID networkId,
             Set<String> demandNames,
             Map<String, ServerPlayer> playerByName
     ) {
         var access = new HashSet<String>();
-        if (governance == null || networkId == null || demandNames == null) {
+        if (governance == null || networkId == null) {
             return access;
         }
         for (String name : demandNames) {
@@ -526,7 +521,7 @@ public final class MisakaComputeContribution {
     }
 
     private static List<MisakaComputeSettle.GroupBucket> applyNetworkBurn(
-            List<MisakaComputeSettle.GroupBucket> groups,
+            @Nullable List<MisakaComputeSettle.GroupBucket> groups,
             float burnMsk
     ) {
         if (groups == null || groups.isEmpty() || !(burnMsk > 0.0f)) {
@@ -534,9 +529,7 @@ public final class MisakaComputeContribution {
         }
         float total = 0.0f;
         for (var bucket : groups) {
-            if (bucket != null) {
-                total += Math.max(0.0f, bucket.mskTick());
-            }
+            total += Math.max(0.0f, bucket.mskTick());
         }
         if (!(total > 0.0f)) {
             return groups;
@@ -548,9 +541,6 @@ public final class MisakaComputeContribution {
         }
         var scaled = new ArrayList<MisakaComputeSettle.GroupBucket>(groups.size());
         for (var bucket : groups) {
-            if (bucket == null) {
-                continue;
-            }
             scaled.add(new MisakaComputeSettle.GroupBucket(bucket.groupNames(), bucket.mskTick() * scale));
         }
         return scaled;
@@ -577,9 +567,6 @@ public final class MisakaComputeContribution {
 
     public static void refreshCpForNames(MinecraftServer server, Iterable<String> names) {
         var academy = server.getAcademyCraftServer();
-        if (academy == null) {
-            return;
-        }
         var ability = academy.getAbilitySystemServer();
         for (String name : names) {
             if (name == null || name.isEmpty()) {

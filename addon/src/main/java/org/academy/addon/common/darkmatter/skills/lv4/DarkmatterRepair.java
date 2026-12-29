@@ -215,7 +215,7 @@ public final class DarkmatterRepair extends Skill {
             var hasBetaWork = phase.beta() > 0.0f && harmful != null;
             if (!hasAlphaWork && !hasBetaWork && missingHealth <= 0.0f) return false;
 
-            var system = ABILITIES.system(player);
+            ABILITIES.system(player);
             var cost = matterCost(snapshot.betaRatio(), milestone);
             if (Darkmatter.resourceService().getView(player).totalMatter() + 1.0e-5f < cost) {
                 return false;

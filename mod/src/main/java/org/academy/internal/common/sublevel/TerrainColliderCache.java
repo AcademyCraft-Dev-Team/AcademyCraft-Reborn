@@ -226,7 +226,7 @@ public final class TerrainColliderCache implements AutoCloseable {
         return solid != null && solid.chunk == chunk || emptySections.get(key) == chunk;
     }
 
-    private CoveragePlan requiredPlan(AABB bounds) {
+    private CoveragePlan requiredPlan(@Nullable AABB bounds) {
         if (bounds == null || !finite(bounds)) return new CoveragePlan(List.of(), List.of(), false);
         if (bounds.maxY <= host.getMinY() || bounds.minY >= host.getMaxY()) {
             return new CoveragePlan(List.of(), List.of(), true);

@@ -1,6 +1,7 @@
 package org.academy.api.common.damage;
 
 import net.minecraft.world.damagesource.DamageSource;
+import org.jspecify.annotations.Nullable;
 
 /**
  * Selects VEC-grade authoritative health settlement without changing damage type or attribution.
@@ -16,7 +17,7 @@ public final class TrueHealthDamageSource extends DamageSource {
                 ? new SkillSource(skill) : new TrueHealthDamageSource(original);
     }
 
-    public static boolean matches(DamageSource source) {
+    public static boolean matches(@Nullable DamageSource source) {
         return source instanceof TrueHealthDamageSource || source instanceof SkillSource;
     }
 

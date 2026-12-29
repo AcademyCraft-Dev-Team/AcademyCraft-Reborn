@@ -124,12 +124,13 @@ public final class PrecisionProgramAliases {
         var changed = false;
         var slots = new ArrayList<ProgramBook.Slot>(book.slots().size());
         for (var slot : book.slots()) {
-            if (slot.empty()) {
+            var program = slot.program();
+            if (program == null) {
                 slots.add(slot);
                 continue;
             }
-            var normalized = canonicalize(slot.program());
-            changed |= normalized != slot.program();
+            var normalized = canonicalize(program);
+            changed |= normalized != program;
             slots.add(new ProgramBook.Slot(normalized));
         }
         return changed

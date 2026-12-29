@@ -129,7 +129,8 @@ public enum ProgramVmDiagnostic {
     PHASE_CHUNK_COOLDOWN,
     PHASE_CHUNK_NOT_GENERATED,
     PHASE_CHUNK_SCAN_FAILED,
-    PHASE_CHUNK_TIMEOUT;
+    PHASE_CHUNK_TIMEOUT,
+    SPATIAL_INTERFERENCE_SELF_DAMAGE;
 
     public static ProgramVmDiagnostic structureFailure(ProgramStructureOperationResult result) {
         for (var token : result.detail().split(":")) {

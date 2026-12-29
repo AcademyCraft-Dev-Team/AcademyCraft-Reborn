@@ -54,7 +54,7 @@ public final class AxialBurstEmitter {
         float[] epoch = {Float.NaN};
         return (buffer, ctx) -> {
             ctx.arcs().removeGroup(group);
-            var time = time(ctx, epoch);
+            var time = ElectricArcEmitter.time(ctx, epoch);
             var duration = value(block, ctx, "duration", 1.6f, 0.05f, 2);
             var length = value(block, ctx, "length", 50, 0, Float.MAX_VALUE);
             var width = value(block, ctx, "width_scale", 1, 0, Float.MAX_VALUE);
@@ -104,7 +104,7 @@ public final class AxialBurstEmitter {
         float[] epoch = {Float.NaN};
         return (buffer, ctx) -> {
             ctx.arcs().removeGroup(group);
-            var t = time(ctx, epoch);
+            var t = ElectricArcEmitter.time(ctx, epoch);
             var duration = value(block, ctx, "duration", 1.6f, 0.05f, 2);
             var length = value(block, ctx, "length", 50, 0, Float.MAX_VALUE);
             var widthScale = value(block, ctx, "width_scale", 1, 0, Float.MAX_VALUE);
@@ -181,7 +181,7 @@ public final class AxialBurstEmitter {
         float[] epoch = {Float.NaN};
         return (buffer, ctx) -> {
             ctx.arcs().removeGroup(group);
-            var t = time(ctx, epoch);
+            var t = ElectricArcEmitter.time(ctx, epoch);
             var length = value(block, ctx, "length", 50, 0, Float.MAX_VALUE);
             var width = value(block, ctx, "width_scale", 1, 0, Float.MAX_VALUE);
             if (t >= 0.7f || length <= 0 || width <= 0) return;
@@ -245,12 +245,6 @@ public final class AxialBurstEmitter {
         var curve = ctx.curve(block.properties().getOrDefault(property, fallback));
         var sample = curve == null ? 1 : CurveSampler.sample(curve, progress);
         return Float.isFinite(sample) ? Math.clamp(sample, 0, 4) : 0;
-    }
-
-    private static float time(SimContext ctx, float[] epoch) {
-        if (!Float.isFinite(epoch[0])) epoch[0] = ctx.time();
-        var override = ctx.paramFloat("time", -1);
-        return Math.max(0, Float.isFinite(override) && override >= 0 ? override : ctx.time() - epoch[0]);
     }
 
     private static long seed(SimContext ctx) {

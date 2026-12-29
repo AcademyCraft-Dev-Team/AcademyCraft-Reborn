@@ -91,7 +91,7 @@ public final class MeltdownerBeamActions {
                     if (!hurt) return;
                     hitIndex.incrementAndGet();
                     if (skill == Skills.SINGLE_HIGH_SPEED_ELECTRON_BEAM.get()) SkillSounds.SINGLE_HIGH_SPEED_ELECTRON_BEAM_HIT.pulse(owner, target.position(), 3);
-                        if (skill == Skills.SCATTER_BOMB.get()) SkillSounds.SCATTER_BOMB_HIT.pulse(owner, target.position(), 2);
+                    if (skill == Skills.SCATTER_BOMB.get()) SkillSounds.SCATTER_BOMB_HIT.pulse(owner, target.position(), 2);
                     if (pulse.radiationEnabled() && target instanceof LivingEntity living) {
                         RadiationIntensify.mark(owner, living, level.getGameTime());
                     }

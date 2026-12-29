@@ -1,6 +1,7 @@
 package org.academy.internal.common.ability.accelerator.reflection.compat;
 
 import net.minecraft.server.level.ServerPlayer;
+import org.jspecify.annotations.Nullable;
 
 import java.util.*;
 
@@ -31,7 +32,7 @@ public final class VectorInterceptionTickets {
         bucket.fingerprints.add(fingerprint);
     }
 
-    public static void clear(ServerPlayer defender) {
+    public static void clear(@Nullable ServerPlayer defender) {
         if (defender != null) TICKETS.remove(defender.getUUID());
     }
 

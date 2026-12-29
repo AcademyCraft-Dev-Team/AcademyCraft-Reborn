@@ -25,7 +25,7 @@ public final class MentalControlRecall {
         suppressUntilExit(controller.getUUID(), subject.getUUID());
     }
 
-    static void suppressUntilExit(UUID controllerId, UUID subjectId) {
+    static void suppressUntilExit(@Nullable UUID controllerId, @Nullable UUID subjectId) {
         if (controllerId == null || subjectId == null) return;
         SUPPRESSED_UNTIL_EXIT.computeIfAbsent(controllerId, _ -> new HashSet<>()).add(subjectId);
     }
@@ -35,7 +35,7 @@ public final class MentalControlRecall {
         allow(controller.getUUID(), subject.getUUID());
     }
 
-    static void allow(UUID controllerId, UUID subjectId) {
+    static void allow(@Nullable UUID controllerId, @Nullable UUID subjectId) {
         if (controllerId == null || subjectId == null) return;
         var suppressed = SUPPRESSED_UNTIL_EXIT.get(controllerId);
         if (suppressed == null) return;

@@ -68,14 +68,7 @@ public final class MisakaComputeSettle {
             float cpPerMsk,
             @Nullable Set<String> sharedAccessNames
     ) {
-        var remainingDemand = new HashMap<String, Float>();
-        if (demandMskByName != null) {
-            demandMskByName.forEach((name, value) -> {
-                if (name != null && !name.isEmpty() && value != null && value > 0.0f) {
-                    remainingDemand.put(name, value);
-                }
-            });
-        }
+        var remainingDemand = copyPositiveDemand(demandMskByName);
         var demandSnapshot = Map.copyOf(remainingDemand);
 
         var personalMsk = new HashMap<String, Float>();
@@ -94,7 +87,7 @@ public final class MisakaComputeSettle {
 
             var eligible = new ArrayList<String>();
             for (String name : bucket.groupNames()) {
-                if (name == null || name.isEmpty()) {
+                if (name.isEmpty()) {
                     continue;
                 }
                 if (!isOnline(onlineByName, name)) {
@@ -184,14 +177,7 @@ public final class MisakaComputeSettle {
             float cpPerMsk,
             @Nullable Set<String> sharedAccessNames
     ) {
-        var remainingDemand = new HashMap<String, Float>();
-        if (demandMskByName != null) {
-            demandMskByName.forEach((name, value) -> {
-                if (name != null && !name.isEmpty() && value != null && value > 0.0f) {
-                    remainingDemand.put(name, value);
-                }
-            });
-        }
+        var remainingDemand = copyPositiveDemand(demandMskByName);
         var demandSnapshot = Map.copyOf(remainingDemand);
 
         var personalMsk = new HashMap<String, Float>();
@@ -204,7 +190,7 @@ public final class MisakaComputeSettle {
             }
             var bucketAccess = new HashSet<String>();
             for (String name : bucket.groupNames()) {
-                if (name == null || name.isEmpty()) {
+                if (name.isEmpty()) {
                     continue;
                 }
                 if (sharedAccessNames == null || sharedAccessNames.contains(name)) {
@@ -248,6 +234,20 @@ public final class MisakaComputeSettle {
         );
     }
 
+    private static Map<String, Float> copyPositiveDemand(
+            @Nullable Map<@Nullable String, @Nullable Float> demandMskByName
+    ) {
+        var remainingDemand = new HashMap<String, Float>();
+        if (demandMskByName != null) {
+            demandMskByName.forEach((name, value) -> {
+                if (name != null && !name.isEmpty() && value != null && value > 0.0f) {
+                    remainingDemand.put(name, value);
+                }
+            });
+        }
+        return remainingDemand;
+    }
+
     private static List<GroupBucket> sortedGroups(@Nullable List<GroupBucket> groups) {
         ArrayList<GroupBucket> ordered = new ArrayList<>(groups == null ? List.of() : groups);
         ordered.sort(Comparator.comparing(
@@ -263,7 +263,7 @@ public final class MisakaComputeSettle {
             Map<String, Float> sink
     ) {
         for (var entry : allocated.entrySet()) {
-            float take = entry.getValue() == null ? 0.0f : entry.getValue();
+            float take = entry.getValue();
             if (!(take > 0.0f)) {
                 continue;
             }
@@ -300,7 +300,7 @@ public final class MisakaComputeSettle {
 
     static Map<String, Float> maxMinFairAllocate(
             float pool,
-            List<String> eligible,
+            @Nullable List<String> eligible,
             Map<String, Float> remainingDemand
     ) {
         var allocated = new HashMap<String, Float>();
@@ -340,7 +340,7 @@ public final class MisakaComputeSettle {
 
     static Map<String, Float> weightedFairAllocate(
             float pool,
-            List<String> eligible,
+            @Nullable List<String> eligible,
             Map<String, Float> remainingDemand,
             @Nullable Map<String, Float> consumerWeights
     ) {
@@ -411,7 +411,7 @@ public final class MisakaComputeSettle {
         }
         var cp = new HashMap<String, Float>();
         for (var entry : mskByName.entrySet()) {
-            float msk = entry.getValue() == null ? 0.0f : entry.getValue();
+            float msk = entry.getValue();
             if (msk > 0.0f) {
                 cp.put(entry.getKey(), msk * cpPerMsk);
             }
@@ -422,7 +422,7 @@ public final class MisakaComputeSettle {
     private static void mergeCp(
             Map<String, Float> available,
             @Nullable Map<String, PlayerCpState> before,
-            @Nullable Map<String, Float> deltas
+            @Nullable Map<@Nullable String, @Nullable Float> deltas
     ) {
         if (deltas == null) {
             return;

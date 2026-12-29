@@ -31,10 +31,8 @@ public interface MusicProviderApi {
                         30000
                 );
                 var format = AudioFormat.detect(bytes);
-                if (!format.isSupported()) {
-                    throw new IOException("Provider returned unsupported audio format " + format);
-                }
-                return bytes;
+                if (format.isSupported()) return bytes;
+                throw new IOException("Provider returned unsupported audio format " + format);
             });
         } catch (IOException failure) {
             if (!candidate.diagnoseMessage().isBlank()) {

@@ -30,15 +30,6 @@ public final class AcceleratorEntityMovementRuntime {
     private AcceleratorEntityMovementRuntime() {
     }
 
-    static Movement start(
-            ServerPlayer controller,
-            Entity target,
-            Vec3 destination,
-            double maximumSpeed
-    ) {
-        return start(controller, target, destination, maximumSpeed, null);
-    }
-
     static Movement start(ServerPlayer controller, Entity target, Vec3 destination, double maximumSpeed,
                           @Nullable ProgramProjection projection) {
         Objects.requireNonNull(controller, "controller");
@@ -175,7 +166,7 @@ public final class AcceleratorEntityMovementRuntime {
         }
     }
 
-    private static boolean finite(Vec3 value) {
+    private static boolean finite(@Nullable Vec3 value) {
         return value != null
                 && Double.isFinite(value.x)
                 && Double.isFinite(value.y)

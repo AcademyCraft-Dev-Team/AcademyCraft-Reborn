@@ -182,7 +182,7 @@ class VectorCompatibilityModelTest {
         assertFalse(guard.isActive(target));
 
         assertThrows(IllegalStateException.class, () -> guard.run(target, () ->
-                guard.run(target, () -> null)));
+                guard.run(target, () -> fail("Reentrant damage callback was invoked"))));
         assertFalse(guard.isActive(target));
     }
 

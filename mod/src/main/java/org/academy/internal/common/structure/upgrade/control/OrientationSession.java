@@ -4,6 +4,7 @@ import net.minecraft.world.phys.Vec3;
 import org.academy.api.common.structure.StructureRef;
 import org.academy.api.common.structure.upgrade.StructureOperation;
 import org.academy.api.common.structure.upgrade.StructureOrientation;
+import org.jspecify.annotations.Nullable;
 
 import java.util.Locale;
 import java.util.Objects;
@@ -47,7 +48,7 @@ public final class OrientationSession {
     private final UUID operationId;
     private final Binding binding;
     private StructureOrientation.Plan plan;
-    private final Optional<StructureOrientation.SpinRequest> spin;
+    private final StructureOrientation.@Nullable SpinRequest spin;
     private final long createdTick;
     private StructureOrientation.Phase phase = StructureOrientation.Phase.PREPARING;
     private StructureOperation.Status status = StructureOperation.Status.RUNNING;
@@ -69,7 +70,7 @@ public final class OrientationSession {
         this.operationId = Objects.requireNonNull(operationId, "operationId");
         this.binding = Objects.requireNonNull(binding, "binding");
         this.plan = Objects.requireNonNull(plan, "plan");
-        this.spin = Objects.requireNonNull(spin, "spin");
+        this.spin = Objects.requireNonNull(spin, "spin").orElse(null);
         if (createdTick < 0) throw new IllegalArgumentException("Negative creation tick");
         if ((plan.kind() == StructureOrientation.Kind.SPIN) != spin.isPresent()) {
             throw new IllegalArgumentException("Spin request does not match plan");
@@ -123,15 +124,15 @@ public final class OrientationSession {
                 .orElse(0.0);
         angleError = Math.min(Math.PI, angleError);
 
-        if (!braking && spin.isPresent() && (remainingSpinSeconds() <= 1.0E-9
+        if (!braking && spin != null && (remainingSpinSeconds() <= 1.0E-9
                 || seconds > remainingSpinSeconds() + 1.0E-9)) {
-            if (spin.get().finishMode() == StructureOrientation.StopMode.RELEASE_INERTIA) {
+            if (spin.finishMode() == StructureOrientation.StopMode.RELEASE_INERTIA) {
                 return finish(StructureOperation.Status.COMPLETED, StructureOrientation.Phase.COMPLETED, "spin_released");
             }
             braking = true;
         }
         boolean atRest = angularSpeed <= plan.limits().angularSpeedTolerance();
-        if (braking && atRest || !braking && spin.isEmpty()
+        if (braking && atRest || !braking && spin == null
                 && atRest && angleError <= plan.limits().angleTolerance()) {
             return finish(StructureOperation.Status.COMPLETED, StructureOrientation.Phase.COMPLETED, "orientation_completed");
         }
@@ -139,11 +140,14 @@ public final class OrientationSession {
         if (serverTick - createdTick == plan.limits().timeoutTicks()) {
             return finish(StructureOperation.Status.BLOCKED, StructureOrientation.Phase.EXPIRED, "orientation_timeout");
         }
-        var command = braking
-                ? OrientationController.stop(state, StructureOrientation.StopMode.BRAKE, plan.limits(), seconds)
-                : spin.map(request -> OrientationController.spin(state, request.axis(), request.frame(),
-                        request.angularSpeed(), plan.limits(), seconds)).orElseGet(() ->
-                        OrientationController.rotate(state, plan.targetRotation().orElseThrow(), plan.limits(), seconds));
+        OrientationController.Step command;
+        if (braking) {
+            command = OrientationController.stop(state, StructureOrientation.StopMode.BRAKE, plan.limits(), seconds);
+        } else if (spin != null) {
+            command = OrientationController.spin(state, spin.axis(), spin.frame(), spin.angularSpeed(), plan.limits(), seconds);
+        } else {
+            command = OrientationController.rotate(state, plan.targetRotation().orElseThrow(), plan.limits(), seconds);
+        }
         var clearance = backend.sweep(observed, command, seconds, plan.limits().maxShapeTests());
         if (clearance == OrientationSweep.Status.TERRAIN_PENDING) {
             status = StructureOperation.Status.TERRAIN_PENDING;
@@ -200,8 +204,8 @@ public final class OrientationSession {
     }
 
     public double remainingSpinSeconds() {
-        return spin.isPresent() && !braking && !terminal()
-                ? Math.max(0.0, spin.get().durationTicks() * 0.05 - controlledSeconds) : 0.0;
+        return spin != null && !braking && !terminal()
+                ? Math.max(0.0, spin.durationTicks() * 0.05 - controlledSeconds) : 0.0;
     }
 
     private boolean terminal() {

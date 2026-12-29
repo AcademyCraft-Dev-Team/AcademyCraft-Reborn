@@ -22,9 +22,9 @@ public final class MisakaDeviceOwnership {
     }
 
     public static Result transfer(
-            ServerLevel level,
+            @Nullable ServerLevel level,
             @Nullable BlockPos devicePos,
-            ServerPlayer actor,
+            @Nullable ServerPlayer actor,
             @Nullable String targetName
     ) {
         if (level == null || devicePos == null || actor == null) {

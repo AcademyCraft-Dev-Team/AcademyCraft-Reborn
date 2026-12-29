@@ -508,12 +508,12 @@ public final class ViewTargetScanner {
         }
 
         var interval = new double[]{0.0, 1.0};
-        if (!clipAxis(start.x, direction.x, bounds.minX, bounds.maxX, interval)
-                || !clipAxis(start.y, direction.y, bounds.minY, bounds.maxY, interval)
-                || !clipAxis(start.z, direction.z, bounds.minZ, bounds.maxZ, interval)) {
-            return OptionalDouble.empty();
+        if (clipAxis(start.x, direction.x, bounds.minX, bounds.maxX, interval)
+                && clipAxis(start.y, direction.y, bounds.minY, bounds.maxY, interval)
+                && clipAxis(start.z, direction.z, bounds.minZ, bounds.maxZ, interval)) {
+            return OptionalDouble.of(interval[0]);
         }
-        return OptionalDouble.of(interval[0]);
+        return OptionalDouble.empty();
     }
 
     private static boolean validMatchDistance(double distance) {

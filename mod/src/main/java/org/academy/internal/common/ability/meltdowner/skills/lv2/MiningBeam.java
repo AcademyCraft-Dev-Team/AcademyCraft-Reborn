@@ -406,10 +406,14 @@ public final class MiningBeam extends Skill {
                 Block.dropResources(state, level, pos, blockEntity, player, AbilityBlockDrops.miningTool(state));
                 yield true;
             }
-            case FORTUNE_III -> dropEnchantedResources(
-                    level, pos, state, blockEntity, player, Enchantments.FORTUNE, 3);
-            case SILK_TOUCH -> dropEnchantedResources(
-                    level, pos, state, blockEntity, player, Enchantments.SILK_TOUCH, 1);
+            case FORTUNE_III -> {
+                dropEnchantedResources(level, pos, state, blockEntity, player, Enchantments.FORTUNE, 3);
+                yield true;
+            }
+            case SILK_TOUCH -> {
+                dropEnchantedResources(level, pos, state, blockEntity, player, Enchantments.SILK_TOUCH, 1);
+                yield true;
+            }
         };
     }
 
@@ -449,7 +453,7 @@ public final class MiningBeam extends Skill {
         return true;
     }
 
-    private static boolean dropEnchantedResources(
+    private static void dropEnchantedResources(
             ServerLevel level,
             BlockPos pos,
             BlockState state,
@@ -465,7 +469,6 @@ public final class MiningBeam extends Skill {
             if (!drop.isEmpty()) Block.popResource(level, pos, drop);
         }
         state.spawnAfterBreak(level, pos, tool, true, player);
-        return true;
     }
 
     public enum HarvestMode {

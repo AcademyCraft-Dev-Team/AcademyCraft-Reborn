@@ -1,6 +1,5 @@
 package org.academy.internal.common.world.entity.misaka;
 
-import net.minecraft.core.Holder;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -39,7 +38,7 @@ public final class MisakaInteractionFeedback {
         if (favorite) {
             affection(sister, 3);
         }
-        play(sister, SoundEvents.GENERIC_EAT);
+        playEatingSound(sister);
         actionBar(player, favorite
                 ? "message.academy.misaka_fed_favorite"
                 : "message.academy.misaka_fed");
@@ -181,7 +180,8 @@ public final class MisakaInteractionFeedback {
         );
     }
 
-    private static void play(MisakaSisterEntity sister, Holder<SoundEvent> sound) {
+    private static void playEatingSound(MisakaSisterEntity sister) {
+        var sound = SoundEvents.GENERIC_EAT;
         sister.level().playSound(
                 null,
                 sister.getX(),

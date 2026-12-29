@@ -4699,9 +4699,6 @@ class ModularProgramScreen(private val session: ModularProgramEditorSession<in M
             "delete", "copy", "paste", "undo", "redo", "auto_layout", "fit",
             "export", "import", "save", "restore", "upgrade_numeric"
         )
-        private val TOOL_GLYPHS = arrayOf(
-            "X", "C", "P", "<", ">", "A", "F", "E", "I", "S", "R", "U"
-        )
 
         @JvmStatic
         fun isDeleteKey(key: Int): Boolean =

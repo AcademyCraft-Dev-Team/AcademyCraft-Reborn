@@ -27,7 +27,7 @@ public final class StructureDirectControl {
     public record Probe(State state, @Nullable UUID runtimeId, String detail) {
         public Probe {
             Objects.requireNonNull(state, "state");
-            detail = detail == null ? "" : detail;
+            detail = Objects.toString(detail, "");
         }
 
         public static Probe ready(UUID runtimeId) {

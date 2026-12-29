@@ -676,7 +676,7 @@ public final class Accelerator extends AbilityCategory {
                     var finalRadiusMain = (float) Math.max(0.015 * SIZE, (rWithExtra + rJitter) * SIZE);
 
                     var rotationAngle = calculateRotation(normalizedY, i, tRotBase, tRotMod);
-                    var ringWidth = calculateRingWidth(normalizedY, i, tWidthBase, tWidthDetail) * ringWidthScale;
+                    var ringThickness = calculateRingWidth(normalizedY, i, tWidthBase, tWidthDetail) * ringWidthScale;
                     tiltQuat.identity()
                             .rotateZ((float) (ImprovedNoise.noise(i * 1.6, tTilt * 1.1, 90.0) * RING_TILT_SCALE))
                             .rotateX((float) (ImprovedNoise.noise(i * 1.6, tTilt * 1.1, 100.0) * RING_TILT_SCALE));
@@ -685,18 +685,18 @@ public final class Accelerator extends AbilityCategory {
                     matrix.set(tornadoBase)
                             .translate(actualDx, actualY, actualDz)
                             .rotate(rotQuat)
-                            .scale(finalRadiusMain, ringWidth, finalRadiusMain);
+                            .scale(finalRadiusMain, ringThickness, finalRadiusMain);
                     putMatrix(target, matrix);
 
                     var nestedBaseRadiusRaw = rWithExtra * NESTED_RADIUS_FACTOR;
                     var nestedJitter = calculateRadiusJitter(i + NUM_RINGS, tJitter + 0.5);
                     var finalRadiusNested = (float) Math.max(0.01 * SIZE, (nestedBaseRadiusRaw + nestedJitter) * SIZE);
-                    var nestedWidth = Math.max(0.01f * SIZE, ringWidth * NESTED_WIDTH_FACTOR);
+                    var nestedThickness = Math.max(0.01f * SIZE, ringThickness * NESTED_WIDTH_FACTOR);
 
                     matrix.set(tornadoBase)
                             .translate(actualDx, actualY, actualDz)
                             .rotate(rotQuat)
-                            .scale(finalRadiusNested, nestedWidth, finalRadiusNested);
+                            .scale(finalRadiusNested, nestedThickness, finalRadiusNested);
                     putMatrix(target, matrix);
                 }
             }
@@ -738,16 +738,12 @@ public final class Accelerator extends AbilityCategory {
             }
 
             private static float calculateRingWidth(double normalizedY, int ringIndex,
-                                                    double timeWidthBase, double timeWidthDetail) {
-                var baseNoise = (float) ImprovedNoise.noise(normalizedY * 1.2, timeWidthBase, 80.0);
-                var detailNoise = (float) ImprovedNoise.noise(ringIndex * 2.5, timeWidthDetail, 85.0);
+                                                    double baseNoiseTime, double detailNoiseTime) {
+                var baseNoise = (float) ImprovedNoise.noise(normalizedY * 1.2, baseNoiseTime, 80.0);
+                var detailNoise = (float) ImprovedNoise.noise(ringIndex * 2.5, detailNoiseTime, 85.0);
                 var width = BASE_RING_WIDTH
                         * (1.0f + baseNoise * WIDTH_BASE_NOISE_SCALE + detailNoise * WIDTH_DETAIL_NOISE_SCALE);
                 return Math.max(0.015f * SIZE, width);
-            }
-
-            static void renderSingleTornado(PoseStack poseStack, VertexConsumer vertexConsumer, float effectiveTime) {
-                renderSingleTornado(poseStack, vertexConsumer, effectiveTime, 1.0f, 1.0f);
             }
 
             static void renderSingleTornado(PoseStack poseStack, VertexConsumer vertexConsumer,
@@ -790,7 +786,7 @@ public final class Accelerator extends AbilityCategory {
                     var finalRadiusMain = (float) Math.max(0.015 * SIZE, (rWithExtra + rJitter) * SIZE);
 
                     var rotationAngle = calculateRotation(normalizedY, i, tRotBase, tRotMod);
-                    var ringWidth = calculateRingWidth(normalizedY, i, tWidthBase, tWidthDetail) * ringWidthScale;
+                    var ringThickness = calculateRingWidth(normalizedY, i, tWidthBase, tWidthDetail) * ringWidthScale;
 
                     tempTiltQuat.identity()
                             .rotateZ((float) (ImprovedNoise.noise(i * 1.6, tTilt * 1.1, 90.0) * RING_TILT_SCALE))
@@ -804,7 +800,7 @@ public final class Accelerator extends AbilityCategory {
 
                         poseStack.pushPose();
                         {
-                            poseStack.scale(finalRadiusMain, ringWidth, finalRadiusMain);
+                            poseStack.scale(finalRadiusMain, ringThickness, finalRadiusMain);
                             renderRing(
                                     poseStack.last().pose(),
                                     vertexConsumer,
@@ -818,11 +814,11 @@ public final class Accelerator extends AbilityCategory {
                         var nestedBaseRadiusRaw = rWithExtra * NESTED_RADIUS_FACTOR;
                         var nestedJitter = calculateRadiusJitter(i + NUM_RINGS, tJitter + 0.5);
                         var finalRadiusNested = (float) Math.max(0.01 * SIZE, (nestedBaseRadiusRaw + nestedJitter) * SIZE);
-                        var nestedWidth = Math.max(0.01f * SIZE, ringWidth * NESTED_WIDTH_FACTOR);
+                        var nestedThickness = Math.max(0.01f * SIZE, ringThickness * NESTED_WIDTH_FACTOR);
 
                         poseStack.pushPose();
                         {
-                            poseStack.scale(finalRadiusNested, nestedWidth, finalRadiusNested);
+                            poseStack.scale(finalRadiusNested, nestedThickness, finalRadiusNested);
                             renderRing(
                                     poseStack.last().pose(), vertexConsumer,
                                     RING_SEGMENTS, CACHED_VERTICAL_VERTEX_BUFFER,

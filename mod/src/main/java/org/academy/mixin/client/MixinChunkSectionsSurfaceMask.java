@@ -6,10 +6,10 @@ import com.mojang.renderpearl.api.textures.FilterMode;
 import com.mojang.renderpearl.api.textures.GpuSampler;
 import net.minecraft.client.renderer.LevelRenderer;
 import net.minecraft.client.renderer.LevelTargetBundle;
+import net.minecraft.client.renderer.Sheets;
 import net.minecraft.client.renderer.chunk.ChunkSectionLayerGroup;
 import net.minecraft.client.renderer.chunk.ChunkSectionsToRender;
 import net.minecraft.client.renderer.feature.FeatureRenderDispatcher;
-import net.minecraft.client.renderer.texture.TextureAtlas;
 import net.minecraft.client.renderer.texture.TextureManager;
 import org.academy.api.client.render.post.WorldSurfaceMasks;
 import org.jspecify.annotations.Nullable;
@@ -40,7 +40,7 @@ public abstract class MixinChunkSectionsSurfaceMask {
             render.run();
             var sampler = chunkLayerSampler;
             if (sampler == null) return;
-            var atlas = textureManager.getTexture(TextureAtlas.LOCATION_BLOCKS).textureView();
+            var atlas = textureManager.getTexture(Sheets.BLOCKS_MAPPER.sheet()).textureView();
             WorldSurfaceMasks.captureMasks(sampler, atlas, pass -> {
                 var nearest = RenderSystem.getSamplerCache().getClampToEdge(FilterMode.NEAREST);
                 pass.setUniform("WaterMaskSampler", targets.waterMask.get().getColorTextureView(), nearest);

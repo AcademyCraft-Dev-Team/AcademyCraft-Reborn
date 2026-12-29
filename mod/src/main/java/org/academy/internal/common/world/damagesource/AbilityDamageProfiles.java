@@ -57,7 +57,7 @@ public final class AbilityDamageProfiles {
         return find(type).map(profile -> profile.settlement() == settlement).orElse(false);
     }
 
-    public static boolean uses(DamageSource source, DamageSettlement settlement) {
+    public static boolean uses(@Nullable DamageSource source, DamageSettlement settlement) {
         return find(source).map(profile -> profile.settlement() == settlement).orElse(false);
     }
 

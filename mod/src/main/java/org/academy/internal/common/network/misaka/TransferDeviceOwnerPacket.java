@@ -16,6 +16,8 @@ import org.misaka.api.common.network.annotation.SubscribePacket;
 import org.misaka.api.common.network.packet.Packet;
 import org.misaka.api.common.network.packet.PacketType;
 
+import java.util.Objects;
+
 @PacketTarget(ThreadType.SERVER)
 public final class TransferDeviceOwnerPacket
         extends Packet<ServerGamePacketListenerImpl, TransferDeviceOwnerPacket> {
@@ -31,9 +33,9 @@ public final class TransferDeviceOwnerPacket
     private final BlockPos devicePos;
     private final String targetPlayerName;
 
-    public TransferDeviceOwnerPacket(@Nullable BlockPos devicePos, String targetPlayerName) {
+    public TransferDeviceOwnerPacket(@Nullable BlockPos devicePos, @Nullable String targetPlayerName) {
         this.devicePos = devicePos == null ? BlockPos.ZERO : devicePos.immutable();
-        this.targetPlayerName = targetPlayerName == null ? "" : targetPlayerName;
+        this.targetPlayerName = Objects.toString(targetPlayerName, "");
     }
 
     public BlockPos devicePos() {

@@ -128,7 +128,6 @@ public final class SkillCastAnimationClient {
             existing.leaseExpiresAtNanos = nowNanos + leaseNanos;
             existing.expiresAtTick = now + packet.durationTicks;
             existing.rollRadians = packet.rollRadians;
-            existing.charging = charging;
             existing.targetChargeProgress = packet.chargeProgress;
             return;
         }
@@ -151,7 +150,6 @@ public final class SkillCastAnimationClient {
                 entity,
                 packet.pose,
                 looping,
-                charging,
                 mirrorHand,
                 now,
                 packet.durationTicks,
@@ -236,7 +234,7 @@ public final class SkillCastAnimationClient {
                 if (nowNanos <= pending.leaseExpiresAtNanos) {
                     var look = entity.getLookAngle();
                     resumed.put(entry.getKey(), new ActivePose(
-                            entity, pending.pose, true, false, pending.mirrorHand,
+                            entity, pending.pose, true, pending.mirrorHand,
                             now, pending.durationTicks, now + pending.durationTicks,
                             pending.leaseExpiresAtNanos, pending.rollRadians,
                             (float) look.x, (float) look.y, (float) look.z, 0.0f
@@ -390,7 +388,6 @@ public final class SkillCastAnimationClient {
         final Entity entity;
         final SkillCastPoseId pose;
         final boolean looping;
-        boolean charging;
         final boolean mirrorHand;
         final double startedAtTick;
         final int durationTicks;
@@ -411,7 +408,6 @@ public final class SkillCastAnimationClient {
                 Entity entity,
                 SkillCastPoseId pose,
                 boolean looping,
-                boolean charging,
                 boolean mirrorHand,
                 double startedAtTick,
                 int durationTicks,
@@ -426,7 +422,6 @@ public final class SkillCastAnimationClient {
             this.entity = entity;
             this.pose = pose;
             this.looping = looping;
-            this.charging = charging;
             this.mirrorHand = mirrorHand;
             this.startedAtTick = startedAtTick;
             this.durationTicks = Math.max(1, durationTicks);

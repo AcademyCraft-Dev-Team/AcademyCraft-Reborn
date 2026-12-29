@@ -396,7 +396,10 @@ public final class SubLevelServer {
                         boxes = SEND_COLLISION_BOXES ? runtime.localCollisionBoxes(subLevel.id()) : List.of();
                         if (boxes.size() > MAX_SYNC_BOXES) boxes = boxes.subList(0, MAX_SYNC_BOXES);
                     }
-                    SubLevelStatePacket.send(player, subLevel.id(), subLevel.plot(), pose, boxes, view, false, true);
+                    var storage = runtime.storage();
+                    var models = view.modelsFor(storage.level(), pos -> storage.worldPosition(subLevel.plot(), pos),
+                            Optional.of(player.getUUID()));
+                    SubLevelStatePacket.send(player, subLevel.id(), subLevel.plot(), pose, boxes, models, false, true);
                     if (previous != null && previous.teleportRevision() != subLevel.teleportRevision()) {
                         poseBatches.computeIfAbsent(player, ignored -> new ArrayList<>())
                                 .add(new SubLevelPoseBatchPacket.Entry(subLevel.id(), pose, true));
@@ -436,8 +439,7 @@ public final class SubLevelServer {
 
     public static void publishMining(@Nullable ServerPlayer recipient, UUID actorId,
                                      StructureInteractionController.@Nullable MiningReceipt receipt) {
-        if (recipient == null || receipt == null || recipient.connection == null
-                || !recipient.connection.isAcceptingMessages()) return;
+        if (recipient == null || receipt == null || !SubLevelMiningRules.acceptsMessages(recipient)) return;
         try {
             var server = recipient.level().getServer();
             ServerPlayer actor = server == null ? null

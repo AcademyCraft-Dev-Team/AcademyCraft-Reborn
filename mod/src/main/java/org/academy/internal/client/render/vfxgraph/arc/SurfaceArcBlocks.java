@@ -123,8 +123,8 @@ final class SurfaceArcBlocks {
         var frequency = BlockProps.getFloat(properties, "frequency", 1f);
         var framePeriod = Math.max(1, BlockProps.getInt(properties, "frame_period", 3));
         var fps = BlockProps.getFloat(properties, "fps", 30f);
-        var height = BlockProps.getFloat(properties, "height", 1f);
-        var curve = BlockProps.getFloat(properties, "curve", 0.78f);
+        BlockProps.getFloat(properties, "height", 1f);
+        BlockProps.getFloat(properties, "curve", 0.78f);
         var width = BlockProps.getFloat(properties, "width", 0.01f);
         var segments = BlockProps.getInt(properties, "segments", 12);
         var lifetime = BlockProps.getFloat(properties, "lifetime", 1f);

@@ -5,6 +5,7 @@ import net.minecraft.world.item.ItemStack;
 import org.academy.internal.common.world.item.Items;
 import top.theillusivec4.curios.api.CuriosApi;
 import top.theillusivec4.curios.api.SlotContext;
+import top.theillusivec4.curios.api.SlotResult;
 import top.theillusivec4.curios.api.type.capability.ICurioItem;
 
 import java.util.Optional;
@@ -31,6 +32,6 @@ public final class MagneticHookCuriosCompat {
         return CuriosApi.getCuriosInventory(player)
                 .flatMap(handler -> handler.findFirstCurio(
                         stack -> stack.is(Items.MAGNETIC_HOOK.get()), BELT_SLOT))
-                .map(result -> result.stack());
+                .map(SlotResult::stack);
     }
 }

@@ -1,5 +1,6 @@
 package org.academy.internal.client.commands;
 
+import com.mojang.brigadier.Command;
 import com.mojang.brigadier.CommandDispatcher;
 import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import com.mojang.brigadier.context.CommandContext;
@@ -72,37 +73,31 @@ public final class ClientProfileCommand {
         AcademyProfiler.registerThread(Thread.currentThread());
         AcademyProfiler.startSampling(intervalMs * 1000L);
         AcademyProfiler.startZoneCapture();
-        send(ctx, "§e[AC Profiler]§r Sampling started (interval " + intervalMs + " ms) + zone capture on.");
-        return 1;
+        return send(ctx, "§e[AC Profiler]§r Sampling started (interval " + intervalMs + " ms) + zone capture on.");
     }
 
     private static int stop(CommandContext<CommandSourceStack> ctx) {
         AcademyProfiler.stopSampling();
         AcademyProfiler.stopZoneCapture();
-        send(ctx, "§e[AC Profiler]§r Stopped.");
-        return 1;
+        return send(ctx, "§e[AC Profiler]§r Stopped.");
     }
 
     private static int reset(CommandContext<CommandSourceStack> ctx) {
         AcademyProfiler.resetSampling();
         AcademyProfiler.resetZones();
-        send(ctx, "§e[AC Profiler]§r Data cleared.");
-        return 1;
+        return send(ctx, "§e[AC Profiler]§r Data cleared.");
     }
 
     private static int status(CommandContext<CommandSourceStack> ctx) {
-        send(ctx, ProfileDump.status(AcademyProfiler.snapshot()));
-        return 1;
+        return send(ctx, ProfileDump.status(AcademyProfiler.snapshot()));
     }
 
     private static int zones(CommandContext<CommandSourceStack> ctx, @Nullable String thread, int depth) {
-        send(ctx, ProfileDump.zonesText(AcademyProfiler.snapshot(), thread, depth));
-        return 1;
+        return send(ctx, ProfileDump.zonesText(AcademyProfiler.snapshot(), thread, depth));
     }
 
     private static int sampler(CommandContext<CommandSourceStack> ctx, int top) {
-        send(ctx, ProfileDump.samplerText(AcademyProfiler.snapshot(), top));
-        return 1;
+        return send(ctx, ProfileDump.samplerText(AcademyProfiler.snapshot(), top));
     }
 
     private static int dump(CommandContext<CommandSourceStack> ctx) {
@@ -130,7 +125,8 @@ public final class ClientProfileCommand {
         return 1;
     }
 
-    private static void send(CommandContext<CommandSourceStack> ctx, String text) {
+    private static int send(CommandContext<CommandSourceStack> ctx, String text) {
         ctx.getSource().sendSuccess(() -> Component.literal(text), false);
+        return Command.SINGLE_SUCCESS;
     }
 }

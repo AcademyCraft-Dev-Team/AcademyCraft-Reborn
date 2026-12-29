@@ -51,7 +51,7 @@ public final class MisakaSisterRoster extends SavedData {
     }
 
     private MisakaSisterRoster(Map<UUID, MisakaSisterRecord> sisters) {
-        sisters.forEach((uuid, record) -> byUuid.put(uuid, record));
+        sisters.forEach(byUuid::put);
     }
 
     public static MisakaSisterRoster get(MinecraftServer server) {

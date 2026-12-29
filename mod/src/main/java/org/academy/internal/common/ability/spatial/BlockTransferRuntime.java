@@ -221,7 +221,7 @@ public final class BlockTransferRuntime {
         var prepared = prepare(actor, new BlockSpatialTransfers.Request(request.source(), request.positions(),
                 request.destination(), anchor, request.rotation()), permission);
         if (prepared.status() != Status.READY) return prepared;
-        var replacement = PLANS.get(prepared.preview().id());
+        var replacement = PLANS.get(Objects.requireNonNull(prepared.preview()).id());
         boolean sameSource = replacement.cells.size() == previous.cells.size() && replacement.vacancies.equals(previous.vacancies);
         if (sameSource) {
             for (int index = 0; index < previous.cells.size(); index++) {

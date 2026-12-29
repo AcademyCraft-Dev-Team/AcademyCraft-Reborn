@@ -2,6 +2,7 @@ package org.academy.internal.common.ability.aeromanip.skills.lv3;
 
 import com.mojang.blaze3d.platform.InputConstants;
 import io.netty.buffer.ByteBuf;
+import java.util.Objects;
 import net.minecraft.client.Minecraft;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
@@ -132,7 +133,7 @@ public final class LaminarCutter extends Skill {
                 AbilityCategories.AEROMANIP.get(),
                 new AbilitySystemClient.SkillInfo(
                         Skills.LAMINAR_CUTTER.get(),
-                        List.of(PneumaticGrasp.Client.SKILL_INFO),
+                        List.of(Objects.requireNonNull(PneumaticGrasp.Client.SKILL_INFO)),
                         R.textures.laminar_cutter_icon, 75, 104));
     }
 
@@ -144,7 +145,7 @@ public final class LaminarCutter extends Skill {
     public static final class Client {
         public static final String KEY_NAME_CAST = SkillNames.LAMINAR_CUTTER + "_cast";
         public static final String KEY_DOWNGRADE = SkillNames.LAMINAR_CUTTER + "_downgrade";
-        public static AbilitySystemClient.SkillInfo SKILL_INFO;
+        public static AbilitySystemClient.@Nullable SkillInfo SKILL_INFO;
         public static Config CONFIG = new Config();
 
         private static void start() {
@@ -432,8 +433,9 @@ public final class LaminarCutter extends Skill {
                     bladePlaneDirection, airCostMultiplier, null);
         }
 
-        public static boolean tryProgramCast(@Nullable ServerPlayer player, Vec3 origin, Vec3 direction, float maximumRange,
-                float damageScale, float baseCost, AeromanipChargeTier tier, @Nullable Vec3 bladePlaneDirection,
+        public static boolean tryProgramCast(@Nullable ServerPlayer player, @Nullable Vec3 origin,
+                @Nullable Vec3 direction, float maximumRange,
+                float damageScale, float baseCost, @Nullable AeromanipChargeTier tier, @Nullable Vec3 bladePlaneDirection,
                 float airCostMultiplier, @Nullable ProgramProjection projection) {
             if (player == null || origin == null || direction == null
                     || !Double.isFinite(origin.x)
@@ -694,16 +696,17 @@ public final class LaminarCutter extends Skill {
         }
 
         private static void disarm(ServerPlayer owner, LivingEntity target) {
-            if (!EntityMotionGuard.canManipulateEquipmentFrom(owner, target)) return;
-            var held = target.getMainHandItem();
-            if (held.isEmpty()) return;
-            var droppedStack = held.copy();
-            target.setItemSlot(EquipmentSlot.MAINHAND, ItemStack.EMPTY);
-            var dropped = new ItemEntity(
-                    target.level(), target.getX(), target.getEyeY(), target.getZ(), droppedStack);
-            dropped.setPickUpDelay(30);
-            dropped.setDeltaMovement(owner.getLookAngle().normalize().scale(0.35).add(0.0, 0.2, 0.0));
-            target.level().addFreshEntity(dropped);
+            if (EntityMotionGuard.canManipulateEquipmentFrom(owner, target)) {
+                var held = target.getMainHandItem();
+                if (held.isEmpty()) return;
+                var droppedStack = held.copy();
+                target.setItemSlot(EquipmentSlot.MAINHAND, ItemStack.EMPTY);
+                var dropped = new ItemEntity(
+                        target.level(), target.getX(), target.getEyeY(), target.getZ(), droppedStack);
+                dropped.setPickUpDelay(30);
+                dropped.setDeltaMovement(owner.getLookAngle().normalize().scale(0.35).add(0.0, 0.2, 0.0));
+                target.level().addFreshEntity(dropped);
+            }
         }
 
         private static void applyFracture(ServerPlayer owner, LivingEntity target) {

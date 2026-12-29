@@ -26,7 +26,8 @@ public final class AcademyCraftConfig {
 
     public AcademyCraftConfig(File configFile) {
         this.configFile = configFile;
-        load();
+        rootJsonConfig = load();
+        dirty = configFile.getName().equals("academy-client.json") && ClientConfigMigration.migrate(rootJsonConfig);
     }
 
     public static void registerTypeHandler(String configKey, TypeHandler<?> handler) {
@@ -41,18 +42,14 @@ public final class AcademyCraftConfig {
         return HANDLER_MAP.containsKey(Util.makeDescriptionId("config", configKey));
     }
 
-    private void load() {
-        if (configFile.exists() && configFile.length() > 0) {
-            try (var reader = new FileReader(configFile)) {
-                var parsedElement = JsonParser.parseReader(reader);
-                rootJsonConfig = parsedElement.isJsonObject() ? parsedElement.getAsJsonObject() : new JsonObject();
-            } catch (IOException | JsonSyntaxException e) {
-                rootJsonConfig = new JsonObject();
-            }
-        } else {
-            rootJsonConfig = new JsonObject();
+    private JsonObject load() {
+        if (!configFile.exists() || configFile.length() <= 0) return new JsonObject();
+        try (var reader = new FileReader(configFile)) {
+            var parsedElement = JsonParser.parseReader(reader);
+            return parsedElement.isJsonObject() ? parsedElement.getAsJsonObject() : new JsonObject();
+        } catch (IOException | JsonSyntaxException e) {
+            return new JsonObject();
         }
-        dirty = configFile.getName().equals("academy-client.json") && ClientConfigMigration.migrate(rootJsonConfig);
     }
 
     public void save() {

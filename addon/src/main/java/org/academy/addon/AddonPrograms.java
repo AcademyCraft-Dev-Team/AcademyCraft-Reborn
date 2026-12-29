@@ -73,7 +73,7 @@ final class AddonPrograms {
             CompiledProgram program,
             ServerPlayer player,
             float costMultiplier,
-            int slot,
+            int ignoredSlot,
             Invocation invocation
     ) {
         var execution = DarkmatterProgramExecutionBridge.executeServer(

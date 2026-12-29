@@ -43,7 +43,7 @@ public final class StructureRestTracker {
                 && observation.angularVelocity().lengthSqr() < MAX_ANGULAR_SPEED * MAX_ANGULAR_SPEED;
     }
 
-    private static boolean finite(Vec3 velocity) {
+    private static boolean finite(@Nullable Vec3 velocity) {
         return velocity != null && Double.isFinite(velocity.x) && Double.isFinite(velocity.y)
                 && Double.isFinite(velocity.z);
     }

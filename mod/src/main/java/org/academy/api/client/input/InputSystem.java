@@ -374,9 +374,8 @@ public final class InputSystem {
         if (binding == null || !binding.enabled) return false;
         var combo = binding.combo;
         if (combo.unbound || combo.type != context.type) return false;
-        if (combo.modifiers != ANY_MODIFIER
-                && !modifiersMatch(combo.modifiers, context.modifiers)) return false;
-        return combo.keys.isEmpty() || combo.keys.contains(context.input);
+        return (combo.modifiers == ANY_MODIFIER || modifiersMatch(combo.modifiers, context.modifiers))
+                && (combo.keys.isEmpty() || combo.keys.contains(context.input));
     }
 
     public static void updateKeyBinding(String keyName, KeyCombination combo) {
@@ -386,12 +385,11 @@ public final class InputSystem {
     public static void setKeyBindingEnabled(String keyName, boolean enabled) {
         var current = KEY_BINDINGS.get(keyName);
         if (current == null) return;
-        if (!UiInputContext.isActive() && !isUiContext()
-                && TemporalInputAccess.isExternalControl()) {
+        if (UiInputContext.isActive() || isUiContext() || !TemporalInputAccess.isExternalControl()) {
+            TemporalInputAccess.ownedWrite(keyName, enabled);
+        } else {
             enabled = TemporalInputAccess.externalWrite(keyName, enabled, current.enabled,
                     TemporalInputAccess.isLocalExternallyImmune() || isTimeIndependent(keyName));
-        } else {
-            TemporalInputAccess.ownedWrite(keyName, enabled);
         }
         setBindingEnabledUnchecked(keyName, enabled);
     }

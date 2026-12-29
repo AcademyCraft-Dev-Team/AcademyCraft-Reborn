@@ -323,7 +323,7 @@ public final class ImpressionRidingManager {
                 .isEmpty();
     }
 
-    private static void stop(RideSession session, boolean notify) {
+    private static void stop(@Nullable RideSession session, boolean notify) {
         if (session == null || session.closed) return;
         session.closed = true;
         BY_RIDER.remove(session.rider.getUUID(), session);
@@ -333,7 +333,7 @@ public final class ImpressionRidingManager {
         if (notify) feedback(session.rider, MountResult.ENDED.feedbackKey);
     }
 
-    private static void feedback(ServerPlayer player, String key) {
+    private static void feedback(@Nullable ServerPlayer player, @Nullable String key) {
         if (player != null && key != null && !key.isBlank()) {
             player.sendOverlayMessage(Component.translatable(key));
         }

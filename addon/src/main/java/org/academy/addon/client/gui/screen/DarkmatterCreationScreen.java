@@ -24,6 +24,7 @@ import org.misaka.MisakaNetworkClient;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Objects;
 import java.util.function.Consumer;
 
 public final class DarkmatterCreationScreen extends UiScreen {
@@ -273,7 +274,7 @@ public final class DarkmatterCreationScreen extends UiScreen {
         nameBox.setLayoutParams(new FrameLayoutWidget.LayoutParams()
                 .size(contentW, 18)
                 .gravity(Gravity.TOP_LEFT).margin(marginX, inputY, 0, 0).paddingLeft(5));
-        panel.addChild("name", nameBox);
+        initializedPanel().addChild("name", nameBox);
 
         int investmentY = compact ? inputY + 24 : 124;
         int stepBtnW = compact ? Math.clamp(contentW / 4, 44, 60) : 76;
@@ -451,7 +452,7 @@ public final class DarkmatterCreationScreen extends UiScreen {
             }
         });
         slider.setProgress(alpha);
-        panel.addChild("phase_" + widgetCounter++, slider);
+        initializedPanel().addChild("phase_" + widgetCounter++, slider);
     }
 
     private void updatePartPhase(int part, int points) {
@@ -499,14 +500,18 @@ public final class DarkmatterCreationScreen extends UiScreen {
         label.setLayoutParams(new FrameLayoutWidget.LayoutParams()
                 .sizeMode(SizeMode.MATCH_PARENT).gravity(Gravity.CENTER));
         button.addChild("label", label);
-        panel.addChild("button_" + widgetCounter++, button);
+        initializedPanel().addChild("button_" + widgetCounter++, button);
+    }
+
+    private FrameLayoutWidget initializedPanel() {
+        return Objects.requireNonNull(panel);
     }
 
     private void addRule(int x, int y, int width, int height, int color) {
         var rule = new FillWidget(color);
         rule.setLayoutParams(new FrameLayoutWidget.LayoutParams().size(width, height)
                 .gravity(Gravity.TOP_LEFT).margin(x, y, 0, 0));
-        panel.addChild("rule_" + widgetCounter++, rule);
+        initializedPanel().addChild("rule_" + widgetCounter++, rule);
     }
 
     private TextWidget label(String value, int x, int y) {
@@ -514,7 +519,7 @@ public final class DarkmatterCreationScreen extends UiScreen {
         label.setTextSize(8.0f);
         label.setLayoutParams(new FrameLayoutWidget.LayoutParams()
                 .gravity(Gravity.TOP_LEFT).margin(x, y, 0, 0));
-        panel.addChild("label_" + widgetCounter++, label);
+        initializedPanel().addChild("label_" + widgetCounter++, label);
         return label;
     }
 

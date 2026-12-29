@@ -30,14 +30,12 @@ class ArcTubeTransformTest {
     /**
      * 顶点 i 的位置（读取烘焙后的 buffer）。
      */
-    private static float[] pos(ByteBuffer buf, int vertex) {
-        var base = vertex * CurveToMeshBuilder.FLOATS_PER_VERTEX * 4;
-        return new float[]{buf.getFloat(base), buf.getFloat(base + 4), buf.getFloat(base + 8)};
+    private static float[] firstPosition(ByteBuffer buf) {
+        return new float[]{buf.getFloat(0), buf.getFloat(4), buf.getFloat(8)};
     }
 
-    private static float[] normal(ByteBuffer buf, int vertex) {
-        var base = vertex * CurveToMeshBuilder.FLOATS_PER_VERTEX * 4;
-        return new float[]{buf.getFloat(base + 12), buf.getFloat(base + 16), buf.getFloat(base + 20)};
+    private static float[] firstNormal(ByteBuffer buf) {
+        return new float[]{buf.getFloat(12), buf.getFloat(16), buf.getFloat(20)};
     }
 
     private static void assertVec(float[] expected, float[] actual, float eps) {
@@ -50,21 +48,21 @@ class ArcTubeTransformTest {
     void identityAndZeroCamPosLeavesPositionsUnchanged() {
         var mesh = twoPointTube();
         var buf = mesh.vertexBuffer();
-        var before = pos(buf, 0);
+        var before = firstPosition(buf);
         VfxGraphRenderer.transformArcTubeVertices(buf, mesh.vertexCount(),
                 new Vector3f(), WorldTransform.identity(), 1f);
-        assertVec(before, pos(buf, 0), 1e-6f);
+        assertVec(before, firstPosition(buf), 1e-6f);
     }
 
     @Test
     void cameraTranslationIsBakedIntoVertices() {
         var mesh = twoPointTube();
         var buf = mesh.vertexBuffer();
-        var before = pos(buf, 0);
+        var before = firstPosition(buf);
         // 相机在 (3,4,5)：顶点应变为 world - camPos
         VfxGraphRenderer.transformArcTubeVertices(buf, mesh.vertexCount(),
                 new Vector3f(3f, 4f, 5f), WorldTransform.identity(), 1f);
-        var after = pos(buf, 0);
+        var after = firstPosition(buf);
         assertEquals(before[0] - 3f, after[0], 1e-5f);
         assertEquals(before[1] - 4f, after[1], 1e-5f);
         assertEquals(before[2] - 5f, after[2], 1e-5f);
@@ -74,21 +72,21 @@ class ArcTubeTransformTest {
     void overallScaleScalesLocalGeometry() {
         var mesh = twoPointTube();
         var buf = mesh.vertexBuffer();
-        var before = pos(buf, 0);
+        var before = firstPosition(buf);
         VfxGraphRenderer.transformArcTubeVertices(buf, mesh.vertexCount(),
                 new Vector3f(), WorldTransform.identity(), 2f);
-        assertVec(new float[]{before[0] * 2, before[1] * 2, before[2] * 2}, pos(buf, 0), 1e-5f);
+        assertVec(new float[]{before[0] * 2, before[1] * 2, before[2] * 2}, firstPosition(buf), 1e-5f);
     }
 
     @Test
     void worldTransformTranslateShiftsThenCamPosSubtracts() {
         var mesh = twoPointTube();
         var buf = mesh.vertexBuffer();
-        var before = pos(buf, 0);
+        var before = firstPosition(buf);
         var t = new WorldTransform(new Vector3f(10f, 20f, 30f), new Quaternionf(), 1f);
         VfxGraphRenderer.transformArcTubeVertices(buf, mesh.vertexCount(),
                 new Vector3f(0f, 0f, 0f), t, 1f);
-        var after = pos(buf, 0);
+        var after = firstPosition(buf);
         assertEquals(before[0] + 10f, after[0], 1e-5f);
         assertEquals(before[1] + 20f, after[1], 1e-5f);
         assertEquals(before[2] + 30f, after[2], 1e-5f);
@@ -98,7 +96,7 @@ class ArcTubeTransformTest {
     void overallScaleAndWorldTransformCompose() {
         var mesh = twoPointTube();
         var buf = mesh.vertexBuffer();
-        var before = pos(buf, 0);
+        var before = firstPosition(buf);
         var t = new WorldTransform(new Vector3f(5f, 0f, 5f), new Quaternionf(), 1f);
         VfxGraphRenderer.transformArcTubeVertices(buf, mesh.vertexCount(),
                 new Vector3f(1f, 1f, 1f), t, 3f);
@@ -108,14 +106,14 @@ class ArcTubeTransformTest {
         expected[0] -= 1f;
         expected[1] -= 1f;
         expected[2] -= 1f;
-        assertVec(expected, pos(buf, 0), 1e-4f);
+        assertVec(expected, firstPosition(buf), 1e-4f);
     }
 
     @Test
     void rotatedTransformRotatesNormals() {
         var mesh = twoPointTube();
         var buf = mesh.vertexBuffer();
-        var beforeN = normal(buf, 0);
+        var beforeN = firstNormal(buf);
         // 绕 X 轴 90°
         var rot = new Quaternionf().rotateX((float) Math.PI / 2f);
         var t = new WorldTransform(new Vector3f(), rot, 1f);
@@ -127,6 +125,6 @@ class ArcTubeTransformTest {
         expected[0] /= len;
         expected[1] /= len;
         expected[2] /= len;
-        assertVec(expected, normal(buf, 0), 1e-4f);
+        assertVec(expected, firstNormal(buf), 1e-4f);
     }
 }

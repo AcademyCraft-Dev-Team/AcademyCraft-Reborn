@@ -4,6 +4,7 @@ import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerPlayer;
 import org.academy.AcademyServices;
 import org.academy.api.server.ability.AbilityPlayerData;
+import org.jspecify.annotations.Nullable;
 
 import java.math.BigInteger;
 import java.util.ArrayList;
@@ -133,7 +134,7 @@ public final class ProgramSharedVariables {
         return data;
     }
 
-    public static SavedValue encode(ProgramValue<?> value) {
+    public static SavedValue encode(@Nullable ProgramValue<?> value) {
         if (value != null && ProgramValueTypes.canConnect(value.type(), ProgramValueTypes.FACTOR)
                 && value.value() instanceof ProgramFactor factor) {
             return new SavedValue(ProgramValueTypes.FACTOR.id().toString(), ProgramFactorStorage.encode(factor));

@@ -38,13 +38,13 @@ public final class VectorProjectileTargeting {
     private VectorProjectileTargeting() {
     }
 
-    public static void retargetAfterRedirect(Projectile projectile, @Nullable Entity previousOwner) {
+    public static void retargetAfterRedirect(@Nullable Projectile projectile, @Nullable Entity previousOwner) {
         if (projectile == null) return;
         var replacement = validReplacement(projectile, previousOwner);
         assignAll(projectile, replacement);
     }
 
-    public static void maintainRedirectTarget(Projectile projectile) {
+    public static void maintainRedirectTarget(@Nullable Projectile projectile) {
         if (projectile == null || projectile.level().isClientSide()
                 || !VectorProjectileRedirects.isRedirected(projectile)
                 || VectorOperationRuntime.isProviderControlled(projectile)) return;
@@ -56,7 +56,7 @@ public final class VectorProjectileTargeting {
         assignAll(projectile, replacement);
     }
 
-    public static boolean blocksVectorDefenderHit(Projectile projectile, Entity candidate) {
+    public static boolean blocksVectorDefenderHit(@Nullable Projectile projectile, @Nullable Entity candidate) {
         if (projectile == null || candidate == null) return false;
         if (VectorOperationRuntime.blocksHit(projectile, candidate)) return true;
         if (candidate instanceof ServerPlayer player

@@ -87,7 +87,7 @@ public final class ReflectionTags {
         private long lastChange = -COOLDOWN_MS;
         private Snapshot view = new Snapshot(0, List.of(), List.of(), Result.READY);
 
-        Snapshot update(ActionPacket action, long now, @Nullable List<String> prefixes, Set<String> live,
+        Snapshot update(ActionPacket action, long now, @Nullable List<@Nullable String> prefixes, Set<String> live,
                         List<String> history, Predicate<String> remove, Predicate<String> restore) {
             lastSync = now;
             var allowed = prefixes == null ? List.<String>of()

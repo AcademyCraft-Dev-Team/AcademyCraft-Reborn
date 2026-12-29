@@ -2,6 +2,7 @@ package org.academy.internal.client.renderer.entity.state;
 
 import it.unimi.dsi.fastutil.longs.Long2ObjectMap;
 import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.renderer.block.MovingBlockRenderState;
 import net.minecraft.client.renderer.entity.state.EntityRenderState;
@@ -13,10 +14,12 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.material.FluidState;
 import net.minecraft.world.phys.shapes.Shapes;
 import org.academy.api.common.structure.BlockStructureSnapshot;
+import org.academy.api.common.structure.StructureBlockData;
 import org.jspecify.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 
 /**
  * Frame state with a snapshot-stable moving-block cache and neighbor-aware block view.
@@ -49,19 +52,25 @@ public final class BlockStructureRenderState extends EntityRenderState {
         sampleOrigin = null;
         blocks.clear();
         localStates.clear();
+        var observer = Optional.ofNullable(Minecraft.getInstance().player).map(player -> player.getUUID());
         for (var block : snapshot.blocks()) {
-            localStates.put(block.relativePosition().asLong(), block.state());
+            var state = block.state();
+            if (state.getRenderShape() == RenderShape.INVISIBLE && state.getBlock() instanceof StructureBlockData.MovableBlock model) {
+                state = block.blockEntityData().flatMap(data -> model.structureModel(block.state(), data, observer))
+                        .orElse(Blocks.AIR.defaultBlockState());
+            }
+            localStates.put(block.relativePosition().asLong(), state);
         }
         for (var block : snapshot.blocks()) {
-            if (block.state().getRenderShape() != RenderShape.MODEL
-                    || fullyOccluded(block.relativePosition())) {
+            var state = localStates.get(block.relativePosition().asLong());
+            if (state.getRenderShape() != RenderShape.MODEL || fullyOccluded(block.relativePosition())) {
                 continue;
             }
             var movingState = new StructureMovingBlockRenderState(
                     localStates,
                     block.relativePosition()
             );
-            movingState.blockState = block.state();
+            movingState.blockState = state;
             movingState.randomSeedPos = block.relativePosition();
             movingState.cardinalLighting = level.cardinalLighting();
             movingState.lightEngine = level.getLightEngine();

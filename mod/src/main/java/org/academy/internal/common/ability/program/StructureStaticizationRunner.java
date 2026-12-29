@@ -24,6 +24,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 
+import static org.academy.api.server.ability.WorldBlockTargets.hasChunkAt;
+
 public final class StructureStaticizationRunner {
     private StructureStaticizationRunner() {
     }
@@ -138,7 +140,7 @@ public final class StructureStaticizationRunner {
 
         @Override
         public boolean isLoaded(BlockPos position) {
-            return level.hasChunkAt(position);
+            return hasChunkAt(level, position);
         }
 
         @Override

@@ -78,7 +78,8 @@ public final class AbilityDeveloperBlock extends MultiBlock {
 
     @Override
     protected InteractionResult useWithoutItem(BlockState state, Level level, BlockPos pos, Player player, BlockHitResult hitResult) {
-        return interact(level, pos, player);
+        interact(level, pos, player);
+        return InteractionResult.CONSUME;
     }
 
     @Override
@@ -91,12 +92,14 @@ public final class AbilityDeveloperBlock extends MultiBlock {
             InteractionHand hand,
             BlockHitResult hitResult
     ) {
-        return player.isShiftKeyDown()
-                ? interact(level, pos, player)
-                : super.useItemOn(stack, state, level, pos, player, hand, hitResult);
+        if (player.isShiftKeyDown()) {
+            interact(level, pos, player);
+            return InteractionResult.CONSUME;
+        }
+        return super.useItemOn(stack, state, level, pos, player, hand, hitResult);
     }
 
-    private InteractionResult interact(Level level, BlockPos pos, Player player) {
+    private void interact(Level level, BlockPos pos, Player player) {
         var mainBlockEntity = getMainBlockEntity(level, pos);
         if (level.isClientSide() && mainBlockEntity instanceof AbilityDeveloperBlockEntity abilityDeveloper) {
             abilityDeveloper.startOpening();
@@ -111,7 +114,6 @@ public final class AbilityDeveloperBlock extends MultiBlock {
                 }
             }
         }
-        return InteractionResult.CONSUME;
     }
 
     @Override

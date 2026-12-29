@@ -32,7 +32,7 @@ public final class VectorHealthLedger {
     private VectorHealthLedger() {
     }
 
-    public static void arm(LivingEntity entity) {
+    public static void arm(@Nullable LivingEntity entity) {
         if (entity == null) return;
         var entry = find(entity);
         if (entry == null) entry = ensure(entity, rawHealth(entity));

@@ -24,6 +24,8 @@ import org.academy.internal.common.structure.space.NativeStructureView;
 import org.academy.internal.common.structure.transaction.PayloadIsolation;
 import org.jspecify.annotations.Nullable;
 
+import static org.academy.api.server.ability.WorldBlockTargets.hasChunkAt;
+
 public final class SubLevelInteractionService {
     private SubLevelInteractionService() {
     }
@@ -117,7 +119,7 @@ public final class SubLevelInteractionService {
         if (subLevel == null) return false;
         var level = runtime.storage().level();
         var world = runtime.storage().worldPosition(subLevel.plot(), local);
-        if (!level.hasChunkAt(world) || level.getBlockState(world).isAir()) return false;
+        if (!hasChunkAt(level, world) || level.getBlockState(world).isAir()) return false;
         if (player != null && !level.mayInteract(player, world)) return false;
         if (!level.destroyBlock(world, player != null, player)) return false;
         runtime.refreshGeometry(id);
@@ -135,7 +137,7 @@ public final class SubLevelInteractionService {
         var level = storage.level();
         var world = runtime.storage().worldPosition(subLevel.plot(), local);
         var state = level.getBlockState(world);
-        if (!level.hasChunkAt(world) || state.isAir()) return InteractionResult.FAIL;
+        if (!hasChunkAt(level, world) || state.isAir()) return InteractionResult.FAIL;
         if (!level.mayInteract(player, world)) return InteractionResult.FAIL;
         var payloadEntity = storage.blockEntity(subLevel.plot(), local);
         if (payloadEntity != null && PayloadIsolation.denied(payloadEntity)) return InteractionResult.FAIL;
@@ -240,7 +242,7 @@ public final class SubLevelInteractionService {
         var storage = runtime.storage();
         var level = storage.level();
         var world = runtime.storage().worldPosition(subLevel.plot(), local);
-        if (!level.hasChunkAt(world) || !level.mayInteract(player, world)) return InteractionResult.FAIL;
+        if (!hasChunkAt(level, world) || !level.mayInteract(player, world)) return InteractionResult.FAIL;
         var stack = player.getItemInHand(hand);
         if (!(stack.getItem() instanceof BlockItem blockItem)) return InteractionResult.FAIL;
         var hitResult = plotHit(storage, subLevel, local, face, hit);

@@ -17,6 +17,7 @@ import net.minecraft.world.phys.shapes.VoxelShape;
 import org.academy.api.common.structure.BlockStructureCollision;
 import org.academy.internal.common.structure.BlockStructureCollisionRuntime;
 import org.academy.internal.common.structure.BlockStructureCollisionRuntime.CollisionQuery;
+import org.jspecify.annotations.Nullable;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 
@@ -33,10 +34,10 @@ public interface MixinEntityGetter {
             ImmutableList.Builder<VoxelShape> builder,
             Object broadPhaseShape,
             Operation<ImmutableList.Builder<VoxelShape>> original,
-            Entity source,
+            @Nullable Entity source,
             AABB bounds,
             @Local(ordinal = 1) Entity candidate,
-            @Share("structureCollisions") LocalRef<CollisionQuery> sharedQuery
+            @Share("structureCollisions") LocalRef<@Nullable CollisionQuery> sharedQuery
     ) {
         if (!(candidate instanceof BlockStructureCollision collision)) {
             return original.call(builder, broadPhaseShape);
@@ -56,9 +57,9 @@ public interface MixinEntityGetter {
     @ModifyReturnValue(method = "getEntityCollisions", at = @At("RETURN"))
     private List<VoxelShape> academy$appendIndexedStructures(
             List<VoxelShape> original,
-            Entity source,
+            @Nullable Entity source,
             AABB bounds,
-            @Share("structureCollisions") LocalRef<CollisionQuery> sharedQuery
+            @Share("structureCollisions") LocalRef<@Nullable CollisionQuery> sharedQuery
     ) {
         if (bounds.getSize() < 1.0e-7 || !((Object) this instanceof Level level)) return original;
         var indexedStructures = BlockStructureCollisionRuntime.query(level, bounds.inflate(1.0e-7));

@@ -32,6 +32,10 @@ public final class StructureCellPayload {
     private StructureCellPayload() {}
 
     public static boolean container(BlockState state) {
+        return inventoryContainer(state) || state.getBlock() instanceof StructureBlockData.MovableBlock;
+    }
+
+    public static boolean inventoryContainer(BlockState state) {
         return state.is(Blocks.CHEST) || state.is(Blocks.TRAPPED_CHEST) || state.is(Blocks.BARREL);
     }
 
@@ -43,9 +47,11 @@ public final class StructureCellPayload {
                     && ChestBlockEntity.getOpenCount(level, pos) > 0
                     || state.is(Blocks.BARREL) && state.getValue(BlockStateProperties.OPEN)) return "container_in_use";
         }
+        boolean scheduledTick = level.getBlockTicks().hasScheduledTick(pos, state.getBlock());
+        if (scheduledTick && state.getBlock() instanceof StructureBlockData.MovableBlock) return "scheduled_tick_pending";
         return classifyAdmission(state.hasBlockEntity() || entity != null, container(state),
                 state.hasProperty(BlockStateProperties.WATERLOGGED) && state.getValue(BlockStateProperties.WATERLOGGED),
-                !state.getFluidState().isEmpty(), level.getBlockTicks().hasScheduledTick(pos, state.getBlock()), state.getDestroySpeed(level, pos));
+                !state.getFluidState().isEmpty(), scheduledTick, state.getDestroySpeed(level, pos));
     }
 
     static @Nullable String classifyAdmission(boolean entity, boolean supportedContainer, boolean waterlogged,

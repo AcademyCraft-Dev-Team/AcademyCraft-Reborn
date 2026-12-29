@@ -10,6 +10,7 @@ import org.junit.jupiter.api.Test;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.function.Consumer;
 import java.util.function.Supplier;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -40,7 +41,7 @@ class TemporalInputFallbackTest {
         var attacks = new AtomicInteger();
         var vanilla = new AtomicInteger();
         Supplier<TemporalClientRuntime.InputBoundaryScope> open = () ->
-                scope(closed).route(callback -> routed.incrementAndGet());
+                routedScope(closed, callback -> routed.incrementAndGet());
         Runnable mixin = () -> TemporalClientRuntime.routeInputFallback(open, () -> {
             assertTrue(TemporalClientRuntime.inputRouted());
             vanilla.incrementAndGet();
@@ -83,12 +84,12 @@ class TemporalInputFallbackTest {
     @Test
     void consumedAndFailedHandlersCloseTheFallbackAndRestoreTheOuterScope() {
         var closed = new AtomicInteger();
-        TemporalClientRuntime.routeInputFallback(() -> scope(closed).route(CallbackInfo::cancel),
+        TemporalClientRuntime.routeInputFallback(() -> routedScope(closed, CallbackInfo::cancel),
                 () -> fail("consumed input reached vanilla"));
         assertFalse(TemporalClientRuntime.inputRouted());
         assertThrows(IllegalStateException.class, () -> TemporalClientRuntime.routeInputFallback(
-                () -> scope(closed).route(callback -> {}), () -> {
-                    TemporalClientRuntime.routeInputFallback(() -> scope(closed).route(CallbackInfo::cancel),
+                () -> routedScope(closed, callback -> {}), () -> {
+                    TemporalClientRuntime.routeInputFallback(() -> routedScope(closed, CallbackInfo::cancel),
                             () -> fail("nested input reached vanilla"));
                     assertTrue(TemporalClientRuntime.inputRouted());
                     throw new IllegalStateException();
@@ -117,10 +118,11 @@ class TemporalInputFallbackTest {
         assertTrue(original.isCancelled());
     }
 
-    private static TemporalClientRuntime.InputBoundaryScope scope(AtomicInteger closed) {
+    private static TemporalClientRuntime.InputBoundaryScope routedScope(
+            AtomicInteger closed, Consumer<CallbackInfo> dispatch) {
         return new TemporalClientRuntime.InputBoundaryScope(new InputSystem.TemporalDispatchScope() {
             @Override public void close() { closed.incrementAndGet(); }
             @Override public void abort() { close(); }
-        });
+        }).route(dispatch);
     }
 }

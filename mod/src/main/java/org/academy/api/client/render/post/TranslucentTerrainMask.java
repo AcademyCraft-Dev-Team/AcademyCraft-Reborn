@@ -79,7 +79,7 @@ final class TranslucentTerrainMask {
         chunkChanged(event);
     }
 
-    private static void chunkChanged(ChunkEvent event) {
+    private static void chunkChanged(ChunkEvent<?> event) {
         if (event.getLevel() != cachedLevel || MESHES.isEmpty()) return;
         var chunk = event.getChunk().getPos();
         for (var section : MESHES.keySet()) {

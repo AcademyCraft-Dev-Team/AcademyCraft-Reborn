@@ -2328,7 +2328,6 @@ public final class MentalControlRuntime {
         private static final class DomainState {
             private final Map<ReplacementKey, DomainLease> bySource = new HashMap<>();
             private final NavigableSet<DomainLease> ordered = new TreeSet<>(WINNER_ORDER);
-            private @Nullable DomainLease currentWinner;
 
             private @Nullable DomainLease put(DomainLease lease) {
                 var key = new ReplacementKey(
@@ -2336,7 +2335,6 @@ public final class MentalControlRuntime {
                 var replaced = bySource.put(key, lease);
                 if (replaced != null) ordered.remove(replaced);
                 ordered.add(lease);
-                refreshWinner();
                 return replaced;
             }
 
@@ -2345,19 +2343,10 @@ public final class MentalControlRuntime {
                         lease.controllerId(), lease.source(), lease.scopeId());
                 bySource.remove(key, lease);
                 ordered.remove(lease);
-                refreshWinner();
-            }
-
-            private @Nullable DomainLease winner(long now) {
-                return currentWinner != null && currentWinner.expiresAt() > now ? currentWinner : null;
             }
 
             private boolean isEmpty() {
                 return ordered.isEmpty();
-            }
-
-            private void refreshWinner() {
-                currentWinner = ordered.isEmpty() ? null : ordered.first();
             }
         }
     }

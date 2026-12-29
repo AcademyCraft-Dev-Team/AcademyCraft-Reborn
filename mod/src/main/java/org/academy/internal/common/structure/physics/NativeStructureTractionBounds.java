@@ -41,7 +41,7 @@ final class NativeStructureTractionBounds {
         return Math.max(minimum, Math.min(maximum, value));
     }
 
-    private static boolean isInvalidVector(Vec3 vector) {
+    private static boolean isInvalidVector(@Nullable Vec3 vector) {
         return vector == null || !Double.isFinite(vector.x) || !Double.isFinite(vector.y) || !Double.isFinite(vector.z);
     }
 }

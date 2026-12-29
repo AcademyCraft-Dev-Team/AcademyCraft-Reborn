@@ -121,10 +121,6 @@ public final class Railgun extends Skill {
         );
     }
 
-    static boolean isVanillaAmmo(ItemStack stack) {
-        return isVanillaAmmoId(BuiltInRegistries.ITEM.getKey(stack.getItem()));
-    }
-
     static boolean isVanillaAmmoId(Identifier id) {
         return AmmoKind.fromVanillaId(id) != null;
     }

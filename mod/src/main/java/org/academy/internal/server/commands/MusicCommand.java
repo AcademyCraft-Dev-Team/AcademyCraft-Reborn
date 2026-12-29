@@ -1,5 +1,6 @@
 package org.academy.internal.server.commands;
 
+import com.mojang.brigadier.Command;
 import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import com.mojang.brigadier.context.CommandContext;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
@@ -12,6 +13,7 @@ import net.minecraft.commands.arguments.StringArgument;
 import net.minecraft.commands.suggestions.SuggestLiteralString;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerPlayer;
 import org.academy.AcademyCraft;
 import org.academy.internal.common.music.provider.MusicProviders;
 import org.academy.internal.common.network.MusicAccountPackets;
@@ -25,6 +27,8 @@ import java.io.IOException;
 import java.util.List;
 import java.util.Locale;
 import java.util.concurrent.CompletableFuture;
+import java.util.function.BiConsumer;
+import java.util.function.Consumer;
 
 /**
  * /academy music 命令组：音乐室子命令（创建/申请/邀请/同意/拒绝/退出/控制），
@@ -219,19 +223,14 @@ public final class MusicCommand {
 
     private static LiteralArgumentBuilder<CommandSourceStack> jukeboxCommands() {
         return Commands.literal("jukebox")
-                .then(Commands.literal("skip").executes(MusicCommand::voteSkip))
+                .then(Commands.literal("skip").executes(playerAction(ServerJukeboxManager::voteSkip)))
                 .then(Commands.literal("toggle").executes(MusicCommand::toggleSubscribe))
                 .then(Commands.literal("force_skip")
                         .requires(Commands.hasPermission(CommandPermissionLevels.LEVEL_GAMEMASTERS))
-                        .executes(MusicCommand::forceSkip))
+                        .executes(jukeboxAction(ServerJukeboxManager::forceSkip, "§e[AC Jukebox]§r Skipped.")))
                 .then(Commands.literal("clear")
                         .requires(Commands.hasPermission(CommandPermissionLevels.LEVEL_GAMEMASTERS))
-                        .executes(MusicCommand::clearQueue));
-    }
-
-    private static int voteSkip(CommandContext<CommandSourceStack> context) throws CommandSyntaxException {
-        ServerJukeboxManager.voteSkip(context.getSource().getPlayerOrException());
-        return 1;
+                        .executes(jukeboxAction(ServerJukeboxManager::clearQueue, "§e[AC Jukebox]§r Queue cleared.")));
     }
 
     private static int toggleSubscribe(CommandContext<CommandSourceStack> context) throws CommandSyntaxException {
@@ -244,136 +243,70 @@ public final class MusicCommand {
         return 1;
     }
 
-    private static int forceSkip(CommandContext<CommandSourceStack> context) {
-        ServerJukeboxManager.forceSkip();
-        context.getSource().sendSuccess(() -> Component.literal("§e[AC Jukebox]§r Skipped."), true);
-        return 1;
-    }
-
-    private static int clearQueue(CommandContext<CommandSourceStack> context) {
-        ServerJukeboxManager.clearQueue();
-        context.getSource().sendSuccess(() -> Component.literal("§e[AC Jukebox]§r Queue cleared."), true);
-        return 1;
+    private static Command<CommandSourceStack> jukeboxAction(Runnable action, String feedback) {
+        return context -> {
+            action.run();
+            context.getSource().sendSuccess(() -> Component.literal(feedback), true);
+            return Command.SINGLE_SUCCESS;
+        };
     }
 
     private static LiteralArgumentBuilder<CommandSourceStack> roomCommands() {
         return Commands.literal("room")
                 .then(Commands.literal("create")
                         .then(Commands.argument("name", StringArgument.greedyString())
-                                .executes(MusicCommand::createRoom)))
+                                .executes(roomAction("name", MusicRoomManager::create))))
                 .then(Commands.literal("rename")
                         .then(Commands.argument("name", StringArgument.greedyString())
-                                .executes(MusicCommand::renameRoom)))
-                .then(Commands.literal("list").executes(MusicCommand::listRooms))
+                                .executes(roomAction("name", MusicRoomManager::rename))))
+                .then(Commands.literal("list").executes(playerAction(MusicRoomManager::sendListTo)))
                 .then(Commands.literal("apply")
                         .then(Commands.argument("code", StringArgument.word())
-                                .executes(MusicCommand::applyRoom)))
+                                .executes(roomAction("code", MusicRoomManager::apply))))
                 .then(Commands.literal("invite")
                         .then(Commands.argument("player", EntityArgument.player())
-                                .executes(MusicCommand::invitePlayer)))
+                                .executes(memberAction(MusicRoomManager::invite))))
                 .then(Commands.literal("accept")
                         .then(Commands.argument("token", StringArgument.word())
-                                .executes(MusicCommand::acceptToken)))
+                                .executes(roomAction("token", MusicRoomManager::accept))))
                 .then(Commands.literal("reject")
                         .then(Commands.argument("token", StringArgument.word())
-                                .executes(MusicCommand::rejectToken)))
-                .then(Commands.literal("leave").executes(MusicCommand::leaveRoom))
+                                .executes(roomAction("token", MusicRoomManager::reject))))
+                .then(Commands.literal("leave").executes(playerAction(MusicRoomManager::leave)))
                 .then(Commands.literal("kick")
                         .then(Commands.argument("player", EntityArgument.player())
-                                .executes(MusicCommand::kickMember)))
-                .then(Commands.literal("pause").executes(MusicCommand::pausePlayback))
-                .then(Commands.literal("resume").executes(MusicCommand::resumePlayback))
-                .then(Commands.literal("next").executes(MusicCommand::nextTrack))
-                .then(Commands.literal("previous").executes(MusicCommand::previousTrack))
+                                .executes(memberAction(MusicRoomManager::kick))))
+                .then(Commands.literal("pause").executes(playerAction(MusicRoomManager::pause)))
+                .then(Commands.literal("resume").executes(playerAction(MusicRoomManager::resume)))
+                .then(Commands.literal("next").executes(playerAction(MusicRoomManager::next)))
+                .then(Commands.literal("previous").executes(playerAction(MusicRoomManager::previous)))
                 .then(Commands.literal("seek")
                         .then(Commands.argument("seconds", FloatArgument.floatArg(0.0f))
                                 .executes(MusicCommand::seekPlayback)));
     }
 
-    private static int createRoom(CommandContext<CommandSourceStack> context) throws CommandSyntaxException {
-        MusicRoomManager.create(
-                context.getSource().getPlayerOrException(),
-                StringArgument.getString(context, "name")
-        );
-        return 1;
+    private static Command<CommandSourceStack> playerAction(Consumer<ServerPlayer> action) {
+        return context -> {
+            action.accept(context.getSource().getPlayerOrException());
+            return Command.SINGLE_SUCCESS;
+        };
     }
 
-    private static int renameRoom(CommandContext<CommandSourceStack> context) throws CommandSyntaxException {
-        MusicRoomManager.rename(
-                context.getSource().getPlayerOrException(),
-                StringArgument.getString(context, "name")
-        );
-        return 1;
+    private static Command<CommandSourceStack> roomAction(String argument, BiConsumer<ServerPlayer, String> action) {
+        return context -> {
+            var player = context.getSource().getPlayerOrException();
+            action.accept(player, StringArgument.getString(context, argument));
+            return Command.SINGLE_SUCCESS;
+        };
     }
 
-    private static int listRooms(CommandContext<CommandSourceStack> context) throws CommandSyntaxException {
-        MusicRoomManager.sendListTo(context.getSource().getPlayerOrException());
-        return 1;
-    }
-
-    private static int applyRoom(CommandContext<CommandSourceStack> context) throws CommandSyntaxException {
-        MusicRoomManager.apply(
-                context.getSource().getPlayerOrException(),
-                StringArgument.getString(context, "code")
-        );
-        return 1;
-    }
-
-    private static int invitePlayer(CommandContext<CommandSourceStack> context) throws CommandSyntaxException {
-        MusicRoomManager.invite(
-                context.getSource().getPlayerOrException(),
-                EntityArgument.getPlayer(context, "player").getGameProfile().name()
-        );
-        return 1;
-    }
-
-    private static int acceptToken(CommandContext<CommandSourceStack> context) throws CommandSyntaxException {
-        MusicRoomManager.accept(
-                context.getSource().getPlayerOrException(),
-                StringArgument.getString(context, "token")
-        );
-        return 1;
-    }
-
-    private static int rejectToken(CommandContext<CommandSourceStack> context) throws CommandSyntaxException {
-        MusicRoomManager.reject(
-                context.getSource().getPlayerOrException(),
-                StringArgument.getString(context, "token")
-        );
-        return 1;
-    }
-
-    private static int leaveRoom(CommandContext<CommandSourceStack> context) throws CommandSyntaxException {
-        MusicRoomManager.leave(context.getSource().getPlayerOrException());
-        return 1;
-    }
-
-    private static int kickMember(CommandContext<CommandSourceStack> context) throws CommandSyntaxException {
-        MusicRoomManager.kick(
-                context.getSource().getPlayerOrException(),
-                EntityArgument.getPlayer(context, "player").getGameProfile().name()
-        );
-        return 1;
-    }
-
-    private static int pausePlayback(CommandContext<CommandSourceStack> context) throws CommandSyntaxException {
-        MusicRoomManager.pause(context.getSource().getPlayerOrException());
-        return 1;
-    }
-
-    private static int resumePlayback(CommandContext<CommandSourceStack> context) throws CommandSyntaxException {
-        MusicRoomManager.resume(context.getSource().getPlayerOrException());
-        return 1;
-    }
-
-    private static int nextTrack(CommandContext<CommandSourceStack> context) throws CommandSyntaxException {
-        MusicRoomManager.next(context.getSource().getPlayerOrException());
-        return 1;
-    }
-
-    private static int previousTrack(CommandContext<CommandSourceStack> context) throws CommandSyntaxException {
-        MusicRoomManager.previous(context.getSource().getPlayerOrException());
-        return 1;
+    private static Command<CommandSourceStack> memberAction(BiConsumer<ServerPlayer, String> action) {
+        return context -> {
+            var player = context.getSource().getPlayerOrException();
+            var name = EntityArgument.getPlayer(context, "player").getGameProfile().name();
+            action.accept(player, name);
+            return Command.SINGLE_SUCCESS;
+        };
     }
 
     private static int seekPlayback(CommandContext<CommandSourceStack> context) throws CommandSyntaxException {

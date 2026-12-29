@@ -88,13 +88,14 @@ public final class IronSandResourceManager implements AbilitySubsystem, IronSand
                     player.level().getBiome(player.blockPosition()).is(RICH_BIOMES)));
         }
         if (isDefenseActive(player)) {
-            if (!maintainDefense(player)) setDefense(player, false);
-            else {
+            if (maintainDefense(player)) {
                 ControlSovereignty.maintain(player, Skills.IRON_SAND_ARSENAL.get().getKey(), true);
                 HealthLossGuards.set(player, DEFENSE_SOURCE, account(player),
                         IronSandTuning.massCostMultiplier(Skills.IRON_SAND_ARSENAL.get().getEffectiveProficiencyMilestone(player)), true,
                         resolution -> onAbsorbed(player, resolution));
                 IronSandArsenal.Server.interceptNearby(player);
+            } else {
+                setDefense(player, false);
             }
         }
     }

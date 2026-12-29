@@ -153,8 +153,9 @@ public class AbilityData {
     }
 
     public final void bindStatusProtection(Class<?> owner) {
-        if (!isStateMutationCallerAllowed("bindStatusProtection", AcademyCraft.class)) return;
-        statusOwner = Objects.requireNonNull(owner, "owner");
+        if (isStateMutationCallerAllowed("bindStatusProtection", AcademyCraft.class)) {
+            statusOwner = Objects.requireNonNull(owner, "owner");
+        }
     }
 
     private static boolean isStateMutationCallerAllowed(String entryMethod, Class<?> owner) {
@@ -423,8 +424,9 @@ public class AbilityData {
         }
 
         public void setAmount(float amount) {
-            if (!isOccupationMutationCallerAllowed("setAmount")) return;
-            this.amount = Math.max(0.0f, amount);
+            if (isOccupationMutationCallerAllowed("setAmount")) {
+                this.amount = Math.max(0.0f, amount);
+            }
         }
 
         public int getIterationTicks() {
@@ -432,8 +434,9 @@ public class AbilityData {
         }
 
         public void setIterationTicks(int iterationTicks) {
-            if (!isOccupationMutationCallerAllowed("setIterationTicks")) return;
-            this.iterationTicks = iterationTicks;
+            if (isOccupationMutationCallerAllowed("setIterationTicks")) {
+                this.iterationTicks = iterationTicks;
+            }
         }
 
         public String getSkillId() {

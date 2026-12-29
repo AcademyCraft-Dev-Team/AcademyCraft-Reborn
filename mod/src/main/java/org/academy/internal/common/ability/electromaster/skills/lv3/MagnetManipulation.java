@@ -84,11 +84,10 @@ import org.misaka.api.common.network.packet.PacketType;
 
 import java.util.*;
 
+import static org.academy.api.server.ability.WorldBlockTargets.hasChunkAt;
+
 public class MagnetManipulation extends Skill {
-    static final double MOVE_RANGE = 48.0;
     static final double MOVE_SPEED_PER_TICK = 36.0 / 20.0;
-    static final double TARGET_PULL_SPEED_PER_TICK = 2.3;
-    static final double PLAYER_STOP_DISTANCE = 1.35;
     static final double TARGET_STOP_DISTANCE = 0.65;
     static final double TARGET_FRONT_DISTANCE = 2.5;
     static final double HOLD_DISTANCE_MIN = 1.2;
@@ -675,7 +674,7 @@ public class MagnetManipulation extends Skill {
                 return hit == null ? null : new MagneticTarget(null, null, hit.worldPoint(), hit.localFace(), hit);
             }
             var pos = blockHit.terrainBlock();
-            return pos != null && level().hasChunkAt(pos) && isMagnetic(level().getBlockState(pos))
+            return pos != null && hasChunkAt(level(), pos) && isMagnetic(level().getBlockState(pos))
                     ? new MagneticTarget(null, pos, blockHit.position())
                     : null;
         }

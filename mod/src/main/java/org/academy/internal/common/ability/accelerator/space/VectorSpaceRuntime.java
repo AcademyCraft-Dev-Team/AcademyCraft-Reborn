@@ -39,6 +39,8 @@ import org.jspecify.annotations.Nullable;
 import java.util.*;
 import java.util.function.*;
 
+import static org.academy.api.server.ability.WorldBlockTargets.hasChunkAt;
+
 @EventBusSubscriber
 public final class VectorSpaceRuntime {
     private static final Map<LivingEntity, List<Watch<LivingEntity>>> WATCHES = new IdentityHashMap<>();
@@ -111,7 +113,7 @@ public final class VectorSpaceRuntime {
         var center = Vec3.atCenterOf(source);
         var eye = observer.getEyePosition();
         if (eye.distanceToSqr(center) > 24 * 24 || !level.isInWorldBounds(source)
-                || !level.getWorldBorder().isWithinBounds(source) || !level.hasChunkAt(source)
+                || !level.getWorldBorder().isWithinBounds(source) || !hasChunkAt(level, source)
                 || StructureBackendRouter.privateBlockPosition(level, source)
                 || level.getBlockState(source).isAir()) return true;
         var hit = WorldBlockTargets.clip(observer, eye, center, ClipContext.Block.OUTLINE);
@@ -230,7 +232,7 @@ public final class VectorSpaceRuntime {
                 || !player.blockActionRestricted(level, cell, player.gameMode.getGameModeForPlayer());
     }
 
-    private static boolean consume(ServerLevel level, LivingEntity subject, Displacement displacement,
+    private static boolean consume(ServerLevel level, LivingEntity subject, @Nullable Displacement displacement,
                                    BooleanSupplier transfer) {
         var samples = SAMPLES.get(subject);
         if (displacement == null || samples == null || COPYING.contains(subject)) return false;
@@ -332,7 +334,7 @@ public final class VectorSpaceRuntime {
         return level;
     }
 
-    static boolean live(LivingEntity subject, ServerLevel level) {
+    static boolean live(@Nullable LivingEntity subject, ServerLevel level) {
         return subject != null && subject.level() == level && !subject.isRemoved() && subject.isAlive()
                 && !subject.isSpectator() && (!(subject instanceof ServerPlayer player) || !player.hasDisconnected())
                 && level.getEntity(subject.getUUID()) == subject;

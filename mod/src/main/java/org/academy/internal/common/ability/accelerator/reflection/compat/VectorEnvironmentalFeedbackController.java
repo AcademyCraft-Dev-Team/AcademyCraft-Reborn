@@ -64,7 +64,7 @@ public final class VectorEnvironmentalFeedbackController {
         );
     }
 
-    public static void clear(ServerPlayer defender) {
+    public static void clear(@Nullable ServerPlayer defender) {
         if (defender == null) return;
         var defenderId = defender.getUUID();
         STATES.keySet().removeIf(key -> key.defenderId.equals(defenderId));
@@ -83,7 +83,7 @@ public final class VectorEnvironmentalFeedbackController {
     }
 
     static Optional<EnvironmentalFeedbackOrigin> originFromSource(
-            AABB defenderBounds,
+            @Nullable AABB defenderBounds,
             @Nullable Vec3 sourcePosition,
             boolean downwardFallback
     ) {
@@ -100,11 +100,11 @@ public final class VectorEnvironmentalFeedbackController {
     }
 
     private static boolean emitEnvironmental(
-            ServerPlayer defender,
-            DamageSource source,
+            @Nullable ServerPlayer defender,
+            @Nullable DamageSource source,
             VectorRedirectKind redirectKind
     ) {
-        if (defender == null || source == null || redirectKind == null) return false;
+        if (defender == null || source == null) return false;
         var damageTypeId = VectorCompatProfile.damageTypeId(source);
         var environmentKind = EnvironmentKind.fromDamageType(damageTypeId);
         if (environmentKind == null) return false;
@@ -185,7 +185,7 @@ public final class VectorEnvironmentalFeedbackController {
 
         for (var pos : BlockPos.betweenClosed(from, to)) {
             var state = defender.level().getBlockState(pos);
-            if (!environmentKind.matches(defender.level(), pos, state)) continue;
+            if (!environmentKind.matches(defender.level(), state)) continue;
             var hazardBounds = environmentKind.hazardBounds(defender.level(), pos, state);
             if (!hazardBounds.intersects(scanBounds)) continue;
             var sourcePoint = closestPoint(hazardBounds, center);
@@ -252,7 +252,7 @@ public final class VectorEnvironmentalFeedbackController {
             this.floorBiased = floorBiased;
         }
 
-        private static @Nullable EnvironmentKind fromDamageType(String damageTypeId) {
+        private static @Nullable EnvironmentKind fromDamageType(@Nullable String damageTypeId) {
             if (damageTypeId == null) return null;
             return switch (damageTypeId.toLowerCase(Locale.ROOT)) {
                 case "lava", "minecraft:lava" -> LAVA;
@@ -266,7 +266,7 @@ public final class VectorEnvironmentalFeedbackController {
             };
         }
 
-        private boolean matches(Level level, BlockPos pos, BlockState state) {
+        private boolean matches(Level level, BlockState state) {
             return switch (this) {
                 case LAVA -> state.getFluidState().is(FluidTags.LAVA)
                         || state.is(Blocks.LAVA_CAULDRON);

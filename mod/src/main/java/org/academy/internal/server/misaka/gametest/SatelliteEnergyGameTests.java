@@ -15,11 +15,13 @@ import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.util.ProblemReporter;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Rotation;
 import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.level.storage.TagValueInput;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.capabilities.Capabilities;
@@ -40,6 +42,7 @@ import org.academy.internal.common.world.level.block.Blocks;
 import org.academy.internal.common.world.level.block.entity.EnergyLaserTowerBlockEntity;
 import org.academy.internal.common.world.level.block.entity.SolarGenBlockEntity;
 import org.academy.internal.common.world.level.block.entity.WirelessNodeBlockEntity;
+import org.academy.internal.common.world.level.block.entity.WirelessNodeBlockEntity.FaceMode;
 import org.academy.internal.server.misaka.MisakaEquipmentCharging;
 import org.academy.internal.server.misaka.MisakaOrbitalStrikeSupport;
 import org.academy.internal.server.wireless.EquipmentEnergy;
@@ -225,8 +228,8 @@ public final class SatelliteEnergyGameTests {
         node.setEnergyStored(30_000);
         var top = level.getCapability(Capabilities.Energy.BLOCK, pos, Direction.UP);
         var bottom = level.getCapability(Capabilities.Energy.BLOCK, pos, Direction.DOWN);
-        if (top == null || top != bottom) {
-            throw helper.assertionException(Component.literal("All node faces expose the same FE output"));
+        if (top == null || bottom == null) {
+            throw helper.assertionException(Component.literal("Default node faces expose FE output"));
         }
         try (var transaction = Transaction.openRoot()) {
             helper.assertTrue(top.extract(20_000, transaction) == 20_000, "Pipes can extract through a face");
@@ -245,7 +248,54 @@ public final class SatelliteEnergyGameTests {
             transaction.commit();
         }
         helper.assertTrue(node.getEnergyStored() == 10_000, "All committed FE output is deducted exactly once");
+        node.setFaceMode(Direction.UP, FaceMode.INPUT);
+        node.setFaceMode(Direction.DOWN, FaceMode.INPUT);
+        node.setEnergyStored(node.getMaxEnergyStorage() - 123);
+        try (var transaction = Transaction.openRoot()) {
+            helper.assertTrue(top.insert(20_000, transaction) == 123, "Insertion respects capacity");
+        }
+        helper.assertTrue(node.getEnergyStored() == node.getMaxEnergyStorage() - 123, "Abort restores energy");
+        node.setEnergyStored(10_000);
+        try (var transaction = Transaction.openRoot()) {
+            helper.assertTrue(top.insert(12_000, transaction) == 12_000, "Aborted input restores its budget");
+            helper.assertTrue(bottom.insert(12_000, transaction) == 8000, "All inputs share the same limit");
+            transaction.commit();
+        }
+        helper.assertTrue(node.getEnergyStored() == 30_000, "Input and output are independent");
+        long now = level.getGameTime() + 1;
+        helper.assertTrue(node.inputRate.total(now) == 20_000 && node.outputRate.total(now) == 20_000,
+                "Only committed transfers count, including simultaneous input and output");
+        node.setFaceMode(Direction.DOWN, FaceMode.DISABLED);
+        helper.assertTrue(level.getCapability(Capabilities.Energy.BLOCK, pos, Direction.DOWN) == null,
+                "Disabled faces withdraw their capability");
+        var saved = node.saveWithoutMetadata(level.registryAccess());
+        var restored = new WirelessNodeBlockEntity(pos, node.getBlockState());
+        restored.loadWithComponents(TagValueInput.create(ProblemReporter.DISCARDING, level.registryAccess(), saved));
+        helper.assertTrue(restored.faceMode(Direction.UP) == FaceMode.INPUT
+                        && restored.faceMode(Direction.DOWN) == FaceMode.DISABLED
+                        && restored.faceMode(Direction.EAST) == FaceMode.OUTPUT,
+                "All three face modes survive reload");
+        helper.assertTrue(restored.inputRate.total(now) == 0 && restored.outputRate.total(now) == 0,
+                "Restoring stored energy is not a transfer");
+        verifyAdjacentNodes(helper, pos.south(2));
         verifyGeothermalCharging(helper, pos.south(4));
+    }
+
+    private static void verifyAdjacentNodes(GameTestHelper helper, BlockPos pos) {
+        var level = helper.getLevel();
+        level.setBlockAndUpdate(pos, Blocks.WIRELESS_NODE.get().defaultBlockState());
+        level.setBlockAndUpdate(pos.east(), Blocks.WIRELESS_NODE.get().defaultBlockState());
+        var source = (WirelessNodeBlockEntity) Objects.requireNonNull(level.getBlockEntity(pos));
+        var target = (WirelessNodeBlockEntity) Objects.requireNonNull(level.getBlockEntity(pos.east()));
+        source.setEnergyStored(800);
+        target.setEnergyStored(0);
+        source.serverTick(level, pos);
+        helper.assertTrue(target.getEnergyStored() == 0, "Default output faces cannot feed each other");
+        target.setFaceMode(Direction.WEST, FaceMode.INPUT);
+        source.serverTick(level, pos);
+        target.serverTick(level, pos.east());
+        helper.assertTrue(source.getEnergyStored() == 0 && target.getEnergyStored() == 800,
+                "An adjacent input receives power and cannot push it back");
     }
 
     private static void verifyGeothermalCharging(GameTestHelper helper, BlockPos pos) {
@@ -269,6 +319,9 @@ public final class SatelliteEnergyGameTests {
         SolarGenBlockEntity.tick(level, source, generator.getBlockState(), generator);
         node.serverTick(level, pos);
         helper.assertTrue(node.getEnergyStored() == 384, "Lava source adds 256 E");
+        long now = level.getGameTime() + 1;
+        helper.assertTrue(generator.generation.total(now) == 384 && node.inputRate.total(now) == 384,
+                "Generation is measured before wireless delivery");
         level.setBlockAndUpdate(source.below(), net.minecraft.world.level.block.Blocks.STONE.defaultBlockState());
         SolarGenBlockEntity.tick(level, source, generator.getBlockState(), generator);
         helper.assertTrue(generator.getEnergyStored() == 0, "No generation after heat is removed");
@@ -280,6 +333,7 @@ public final class SatelliteEnergyGameTests {
                     "Charge tablet from stored node energy in slot " + slot);
             node.removeItemNoUpdate(slot);
         }
+        helper.assertTrue(node.outputRate.total(now) == 768, "Both item slots count as output");
     }
 
     private static void verifyUnloadedTower(GameTestHelper helper, ServerPlayer receiver) {

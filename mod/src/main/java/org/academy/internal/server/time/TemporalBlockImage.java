@@ -39,7 +39,7 @@ record TemporalBlockImage(BlockState state, @Nullable CompoundTag data) {
                 || block instanceof RotatedPillarBlock || block instanceof GrassBlock || block instanceof SlabBlock
                 || block instanceof StairBlock || block instanceof FenceBlock || block instanceof FenceGateBlock
                 || block instanceof WallBlock || block instanceof IronBarsBlock || block instanceof TrapDoorBlock
-                || block instanceof DropExperienceBlock || block instanceof RedStoneOreBlock
+                || block instanceof DropExperienceBlock
                 || block instanceof LeverBlock || block instanceof ButtonBlock || block instanceof PressurePlateBlock
                 || block instanceof WeightedPressurePlateBlock || block instanceof PoweredBlock
                 || block == Blocks.REDSTONE_WIRE || block instanceof RepeaterBlock

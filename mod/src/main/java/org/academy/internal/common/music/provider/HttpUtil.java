@@ -3,6 +3,7 @@ package org.academy.internal.common.music.provider;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import com.google.gson.JsonParseException;
+import org.jspecify.annotations.Nullable;
 
 import java.io.BufferedReader;
 import java.io.IOException;
@@ -101,7 +102,7 @@ public final class HttpUtil {
         return builder.toString();
     }
 
-    private static HttpURLConnection open(String url, String userAgent, String referer) throws IOException {
+    private static HttpURLConnection open(String url, String userAgent, @Nullable String referer) throws IOException {
         var connection = (HttpURLConnection) URI.create(url).toURL().openConnection();
         connection.setRequestProperty("User-Agent", userAgent);
         connection.setRequestProperty("Accept-Encoding", "identity");

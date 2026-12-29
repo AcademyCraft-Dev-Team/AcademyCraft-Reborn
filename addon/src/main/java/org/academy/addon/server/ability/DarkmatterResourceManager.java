@@ -460,8 +460,7 @@ public final class DarkmatterResourceManager implements AbilitySubsystem, Darkma
         if (!Float.isFinite(availableCp) || !Float.isFinite(releasedCp)
                 || !Float.isFinite(currentUnits) || resource == null) return 0.0f;
         var budget = Math.max(0.0f, availableCp) + Math.max(0.0f, releasedCp);
-        return Math.min(Math.max(0.0f, currentUnits),
-                Math.max(0.0f, budget / resource.occupiedCpPerUnit()));
+        return Math.clamp(currentUnits, 0.0f, budget / resource.occupiedCpPerUnit());
     }
 
     private static float unitsForOccupation(float occupiedCp, @Nullable AbilityResourceSpec resource) {

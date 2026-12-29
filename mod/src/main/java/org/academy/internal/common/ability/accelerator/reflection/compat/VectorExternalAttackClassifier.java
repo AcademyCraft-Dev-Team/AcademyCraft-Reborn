@@ -53,8 +53,8 @@ public final class VectorExternalAttackClassifier {
     }
 
     public static Optional<VectorAttackDescriptor> classify(
-            ServerPlayer defender,
-            DamageSource source,
+            @Nullable ServerPlayer defender,
+            @Nullable DamageSource source,
             float damage
     ) {
         if (defender == null
@@ -132,8 +132,8 @@ public final class VectorExternalAttackClassifier {
     }
 
     public static String rejectionReason(
-            ServerPlayer defender,
-            DamageSource source,
+            @Nullable ServerPlayer defender,
+            @Nullable DamageSource source,
             float damage
     ) {
         if (defender == null || source == null) return "invalid_context";
