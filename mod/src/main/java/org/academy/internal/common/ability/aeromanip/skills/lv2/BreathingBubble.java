@@ -112,9 +112,11 @@ public final class BreathingBubble extends Skill {
                     InputConstants.KEY_U,
                     InputConstants.RELEASE,
                     InputConstants.MOD_ALT);
-            var binding = CONFIG.getKeyBinding(
+            var binding = CONFIG.getKeyBindingMigratingDefaults(
                     KEY_NAME_CAST,
-                    defaultBinding);
+                    defaultBinding,
+                    InputSystem.combo(InputSystem.InputType.KEYBOARD, InputConstants.KEY_H,
+                            InputConstants.RELEASE, 0));
             InputSystem.addKeyBinding(KEY_NAME_CAST, binding, _ -> cast());
         }
 

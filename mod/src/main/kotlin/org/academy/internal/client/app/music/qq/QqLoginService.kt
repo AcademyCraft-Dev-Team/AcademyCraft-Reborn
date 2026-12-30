@@ -191,7 +191,7 @@ object QqLoginService {
                     extractCookieValue(cookieStr, "p_skey")?.let { pSkey = it }
                 }
             }
-            captureCookies(connection, AUTH_SESSION_COOKIES)
+            captureCookies(connection)
             val checkSigRedirect = connection.getHeaderField("Location")
             connection.disconnect()
             AcademyCraft.LOGGER.info(
@@ -278,7 +278,7 @@ object QqLoginService {
                 "p_uin=$uin",
                 "pt_oauth_token=$ptOauthToken",
                 "p_skey=$pSkey",
-                buildCookieHeader(AUTH_SESSION_COOKIES),
+                sessionCookieHeader(),
             )
         )
         connection.connectTimeout = 10000
@@ -288,7 +288,7 @@ object QqLoginService {
         val location = connection.getHeaderField("Location")
         val body = if (location == null) safeReadResponse(connection) else ""
         val refresh = connection.getHeaderField("Refresh")
-        captureCookies(connection, AUTH_SESSION_COOKIES)
+        captureCookies(connection)
         connection.disconnect()
         AcademyCraft.LOGGER.info(
             "QQ music login stage authorize code={}, hasLocation={}, hasRefresh={}, cookies={}, body={}",
@@ -352,7 +352,7 @@ object QqLoginService {
                 "Accept", "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8"
             )
             connection.setRequestProperty("Referer", "https://graph.qq.com")
-            val cookieHeader = buildCookieHeader(AUTH_SESSION_COOKIES)
+            val cookieHeader = sessionCookieHeader()
             if (cookieHeader.isNotBlank()) {
                 connection.setRequestProperty("Cookie", cookieHeader)
             }
@@ -362,7 +362,7 @@ object QqLoginService {
             val responseCode = connection.responseCode
             val location = connection.getHeaderField("Location")
             val body = if (location == null) safeReadResponse(connection) else ""
-            captureCookies(connection, AUTH_SESSION_COOKIES)
+            captureCookies(connection)
             connection.disconnect()
 
             val authCode = extractPortalCode(location, body)
@@ -414,14 +414,14 @@ object QqLoginService {
             connection.setRequestProperty("Accept", "application/json, text/plain, */*")
             connection.setRequestProperty("Origin", "https://y.qq.com")
             connection.setRequestProperty("Referer", "https://y.qq.com/")
-            val cookieHeader = buildCookieHeader(AUTH_SESSION_COOKIES)
+            val cookieHeader = sessionCookieHeader()
             if (cookieHeader.isNotBlank()) {
                 connection.setRequestProperty("Cookie", cookieHeader)
             }
             connection.outputStream.use { it.write(body.toString().toByteArray(StandardCharsets.UTF_8)) }
             val responseCode = connection.responseCode
             val responseBody = readResponse(connection)
-            captureCookies(connection, AUTH_SESSION_COOKIES)
+            captureCookies(connection)
             val result = parseLoginExchangeResponse(responseBody, AUTH_SESSION_COOKIES)
             AcademyCraft.LOGGER.info(
                 "QQ music login stage QQConnectLogin httpCode={}, rootCode={}, serviceCode={}, responseKey={}, credentialSource={}, cookies={}",
@@ -609,14 +609,14 @@ object QqLoginService {
                 if (!referer.isNullOrBlank()) {
                     connection.setRequestProperty("Referer", referer)
                 }
-                val cookieHeader = buildCookieHeader(AUTH_SESSION_COOKIES)
+                val cookieHeader = sessionCookieHeader()
                 if (cookieHeader.isNotBlank()) {
                     connection.setRequestProperty("Cookie", cookieHeader)
                 }
                 connection.connectTimeout = 10000
                 connection.readTimeout = 10000
                 val responseCode = connection.responseCode
-                captureCookies(connection, AUTH_SESSION_COOKIES)
+                captureCookies(connection)
                 val location = connection.getHeaderField("Location")
                 val body = if (responseCode >= 400 || location == null) safeReadResponse(connection) else ""
                 AcademyCraft.LOGGER.info(
@@ -658,7 +658,7 @@ object QqLoginService {
                 if (!referer.isNullOrBlank()) {
                     connection.setRequestProperty("Referer", referer)
                 }
-                val cookieHeader = buildCookieHeader(AUTH_SESSION_COOKIES)
+                val cookieHeader = sessionCookieHeader()
                 if (cookieHeader.isNotBlank()) {
                     connection.setRequestProperty("Cookie", cookieHeader)
                 }
@@ -668,7 +668,7 @@ object QqLoginService {
                 val location = connection.getHeaderField("Location")
                 val refresh = connection.getHeaderField("Refresh")
                 val body = if (responseCode >= 400 || location == null) safeReadResponse(connection) else ""
-                captureCookies(connection, AUTH_SESSION_COOKIES)
+                captureCookies(connection)
                 connection.disconnect()
 
                 var foundCode = extractCode(location, refresh)
@@ -716,7 +716,7 @@ object QqLoginService {
                 "Accept", "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8"
             )
             connection.setRequestProperty("Referer", "https://graph.qq.com/")
-            val cookieHeader = buildCookieHeader(AUTH_SESSION_COOKIES)
+            val cookieHeader = sessionCookieHeader()
             if (cookieHeader.isNotBlank()) {
                 connection.setRequestProperty("Cookie", cookieHeader)
             }
@@ -726,7 +726,7 @@ object QqLoginService {
             val location = connection.getHeaderField("Location")
             val refresh = connection.getHeaderField("Refresh")
             val body = if (responseCode >= 400 || location == null) safeReadResponse(connection) else ""
-            captureCookies(connection, AUTH_SESSION_COOKIES)
+            captureCookies(connection)
             connection.disconnect()
             var authCode = extractCode(location, refresh)
             if (authCode.isNullOrBlank()) {
@@ -833,7 +833,7 @@ object QqLoginService {
             )
             connection.setRequestProperty("Referer", buildXloginUrl())
             connection.setRequestProperty("Accept", "*/*")
-            val cookieHeader = buildCookieHeader(AUTH_SESSION_COOKIES)
+            val cookieHeader = sessionCookieHeader()
             if (cookieHeader.isNotBlank()) {
                 connection.setRequestProperty("Cookie", cookieHeader)
             }
@@ -843,7 +843,7 @@ object QqLoginService {
             val location = connection.getHeaderField("Location")
             val refresh = connection.getHeaderField("Refresh")
             val body = if (responseCode >= 400 || location == null) safeReadResponse(connection) else ""
-            captureCookies(connection, AUTH_SESSION_COOKIES)
+            captureCookies(connection)
             connection.disconnect()
             var authCode = extractCode(location, refresh)
             if (authCode.isNullOrBlank()) {
@@ -886,7 +886,7 @@ object QqLoginService {
                 "Accept", "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8"
             )
             connection.setRequestProperty("Referer", "https://graph.qq.com/")
-            val cookieHeader = buildCookieHeader(AUTH_SESSION_COOKIES)
+            val cookieHeader = sessionCookieHeader()
             if (cookieHeader.isNotBlank()) {
                 connection.setRequestProperty("Cookie", cookieHeader)
             }
@@ -896,7 +896,7 @@ object QqLoginService {
             val location = connection.getHeaderField("Location")
             val refresh = connection.getHeaderField("Refresh")
             val body = if (responseCode >= 400 || location == null) safeReadResponse(connection) else ""
-            captureCookies(connection, AUTH_SESSION_COOKIES)
+            captureCookies(connection)
             connection.disconnect()
             var authCode = extractCode(location, refresh)
             if (authCode.isNullOrBlank()) {
@@ -1063,8 +1063,8 @@ object QqLoginService {
         return null
     }
 
-    private fun captureCookies(connection: HttpURLConnection?, target: MutableMap<String, String>?) {
-        if (connection == null || target == null) {
+    private fun captureCookies(connection: HttpURLConnection?) {
+        if (connection == null) {
             return
         }
         for ((key0, values) in connection.headerFields) {
@@ -1079,18 +1079,18 @@ object QqLoginService {
                 val key = cookieStr.substring(0, separator).trim()
                 val value = extractCookieValue(cookieStr, key)
                 if (!value.isNullOrBlank()) {
-                    target[key] = value
+                    AUTH_SESSION_COOKIES[key] = value
                 }
             }
         }
     }
 
-    private fun buildCookieHeader(cookies: Map<String, String>?): String {
-        if (cookies.isNullOrEmpty()) {
+    private fun sessionCookieHeader(): String {
+        if (AUTH_SESSION_COOKIES.isEmpty()) {
             return ""
         }
         val builder = StringBuilder()
-        for ((key, value) in cookies) {
+        for ((key, value) in AUTH_SESSION_COOKIES) {
             if (key.isBlank() || value.isBlank()) {
                 continue
             }

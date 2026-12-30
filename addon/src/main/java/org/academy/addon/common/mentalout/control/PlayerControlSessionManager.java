@@ -16,6 +16,7 @@ import net.minecraft.resources.RegistryOps;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.network.ServerGamePacketListenerImpl;
+import net.minecraft.sounds.SoundSource;
 import net.minecraft.util.Mth;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.LivingEntity;
@@ -36,10 +37,13 @@ import org.academy.addon.common.mentalout.skills.lv4.MentalTakeover;
 import org.academy.addon.registry.AddonPacketTypes;
 import org.academy.addon.registry.AddonSkillSounds;
 import org.academy.addon.registry.AddonSkills;
+import org.academy.addon.registry.AddonSoundEvents;
 import org.academy.api.common.ability.SkillCastPoseId;
 import org.academy.api.common.ability.SkillProficiencyProfile;
 import org.academy.api.common.entitycontrol.*;
 import org.academy.api.server.ability.AbilityCastPresentation;
+import org.academy.api.server.ability.AbilitySoundFeedback;
+import org.academy.api.server.util.ServerPlayerUtil;
 import org.jspecify.annotations.Nullable;
 import org.misaka.MisakaNetworkClient;
 import org.misaka.MisakaNetworkServer;
@@ -117,6 +121,7 @@ public final class PlayerControlSessionManager {
                     ? startMob(controller, mob, roster)
                     : StartResult.INVALID_TARGET;
         }
+        if (!ServerPlayerUtil.isOnline(subject)) return StartResult.INVALID_TARGET;
         if (COMBAT.preventsPvp(controller, subject)) return StartResult.PROTECTED;
         if (subject.isSpectator() || !subject.isAlive() || subject.hasDisconnected()
                 || subject.level() != controller.level()
@@ -171,6 +176,7 @@ public final class PlayerControlSessionManager {
         BY_SUBJECT.put(subject.getUUID(), session);
         sendBegin(session, controller, Role.CONTROLLER);
         sendBegin(session, subject, Role.SUBJECT);
+        playTakeoverSound(controller);
         return StartResult.STARTED;
     }
 
@@ -225,7 +231,12 @@ public final class PlayerControlSessionManager {
         MOB_BY_CONTROLLER.put(controller.getUUID(), session);
         MOB_BY_SUBJECT.put(subject.getUUID(), session);
         sendBegin(session, controller);
+        playTakeoverSound(controller);
         return StartResult.STARTED;
+    }
+
+    private static void playTakeoverSound(ServerPlayer controller) {
+        AbilitySoundFeedback.play(controller, AddonSoundEvents.MENTAL_INTRUSION.get(), SoundSource.PLAYERS, 0.7f, 1.1f);
     }
 
     public static PathSessionToken beginPath(ControlContext context, ServerPlayer subject) {

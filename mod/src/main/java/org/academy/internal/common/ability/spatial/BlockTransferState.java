@@ -74,38 +74,35 @@ public final class BlockTransferState {
     }
 
     public boolean rollback(ServerLevel level, int flags) {
-        if (rollbackBlocked || imageVersion != IMAGE_VERSION) {
-            rollbackBlocked = true;
-            return false;
-        }
+        if (!rollbackBlocked && imageVersion == IMAGE_VERSION && restoreCells(level, flags)) return true;
+        rollbackBlocked = true;
+        return false;
+    }
+
+    private boolean restoreCells(ServerLevel level, int flags) {
         try {
             for (var cell : attempted) {
-                if (cannotRollback(level, cell)) return blockRollback();
+                if (cannotRollback(level, cell)) return false;
             }
             for (var index = attempted.size() - 1; index >= 0; index--) {
                 var cell = attempted.get(index);
 
-                if (cannotRollback(level, cell)) return blockRollback();
+                if (cannotRollback(level, cell)) return false;
                 if (mismatches(level, cell.position, cell.before)) {
                     write(level, cell.position, cell.before.state, cell.before.blockEntityData, flags);
                 }
-                if (mismatches(level, cell.position, cell.before)) return blockRollback();
+                if (mismatches(level, cell.position, cell.before)) return false;
                 cell.rolledBack = true;
             }
 
             for (var cell : attempted) {
-                if (mismatches(level, cell.position, cell.before)) return blockRollback();
+                if (mismatches(level, cell.position, cell.before)) return false;
             }
             attempted.clear();
             return true;
         } catch (RuntimeException failure) {
-            return blockRollback();
+            return false;
         }
-    }
-
-    private boolean blockRollback() {
-        rollbackBlocked = true;
-        return false;
     }
 
     private static boolean cannotRollback(ServerLevel level, Cell cell) {

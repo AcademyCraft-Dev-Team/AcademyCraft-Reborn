@@ -2,6 +2,7 @@ package org.academy.internal.common.ability.aeromanip.config;
 
 import net.minecraft.server.level.ServerPlayer;
 import org.academy.api.server.vanilla.MinecraftServerContext;
+import org.academy.internal.common.util.ServerHost;
 import org.academy.internal.server.ability.SkillTuningCore;
 import org.academy.internal.server.config.AbilityConfig;
 import org.jspecify.annotations.Nullable;
@@ -11,7 +12,7 @@ public final class AeromanipConfig {
     }
 
     public static AbilityConfig.AeromanipSettings settings(ServerPlayer player) {
-        var server = player.level().getServer();
+        var server = ServerHost.server(player.level());
         if (!(server instanceof MinecraftServerContext context)) {
             return new AbilityConfig.AeromanipSettings();
         }
@@ -47,7 +48,7 @@ public final class AeromanipConfig {
     }
 
     private static @Nullable AbilityConfig abilityConfig(ServerPlayer player) {
-        var server = player.level().getServer();
+        var server = ServerHost.server(player.level());
         return server instanceof MinecraftServerContext context
                 ? context.getAcademyCraftServer().getAbilityConfig()
                 : null;

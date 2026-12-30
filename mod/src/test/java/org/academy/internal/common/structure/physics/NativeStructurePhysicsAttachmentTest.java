@@ -44,20 +44,22 @@ class NativeStructurePhysicsAttachmentTest {
     @Test
     void motionRejectsNonfiniteValuesLimitsAndNoncanonicalDigests() {
         for (double invalid : new double[]{Double.NaN, Double.POSITIVE_INFINITY, Double.NEGATIVE_INFINITY, 10_000.001, -10_000.001}) {
-            assertThrows(IllegalArgumentException.class, () -> motion(new Vec3(invalid, 0, 0), Vec3.ZERO, Vec3.ZERO, DIGEST));
-            assertThrows(IllegalArgumentException.class, () -> motion(Vec3.ZERO, new Vec3(0, invalid, 0), Vec3.ZERO, DIGEST));
+            assertThrows(IllegalArgumentException.class, () -> new NativeStructurePhysicsAttachment.Motion(
+                    new Vec3(invalid, 0, 0), Vec3.ZERO, Vec3.ZERO, false, DIGEST));
+            assertThrows(IllegalArgumentException.class, () -> new NativeStructurePhysicsAttachment.Motion(
+                    Vec3.ZERO, new Vec3(0, invalid, 0), Vec3.ZERO, false, DIGEST));
         }
         for (double invalid : new double[]{Double.NaN, Double.POSITIVE_INFINITY, 1_000_000.001, -1_000_000.001}) {
-            assertThrows(IllegalArgumentException.class, () -> motion(Vec3.ZERO, Vec3.ZERO, new Vec3(0, 0, invalid), DIGEST));
+            assertThrows(IllegalArgumentException.class, () -> new NativeStructurePhysicsAttachment.Motion(
+                    Vec3.ZERO, Vec3.ZERO, new Vec3(0, 0, invalid), false, DIGEST));
         }
         for (var invalid : new String[]{"", "0".repeat(63), "0".repeat(65), "A".repeat(64), "g".repeat(64), " " + DIGEST}) {
-            assertThrows(IllegalArgumentException.class, () -> motion(Vec3.ZERO, Vec3.ZERO, Vec3.ZERO, invalid));
+            assertThrows(IllegalArgumentException.class, () -> new NativeStructurePhysicsAttachment.Motion(
+                    Vec3.ZERO, Vec3.ZERO, Vec3.ZERO, false, invalid));
         }
-        assertThrows(NullPointerException.class, () -> motion(null, Vec3.ZERO, Vec3.ZERO, DIGEST));
-        assertThrows(NullPointerException.class, () -> motion(Vec3.ZERO, Vec3.ZERO, Vec3.ZERO, null));
-    }
-
-    private static NativeStructurePhysicsAttachment.Motion motion(Vec3 linear, Vec3 angular, Vec3 center, String digest) {
-        return new NativeStructurePhysicsAttachment.Motion(linear, angular, center, false, digest);
+        assertThrows(NullPointerException.class, () -> new NativeStructurePhysicsAttachment.Motion(
+                null, Vec3.ZERO, Vec3.ZERO, false, DIGEST));
+        assertThrows(NullPointerException.class, () -> new NativeStructurePhysicsAttachment.Motion(
+                Vec3.ZERO, Vec3.ZERO, Vec3.ZERO, false, null));
     }
 }

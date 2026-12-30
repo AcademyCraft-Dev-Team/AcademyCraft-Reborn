@@ -3,6 +3,7 @@ package org.academy.internal.server.misaka;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import org.academy.api.common.misaka.MisakaNAT;
+import org.academy.internal.common.util.ServerHost;
 import org.academy.internal.common.world.level.block.entity.EnergyLaserTowerBlockEntity;
 import org.academy.internal.server.world.level.storage.MisakaRelayRegistry;
 import org.academy.internal.server.world.level.storage.WirelessNetworkData;
@@ -20,7 +21,7 @@ public final class MisakaNetworkLasers {
         if (level == null || connectedNodePos == null) {
             return result;
         }
-        var server = level.getServer();
+        var server = ServerHost.server(level);
         if (server == null) {
             return result;
         }

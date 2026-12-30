@@ -64,7 +64,7 @@ record TemporalMotion(int entityId, Vec3 position, Vec3 velocity, float yaw, flo
             living.yBodyRot = living.yBodyRotO = body;
             living.yHeadRot = living.yHeadRotO = head;
         }
-        if (entity instanceof ServerPlayer player) {
+        if (entity instanceof ServerPlayer player && player.connection != null) {
             player.connection.resetPosition();
             level.getChunkSource().move(player);
         }

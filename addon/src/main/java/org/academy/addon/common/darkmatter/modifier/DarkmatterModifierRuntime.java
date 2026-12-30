@@ -218,16 +218,20 @@ public final class DarkmatterModifierRuntime {
         }
     }
 
+    private static boolean matchesCreatureType(LivingEntity target, TagKey<EntityType<?>> tag) {
+        return target.getType().builtInRegistryHolder().is(tag);
+    }
+
     static float creatureBonus(LivingEntity target, ItemStack weapon) {
         var level = 0;
-        if (target.getType().builtInRegistryHolder().is(EntityTypeTags.UNDEAD)) {
+        if (matchesCreatureType(target, EntityTypeTags.UNDEAD)) {
             level = DarkmatterItemUtil.modifierLevel(weapon, DarkmatterModifiers.HOLY);
-        } else if (target.getType().builtInRegistryHolder().is(EntityTypeTags.ARTHROPOD)) {
+        } else if (matchesCreatureType(target, EntityTypeTags.ARTHROPOD)) {
             level = DarkmatterItemUtil.modifierLevel(weapon, DarkmatterModifiers.DISMEMBER);
         } else if (target instanceof Player || target instanceof Villager
                 || target instanceof AbstractIllager) {
             level = DarkmatterItemUtil.modifierLevel(weapon, DarkmatterModifiers.SLAUGHTER);
-        } else if (target.getType().builtInRegistryHolder().is(EntityTypeTags.AQUATIC)) {
+        } else if (matchesCreatureType(target, EntityTypeTags.AQUATIC)) {
             level = DarkmatterItemUtil.modifierLevel(weapon, DarkmatterModifiers.DRYING);
         } else if (target.fireImmune()) {
             level = DarkmatterItemUtil.modifierLevel(weapon, DarkmatterModifiers.EXTINGUISH);

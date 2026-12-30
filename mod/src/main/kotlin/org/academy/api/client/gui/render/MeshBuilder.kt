@@ -11,7 +11,7 @@ import org.lwjgl.system.MemoryUtil
 class MeshBuilder(
     private val buffer: ByteBufferBuilder,
     private val topology: PrimitiveTopology,
-    private val format: VertexFormat
+    format: VertexFormat
 ) : VertexWriter {
     private val vertexSize = format.vertexSize
     private var vertexPointer = -1L

@@ -4,6 +4,7 @@ import net.minecraft.server.level.ServerPlayer;
 import org.academy.api.common.misaka.MisakaNAT;
 import org.academy.internal.common.misaka.MisakaNetworkPermission;
 import org.academy.internal.common.network.misaka.MisakaNetManageDataPacket;
+import org.academy.internal.common.util.ServerHost;
 import org.academy.internal.common.world.entity.misaka.favor.FavorService;
 import org.academy.internal.common.world.entity.misaka.perception.PerceptionService;
 import org.academy.internal.server.world.level.storage.*;
@@ -24,7 +25,7 @@ public final class MisakaNetManageSupport {
         if (record == null || player == null || record.networkNodePos == null) {
             return false;
         }
-        var server = player.level().getServer();
+        var server = ServerHost.server(player.level());
         if (server == null) {
             return false;
         }
@@ -51,7 +52,7 @@ public final class MisakaNetManageSupport {
             @Nullable UUID misakaUuid,
             int pageIndex
     ) {
-        var server = player.level().getServer();
+        var server = ServerHost.server(player.level());
         if (server == null || misakaUuid == null) {
             return null;
         }
@@ -153,7 +154,7 @@ public final class MisakaNetManageSupport {
     }
 
     public static boolean setAllocations(ServerPlayer player, @Nullable UUID misakaUuid, Map<UUID, Integer> percents) {
-        var server = player.level().getServer();
+        var server = ServerHost.server(player.level());
         if (server == null || misakaUuid == null) {
             return false;
         }
@@ -187,7 +188,7 @@ public final class MisakaNetManageSupport {
         if (actor == null || consoleMisakaUuid == null || targetMisakaUuid == null) {
             return false;
         }
-        var server = actor.level().getServer();
+        var server = ServerHost.server(actor.level());
         if (server == null) {
             return false;
         }
@@ -226,7 +227,7 @@ public final class MisakaNetManageSupport {
         if (permission == null || permission == MisakaNetworkPermission.OWNER) {
             return false;
         }
-        var server = actor.level().getServer();
+        var server = ServerHost.server(actor.level());
         if (server == null) {
             return false;
         }

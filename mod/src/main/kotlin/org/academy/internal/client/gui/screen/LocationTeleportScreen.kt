@@ -114,7 +114,6 @@ class LocationTeleportScreen : UiScreen(label("title")) {
     override fun extractRenderState(graphics: GuiGraphicsExtractor) {
         val mouseX = graphics.mouseX()
         val mouseY = graphics.mouseY()
-        val a = graphics.partialTicks()
         super.extractRenderState(graphics)
         if (!::layout.isInitialized) return
         val panel = layout.panel
@@ -144,7 +143,7 @@ class LocationTeleportScreen : UiScreen(label("title")) {
         }
         layout.marks?.let { renderMarks(graphics, it, mouseX, mouseY) }
         layout.detail?.let { renderDetail(graphics, it, mouseX, mouseY) }
-        layout.form?.let { renderForm(graphics, it, mouseX, mouseY, a) }
+        layout.form?.let { renderForm(graphics, it, mouseX, mouseY) }
         renderFooter(graphics, mouseX, mouseY)
         if (book.confirmingIndex != null) guide.reset()
         else guide.render(graphics, uiFont, mouseX, mouseY, panel.right, layout.title.y, label("guide"))
@@ -302,14 +301,14 @@ class LocationTeleportScreen : UiScreen(label("title")) {
         return LocationTeleportRect(left, top, right - left, bottom - top)
     }
 
-    private fun renderForm(graphics: GuiGraphicsExtractor, form: LocationTeleportFormLayout, mouseX: Int, mouseY: Int, a: Float) {
+    private fun renderForm(graphics: GuiGraphicsExtractor, form: LocationTeleportFormLayout, mouseX: Int, mouseY: Int) {
         text(graphics, form.heading, label("form_title"), TEXT, mouseX, mouseY)
         action(graphics, form.mode[0], label("current_position"), mouseX, mouseY, selected = useCurrent)
         action(graphics, form.mode[1], label("manual_coordinates"), mouseX, mouseY, selected = !useCurrent)
-        renderInput(graphics, form.name, nameBox, mouseX, mouseY, a)
+        renderInput(graphics, form.name, nameBox)
         if (!useCurrent) {
             form.coordinates.forEachIndexed { axis, frame ->
-                renderInput(graphics, frame, coordinateBoxes[axis], mouseX, mouseY, a, AXES[axis], axis in invalidAxes)
+                renderInput(graphics, frame, coordinateBoxes[axis], AXES[axis], axis in invalidAxes)
             }
             if (invalidAxes.isNotEmpty()) text(graphics, form.error, label("invalid_coordinates"), ERROR, mouseX, mouseY)
         }
@@ -317,7 +316,7 @@ class LocationTeleportScreen : UiScreen(label("title")) {
 
     private fun renderInput(
         graphics: GuiGraphicsExtractor, bounds: LocationTeleportRect, box: EditBox,
-        mouseX: Int, mouseY: Int, a: Float, axis: String? = null, invalid: Boolean = false
+        axis: String? = null, invalid: Boolean = false
     ) {
         SkillChromeDraw.drawUnderlineInput(graphics, bounds.x, bounds.y, bounds.width, bounds.height, box.isFocused, invalid, ACCENT)
         if (axis != null) graphics.text(uiFont, axis, bounds.x + 5, box.y, if (invalid) ERROR else MUTED, false)

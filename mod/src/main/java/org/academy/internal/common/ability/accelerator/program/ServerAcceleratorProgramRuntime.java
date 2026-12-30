@@ -1177,7 +1177,7 @@ public final class ServerAcceleratorProgramRuntime implements AcceleratorProgram
         EntityMotionGuard.runWithMotionSource(player, () -> entity.setDeltaMovement(velocity));
         entity.syncVelocity = true;
         entity.resetFallDistance();
-        if (entity instanceof ServerPlayer targetPlayer) {
+        if (entity instanceof ServerPlayer targetPlayer && targetPlayer.connection != null) {
             targetPlayer.connection.send(new ClientboundSetEntityMotionPacket(targetPlayer));
         }
     }

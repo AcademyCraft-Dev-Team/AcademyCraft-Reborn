@@ -141,7 +141,8 @@ public final class TemporalBlockReplayGameTests {
                     helper.assertTrue(ItemStack.matches(chest.getItem(0), new ItemStack(Items.DIAMOND, 3)),
                             "Container contents changed");
                     var restored = helper.getBlockEntity(DISPLAY, SignBlockEntity.class);
-                    helper.assertTrue(restored.getText(front).getMessages(false).get(0).getString().equals("recorded"),
+                    var messages = restored.getText(front).getMessages(false);
+                    helper.assertTrue(!messages.isEmpty() && messages.getFirst().getString().equals("recorded"),
                             "Sign data was not restored");
                     helper.assertTrue(timeline.skippedChanges() >= 5, "Missing conflict count");
                     timeline.resume();

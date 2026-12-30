@@ -6,6 +6,7 @@ import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.server.network.ServerGamePacketListenerImpl;
 import org.jspecify.annotations.Nullable;
+import org.academy.api.server.util.ServerPlayerUtil;
 import org.misaka.MisakaNetworkServer;
 import org.misaka.api.common.network.ThreadType;
 import org.misaka.api.common.network.annotation.PacketTarget;
@@ -85,6 +86,7 @@ public final class MusicSyncPackets {
             var sender = packet.getPacketListener().getPlayer();
             var broadcast = new SyncPacket(sender.getGameProfile().name(), packet.snapshot);
             for (var receiver : sender.level().players()) {
+                if (!ServerPlayerUtil.isOnline(receiver)) continue;
                 if (receiver == sender || receiver.distanceToSqr(sender) > SHARE_RANGE_SQR) continue;
                 MisakaNetworkServer.send(receiver, broadcast);
             }

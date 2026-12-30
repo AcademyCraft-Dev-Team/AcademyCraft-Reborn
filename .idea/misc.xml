@@ -1271,12 +1271,14 @@
     <pattern value="org.academy.internal.client.ability.aeromanip.FlowSenseClient" method="markerCount" />
     <pattern value="org.academy.internal.client.ability.aeromanip.FlowSenseClient" method="render" />
     <pattern value="org.academy.internal.client.ability.aeromanip.FlowSenseClient" method="renderer" />
+    <pattern value="org.academy.internal.client.ability.aeromanip.FlowSenseRenderer" method="beginGpuProfile" />
     <pattern value="org.academy.internal.client.ability.aeromanip.FlowSenseRenderer" method="drawn" />
     <pattern value="org.academy.internal.client.ability.aeromanip.FlowSenseRenderer" method="gpuSamples" />
     <pattern value="org.academy.internal.client.ability.aeromanip.VacuumVisualClient" method="count" />
     <pattern value="org.academy.internal.client.ability.electromaster.mine.MineDetectClient" method="renderer" />
     <pattern value="org.academy.internal.client.ability.electromaster.mine.MineDetectClient" method="scan" />
     <pattern value="org.academy.internal.client.ability.electromaster.mine.MineDetectRenderer" method="mask" />
+    <pattern value="org.academy.internal.client.ability.electromaster.mine.OreScanCache" method="oreAt" />
     <pattern value="org.academy.internal.client.ability.meltdowner.ZeroDimensionTransferClient" method="state" />
     <pattern value="org.academy.internal.client.ability.program.AbilityProgramEditorClient" method="executeSelected" />
     <pattern value="org.academy.internal.client.ability.program.AbilityProgramEditorClient.Config" method="programBooks" />
@@ -1300,6 +1302,13 @@
     <pattern value="org.academy.internal.client.animation.SkillCastCameraImpulse" method="setCameraMicroImpulseEnabled" />
     <pattern value="org.academy.internal.client.animation.SkillCastCameraImpulse" method="setDualFirstPersonArmsEnabled" />
     <pattern value="org.academy.internal.client.misaka.MisakaCarryClient" method="isCarryingSister" />
+    <pattern value="org.academy.internal.client.render.entitycut.EntityCutClient" method="diagnostics" />
+    <pattern value="org.academy.internal.client.render.entitycut.EntityCutClient" method="hasFrozenReplacement" />
+    <pattern value="org.academy.internal.client.render.entitycut.EntityCutClient" method="hasSnapshot" />
+    <pattern value="org.academy.internal.client.render.entitycut.EntityCutClient" method="hasSplitReplacement" />
+    <pattern value="org.academy.internal.client.render.entitycut.EntityCutClient" method="physicsDiagnostics" />
+    <pattern value="org.academy.internal.client.render.entitycut.FrozenExecutionClient" method="frozenTriangles" />
+    <pattern value="org.academy.internal.client.render.entitycut.FrozenExecutionClient" method="hasFrozenModel" />
     <pattern value="org.academy.internal.client.render.vfxgraph.arc.ArcCurve" method="archCurve" />
     <pattern value="org.academy.internal.client.render.vfxgraph.arc.ArcCurveBuilder" method="helix" />
     <pattern value="org.academy.internal.client.render.vfxgraph.arc.ArcCurveBuilder" method="line" />
@@ -1310,12 +1319,22 @@
     <pattern value="org.academy.internal.client.render.vfxgraph.arc.SkyDischargeGeometry" method="sample" />
     <pattern value="org.academy.internal.client.render.vfxgraph.wind.VortexAttackGeometry" method="sample" />
     <pattern value="org.academy.internal.client.render.vfxgraph.wind.VortexJetGeometry" method="sample" />
+    <pattern value="org.academy.internal.client.renderer.entity.NativeStructureProjectionRenderer" method="lastSubmittedBatchCount" />
+    <pattern value="org.academy.internal.client.renderer.entity.NativeStructureProjectionRenderer" method="lastSubmittedBatchedQuads" />
+    <pattern value="org.academy.internal.client.renderer.entity.NativeStructureProjectionRenderer" method="lastSubmittedChestOpenness" />
+    <pattern value="org.academy.internal.client.renderer.entity.NativeStructureProjectionRenderer" method="lastSubmittedCrackStage" />
+    <pattern value="org.academy.internal.client.renderer.entity.NativeStructureProjectionRenderer" method="lastSubmittedRevision" />
+    <pattern value="org.academy.internal.client.renderer.entity.NativeStructureProjectionRenderer" method="lastSubmittedUnbatchedCells" />
+    <pattern value="org.academy.internal.client.renderer.entity.NativeStructureProjectionRenderer" method="submittedChestFrames" />
+    <pattern value="org.academy.internal.client.renderer.entity.NativeStructureProjectionRenderer" method="submittedFrames" />
     <pattern value="org.academy.internal.client.structure.NativeStructureClientInteraction" method="lastAcknowledgement" />
     <pattern value="org.academy.internal.client.structure.NativeStructureClientInteraction" method="lastRequestId" />
     <pattern value="org.academy.internal.client.structure.NativeStructureMiningClient" method="activeLocalPos" />
     <pattern value="org.academy.internal.client.structure.NativeStructureMiningClient" method="currentRequestId" />
     <pattern value="org.academy.internal.client.structure.NativeStructureMiningClient" method="currentStage" />
     <pattern value="org.academy.internal.client.structure.NativeStructureMiningClient" method="currentStatus" />
+    <pattern value="org.academy.internal.client.sublevel.SubLevelClientState" method="diagnostics" />
+    <pattern value="org.academy.internal.client.sublevel.SubLevelClientState" method="lifecycleDiagnostics" />
     <pattern value="org.academy.internal.client.sublevel.SubLevelClientState" method="snapshotPose" />
     <pattern value="org.academy.internal.client.sublevel.SubLevelClientState" method="snapshots" />
     <pattern value="org.academy.internal.client.sublevel.SubLevelClientState" method="teleportObservation" />
@@ -1395,6 +1414,7 @@
     <pattern value="org.academy.internal.common.ability.electromaster.program.ElectromasterProgramExecutionBridge" method="executeServer" />
     <pattern value="org.academy.internal.common.ability.electromaster.skills.lv3.CurrentRecharge.Server" method="startProgramCharge" />
     <pattern value="org.academy.internal.common.ability.electromaster.skills.lv3.MagnetManipulation" method="isMagnetic" />
+    <pattern value="org.academy.internal.common.ability.electromaster.skills.lv3.MagnetManipulation.Server" method="diagnostic" />
     <pattern value="org.academy.internal.common.ability.electromaster.skills.lv3.MagnetManipulation.Server" method="startTargetPull" />
     <pattern value="org.academy.internal.common.ability.electromaster.skills.lv3.MagnetManipulation.Server" method="stopTargetPull" />
     <pattern value="org.academy.internal.common.ability.electromaster.skills.lv4.IronSandArsenal.Server" method="forceDisable" />
@@ -1500,9 +1520,15 @@
     <pattern value="org.academy.internal.common.structure.space.NativeStructureInteraction" method="useBlock" />
     <pattern value="org.academy.internal.common.structure.space.NativeStructureInteraction" method="useLever" />
     <pattern value="org.academy.internal.common.structure.space.NativeStructureMining" method="destroy" />
+    <pattern value="org.academy.internal.common.structure.space.NativeStructureMiningSessions" method="snapshot" />
     <pattern value="org.academy.internal.common.structure.space.NativeStructurePlacementCollision" method="canPlace" />
     <pattern value="org.academy.internal.common.structure.space.NativeStructureQueries" method="validate" />
     <pattern value="org.academy.internal.common.structure.transaction.NativeCaptureWhitelist" method="blocks" />
+    <pattern value="org.academy.internal.common.structure.transaction.StructureCaptureCoordinator" method="observeCheckpoints" />
+    <pattern value="org.academy.internal.common.structure.upgrade.damage.LiveStructureDamage" method="sourceDescendantWitnesses" />
+    <pattern value="org.academy.internal.common.structure.upgrade.damage.LiveStructureDamage" method="sourceFamilyWitnesses" />
+    <pattern value="org.academy.internal.common.structure.upgrade.lifecycle.LocalStructureRestorationBatch" method="status" />
+    <pattern value="org.academy.internal.common.structure.upgrade.lifecycle.MarkedGridRestoration" method="observeCheckpoints" />
     <pattern value="org.academy.internal.common.sublevel.SubLevelDirectControl" method="submit" />
     <pattern value="org.academy.internal.common.sublevel.SubLevelFractures" method="splitDisconnected" />
     <pattern value="org.academy.internal.common.sublevel.SubLevelInteractionService" method="placeBlock" />

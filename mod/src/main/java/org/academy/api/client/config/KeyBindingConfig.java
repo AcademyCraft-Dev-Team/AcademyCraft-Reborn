@@ -60,6 +60,12 @@ public abstract class KeyBindingConfig {
         return keyBinding;
     }
 
+    public void copyLegacyKeyBinding(String name, String legacyName) {
+        if (containsKeyBinding(name) || !containsKeyBinding(legacyName)) return;
+        var legacy = getKeyBinding(legacyName);
+        if (legacy != null) setKeyBinding(name, legacy);
+    }
+
     public boolean containsKeyBinding(String name) {
         return keyBindingMap().containsKey(name);
     }

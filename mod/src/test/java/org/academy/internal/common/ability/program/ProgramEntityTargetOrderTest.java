@@ -16,10 +16,10 @@ class ProgramEntityTargetOrderTest {
     @Test
     void retainsLegacyStringOrderingAcrossTheUuidSignBoundaryAndResultLimits() {
         var values = new ArrayList<>(List.of(
-                UUID.fromString("ffffffff-ffff-ffff-ffff-ffffffffffff"),
-                UUID.fromString("80000000-0000-0000-0000-000000000000"),
-                UUID.fromString("7fffffff-ffff-ffff-ffff-ffffffffffff"),
-                UUID.fromString("00000000-0000-0000-0000-000000000000")));
+                new UUID(-1L, -1L),
+                new UUID(Long.MIN_VALUE, 0L),
+                new UUID(Long.MAX_VALUE, -1L),
+                new UUID(0L, 0L)));
         var random = new Random(0x51A8E);
         for (int count = 0; count < 1024; count++) values.add(new UUID(random.nextLong(), random.nextLong()));
         Collections.shuffle(values, new Random(123));

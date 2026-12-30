@@ -10,6 +10,7 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.saveddata.SavedData;
 import net.minecraft.world.level.saveddata.SavedDataType;
 import org.academy.AcademyCraft;
+import org.academy.internal.common.util.ServerHost;
 import org.academy.internal.server.wireless.WirelessManager;
 import org.academy.internal.server.misaka.MisakaComputeIndex;
 import org.jspecify.annotations.Nullable;
@@ -109,7 +110,7 @@ public final class WirelessNetworkData extends SavedData {
         }
         var config = get(level).getNodeConfig(pos);
         if (config == null && fallbackOverworld) {
-            var server = level.getServer();
+            var server = ServerHost.server(level);
             if (server != null) {
                 var overworld = server.overworld();
                 if (overworld != level) {

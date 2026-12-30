@@ -607,7 +607,7 @@ public class MagnetManipulation extends Skill {
                     () -> controlledTarget.setDeltaMovement(velocity));
             controlledTarget.syncVelocity = true;
             controlledTarget.resetFallDistance();
-            if (controlledTarget instanceof ServerPlayer targetPlayer) {
+            if (controlledTarget instanceof ServerPlayer targetPlayer && targetPlayer.connection != null) {
                 targetPlayer.connection.send(new ClientboundSetEntityMotionPacket(targetPlayer));
             }
             return true;

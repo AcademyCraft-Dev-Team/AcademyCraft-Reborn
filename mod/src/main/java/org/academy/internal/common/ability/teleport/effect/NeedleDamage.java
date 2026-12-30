@@ -71,7 +71,6 @@ public final class NeedleDamage extends SkillDamageSource {
     private static void pin(LivingEntity target, long duration) {
         EntityMotionGuard.imprison(target, PIN_SOURCE, duration);
         target.stopUsingItem();
-
         if (target instanceof Mob mob) {
             mob.stopInPlace();
             mob.getNavigation().stop();

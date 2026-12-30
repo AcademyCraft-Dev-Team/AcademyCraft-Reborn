@@ -6,6 +6,7 @@ import net.minecraft.client.gui.screens.social.EntityPortraitWidget;
 import net.minecraft.client.resources.language.I18n;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
+import org.academy.addon.client.AddonResources;
 import org.academy.addon.common.darkmatter.DarkmatterCreatureModuleType;
 import org.academy.addon.common.darkmatter.DarkmatterCreatureRegistries;
 import org.academy.addon.common.darkmatter.creature.DarkmatterCreatureBlueprint;
@@ -28,7 +29,7 @@ import java.util.Objects;
 import java.util.function.Consumer;
 
 public final class DarkmatterCreationScreen extends UiScreen {
-    private static final int PANEL_W = 540;
+    private static final int PANEL_W = (int) AddonResources.ui.darkmatter_creation.panel_width;
     private static final int PANEL_H = 310;
     private static final int ACCENT = 0xFF8E99F3;
     private static final String[] HEADS = {
@@ -169,9 +170,11 @@ public final class DarkmatterCreationScreen extends UiScreen {
         frame.setLayoutParams(new FrameLayoutWidget.LayoutParams().sizeMode(SizeMode.MATCH_PARENT));
         panel.addChild("background", frame);
         addRule(8, 7, 2, 10, ACCENT);
-        addRule(8, 28, panelWidth - 16, 1, SkillGuiTokens.DIVIDER_STRONG);
+        addRule(SkillGuiTokens.INSET_STANDARD, 28, panelWidth - 2 * SkillGuiTokens.INSET_STANDARD,
+                1, SkillGuiTokens.DIVIDER_STRONG);
         addRule(10, 56, panelWidth - 20, 1, SkillGuiTokens.DIVIDER_INNER);
-        addRule(8, panelHeight - 33, panelWidth - 16, 1, SkillGuiTokens.DIVIDER_INNER);
+        addRule(SkillGuiTokens.INSET_STANDARD, panelHeight - 33, panelWidth - 2 * SkillGuiTokens.INSET_STANDARD,
+                1, SkillGuiTokens.DIVIDER_INNER);
 
         var title = label(Component.translatable("screen.academy.darkmatter_creation.title").getString(),
                 14, 6);
@@ -180,15 +183,15 @@ public final class DarkmatterCreationScreen extends UiScreen {
         getRoot().addChild("darkmatter_creation", panel);
 
         int slotW = panelWidth < 380 ? 22 : 32;
-        int slotStep = slotW + 4;
-        int slotsStartX = panelWidth - 10 - slotStep * 4 + 4;
+        int slotStep = slotW + SkillGuiTokens.GAP_STANDARD;
+        int slotsStartX = panelWidth - 10 - slotStep * 4 + SkillGuiTokens.GAP_STANDARD;
         for (var slot = 0; slot < 4; slot++) {
             var value = slot;
-            addButton(slotsStartX + slot * slotStep, 5, slotW, 18,
+            addButton(slotsStartX + slot * slotStep, 5, slotW, (int) AddonResources.ui.darkmatter_creation.slot_button_height,
                     Integer.toString(slot + 1), () -> selectSlot(value), slot == selectedSlot, false, false);
         }
         var tabs = Tab.values();
-        var tabGap = 3;
+        var tabGap = (int) AddonResources.ui.darkmatter_creation.tab_gap;
         var tabWidth = (panelWidth - 20 - tabGap * (tabs.length - 1)) / tabs.length;
         for (var i = 0; i < tabs.length; i++) {
             var value = tabs[i];
@@ -208,8 +211,8 @@ public final class DarkmatterCreationScreen extends UiScreen {
             case SUMMONED -> buildSummonedTab();
         }
         if (tab != Tab.SUMMONED) {
-            int saveW = panelWidth < 360 ? 78 : 92;
-            int summonW = panelWidth < 360 ? 86 : 100;
+            int saveW = panelWidth < 360 ? 78 : (int) AddonResources.ui.darkmatter_creation.save_button_width;
+            int summonW = panelWidth < 360 ? 86 : (int) AddonResources.ui.darkmatter_creation.summon_button_width;
             addButton(panelWidth - 10 - saveW - summonW - 6, panelHeight - 26, saveW, 19,
                     tr("screen.academy.darkmatter_creation.save"), this::save, false, false, false);
             addButton(panelWidth - 10 - summonW, panelHeight - 26, summonW, 19,
@@ -250,7 +253,8 @@ public final class DarkmatterCreationScreen extends UiScreen {
             }
             graphics.setComponentTooltipForNextFrame(font, List.of(
                     Component.literal(moduleName(target.module)),
-                    Component.literal(moduleDescription(target.module)).withColor(0xFF9AA4AA)
+                    Component.literal(moduleDescription(target.module))
+                            .withColor(AddonResources.ui.darkmatter_creation.tooltip_description)
             ), mouseX, mouseY);
             return;
         }
@@ -272,7 +276,7 @@ public final class DarkmatterCreationScreen extends UiScreen {
         nameBox.setTextSize(SkillGuiTokens.FONT_BODY);
         nameBox.setGravity(Gravity.CENTER_LEFT);
         nameBox.setLayoutParams(new FrameLayoutWidget.LayoutParams()
-                .size(contentW, 18)
+                .size(contentW, SkillGuiTokens.CONTROL_HEIGHT)
                 .gravity(Gravity.TOP_LEFT).margin(marginX, inputY, 0, 0).paddingLeft(5));
         initializedPanel().addChild("name", nameBox);
 
@@ -280,8 +284,10 @@ public final class DarkmatterCreationScreen extends UiScreen {
         int stepBtnW = compact ? Math.clamp(contentW / 4, 44, 60) : 76;
         int plusX = compact ? marginX + contentW - stepBtnW : 188;
         int invLabelX = marginX + stepBtnW + 6;
-        addButton(marginX, investmentY, stepBtnW, 18, "− 5 MP", () -> changeInvestment(-5), false, false);
-        addButton(plusX, investmentY, stepBtnW, 18, "+ 5 MP", () -> changeInvestment(5), false, false);
+        addButton(marginX, investmentY, stepBtnW, SkillGuiTokens.CONTROL_HEIGHT,
+                "− 5 MP", () -> changeInvestment(-5), false, false);
+        addButton(plusX, investmentY, stepBtnW, SkillGuiTokens.CONTROL_HEIGHT,
+                "+ 5 MP", () -> changeInvestment(5), false, false);
         addLabel("screen.academy.darkmatter_creation.investment", invLabelX, investmentY + 5,
                 "  " + editing.investment() + " MP");
         var strength = editing.effectiveInvestment(0) / 5.0;
@@ -378,7 +384,8 @@ public final class DarkmatterCreationScreen extends UiScreen {
         for (var i = from; i < to; i++) {
             var entry = roster.get(i);
             var rowY = 66 + (i - from) * 30;
-            addRule(marginX, rowY + 24, panelWidth - marginX * 2, 1, 0x28FFFFFF);
+            addRule(marginX, rowY + 24, panelWidth - marginX * 2, 1,
+                    AddonResources.ui.darkmatter_creation.divider);
             var dimension = dimensionName(entry.dimension());
             var position = entry.loaded()
                     ? (entry.distance() < 0 ? dimension

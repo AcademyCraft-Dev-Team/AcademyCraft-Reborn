@@ -352,7 +352,7 @@ public final class DarkmatterShaping extends Skill {
         }
 
         public static ModifierValidation validateModifiers(
-                @Nullable DarkmatterShape shape, @Nullable Map<String, Integer> requested,
+                @Nullable DarkmatterShape shape, @Nullable Map<String, @Nullable Integer> requested,
                 int abilityLevel, int milestone
         ) {
             DarkmatterModifiers.bootstrap();

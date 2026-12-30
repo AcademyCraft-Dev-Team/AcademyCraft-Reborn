@@ -3,6 +3,7 @@ package org.academy.internal.server.misaka;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import org.academy.api.common.misaka.MisakaRelayAccess;
+import org.academy.internal.common.util.ServerHost;
 import org.academy.internal.server.world.level.storage.MisakaRelayRegistry;
 import org.jspecify.annotations.Nullable;
 
@@ -19,7 +20,7 @@ public final class SatelliteMisakaRelayAccess implements MisakaRelayAccess {
         if (level == null || networkId == null) {
             return false;
         }
-        var server = level.getServer();
+        var server = ServerHost.server(level);
         if (server == null) {
             return false;
         }

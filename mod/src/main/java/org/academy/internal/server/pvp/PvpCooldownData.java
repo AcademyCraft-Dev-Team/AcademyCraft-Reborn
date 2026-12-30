@@ -46,7 +46,7 @@ public final class PvpCooldownData extends SavedData {
         remainingTicks = new HashMap<>();
     }
 
-    private PvpCooldownData(Map<UUID, Integer> remainingTicks) {
+    private PvpCooldownData(Map<@Nullable UUID, @Nullable Integer> remainingTicks) {
         this.remainingTicks = new HashMap<>();
         remainingTicks.forEach((playerId, ticks) -> {
             if (playerId != null && ticks != null && ticks > 0) {

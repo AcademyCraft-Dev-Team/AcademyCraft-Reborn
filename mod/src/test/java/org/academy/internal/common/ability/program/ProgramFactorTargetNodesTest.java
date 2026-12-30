@@ -184,9 +184,9 @@ class ProgramFactorTargetNodesTest {
         assertEquals(texts("\uD83D\uDE00B", "xyz"), cut.outputs().get("value").value());
         assertEquals(texts("A", "CD!", "?"), cut.outputs().get("remaining").value());
         assertEquals(ProgramVmDiagnostic.TEXT_CUT_UNPAIRED, assertThrows(ProgramActionFailure.class,
-                () -> ProgramFactorSpatialNodes.cutText("abcdef", List.of(number(1)), List.of())).diagnostic());
+                () -> ProgramFactorSpatialNodes.cutText("sample", List.of(number(1)), List.of())).diagnostic());
         assertEquals(ProgramVmDiagnostic.TEXT_CUT_OVERLAP, assertThrows(ProgramActionFailure.class,
-                () -> ProgramFactorSpatialNodes.cutText("abcdef", List.of(number(1), number(2)), List.of(number(5), number(6)))).diagnostic());
+                () -> ProgramFactorSpatialNodes.cutText("sample", List.of(number(1), number(2)), List.of(number(5), number(6)))).diagnostic());
         assertThrows(IllegalArgumentException.class,
                 () -> ProgramFactorSpatialNodes.splitText("abc", List.of(number(0))));
     }

@@ -54,7 +54,7 @@ public final class PrecisionOperationManager {
 
     public static PrecisionOperation.Data getOrCreateData(ServerPlayer player) {
         var system = ABILITIES.system(player);
-        var playerData = system.getPlayerData(player.getUUID());
+        var playerData = system.getPlayerDataManager().getData(player.getUUID());
         if (playerData == null) return new PrecisionOperation.Data();
         var map = playerData.getMutableSkillDataMap();
         var raw = map.get(LEGACY_SKILL_KEY);
@@ -184,7 +184,7 @@ public final class PrecisionOperationManager {
     }
 
     private static byte[] readBytes(ByteBuf buf, int maximum) {
-        var length = ByteBufCodecs.VAR_INT.decode(buf);
+        int length = ByteBufCodecs.VAR_INT.decode(buf);
         if (length < 0 || length > maximum || length > buf.readableBytes()) {
             throw new DecoderException("Invalid ability program length");
         }
@@ -288,7 +288,7 @@ public final class PrecisionOperationManager {
                 PrecisionOperation.Data data,
                 int slot
         ) {
-            var playerData = ABILITIES.system(player).getPlayerData(player.getUUID());
+            var playerData = ABILITIES.system(player).getPlayerDataManager().getData(player.getUUID());
             if (playerData != null) playerData.markDirty();
             COMPILED.remove(player.getUUID());
             result(player, slot, FeedbackType.SAVE, data.revision(),

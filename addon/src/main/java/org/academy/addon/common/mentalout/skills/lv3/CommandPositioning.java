@@ -90,7 +90,7 @@ public final class CommandPositioning extends Skill {
 
     public static PositioningResult applyToSubjects(
             ServerPlayer player,
-            Collection<? extends LivingEntity> requestedSubjects,
+            Collection<? extends @Nullable LivingEntity> requestedSubjects,
             ControlDestination destination,
             Identifier source,
             int priority,
@@ -311,7 +311,6 @@ public final class CommandPositioning extends Skill {
             cost = skill.adjustProficiencyCost(
                     player, SkillProficiencyProfile.CostKind.DYNAMIC, cost);
 
-            var handles = new ArrayList<AutoCloseable>();
             var applied = new int[1];
             var failed = new int[1];
             var cast = skill.executeCommand(player, cost, () -> {
@@ -323,7 +322,6 @@ public final class CommandPositioning extends Skill {
                         CONTROL_PRIORITY,
                         skill.hasProficiencyMilestone(player, 3)
                 );
-                handles.addAll(result.handles().values());
                 applied[0] = result.applied();
                 failed[0] = result.failed();
             });

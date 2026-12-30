@@ -123,9 +123,11 @@ public final class LaminarBuffer extends Skill {
                 InputConstants.KEY_U,
                 InputSystem.ANY_ACTION,
                 0);
-        var configuredBinding = Client.CONFIG.getKeyBinding(
+        var configuredBinding = Client.CONFIG.getKeyBindingMigratingDefaults(
                 Client.KEY_NAME_CAST,
-                defaultBinding);
+                defaultBinding,
+                InputSystem.combo(InputSystem.InputType.KEYBOARD, InputConstants.KEY_V,
+                        InputSystem.ANY_ACTION, 0));
         if (configuredBinding.action() != InputSystem.ANY_ACTION) {
             configuredBinding = new InputSystem.KeyCombination(
                     configuredBinding.type(), configuredBinding.keys(), InputSystem.ANY_ACTION,
@@ -221,8 +223,8 @@ public final class LaminarBuffer extends Skill {
 
         static boolean isBufferActive(ServerPlayer player) {
             var skillId = Skills.LAMINAR_BUFFER.get().getKeyString();
-            return AbilitySystemServer.getSystem(player).getPlayerData(player.getUUID())
-                    .getCpOccupations().stream()
+            var data = AbilitySystemServer.getSystem(player).findPlayerData(player.getUUID()).orElse(null);
+            return data != null && data.getCpOccupations().stream()
                     .anyMatch(occupation -> occupation.isPermanent()
                             && skillId.equals(occupation.getSkillId()));
         }

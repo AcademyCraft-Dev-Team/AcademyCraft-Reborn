@@ -8,6 +8,7 @@ import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.phys.Vec3;
+import org.academy.api.server.util.ServerPlayerUtil;
 import org.academy.internal.common.network.PacketTypes;
 import org.misaka.MisakaNetworkClient;
 import org.misaka.MisakaNetworkServer;
@@ -77,6 +78,7 @@ public final class DirStrikeVisualPacket extends Packet<ClientPacketListener, Di
                 center, origin, radius, airborne, (float) look.x, (float) look.z, seed);
         var rangeSquared = BROADCAST_RANGE * BROADCAST_RANGE;
         for (var observer : level.players()) {
+            if (!ServerPlayerUtil.isOnline(observer)) continue;
             if (observer.distanceToSqr(center) <= rangeSquared) {
                 MisakaNetworkServer.send(observer, packet);
             }

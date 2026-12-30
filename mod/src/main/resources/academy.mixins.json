@@ -78,6 +78,7 @@
     "common.MixinProjectileTemporalMovement",
     "common.MixinProjectileUtil",
     "common.MixinSensing",
+    "common.MixinServerBossEvent",
     "common.MixinServerChunkCacheTemporalScaling",
     "common.MixinServerClockManager",
     "common.MixinServerEntity",

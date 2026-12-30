@@ -35,6 +35,7 @@ import org.academy.internal.common.structure.transaction.StructureCellPayload;
 import org.academy.internal.common.sublevel.SubLevelId;
 import org.academy.internal.common.sublevel.SubLevelServer;
 import org.academy.internal.common.sublevel.SubLevelStructureRefs;
+import org.academy.internal.common.util.ServerHost;
 import org.academy.internal.common.world.entity.skill.HighSpeedJetNozzle;
 import org.academy.internal.common.world.entity.structure.NativeStructureProjectionEntity;
 import org.academy.internal.server.ability.AbilitySystemServer;
@@ -188,7 +189,8 @@ public final class HighSpeedJetStructureService {
         if (budget < 0 || budget > MAXIMUM_PROGRAM_BUDGET) {
             return ProgramResult.rejected("invalid_budget");
         }
-        if (!(player.level() instanceof ServerLevel level)
+        var level = player.level();
+        if (!ServerHost.isServerLevel(level)
                 || !Skills.HIGH_SPEED_JET.get().isEnabled(player)) {
             return ProgramResult.rejected("host_unavailable");
         }
@@ -569,8 +571,9 @@ public final class HighSpeedJetStructureService {
             float costMultiplier
     ) {
         requireThread(player);
-        if (request == null
-                || !(player.level() instanceof ServerLevel level)
+        if (request == null) return Optional.empty();
+        var level = player.level();
+        if (!ServerHost.isServerLevel(level)
                 || !Skills.HIGH_SPEED_JET.get().isEnabled(player)
                 || !Float.isFinite(costMultiplier) || costMultiplier <= 0.0f) {
             return Optional.empty();
@@ -674,8 +677,9 @@ public final class HighSpeedJetStructureService {
     }
 
     static Optional<LaunchPlan> plan(@Nullable ServerPlayer player, @Nullable LaunchRequest request) {
-        if (player == null || request == null
-                || !(player.level() instanceof ServerLevel level)
+        if (player == null || request == null) return Optional.empty();
+        var level = player.level();
+        if (!ServerHost.isServerLevel(level)
                 || !level.isInWorldBounds(request.seed)
                 || !level.isLoaded(request.seed)) {
             return Optional.empty();
@@ -1068,7 +1072,8 @@ public final class HighSpeedJetStructureService {
         var playerId = player.getUUID();
         var capture = CAPTURES.get(playerId);
         if (capture == null) return;
-        if (!(player.level() instanceof ServerLevel level)
+        var level = player.level();
+        if (!ServerHost.isServerLevel(level)
                 || capture.host != player.level()
                 || !player.isAlive() || player.hasDisconnected()) {
             CAPTURES.remove(playerId);

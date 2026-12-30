@@ -130,7 +130,7 @@ public final class VectorWingActionsBinding implements Provider {
                 });
                 subject.resetFallDistance();
                 var end = subject.position();
-                if (subject instanceof ServerPlayer player) {
+                if (subject instanceof ServerPlayer player && player.connection != null) {
                     EntityMotionGuard.runWithMotionSource(player, () -> player.connection.teleport(
                             end.x, end.y, end.z, player.getYRot(), player.getXRot()));
                 }

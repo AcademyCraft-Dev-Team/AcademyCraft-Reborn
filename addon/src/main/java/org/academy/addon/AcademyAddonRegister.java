@@ -125,6 +125,11 @@ public final class AcademyAddonRegister {
             public void afterDamage(LivingEntity target, DamageContainer container) {
                 PainSuppression.Server.afterDamage(target, container);
             }
+
+            @Override
+            public void onResistanceApplied(LivingEntity target) {
+                PainSuppression.Server.onResistanceApplied(target);
+            }
         });
     }
 }

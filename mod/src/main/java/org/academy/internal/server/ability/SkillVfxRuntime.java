@@ -4,6 +4,7 @@ import java.util.Set;
 import java.util.HashSet;
 import org.academy.api.server.time.TemporalApi;
 import org.academy.api.server.time.TemporalChannel;
+import org.academy.api.server.util.ServerPlayerUtil;
 import org.academy.internal.common.util.EffectVisibility;
 import org.academy.internal.common.network.EffectUpdateQueue;
 
@@ -88,6 +89,8 @@ public final class SkillVfxRuntime {
                 return true;
             });
             for (var observer : level.players()) {
+            if (!ServerPlayerUtil.isOnline(observer)) continue;
+                if (!ServerPlayerUtil.isOnline(observer)) continue;
                 if (distanceSquared(beam, observer.position()) <= 96 * 96) {
                     observers.add(observer);
                     send(observer, snapshot);
@@ -134,6 +137,7 @@ public final class SkillVfxRuntime {
         };
         var packet = new SkillVfxPacket(level.dimension().identifier(), ++nextId, 1, state);
         for (var observer : level.players()) {
+            if (!ServerPlayerUtil.isOnline(observer)) continue;
             var range = 96 + radius;
             if (observer.distanceToSqr(state.position()) <= range * range) send(observer, packet);
         }
@@ -172,6 +176,9 @@ public final class SkillVfxRuntime {
                 var packet = new SkillVfxPacket(level.dimension().identifier(), entry.id, ++entry.revision, state);
 
                 for (var observer : level.players()) {
+                    if (!ServerPlayerUtil.isOnline(observer)) continue;
+            if (!ServerPlayerUtil.isOnline(observer)) continue;
+                if (!ServerPlayerUtil.isOnline(observer)) continue;
                     var wasWatching = entry.observers.containsKey(observer.getUUID());
                     double range = wasWatching ? 112 : 96;
                     var visible = distanceSquared(state, observer.position()) <= range * range;

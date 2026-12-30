@@ -20,10 +20,6 @@ final class LevelCaptureSource {
         Snapshot {
             localBoxes = List.copyOf(localBoxes);
         }
-
-        boolean hasCollisionGeometry() {
-            return !localBoxes.isEmpty();
-        }
     }
 
     static Optional<Snapshot> read(ServerLevel host, StructureCaptureRequest request) {

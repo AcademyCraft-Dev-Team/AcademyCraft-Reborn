@@ -7,23 +7,21 @@ import net.minecraft.nbt.Tag;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.util.ProblemReporter;
 import net.minecraft.world.level.block.Blocks;
-import net.minecraft.world.level.block.ChestBlock;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.entity.ChestBlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
-import net.minecraft.world.level.block.state.properties.ChestType;
 import net.minecraft.world.level.storage.TagValueInput;
 import net.minecraft.world.level.storage.TagValueOutput;
 import org.academy.api.common.structure.SavedBlockState;
 import org.academy.api.server.ability.spatial.TransferBlockData;
+import org.academy.internal.common.structure.transaction.StructureCellPayload;
 import org.jspecify.annotations.Nullable;
 
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.util.Collection;
-import java.util.HashSet;
 import java.util.HexFormat;
 import java.util.TreeSet;
 
@@ -57,20 +55,7 @@ public final class TransferCellPayload {
     }
 
     public static boolean completePairs(ServerLevel level, Collection<BlockPos> positions) {
-        var selected = new HashSet<>(positions);
-        for (var pos : positions) {
-            if (!level.isLoaded(pos)) return false;
-            var state = level.getBlockState(pos);
-            if (!(state.getBlock() instanceof ChestBlock) || state.getValue(ChestBlock.TYPE) == ChestType.SINGLE) continue;
-            var other = pos.relative(ChestBlock.getConnectedDirection(state));
-            if (!selected.contains(other) || !level.isLoaded(other)) return false;
-            var partner = level.getBlockState(other);
-            if (!partner.is(state.getBlock()) || partner.getValue(ChestBlock.TYPE) == ChestType.SINGLE
-                    || partner.getValue(ChestBlock.TYPE) == state.getValue(ChestBlock.TYPE)
-                    || partner.getValue(ChestBlock.FACING) != state.getValue(ChestBlock.FACING)
-                    || !other.relative(ChestBlock.getConnectedDirection(partner)).equals(pos)) return false;
-        }
-        return true;
+        return StructureCellPayload.completePairs(level, positions);
     }
 
     public static TransferBlockData normalize(TransferBlockData data) {

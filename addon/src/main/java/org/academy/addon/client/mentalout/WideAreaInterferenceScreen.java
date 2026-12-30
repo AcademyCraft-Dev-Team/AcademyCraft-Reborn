@@ -1850,7 +1850,7 @@ public final class WideAreaInterferenceScreen extends UiScreen {
         var hover = bounds.contains(mouseX, mouseY);
         SkillChromeDraw.drawPlaneControl(graphics, bounds.x, bounds.y, bounds.width, bounds.height,
                 true, selected, hover, false, SELECTION);
-        var fontSize = Math.max(SkillGuiTokens.FONT_MIN_READABLE, Math.min(bodyFontSize, bounds.height * 0.62f));
+        var fontSize = Math.clamp(bounds.height * 0.62f, SkillGuiTokens.FONT_MIN_READABLE, bodyFontSize);
         centeredText(graphics,
                 glyph,
                 bounds.x + bounds.width / 2.0f,

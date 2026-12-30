@@ -7,6 +7,7 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.saveddata.SavedData;
 import net.minecraft.world.level.saveddata.SavedDataType;
 import org.academy.AcademyCraft;
+import org.academy.internal.common.util.ServerHost;
 import org.academy.internal.common.world.entity.misaka.MisakaSisterEntity;
 import org.academy.internal.common.world.entity.misaka.favor.FavorService;
 import org.academy.internal.server.world.level.storage.MisakaNetworkRegistry;
@@ -124,7 +125,7 @@ public final class MisakaComputeIndex extends SavedData {
                 return cached;
             }
         }
-        var server = level != null ? level.getServer() : null;
+        var server = level != null ? ServerHost.server(level) : null;
         var topologyLevel = server != null ? server.overworld() : level;
         UUID resolved;
         if (server != null) {

@@ -56,9 +56,11 @@ public final class TurbulentCavitation extends Skill {
                 InputConstants.KEY_EQUALS,
                 InputConstants.RELEASE,
                 0);
-        var binding = Client.CONFIG.getKeyBinding(
+        var binding = Client.CONFIG.getKeyBindingMigratingDefaults(
                 Client.KEY_NAME_TOGGLE,
-                defaultBinding);
+                defaultBinding,
+                InputSystem.combo(InputSystem.InputType.KEYBOARD, InputConstants.KEY_B,
+                        InputConstants.RELEASE, InputConstants.MOD_ALT));
         InputSystem.addKeyBinding(Client.KEY_NAME_TOGGLE, binding, _ -> Client.toggle());
         Client.SKILL_INFO = AbilitySystemClient.addSkillInfo(
                 AbilityCategories.AEROMANIP.get(),

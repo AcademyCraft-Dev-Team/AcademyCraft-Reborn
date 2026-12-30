@@ -166,7 +166,7 @@ public final class AeromanipTargeting {
         }
         entity.setDeltaMovement(appliedVelocity);
         entity.syncVelocity = true;
-        if (entity instanceof ServerPlayer player) {
+        if (entity instanceof ServerPlayer player && player.connection != null) {
             player.connection.send(new ClientboundSetEntityMotionPacket(player));
         }
     }

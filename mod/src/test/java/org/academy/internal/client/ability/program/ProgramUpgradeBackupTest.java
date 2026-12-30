@@ -120,7 +120,7 @@ class ProgramUpgradeBackupTest {
         var prior = folder.resolve("prior.json");
         try (var file = FileChannel.open(prior, StandardOpenOption.CREATE_NEW, StandardOpenOption.WRITE)) {
             file.position(ProgramUpgradeBackup.MAX_DIRECTORY_BYTES - 1);
-            file.write(ByteBuffer.wrap(new byte[] { 1 }));
+            assertEquals(1, file.write(ByteBuffer.wrap(new byte[] { 1 })));
         }
         var source = program(new JsonObject());
         assertThrows(IOException.class, () -> ProgramUpgradeBackup.create(gameDirectory, 0, 0, source, candidate(source)));

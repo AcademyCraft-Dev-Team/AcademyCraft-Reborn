@@ -27,6 +27,7 @@ import org.academy.internal.common.ability.electromaster.skills.lv1.ElectricalCo
 import org.academy.internal.common.ability.electromaster.skills.lv4.ElectromagneticShield;
 import org.academy.internal.common.ability.level0.skills.OutputControl;
 import org.academy.internal.common.ability.program.AbilityProgramTriggerRuntime;
+import org.academy.internal.common.ability.teleport.effect.NeedleDamage;
 import org.academy.internal.common.ability.teleport.skills.lv5.Flashing;
 import org.academy.internal.server.ability.AbilitySystemServer;
 import org.academy.internal.server.time.TemporalRuntime;
@@ -93,7 +94,8 @@ public final class AcademyDamageRules {
         var player = event.player();
         var time = (TemporalRuntime) TemporalApi.get(player);
         if (AbilityCategories.ELECTROMASTER.get().electricalInterruptionTicks(player) > 0
-                || !event.continuous() && !time.isPlayerActionTick(player)) event.setCanceled(true);
+                || !event.continuous() && !time.isPlayerActionTick(player)
+                || event.skill().isOutputAdjustableDamage() && NeedleDamage.isPinned(player)) event.setCanceled(true);
     }
 
     public static float pre(LivingEntity target, DamageContainer container) {
@@ -115,6 +117,9 @@ public final class AcademyDamageRules {
                 container.getSource(), event.getNewDamage(),
                 DamageComposition.maximumHealthPart(
                         target, container.getSource())));
+        if (container.getSource() instanceof NeedleDamage) {
+            event.setNewDamage(NeedleDamage.finalDamage(event.getNewDamage()));
+        }
         VectorExternalInterceptionService.enforceAppliedBoundary(event);
         if (target instanceof ServerPlayer player) {
             AbilitySystemServer.getSystem(player).getPropsManager().onDamagePre(event);

@@ -2237,7 +2237,7 @@ class ModularProgramScreen(private val session: ModularProgramEditorSession<in M
             return true
         }
         if (precisionMoreOpen && e.key() == InputConstants.KEY_ESCAPE) {
-            precisionMoreOpen = false;
+            precisionMoreOpen = false
             return true
         }
         if (numericUpgradePreview != null) {

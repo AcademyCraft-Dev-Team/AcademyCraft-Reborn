@@ -51,7 +51,7 @@ record TemporalLivingFrame(float health, float absorption, int air, int fire, in
         if (((HealthOffsetAccess) entity).academy$getHealthOffset() != null || !(entity.getMaxHealth() > 0)
                 || health < before && HealthLossGuards.preview(entity, before, health) != health) return false;
         entity.setHealth(health);
-        if (entity instanceof ServerPlayer player && player.getHealth() != before) {
+        if (entity instanceof ServerPlayer player && player.connection != null && player.getHealth() != before) {
             var food = player.getFoodData();
             player.connection.send(new ClientboundSetHealthPacket(player.getHealth(), food.getFoodLevel(),
                     food.getSaturationLevel()));

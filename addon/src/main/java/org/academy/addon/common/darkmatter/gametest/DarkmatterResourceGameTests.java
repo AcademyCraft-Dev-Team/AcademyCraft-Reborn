@@ -655,6 +655,9 @@ public final class DarkmatterResourceGameTests {
                                 player, alphaTarget),
                         "Alpha entity disassembly was rejected");
                 var alphaRemainingHealth = alphaTarget.getHealth();
+                var expectedMatter = 100.0f + (alphaTarget.isAlive() ? 0 : alphaTarget.getMaxHealth() / 10.0f);
+                assertClose(helper, expectedMatter, manager.getView(player).totalMatter(),
+                        "Alpha disassembly must only credit matter for a kill");
 
                 var betaTarget = helper.spawn(EntityTypes.ZOMBIE, 4, 2, 1);
                 betaTarget.setNoAi(true);
@@ -666,8 +669,12 @@ public final class DarkmatterResourceGameTests {
                         "Alpha and beta entity damage did not produce distinct server results");
                 helper.assertTrue(betaTarget.hasEffect(MobEffects.WEAKNESS),
                         "Beta entity disassembly did not apply corrosion/weakness");
-                assertClose(helper, 100.0f, manager.getView(player).totalMatter(),
-                        "Entity deconstruction must not consume MP");
+                if (alphaRemainingHealth > 0 && !alphaTarget.isAlive()) {
+                    expectedMatter += alphaTarget.getMaxHealth() / 10.0f;
+                }
+                if (!betaTarget.isAlive()) expectedMatter += betaTarget.getMaxHealth() / 10.0f;
+                assertClose(helper, expectedMatter, manager.getView(player).totalMatter(),
+                        "Entity disassembly must credit each kill once and consume no MP");
                 removePlayer(helper, player);
                 helper.succeed();
             }

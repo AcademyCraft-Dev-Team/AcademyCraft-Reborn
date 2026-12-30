@@ -22,20 +22,23 @@ public final class TemporalBoundaryTransformer {
     private TemporalBoundaryTransformer() {}
 
     public static void apply(ClassNode owner) {
-        if (owner.name.equals(SERVER)) {
-            RuntimeHookActivation.install(owner, "markBoundaryHookActive");
-        } else if (owner.name.equals("net/minecraft/server/level/ServerLevel")) {
-            rewrite(owner, method -> method.name.equals("tickNonPassenger"), SERVER, "protectTickCallback", 1);
-            rewrite(owner, method -> method.name.equals("tickPassenger"), SERVER, "protectTickCallback", 2);
-        } else if (owner.name.equals("net/minecraft/client/multiplayer/ClientLevel")) {
-            rewrite(owner, method -> method.name.equals("tickNonPassenger"), CLIENT, "protectTickCallback", 1);
-            rewrite(owner, method -> method.name.equals("tickPassenger"), CLIENT, "protectTickCallback", 2);
-        } else {
-            var boundaries = INPUT_BOUNDARIES.get(owner.name);
-            if (boundaries != null) {
-                rewrite(owner, method -> boundaries.contains(method.name)
-                        || boundaries.stream().anyMatch(name -> method.name.startsWith(name + "$mixinextras$")),
-                        CLIENT, "protectInputCallback", -1);
+        switch (owner.name) {
+            case SERVER -> RuntimeHookActivation.install(owner, "markBoundaryHookActive");
+            case "net/minecraft/server/level/ServerLevel" -> {
+                rewrite(owner, method -> method.name.equals("tickNonPassenger"), SERVER, "protectTickCallback", 1);
+                rewrite(owner, method -> method.name.equals("tickPassenger"), SERVER, "protectTickCallback", 2);
+            }
+            case "net/minecraft/client/multiplayer/ClientLevel" -> {
+                rewrite(owner, method -> method.name.equals("tickNonPassenger"), CLIENT, "protectTickCallback", 1);
+                rewrite(owner, method -> method.name.equals("tickPassenger"), CLIENT, "protectTickCallback", 2);
+            }
+            default -> {
+                var boundaries = INPUT_BOUNDARIES.get(owner.name);
+                if (boundaries != null) {
+                    rewrite(owner, method -> boundaries.contains(method.name)
+                            || boundaries.stream().anyMatch(name -> method.name.startsWith(name + "$mixinextras$")),
+                            CLIENT, "protectInputCallback", -1);
+                }
             }
         }
     }

@@ -22,6 +22,7 @@ import org.academy.AcademyCraft;
 import org.academy.addon.common.mentalout.skills.lv5.MindDestruction;
 import org.academy.addon.common.mentalout.skills.lv5.WideAreaInterference;
 import org.academy.addon.registry.AddonSkills;
+import org.academy.api.common.ability.program.ProgramActionTransaction;
 import org.academy.api.common.attribute.PlayerAttributes;
 import org.academy.api.server.ability.CoordinatedEmpowermentQuery;
 import org.academy.api.server.ability.CpSponsorshipService;
@@ -79,42 +80,136 @@ public final class MentaloutEmpowermentRuntime {
         return session != null && session.mode == Mode.COORDINATED ? session.coordinatedTarget : null;
     }
 
+    private static boolean eligible(ServerPlayer controller, @Nullable LivingEntity target, double range) {
+        return target != null && target != controller && controller.isAlive() && !controller.hasDisconnected()
+                && target.isAlive() && !target.isRemoved() && controller.level() == target.level()
+                && controller.level().getEntity(target.getUUID()) == target
+                && controller.distanceToSqr(target) <= range * range;
+    }
+
+    private static @Nullable Session coordinated(ServerPlayer controller, @Nullable LivingEntity target) {
+        if (target == null || !eligible(controller, target, MAX_LINK_RANGE)) return null;
+        return new Session(controller.getUUID(), Mode.COORDINATED, target.getUUID(), null);
+    }
+
+    private static @Nullable Session wideArea(ServerPlayer controller, @Nullable Collection<? extends LivingEntity> targets) {
+        if (!controller.isAlive() || controller.hasDisconnected()) return null;
+        Set<UUID> explicitIds = null;
+        if (targets != null) {
+            explicitIds = new LinkedHashSet<>();
+            for (var target : targets) {
+                if (eligible(controller, target, WideAreaInterference.MAX_COMMAND_RANGE)) {
+                    explicitIds.add(target.getUUID());
+                }
+            }
+            if (explicitIds.isEmpty()) return null;
+        }
+        return new Session(controller.getUUID(), Mode.WIDE_AREA, null, explicitIds);
+    }
+
     public static boolean startCoordinated(@Nullable ServerPlayer controller, @Nullable LivingEntity target) {
-        if (controller == null || target == null || target == controller
-                || !controller.isAlive() || !target.isAlive() || target.isRemoved()) {
-            return false;
-        }
-        installHooks();
-        stop(controller.getUUID(), controller.level().getServer());
-        var previousOwner = COORDINATED_TARGET_TO_CONTROLLER.get(target.getUUID());
-        if (previousOwner != null && !previousOwner.equals(controller.getUUID())) {
-            stop(previousOwner, controller.level().getServer());
-        }
-        var session = new Session(controller.getUUID(), Mode.COORDINATED, target.getUUID(), null);
-        BY_CONTROLLER.put(controller.getUUID(), session);
-        COORDINATED_TARGET_TO_CONTROLLER.put(target.getUUID(), controller.getUUID());
-        applyCoordinatedToTarget(controller, target, session);
-        return true;
+        return controller != null && start(controller, coordinated(controller, target));
     }
 
     public static boolean startWideArea(@Nullable ServerPlayer controller, @Nullable Collection<? extends LivingEntity> explicitTargets) {
-        if (controller == null || !controller.isAlive()) return false;
+        return controller != null && start(controller, wideArea(controller, explicitTargets));
+    }
+
+    private static boolean start(ServerPlayer controller, @Nullable Session session) {
+        if (session == null) return false;
+        replace(controller, session).released();
+        return true;
+    }
+
+    public static ProgramActionTransaction.ProgramAction coordinatedAction(ServerPlayer controller, LivingEntity target) {
+        return () -> replace(controller, coordinated(controller, target));
+    }
+
+    public static ProgramActionTransaction.ProgramAction wideAreaAction(ServerPlayer controller, List<LivingEntity> targets) {
+        var snapshot = List.copyOf(targets);
+        return () -> replace(controller, wideArea(controller, snapshot));
+    }
+
+    private static ProgramActionTransaction.Undo replace(ServerPlayer controller, @Nullable Session next) {
+        if (next == null) throw new IllegalStateException("No valid empowerment target");
         installHooks();
-        stop(controller.getUUID(), controller.level().getServer());
-        Set<UUID> explicitIds = null;
-        if (explicitTargets != null) {
-            explicitIds = new LinkedHashSet<>();
-            for (var entity : explicitTargets) {
-                if (entity != null && entity != controller && entity.isAlive() && !entity.isRemoved()) {
-                    explicitIds.add(entity.getUUID());
+        var server = controller.level().getServer();
+        var previous = BY_CONTROLLER.get(next.controllerId);
+        var owner = next.coordinatedTarget == null ? null : COORDINATED_TARGET_TO_CONTROLLER.get(next.coordinatedTarget);
+        var displaced = owner == null || owner.equals(next.controllerId) ? null : BY_CONTROLLER.get(owner);
+        var modifiers = new HashMap<UUID, Modifiers>();
+        var affected = new HashSet<UUID>();
+        if (previous != null) affected.addAll(previous.appliedTargets);
+        if (displaced != null) affected.addAll(displaced.appliedTargets);
+        if (next.coordinatedTarget != null) affected.add(next.coordinatedTarget);
+        if (next.explicitWideTargets != null) affected.addAll(next.explicitWideTargets);
+        for (var id : affected) {
+            var target = findLiving(server, id);
+            if (target != null) modifiers.put(id, Modifiers.capture(target));
+        }
+        var undo = new ProgramActionTransaction.Undo() {
+            @Override
+            public void close() {
+                if (BY_CONTROLLER.get(next.controllerId) != next) return;
+                stop(next.controllerId, server);
+                restore(server, previous);
+                restore(server, displaced);
+                modifiers.forEach((id, snapshot) -> {
+                    var target = findLiving(server, id);
+                    if (target != null && target.isAlive() && BY_CONTROLLER.values().stream()
+                            .anyMatch(session -> session.appliedTargets.contains(id))) {
+                        snapshot.restore(target);
+                    }
+                });
+            }
+
+            @Override
+            public void released() {
+                if (BY_CONTROLLER.get(next.controllerId) != next) return;
+                next.published = true;
+                for (var id : next.appliedTargets) {
+                    var target = findLiving(server, id);
+                    if (target != null) mirrorEffects(controller, target, next);
                 }
             }
-            if (explicitIds.isEmpty()) return false;
+        };
+        stop(next.controllerId, server);
+        if (displaced != null) stop(displaced.controllerId, server);
+        try {
+            activate(controller, next);
+        } catch (RuntimeException failure) {
+            undo.close();
+            throw failure;
         }
-        var session = new Session(controller.getUUID(), Mode.WIDE_AREA, null, explicitIds);
-        BY_CONTROLLER.put(controller.getUUID(), session);
-        syncWideArea(controller, session);
-        return true;
+        return undo;
+    }
+
+    private static void restore(MinecraftServer server, @Nullable Session previous) {
+        if (previous == null || BY_CONTROLLER.containsKey(previous.controllerId)) return;
+        var controller = server.getPlayerList().getPlayer(previous.controllerId);
+        if (controller == null || !controller.isAlive() || controller.hasDisconnected()) return;
+        if (previous.coordinatedTarget != null && (COORDINATED_TARGET_TO_CONTROLLER.containsKey(previous.coordinatedTarget)
+                || !eligible(controller, findLiving(server, previous.coordinatedTarget), MAX_LINK_RANGE))) return;
+        if (previous.coordinatedTarget != null) {
+            COORDINATED_TARGET_TO_CONTROLLER.put(previous.coordinatedTarget, previous.controllerId);
+        }
+        if (previous.mode == Mode.WIDE_AREA) {
+            previous.appliedTargets.removeIf(id -> !eligible(controller, findLiving(server, id),
+                    WideAreaInterference.MAX_COMMAND_RANGE));
+        }
+        BY_CONTROLLER.put(previous.controllerId, previous);
+    }
+
+    private static void activate(ServerPlayer controller, Session session) {
+        BY_CONTROLLER.put(session.controllerId, session);
+        if (session.coordinatedTarget == null) {
+            syncWideArea(controller, session);
+        } else {
+            COORDINATED_TARGET_TO_CONTROLLER.put(session.coordinatedTarget, session.controllerId);
+            var target = findLiving(controller.level().getServer(), session.coordinatedTarget);
+            if (target == null) throw new IllegalStateException("Empowerment target disappeared");
+            applyCoordinatedToTarget(controller, target, session);
+        }
     }
 
     public static void stop(@Nullable ServerPlayer controller) {
@@ -134,7 +229,6 @@ public final class MentaloutEmpowermentRuntime {
                 if (entity != null) removeModifiers(entity);
             }
         }
-        session.appliedTargets.clear();
     }
 
     private static boolean payCpShortfall(UUID targetPlayerId, float shortfall) {
@@ -153,7 +247,7 @@ public final class MentaloutEmpowermentRuntime {
         }
         var system = ABILITIES.system(controller);
         if (system.getPlayerAvailableCP(controllerId) + 1.0e-4f < shortfall) return false;
-        return system.tryTimedOccupation(controllerId, shortfall, AddonSkills.WIDE_AREA_INTERFERENCE.get());
+        return system.tryTimedOccupation(controllerId, shortfall, AddonSkills.WIDE_AREA_INTERFERENCE.get(), 20);
     }
 
     private static volatile @Nullable MinecraftServer currentServer;
@@ -170,25 +264,11 @@ public final class MentaloutEmpowermentRuntime {
         if (!(target instanceof ServerPlayer)) {
             double muscle = controller.getAttributeValue(PlayerAttributes.MUSCLE_STRENGTH);
             syncAddModifier(target.getAttribute(PlayerAttributes.MUSCLE_STRENGTH), MUSCLE_MOD_ID, muscle);
-            for (var effect : controller.getActiveEffects()) {
-                if (effect.getEffect().value().isBeneficial()) {
-                    mirrorEffect(target, effect);
-                }
-            }
         } else {
             removeModifier(target.getAttribute(PlayerAttributes.MUSCLE_STRENGTH), MUSCLE_MOD_ID);
         }
         session.appliedTargets.add(target.getUUID());
-    }
-
-    private static void collectWideTarget(
-            List<LivingEntity> activeTargets, ServerPlayer controller, @Nullable LivingEntity living
-    ) {
-        if (living != null && living != controller && living.isAlive() && !living.isRemoved()
-                && living.level() == controller.level()
-                && living.distanceToSqr(controller) <= WideAreaInterference.MAX_COMMAND_RANGE * WideAreaInterference.MAX_COMMAND_RANGE) {
-            activeTargets.add(living);
-        }
+        if (session.published) mirrorEffects(controller, target, session);
     }
 
     private static void syncWideArea(ServerPlayer controller, Session session) {
@@ -201,11 +281,16 @@ public final class MentaloutEmpowermentRuntime {
         List<LivingEntity> activeTargets = new ArrayList<>();
         if (session.explicitWideTargets != null) {
             for (var id : session.explicitWideTargets) {
-                collectWideTarget(activeTargets, controller, findLiving(server, id));
+                var living = findLiving(server, id);
+                if (eligible(controller, living, WideAreaInterference.MAX_COMMAND_RANGE)) {
+                    activeTargets.add(living);
+                }
             }
         } else {
             for (var living : MentaloutControlContext.subjects(controller)) {
-                collectWideTarget(activeTargets, controller, living);
+                if (eligible(controller, living, WideAreaInterference.MAX_COMMAND_RANGE)) {
+                    activeTargets.add(living);
+                }
             }
         }
 
@@ -215,11 +300,7 @@ public final class MentaloutEmpowermentRuntime {
             syncAddModifier(target.getAttribute(Attributes.ATTACK_DAMAGE), ATTACK_MOD_ID, attackBonus);
             syncAddModifier(target.getAttribute(PlayerAttributes.TRUE_RESISTANCE), RESISTANCE_MOD_ID, trueResistance);
             removeModifier(target.getAttribute(PlayerAttributes.MUSCLE_STRENGTH), MUSCLE_MOD_ID);
-            for (var effect : controller.getActiveEffects()) {
-                if (WIDE_AREA_EFFECTS.contains(effect.getEffect())) {
-                    mirrorEffect(target, effect);
-                }
-            }
+            if (session.published) mirrorEffects(controller, target, session);
         }
 
         for (var previousId : List.copyOf(session.appliedTargets)) {
@@ -235,6 +316,16 @@ public final class MentaloutEmpowermentRuntime {
     private static double effectiveTrueResistance(ServerPlayer controller) {
         var instance = controller.getAttribute(PlayerAttributes.TRUE_RESISTANCE);
         return instance == null ? 0.0 : Math.max(0.0, instance.getValue());
+    }
+
+    private static void mirrorEffects(ServerPlayer controller, LivingEntity target, Session session) {
+        if (session.mode == Mode.COORDINATED && target instanceof ServerPlayer) return;
+        for (var effect : controller.getActiveEffects()) {
+            if (session.mode == Mode.WIDE_AREA ? WIDE_AREA_EFFECTS.contains(effect.getEffect())
+                    : effect.getEffect().value().isBeneficial()) {
+                mirrorEffect(target, effect);
+            }
+        }
     }
 
     private static void mirrorEffect(LivingEntity target, MobEffectInstance source) {
@@ -266,6 +357,25 @@ public final class MentaloutEmpowermentRuntime {
     private static void removeModifier(@Nullable AttributeInstance instance,
                                        Identifier id) {
         if (instance != null) instance.removeModifier(id);
+    }
+
+    private record Modifiers(double attack, double muscle, double resistance) {
+        static Modifiers capture(LivingEntity target) {
+            return new Modifiers(amount(target.getAttribute(Attributes.ATTACK_DAMAGE), ATTACK_MOD_ID),
+                    amount(target.getAttribute(PlayerAttributes.MUSCLE_STRENGTH), MUSCLE_MOD_ID),
+                    amount(target.getAttribute(PlayerAttributes.TRUE_RESISTANCE), RESISTANCE_MOD_ID));
+        }
+
+        private static double amount(@Nullable AttributeInstance attribute, Identifier id) {
+            var modifier = attribute == null ? null : attribute.getModifier(id);
+            return modifier == null ? 0 : modifier.amount();
+        }
+
+        void restore(LivingEntity target) {
+            syncAddModifier(target.getAttribute(Attributes.ATTACK_DAMAGE), ATTACK_MOD_ID, attack);
+            syncAddModifier(target.getAttribute(PlayerAttributes.MUSCLE_STRENGTH), MUSCLE_MOD_ID, muscle);
+            syncAddModifier(target.getAttribute(PlayerAttributes.TRUE_RESISTANCE), RESISTANCE_MOD_ID, resistance);
+        }
     }
 
     private static void removeModifiers(LivingEntity entity) {
@@ -337,6 +447,7 @@ public final class MentaloutEmpowermentRuntime {
         private final Mode mode;
         private final @Nullable UUID coordinatedTarget;
         private final @Nullable Set<UUID> explicitWideTargets;
+        private boolean published;
         private final Set<UUID> appliedTargets = new HashSet<>();
 
         private Session(UUID controllerId, Mode mode, @Nullable UUID coordinatedTarget,

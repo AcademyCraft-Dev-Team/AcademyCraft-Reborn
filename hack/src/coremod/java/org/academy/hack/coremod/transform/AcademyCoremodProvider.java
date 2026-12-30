@@ -57,6 +57,9 @@ public final class AcademyCoremodProvider implements ClassProcessorProvider {
         private final StartupClassIndexes startupIndexes;
         private VectorHealthFieldIndex index;
         private ExternalVitalFlowIndex flows = new ExternalVitalFlowIndex();
+        private CustomHealthEntityIndex customHealth = new CustomHealthEntityIndex();
+        private final boolean hackAllDamageVitalSuppression =
+                CustomHealthEntityIndex.loadHackAllDamageVitalSuppression(Path.of("config", "academy-server.json"));
         private Set<String> targets = Set.of();
 
         private AuxiliaryHealthProcessor(StartupClassIndexes startupIndexes) {
@@ -64,8 +67,10 @@ public final class AcademyCoremodProvider implements ClassProcessorProvider {
         }
 
         @Override public void link(LinkContext context) {
-            index = startupIndexes.get().vitality();
-            flows = startupIndexes.get().flows();
+            var indexes = startupIndexes.get();
+            index = indexes.vitality();
+            flows = indexes.flows();
+            customHealth = indexes.customHealth();
             index.finishStartup();
             targets = index.targets();
         }
@@ -78,9 +83,12 @@ public final class AcademyCoremodProvider implements ClassProcessorProvider {
                     ClassProcessorIds.COMPUTING_FRAMES, VectorMixinIntegrity.RESTORE);
         }
         @Override public boolean handlesClass(SelectionContext context) {
-            return !context.empty() && (targets.contains(context.type().getInternalName())
-                    || flows.target(context.type().getInternalName())
-                    || ExternalVitalQueryTransformer.target(context.type().getInternalName()));
+            String internal = context.type().getInternalName();
+            return !context.empty() && (targets.contains(internal)
+                    || flows.target(internal)
+                    || customHealth.damageCapTargets().contains(internal)
+                    || (hackAllDamageVitalSuppression && customHealth.healthReadTargets().contains(internal))
+                    || ExternalVitalQueryTransformer.target(internal));
         }
         @Override public ComputeFlags processClass(TransformationContext context) {
             int changed = targets.contains(context.node().name)
@@ -90,7 +98,14 @@ public final class AcademyCoremodProvider implements ClassProcessorProvider {
             if (guarded > 0) context.audit("external-vital-queries", Integer.toString(guarded));
             int restrictions = ExternalVitalRestrictionTransformer.apply(context.node(), flows);
             if (restrictions > 0) context.audit("external-vital-restrictions", Integer.toString(restrictions));
-            return changed + guarded + restrictions == 0 ? ComputeFlags.NO_REWRITE : ComputeFlags.COMPUTE_FRAMES;
+            int customReads = hackAllDamageVitalSuppression && customHealth.healthReadTargets().contains(context.node().name)
+                    ? VectorHealthReadTransformer.applyOverride(context.node()) : 0;
+            if (customReads > 0) context.audit("custom-health-reads", Integer.toString(customReads));
+            int capBypasses = customHealth.damageCapTargets().contains(context.node().name)
+                    ? ExternalDamageCapBypassTransformer.apply(context.node()) : 0;
+            if (capBypasses > 0) context.audit("external-damage-cap-bypass", Integer.toString(capBypasses));
+            return changed + guarded + restrictions + customReads + capBypasses == 0
+                    ? ComputeFlags.NO_REWRITE : ComputeFlags.COMPUTE_FRAMES;
         }
     }
 

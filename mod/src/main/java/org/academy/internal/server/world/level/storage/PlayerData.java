@@ -351,8 +351,7 @@ public final class PlayerData implements AbilityPlayerData {
     public Map<String, ProgramSharedVariables.SavedValue> getProgramSharedVariables(String category) {
         var values = sharedVariables().get(category);
         if (values == null) return Map.of();
-        var valid = new HashMap<String, ProgramSharedVariables.SavedValue>();
-        valid.putAll(values);
+        var valid = new HashMap<>(values);
         return Map.copyOf(valid);
     }
 
