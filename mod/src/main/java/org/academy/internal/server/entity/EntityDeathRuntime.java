@@ -229,6 +229,7 @@ public final class EntityDeathRuntime {
 
     private static void sendPlayerDeathMessage(ServerLevel level, ServerPlayer player, Component message) {
         VectorHealthSnapshot.endForDeath(player);
+        if (player.connection == null) return;
         if (!level.getGameRules().getBoolean(GameRules.RULE_SHOWDEATHMESSAGES)) {
             player.connection.send(new ClientboundPlayerCombatKillPacket(player.getId(), CommonComponents.EMPTY));
             return;

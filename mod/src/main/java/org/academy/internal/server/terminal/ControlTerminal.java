@@ -300,7 +300,7 @@ public final class ControlTerminal {
         try {
             boolean reflected = target instanceof ServerPlayer player && VectorReflection.Server.isActive(player)
                     || target instanceof LivingEntity living && ActorVectorReflection.active(living);
-            attemptStage(target, () -> target.kill());
+            attemptStage(target, target::kill);
             if (target instanceof LivingEntity living) {
                 attemptStage(target, () -> EntityControlApi.forceSetTrueHealth(living, 0));
                 if (reflected && target instanceof ImagineBreakerHealthAccess access) {

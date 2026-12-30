@@ -3,6 +3,7 @@ package org.academy.internal.server.misaka;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import org.academy.internal.common.util.ServerHost;
 import org.academy.internal.common.world.level.block.entity.OwnedDevice;
 import org.jspecify.annotations.Nullable;
 
@@ -41,7 +42,7 @@ public final class MisakaDeviceOwnership {
         if (!device.isOwner(actor)) {
             return Result.NOT_OWNER;
         }
-        var server = level.getServer();
+        var server = ServerHost.server(level);
         if (server == null || targetName == null || targetName.isBlank()) {
             return Result.TARGET_OFFLINE;
         }

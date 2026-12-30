@@ -21,8 +21,8 @@ final class BeetleFiringPositions {
     private int detourUntil;
     private int retryAt;
 
-    boolean moving() {
-        return detourUntil != 0;
+    boolean isIdle() {
+        return detourUntil == 0;
     }
 
     @Nullable LivingEntity acquire(DarkmatterBeetle beetle, List<LivingEntity> ranked,
@@ -36,7 +36,7 @@ final class BeetleFiringPositions {
             return visible;
         }
         if (beetle.tickCount < retryAt) return null;
-        if (!moving()) detourUntil = beetle.tickCount + DETOUR_TICKS;
+        if (isIdle()) detourUntil = beetle.tickCount + DETOUR_TICKS;
         if (beetle.tickCount >= detourUntil || !reposition(beetle, ranked.getFirst(), homing, flying, speed)) {
             beetle.getNavigation().stop();
             detourUntil = 0;

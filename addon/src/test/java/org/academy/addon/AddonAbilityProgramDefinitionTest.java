@@ -69,10 +69,42 @@ class AddonAbilityProgramDefinitionTest {
                 PrecisionProgramNodeIds.id(PrecisionGraph.NodeKind.CASTER)));
         var expected = new HashSet<>(PROGRAM_CATALOGS.commonTypes().keySet());
         expected.addAll(PROGRAM_CATALOGS.precision().categoryNodeTypes().keySet());
+        for (var source : PROGRAM_CATALOGS.all()) {
+            source.categoryNodeTypes().forEach((id, type) -> {
+                if (type instanceof ProgramRuntime.FactorNode<?>) expected.add(id);
+            });
+        }
         List.copyOf(expected).stream().map(PROGRAM_CATALOGS::variant)
                 .filter(Objects::nonNull).forEach(expected::add);
         assertEquals(expected, definition.editorCatalog().entries().stream()
                 .map(ProgramCatalogs.Entry::id).collect(Collectors.toSet()));
+    }
+
+    @Test
+    void foreignFactorsRemainReadableButCannotBeExecuted() {
+        var checked = 0;
+        for (var source : PROGRAM_CATALOGS.all()) {
+            for (var node : source.categoryNodeTypes().entrySet()) {
+                if (!(node.getValue() instanceof ProgramRuntime.FactorNode<?> factor)) continue;
+                for (var definition : PROGRAM_CATALOGS.all()) {
+                    if (factor.scope().allowsCategory(definition.category())) continue;
+                    var entry = definition.editorCatalog().entry(node.getKey());
+                    assertNotNull(entry);
+                    assertFalse(entry.visible());
+                    assertEquals(ProgramCatalogs.PresentationStatus.COMPATIBILITY, entry.presentationStatus());
+                    assertSame(factor, definition.nodeLookup().find(node.getKey()));
+                    assertNull(definition.executors().find(node.getKey()));
+                    var graph = new ProgramGraph(List.of(new ProgramGraph.Node(
+                            1, node.getKey(), factor.schemaVersion(), entry.defaultConfiguration())), List.of());
+                    var result = definition.compile(graph, factor.scope().requiredCapabilities());
+                    assertFalse(result.valid());
+                    assertTrue(result.diagnostics().stream().anyMatch(diagnostic ->
+                            diagnostic.code() == ProgramDiagnosticCode.CATEGORY_MISMATCH));
+                    checked++;
+                }
+            }
+        }
+        assertTrue(checked > 0);
     }
 
     @Test

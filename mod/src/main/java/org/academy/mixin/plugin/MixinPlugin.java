@@ -4,6 +4,8 @@ import org.academy.api.client.compatibility.IrisIntegration;
 import org.jspecify.annotations.Nullable;
 import org.objectweb.asm.Opcodes;
 import org.objectweb.asm.tree.ClassNode;
+import org.objectweb.asm.tree.InsnList;
+import org.objectweb.asm.tree.InsnNode;
 import org.objectweb.asm.tree.MethodInsnNode;
 import org.objectweb.asm.tree.VarInsnNode;
 import org.spongepowered.asm.mixin.extensibility.IMixinConfigPlugin;
@@ -47,9 +49,34 @@ public class MixinPlugin implements IMixinConfigPlugin {
     @Override
     public void postApply(String targetClassName, ClassNode targetClass, String mixinClassName, IMixinInfo mixinInfo) {
         switch (mixinClassName) {
+            case "org.academy.mixin.client.MixinPlayerModel" -> guardViltrumitePoseReset(targetClass);
             case "org.academy.mixin.common.MixinTemporalServerBoundary",
                  "org.academy.mixin.client.MixinTemporalClientBoundary",
                  "org.academy.mixin.client.MixinTemporalInputBoundary" -> bindTemporalCallbacks(targetClass);
+        }
+    }
+
+    static void guardViltrumitePoseReset(ClassNode model) {
+        for (var method : model.methods) {
+            if (!method.name.endsWith("$onSetAngles") || (method.access & Opcodes.ACC_STATIC) != 0
+                    || !method.desc.equals("(Lnet/minecraft/world/entity/LivingEntity;FFFFFLorg/spongepowered/asm/mixin/injection/callback/CallbackInfo;)V")) continue;
+            var merged = Annotations.getVisible(method, MixinMerged.class);
+            if (merged == null || !"dev.baranhan.viltrumiteflight.client.mixin.PlayerModelMixin"
+                    .equals(Annotations.getValue(merged, "mixin", ""))) continue;
+            for (var instruction : method.instructions) {
+                if (!(instruction instanceof MethodInsnNode call) || !call.name.equals("isCrouching")
+                        || !call.owner.equals("net/minecraft/world/entity/LivingEntity") || !call.desc.equals("()Z")
+                        || !(call.getNext() instanceof VarInsnNode store) || store.getOpcode() != Opcodes.ISTORE) continue;
+                var guard = new InsnList();
+                guard.add(new VarInsnNode(Opcodes.ALOAD, 0));
+                guard.add(new VarInsnNode(Opcodes.ALOAD, 1));
+                guard.add(new MethodInsnNode(Opcodes.INVOKEVIRTUAL, model.superName, "academy$protectPlayerPose",
+                        "(Lnet/minecraft/world/entity/LivingEntity;)Z", false));
+                guard.add(new InsnNode(Opcodes.IOR));
+                method.instructions.insert(call, guard);
+                method.maxStack = Math.max(method.maxStack, 3);
+                return;
+            }
         }
     }
 

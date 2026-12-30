@@ -43,6 +43,7 @@ public final class ServerAeromanipProgramRuntime implements AeromanipProgramRunt
     public static final double MAX_ACTION_RANGE = AbilityProgramSpatialRanges.forCategory(
             AeromanipProgramNodeCatalog.AEROMANIP).actionRange();
     public static final int MAX_QUERY_RESULTS = ProgramFactor.Collection.MAX_MEMBERS;
+    private static final float LAMINAR_RANGE = 32.0f;
     private static final float STRUCTURE_EXTRACT_COST = 30.0f;
     private static final float STRUCTURE_CONTROL_COST = 10.0f;
     private static final float STRUCTURE_MOVE_COST = 5.0f;
@@ -233,7 +234,7 @@ public final class ServerAeromanipProgramRuntime implements AeromanipProgramRunt
                         player,
                         Objects.requireNonNull(castOrigin),
                         normalizedDirection,
-                        laminarRange(power),
+                        LAMINAR_RANGE,
                         laminarDamageScale(power),
                         laminarCost(power) * costMultiplier
                                 * requireChargeCostMultiplier(chargeCostMultiplier),
@@ -887,7 +888,7 @@ public final class ServerAeromanipProgramRuntime implements AeromanipProgramRunt
                 () -> entity.setDeltaMovement(velocity)
         );
         entity.hurtMarked = true;
-        if (entity instanceof ServerPlayer targetPlayer) {
+        if (entity instanceof ServerPlayer targetPlayer && targetPlayer.connection != null) {
             targetPlayer.connection.send(new ClientboundSetEntityMotionPacket(targetPlayer));
         }
     }
@@ -1014,12 +1015,8 @@ public final class ServerAeromanipProgramRuntime implements AeromanipProgramRunt
         return ProgramPowerScale.cost(10.0f, power);
     }
 
-    private static float laminarRange(float power) {
-        ProgramPowerScale.require(power);
-        return 32.0f;
-    }
-
     private static float laminarDamageScale(float power) {
+        ProgramPowerScale.require(power);
         return ProgramPowerScale.damageMultiplier(power);
     }
 

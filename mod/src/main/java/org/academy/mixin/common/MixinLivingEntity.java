@@ -101,7 +101,8 @@ public abstract class MixinLivingEntity implements VectorHealthLedger.Access {
                                            Operation<Boolean> original) {
         var entity = LivingEntity.class.cast(this);
         if (entity.level().isClientSide()) return original.call(source, amount);
-        if (amount > 0 && entity.getData(AttachmentTypes.QUANTUM_DATA.get()).active()) {
+        var quantum = entity.getExistingDataOrNull(AttachmentTypes.QUANTUM_DATA.get());
+        if (amount > 0 && quantum != null && quantum.active()) {
             amount *= 1.15F;
         }
         if (!TrueDamageCompatibility.isHurtNotification(entity)
@@ -113,6 +114,22 @@ public abstract class MixinLivingEntity implements VectorHealthLedger.Access {
         int depth = entity.damageContainers.size();
         int cooldown = entity.invulnerableTime;
         float previousDamage = entity.lastHurt;
+        boolean routeDispatch = !TrueDamageCompatibility.isHurtNotification(entity)
+                && !HealthDamageObservations.isAcademyAttackActive()
+                && (source instanceof SkillDamageSource || DamageTypes.isAcademyDamage(source));
+        if (routeDispatch) {
+            return HealthDamageObservations.dispatch(entity, source, remaining, () -> {
+                try {
+                    return original.call(source, remaining);
+                } finally {
+                    if (HealthDamageObservations.suppressesSideEffects(entity, source)) {
+                        entity.invulnerableTime = cooldown;
+                        entity.lastHurt = previousDamage;
+                    }
+                    while (entity.damageContainers.size() > depth) entity.damageContainers.pop();
+                }
+            });
+        }
         return HealthDamageObservations.observe(entity, source, remaining, () -> {
             try {
                 return original.call(source, remaining);

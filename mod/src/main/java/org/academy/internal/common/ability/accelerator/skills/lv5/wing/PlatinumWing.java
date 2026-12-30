@@ -13,8 +13,6 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.network.ServerGamePacketListenerImpl;
-import net.minecraft.sounds.SoundEvents;
-import net.minecraft.sounds.SoundSource;
 import net.minecraft.util.Mth;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.entity.Entity;
@@ -48,6 +46,7 @@ import org.academy.api.common.damage.SkillDamageSource;
 import org.academy.api.common.gson.TypeHandler;
 import org.academy.api.server.ability.AbilityCastPresentation;
 import org.academy.api.server.entity.EntityExecutionService;
+import org.academy.api.server.util.ServerPlayerUtil;
 import org.academy.api.server.vanilla.MinecraftServerContext;
 import org.academy.internal.client.ability.WingFlightClient;
 import org.academy.internal.client.config.WingFlightConfig;
@@ -167,10 +166,7 @@ public final class PlatinumWing extends Skill {
                 var target = level.getEntity(entityId);
                 if (target != null) target.setInvisible(true);
 
-                var previous = ACTIVE.remove(executionId);
-                if (previous != null) {
-                    VfxGraphManager.INSTANCE.stop(previous.effect);
-                }
+                stop(executionId);
                 var safeWidth = Math.max(0.3f, width);
                 var safeHeight = Math.max(0.5f, height);
                 var safeDuration = Math.max(1, durationTicks);
@@ -404,9 +400,10 @@ public final class PlatinumWing extends Skill {
                 var applied = DamageComposition.withMaximumHealthPart(
                         living, bossSource, damage,
                         () -> SkillDamageUtil.applyVerifiedTrueHealth(living, bossSource, damage));
-                level.playSound(null, target, SoundEvents.PLAYER_ATTACK_CRIT,
-                        SoundSource.PLAYERS, 1.0f, 0.7f);
-                if (applied) AbilityCastPresentation.triggerPose(player, SkillCastPoseId.SLASH_SWEEP, 8);
+                if (applied) {
+                    SkillSounds.PLATINUM_WING_EXECUTE.play(target);
+                    AbilityCastPresentation.triggerPose(player, SkillCastPoseId.SLASH_SWEEP, 8);
+                }
                 return;
             }
             var execution = EntityExecutionService.authorize(player, living,
@@ -505,7 +502,9 @@ public final class PlatinumWing extends Skill {
 
         @SubscribeEvent
         public static void onPlayerTick(PlayerTickEvent.Post event) {
-            if (event.getEntity() instanceof ServerPlayer player) Server.tick(player);
+            if (event.getEntity() instanceof ServerPlayer player && ServerPlayerUtil.isOnline(player)) {
+                Server.tick(player);
+            }
         }
 
         @SubscribeEvent

@@ -51,6 +51,7 @@ class AddonExtensionApisTest {
         var reloaded = gson.fromJson(json, WorldData.class);
         var restored = reloaded.getPlayers().get(playerId).getExtension(key);
         assertEquals(42, restored.points);
+        assertFalse(restored.repaired);
     }
 
     @Test

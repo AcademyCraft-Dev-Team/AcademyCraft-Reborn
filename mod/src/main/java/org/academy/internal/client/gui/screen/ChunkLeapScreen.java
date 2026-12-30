@@ -43,7 +43,7 @@ public final class ChunkLeapScreen extends UiScreen {
     private static final int ACCENT = SkillGuiTokens.ACCENT_TELEPORT;
     private static final int GOOD = SkillGuiTokens.SEMANTIC_OK;
     private static final int DANGER = SkillGuiTokens.SEMANTIC_DANGER;
-    private static final int FOOTER_H = 28;
+    private static final int FOOTER_H = SkillGuiTokens.FOOTER_HEIGHT;
     private static final int CONTROL_H = 16;
     private static final double DRAG_THRESHOLD_SQUARED = 9.0;
     private static final double ZOOM_IN_FACTOR = 8.0;

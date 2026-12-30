@@ -9,6 +9,7 @@ import org.academy.api.common.ability.AbilityActorSnapshot;
 import org.academy.api.common.misaka.MisakaNAT;
 import org.academy.api.server.ability.EntityAbilityService;
 import org.academy.internal.common.network.misaka.MisakaPanelDataPacket;
+import org.academy.internal.common.util.ServerHost;
 import org.academy.internal.common.world.entity.misaka.InteractionGate;
 import org.academy.internal.common.world.entity.misaka.MisakaSisterEntity;
 import org.academy.internal.common.world.entity.misaka.MobRelation;
@@ -74,7 +75,7 @@ public final class MisakaPanelSupport {
             MisakaSisterRecord record
     ) {
         var level = player.serverLevel();
-        var server = level.getServer();
+        var server = ServerHost.server(level);
         var overworld = server != null ? server.overworld() : level;
         String playerName = player.getGameProfile().getName();
         var relation = FavorService.relation(record, playerName);

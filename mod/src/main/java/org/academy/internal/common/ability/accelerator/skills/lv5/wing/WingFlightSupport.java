@@ -15,6 +15,7 @@ import org.academy.api.common.ability.effect.TimedSkillEffectRuntime;
 import org.academy.api.common.damage.DamageComposition;
 import org.academy.api.common.damage.SkillDamageSource;
 import org.academy.api.common.util.ViewTargetScanner;
+import org.academy.api.server.util.ServerPlayerUtil;
 import org.academy.internal.common.ability.Skills;
 import org.academy.internal.common.ability.accelerator.flight.WingFlightPose;
 import org.academy.internal.common.ability.accelerator.flight.WingFlightRuntime;
@@ -252,6 +253,7 @@ public final class WingFlightSupport {
                 -8.0f + random.nextFloat() * 16.0f
         );
         for (var other : player.serverLevel().players()) {
+            if (!ServerPlayerUtil.isOnline(other)) continue;
             if (other.distanceToSqr(player) <= 128.0 * 128.0) {
                 MisakaNetworkServer.send(other, packet);
             }
@@ -261,6 +263,7 @@ public final class WingFlightSupport {
     static void broadcastBlackToWhiteTransition(ServerPlayer player) {
         var packet = new AdvancedWingTransitionPacket(player.getId());
         for (var other : player.serverLevel().players()) {
+            if (!ServerPlayerUtil.isOnline(other)) continue;
             if (other.distanceToSqr(player) <= 128.0 * 128.0) {
                 MisakaNetworkServer.send(other, packet);
             }

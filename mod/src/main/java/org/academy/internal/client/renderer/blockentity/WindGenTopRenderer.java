@@ -54,8 +54,6 @@ public final class WindGenTopRenderer implements BlockEntityRenderer<WindGenTopB
         poseStack.mulPose(Axis.YP.rotationDegrees(yRot));
 
         nodeCollector.submitModel(MODEL, renderState, poseStack, RenderType.entityCutoutNoCull(R.textures.model.wind_gen_top), packedLight, packedOverlay, 0);
-        if (renderState.breakProgress != null) {
-        }
         poseStack.pushPose();
         poseStack.translate(-0.5f, 1.5f, 0.5f);
         poseStack.scale(1, 1f / 16f, 1);

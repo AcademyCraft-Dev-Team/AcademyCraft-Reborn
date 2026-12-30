@@ -658,8 +658,7 @@ class PrecisionOperationScreen(
         other: EditBox?,
         x: Double,
         y: Double,
-        e: MouseButtonEvent,
-        isDoubleClick: Boolean
+        e: MouseButtonEvent
     ): Boolean {
         if (input == null || !input.visible) return false
         if (!inside(x, y, input.x.toDouble(), input.y.toDouble(), input.width.toDouble(), 15.0)) return false
@@ -674,8 +673,8 @@ class PrecisionOperationScreen(
         val x = e.x()
         val y = e.y()
         if (e.button() == InputConstants.MOUSE_BUTTON_LEFT) {
-            if (focusInput(search, parameterInput, x, y, e, isDoubleClick)) return true
-            if (focusInput(parameterInput, search, x, y, e, isDoubleClick)) return true
+            if (focusInput(search, parameterInput, x, y, e)) return true
+            if (focusInput(parameterInput, search, x, y, e)) return true
             search?.isFocused = false
             parameterInput?.isFocused = false
             if (handleQuickInsertClick(x, y) || handleTopBarClick(x, y) || handleRailClick(x, y)

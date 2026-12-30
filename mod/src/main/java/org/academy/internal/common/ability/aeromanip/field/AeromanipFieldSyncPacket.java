@@ -10,6 +10,7 @@ import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.phys.Vec3;
 import org.academy.internal.common.network.PacketTypes;
+import org.academy.internal.common.util.ServerHost;
 import org.misaka.MisakaNetworkClient;
 import org.misaka.MisakaNetworkServer;
 import org.misaka.api.common.network.ThreadType;
@@ -87,7 +88,7 @@ public final class AeromanipFieldSyncPacket extends Packet<ClientPacketListener,
     }
 
     public static void sendToTracking(ServerPlayer owner, AirflowField field, boolean active) {
-        var server = owner.serverLevel().getServer();
+        var server = ServerHost.server(owner.serverLevel());
         if (server == null) return;
         var packet = new AeromanipFieldSyncPacket(field, active);
         var trackingRadius = Math.max(32.0, field.radius() + field.length() + 8.0);

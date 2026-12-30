@@ -86,9 +86,11 @@ public final class Flight extends Skill {
                 InputConstants.KEY_R,
                 InputConstants.RELEASE,
                 GLFW.GLFW_MOD_ALT);
-        var binding = Client.CONFIG.getKeyBinding(
+        var binding = Client.CONFIG.getKeyBindingMigratingDefaults(
                 Client.KEY_NAME_TOGGLE,
-                defaultBinding);
+                defaultBinding,
+                InputSystem.combo(InputSystem.InputType.KEYBOARD, InputConstants.KEY_F,
+                        InputConstants.RELEASE, GLFW.GLFW_MOD_ALT));
         InputSystem.addKeyBinding(Client.KEY_NAME_TOGGLE, binding, unused -> Client.toggle());
     }
 

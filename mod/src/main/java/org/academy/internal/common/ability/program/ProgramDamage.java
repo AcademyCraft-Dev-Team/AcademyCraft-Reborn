@@ -47,7 +47,7 @@ public final class ProgramDamage {
     private ProgramDamage() {}
 
     private static ProgramSpacePolicy.@Nullable Mode captureMode(ServerPlayer actor) {
-        if (actor.getData(AttachmentTypes.CROSSING_THE_ABYSS_ACTIVE.get())
+        if (actor.getExistingData(AttachmentTypes.CROSSING_THE_ABYSS_ACTIVE.get()).orElse(false)
                 && !actor.isSpectator() && CrossingTheAbyss.Server.isActive(actor)) {
             return new ProgramSpacePolicy.Mode(AcademyCraft.academy("crossing_the_abyss/" + actor.getUUID()),
                     true, CrossingTheAbyss.Server.damageEpoch(actor));
@@ -98,7 +98,7 @@ public final class ProgramDamage {
         if (origin != null && origin.actor == actor && stillEnabled(actor, origin.mode)) {
             return origin.mode;
         }
-        if (actor.getData(AttachmentTypes.CROSSING_THE_ABYSS_ACTIVE.get())
+        if (actor.getExistingData(AttachmentTypes.CROSSING_THE_ABYSS_ACTIVE.get()).orElse(false)
                 && CrossingTheAbyss.Server.isActive(actor)) {
             var mode = captureMode(actor);
             if (mode != null && mode.enabled()) return mode;
@@ -165,7 +165,7 @@ public final class ProgramDamage {
         if (origin != null && origin.actor == actor && stillEnabled(actor, origin.mode)) {
             return Optional.of(reduce(actor, origin.mode, target, skill, amount, null));
         }
-        if (!actor.getData(AttachmentTypes.CROSSING_THE_ABYSS_ACTIVE.get())
+        if (!actor.getExistingData(AttachmentTypes.CROSSING_THE_ABYSS_ACTIVE.get()).orElse(false)
                 || !CrossingTheAbyss.Server.isActive(actor)) return Optional.empty();
         var mode = captureMode(actor);
         if (mode == null || !mode.enabled()) return Optional.empty();

@@ -14,44 +14,34 @@ public final class WingFlightAnimationTimeline {
         }
         if (nowTick < lastTick) reset(nowTick);
         lastTick = nowTick;
-        if (requested != target) transitionTo(requested, nowTick);
         advance(nowTick);
-        return new Playback(phase, (float) Math.max(0.0D, (nowTick - phaseStartTick) / 20.0D));
+        if (requested != target) {
+            transitionTo(requested, nowTick);
+            advance(nowTick);
+        }
+        var elapsed = nowTick - phaseStartTick;
+        if (phase.isFastTransition() && (phase == Phase.START_FLYING_FAST) != (target == WingPose.FAST)) {
+            elapsed = phase.durationTicks - elapsed;
+        }
+        return new Playback(phase, (float) (Math.max(0.0D, elapsed) / 20.0D));
     }
 
     private void transitionTo(WingPose requested, double nowTick) {
-        target = requested;
-        switch (requested) {
-            case IDLE -> {
-                if (phase == Phase.FLYING_FAST || phase == Phase.START_FLYING_FAST) {
-                    start(Phase.QUIT_FLYING_FAST, nowTick);
-                } else if (phase == Phase.FLYING_SLOW) {
-                    start(Phase.STOP_FLYING_SLOW, nowTick);
-                } else if (phase == Phase.START_FLYING_SLOW) {
-                    switchSlowDirection(Phase.STOP_FLYING_SLOW, nowTick);
-                } else {
-                    start(Phase.IDLE, nowTick);
-                }
-            }
-            case SLOW -> {
-                if (phase == Phase.FLYING_FAST || phase == Phase.START_FLYING_FAST) {
-                    start(Phase.QUIT_FLYING_FAST, nowTick);
-                } else if (phase == Phase.IDLE) {
-                    start(Phase.START_FLYING_SLOW, nowTick);
-                } else if (phase == Phase.STOP_FLYING_SLOW) {
-                    switchSlowDirection(Phase.START_FLYING_SLOW, nowTick);
-                }
-            }
-            case FAST -> {
-                if (phase == Phase.IDLE) {
-                    start(Phase.START_FLYING_SLOW, nowTick);
-                } else if (phase == Phase.STOP_FLYING_SLOW) {
-                    switchSlowDirection(Phase.START_FLYING_SLOW, nowTick);
-                } else if (phase == Phase.FLYING_SLOW || phase == Phase.QUIT_FLYING_FAST) {
-                    start(Phase.START_FLYING_FAST, nowTick);
-                }
-            }
+        if (phase.isFastTransition()) {
+            if ((requested == WingPose.FAST) != (target == WingPose.FAST)) reverse(phase, nowTick);
+        } else if (phase == Phase.FLYING_FAST) {
+            start(Phase.QUIT_FLYING_FAST, nowTick);
+        } else if (requested == WingPose.IDLE) {
+            if (phase == Phase.START_FLYING_SLOW) reverse(Phase.STOP_FLYING_SLOW, nowTick);
+            else start(Phase.STOP_FLYING_SLOW, nowTick);
+        } else if (phase == Phase.IDLE) {
+            start(Phase.START_FLYING_SLOW, nowTick);
+        } else if (phase == Phase.STOP_FLYING_SLOW) {
+            reverse(Phase.START_FLYING_SLOW, nowTick);
+        } else if (phase == Phase.FLYING_SLOW && requested == WingPose.FAST) {
+            start(Phase.START_FLYING_FAST, nowTick);
         }
+        target = requested;
     }
 
     private void advance(double nowTick) {
@@ -64,12 +54,10 @@ public final class WingFlightAnimationTimeline {
                     case SLOW -> Phase.FLYING_SLOW;
                     case FAST -> Phase.START_FLYING_FAST;
                 };
-                case START_FLYING_FAST -> target == WingPose.FAST
-                        ? Phase.FLYING_FAST : Phase.QUIT_FLYING_FAST;
-                case QUIT_FLYING_FAST -> switch (target) {
+                case START_FLYING_FAST, QUIT_FLYING_FAST -> switch (target) {
                     case IDLE -> Phase.STOP_FLYING_SLOW;
                     case SLOW -> Phase.FLYING_SLOW;
-                    case FAST -> Phase.START_FLYING_FAST;
+                    case FAST -> Phase.FLYING_FAST;
                 };
                 default -> phase;
             };
@@ -87,13 +75,10 @@ public final class WingFlightAnimationTimeline {
         phaseStartTick = nowTick;
     }
 
-    private void switchSlowDirection(Phase next, double nowTick) {
-        var duration = (double) Phase.START_FLYING_SLOW.durationTicks;
-        var elapsed = Math.clamp(nowTick - phaseStartTick, 0.0D, duration);
-        var clipTick = phase == Phase.START_FLYING_SLOW ? elapsed : duration - elapsed;
+    private void reverse(Phase next, double nowTick) {
+        var elapsed = nowTick - phaseStartTick;
         phase = next;
-        phaseStartTick = nowTick - (next == Phase.START_FLYING_SLOW
-                ? clipTick : duration - clipTick);
+        phaseStartTick = nowTick - (next.durationTicks - elapsed);
     }
 
     public record Playback(Phase phase, float elapsedSeconds) {
@@ -113,6 +98,10 @@ public final class WingFlightAnimationTimeline {
         STOP_FLYING_SLOW(10.0f);
 
         private final float durationTicks;
+
+        public boolean isFastTransition() {
+            return this == START_FLYING_FAST || this == QUIT_FLYING_FAST;
+        }
 
         Phase(float durationTicks) {
             this.durationTicks = durationTicks;

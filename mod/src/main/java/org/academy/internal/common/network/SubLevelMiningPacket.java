@@ -12,6 +12,7 @@ import org.academy.api.common.structure.SpaceBlockRef;
 import org.academy.api.common.structure.StructureHit;
 import org.academy.api.common.structure.StructureInteractionController;
 import org.academy.internal.common.sublevel.*;
+import org.academy.internal.common.util.ServerHost;
 import org.misaka.MisakaNetworkClient;
 import org.misaka.MisakaNetworkServer;
 import org.misaka.api.common.network.ThreadType;
@@ -114,8 +115,7 @@ public final class SubLevelMiningPacket extends Packet<ServerGamePacketListenerI
         @SubscribePacket public static void handle(SubLevelMiningPacket packet) {
             ServerPlayer player = packet.getPacketListener().getPlayer();
             if (player == null || player.isSpectator()) return;
-            var server = player.serverLevel().getServer();
-            if (server == null || !server.isSameThread()) return;
+            if (ServerHost.isOffServerThread(player.serverLevel())) return;
             var runtime = SubLevelServer.runtime(player.serverLevel()).orElse(null);
             if (runtime == null) return;
             var subLevel = runtime.get(packet.id()).orElse(null);

@@ -559,7 +559,7 @@ public final class SatelliteLaunchPadBlockEntity extends BlockEntity
         input.getLong("selected_laser_pos").ifPresent(pos -> selectedLaserPos = BlockPos.of(pos));
         loadOwner(input);
         var picks = new ArrayList<MisakaNetworkLasers.LaserRow>();
-        input.childrenListOrEmpty(SYNC_LASER_PICKS).stream().forEach(row ->
+        input.childrenListOrEmpty(SYNC_LASER_PICKS).forEach(row ->
                 row.getLong("pos").ifPresent(packed ->
                         picks.add(new MisakaNetworkLasers.LaserRow(BlockPos.of(packed), row.getBooleanOr("ready", false)))
                 )

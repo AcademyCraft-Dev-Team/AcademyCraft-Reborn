@@ -21,8 +21,36 @@ import java.util.function.Supplier;
 
 public final class HealthDamageObservations {
     private static final ThreadLocal<@Nullable ArrayDeque<Observation>> ACTIVE = new ThreadLocal<>();
+    private static final ThreadLocal<Integer> ACADEMY_ATTACK_DEPTH = ThreadLocal.withInitial(() -> 0);
 
     private HealthDamageObservations() {}
+
+    public static boolean isAcademyAttackActive() {
+        Integer depth = ACADEMY_ATTACK_DEPTH.get();
+        return depth != null && depth > 0;
+    }
+
+    /**
+     * Used by {@code academy_hack} coremod to bypass third-party damage caps (such as {@code Math.min(amount, cap)})
+     * strictly during an active Academy ability attack without accidentally inflating damage below the cap.
+     */
+    public static float bypassDamageCap(float a, float b, float incomingAmount) {
+        if (isAcademyAttackActive() && Float.isFinite(incomingAmount) && incomingAmount > 0.0f) {
+            if (Math.abs(a - incomingAmount) <= 1.0e-3f || Math.abs(b - incomingAmount) <= 1.0e-3f) {
+                return incomingAmount;
+            }
+        }
+        return Math.min(a, b);
+    }
+
+    public static double bypassDamageCap(double a, double b, double incomingAmount) {
+        if (isAcademyAttackActive() && Double.isFinite(incomingAmount) && incomingAmount > 0.0) {
+            if (Math.abs(a - incomingAmount) <= 1.0e-3 || Math.abs(b - incomingAmount) <= 1.0e-3) {
+                return incomingAmount;
+            }
+        }
+        return Math.min(a, b);
+    }
 
     public static <T> T observe(LivingEntity subject, DamageSource source, Supplier<T> action) {
         try (var ignored = begin(subject, source)) {
@@ -40,12 +68,34 @@ public final class HealthDamageObservations {
         var reduced = provider().reduceSkill(subject, source, intendedDamage);
         if (reduced.isPresent()) return reduced.get();
         float before = healthBefore(subject);
+        float beforeAbsorption = subject.getAbsorptionAmount();
+        boolean academyAttack = source instanceof SkillDamageSource || provider().isAcademyDamage(source);
+        if (academyAttack) {
+            ACADEMY_ATTACK_DEPTH.set(ACADEMY_ATTACK_DEPTH.get() + 1);
+        }
         try (var ignored = begin(subject, source, intendedDamage)) {
             boolean applied = ShieldSuppressionService.observeDamage(
                     subject, source, action::getAsBoolean);
             float enforced = commitIntendedDamage(subject, source);
-            return applied || Float.isFinite(enforced) && enforced < before;
+            float absorbed = provider().bypassesAbsorption(source) ? 0.0f
+                    : Math.max(0.0f, beforeAbsorption - subject.getAbsorptionAmount());
+            boolean absorbedFully = absorbed > 0.05f && subject.getAbsorptionAmount() > 0.05f;
+            float remainingForHealth = Math.max(0.0f, intendedDamage - absorbed);
+            boolean settled = !absorbedFully && remainingForHealth > 0.05f
+                    && provider().settleCustomStorageDamage(subject, source, before, remainingForHealth, applied);
+            return applied || settled || Float.isFinite(enforced) && enforced < before;
+        } finally {
+            if (academyAttack) {
+                int next = Math.max(0, ACADEMY_ATTACK_DEPTH.get() - 1);
+                if (next == 0) ACADEMY_ATTACK_DEPTH.remove();
+                else ACADEMY_ATTACK_DEPTH.set(next);
+            }
         }
+    }
+
+    public static boolean settleDirectCustomStorage(LivingEntity subject, DamageSource source,
+                                                    float beforeHealth, float resolvedDamage) {
+        return provider().settleCustomStorageDamage(subject, source, beforeHealth, resolvedDamage, true);
     }
 
     public static Scope begin(LivingEntity subject, DamageSource source) {
@@ -466,6 +516,11 @@ public final class HealthDamageObservations {
     public interface Provider {
         default Optional<Boolean> reduceSkill(LivingEntity subject, DamageSource source, float amount) {
             return Optional.empty();
+        }
+
+        default boolean settleCustomStorageDamage(LivingEntity subject, DamageSource source,
+                                                  float beforeHealth, float intendedDamage, boolean hurtApplied) {
+            return false;
         }
 
         boolean bypassesAbsorption(DamageSource source);

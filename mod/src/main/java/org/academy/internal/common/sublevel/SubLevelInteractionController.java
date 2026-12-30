@@ -29,7 +29,9 @@ import net.neoforged.neoforge.event.EventHooks;
 import net.neoforged.neoforge.event.level.BlockEvent.BreakEvent;
 import org.academy.AcademyCraft;
 import org.academy.api.common.structure.*;
+import org.academy.api.server.util.ServerPlayerUtil;
 import org.academy.internal.common.structure.space.NativeStructureBreakDrops;
+import org.academy.internal.common.util.ServerHost;
 import org.jspecify.annotations.Nullable;
 
 import java.util.*;
@@ -101,7 +103,7 @@ public final class SubLevelInteractionController implements StructureInteraction
         }
         state.highest.put(actor, request.requestId());
         if (current != null) end(current, MiningStatus.ABORTED, null);
-        if (!SubLevelMiningRules.canUseMenu(actor)) {
+        if (SubLevelMiningRules.menuUnavailable(actor)) {
             return new MiningReceipt(request.requestId(), 0, null, MiningStatus.REJECTED, 0, -1, "actor_busy");
         }
         var hit = validateTarget(actor, request.observation());
@@ -207,7 +209,7 @@ public final class SubLevelInteractionController implements StructureInteraction
     public ActionReceipt place(ServerPlayer actor, @Nullable ActionRequest request) {
         requireActor(actor);
         if (request == null) return actionRejected(0, "invalid_request");
-        if (!SubLevelMiningRules.canUseMenu(actor)) return actionRejected(request.requestId(), "actor_busy");
+        if (SubLevelMiningRules.menuUnavailable(actor)) return actionRejected(request.requestId(), "actor_busy");
         var hit = validateTarget(actor, request.observation());
         if (hit == null) return actionRejected(request.requestId(), "target_invalid");
         var server = actor.serverLevel().getServer();
@@ -303,7 +305,7 @@ public final class SubLevelInteractionController implements StructureInteraction
     public ActionReceipt use(ServerPlayer actor, @Nullable ActionRequest request) {
         requireActor(actor);
         if (request == null) return actionRejected(0, "invalid_request");
-        if (!SubLevelMiningRules.canUseMenu(actor)) return actionRejected(request.requestId(), "actor_busy");
+        if (SubLevelMiningRules.menuUnavailable(actor)) return actionRejected(request.requestId(), "actor_busy");
         var hit = validateTarget(actor, request.observation());
         if (hit == null) return actionRejected(request.requestId(), "target_invalid");
         var id = SubLevelStructureRefs.id(hit.block().structure()).orElse(null);
@@ -517,8 +519,7 @@ public final class SubLevelInteractionController implements StructureInteraction
 
     private @Nullable StructureHit validateTarget(@Nullable ServerPlayer actor, @Nullable StructureHit observation) {
         if (actor == null || observation == null) return null;
-        var server = actor.serverLevel().getServer();
-        if (server == null || !server.isSameThread()) return null;
+        if (ServerHost.isOffServerThread(actor.serverLevel())) return null;
         var host = actor.serverLevel();
         var reference = observation.block().structure();
         if (!SubLevelStructureRefs.isSubLevel(reference)
@@ -608,6 +609,7 @@ public final class SubLevelInteractionController implements StructureInteraction
         var center = session.subLevel.pose().localToWorldPoint(Vec3.atCenterOf(session.local));
         int count = 0;
         for (var player : session.host.players()) {
+            if (!ServerPlayerUtil.isOnline(player)) continue;
             if (player == session.actor) continue;
             if (count >= MAX_OBSERVERS) break;
             if (player.position().distanceToSqr(center) <= OBSERVER_RANGE_SQUARED) {

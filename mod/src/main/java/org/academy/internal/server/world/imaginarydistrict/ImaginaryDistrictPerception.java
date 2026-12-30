@@ -20,6 +20,7 @@ import net.neoforged.neoforge.event.level.BlockEvent.BreakEvent;
 import net.neoforged.neoforge.event.tick.PlayerTickEvent;
 import net.neoforged.neoforge.event.tick.ServerTickEvent;
 import org.academy.AcademyCraft;
+import org.academy.api.server.util.ServerPlayerUtil;
 import org.academy.internal.common.attachment.AttachmentTypes;
 import org.academy.internal.common.world.level.block.ImaginaryDistrictPhase;
 
@@ -39,7 +40,8 @@ public final class ImaginaryDistrictPerception {
 
     @SubscribeEvent
     public static void tick(PlayerTickEvent.Post event) {
-        if (!(event.getEntity() instanceof ServerPlayer player) || player.isSpectator()
+        if (!(event.getEntity() instanceof ServerPlayer player) || !ServerPlayerUtil.isOnline(player)
+                || player.isSpectator()
                 || ImaginaryDistrictPhase.canPerceive(player)) return;
         AABB bounds = player.getBoundingBox().deflate(1.0E-6);
         if (!PENDING.contains(player) && !touchesPool(player, bounds)) return;

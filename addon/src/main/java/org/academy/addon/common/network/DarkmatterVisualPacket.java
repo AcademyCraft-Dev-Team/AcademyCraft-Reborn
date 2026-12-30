@@ -12,6 +12,7 @@ import org.academy.addon.common.darkmatter.Darkmatter;
 import org.academy.addon.common.darkmatter.RepairVisualParts;
 import org.academy.addon.registry.AddonPacketTypes;
 import org.academy.api.common.util.DirectionalArea;
+import org.academy.api.server.util.ServerPlayerUtil;
 import org.jspecify.annotations.Nullable;
 import org.misaka.MisakaNetworkClient;
 import org.misaka.MisakaNetworkServer;
@@ -192,6 +193,7 @@ public final class DarkmatterVisualPacket extends Packet<ClientPacketListener, D
         double visibleDistanceSquared = visibleDistance * visibleDistance;
         boolean globalStop = kind == Kind.INTERFERENCE && !active;
         for (var observer : level.players()) {
+            if (!ServerPlayerUtil.isOnline(observer)) continue;
             if (globalStop || observer.position().distanceToSqr(position) <= visibleDistanceSquared)
                 MisakaNetworkServer.send(observer, this);
         }

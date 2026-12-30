@@ -1014,7 +1014,7 @@ public final class AbilityProgramEditorClient {
         private int writingSlot = -1;
         private boolean slotWriteAcknowledged;
 
-        State(String storageKey, @Nullable String draftKey, ResourceLocation category, ProgramBook saved, List<String> encoded) {
+        State(String storageKey, @Nullable String draftKey, ResourceLocation category, ProgramBook saved, List<@Nullable String> encoded) {
             this.storageKey = storageKey;
             this.draftKey = draftKey;
             this.saved = saved;
@@ -1089,7 +1089,7 @@ public final class AbilityProgramEditorClient {
             updateRunGraphMatch(slot, recorded);
         }
 
-        List<String> encodeDrafts(List<String> previous, IntConsumer onFailure) {
+        List<String> encodeDrafts(List<@Nullable String> previous, IntConsumer onFailure) {
             var encoded = new ArrayList<String>(SLOT_COUNT);
             for (var slot = 0; slot < SLOT_COUNT; slot++) {
                 var draft = drafts[slot];
@@ -1101,7 +1101,7 @@ public final class AbilityProgramEditorClient {
                         value = Base64.getEncoder().encodeToString(ProgramBookCodec.encode(book));
                     } catch (IllegalArgumentException ignored) {
                         onFailure.accept(slot);
-                        if (slot < previous.size() && previous.get(slot) != null) value = previous.get(slot);
+                        if (slot < previous.size()) value = Objects.requireNonNullElse(previous.get(slot), "");
                     }
                 }
                 encoded.add(value);

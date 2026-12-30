@@ -19,8 +19,8 @@ public abstract class MixinCombatTracker {
 
     @Inject(method = "getDeathMessage", at = @At("HEAD"), cancellable = true)
     private void academy$overrideQuantumDeathMessage(CallbackInfoReturnable<Component> cir) {
-        var data = mob.getData(AttachmentTypes.QUANTUM_DATA.get());
-        if (data.active()) {
+        var data = mob.getExistingDataOrNull(AttachmentTypes.QUANTUM_DATA.get());
+        if (data != null && data.active()) {
             Component message = Component.translatable(
                     "death.attack.academy.quantum_collapse",
                     mob.getDisplayName()

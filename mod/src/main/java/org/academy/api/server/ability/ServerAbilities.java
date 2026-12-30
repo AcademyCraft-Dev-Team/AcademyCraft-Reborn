@@ -43,6 +43,8 @@ public interface ServerAbilities {
 
     boolean tryTimedOccupation(UUID uuid, float amount, Skill skill);
 
+    boolean tryTimedOccupation(UUID uuid, float amount, Skill skill, int iterationPoints);
+
     boolean tryTimedOccupation(ServerPlayer player, float amount, Skill skill);
 
     boolean ensurePermanentOccupation(UUID uuid, float amount, Skill skill);

@@ -21,6 +21,7 @@ import org.academy.internal.common.ability.Skills;
 import org.academy.internal.common.network.PacketTypes;
 import org.academy.internal.common.sounds.SkillSounds;
 import org.jspecify.annotations.Nullable;
+import org.lwjgl.glfw.GLFW;
 import org.misaka.MisakaNetworkClient;
 import org.misaka.MisakaNetworkServer;
 import org.misaka.api.common.network.ThreadType;
@@ -56,9 +57,11 @@ public final class TurbulentCavitation extends Skill {
                 InputConstants.KEY_EQUALS,
                 InputConstants.RELEASE,
                 0);
-        var binding = Client.CONFIG.getKeyBinding(
+        var binding = Client.CONFIG.getKeyBindingMigratingDefaults(
                 Client.KEY_NAME_TOGGLE,
-                defaultBinding);
+                defaultBinding,
+                InputSystem.combo(InputSystem.InputType.KEYBOARD, InputConstants.KEY_B,
+                        InputConstants.RELEASE, GLFW.GLFW_MOD_ALT));
         InputSystem.addKeyBinding(Client.KEY_NAME_TOGGLE, binding, unused -> Client.toggle());
         Client.SKILL_INFO = AbilitySystemClient.addSkillInfo(
                 AbilityCategories.AEROMANIP.get(),

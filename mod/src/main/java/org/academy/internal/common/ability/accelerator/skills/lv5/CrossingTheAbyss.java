@@ -41,6 +41,7 @@ import org.academy.api.server.ability.*;
 import org.academy.api.server.ability.program.PrecisionTarget;
 import org.academy.api.server.damage.*;
 import org.academy.api.server.entity.*;
+import org.academy.api.server.util.ServerPlayerUtil;
 import org.academy.api.server.vanilla.MinecraftServerContext;
 import org.academy.internal.client.hud.ability.ToggleStatusHud;
 import org.academy.internal.common.ability.AbilityCategories;
@@ -532,7 +533,9 @@ public final class CrossingTheAbyss extends Skill {
 
         @SubscribeEvent
         public static void onPlayerTick(PlayerTickEvent.Post event) {
-            if (event.getEntity() instanceof ServerPlayer player) Server.tick(player);
+            if (event.getEntity() instanceof ServerPlayer player && ServerPlayerUtil.isOnline(player)) {
+                Server.tick(player);
+            }
         }
 
         @SubscribeEvent

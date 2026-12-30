@@ -44,6 +44,7 @@ import org.academy.api.common.gson.TypeHandler;
 import org.academy.api.server.ability.AbilityCastPresentation;
 import org.academy.api.server.ability.SkillFlightController;
 import org.academy.api.server.effect.EntityCutEffects;
+import org.academy.api.server.util.ServerPlayerUtil;
 import org.academy.api.server.vanilla.MinecraftServerContext;
 import org.misaka.MisakaNetworkClient;
 import org.misaka.MisakaNetworkServer;
@@ -330,7 +331,9 @@ public final class DarkmatterSixWings extends Skill {
 
         @SubscribeEvent
         public static void onPlayerTick(PlayerTickEvent.Post event) {
-            if (event.getEntity() instanceof ServerPlayer player) Server.tick(player);
+            if (event.getEntity() instanceof ServerPlayer player && ServerPlayerUtil.isOnline(player)) {
+                Server.tick(player);
+            }
         }
 
         @SubscribeEvent(priority = EventPriority.HIGH)

@@ -10,6 +10,7 @@ import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.entity.projectile.Projectile;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.component.ResolvableProfile;
@@ -25,6 +26,7 @@ import net.neoforged.neoforge.event.tick.ServerTickEvent;
 import org.academy.api.common.damage.DamageComposition;
 import org.academy.api.common.damage.SkillDamageSource;
 import org.academy.internal.common.ability.AbilityCategories;
+import org.academy.internal.common.ability.teleport.effect.NeedleDamage;
 import org.jspecify.annotations.Nullable;
 
 import java.util.*;
@@ -62,6 +64,12 @@ public final class CategoryDamageRuntime {
     }
 
     public static boolean blocksOutgoingDamage(DamageSource source) {
+        var owner = source.getEntity();
+        if (owner == null && source.getDirectEntity() instanceof Projectile projectile) {
+            owner = projectile.getOwner();
+        }
+        if (owner == null) owner = source.getDirectEntity();
+        if (owner instanceof LivingEntity attacker && NeedleDamage.isPinned(attacker)) return true;
         return AbilityCategories.ELECTROMASTER.get().blocksOutgoingDamage(source);
     }
 
@@ -115,6 +123,8 @@ public final class CategoryDamageRuntime {
                                  DamageContainer hit) {
         var healthDamage = DamageCompletionTracker.of(target).complete(target, hit);
         if (!(healthDamage > 0.0f) || !(hit.getSource() instanceof SkillDamageSource source)) return;
+        if (source instanceof ReflectedSkillDamageSource reflected && !reflected.shouldTriggerSkillCallbacks()) return;
+        if (source instanceof NeedleDamage) NeedleDamage.record(target, healthDamage);
         var category = source.getSkill().getCategory();
         if (category == AbilityCategories.ELECTROMASTER.get()) {
             AbilityCategories.ELECTROMASTER.get().onDamageCompleted(target, hit, healthDamage);

@@ -3,25 +3,17 @@ package org.academy.internal.common.ability.teleport.skills.lv5;
 import com.mojang.blaze3d.platform.InputConstants;
 import io.netty.buffer.ByteBuf;
 import net.minecraft.client.Minecraft;
-import net.minecraft.core.component.DataComponents;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.game.ClientboundSetEntityMotionPacket;
 import net.minecraft.resources.ResourceLocation;
-import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.network.ServerGamePacketListenerImpl;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.util.Mth;
 import net.minecraft.world.damagesource.DamageSource;
-import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Pose;
-import net.minecraft.world.entity.item.ItemEntity;
-import net.minecraft.world.entity.player.Player;
-import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.item.Items;
-import net.minecraft.world.item.component.ResolvableProfile;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.bus.api.EventPriority;
 import net.neoforged.bus.api.SubscribeEvent;
@@ -29,7 +21,6 @@ import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
 import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.event.entity.living.LivingDeathEvent;
-import net.neoforged.neoforge.event.entity.living.LivingDropsEvent;
 import net.neoforged.neoforge.event.entity.living.LivingIncomingDamageEvent;
 import net.neoforged.neoforge.event.entity.player.PlayerEvent;
 import net.neoforged.neoforge.event.tick.PlayerTickEvent;
@@ -47,7 +38,6 @@ import org.academy.api.common.ability.DevCondition;
 import org.academy.api.common.ability.Skill;
 import org.academy.api.common.ability.SkillCastPoseId;
 import org.academy.api.common.ability.sovereignty.ControlSovereignty;
-import org.academy.api.common.damage.SkillDamageSource;
 import org.academy.api.common.gson.TypeHandler;
 import org.academy.api.server.ability.AbilityCastPresentation;
 import org.academy.api.server.ability.CoordinatedEmpowermentQuery;
@@ -621,35 +611,6 @@ public final class Flashing extends Skill {
             if (!event.isCanceled() && Server.tryAutoEscape(player, event.getSource())) {
                 event.setCanceled(true);
             }
-        }
-
-        @SubscribeEvent(priority = EventPriority.LOWEST)
-        public static void onDrops(LivingDropsEvent event) {
-            var source = event.getSource();
-            if (!(source instanceof SkillDamageSource skillSource)
-                    || skillSource.getSkill().getCategory() != AbilityCategories.TELEPORT.get()) return;
-            var target = event.getEntity();
-            if (!(target.level() instanceof ServerLevel)
-                    || target.getRandom().nextFloat() >= 0.25f) return;
-            var head = headFor(target);
-            if (head.isEmpty() || event.getDrops().stream().anyMatch(drop -> drop.getItem().is(head.getItem()))) return;
-            event.getDrops().add(new ItemEntity(target.level(), target.getX(), target.getY(), target.getZ(), head));
-        }
-
-        public static ItemStack headFor(LivingEntity target) {
-            if (target instanceof Player player) {
-                var head = new ItemStack(Items.PLAYER_HEAD);
-                head.set(DataComponents.PROFILE, new ResolvableProfile(player.getGameProfile()));
-                return head;
-            }
-            var type = target.getType();
-            if (type == EntityType.SKELETON) return new ItemStack(Items.SKELETON_SKULL);
-            if (type == EntityType.WITHER_SKELETON) return new ItemStack(Items.WITHER_SKELETON_SKULL);
-            if (type == EntityType.ZOMBIE) return new ItemStack(Items.ZOMBIE_HEAD);
-            if (type == EntityType.CREEPER) return new ItemStack(Items.CREEPER_HEAD);
-            if (type == EntityType.PIGLIN) return new ItemStack(Items.PIGLIN_HEAD);
-            if (type == EntityType.ENDER_DRAGON) return new ItemStack(Items.DRAGON_HEAD);
-            return ItemStack.EMPTY;
         }
 
         @SubscribeEvent

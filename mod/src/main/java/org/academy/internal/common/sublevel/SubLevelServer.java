@@ -35,6 +35,7 @@ import org.academy.internal.common.network.SubLevelStatePacket;
 import org.academy.internal.common.structure.NativeStructureCollisionBoxes;
 import org.academy.internal.common.structure.StructureBackendRouter;
 import org.academy.internal.common.structure.physics.NativePhysicsRuntime;
+import org.academy.internal.common.util.ServerHost;
 import org.academy.nativebridge.physics.NativePhysicsLibrary;
 import org.academy.nativebridge.physics.NativePhysicsWorld;
 import org.academy.nativebridge.physics.PhysicsPose;
@@ -459,7 +460,7 @@ public final class SubLevelServer {
                                      StructureInteractionController.@Nullable MiningReceipt receipt) {
         if (recipient == null || receipt == null || !SubLevelMiningRules.acceptsMessages(recipient)) return;
         try {
-            var server = recipient.serverLevel().getServer();
+            var server = ServerHost.server(recipient.serverLevel());
             ServerPlayer actor = server == null ? null
                     : server.getPlayerList().getPlayer(actorId);
             SubLevelMiningProgressPacket.send(recipient, receipt, actor == null ? 0 : actor.getId());

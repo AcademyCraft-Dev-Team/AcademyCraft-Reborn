@@ -32,7 +32,7 @@ public final class AcceleratorProgramExecutionBridge {
     public static ProgramCompileResult compileFor(ServerPlayer player, ProgramGraph graph) {
         Objects.requireNonNull(player, "player");
         Objects.requireNonNull(graph, "graph");
-        var data = AbilitySystemServer.getSystem(player).getPlayerData(player.getUUID());
+        var data = AbilitySystemServer.getSystem(player).findPlayerData(player.getUUID()).orElse(null);
         return AbilityProgramDefinitions.require(AcceleratorProgramNodeCatalog.ACCELERATOR)
                 .compile(graph, AbilityProgramManager.learnedCapabilities(data));
     }

@@ -97,6 +97,7 @@ public final class AbilityProgramDefinition {
         nodeLookup = ProgramNodeLookup.firstOf(
                 categoryAndFactorTypes::get,
                 CommonProgramNodeCatalog.INSTANCE,
+                editorCatalog::foreignFactor,
                 id -> {
                     var registration = ProgramNodeExtensionIndex.snapshot(category).find(id);
                     return registration == null ? null : registration.extension();

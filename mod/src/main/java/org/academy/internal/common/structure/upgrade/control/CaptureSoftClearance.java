@@ -118,7 +118,7 @@ public final class CaptureSoftClearance {
         }
         if (source == null) return new StructureOperation.Result<>(StructureOperation.Status.TERRAIN_PENDING,
                 "capture_source_chunk_unloaded", Optional.empty(), Optional.empty());
-        if (!source.hasCollisionGeometry()) return rejected("capture_source_has_no_collision_geometry");
+        if (source.localBoxes().isEmpty()) return rejected("capture_source_has_no_collision_geometry");
         var baseline = StructurePose.identity(Vec3.atLowerCornerOf(source.source().origin()));
         var geometry = new ExtractionPlanBuilder.Geometry(baseline, baseline, source.localCenterOfMass(), source.localBoxes(), 0, 0);
         var excluded = new ArrayList<>(request.capture().positions());

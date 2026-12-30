@@ -67,7 +67,7 @@ final class TemporalEquipmentFrame {
             inventory.selected = selected;
             inventory.setChanged();
             if (rearranged) player.inventoryMenu.sendAllDataToRemote();
-            if (switchHand) player.connection.send(new ClientboundSetCarriedItemPacket(selected));
+            if (switchHand && player.connection != null) player.connection.send(new ClientboundSetCarriedItemPacket(selected));
         }
         syncEquipment(entity);
         return true;

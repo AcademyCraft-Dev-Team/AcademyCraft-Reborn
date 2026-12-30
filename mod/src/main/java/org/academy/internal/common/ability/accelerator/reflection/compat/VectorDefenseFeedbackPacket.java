@@ -6,6 +6,7 @@ import net.minecraft.client.multiplayer.ClientPacketListener;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.server.level.ServerPlayer;
+import org.academy.api.server.util.ServerPlayerUtil;
 import org.academy.internal.client.ability.VectorReflectionClientRuntime;
 import org.academy.internal.common.network.PacketTypes;
 import org.misaka.MisakaNetworkClient;
@@ -45,6 +46,7 @@ public final class VectorDefenseFeedbackPacket
         var level = defender.serverLevel();
         var packet = new VectorDefenseFeedbackPacket(defender.getId(), serverTick);
         for (var observer : level.players()) {
+            if (!ServerPlayerUtil.isOnline(observer)) continue;
             if (observer.distanceToSqr(defender) <= 128.0 * 128.0) {
                 MisakaNetworkServer.send(observer, packet);
             }

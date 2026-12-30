@@ -156,7 +156,7 @@ public final class MisakaVitalState {
             MisakaVitalSnapshot next = entry.snapshot.withHealth(value);
             if (writer.test(next.health())) {
                 entry.pendingServerHealth = value;
-                recordSnapshot(entry, next, "server_sync");
+                entry.recordSnapshot(next, "server_sync");
                 return true;
             }
             return false;
@@ -268,7 +268,7 @@ public final class MisakaVitalState {
                     && entry.snapshot.revision() == previous.revision();
             if (accepted) {
                 entry.attributeBaseline = copyAttribute(attribute);
-                recordSnapshot(entry, next, "maximum_attribute");
+                entry.recordSnapshot(next, "maximum_attribute");
             }
         } finally {
             PERMIT.remove();
@@ -293,7 +293,7 @@ public final class MisakaVitalState {
                 accepted = writer.test(next.health()) && (permit.written || next.health() == previous.health())
                         && Float.compare(rawHealth(entity), next.health()) == 0
                         && entry.snapshot.revision() == previous.revision();
-                if (accepted) recordSnapshot(entry, next, reason);
+                if (accepted) entry.recordSnapshot(next, reason);
                 return accepted;
             } finally {
                 PERMIT.remove();
@@ -355,7 +355,7 @@ public final class MisakaVitalState {
                 AttributeInstance attribute = entity.getAttribute(Attributes.MAX_HEALTH);
                 if (attribute != null) {
                     entry.attributeBaseline = copyAttribute(attribute);
-                    recordSnapshot(entry, entry.snapshot.withMaximum((float) attribute.getValue()), "initialize_maximum");
+                    entry.recordSnapshot(entry.snapshot.withMaximum((float) attribute.getValue()), "initialize_maximum");
                     synchronized (MAXIMUM_OWNERS) {
                         MAXIMUM_OWNERS.put(attribute, new WeakReference<>((MisakaSisterEntity) entity));
                     }
@@ -532,14 +532,6 @@ public final class MisakaVitalState {
         });
     }
 
-    private static void recordSnapshot(Entry entry, MisakaVitalSnapshot snapshot, String reason) {
-        synchronized (entry) {
-            entry.history.addLast(new AcceptedSnapshot(snapshot, reason));
-            while (entry.history.size() > 8) entry.history.removeFirst();
-            entry.snapshot = snapshot;
-        }
-    }
-
     private record AcceptedSnapshot(MisakaVitalSnapshot snapshot, String reason) {}
 
     private static final class IdentityKey extends WeakReference<LivingEntity> {
@@ -568,6 +560,12 @@ public final class MisakaVitalState {
         private int serial;
         private volatile int clientSerial;
         private float pendingServerHealth = Float.NaN;
+
+        private synchronized void recordSnapshot(MisakaVitalSnapshot next, String reason) {
+            history.addLast(new AcceptedSnapshot(next, reason));
+            while (history.size() > 8) history.removeFirst();
+            snapshot = next;
+        }
     }
 
     private static final class Permit {

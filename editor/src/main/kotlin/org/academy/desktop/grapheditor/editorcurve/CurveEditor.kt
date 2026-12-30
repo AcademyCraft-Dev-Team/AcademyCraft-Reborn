@@ -202,7 +202,7 @@ class CurveEditor {
         val modes = arrayOf("LINEAR", "STEP", "SMOOTH", "BEZIER")
         val idx = ImInt(modeIndex(kf.interpolation()))
         if (ImGui.combo("Interpolation", idx, modes)) {
-            updateKey(selected, interpolation = Curve.Interpolation.values()[idx.get()])
+            updateKey(selected, interpolation = Curve.Interpolation.entries[idx.get()])
             apply()
         }
         if (kf.interpolation() == Curve.Interpolation.BEZIER) {

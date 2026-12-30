@@ -53,8 +53,6 @@ public final class AbilityDeveloperRenderer implements BlockEntityRenderer<Abili
             poseStack.translate(0, 0, 1);
 
             submitNodeCollector.submitModel(MODEL, renderState, poseStack, Render.RenderTypes.ABILITY_DEVELOPER, renderState.lightCoords, OverlayTexture.NO_OVERLAY, 0);
-            if (renderState.breakProgress != null) {
-            }
 
             poseStack.popPose();
         }

@@ -32,6 +32,8 @@ public final class AcademyCoremodProvider implements ICoreMod {
                 "org/academy/api/client/input/InputSystem");
         private final InputFieldOwnership inputFields = new InputFieldOwnership(BytecodeProvider::readSource);
         private final SovereigntySettings settings = SovereigntySettings.load(Path.of("config", "academy-server.json"));
+        private final boolean hackAllDamageVitalSuppression =
+                CustomHealthEntityIndex.loadHackAllDamageVitalSuppression(Path.of("config", "academy-server.json"));
         private final StartupClassIndexes.Indexes indexes;
         private final Set<String> vitalityTargets;
         private final Set<String> inputTargets;
@@ -60,6 +62,11 @@ public final class AcademyCoremodProvider implements ICoreMod {
             selected.addAll(indexes.deathCallbacks());
             selected.addAll(inputTargets);
             selected.addAll(attachmentTargets);
+            if (hackAllDamageVitalSuppression) {
+                selected.addAll(indexes.customHealth().targets());
+            } else {
+                selected.addAll(indexes.customHealth().damageCapTargets());
+            }
             targets = selected.stream().map(name -> Target.targetClass(name.replace('/', '.')))
                     .collect(Collectors.toUnmodifiableSet());
         }
@@ -102,6 +109,12 @@ public final class AcademyCoremodProvider implements ICoreMod {
                 case VectorHealthReadTransformer.LEDGER -> VectorHealthReadTransformer.apply(node);
                 case "net/minecraft/world/entity/Entity" -> MisakaProtectionTransformer.applyEntity(node);
                 case "net/minecraft/world/entity/Mob" -> MisakaProtectionTransformer.applyMob(node);
+            }
+            if (hackAllDamageVitalSuppression && indexes.customHealth().healthReadTargets().contains(name)) {
+                VectorHealthReadTransformer.applyOverride(node);
+            }
+            if (indexes.customHealth().damageCapTargets().contains(name)) {
+                ExternalDamageCapBypassTransformer.apply(node);
             }
             if (vitalityTargets.contains(name)) {
                 var index = indexes.vitality();

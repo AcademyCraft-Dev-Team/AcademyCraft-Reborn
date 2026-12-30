@@ -41,6 +41,7 @@ import org.academy.api.common.gson.TypeHandler;
 import org.academy.api.server.ability.AbilityCastPresentation;
 import org.academy.api.server.ability.ServerContext;
 import org.academy.api.server.ability.meltdowner.MeltdownerProjectileEffects;
+import org.academy.api.server.util.ServerPlayerUtil;
 import org.academy.api.server.vanilla.MinecraftServerContext;
 import org.academy.internal.common.ability.AbilityCategories;
 import org.academy.internal.common.ability.SkillNames;
@@ -109,6 +110,7 @@ public final class LightShield extends Skill {
         var key = getKey();
         AcademyCraftConfig.registerTypeHandler(key, Client.Config.Action.INSTANCE);
         Client.CONFIG = AcademyCraftClient.Config.INSTANCE.getConfig(key);
+        Client.CONFIG.copyLegacyKeyBinding(Client.KEY_NAME_END, Client.OLD_KEY_NAME_STOP);
         InputSystem.addKeyBinding(Client.KEY_NAME_START, Client.CONFIG.getKeyBinding(
                 Client.KEY_NAME_START,
                 InputSystem.combo(InputSystem.InputType.KEYBOARD, InputConstants.KEY_H, InputConstants.PRESS, 0)
@@ -137,6 +139,7 @@ public final class LightShield extends Skill {
         );
         public static final String KEY_NAME_START = SkillNames.LIGHT_SHIELD + "_start";
         public static final String KEY_NAME_END = SkillNames.LIGHT_SHIELD + "_end";
+        private static final String OLD_KEY_NAME_STOP = SkillNames.LIGHT_SHIELD + "_stop";
         public static Config CONFIG = new Config();
 
         private static void start() {
@@ -208,13 +211,16 @@ public final class LightShield extends Skill {
 
         @SubscribeEvent
         public static void onPlayerTick(PlayerTickEvent.Post event) {
-            if (event.getEntity() instanceof ServerPlayer player) migrateLegacySkills(player);
+            if (event.getEntity() instanceof ServerPlayer player && ServerPlayerUtil.isOnline(player)) {
+                migrateLegacySkills(player);
+            }
         }
 
         private static void migrateLegacySkills(ServerPlayer player) {
             if (MIGRATED_PLAYERS.contains(player)) return;
             var system = AbilitySystemServer.getSystem(player);
-            var playerData = system.getPlayerData(player.getUUID());
+            var playerData = system.findPlayerData(player.getUUID()).orElse(null);
+            if (playerData == null) return;
             var map = playerData.getMutableSkillDataMap();
             var changed = false;
 

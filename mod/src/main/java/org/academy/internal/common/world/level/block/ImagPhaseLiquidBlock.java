@@ -36,7 +36,7 @@ public final class ImagPhaseLiquidBlock extends LiquidBlock {
                 || !state.getFluidState().isSourceOfType(Fluids.IMAG_PHASE.get())) {
             return ItemStack.EMPTY;
         }
-        level.setBlock(pos, Blocks.AIR.defaultBlockState(), 11);
+        if (!level.setBlock(pos, Blocks.AIR.defaultBlockState(), 11)) return ItemStack.EMPTY;
         return new ItemStack(Items.IMAG_PHASE_UNIT.get());
     }
 }

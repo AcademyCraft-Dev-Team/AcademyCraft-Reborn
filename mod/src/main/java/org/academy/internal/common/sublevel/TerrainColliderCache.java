@@ -486,7 +486,7 @@ public final class TerrainColliderCache implements AutoCloseable {
         return new ChunkPlan(List.copyOf(chunks), bounded);
     }
 
-    static CoveragePlan planCoverage(Collection<AABB> activeBounds, int minHeight, int maxHeight) {
+    static CoveragePlan planCoverage(Collection<@Nullable AABB> activeBounds, int minHeight, int maxHeight) {
         var relevant = new ArrayList<AABB>();
         for (var bounds : activeBounds) {
             if (bounds != null && finite(bounds) && bounds.maxY > minHeight && bounds.minY < maxHeight) {
@@ -511,7 +511,7 @@ public final class TerrainColliderCache implements AutoCloseable {
         return new CoveragePlan(List.copyOf(required), List.copyOf(ordered), mandatory.bounded());
     }
 
-    static CoveragePlan planRequiredCoverage(Collection<AABB> activeBounds, int minHeight, int maxHeight) {
+    static CoveragePlan planRequiredCoverage(Collection<@Nullable AABB> activeBounds, int minHeight, int maxHeight) {
         var required = new LinkedHashSet<SectionKey>();
         boolean bounded = true;
         for (var raw : activeBounds) {
@@ -563,7 +563,7 @@ public final class TerrainColliderCache implements AutoCloseable {
         private int maxHeight;
         private @Nullable CoveragePlan cached;
 
-        CoveragePlan plan(Collection<AABB> bounds, int minHeight, int maxHeight) {
+        CoveragePlan plan(Collection<@Nullable AABB> bounds, int minHeight, int maxHeight) {
             var next = new ArrayList<SectionRange>(bounds.size());
             boolean valid = true;
             for (var raw : bounds) {

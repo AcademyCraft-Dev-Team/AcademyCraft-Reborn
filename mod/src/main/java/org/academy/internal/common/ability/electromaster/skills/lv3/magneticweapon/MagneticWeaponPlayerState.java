@@ -145,7 +145,7 @@ final class MagneticWeaponPlayerState implements AutoCloseable {
             var modifier = instance.getModifier(key.id());
             snapshots.put(key, new ModifierSnapshot(
                     modifier,
-                    modifier != null && instance.permanentModifiers.values().contains(modifier)
+                    modifier != null && instance.permanentModifiers.containsValue(modifier)
             ));
         }
         return snapshots;

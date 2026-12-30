@@ -53,8 +53,6 @@ public final class SolarGenRenderer implements BlockEntityRenderer<SolarGenBlock
 
         MODEL.setupAnim(renderState);
         nodeCollector.submitModel(MODEL, renderState, poseStack, RenderType.entityCutoutNoCull(R.textures.model.solar_gen), packedLight, packedOverlay, 0);
-        if (renderState.breakProgress != null) {
-        }
 
         poseStack.popPose();
     }

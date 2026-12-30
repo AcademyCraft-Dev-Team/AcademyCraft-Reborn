@@ -63,6 +63,7 @@ import org.academy.api.server.ability.AreaEffectTargets;
 import org.academy.api.server.ability.EntityAbilityService;
 import org.academy.api.server.ability.ServerAbilities;
 import org.academy.api.server.ability.WorldBlockTargets;
+import org.academy.api.server.util.ServerPlayerUtil;
 import org.academy.api.server.vanilla.MinecraftServerContext;
 import org.academy.internal.client.ability.SkillVfxStates;
 import org.academy.internal.client.hud.ability.ToggleStatusHud;
@@ -180,11 +181,7 @@ public class KineticEnergyApplied extends Skill {
         AcademyCraftConfig.registerTypeHandler(key, Client.Config.Action.INSTANCE);
         Client.CONFIG = AcademyCraftClient.Config.INSTANCE.getConfig(key);
         Client.registerSettings();
-        if (!Client.CONFIG.containsKeyBinding(Client.KEY_NAME_BLOCK_BREAK)
-                && Client.CONFIG.containsKeyBinding(Client.OLD_KEY_NAME_SHOCKWAVE_TOGGLE)) {
-            Client.CONFIG.setKeyBinding(Client.KEY_NAME_BLOCK_BREAK,
-                    Client.CONFIG.getKeyBinding(Client.OLD_KEY_NAME_SHOCKWAVE_TOGGLE));
-        }
+        Client.CONFIG.copyLegacyKeyBinding(Client.KEY_NAME_BLOCK_BREAK, Client.OLD_KEY_NAME_SHOCKWAVE_TOGGLE);
 
         InputSystem.addKeyBinding(Client.KEY_NAME_TOGGLE, Client.CONFIG.getKeyBinding(Client.KEY_NAME_TOGGLE,
                 InputSystem.combo(InputSystem.InputType.KEYBOARD, InputConstants.KEY_K,
@@ -508,7 +505,7 @@ public class KineticEnergyApplied extends Skill {
             }
         }
 
-        public static boolean tryReserveProgramImpacts(ServerPlayer player, @Nullable List<Integer> levels) {
+        public static boolean tryReserveProgramImpacts(ServerPlayer player, @Nullable List<@Nullable Integer> levels) {
             if (!canCreateProgramShockwave(player) || levels == null || levels.isEmpty()) return false;
             var costs = new ArrayList<Float>(levels.size());
             for (var level : levels) {
@@ -520,7 +517,7 @@ public class KineticEnergyApplied extends Skill {
 
         public static boolean tryReserveProgramImpactCosts(
                 ServerPlayer player,
-                @Nullable List<Float> costs
+                @Nullable List<@Nullable Float> costs
         ) {
             if (!canCreateProgramShockwave(player) || costs == null || costs.isEmpty()) return false;
             var charges = new ArrayList<ServerAbilities.TimedOccupationCharge>(costs.size());
@@ -845,7 +842,8 @@ public class KineticEnergyApplied extends Skill {
         private static void migrateLegacySkills(ServerPlayer player) {
             if (MIGRATED_PLAYERS.contains(player)) return;
             var system = AbilitySystemServer.getSystem(player);
-            var playerData = system.getPlayerData(player.getUUID());
+            var playerData = system.findPlayerData(player.getUUID()).orElse(null);
+            if (playerData == null) return;
 
             var map = playerData.getMutableSkillDataMap();
             var legacySuperposition = map.remove(LEGACY_KINETIC_SUPERPOSITION);
@@ -1044,7 +1042,7 @@ public class KineticEnergyApplied extends Skill {
 
         @SubscribeEvent
         public static void onPlayerTick(PlayerTickEvent.Post event) {
-            if (!(event.getEntity() instanceof ServerPlayer player)) return;
+            if (!(event.getEntity() instanceof ServerPlayer player) || !ServerPlayerUtil.isOnline(player)) return;
             Server.migrateLegacySkills(player);
             Server.tickBreakTasks(player);
 

@@ -232,7 +232,7 @@ public final class VectorBlast extends Skill {
                 EntityMotionGuard.runWithMotionSource(player, () -> target.setDeltaMovement(
                         target.getDeltaMovement().scale(0.25).add(impulse)));
                 target.hasImpulse = true;
-                if (target instanceof ServerPlayer victim) {
+                if (target instanceof ServerPlayer victim && victim.connection != null) {
                     victim.connection.send(new ClientboundSetEntityMotionPacket(victim));
                 }
             }

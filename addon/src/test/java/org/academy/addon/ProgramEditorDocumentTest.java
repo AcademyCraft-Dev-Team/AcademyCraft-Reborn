@@ -31,6 +31,11 @@ class ProgramEditorDocumentTest {
 
         var expected = new HashSet<>(PROGRAM_CATALOGS.commonTypes().keySet());
         expected.addAll(PROGRAM_CATALOGS.precision().categoryNodeTypes().keySet());
+        for (var source : PROGRAM_CATALOGS.all()) {
+            source.categoryNodeTypes().forEach((id, type) -> {
+                if (type instanceof ProgramRuntime.FactorNode<?>) expected.add(id);
+            });
+        }
         List.copyOf(expected).stream().map(PROGRAM_CATALOGS::variant)
                 .filter(Objects::nonNull).forEach(expected::add);
         assertEquals(expected, catalog.entries().stream()

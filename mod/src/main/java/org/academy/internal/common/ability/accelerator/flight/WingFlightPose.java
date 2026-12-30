@@ -41,19 +41,19 @@ public final class WingFlightPose {
 
     public static boolean usesCompactCollision(Player avatar) {
         return hasActiveWing(avatar)
-                && avatar.getData(AttachmentTypes.WING_FLIGHT_POSE.get()) == WingPose.FAST;
+                && avatar.getExistingData(AttachmentTypes.WING_FLIGHT_POSE.get()).orElse(WingPose.IDLE) == WingPose.FAST;
     }
 
     public static boolean hasActiveFlightPose(Player avatar) {
         return hasActiveWing(avatar)
-                && avatar.getData(AttachmentTypes.WING_FLIGHT_POSE.get()) != WingPose.IDLE;
+                && avatar.getExistingData(AttachmentTypes.WING_FLIGHT_POSE.get()).orElse(WingPose.IDLE) != WingPose.IDLE;
     }
 
     public static boolean hasActiveWing(Player avatar) {
-        return avatar.getData(AttachmentTypes.ACTIVATED_STORM_WING.get())
-                || avatar.getData(AttachmentTypes.ACTIVATED_BLACK_WING.get())
-                || avatar.getData(AttachmentTypes.ACTIVATED_WHITE_WING.get())
-                || avatar.getData(AttachmentTypes.ACTIVATED_PLATINUM_WING.get());
+        return Boolean.TRUE.equals(avatar.getExistingDataOrNull(AttachmentTypes.ACTIVATED_STORM_WING.get()))
+                || Boolean.TRUE.equals(avatar.getExistingDataOrNull(AttachmentTypes.ACTIVATED_BLACK_WING.get()))
+                || Boolean.TRUE.equals(avatar.getExistingDataOrNull(AttachmentTypes.ACTIVATED_WHITE_WING.get()))
+                || Boolean.TRUE.equals(avatar.getExistingDataOrNull(AttachmentTypes.ACTIVATED_PLATINUM_WING.get()));
     }
 
     public static void sync(ServerPlayer player, WingPose pose) {

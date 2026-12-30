@@ -28,6 +28,7 @@ import org.academy.internal.common.ability.teleport.chunk.ChunkLeapRegion;
 import org.academy.internal.common.ability.teleport.chunk.ChunkSwapService;
 import org.academy.internal.common.ability.teleport.chunk.ChunkTicketLeaseManager;
 import org.academy.internal.common.structure.StructureBackendRouter;
+import org.academy.internal.common.util.ServerHost;
 import org.jspecify.annotations.Nullable;
 import org.misaka.MisakaNetworkServer;
 
@@ -87,7 +88,7 @@ public final class ChunkMapViewService {
 
     public static void onViewRequest(@Nullable ServerPlayer player, ChunkLeapPackets.@Nullable ViewRequestPacket packet) {
         if (player == null || packet == null || packet.region() == null) return;
-        var server = player.serverLevel().getServer();
+        var server = ServerHost.server(player.serverLevel());
         if (server == null) return;
         var region = boundByViewDistance(player, packet.region());
         var level = server.getLevel(region.dimension());
@@ -354,7 +355,7 @@ public final class ChunkMapViewService {
         var advertisements = ADVERTISED_ENTITIES.get(player.getUUID());
         if (advertisements == null) return false;
         var advertisedAt = advertisements.get(new EntityAdvertisement(dimensionId, entityUuid));
-        var server = player.serverLevel().getServer();
+        var server = ServerHost.server(player.serverLevel());
         return advertisedAt != null && server != null
                 && server.getTickCount() - advertisedAt < ENTITY_ADVERTISEMENT_TTL_TICKS;
     }

@@ -5,6 +5,8 @@ import net.minecraft.world.entity.LivingEntity;
 import org.academy.api.server.entity.VitalSuppressionLease;
 import org.academy.api.server.entity.VitalSuppressionService.Provider;
 import org.academy.internal.common.ability.accelerator.reflection.VectorHealthLedger;
+import org.academy.internal.common.entitycontrol.BossBarSuppressionBridge;
+import org.academy.internal.common.entitycontrol.EntityControlApi;
 
 import java.util.function.DoublePredicate;
 import java.util.function.Supplier;
@@ -23,13 +25,24 @@ public final class VitalSuppressionServiceBinding implements Provider {
     @Override
     public VitalSuppressionLease acquireCommitted(LivingEntity subject, ResourceLocation source,
                                                          int durationTicks, float committedHealth) {
-        return VitalSuppressionRuntime.acquireCommitted(subject, source, durationTicks, committedHealth);
+        var lease = VitalSuppressionRuntime.acquireCommitted(subject, source, durationTicks, committedHealth);
+        BossBarSuppressionBridge.syncBossBars(subject);
+        return lease;
     }
 
     @Override
     public VitalSuppressionLease acquireExpected(LivingEntity subject, ResourceLocation source,
                                                         int durationTicks, float remainingHealth) {
-        return VitalSuppressionRuntime.acquireExpected(subject, source, durationTicks, remainingHealth);
+        if ("calibrated_storage".equals(EntityControlApi.describeTrueHealthLocator(subject))
+                && Float.isFinite(remainingHealth) && remainingHealth >= 0.0f) {
+            float current = EntityControlApi.getAuthoritativeHealth(subject);
+            if (Float.isFinite(current) && current > remainingHealth + 0.05f) {
+                EntityControlApi.setTrueHealth(subject, remainingHealth);
+            }
+        }
+        var lease = VitalSuppressionRuntime.acquireExpected(subject, source, durationTicks, remainingHealth);
+        BossBarSuppressionBridge.syncBossBars(subject);
+        return lease;
     }
 
     @Override

@@ -28,6 +28,7 @@ import net.minecraft.world.phys.AABB;
 import org.academy.api.common.misaka.MisakaNAT;
 import org.academy.api.common.wireless.WirelessUser;
 import org.academy.internal.common.misaka.MisakaNetworkPermission;
+import org.academy.internal.common.util.ServerHost;
 import org.academy.internal.common.world.inventory.AerospaceSignalCabinMenu;
 import org.academy.internal.common.world.item.LaserDesignatorItem;
 import org.academy.internal.common.world.level.block.AerospaceSignalCabinBlock;
@@ -201,7 +202,7 @@ public final class AerospaceSignalCabinBlockEntity extends MultiBlockEntity
         if (!(player instanceof ServerPlayer) || !(level instanceof ServerLevel sl) || connectedNodePos == null) {
             return false;
         }
-        var server = sl.getServer();
+        var server = ServerHost.server(sl);
         if (server == null) {
             return false;
         }
@@ -717,7 +718,7 @@ public final class AerospaceSignalCabinBlockEntity extends MultiBlockEntity
             return;
         }
         var sats = new ArrayList<ManagedSatRow>();
-        satChildren.get().stream().forEach(row -> sats.add(new ManagedSatRow(
+        satChildren.get().forEach(row -> sats.add(new ManagedSatRow(
                 row.getIntOr("index", 0),
                 row.getString("dim").orElse(""),
                 row.getString("phase").orElse(""),
@@ -734,7 +735,7 @@ public final class AerospaceSignalCabinBlockEntity extends MultiBlockEntity
         managedSatelliteList = List.copyOf(sats);
 
         var nets = new ArrayList<RetargetNetRow>();
-        input.childrenListOrEmpty(OPS_RETARGET_NETS).stream().forEach(row -> nets.add(new RetargetNetRow(
+        input.childrenListOrEmpty(OPS_RETARGET_NETS).forEach(row -> nets.add(new RetargetNetRow(
                 row.getString("name").orElse(""),
                 row.getString("display_name").orElse(row.getString("name").orElse("")),
                 row.getBooleanOr("current", false)
@@ -742,7 +743,7 @@ public final class AerospaceSignalCabinBlockEntity extends MultiBlockEntity
         retargetNetworkList = List.copyOf(nets);
 
         var lasers = new ArrayList<MisakaNetworkLasers.LaserRow>();
-        input.childrenListOrEmpty(OPS_REBIND_LASERS).stream().forEach(row ->
+        input.childrenListOrEmpty(OPS_REBIND_LASERS).forEach(row ->
                 row.getLong("pos").ifPresent(packed ->
                         lasers.add(new MisakaNetworkLasers.LaserRow(BlockPos.of(packed), row.getBooleanOr("ready", false)))
                 )

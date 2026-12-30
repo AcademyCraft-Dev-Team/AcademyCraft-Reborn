@@ -18,6 +18,8 @@ import net.minecraft.server.network.CommonListenerCookie;
 import net.minecraft.util.Mth;
 import net.minecraft.world.Container;
 import net.minecraft.world.entity.*;
+import net.minecraft.world.effect.MobEffectInstance;
+import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.ai.memory.MemoryModuleType;
 import net.minecraft.world.entity.boss.enderdragon.phases.EnderDragonPhase;
@@ -33,6 +35,7 @@ import net.neoforged.neoforge.gametest.GameTestHolder;
 import org.academy.AcademyCraft;
 import org.academy.addon.common.mentalout.control.*;
 import org.academy.addon.common.mentalout.targeting.MentaloutTargeting;
+import org.academy.api.common.ability.program.ProgramActionTransaction;
 import org.academy.api.common.entitycontrol.*;
 import org.academy.api.common.gametest.GameTestData;
 
@@ -264,6 +267,50 @@ public final class MentaloutGameTests {
     }
 
     private enum Scenario {
+        EMPOWERMENT_ROLLBACK("empowerment_rollback", 40) {
+            @Override
+            void run(GameTestHelper helper) {
+                var controller = createController(helper);
+                var other = createController(helper);
+                var original = helper.spawn(EntityType.ZOMBIE, 2, 2, 1);
+                var replacement = helper.spawn(EntityType.ZOMBIE, 4, 2, 1);
+                try {
+                    helper.assertTrue(MentaloutEmpowermentRuntime.startCoordinated(controller, original)
+                                    && MentaloutEmpowermentRuntime.startCoordinated(other, replacement),
+                            "Both initial links must be active");
+                    var originalAttack = original.getAttributeValue(Attributes.ATTACK_DAMAGE);
+                    var replacementAttack = replacement.getAttributeValue(Attributes.ATTACK_DAMAGE);
+                    controller.addEffect(new MobEffectInstance(MobEffects.NIGHT_VISION, 200, 0));
+
+                    var transaction = new ProgramActionTransaction();
+                    transaction.stage(1, MentaloutEmpowermentRuntime.coordinatedAction(controller, replacement));
+                    transaction.stage(2, MentaloutEmpowermentRuntime.wideAreaAction(controller, List.of(controller)));
+                    var result = transaction.commit();
+                    helper.assertTrue(!result.successful() && result.nodeId() == 2 && result.rollbackFailures() == 0,
+                            "A self-only roster must fail at the second action and roll back the first");
+                    helper.assertTrue(original.getUUID().equals(MentaloutEmpowermentRuntime.coordinatedTargetOf(controller))
+                                    && replacement.getUUID().equals(MentaloutEmpowermentRuntime.coordinatedTargetOf(other)),
+                            "Rollback must restore both controllers' links");
+                    helper.assertTrue(original.getAttributeValue(Attributes.ATTACK_DAMAGE) == originalAttack
+                                    && replacement.getAttributeValue(Attributes.ATTACK_DAMAGE) == replacementAttack,
+                            "Rollback must restore both attack modifiers");
+                    helper.assertTrue(!replacement.hasEffect(MobEffects.NIGHT_VISION),
+                            "A failed action sequence must not publish mirrored effects");
+
+                    var retry = new ProgramActionTransaction();
+                    retry.stage(1, MentaloutEmpowermentRuntime.coordinatedAction(controller, replacement));
+                    helper.assertTrue(retry.commit().successful() && !replacement.hasEffect(MobEffects.NIGHT_VISION),
+                            "Mirrored effects must wait for release");
+                    retry.release();
+                    helper.assertTrue(replacement.hasEffect(MobEffects.NIGHT_VISION),
+                            "Release must publish the new controller's effects");
+                } finally {
+                    MentaloutEmpowermentRuntime.stop(controller);
+                    MentaloutEmpowermentRuntime.stop(other);
+                }
+                helper.succeed();
+            }
+        },
         WORK_ENDURANCE("work_endurance", 72500) {
             @Override
             void run(GameTestHelper helper) {

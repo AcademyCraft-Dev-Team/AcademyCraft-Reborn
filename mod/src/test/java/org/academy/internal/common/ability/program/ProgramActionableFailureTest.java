@@ -66,11 +66,11 @@ class ProgramActionableFailureTest {
     @Test
     void textCutSeparatesUnpairedReversedAndOverlappingIntervals() {
         assertFailure(ProgramVmDiagnostic.TEXT_CUT_UNPAIRED, "end",
-                () -> ProgramFactorSpatialNodes.cutText("abcdef", List.of(number(1)), List.of()));
+                () -> ProgramFactorSpatialNodes.cutText("sample", List.of(number(1)), List.of()));
         assertFailure(ProgramVmDiagnostic.TEXT_CUT_ORDER, "end",
-                () -> ProgramFactorSpatialNodes.cutText("abcdef", List.of(number(4)), List.of(number(2))));
+                () -> ProgramFactorSpatialNodes.cutText("sample", List.of(number(4)), List.of(number(2))));
         assertFailure(ProgramVmDiagnostic.TEXT_CUT_OVERLAP, null,
-                () -> ProgramFactorSpatialNodes.cutText("abcdef",
+                () -> ProgramFactorSpatialNodes.cutText("sample",
                         List.of(number(1), number(2)), List.of(number(5), number(6))));
     }
 

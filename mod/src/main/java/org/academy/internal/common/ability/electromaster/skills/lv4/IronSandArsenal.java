@@ -3,6 +3,7 @@ package org.academy.internal.common.ability.electromaster.skills.lv4;
 import org.lwjgl.glfw.GLFW;
 import org.academy.api.common.ability.SkillCastPoseId;
 import org.academy.api.server.ability.AbilityCastPresentation;
+import org.academy.api.server.util.ServerPlayerUtil;
 import org.academy.internal.client.render.vfx.ElectromasterWeaponVfx;
 
 import com.mojang.blaze3d.platform.InputConstants;
@@ -103,6 +104,8 @@ public class IronSandArsenal extends Skill {
                     Server.syncData(player);
                     var packet = new SweepVisualPacket(player.getId());
                     for (var observer : player.serverLevel().players()) {
+                if (!ServerPlayerUtil.isOnline(observer)) continue;
+                        if (!ServerPlayerUtil.isOnline(observer)) continue;
                         if (observer.distanceToSqr(player) <= 128 * 128) MisakaNetworkServer.send(observer, packet);
                     }
                 });
@@ -500,6 +503,7 @@ public class IronSandArsenal extends Skill {
 
         private static void broadcast(ServerPlayer player, DefenseVisualPacket packet) {
             for (var observer : player.serverLevel().players()) {
+                if (!ServerPlayerUtil.isOnline(observer)) continue;
                 if (observer.distanceToSqr(player) <= 64 * 64) MisakaNetworkServer.send(observer, packet);
             }
         }
@@ -577,7 +581,9 @@ public class IronSandArsenal extends Skill {
 
         @SubscribeEvent
         public static void playerTick(PlayerTickEvent.Post event) {
-            if (event.getEntity() instanceof ServerPlayer player) Server.syncData(player);
+            if (event.getEntity() instanceof ServerPlayer player && ServerPlayerUtil.isOnline(player)) {
+                Server.syncData(player);
+            }
         }
     }
 

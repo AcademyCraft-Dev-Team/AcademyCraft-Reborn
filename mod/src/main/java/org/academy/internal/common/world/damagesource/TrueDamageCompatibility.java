@@ -24,8 +24,7 @@ public final class TrueDamageCompatibility {
         protected Boolean computeValue(Class<?> type) {
             try {
                 return type.getMethod(
-                        "hurtServer",
-                        ServerLevel.class,
+                        "hurt",
                         DamageSource.class,
                         float.class
                 ).getDeclaringClass() != LivingEntity.class;

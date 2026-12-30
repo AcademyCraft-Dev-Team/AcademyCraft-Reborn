@@ -6,6 +6,7 @@ import org.academy.AcademyCraft;
 import org.academy.api.common.misaka.MisakaComputeAccess;
 import org.academy.api.common.misaka.MisakaNAT;
 import org.academy.internal.common.misaka.MisakaNetworkPermission;
+import org.academy.internal.common.util.ServerHost;
 import org.academy.internal.common.world.entity.misaka.favor.FavorService;
 import org.academy.internal.server.world.level.storage.MisakaNetworkAllocations;
 import org.academy.internal.server.world.level.storage.MisakaNetworkGovernance;
@@ -284,7 +285,7 @@ public final class MisakaComputeContribution {
         if (player == null || networkId == null) {
             return;
         }
-        var server = player.serverLevel().getServer();
+        var server = ServerHost.server(player.serverLevel());
         if (server == null) {
             return;
         }
@@ -451,14 +452,14 @@ public final class MisakaComputeContribution {
     private static Set<String> sharedAccessNames(
             @Nullable MisakaNetworkGovernance governance,
             @Nullable UUID networkId,
-            Set<String> demandNames,
+            Set<@Nullable String> demandNames,
             Map<String, ServerPlayer> playerByName
     ) {
         var access = new HashSet<String>();
         if (governance == null || networkId == null) {
             return access;
         }
-        for (String name : demandNames) {
+        for (var name : demandNames) {
             if (name == null || name.isEmpty()) {
                 continue;
             }
@@ -565,10 +566,10 @@ public final class MisakaComputeContribution {
         }
     }
 
-    public static void refreshCpForNames(MinecraftServer server, Iterable<String> names) {
+    public static void refreshCpForNames(MinecraftServer server, Iterable<@Nullable String> names) {
         var academy = server.getAcademyCraftServer();
         var ability = academy.getAbilitySystemServer();
-        for (String name : names) {
+        for (var name : names) {
             if (name == null || name.isEmpty()) {
                 continue;
             }

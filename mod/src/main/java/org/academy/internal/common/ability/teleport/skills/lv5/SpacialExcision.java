@@ -55,6 +55,7 @@ import org.academy.api.server.ability.AbilityCastPresentation;
 import org.academy.api.server.ability.CoordinatedEmpowermentQuery;
 import org.academy.api.server.ability.ServerContext;
 import org.academy.api.server.effect.EntityCutEffects;
+import org.academy.api.server.util.ServerPlayerUtil;
 import org.academy.api.server.vanilla.MinecraftServerContext;
 import org.academy.internal.client.render.effect.FrameContext;
 import org.academy.internal.client.render.effect.FrameProjectionContext;
@@ -2835,7 +2836,7 @@ public final class SpacialExcision extends Skill {
                     segment.start(), segment.end(), distance));
             target.hurtMarked = true;
             target.resetFallDistance();
-            if (target instanceof ServerPlayer targetPlayer) {
+            if (target instanceof ServerPlayer targetPlayer && targetPlayer.connection != null) {
                 targetPlayer.connection.send(new ClientboundSetEntityMotionPacket(targetPlayer));
             }
         }
@@ -2895,6 +2896,7 @@ public final class SpacialExcision extends Skill {
             if (!Double.isFinite(lengthSquared) || lengthSquared <= 0.0) return;
             var rangeSquared = OBSERVER_RANGE * OBSERVER_RANGE;
             for (var observer : sourceLevel.players()) {
+                if (!ServerPlayerUtil.isOnline(observer)) continue;
                 var along = observer.position().subtract(segment.start()).dot(delta) / lengthSquared;
                 along = Math.clamp(along, 0.0, 1.0);
                 var closest = segment.start().add(delta.scale(along));

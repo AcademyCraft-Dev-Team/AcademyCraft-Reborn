@@ -54,15 +54,7 @@ public final class SurvivalDefenseRuntime {
         var contribution = new Contribution(leaseId, profile, origin);
         var entry = ENTRIES.compute(entity.getUUID(), (unused, current) -> {
             var result = current == null ? new Entry(entity) : current;
-            synchronized (result) {
-                var previous = result.entity.get();
-                if (previous != entity) {
-                    result.entity = new WeakReference<>(entity);
-                    result.lastStableHealth = safeAuthoritativeHealth(entity, profile.minimumHealth());
-                }
-                result.contributions.put(leaseId, contribution);
-                result.publishDefense();
-            }
+            result.addContribution(entity, contribution);
             return result;
         });
         maintain(entity, entry);
@@ -139,11 +131,7 @@ public final class SurvivalDefenseRuntime {
     public static void shutdown() {
         requireAcademyCaller("shutdown");
         for (var entry : ENTRIES.values()) {
-            synchronized (entry) {
-                entry.contributions.values().forEach(contribution -> contribution.active = false);
-                entry.contributions.clear();
-                entry.defense = EMPTY_DEFENSE;
-            }
+            entry.deactivateAll();
         }
         ENTRIES.clear();
     }
@@ -332,11 +320,7 @@ public final class SurvivalDefenseRuntime {
 
     private static void retireEntry(UUID entityId, Entry entry) {
         if (!ENTRIES.remove(entityId, entry)) return;
-        synchronized (entry) {
-            entry.contributions.values().forEach(contribution -> contribution.active = false);
-            entry.contributions.clear();
-            entry.defense = EMPTY_DEFENSE;
-        }
+        entry.deactivateAll();
     }
 
     record EffectiveDefense(
@@ -362,6 +346,21 @@ public final class SurvivalDefenseRuntime {
         private Entry(LivingEntity entity) {
             this.entity = new WeakReference<>(entity);
             lastStableHealth = safeAuthoritativeHealth(entity, 1.0f);
+        }
+
+        private synchronized void addContribution(LivingEntity subject, Contribution contribution) {
+            if (entity.get() != subject) {
+                entity = new WeakReference<>(subject);
+                lastStableHealth = safeAuthoritativeHealth(subject, contribution.profile.minimumHealth());
+            }
+            contributions.put(contribution.id, contribution);
+            publishDefense();
+        }
+
+        private synchronized void deactivateAll() {
+            contributions.values().forEach(contribution -> contribution.active = false);
+            contributions.clear();
+            defense = EMPTY_DEFENSE;
         }
 
         private void publishDefense() {

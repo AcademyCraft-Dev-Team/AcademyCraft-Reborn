@@ -36,7 +36,12 @@ public final class AbilityProgramDefinitions {
         Objects.requireNonNull(definition, "definition");
         var result = new LinkedHashMap<>(DEFINITIONS);
         result.put(definition.category(), definition);
-        DEFINITIONS = Map.copyOf(result);
+        publish(result);
+    }
+
+    private static void publish(Map<ResourceLocation, AbilityProgramDefinition> definitions) {
+        for (var entry : definitions.values()) entry.editorCatalog().includeForeignFactors(definitions.values());
+        DEFINITIONS = Map.copyOf(definitions);
     }
 
     public static synchronized void includeRegisteredCategories() {
@@ -62,7 +67,7 @@ public final class AbilityProgramDefinitions {
                     Map.of(profile.entryNode().location(), entry), unused -> null, editor,
                     profile.limits(), profile.spatialLimits()));
         }
-        DEFINITIONS = Map.copyOf(result);
+        publish(result);
     }
 
     public static @Nullable AbilityProgramDefinition find(ResourceLocation category) {

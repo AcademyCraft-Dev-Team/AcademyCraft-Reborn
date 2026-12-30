@@ -11,6 +11,7 @@ import org.academy.api.common.ability.program.registry.CommonProgramNodeIds;
 import org.academy.internal.common.ability.aeromanip.program.AeromanipProgramNodeIds;
 import org.academy.internal.common.ability.electromaster.program.ElectromasterProgramNodeIds;
 import org.academy.internal.common.ability.program.*;
+import org.academy.internal.common.ability.program.registry.AbilityProgramDefinition;
 import org.academy.internal.common.ability.program.registry.CommonProgramNodeCatalog;
 import org.academy.api.server.ability.program.ProgramSkillCasting;
 import org.jspecify.annotations.Nullable;
@@ -24,40 +25,71 @@ public final class ProgramEditorNodeCatalog implements ProgramCatalogs.Catalog {
             .thenComparing(entry -> entry.id().toString());
     private final ResourceLocation category;
     private final Map<ResourceLocation, Entry> entries;
-    private final List<Entry> orderedEntries;
+    private volatile CatalogView view;
+
+    private record CatalogView(Map<ResourceLocation, Entry> foreign, List<Entry> ordered) {
+    }
 
     public ProgramEditorNodeCatalog(ResourceLocation category, Map<ResourceLocation, Entry> entries) {
         this.category = category;
         this.entries = Map.copyOf(entries);
-        orderedEntries = entries.values().stream()
-                .sorted(PRESENTATION_ORDER)
-                .toList();
+        view = catalogView(Map.of());
+    }
+
+    private CatalogView catalogView(Map<ResourceLocation, Entry> foreign) {
+        var ordered = new ArrayList<>(entries.values());
+        ordered.addAll(foreign.values());
+        ordered.sort(PRESENTATION_ORDER);
+        return new CatalogView(Map.copyOf(foreign), List.copyOf(ordered));
     }
 
     public ResourceLocation category() {
         return category;
     }
 
+    public void includeForeignFactors(Collection<AbilityProgramDefinition> definitions) {
+        var hidden = builder(category);
+        for (var definition : definitions) {
+            definition.categoryNodeTypes().forEach((id, type) -> {
+                if (!(type instanceof ProgramRuntime.FactorNode<?>) || type.scope().allowsCategory(category)
+                        || entries.containsKey(id)) return;
+                var source = Objects.requireNonNull(definition.editorCatalog().entry(id));
+                var defaults = source.defaultConfiguration();
+                if (defaults.isJsonObject()) defaults.getAsJsonObject().remove(ProgramGroupAction.MODE);
+                hidden.addCoreNode(id, type, defaults);
+            });
+        }
+        view = catalogView(hidden.entries);
+    }
+
+    public @Nullable ProgramNodeType<?> foreignFactor(ResourceLocation id) {
+        var entry = view.foreign().get(id);
+        return entry == null ? null : entry.type();
+    }
+
     public List<Entry> entries() {
-        var resolved = resolvedEntries();
-        if (resolved == entries) return orderedEntries;
-        return resolved.values().stream()
+        if (ProgramNodeExtensionIndex.snapshot(category).registrations().isEmpty()) return view.ordered();
+        return resolvedEntries().values().stream()
                 .sorted(PRESENTATION_ORDER)
                 .toList();
     }
 
     public @Nullable Entry entry(ResourceLocation id) {
-        return resolvedEntries().get(id);
+        var entry = entries.get(id);
+        if (entry != null) return entry;
+        entry = view.foreign().get(id);
+        if (entry != null) return entry;
+        return ProgramNodeExtensionIndex.snapshot(category).find(id) == null ? null : resolvedEntries().get(id);
     }
 
     @Override
     public @Nullable ProgramNodeType<?> find(ResourceLocation id) {
-        var entry = resolvedEntries().get(id);
+        var entry = entry(id);
         return entry == null ? null : entry.type();
     }
 
     public @Nullable ProgramNodeSchema schema(ResourceLocation id, JsonElement configuration) {
-        var entry = resolvedEntries().get(id);
+        var entry = entry(id);
         return entry == null ? null : decodeSchema(entry.type(), configuration);
     }
 
@@ -65,14 +97,14 @@ public final class ProgramEditorNodeCatalog implements ProgramCatalogs.Catalog {
             ResourceLocation id,
             JsonElement configuration
     ) {
-        var entry = resolvedEntries().get(id);
+        var entry = entry(id);
         return entry == null ? null : normalize(entry.type(), configuration);
     }
 
     private Map<ResourceLocation, Entry> resolvedEntries() {
         var extensions = ProgramNodeExtensionIndex.snapshot(category).registrations();
-        if (extensions.isEmpty()) return entries;
         var resolved = new HashMap<>(entries);
+        resolved.putAll(view.foreign());
         for (var registration : extensions) {
             if (resolved.containsKey(registration.id())) continue;
             var metadata = registration.editorMetadata();

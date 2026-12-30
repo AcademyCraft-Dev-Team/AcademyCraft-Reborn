@@ -137,6 +137,12 @@ final class PrecisionProgramExecutionBridge {
         return ReplayResult.failure(diagnostic, result.nodeId(), result.diagnostic());
     }
 
+    private static ServerPlayer controller(Frame frame) {
+        var env = frame.environment(NativeEnvironment.class).orElseThrow();
+        if (env.runtimeView.caster() instanceof ServerPlayer player) return player;
+        throw new IllegalStateException("Empowerment requires a server player");
+    }
+
     private static Map<ResourceLocation, NodeHandler<?>> createPrecisionExecutors() {
         var result = new HashMap<ResourceLocation, NodeHandler<?>>();
         result.put(PrecisionProgramNodeIds.FILTER_MENTAL_IMMUNITY,
@@ -144,47 +150,17 @@ final class PrecisionProgramExecutionBridge {
                         target -> target instanceof LivingEntity living && MentalControlApi.hasMentalProtection(living)));
         result.put(PrecisionProgramNodeIds.COORDINATED_EMPOWER, (context, unused, inputs) -> {
             var frame = context.attachment(Frame.class).orElseThrow();
-            var env = frame.environment(NativeEnvironment.class).orElse(null);
-            if (env == null || !(env.runtimeView.caster() instanceof ServerPlayer player)) {
-                return ProgramNodeStep.next("flow");
-            }
-            var targetObj = inputs.requireCompatible("target", ProgramValueTypes.ENTITY_REFERENCE).value();
-            if (targetObj instanceof LivingEntity living) {
-                frame.stage(context, new ProgramActionTransaction.ProgramAction() {
-                    @Override public void validate() {}
-                    @Override public ProgramActionTransaction.Undo apply() {
-                        MentaloutEmpowermentRuntime
-                                .startCoordinated(player, living);
-                        return () -> MentaloutEmpowermentRuntime
-                                .stop(player);
-                    }
-                });
-            }
+            var target = inputs.requireCompatible("target", ProgramValueTypes.ENTITY_REFERENCE).value();
+            if (!(target instanceof LivingEntity living)) throw new IllegalArgumentException("Expected living target");
+            frame.stage(context, MentaloutEmpowermentRuntime.coordinatedAction(controller(frame), living));
             return ProgramNodeStep.next("flow");
         });
         result.put(PrecisionProgramNodeIds.WIDE_AREA_EMPOWER, (context, unused, inputs) -> {
             var frame = context.attachment(Frame.class).orElseThrow();
-            var env = frame.environment(NativeEnvironment.class).orElse(null);
-            if (env == null || !(env.runtimeView.caster() instanceof ServerPlayer player)) {
-                return ProgramNodeStep.next("flow");
-            }
-            var rawValue = inputs.requireCompatible("subjects", ProgramValueTypes.ENTITY_SET).value();
-            var rawSet = rawValue instanceof Collection<?> col ? col : List.of();
-            var targets = new ArrayList<LivingEntity>();
-            for (var item : rawSet) {
-                if (item instanceof LivingEntity living) targets.add(living);
-            }
-            if (!targets.isEmpty()) {
-                frame.stage(context, new ProgramActionTransaction.ProgramAction() {
-                    @Override public void validate() {}
-                    @Override public ProgramActionTransaction.Undo apply() {
-                        MentaloutEmpowermentRuntime
-                                .startWideArea(player, targets);
-                        return () -> MentaloutEmpowermentRuntime
-                                .stop(player);
-                    }
-                });
-            }
+            var value = inputs.requireCompatible("subjects", ProgramValueTypes.ENTITY_SET).value();
+            if (!(value instanceof Collection<?> subjects)) throw new IllegalArgumentException("Expected entity set");
+            var targets = subjects.stream().filter(LivingEntity.class::isInstance).map(LivingEntity.class::cast).toList();
+            frame.stage(context, MentaloutEmpowermentRuntime.wideAreaAction(controller(frame), targets));
             return ProgramNodeStep.next("flow");
         });
         for (var kind : PrecisionGraph.NodeKind.values()) {

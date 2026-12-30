@@ -106,11 +106,7 @@ public final class EnderDragonMentalControlAdapter implements MentalControlAdapt
             case ControlDirective.LookAt lookAt -> new LookBinding(dragon, lookAt.targetUuid());
             case ControlDirective.DirectControl ignored -> new DirectBinding(dragon);
             case ControlDirective.Guard guard -> new GuardBinding(
-                    dragon,
-                    context.controller(),
-                    guard.destination(),
-                    guard.detectionRadius(),
-                    guard.arrivalRadius()
+                    dragon, context.controller(), guard
             );
         };
     }
@@ -339,6 +335,8 @@ public final class EnderDragonMentalControlAdapter implements MentalControlAdapt
         private final double detectionRadius;
         private final double detectionRadiusSqr;
         private final double arrivalRadiusSqr;
+        private final double pursuitRadiusSqr;
+        private final Vec3 stationOffset;
         private @Nullable LivingEntity threat;
         private boolean complete;
         private @Nullable ControlFailureReason failureReason;
@@ -347,16 +345,16 @@ public final class EnderDragonMentalControlAdapter implements MentalControlAdapt
         private GuardBinding(
                 EnderDragon dragon,
                 ServerPlayer controller,
-                ControlDestination destination,
-                double detectionRadius,
-                double arrivalRadius
+                ControlDirective.Guard guard
         ) {
             this.dragon = dragon;
             this.controller = controller;
-            this.destination = destination;
-            this.detectionRadius = detectionRadius;
+            destination = guard.destination();
+            detectionRadius = guard.detectionRadius();
             detectionRadiusSqr = detectionRadius * detectionRadius;
-            arrivalRadiusSqr = arrivalRadius * arrivalRadius;
+            arrivalRadiusSqr = guard.arrivalRadius() * guard.arrivalRadius();
+            pursuitRadiusSqr = guard.pursuitRadius() * guard.pursuitRadius();
+            stationOffset = guard.stationOffset();
         }
 
         @Override
@@ -380,13 +378,14 @@ public final class EnderDragonMentalControlAdapter implements MentalControlAdapt
                 return;
             }
             MentalControlRuntime.updateGuardTarget(dragon, null);
-            if (dragon.position().distanceToSqr(anchor.position()) <= arrivalRadiusSqr) {
+            var station = anchor.position().add(stationOffset);
+            if (dragon.position().distanceToSqr(station) <= arrivalRadiusSqr) {
                 dragon.setDeltaMovement(dragon.getDeltaMovement().scale(0.25));
                 setFlightTarget(dragon, dragon.position());
             } else {
-                steerFlight(dragon, anchor.position());
-                setFlightTarget(dragon, anchor.position());
-                advanceFlight(dragon, anchor.position(), 0.10);
+                steerFlight(dragon, station);
+                setFlightTarget(dragon, station);
+                advanceFlight(dragon, station, 0.10);
             }
         }
 
@@ -407,7 +406,8 @@ public final class EnderDragonMentalControlAdapter implements MentalControlAdapt
             if (candidate == null || candidate == dragon || candidate == controller
                     || !candidate.isAlive() || candidate.isRemoved()
                     || candidate.level() != dragon.level()
-                    || candidate.position().distanceToSqr(anchor.position()) > detectionRadiusSqr
+                    || candidate.position().distanceToSqr(anchor.position()) > pursuitRadiusSqr
+                    || candidate != threat && candidate.position().distanceToSqr(anchor.position()) > detectionRadiusSqr
                     || COMBAT.areAllied(controller, candidate)
                     || COMBAT.preventsFriendlyFire(controller, candidate)
                     || COMBAT.areAllied(dragon, candidate)

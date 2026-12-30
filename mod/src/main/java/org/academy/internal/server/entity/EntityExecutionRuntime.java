@@ -22,6 +22,7 @@ import org.academy.api.server.ability.AcceleratorVisualEffects;
 import org.academy.api.server.ability.program.PrecisionTarget;
 import org.academy.api.server.damage.HealthDamageObservations;
 import org.academy.api.server.entity.*;
+import org.academy.api.server.util.ServerPlayerUtil;
 import org.academy.internal.common.ability.Skills;
 import org.academy.internal.common.ability.program.ProgramDamage;
 import org.academy.internal.common.authority.CallerAuthority;
@@ -517,6 +518,7 @@ public final class EntityExecutionRuntime {
         private void broadcast(int phase, int delayTicks) {
             var packet = EntityExecutionStatePacket.of(context, phase, delayTicks);
             for (var observer : level.players()) {
+                if (!ServerPlayerUtil.isOnline(observer)) continue;
                 if (phase == EntityExecutionStatePacket.REMOVED && removalBroadcastStarted) {
                     if (!waitingClients.contains(observer.getUUID())) continue;
                 } else {

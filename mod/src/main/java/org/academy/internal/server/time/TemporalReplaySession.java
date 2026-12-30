@@ -193,7 +193,7 @@ final class TemporalReplaySession implements TemporalTimeline {
         for (var uuid : continuous) {
             var entity = level.getEntity(uuid);
             if (!eligible(entity)) continue;
-            if (entity instanceof ServerPlayer player) {
+            if (entity instanceof ServerPlayer player && player.connection != null) {
                 player.connection.teleport(player.getX(), player.getY(), player.getZ(), player.getYRot(), player.getXRot());
                 player.connection.send(new ClientboundSetEntityMotionPacket(player));
             }

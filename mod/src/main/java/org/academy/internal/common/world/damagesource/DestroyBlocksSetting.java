@@ -16,6 +16,7 @@ import org.academy.api.common.ability.Skill;
 import org.academy.api.server.ability.SkillTuning;
 import org.academy.internal.common.attachment.AttachmentTypes;
 import org.academy.internal.common.network.PacketTypes;
+import org.academy.internal.common.util.ServerHost;
 import org.academy.internal.server.ability.AbilityEffectPolicy;
 import org.academy.internal.server.ability.SkillTuningCore;
 import org.misaka.MisakaNetworkServer;
@@ -57,7 +58,7 @@ public final class DestroyBlocksSetting {
     }
 
     public static boolean isDestroyBlocksEnabled(Player player) {
-        return player.getData(AttachmentTypes.DESTROY_BLOCKS_ENABLED.get());
+        return player.getExistingData(AttachmentTypes.DESTROY_BLOCKS_ENABLED.get()).orElse(true);
     }
 
     public static boolean canDestroyBlocks(ServerPlayer player) {
@@ -69,7 +70,7 @@ public final class DestroyBlocksSetting {
 
     public static boolean isServerBlockDestructionAllowed(Level level) {
         try {
-            var server = level.getServer();
+            var server = ServerHost.server(level);
             if (server == null) return true;
             return server.getAcademyCraftServer().getGenericConfig().general.blockDestruction;
         } catch (Throwable ignored) {
@@ -78,8 +79,8 @@ public final class DestroyBlocksSetting {
     }
 
     public static boolean isSkillDestroyBlocksEnabled(Player player, Skill skill) {
-        return player.getData(AttachmentTypes.SKILL_DESTROY_BLOCKS_ENABLED.get())
-                .getOrDefault(skill.getKeyString(), true);
+        var settings = player.getExistingDataOrNull(AttachmentTypes.SKILL_DESTROY_BLOCKS_ENABLED.get());
+        return settings == null || settings.getOrDefault(skill.getKeyString(), true);
     }
 
     public static boolean supportsSkillBlockDestruction(Skill skill) {
@@ -107,7 +108,7 @@ public final class DestroyBlocksSetting {
             return SkillTuning.clientBlockDestructionAllowed(skill);
         }
         try {
-            var server = player.level().getServer();
+            var server = ServerHost.server(player.level());
             if (server == null) return true;
             return SkillTuningCore.allowBlockDestruction(
                     server.getAcademyCraftServer().getAbilityConfig(), skill);

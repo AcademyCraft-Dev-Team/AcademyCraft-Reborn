@@ -10,6 +10,7 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.phys.Vec3;
+import org.academy.api.server.util.ServerPlayerUtil;
 import org.academy.internal.common.ability.electromaster.skills.lv3.MagnetManipulation;
 import org.academy.internal.server.ability.electromaster.SupportReference;
 import org.jspecify.annotations.Nullable;
@@ -66,6 +67,7 @@ public final class MagneticSupportPacket extends Packet<ClientPacketListener, Ma
         var packet = new MagneticSupportPacket(level.dimension().location(), subject.getId(), support != null,
                 support == null ? Vec3.ZERO : support.closestPoint(), support == null ? Direction.UP : support.face());
         for (var observer : level.players()) {
+            if (!ServerPlayerUtil.isOnline(observer)) continue;
             if (observer.distanceToSqr(subject) <= 96 * 96) MisakaNetworkServer.send(observer, packet);
         }
     }

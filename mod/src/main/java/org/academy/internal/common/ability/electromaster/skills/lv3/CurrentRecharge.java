@@ -34,6 +34,7 @@ import org.academy.api.common.ability.data.SkillData;
 import org.academy.api.common.gson.TypeHandler;
 import org.academy.api.server.ability.AbilityCastPresentation;
 import org.academy.api.server.ability.ServerContext;
+import org.academy.api.server.util.ServerPlayerUtil;
 import org.academy.api.server.vanilla.MinecraftServerContext;
 import org.academy.internal.client.hud.ability.ToggleStatusHud;
 import org.academy.internal.common.ability.AbilityCategories;
@@ -83,6 +84,8 @@ public final class CurrentRecharge extends Skill {
         var key = getKey();
         AcademyCraftConfig.registerTypeHandler(key, Client.Config.Action.INSTANCE);
         Client.CONFIG = AcademyCraftClient.Config.INSTANCE.getConfig(key);
+        Client.CONFIG.copyLegacyKeyBinding(Client.KEY_NAME_START, Client.OLD_KEY_NAME_START);
+        Client.CONFIG.copyLegacyKeyBinding(Client.KEY_NAME_END, Client.OLD_KEY_NAME_STOP);
         InputSystem.addKeyBinding(Client.KEY_NAME_START,
                 Client.CONFIG.getKeyBinding(Client.KEY_NAME_START,
                         InputSystem.combo(InputSystem.InputType.KEYBOARD, InputConstants.KEY_H,
@@ -114,6 +117,8 @@ public final class CurrentRecharge extends Skill {
         );
         public static final String KEY_NAME_START = SkillNames.CURRENT_RECHARGE + "_start";
         public static final String KEY_NAME_END = SkillNames.CURRENT_RECHARGE + "_end";
+        private static final String OLD_KEY_NAME_START = SkillNames.CURRENT_RECHARGE + ".use";
+        private static final String OLD_KEY_NAME_STOP = SkillNames.CURRENT_RECHARGE + ".stop";
         public static Config CONFIG = new Config();
         private static boolean active;
 
@@ -296,7 +301,8 @@ public final class CurrentRecharge extends Skill {
         private static void migrateLegacySkill(ServerPlayer player) {
             if (MIGRATED_PLAYERS.contains(player)) return;
             var system = AbilitySystemServer.getSystem(player);
-            var playerData = system.getPlayerData(player.getUUID());
+            var playerData = system.findPlayerData(player.getUUID()).orElse(null);
+            if (playerData == null) return;
             var map = playerData.getMutableSkillDataMap();
             var legacy = map.remove(LEGACY_PULSE_CHARGE);
             if (legacy != null) {
@@ -568,7 +574,9 @@ public final class CurrentRecharge extends Skill {
 
         @SubscribeEvent
         public static void onPlayerTick(PlayerTickEvent.Post event) {
-            if (event.getEntity() instanceof ServerPlayer player) Server.migrateLegacySkill(player);
+            if (event.getEntity() instanceof ServerPlayer player && ServerPlayerUtil.isOnline(player)) {
+                Server.migrateLegacySkill(player);
+            }
         }
     }
 

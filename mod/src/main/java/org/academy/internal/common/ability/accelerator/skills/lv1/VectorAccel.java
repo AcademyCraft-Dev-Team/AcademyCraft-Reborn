@@ -7,6 +7,7 @@ import net.minecraft.client.Camera;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.client.renderer.RenderType;
+import net.minecraft.core.BlockPos;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.game.ClientboundSetEntityMotionPacket;
 import net.minecraft.server.level.ServerLevel;
@@ -18,6 +19,7 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.level.ClipContext;
+import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
@@ -253,7 +255,7 @@ public final class VectorAccel extends Skill {
                     var nextOnGround = landed
                             || (currentVel.y <= 0.0
                             && !level.noCollision(player, movedBox.move(0.0, -1.0e-4, 0.0)));
-                    currentVel = advanceVelocity(currentVel, simulatedOnGround);
+                    currentVel = advanceVelocity(currentVel, currentPos, movedBox, simulatedOnGround);
                     simulatedOnGround = nextOnGround;
                     if (currentVel.lengthSqr() < 1.0e-4) {
                         trajectoryPath.add(currentPos);
@@ -262,7 +264,7 @@ public final class VectorAccel extends Skill {
                 }
             }
 
-            private Vec3 advanceVelocity(Vec3 movement, boolean onGround) {
+            private Vec3 advanceVelocity(Vec3 movement, Vec3 position, AABB boundingBox, boolean onGround) {
                 var movementY = movement.y;
                 var levitation = player.getEffect(MobEffects.LEVITATION);
                 if (levitation != null) {
@@ -277,7 +279,7 @@ public final class VectorAccel extends Skill {
 
                 var blockFriction = 1.0f;
         if (onGround) {
-            var below = player.getBlockPosBelowThatAffectsMyMovement();
+            var below = BlockPos.containing(position.x, boundingBox.minY - 0.500001, position.z);
             blockFriction = player.level().getBlockState(below).getFriction(player.level(), below, player);
         }
         var horizontalFriction = blockFriction * 0.91f;

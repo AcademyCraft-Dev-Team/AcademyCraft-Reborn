@@ -12,6 +12,7 @@ import org.academy.api.common.structure.upgrade.StructureDamages;
 import org.academy.api.common.structure.upgrade.StructureDropHandler;
 import org.academy.api.common.structure.upgrade.StructureOperation;
 import org.academy.api.common.structure.upgrade.StructurePathDamage;
+import org.academy.api.server.util.ServerPlayerUtil;
 import org.academy.internal.common.erosion.LivingErosion;
 import org.academy.internal.common.network.BeamMeltPacket;
 import org.jspecify.annotations.Nullable;
@@ -65,6 +66,9 @@ public final class AcademyBeamEffects {
                 var batch = opened.subList(from, Math.min(opened.size(), from + BeamMeltPacket.MAX_CELLS));
                 var packet = new BeamMeltPacket(dimension, BeamMeltPacket.OPENED_CELLS, start, direction, batch);
                 for (var observer : level.players()) {
+            if (!ServerPlayerUtil.isOnline(observer)) continue;
+                if (!ServerPlayerUtil.isOnline(observer)) continue;
+                    if (!ServerPlayerUtil.isOnline(observer)) continue;
                     if (batch.stream().anyMatch(cell -> observer.distanceToSqr(Vec3.atCenterOf(cell)) < 64 * 64)) {
                         MisakaNetworkServer.send(observer, packet);
                     }
@@ -81,6 +85,8 @@ public final class AcademyBeamEffects {
             var packet = new BeamMeltPacket(level.dimension().location(), BeamMeltPacket.SURFACE_CONTACT, point,
                     new Vec3(face.getStepX(), face.getStepY(), face.getStepZ()), List.of(obstruction));
             for (var observer : level.players()) {
+            if (!ServerPlayerUtil.isOnline(observer)) continue;
+                if (!ServerPlayerUtil.isOnline(observer)) continue;
                 if (observer.distanceToSqr(point) < 64 * 64) MisakaNetworkServer.send(observer, packet);
             }
         }
@@ -106,6 +112,7 @@ public final class AcademyBeamEffects {
         var packet = new BeamMeltPacket(level.dimension().location(), target.getId(), point.subtract(target.position()),
                 delta.normalize(), List.of());
         for (var observer : level.players()) {
+            if (!ServerPlayerUtil.isOnline(observer)) continue;
             if (observer.distanceToSqr(point) < 64 * 64) MisakaNetworkServer.send(observer, packet);
         }
     }

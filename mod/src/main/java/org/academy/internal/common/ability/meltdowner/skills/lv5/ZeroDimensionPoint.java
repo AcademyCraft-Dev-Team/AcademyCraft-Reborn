@@ -37,7 +37,6 @@ import org.academy.internal.common.ability.SkillNames;
 import org.academy.internal.common.ability.Skills;
 import org.academy.internal.common.ability.meltdowner.spatial.ZeroDimensionTransferServer;
 import org.academy.internal.common.ability.meltdowner.targeting.MeltdownerTargeting;
-import org.academy.internal.common.entitycontrol.EntityControlApi;
 import org.academy.internal.common.network.PacketTypes;
 import org.academy.internal.common.network.SkillVfxState;
 import org.academy.internal.common.sounds.SkillSounds;
@@ -153,8 +152,6 @@ public final class ZeroDimensionPoint extends Skill {
                             context.system().getPlayerDamageMultiplier(player.getUUID()) * damageMultiplier);
                     EntityCutEffects.apply(target, plane, () -> SkillDamageUtil.apply(
                         player, target, skill, DamageTypes.ZERO_DIMENSION_POINT, damage, health * .5f));
-                    if (target.isAlive()) EntityControlApi.banHealTemporarily(
-                            target, target.getHealth(), SUPPRESSION_TICKS);
                     end = origin.add(forward.scale(origin.distanceTo(target.getBoundingBox().getCenter())));
                     SkillSounds.ZERO_DIMENSION_POINT_SEVER.play(target);
                 }

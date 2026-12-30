@@ -40,12 +40,12 @@ final class VectorProjectileFlight {
                 && owner.getUUID().equals(VectorAttackAttributionResolver.originalProjectileOwnerId(shot));
     }
 
-    static boolean supported(LivingEntity owner, Projectile shot) {
-        if (!originalFlight(owner, shot)) return false;
+    static boolean unsupported(LivingEntity owner, Projectile shot) {
+        if (!originalFlight(owner, shot)) return true;
 
         var descriptor = VectorOperationService.describe(shot);
-        return descriptor.providerId().equals(AcademyCraft.academy("standard_projectile"))
-                && descriptor.supports(EffectOperation.REDIRECT_EXISTING);
+        return !descriptor.providerId().equals(AcademyCraft.academy("standard_projectile"))
+                || !descriptor.supports(EffectOperation.REDIRECT_EXISTING);
     }
 
     static TranslationReason admit(@Nullable LivingEntity owner, @Nullable Projectile shot) {
@@ -54,7 +54,7 @@ final class VectorProjectileFlight {
         var level = binding == null ? home : binding.level();
         if (!level.getServer().isSameThread() || !VectorSpaceRuntime.live(owner, home)
                 || shot.level() != level || !shot.isAlive() || level.getEntity(shot.getUUID()) != shot
-                || !moving(shot.getDeltaMovement()) || !supported(owner, shot)) return INVALID_TARGET;
+                || !moving(shot.getDeltaMovement()) || unsupported(owner, shot)) return INVALID_TARGET;
         if (binding == null ? !(owner.distanceToSqr(shot) <= 24 * 24)
                 : binding.entity() != shot || !binding.valid()) return OUT_OF_RANGE;
         if (!ProgramProjection.loadedArea(level, shot.getBoundingBox())) return UNLOADED;

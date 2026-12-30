@@ -14,6 +14,7 @@ import org.academy.internal.client.animation.EntityRenderContext;
 import org.academy.internal.client.animation.GeckoPlayerModelAdapter;
 import org.academy.internal.client.animation.KinematicPlayerRig;
 import org.academy.internal.client.animation.SkillCastAnimationClient;
+import org.academy.internal.client.animation.ViltrumiteFlightCompat;
 import org.academy.internal.client.animation.WingFlightAnimationClient;
 import org.academy.internal.client.misaka.MisakaCarryClient;
 import org.academy.internal.client.render.erosion.ErodedZombieModel;
@@ -32,6 +33,11 @@ import java.util.Map;
 public abstract class MixinHumanoidModel {
     @Unique
     private boolean academy$modifiedPose;
+
+    @Unique
+    protected final boolean academy$protectPlayerPose(LivingEntity entity) {
+        return academy$modifiedPose && ViltrumiteFlightCompat.isIdle(entity);
+    }
 
     @ModifyExpressionValue(method = "prepareMobModel(Lnet/minecraft/world/entity/LivingEntity;FFF)V",
             at = @At(value = "INVOKE", target = "Lnet/minecraft/world/entity/LivingEntity;getSwimAmount(F)F"))

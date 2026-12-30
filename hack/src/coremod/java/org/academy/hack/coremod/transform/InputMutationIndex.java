@@ -22,7 +22,7 @@ final class InputMutationIndex {
         INPUT_FIELDS.addAll(TemporalInputTransformer.INPUT_MOVEMENT);
         for (var name : INPUT_FIELDS) {
             INPUT_SETTERS.add("set" + Character.toUpperCase(name.charAt(0)) + name.substring(1));
-            INPUT_CONSTANTS.add(String.valueOf((char) name.length()) + name);
+            INPUT_CONSTANTS.add((char) name.length() + name);
         }
     }
 

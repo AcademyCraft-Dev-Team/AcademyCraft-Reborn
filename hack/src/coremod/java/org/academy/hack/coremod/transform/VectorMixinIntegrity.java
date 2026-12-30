@@ -89,7 +89,7 @@ final class VectorMixinIntegrity {
         var initialMethods = List.copyOf(woven.methods);
         boolean shared = initialMethods.stream().anyMatch(method -> originals.containsKey(method.name + method.desc)
                 && affected.contains(method.name + method.desc) && sharedGate(woven.name, method) != null
-                && !hasGate(method));
+                && missingGate(method));
         var unprotectedHelpers = shared ? copyUnprotectedHelpers(woven, originals) : Map.<String, String>of();
         for (var method : initialMethods) {
             if (method.name.startsWith(UNPROTECTED)) continue;
@@ -109,7 +109,7 @@ final class VectorMixinIntegrity {
             if (original != null && affected.contains(key)) {
                 var gate = sharedGate(woven.name, method);
                 if (gate != null) {
-                    if (!hasGate(method)) {
+                    if (missingGate(method)) {
                         var protectedBody = allowedReach.contains(key) && !denied.contains(key)
                                 && !requiresBaseline.contains(key) ? copy(method, method.name) : original;
                         restoreShared(woven, method, protectedBody, gate, unprotectedHelpers);
@@ -151,9 +151,9 @@ final class VectorMixinIntegrity {
     private static final String GATE = "org/academy/internal/common/authority/VectorIntegrityRuntime";
     private static final String UNPROTECTED = "academy$unprotected$";
 
-    private static boolean hasGate(MethodNode method) {
-        for (var instruction : method.instructions) if (instruction instanceof MethodInsnNode call && call.owner.equals(GATE)) return true;
-        return false;
+    private static boolean missingGate(MethodNode method) {
+        for (var instruction : method.instructions) if (instruction instanceof MethodInsnNode call && call.owner.equals(GATE)) return false;
+        return true;
     }
 
     private static void restoreShared(ClassNode owner, MethodNode target, MethodNode baseline, Gate gate,

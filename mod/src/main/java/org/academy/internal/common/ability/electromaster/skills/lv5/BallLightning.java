@@ -79,11 +79,27 @@ public class BallLightning extends Skill {
         AcademyCraftConfig.registerTypeHandler(key, Client.BallLightningConfig.Action.INSTANCE);
         Client.CONFIG = AcademyCraftClient.Config.INSTANCE.getConfig(key);
 
+        var legacyDefault = InputSystem.combo(
+                InputSystem.InputType.KEYBOARD, InputConstants.KEY_Y, InputConstants.PRESS, 0
+        );
+        var previousDefault = InputSystem.combo(
+                InputSystem.InputType.KEYBOARD, InputConstants.KEY_Z, InputConstants.PRESS, 0
+        );
+        var obsoleteXDefault = InputSystem.combo(
+                InputSystem.InputType.KEYBOARD, InputConstants.KEY_X,
+                InputConstants.PRESS, GLFW.GLFW_MOD_CONTROL
+        );
         var newDefault = InputSystem.combo(
                 InputSystem.InputType.KEYBOARD, InputConstants.KEY_N,
                 InputConstants.PRESS, GLFW.GLFW_MOD_CONTROL
         );
-        var configured = Client.CONFIG.getKeyBinding(KEY_NAME_ACTIVATE, newDefault);
+        var configured = Client.CONFIG.getKeyBindingMigratingDefaults(
+                KEY_NAME_ACTIVATE,
+                newDefault,
+                legacyDefault,
+                previousDefault,
+                obsoleteXDefault
+        );
         AcademyCraftClient.Config.INSTANCE.setConfig(key, Client.CONFIG);
         AcademyCraftClient.Config.INSTANCE.save();
         InputSystem.addKeyBinding(KEY_NAME_ACTIVATE, configured, ctx -> Client.handler());

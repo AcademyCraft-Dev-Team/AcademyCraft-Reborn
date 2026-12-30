@@ -102,8 +102,11 @@ public class Thunderclap extends Skill {
         AcademyCraftConfig.registerTypeHandler(key, Client.Config.Action.INSTANCE);
         Client.CONFIG = AcademyCraftClient.Config.INSTANCE.getConfig(key);
         Client.registerSettings();
-        InputSystem.addKeyBinding(Client.KEY, Client.CONFIG.getKeyBinding(Client.KEY,
+        Client.CONFIG.copyLegacyKeyBinding(Client.KEY, Client.OLD_KEY);
+        InputSystem.addKeyBinding(Client.KEY, Client.CONFIG.getKeyBindingMigratingDefaults(Client.KEY,
                         InputSystem.combo(InputSystem.InputType.KEYBOARD, InputConstants.KEY_N,
+                                InputConstants.RELEASE, 0),
+                        InputSystem.combo(InputSystem.InputType.KEYBOARD, InputConstants.KEY_X,
                                 InputConstants.RELEASE, 0))
                 , unused -> Client.onUse());
     }
@@ -121,6 +124,7 @@ public class Thunderclap extends Skill {
                         R.textures.ability.electromaster.skill.thunderclap.icon, 204, 80)
         );
         public static final String KEY = SkillNames.THUNDERCLAP + "_clap";
+        private static final String OLD_KEY = SkillNames.THUNDERCLAP + "_use";
         public static Config CONFIG = new Config();
         private static boolean settingsRegistered;
 
@@ -267,12 +271,12 @@ public class Thunderclap extends Skill {
                     entity -> entity != player);
             for (var target : targets) {
                 if (PvpSetting.shouldPrevent(player, target)) continue;
-                AbilityDamageService.applySource(
+                var result = AbilityDamageService.applySource(
                         level, target, source,
                         calculateDamage(target.getMaxHealth(), 1.0f, damageMultiplier),
                         target.getMaxHealth() * DAMAGE.maxHealthRatio()
                 );
-                if (milestone >= 3) {
+                if (result.applied() && milestone >= 3) {
                     var duration = target instanceof Player || target instanceof EnderDragon || target instanceof WitherBoss
                             ? 30 : 60;
                     target.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, duration, 3));
