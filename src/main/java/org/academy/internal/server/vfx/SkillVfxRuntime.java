@@ -23,6 +23,7 @@ import org.academy.api.common.vfx.PlasmaChargeVisuals;
 import org.academy.api.common.vfx.SkillVfxState;
 import org.academy.api.server.time.TemporalApi;
 import org.academy.api.server.time.TemporalChannel;
+import org.academy.api.server.util.ServerPlayerUtil;
 import org.academy.internal.common.ability.accelerator.skills.lv5.PlasmaGeneration;
 import org.academy.internal.common.network.SkillVfxPacket;
 import org.academy.internal.common.world.entity.skill.HighSpeedElectronBeam;
@@ -70,6 +71,7 @@ public final class SkillVfxRuntime {
         };
         var packet = new SkillVfxPacket(level.dimension().identifier(), ++nextId, 1, state);
         for (var observer : level.players()) {
+            if (!ServerPlayerUtil.isOnline(observer)) continue;
             double range = 96 + radius;
             if (observer.distanceToSqr(state.position()) <= range * range) send(observer, packet);
         }
@@ -106,6 +108,8 @@ public final class SkillVfxRuntime {
                 return true;
             });
             for (var observer : level.players()) {
+                if (!ServerPlayerUtil.isOnline(observer)) continue;
+            if (!ServerPlayerUtil.isOnline(observer)) continue;
                 if (distanceSquared(beam, observer.position()) <= 96 * 96) {
                     observers.add(observer);
                     send(observer, snapshot);
@@ -171,6 +175,9 @@ public final class SkillVfxRuntime {
                 var packet = new SkillVfxPacket(level.dimension().identifier(), entry.id, ++entry.revision, state);
                 // A short-lived beam may fire and disappear between ordinary samples.
                 for (var observer : level.players()) {
+                    if (!ServerPlayerUtil.isOnline(observer)) continue;
+                if (!ServerPlayerUtil.isOnline(observer)) continue;
+            if (!ServerPlayerUtil.isOnline(observer)) continue;
                     boolean wasWatching = entry.observers.containsKey(observer.getUUID());
                     double range = wasWatching ? 112 : 96;
                     boolean visible = distanceSquared(state, observer.position()) <= range * range;

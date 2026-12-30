@@ -12,6 +12,12 @@ final class PrecisionSmokeSupport {
     private PrecisionSmokeSupport() {
     }
 
+    static void enableFlight(ServerPlayer player) {
+        player.getAbilities().mayfly = true;
+        player.getAbilities().flying = true;
+        player.onUpdateAbilities();
+    }
+
     static UUID playerId(Minecraft client) {
         return Objects.requireNonNull(client.player, "Precision smoke player missing").getUUID();
     }

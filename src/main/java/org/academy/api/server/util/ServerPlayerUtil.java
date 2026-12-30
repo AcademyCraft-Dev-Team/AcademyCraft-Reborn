@@ -20,8 +20,14 @@ public final class ServerPlayerUtil {
     private ServerPlayerUtil() {
     }
 
+    public static boolean isOnline(ServerPlayer player) {
+        return player.connection != null
+                && player.level().getServer().getPlayerList().getPlayer(player.getUUID()) == player;
+    }
+
     public static void openMenuScreen(ServerPlayer serverPlayer, @Nullable MenuProvider menuProvider,
                                       String screenName, Consumer<FriendlyByteBuf> payloadWriter) {
+        if (!isOnline(serverPlayer)) return;
         if (menuProvider == null) return;
         if (serverPlayer.containerMenu != serverPlayer.inventoryMenu) {
             serverPlayer.closeContainer();

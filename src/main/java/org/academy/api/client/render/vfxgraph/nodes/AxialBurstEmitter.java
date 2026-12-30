@@ -14,6 +14,7 @@ import org.academy.api.client.render.vfxgraph.sim.SimNode;
 import java.util.List;
 import java.util.Optional;
 
+import static org.academy.api.client.render.vfxgraph.nodes.ElectricArcEmitter.value;
 import static org.academy.api.client.render.vfxgraph.shape.SkyDischargeGeometry.unit;
 
 /**
@@ -242,16 +243,6 @@ public final class AxialBurstEmitter {
 
     private static long seed(SimContext ctx) {
         return (long) ctx.paramFloat("seed", 42);
-    }
-
-    private static float value(VfxBlock block, SimContext ctx, String key, float fallback, float min, float max) {
-        float property = fallback;
-        try {
-            property = Float.parseFloat(block.properties().getOrDefault(key, Float.toString(fallback)));
-        } catch (NumberFormatException ignored) {
-        }
-        float value = ctx.paramFloat(key, property);
-        return Float.isFinite(value) ? Math.clamp(value, min, max) : fallback;
     }
 
     private static float smooth(float t) {

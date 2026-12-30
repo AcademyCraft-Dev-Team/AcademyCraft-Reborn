@@ -1,5 +1,6 @@
 package org.academy.internal.common.ability.mentalout.control;
 
+import org.academy.api.server.util.ServerPlayerUtil;
 import org.academy.internal.common.ability.mentalout.config.MentaloutConfig;
 import org.academy.internal.common.ability.mentalout.resistance.MentalResistanceManager;
 
@@ -125,6 +126,7 @@ public final class PlayerControlSessionManager {
                     ? startMob(controller, mob, roster)
                     : StartResult.INVALID_TARGET;
         }
+        if (!ServerPlayerUtil.isOnline(subject)) return StartResult.INVALID_TARGET;
         if (PvpSetting.shouldPrevent(controller, subject)) return StartResult.PROTECTED;
         if (subject.isSpectator() || !subject.isAlive() || subject.hasDisconnected()
                 || subject.level() != controller.level()

@@ -11,7 +11,7 @@ import net.minecraft.world.entity.projectile.Projectile;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.entity.PartEntity;
-import org.jetbrains.annotations.Nullable;
+import org.jspecify.annotations.Nullable;
 
 import java.util.HashMap;
 import java.util.Map;
@@ -29,7 +29,7 @@ public final class VectorAttackAttributionResolver {
         data.remove(ORIGINAL_OWNER_TAG);
     }
 
-    public static ResolvedAttribution resolve(LivingEntity defender, @Nullable DamageSource source) {
+    public static ResolvedAttribution resolve(@Nullable LivingEntity defender, @Nullable DamageSource source) {
         if (defender == null || source == null) return ResolvedAttribution.EMPTY;
         var attacker = resolveImmediate(defender, source);
         var damageTypeId = VectorCompatProfile.damageTypeId(source);
@@ -42,20 +42,20 @@ public final class VectorAttackAttributionResolver {
         return new ResolvedAttribution(attacker, source.getDirectEntity(), direction);
     }
 
-    public static void rememberFromSource(ServerPlayer defender, DamageSource source) {
+    public static void rememberFromSource(@Nullable ServerPlayer defender, @Nullable DamageSource source) {
         if (defender == null || source == null) return;
         var attacker = resolveImmediate(defender, source);
         if (attacker != null) remember(defender, attacker, VectorCompatProfile.damageTypeId(source));
     }
 
-    public static void captureProjectileOwner(Projectile projectile) {
+    public static void captureProjectileOwner(@Nullable Projectile projectile) {
         if (projectile == null || projectile.level().isClientSide()) return;
         var owner = projectile.getOwner();
         if (owner == null || projectile.getPersistentData().contains(ORIGINAL_OWNER_TAG)) return;
         projectile.getPersistentData().putString(ORIGINAL_OWNER_TAG, owner.getUUID().toString());
     }
 
-    public static @Nullable UUID originalProjectileOwnerId(Projectile projectile) {
+    public static @Nullable UUID originalProjectileOwnerId(@Nullable Projectile projectile) {
         if (projectile == null) return null;
         var value = projectile.getPersistentData().getString(ORIGINAL_OWNER_TAG).orElse("");
         if (!value.isBlank()) {
@@ -69,7 +69,7 @@ public final class VectorAttackAttributionResolver {
         return owner == null ? null : owner.getUUID();
     }
 
-    public static void clear(LivingEntity defender) {
+    public static void clear(@Nullable LivingEntity defender) {
         if (defender != null) RECENT.remove(defender.getUUID());
     }
 

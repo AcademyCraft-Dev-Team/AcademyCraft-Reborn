@@ -35,7 +35,7 @@ final class ExternalVitalRestrictionTransformer {
                 }
             }
             var amount = index.hud().amount(owner.name, method);
-            if (amount.isEmpty() || !eligible(method)) continue;
+            if (amount.isEmpty() || shouldSkip(method)) continue;
             try {
                 collectRestrictions(owner.name, method, amount.get(), fields);
             } catch (AnalyzerException | RuntimeException | LinkageError failure) {
@@ -45,7 +45,7 @@ final class ExternalVitalRestrictionTransformer {
         int changed = 0;
         for (var it = owner.methods.listIterator(); it.hasNext();) {
             var method = it.next();
-            if (!eligible(method)) continue;
+            if (shouldSkip(method)) continue;
             try {
                 var copy = new MethodNode(method.access, method.name, method.desc, method.signature,
                         method.exceptions.toArray(String[]::new));
@@ -66,14 +66,14 @@ final class ExternalVitalRestrictionTransformer {
         return changed;
     }
 
-    private static boolean eligible(MethodNode method) {
+    private static boolean shouldSkip(MethodNode method) {
         if ((method.access & (ACC_STATIC | ACC_SYNCHRONIZED | ACC_NATIVE | ACC_ABSTRACT)) != ACC_STATIC
                 || !method.tryCatchBlocks.isEmpty() || method.instructions.size() > 2048
-                || ((long) method.maxStack + method.maxLocals) * method.instructions.size() > 131072) return false;
+                || ((long) method.maxStack + method.maxLocals) * method.instructions.size() > 131072) return true;
         for (var node : method.instructions) {
-            if (node instanceof MethodInsnNode call && (call.owner.equals(SCOPE) || call.owner.equals(CLIENT))) return false;
+            if (node instanceof MethodInsnNode call && (call.owner.equals(SCOPE) || call.owner.equals(CLIENT))) return true;
         }
-        return true;
+        return false;
     }
 
     private static void guardIncrease(MethodNode method, ExternalVitalFlowIndex.Increase site) {

@@ -23,6 +23,7 @@ import org.academy.api.common.structure.StructureHandle;
 import org.academy.api.common.structure.StructureHit;
 import org.academy.api.common.structure.StructureMiningEvent;
 import org.academy.api.common.structure.StructureRef;
+import org.academy.api.server.util.ServerPlayerUtil;
 import org.academy.internal.common.network.NativeStructureMiningProgressPacket;
 import org.academy.internal.common.network.NativeStructureMiningProgressPacket.Status;
 import org.academy.internal.common.structure.BlockStructureOrientedBox;
@@ -383,6 +384,7 @@ public final class NativeStructureMiningSessions {
         var recipients = Collections.newSetFromMap(new IdentityHashMap<ServerPlayer, Boolean>());
         recipients.add(session.player);
         for (var player : session.host.players()) {
+            if (!ServerPlayerUtil.isOnline(player)) continue;
             if (player.position().distanceToSqr(point) <= BROADCAST_RANGE_SQUARED) recipients.add(player);
         }
         session.recipients.removeIf(player -> !acceptsProgress(player)

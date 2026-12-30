@@ -406,9 +406,7 @@ public final class NativeStructureProjectionClientSmoke {
     }
 
     private static void positionPlayer(ServerPlayer player, Vec3 feet, Vec3 eyeTarget) {
-        player.getAbilities().mayfly = true;
-        player.getAbilities().flying = true;
-        player.onUpdateAbilities();
+        PrecisionSmokeSupport.enableFlight(player);
         var direction = eyeTarget.subtract(feet.add(0, player.getEyeHeight(), 0));
         float yaw = (float) Math.toDegrees(Math.atan2(-direction.x, direction.z));
         float pitch = (float) -Math.toDegrees(Math.atan2(direction.y, Math.hypot(direction.x, direction.z)));

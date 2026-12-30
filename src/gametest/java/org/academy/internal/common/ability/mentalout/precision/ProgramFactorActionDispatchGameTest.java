@@ -263,25 +263,29 @@ public final class ProgramFactorActionDispatchGameTest {
         };
         return Proxy.newProxyInstance(delegate.getClass().getClassLoader(), delegate.getClass().getInterfaces(),
                 (proxy, method, args) -> {
-                    if (method.getName().equals("isStructureValid")) return structure.equals(args[0]);
-                    if (method.getName().equals("prepareTransfer")) {
-                        if (args[1].equals(args[2])) throw new AssertionError("Transfer source and destination collapsed");
-                        if (Boolean.FALSE.equals(args[0]) && !player.getUUID().equals(args[3])) {
-                            throw new AssertionError("Entity transfer lost the selected target UUID");
+                    switch (method.getName()) {
+                        case "isStructureValid" -> {
+                            return structure.equals(args[0]);
                         }
-                        callbacks.add(method.getName());
-                        return new SpatialReceipt();
-                    }
-                    if (method.getName().equals("moveStructures") || method.getName().equals("spinStructures")) {
-                        callbacks.add(method.getName());
-                        return ProgramStructureOrientationRuntime.Operation.completed("fixture");
-                    }
-                    if (method.getName().equals("extractStructure")) {
-                        callbacks.add(method.getName());
-                        var receipt = ProgramStructureOperationResult.completed("fixture", structure.reference());
-                        if (delegate instanceof AcceleratorProgramRuntime) return AcceleratorProgramRuntime.StructureOperation.structure(structure, receipt);
-                        if (delegate instanceof AeromanipProgramRuntime) return AeromanipProgramRuntime.StructureOperation.structure(structure, receipt);
-                        return ElectromasterProgramRuntime.StructureOperation.structure(structure, receipt);
+                        case "prepareTransfer" -> {
+                            if (args[1].equals(args[2])) throw new AssertionError("Transfer source and destination collapsed");
+                            if (Boolean.FALSE.equals(args[0]) && !player.getUUID().equals(args[3])) {
+                                throw new AssertionError("Entity transfer lost the selected target UUID");
+                            }
+                            callbacks.add(method.getName());
+                            return new SpatialReceipt();
+                        }
+                        case "moveStructures", "spinStructures" -> {
+                            callbacks.add(method.getName());
+                            return ProgramStructureOrientationRuntime.Operation.completed("fixture");
+                        }
+                        case "extractStructure" -> {
+                            callbacks.add(method.getName());
+                            var receipt = ProgramStructureOperationResult.completed("fixture", structure.reference());
+                            if (delegate instanceof AcceleratorProgramRuntime) return AcceleratorProgramRuntime.StructureOperation.structure(structure, receipt);
+                            if (delegate instanceof AeromanipProgramRuntime) return AeromanipProgramRuntime.StructureOperation.structure(structure, receipt);
+                            return ElectromasterProgramRuntime.StructureOperation.structure(structure, receipt);
+                        }
                     }
                     try {
                         return method.invoke(delegate, args);

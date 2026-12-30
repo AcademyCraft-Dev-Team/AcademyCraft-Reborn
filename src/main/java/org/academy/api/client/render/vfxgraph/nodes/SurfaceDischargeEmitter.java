@@ -19,6 +19,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 
+import static org.academy.api.client.render.vfxgraph.nodes.ElectricArcEmitter.value;
 import static org.academy.api.client.render.vfxgraph.shape.SkyDischargeGeometry.*;
 
 /** Independent, short surface traces with local forks. No common center or radial spokes. */
@@ -244,16 +245,6 @@ public final class SurfaceDischargeEmitter {
                     + (unit(crawlSeed, cell + 121) * 2f - 1f) * (cursor - cell);
             return spine + fine * 0.025f * Math.min(1f, u * 12);
         }
-    }
-
-    private static float value(VfxBlock block, SimContext context, String key, float fallback, float min, float max) {
-        float property = fallback;
-        try {
-            property = Float.parseFloat(block.properties().getOrDefault(key, Float.toString(fallback)));
-        } catch (NumberFormatException ignored) {
-        }
-        float result = context.paramFloat(key, property);
-        return Float.isFinite(result) ? Math.clamp(result, min, max) : fallback;
     }
 
     private static PropertySpec number(String id, float value) {

@@ -76,6 +76,8 @@ public final class MisakaEquipmentRuntime {
         if (state.settledTick == tick) return;
         state.settledTick = tick;
         var ability = player.level().getServer().getAcademyCraftServer().getAbilitySystemServer();
+        var playerData = ability.findPlayerData(player.getUUID()).orElse(null);
+        if (playerData == null) return;
         float ratio = MisakaComputeContribution.cpPerMsk(player.level().getServer());
         var cpBonuses = new HashMap<Identifier, Float>();
         for (var kind : MisakaEquipmentItem.Kind.values()) {
@@ -94,7 +96,7 @@ public final class MisakaEquipmentRuntime {
                 cpBonuses.put(kind.id, EquipmentPerformance.cpCapacity(rate, ratio * 0.25f));
                 double boost = EquipmentPerformance.physicalPoints(rate);
                 EquipmentEffects.setPhysicalBoost(player, kind.id, boost, boost);
-                var props = ability.getPlayerData(player.getUUID()).getPropsData();
+                var props = playerData.getPropsData();
                 player.causeFoodExhaustion(EquipmentPerformance.excessExhaustionPerTick(boost,
                         props.get(AbilityFactor.MUSCLE_STRENGTH), props.get(AbilityFactor.DEXTERITY)));
             }

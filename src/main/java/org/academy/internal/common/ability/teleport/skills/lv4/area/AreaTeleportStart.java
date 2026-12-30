@@ -40,6 +40,7 @@ import org.academy.api.common.structure.StructureTeleports;
 import org.academy.internal.common.sounds.SkillSounds;
 import org.academy.internal.common.structure.upgrade.control.TranslationSweep;
 import org.academy.internal.common.network.PacketTypes;
+import org.academy.internal.common.util.ServerHost;
 import org.academy.internal.common.world.level.block.MultiBlock;
 import org.academy.mixin.common.LevelTicksAccessor;
 import org.joml.Quaterniond;
@@ -93,8 +94,9 @@ public final class AreaTeleportStart {
             if (source == null || destination == null || !source.withinLimit(maxAxis) || !destination.withinLimit(maxAxis)
                     || source.volume() != destination.volume()
                     || !source.dimension().equals(destination.dimension())
-                    || !source.dimension().equals(player.level().dimension())
-                    || !(player.level() instanceof ServerLevel level)
+                    || !source.dimension().equals(player.level().dimension())) return;
+            var level = player.level();
+            if (!ServerHost.isServerLevel(level)
                     || !validate(level, player, source, destination, transform, swap)) return;
 
             var devices = prepareDevices(level, player, source, destination, transform, swap);

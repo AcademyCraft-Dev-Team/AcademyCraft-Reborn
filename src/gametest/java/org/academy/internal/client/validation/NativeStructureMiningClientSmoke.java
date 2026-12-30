@@ -366,8 +366,8 @@ public final class NativeStructureMiningClientSmoke {
         player.getInventory().setItem(silkSlot, silk);
         player.getInventory().setItem(axeSlot, marked(Items.IRON_AXE, 1, MARKER));
         player.getInventory().setSelectedSlot(emptySlot);
-        player.setGameMode(GameType.SURVIVAL); player.getAbilities().mayfly = true;
-        player.getAbilities().flying = true; player.onUpdateAbilities();
+        player.setGameMode(GameType.SURVIVAL);
+        PrecisionSmokeSupport.enableFlight(player);
         var rotation = new StructurePose(Vec3.ZERO, new Quaterniond().rotationXYZ(0.31, 0.57, -0.22));
         var center = Vec3.atCenterOf(emptyHostArea(player.level(), player.blockPosition()));
         pose = new StructurePose(center.subtract(rotation.localToWorldPoint(Vec3.atCenterOf(CHEST))), rotation.rotation());

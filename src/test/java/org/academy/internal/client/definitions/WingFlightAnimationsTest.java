@@ -85,8 +85,37 @@ class WingFlightAnimationsTest {
         assertEquals(Math.toRadians(7.4174), fast.get("leftLeg").getRotX(), EPSILON);
         var slow = sample("startFlyingSlow", 0.5);
         assertEquals(Math.toRadians(20.0), sample("flyingSlow", 0.0).get("all").getRotX(), EPSILON);
-        assertEquals(Math.toRadians(2.3518), slow.get("rightArm").getRotY(), EPSILON);
-        assertEquals(Math.toRadians(24.8632), slow.get("rightArm").getRotZ(), EPSILON);
+        assertEquals(Math.toRadians(2.0399), slow.get("rightArm").getRotY(), EPSILON);
+        assertEquals(Math.toRadians(22.3809), slow.get("rightArm").getRotZ(), EPSILON);
+    }
+
+    @Test
+    void transitionsMeetAtTheSamePoseAndEaseIntoTheTurn() {
+        var slow = sample("flyingSlow", 0);
+        var fast = sample("flyingFast", 0);
+        assertPoseEquals(slow, sample("startFlyingSlow", 0.5));
+        assertPoseEquals(slow, sample("startFlyingFast", 0));
+        assertPoseEquals(fast, sample("startFlyingFast", 1));
+        assertPoseEquals(fast, sample("quitFlingFast", 0));
+        assertPoseEquals(slow, sample("quitFlingFast", 0.5));
+
+        var quarter = sample("startFlyingFast", 0.25).get("all");
+        var weight = (1 - Math.cos(Math.PI / 4)) / 2;
+        assertEquals(Math.toRadians(20 + 52.5 * weight), quarter.getRotX(), EPSILON);
+        assertEquals(1 + 12 * weight, quarter.getTranslateZ(), EPSILON);
+    }
+
+    private static void assertPoseEquals(Map<String, BoneSnapshot> expected, Map<String, BoneSnapshot> actual) {
+        assertEquals(expected.keySet(), actual.keySet());
+        expected.forEach((name, bone) -> {
+            var other = actual.get(name);
+            assertEquals(bone.getRotX(), other.getRotX(), EPSILON, name);
+            assertEquals(bone.getRotY(), other.getRotY(), EPSILON, name);
+            assertEquals(bone.getRotZ(), other.getRotZ(), EPSILON, name);
+            assertEquals(bone.getTranslateX(), other.getTranslateX(), EPSILON, name);
+            assertEquals(bone.getTranslateY(), other.getTranslateY(), EPSILON, name);
+            assertEquals(bone.getTranslateZ(), other.getTranslateZ(), EPSILON, name);
+        });
     }
 
     @Test

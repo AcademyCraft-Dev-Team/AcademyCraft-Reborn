@@ -169,9 +169,11 @@ public final class DarkmatterCreationScreen extends UiScreen {
         frame.setLayoutParams(new FrameLayoutWidget.LayoutParams().sizeMode(SizeMode.MATCH_PARENT));
         panel.addChild("background", frame);
         addRule(8, 7, 2, 10, ACCENT);
-        addRule(8, 28, panelWidth - 16, 1, SkillGuiTokens.DIVIDER_STRONG);
+        addRule(SkillGuiTokens.INSET_STANDARD, 28, panelWidth - 2 * SkillGuiTokens.INSET_STANDARD,
+                1, SkillGuiTokens.DIVIDER_STRONG);
         addRule(10, 56, panelWidth - 20, 1, SkillGuiTokens.DIVIDER_INNER);
-        addRule(8, panelHeight - 33, panelWidth - 16, 1, SkillGuiTokens.DIVIDER_INNER);
+        addRule(SkillGuiTokens.INSET_STANDARD, panelHeight - 33, panelWidth - 2 * SkillGuiTokens.INSET_STANDARD,
+                1, SkillGuiTokens.DIVIDER_INNER);
 
         var title = label(Component.translatable("screen.academy.darkmatter_creation.title").getString(),
                 14, 6);
@@ -180,8 +182,8 @@ public final class DarkmatterCreationScreen extends UiScreen {
         getRoot().addChild("darkmatter_creation", panel);
 
         int slotW = panelWidth < 380 ? 22 : 32;
-        int slotStep = slotW + 4;
-        int slotsStartX = panelWidth - 10 - slotStep * 4 + 4;
+        int slotStep = slotW + SkillGuiTokens.GAP_STANDARD;
+        int slotsStartX = panelWidth - 10 - slotStep * 4 + SkillGuiTokens.GAP_STANDARD;
         for (var slot = 0; slot < 4; slot++) {
             var value = slot;
             addButton(slotsStartX + slot * slotStep, 5, slotW, 18,
@@ -271,7 +273,7 @@ public final class DarkmatterCreationScreen extends UiScreen {
         nameBox.setTextSize(SkillGuiTokens.FONT_BODY);
         nameBox.setGravity(Gravity.CENTER_LEFT);
         nameBox.setLayoutParams(new FrameLayoutWidget.LayoutParams()
-                .size(contentW, 18)
+                .size(contentW, SkillGuiTokens.CONTROL_HEIGHT)
                 .gravity(Gravity.TOP_LEFT).margin(marginX, inputY, 0, 0).paddingLeft(5));
         initializedPanel().addChild("name", nameBox);
 
@@ -279,8 +281,10 @@ public final class DarkmatterCreationScreen extends UiScreen {
         int stepBtnW = compact ? Math.clamp(contentW / 4, 44, 60) : 76;
         int plusX = compact ? marginX + contentW - stepBtnW : 188;
         int invLabelX = marginX + stepBtnW + 6;
-        addButton(marginX, investmentY, stepBtnW, 18, "− 5 MP", () -> changeInvestment(-5), false, false);
-        addButton(plusX, investmentY, stepBtnW, 18, "+ 5 MP", () -> changeInvestment(5), false, false);
+        addButton(marginX, investmentY, stepBtnW, SkillGuiTokens.CONTROL_HEIGHT,
+                "− 5 MP", () -> changeInvestment(-5), false, false);
+        addButton(plusX, investmentY, stepBtnW, SkillGuiTokens.CONTROL_HEIGHT,
+                "+ 5 MP", () -> changeInvestment(5), false, false);
         addLabel("screen.academy.darkmatter_creation.investment", invLabelX, investmentY + 5,
                 "  " + editing.investment() + " MP");
         var strength = editing.effectiveInvestment(0) / 5.0;

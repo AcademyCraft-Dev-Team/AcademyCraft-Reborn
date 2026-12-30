@@ -11,6 +11,7 @@ import org.academy.api.common.misaka.MisakaComputeAccess;
 import org.academy.api.server.ability.WorldBlockTargets;
 import org.academy.internal.common.misaka.MisakaNetworkPermission;
 import org.academy.internal.common.network.misaka.MisakaOrbitalChargePacket;
+import org.academy.internal.common.util.ServerHost;
 import org.academy.internal.server.world.level.storage.MisakaNetworkGovernance;
 import org.academy.internal.server.world.level.storage.MisakaRelayRegistry;
 import org.jspecify.annotations.Nullable;
@@ -80,7 +81,7 @@ public final class MisakaOrbitalCharge {
             UUID satelliteId,
             InteractionContext aim
     ) {
-        var server = player.level().getServer();
+        var server = ServerHost.server(player.level());
         if (server == null || satelliteId == null) {
             clear(player);
             return false;
@@ -179,7 +180,7 @@ public final class MisakaOrbitalCharge {
      * does not replace it with an empty clear packet every tick.
      */
     private static void softBlock(ServerPlayer player, Session session, float need, String statusKey) {
-        var server = player.level().getServer();
+        var server = ServerHost.server(player.level());
         if (server != null) {
             session.touch(server.getTickCount());
         }

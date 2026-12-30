@@ -7,6 +7,7 @@ import net.neoforged.neoforge.common.damagesource.DamageContainer;
 import org.academy.api.common.damage.SkillDamageSource;
 import org.academy.internal.common.ability.AbilityCategories;
 import org.academy.internal.common.ability.accelerator.skills.lv5.CrossingTheAbyss;
+import org.academy.internal.common.util.ServerHost;
 import org.academy.internal.common.world.damagesource.PvpSetting;
 import org.academy.api.server.time.TemporalPauseSource;
 import org.academy.api.server.vanilla.MinecraftServerContext;
@@ -17,7 +18,7 @@ public final class VectorIntegrityRuntime {
 
     public static boolean isTemporalProtected(Entity entity) {
         if (entity == null || entity.level().isClientSide()) return false;
-        var server = entity.level().getServer();
+        var server = ServerHost.server(entity.level());
         if (!(server instanceof MinecraftServerContext context) || !context.hasAcademyCraftServer()) return false;
         var temporal = context.getAcademyCraftServer().getTemporalService();
         for (var source : TemporalPauseSource.values()) {
@@ -31,7 +32,7 @@ public final class VectorIntegrityRuntime {
         if (source instanceof SkillDamageSource skillSource
                 && skillSource.getSkill().getCategory() == AbilityCategories.ACCELERATOR.get()) return true;
         ServerPlayer actor = PvpSetting.resolveAttacker(source);
-        if (actor == null || !(actor.level().getServer() instanceof MinecraftServerContext context)
+        if (actor == null || !(ServerHost.server(actor.level()) instanceof MinecraftServerContext context)
                 || !context.hasAcademyCraftServer()) return false;
         // Ordinary attacks join the vector boundary only while the all-damage abyss effect is active.
         return CrossingTheAbyss.Server.isActive(actor);

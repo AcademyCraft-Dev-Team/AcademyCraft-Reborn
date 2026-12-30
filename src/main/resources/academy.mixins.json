@@ -90,6 +90,7 @@
     "common.MixinFlowingFluidWaterSuppression",
     "common.MixinGhast",
     "common.MixinLivingEntity",
+    "common.MixinServerBossEvent",
     "common.MixinLightningBolt",
     "common.ExecutionPersistentManagerAccess",
     "common.ExecutionEntityLookupAccess",

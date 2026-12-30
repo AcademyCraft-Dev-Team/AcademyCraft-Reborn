@@ -143,9 +143,7 @@ public final class SubLevelMiningInteractionSmoke {
             player.getInventory().setItem(0, pick);
             player.getInventory().setSelectedSlot(0);
             player.setGameMode(CREATIVE ? GameType.CREATIVE : GameType.SURVIVAL);
-            player.getAbilities().mayfly = true;
-            player.getAbilities().flying = true;
-            player.onUpdateAbilities();
+            PrecisionSmokeSupport.enableFlight(player);
             target = subLevel.pose().localToWorldPoint(Vec3.atCenterOf(BlockPos.ZERO));
             var eye = target.add(0, 1.4, -2.8);
             var feet = eye.add(0, -player.getEyeHeight(), 0);

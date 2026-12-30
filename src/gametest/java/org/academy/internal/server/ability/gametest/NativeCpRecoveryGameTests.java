@@ -22,12 +22,18 @@ import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.RegisterGameTestsEvent;
 import net.neoforged.neoforge.registries.RegisterEvent;
+import net.neoforged.neoforge.common.NeoForge;
+import net.neoforged.neoforge.common.util.FakePlayerFactory;
+import net.neoforged.neoforge.event.tick.PlayerTickEvent;
 import org.academy.AcademyCraft;
 import org.academy.api.common.ability.SyncTypes;
 import org.academy.api.common.data.AbilityData;
 import org.academy.api.server.ability.AbilitySystemServer;
 import org.academy.internal.common.ability.AbilityCategories;
 import org.academy.internal.common.ability.Skills;
+import org.academy.internal.common.world.damagesource.DestroyBlocksSetting;
+import org.academy.internal.common.world.damagesource.FriendlyFireSetting;
+import org.academy.internal.common.world.damagesource.PvpSetting;
 import org.academy.internal.common.entitycontrol.GameTestConnections;
 import org.academy.internal.server.ability.PlayerCPManager;
 import org.jspecify.annotations.NonNull;
@@ -47,7 +53,7 @@ public final class NativeCpRecoveryGameTests {
 
     @SubscribeEvent
     private static void registerTests(RegisterGameTestsEvent event) {
-        for (var scenario : List.of("category_return", "occupation_recovery", "overload_recovery")) {
+        for (var scenario : List.of("unregistered_player", "category_return", "occupation_recovery", "overload_recovery")) {
             var environment = event.registerEnvironment(AcademyCraft.academy("native_cp/" + scenario),
                     new TestEnvironmentDefinition.AllOf(List.of()));
             event.registerTest(AcademyCraft.academy("native_cp_" + scenario), new Instance(new TestData<>(
@@ -56,15 +62,35 @@ public final class NativeCpRecoveryGameTests {
         }
     }
 
-    private static ServerPlayer createPlayer(GameTestHelper helper) {
+    private static ServerPlayer createPlayer(GameTestHelper helper, boolean tickBeforeLogin) {
         var profile = new GameProfile(UUID.randomUUID(), "cp-regression");
         var cookie = CommonListenerCookie.createInitial(profile, false);
         var player = new ServerPlayer(helper.getLevel().getServer(), helper.getLevel(), profile,
                 cookie.clientInformation());
+        if (tickBeforeLogin) {
+            checkUnregisteredPlayer(helper, player);
+            var fake = FakePlayerFactory.get(helper.getLevel(), new GameProfile(UUID.randomUUID(), "fake-regression"));
+            checkUnregisteredPlayer(helper, fake);
+        }
         var connection = new Connection(PacketFlow.SERVERBOUND);
         GameTestConnections.connect(connection);
         helper.getLevel().getServer().getPlayerList().placeNewPlayer(connection, player, cookie);
         return player;
+    }
+
+    private static void checkUnregisteredPlayer(GameTestHelper helper, ServerPlayer player) {
+        var system = AbilitySystemServer.getSystem(player);
+        var uuid = player.getUUID();
+        NeoForge.EVENT_BUS.post(new PlayerTickEvent.Pre(player));
+        NeoForge.EVENT_BUS.post(new PlayerTickEvent.Post(player));
+        var shield = Skills.LIGHT_SHIELD.get();
+        helper.assertTrue(shield.getRuntimeData(player).isEmpty() && !system.isSkillLearned(uuid, shield.getKeyString()),
+                "Unregistered players must have no runtime skills");
+        helper.assertTrue(PvpSetting.isPvpEnabled(player) && FriendlyFireSetting.isFriendlyFireEnabled(player)
+                        && DestroyBlocksSetting.isSkillDestroyBlocksEnabled(player, shield)
+                        && AbilitySystemServer.getSPReductionRate(player) == 1.0f,
+                "Unregistered players must use attachment defaults");
+        helper.assertTrue(system.findPlayerData(uuid).isEmpty(), "Player events must not create saved data");
     }
 
     private static PlayerCPManager manager() {
@@ -72,11 +98,21 @@ public final class NativeCpRecoveryGameTests {
     }
 
     private static void runScenario(GameTestHelper helper, String scenario) {
-        var player = createPlayer(helper);
+        var player = createPlayer(helper, scenario.equals("unregistered_player"));
         Class<?> exhaustion = null;
         try {
             var system = AbilitySystemServer.getSystem(player);
             var uuid = player.getUUID();
+            if (scenario.equals("unregistered_player")) {
+                var skills = system.getPlayerData(uuid).getMutableSkillDataMap();
+                var shield = Skills.LIGHT_SHIELD.get();
+                skills.put("academy:electron_barrier", shield.createData());
+                NeoForge.EVENT_BUS.post(new PlayerTickEvent.Post(player));
+                helper.assertTrue(!skills.containsKey("academy:electron_barrier") && shield.getRuntimeData(player).isPresent(),
+                        "Legacy skills must still migrate after login");
+                helper.succeed();
+                return;
+            }
             system.setPlayerAbilityCategory(uuid, AbilityCategories.ELECTROMASTER.get());
             system.setPlayerLevel(uuid, 5);
             var data = system.getPlayerData(uuid);

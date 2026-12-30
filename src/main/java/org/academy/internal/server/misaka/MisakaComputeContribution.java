@@ -6,6 +6,7 @@ import org.academy.AcademyCraft;
 import org.academy.api.common.misaka.MisakaComputeAccess;
 import org.academy.api.common.misaka.MisakaNAT;
 import org.academy.internal.common.misaka.MisakaNetworkPermission;
+import org.academy.internal.common.util.ServerHost;
 import org.academy.internal.common.world.entity.misaka.favor.FavorService;
 import org.academy.internal.server.world.level.storage.MisakaNetworkAllocations;
 import org.academy.internal.server.world.level.storage.MisakaNetworkGovernance;
@@ -316,7 +317,7 @@ public final class MisakaComputeContribution {
         if (player == null || networkId == null) {
             return;
         }
-        var server = player.level().getServer();
+        var server = ServerHost.server(player.level());
         if (server == null) {
             return;
         }

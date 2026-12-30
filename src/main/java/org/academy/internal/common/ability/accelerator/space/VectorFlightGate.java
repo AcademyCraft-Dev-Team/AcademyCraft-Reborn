@@ -163,7 +163,7 @@ public final class VectorFlightGate implements AbilityExecutionHandle {
     }
 
     private @Nullable Flight route(Projectile shot, Vec3 point, Vec3 velocity, double distance) {
-        if (!VectorProjectileFlight.supported(owner, shot)
+        if (VectorProjectileFlight.unsupported(owner, shot)
                 || EntityMotionGuard.wouldBlockTeleportFrom(owner, shot)) return null;
         var path = incoming == null ? new VectorSpaceEffects.Path(point, outgoing.scale(velocity.length()))
                 : VectorSpaceEffects.transformPath(entry, incoming, exit, outgoing, point, velocity);

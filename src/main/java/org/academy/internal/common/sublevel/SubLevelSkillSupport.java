@@ -7,6 +7,7 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.phys.Vec3;
 import org.academy.AcademyCraft;
 import org.academy.api.common.structure.StructurePose;
+import org.academy.internal.common.util.ServerHost;
 import org.jspecify.annotations.Nullable;
 
 import java.util.List;
@@ -30,7 +31,7 @@ public final class SubLevelSkillSupport {
     /** Permission-aware skill capture; every source cell is checked before plot allocation. */
     public static Optional<SubLevelId> capture(ServerLevel host, List<BlockPos> positions,
                                                BiPredicate<ServerLevel, BlockPos> permission) {
-        var runtime = host.getServer() == null ? null : SubLevelServer.runtime(host).orElse(null);
+        var runtime = ServerHost.server(host) == null ? null : SubLevelServer.runtime(host).orElse(null);
         if (runtime == null) return Optional.empty();
         try {
             return Optional.of(SubLevelCaptureService.capture(host, runtime, positions, permission).id());

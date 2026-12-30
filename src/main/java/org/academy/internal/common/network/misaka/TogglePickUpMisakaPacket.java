@@ -5,6 +5,7 @@ import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.game.ClientboundSetPassengersPacket;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.network.ServerGamePacketListenerImpl;
+import org.academy.api.server.util.ServerPlayerUtil;
 import org.academy.internal.common.network.PacketTypes;
 import org.academy.internal.common.world.entity.misaka.InteractionGate;
 import org.academy.internal.common.world.entity.misaka.MisakaInteractionFeedback;
@@ -101,9 +102,10 @@ public final class TogglePickUpMisakaPacket
         private static void syncPassengers(ServerPlayer player) {
             var packet = new ClientboundSetPassengersPacket(player);
             // Vanilla never self-sends this when a mob mounts the player.
-            player.connection.send(packet);
+            if (ServerPlayerUtil.isOnline(player)) player.connection.send(packet);
             var level = player.level();
             for (ServerPlayer viewer : level.players()) {
+                if (!ServerPlayerUtil.isOnline(viewer)) continue;
                 if (viewer != player && viewer.distanceToSqr(player) <= 64.0 * 64.0) {
                     viewer.connection.send(packet);
                 }

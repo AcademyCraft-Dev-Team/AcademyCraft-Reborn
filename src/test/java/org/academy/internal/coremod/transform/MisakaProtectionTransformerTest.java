@@ -79,12 +79,10 @@ class MisakaProtectionTransformerTest {
                 new ClassReader(stream).accept(node, ClassReader.EXPAND_FRAMES);
                 if (name.equals(BaseFixture.class.getName())) {
                     for (var method : node.methods) {
-                        if (method.name.equals("getHealth")) {
-                            MisakaProtectionTransformer.protectHealth(method, "health", 1);
-                        } else if (method.name.equals("getMaxHealth")) {
-                            MisakaProtectionTransformer.protectHealth(method, "maximum", 20);
-                        } else if (method.name.equals("removeAfterChangingDimensions")) {
-                            MisakaProtectionTransformer.protectDimensionExit(method);
+                        switch (method.name) {
+                            case "getHealth" -> MisakaProtectionTransformer.protectHealth(method, "health", 1);
+                            case "getMaxHealth" -> MisakaProtectionTransformer.protectHealth(method, "maximum", 20);
+                            case "removeAfterChangingDimensions" -> MisakaProtectionTransformer.protectDimensionExit(method);
                         }
                         for (var instruction : method.instructions) {
                             if (instruction instanceof TypeInsnNode type

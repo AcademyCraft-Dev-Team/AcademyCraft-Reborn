@@ -416,8 +416,7 @@ public abstract class Skill {
     @SuppressWarnings("unchecked")
     public final <T extends SkillData> Optional<T> getRuntimeData(ServerPlayer player) {
         var system = AbilitySystemServer.getSystem(player);
-        var data = system.getPlayerData(player.getUUID()).getSkillDataMap().get(getKeyString());
-        return Optional.ofNullable((T) data);
+        return system.skillData(player.getUUID(), getKeyString()).map(data -> (T) data);
     }
 
     public final void toggle(ServerPlayer player) {

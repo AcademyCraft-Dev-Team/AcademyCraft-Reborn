@@ -83,7 +83,7 @@ class SharedPlaybackChannelTest {
 
         assertTrue(channel.skipToPrevious(300L));
         assertEquals("1", channel.currentEntry().orElseThrow().trackId());
-        assertEquals("2", channel.queueSnapshot().entries().get(0).entry().trackId());
+        assertEquals("2", channel.queueSnapshot().first().entry().trackId());
     }
 
     @Test

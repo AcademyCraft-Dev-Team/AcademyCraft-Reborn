@@ -8,6 +8,7 @@ import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.phys.Vec3;
 import org.academy.api.common.structure.upgrade.*;
 import org.academy.api.common.util.LevelUtil;
+import org.academy.api.server.util.ServerPlayerUtil;
 import org.academy.internal.common.erosion.LivingErosion;
 import org.academy.internal.common.network.BeamMeltPacket;
 import org.jspecify.annotations.Nullable;
@@ -51,6 +52,8 @@ public final class BeamMeltEffects {
             var packet = new BeamMeltPacket(level.dimension().identifier(), BeamMeltPacket.OPENED_CELLS,
                     start, end.subtract(start).normalize(), result.removedWorldCells());
             for (var observer : level.players()) {
+            if (!ServerPlayerUtil.isOnline(observer)) continue;
+                if (!ServerPlayerUtil.isOnline(observer)) continue;
                 if (result.removedWorldCells().stream().anyMatch(cell -> observer.distanceToSqr(Vec3.atCenterOf(cell)) < 64 * 64)) {
                     MisakaNetworkServer.send(observer, packet);
                 }
@@ -66,6 +69,8 @@ public final class BeamMeltEffects {
             var packet = new BeamMeltPacket(level.dimension().identifier(), BeamMeltPacket.SURFACE_CONTACT, point,
                     new Vec3(face.getStepX(), face.getStepY(), face.getStepZ()), List.of(pos));
             for (var observer : level.players()) {
+            if (!ServerPlayerUtil.isOnline(observer)) continue;
+                if (!ServerPlayerUtil.isOnline(observer)) continue;
                 if (observer.distanceToSqr(point) < 64 * 64) MisakaNetworkServer.send(observer, packet);
             }
         });
@@ -94,6 +99,7 @@ public final class BeamMeltEffects {
         var packet = new BeamMeltPacket(level.dimension().identifier(), target.getId(), point.subtract(target.position()),
                 delta.normalize(), List.of());
         for (var observer : level.players()) {
+            if (!ServerPlayerUtil.isOnline(observer)) continue;
             if (observer.distanceToSqr(point) < 64 * 64) MisakaNetworkServer.send(observer, packet);
         }
     }

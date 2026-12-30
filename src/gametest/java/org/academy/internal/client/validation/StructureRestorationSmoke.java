@@ -132,16 +132,19 @@ public final class StructureRestorationSmoke {
     }
 
     private static String name() {
-        if (MODE.equals("joint")) return "sable_joint_then_rest";
-        if (MODE.equals("multiblock")) return "multiblock_tilted_yaw_then_rest";
-        if (MODE.equals("canopy")) return "tilted_rod_on_stepped_leaves";
-        return MODE.equals("verify") ? "restart_marked_rest" : switch (scenario) {
-            case 0 -> "unmarked_retained";
-            case 1 -> "lease_then_rest";
-            case 2 -> "occupied_target_then_rest";
-            case 3 -> "tilted_yaw_then_rest";
-            case 4 -> "offline_owner_then_rest";
-            default -> "protection_cancel_then_retry";
+        return switch (MODE) {
+            case "joint" -> "sable_joint_then_rest";
+            case "multiblock" -> "multiblock_tilted_yaw_then_rest";
+            case "canopy" -> "tilted_rod_on_stepped_leaves";
+            case "verify" -> "restart_marked_rest";
+            default -> switch (scenario) {
+                case 0 -> "unmarked_retained";
+                case 1 -> "lease_then_rest";
+                case 2 -> "occupied_target_then_rest";
+                case 3 -> "tilted_yaw_then_rest";
+                case 4 -> "offline_owner_then_rest";
+                default -> "protection_cancel_then_retry";
+            };
         };
     }
 

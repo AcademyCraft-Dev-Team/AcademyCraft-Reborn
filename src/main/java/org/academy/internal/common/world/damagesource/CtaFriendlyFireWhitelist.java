@@ -9,6 +9,7 @@ import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.player.Player;
 import org.academy.api.server.ability.CoordinatedEmpowermentQuery;
+import org.academy.internal.common.util.ServerHost;
 import org.academy.internal.common.world.entity.misaka.MisakaSisterEntity;
 import org.jspecify.annotations.Nullable;
 
@@ -56,7 +57,7 @@ public final class CtaFriendlyFireWhitelist {
 
     private static List<String> getList(Entity entity) {
         try {
-            var server = entity.level().getServer();
+            var server = ServerHost.server(entity.level());
             if (server == null || !server.hasAcademyCraftServer()) return DEFAULT;
             var configured = server.getAcademyCraftServer().getGenericConfig().friendlyFire.ctaWhitelist;
             return configured == null ? DEFAULT : configured;

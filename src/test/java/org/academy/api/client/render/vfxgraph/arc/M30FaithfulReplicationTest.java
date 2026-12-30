@@ -39,7 +39,7 @@ class M30FaithfulReplicationTest {
         var arc = new ArcCurve();
         CurveGenerator.generateSurfaceArc(arc,
                 0, 0, 0, 0, 1, 0,
-                1.0f, 0.78f, 0.006f, 12,
+                BlenderArcReference.ARC_HEIGHT, BlenderArcReference.ARC_THICKNESS, 0.006f, 12,
                 BlenderArcReference.ARC_COLOR_BLUE[0], BlenderArcReference.ARC_COLOR_BLUE[1],
                 BlenderArcReference.ARC_COLOR_BLUE[2], 1f,
                 BlenderArcReference.ARC_LIFETIME, seed);
@@ -165,12 +165,12 @@ class M30FaithfulReplicationTest {
      */
     @Test
     void lightCurveBrightensThenFades() {
-        assertEquals(0.0f, BlenderArcCurves.sample(BlenderArcCurves.LIGHT, 0f), 1e-3f);
-        assertEquals(0.9125f, BlenderArcCurves.sample(BlenderArcCurves.LIGHT, 0.5136f), 1e-3f, "peak mid-life");
-        assertEquals(0.0f, BlenderArcCurves.sample(BlenderArcCurves.LIGHT, 1f), 1e-3f);
+        assertEquals(0.0f, BlenderArcCurves.sample(BlenderArcReference.CURVE_LIGHT, 0f), 1e-3f);
+        assertEquals(0.9125f, BlenderArcCurves.sample(BlenderArcReference.CURVE_LIGHT, 0.5136f), 1e-3f, "peak mid-life");
+        assertEquals(0.0f, BlenderArcCurves.sample(BlenderArcReference.CURVE_LIGHT, 1f), 1e-3f);
         // Light = 曲线×亮度 + 0.33×亮度（亮度=1）→ 出生 0.33，中段峰值 ≈1.24，临终 0.33
-        assertEquals(0.33f, BlenderArcCurves.sample(BlenderArcCurves.LIGHT, 0f) + 0.33f, 1e-3f);
-        assertTrue(BlenderArcCurves.sample(BlenderArcCurves.LIGHT, 0.5136f) + 0.33f > 1f, "mid-life light peaks above 1");
+        assertEquals(0.33f, BlenderArcCurves.sample(BlenderArcReference.CURVE_LIGHT, 0f) + 0.33f, 1e-3f);
+        assertTrue(BlenderArcCurves.sample(BlenderArcReference.CURVE_LIGHT, 0.5136f) + 0.33f > 1f, "mid-life light peaks above 1");
     }
 
     /**

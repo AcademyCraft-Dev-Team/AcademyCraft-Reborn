@@ -33,7 +33,7 @@ public final class AirAccessResolver {
         return canRecoverFromSamples(exposure);
     }
 
-    static boolean canRecoverFromSamples(@Nullable Collection<AirSample> samples) {
+    static boolean canRecoverFromSamples(@Nullable Collection<@Nullable AirSample> samples) {
         if (samples == null || samples.isEmpty()) return false;
         var allSubmerged = true;
         var hasOpenAir = false;

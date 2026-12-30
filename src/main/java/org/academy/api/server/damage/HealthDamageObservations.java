@@ -2,8 +2,10 @@ package org.academy.api.server.damage;
 
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
 import net.neoforged.neoforge.common.damagesource.DamageContainer;
 import net.neoforged.neoforge.common.NeoForge;
 import org.academy.api.common.damage.SkillDamageSource;
@@ -11,16 +13,23 @@ import org.academy.api.server.entity.EntityExecutionService;
 import org.academy.api.server.entity.ShieldSuppressionService;
 import org.academy.api.server.entity.VitalSuppressionService;
 import org.academy.internal.common.ability.accelerator.reflection.ActorVectorReflection;
+import org.academy.internal.common.ability.accelerator.reflection.VectorHealthLedger;
 import org.academy.internal.common.ability.program.ProgramDamage;
+import org.academy.internal.common.ability.teleport.skills.lv5.Flashing;
+import org.academy.internal.common.entitycontrol.BossBarSuppressionBridge;
 import org.academy.internal.common.entitycontrol.EntityControlApi;
 import org.academy.internal.common.entitycontrol.TrueHealthOffsetRuntime;
 import org.academy.internal.common.ability.accelerator.skills.lv4.VectorReflection;
 import org.academy.internal.common.authority.CallerAuthority;
 import org.academy.internal.common.world.damagesource.CTAEntityActuallyHurt;
+import org.academy.internal.common.world.damagesource.CategoryDamageRuntime;
 import org.academy.internal.common.world.damagesource.DamageCompletionDeclaration;
 import org.academy.internal.common.world.damagesource.DamageTypes;
+import org.academy.internal.common.world.damagesource.FriendlyFireSetting;
+import org.academy.internal.common.world.damagesource.PvpSetting;
 import org.academy.internal.common.world.damagesource.SkillDamageUtil;
 import org.academy.internal.common.world.damagesource.TrueDamageCompatibility;
+import org.academy.internal.server.config.GenericConfig;
 import org.academy.internal.server.entity.CommittedDeathNotifications;
 import org.academy.mixin.common.LivingHealthDataAccessor;
 import org.jspecify.annotations.Nullable;
@@ -34,8 +43,32 @@ import java.util.function.Supplier;
 /** Synchronous receipts for accepted health loss, including custom getter/setter adapters. */
 public final class HealthDamageObservations {
     private static final ThreadLocal<@Nullable ArrayDeque<Observation>> ACTIVE = new ThreadLocal<>();
+    private static final ThreadLocal<Integer> ACADEMY_ATTACK_DEPTH = ThreadLocal.withInitial(() -> 0);
 
     private HealthDamageObservations() {}
+
+    public static boolean isAcademyAttackActive() {
+        Integer depth = ACADEMY_ATTACK_DEPTH.get();
+        return depth != null && depth > 0;
+    }
+
+    public static float bypassDamageCap(float a, float b, float incomingAmount) {
+        if (isAcademyAttackActive() && Float.isFinite(incomingAmount) && incomingAmount > 0.0f) {
+            if (Math.abs(a - incomingAmount) <= 1.0e-3f || Math.abs(b - incomingAmount) <= 1.0e-3f) {
+                return incomingAmount;
+            }
+        }
+        return Math.min(a, b);
+    }
+
+    public static double bypassDamageCap(double a, double b, double incomingAmount) {
+        if (isAcademyAttackActive() && Double.isFinite(incomingAmount) && incomingAmount > 0.0) {
+            if (Math.abs(a - incomingAmount) <= 1.0e-3 || Math.abs(b - incomingAmount) <= 1.0e-3) {
+                return incomingAmount;
+            }
+        }
+        return Math.min(a, b);
+    }
 
     /** Wrap the entire damage settlement, including its completion event. Always unwinds on failure. */
     public static <T> T observe(LivingEntity subject, DamageSource source, Supplier<T> action) {
@@ -53,12 +86,94 @@ public final class HealthDamageObservations {
     /** Observes an owned call site even when a target override never enters the base hurt method. */
     public static boolean dispatch(LivingEntity subject, DamageSource source, float intendedDamage, BooleanSupplier action) {
         float before = healthBefore(subject);
+        float beforeAbsorption = subject.getAbsorptionAmount();
+        boolean academyAttack = source instanceof SkillDamageSource || DamageTypes.isAcademyDamage(source);
+        if (academyAttack) {
+            ACADEMY_ATTACK_DEPTH.set(ACADEMY_ATTACK_DEPTH.get() + 1);
+        }
         try (var ignored = begin(subject, source, intendedDamage)) {
             boolean applied = ShieldSuppressionService.observeDamage(
                     subject, source, action::getAsBoolean);
             float enforced = commitIntendedDamage(subject, source);
-            return applied || Float.isFinite(enforced) && enforced < before;
+            float absorbed = DamageTypes.bypassesAbsorption(source) ? 0.0f
+                    : Math.max(0.0f, beforeAbsorption - subject.getAbsorptionAmount());
+            boolean absorbedFully = absorbed > 0.05f && subject.getAbsorptionAmount() > 0.05f;
+            float remainingForHealth = Math.max(0.0f, intendedDamage - absorbed);
+            boolean settled = !absorbedFully && remainingForHealth > 0.05f
+                    && settleCustomStorageDamage(subject, source, before, remainingForHealth, applied);
+            return applied || settled || Float.isFinite(enforced) && enforced < before;
+        } finally {
+            if (academyAttack) {
+                int next = Math.max(0, ACADEMY_ATTACK_DEPTH.get() - 1);
+                if (next == 0) ACADEMY_ATTACK_DEPTH.remove();
+                else ACADEMY_ATTACK_DEPTH.set(next);
+            }
         }
+    }
+
+    public static boolean settleDirectCustomStorage(LivingEntity subject, DamageSource source,
+                                                    float beforeHealth, float resolvedDamage) {
+        return settleCustomStorageDamage(subject, source, beforeHealth, resolvedDamage, true);
+    }
+
+    private static boolean settleCustomStorageDamage(LivingEntity subject, DamageSource source,
+                                                     float beforeHealth, float intendedDamage, boolean hurtApplied) {
+        if (subject == null || subject.level().isClientSide() || subject.isRemoved()
+                || !Float.isFinite(beforeHealth) || !(beforeHealth > 0.0f)
+                || !Float.isFinite(intendedDamage) || !(intendedDamage > 0.0f)
+                || Float.isFinite(VitalSuppressionService.protectedHealth(subject))) {
+            return false;
+        }
+        BossBarSuppressionBridge.bindEntity(subject);
+        boolean academyOwned = source instanceof SkillDamageSource || DamageTypes.isAcademyDamage(source);
+        if (!academyOwned) return false;
+        if (subject instanceof Player player && DamageTypes.isImmunePlayer(player, source)) return false;
+        if (CategoryDamageRuntime.blocksOutgoingDamage(source)) return false;
+        if (subject instanceof ServerPlayer sp && Flashing.Server.isDashInvulnerable(sp)) return false;
+        var attacker = PvpSetting.resolveAttacker(source);
+        if (PvpSetting.shouldPrevent(attacker, subject) || FriendlyFireSetting.shouldPrevent(attacker, subject)) {
+            return false;
+        }
+
+        boolean hackActive = VectorHealthLedger.isReadGuardActive();
+        boolean calibratedCustom = "calibrated_storage".equals(EntityControlApi.describeTrueHealthLocator(subject));
+
+        float admitted = admittedDamage(subject, source, intendedDamage);
+        if (!Float.isFinite(admitted) || !(admitted > 0.0f)) return false;
+        float expected = Math.max(0.0f, beforeHealth - admitted);
+        float current = EntityControlApi.getAuthoritativeHealth(subject);
+        if (!Float.isFinite(current)) return false;
+
+        if (!calibratedCustom && hurtApplied && current < beforeHealth - 0.05f) {
+            BossBarSuppressionBridge.syncBossBars(subject);
+            return false;
+        }
+        if (current <= expected + 0.05f) {
+            BossBarSuppressionBridge.syncBossBars(subject);
+            if (expected <= 0.05f && subject.deathTime == 0 && !subject.isRemoved()
+                    && subject.level() instanceof ServerLevel serverLevel) {
+                TrueDamageCompatibility.completeLethalDamage(serverLevel, subject, source);
+            }
+            return false;
+        }
+        boolean wrote = EntityControlApi.setTrueHealth(subject, expected);
+        float afterWrite = EntityControlApi.getAuthoritativeHealth(subject);
+        boolean reducedToExpected = wrote && Float.isFinite(afterWrite) && afterWrite <= expected + 0.05f;
+        boolean allowVitalSuppression = hackActive && GenericConfig.isHackAllDamageVitalSuppressionEnabled();
+        if (!reducedToExpected && allowVitalSuppression) {
+            VitalSuppressionService.acquireExpected(
+                    subject,
+                    Identifier.fromNamespaceAndPath("academy", "hack_damage_bypass"),
+                    200,
+                    expected);
+        }
+        BossBarSuppressionBridge.syncBossBars(subject);
+        if (expected <= 0.05f && (reducedToExpected || allowVitalSuppression)
+                && subject.deathTime == 0 && !subject.isRemoved()
+                && subject.level() instanceof ServerLevel serverLevel) {
+            TrueDamageCompatibility.completeLethalDamage(serverLevel, subject, source);
+        }
+        return wrote || allowVitalSuppression;
     }
 
     /** Lexical, server-thread scope for trusted writers which must preserve their direct call stack. */

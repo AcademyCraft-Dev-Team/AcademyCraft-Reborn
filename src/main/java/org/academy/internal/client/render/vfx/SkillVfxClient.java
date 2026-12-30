@@ -46,40 +46,32 @@ public final class SkillVfxClient {
         if (!SEQUENCE.accept(packet.id, packet.revision, terminal)) return;
         received++;
         long now = clientTick;
-        if (packet.state instanceof SkillVfxState.DimensionCut cut) {
-            VfxManager.INSTANCE.spawn(new ZeroDimensionCutVfx(level, cut));
-            return;
-        }
-        if (packet.state instanceof SkillVfxState.Smoke smoke) {
-            SmokeVfxClient.spawn(smoke);
-            return;
-        }
-        if (packet.state instanceof SkillVfxState.Slash slash) {
-            DarkmatterSlashVfx.spawn(slash);
-            return;
-        }
-        if (packet.state instanceof SkillVfxState.Burst burst) {
-            if (burst.plasmaImpact()) PlasmaVfxClient.spawnImpact(burst.position().toVector3f());
-            else VfxManager.INSTANCE.spawn(new ShockwaveVfx(burst));
-            return;
-        }
-        if (packet.state instanceof SkillVfxState.DistortionRing ring) {
-            GlowCircleVfx.spawn(level, ring);
-            return;
-        }
-        if (packet.state instanceof SkillVfxState.End end) {
-            var replica = ACTIVE.get(packet.id);
-            if (replica != null) {
-                if (!end.hidden() && replica.entity instanceof HighSpeedElectronBeam b && b.hasFired() && !b.isContinuous()) {
-                    // A fire and end received in one client frame must still produce a visible flash.
-                    replica.endingAt = now + Math.max(3, b.currentRayLifeTicks);
-                } else {
-                    replica.release();
-                    ACTIVE.remove(packet.id);
+        switch (packet.state) {
+            case SkillVfxState.DimensionCut cut -> VfxManager.INSTANCE.spawn(new ZeroDimensionCutVfx(level, cut));
+            case SkillVfxState.Smoke smoke -> SmokeVfxClient.spawn(smoke);
+            case SkillVfxState.Slash slash -> DarkmatterSlashVfx.spawn(slash);
+            case SkillVfxState.Burst burst -> {
+                if (burst.plasmaImpact()) PlasmaVfxClient.spawnImpact(burst.position().toVector3f());
+                else VfxManager.INSTANCE.spawn(new ShockwaveVfx(burst));
+            }
+            case SkillVfxState.DistortionRing ring -> GlowCircleVfx.spawn(level, ring);
+            case SkillVfxState.End end -> {
+                var replica = ACTIVE.get(packet.id);
+                if (replica != null) {
+                    if (!end.hidden() && replica.entity instanceof HighSpeedElectronBeam b && b.hasFired() && !b.isContinuous()) {
+                        // A fire and end received in one client frame must still produce a visible flash.
+                        replica.endingAt = now + Math.max(3, b.currentRayLifeTicks);
+                    } else {
+                        replica.release();
+                        ACTIVE.remove(packet.id);
+                    }
                 }
             }
-            return;
+            default -> updateReplica(packet, level, now);
         }
+    }
+
+    private static void updateReplica(SkillVfxPacket packet, ClientLevel level, long now) {
         var replica = ACTIVE.get(packet.id);
         if (replica == null) {
             Entity mirror = packet.state instanceof SkillVfxState.Beam

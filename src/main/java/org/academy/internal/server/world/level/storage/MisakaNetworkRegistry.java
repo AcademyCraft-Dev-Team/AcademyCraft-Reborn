@@ -188,7 +188,7 @@ public final class MisakaNetworkRegistry extends SavedData {
      * only when it contains the lex-smallest node among all nodes still bound to that UUID;
      * every other fragment receives a fresh UUID.
      */
-    public UUID assignComponent(@Nullable Set<BlockPos> component) {
+    public UUID assignComponent(@Nullable Set<@Nullable BlockPos> component) {
         if (component == null || component.isEmpty()) {
             return new UUID(0L, 0L);
         }

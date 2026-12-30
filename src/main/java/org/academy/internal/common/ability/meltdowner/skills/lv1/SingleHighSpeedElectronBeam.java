@@ -9,7 +9,6 @@ import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.network.ServerGamePacketListenerImpl;
 import net.minecraft.util.Mth;
-import net.minecraft.world.entity.projectile.ProjectileUtil;
 import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
@@ -35,6 +34,7 @@ import org.academy.internal.common.entitycontrol.MultipartEntityTargeting;
 import org.academy.internal.common.network.PacketTypes;
 import org.academy.internal.common.skilldata.SkillData;
 import org.academy.internal.common.sounds.SkillSounds;
+import org.academy.internal.common.util.ServerHost;
 import org.academy.internal.common.world.damagesource.DestroyBlocksSetting;
 import org.academy.internal.common.world.entity.EntityTypes;
 import org.academy.internal.common.world.entity.skill.HighSpeedElectronBeam;
@@ -48,6 +48,7 @@ import org.misaka.api.common.network.packet.Packet;
 import org.misaka.api.common.network.packet.PacketType;
 
 import java.util.List;
+import java.util.Optional;
 
 public final class SingleHighSpeedElectronBeam extends Skill {
     public static final String CONFIG_ATTACK_DELAY_TICKS = "attackDelayTicks";
@@ -164,7 +165,7 @@ public final class SingleHighSpeedElectronBeam extends Skill {
     }
 
     public static int getConfiguredAttackDelayTicks(ServerPlayer player) {
-        var server = player.level().getServer();
+        var server = ServerHost.server(player.level());
         if (server == null || !server.hasAcademyCraftServer()) {
             return DEFAULT_ATTACK_DELAY_TICKS;
         }
@@ -313,18 +314,24 @@ public final class SingleHighSpeedElectronBeam extends Skill {
             if (!isFiniteDirection(look)) return eye;
             var end = eye.add(look.normalize().scale(range));
             var entityRayEnd = WorldBlockTargets.clip(player, eye, end, ClipContext.Block.COLLIDER).position();
-            var entityHit = ProjectileUtil.getEntityHitResult(
-                    level,
-                    player,
-                    eye,
-                    entityRayEnd,
-                    new AABB(eye, entityRayEnd).inflate(1.0),
-                    entity -> entity.isPickable()
+            var searchBox = new AABB(eye, entityRayEnd).inflate(1.0);
+            Vec3 closestHit = null;
+            double closestDistanceSqr = Double.MAX_VALUE;
+            for (var entity : level.getEntities(player, searchBox,
+                    candidate -> candidate.isPickable()
                             && MeltdownerTargeting.canAffectNegatively(
-                            player, MultipartEntityTargeting.resolve(entity)),
-                    0.125f
-            );
-            return entityHit == null ? entityRayEnd : entityHit.getLocation();
+                            player, MultipartEntityTargeting.resolve(candidate)))) {
+                var box = entity.getBoundingBox().inflate(0.125);
+                var hit = box.contains(eye) ? Optional.of(eye) : box.clip(eye, entityRayEnd);
+                if (hit.isEmpty()) continue;
+                var hitPos = hit.get();
+                var distanceSqr = eye.distanceToSqr(hitPos);
+                if (distanceSqr < closestDistanceSqr) {
+                    closestDistanceSqr = distanceSqr;
+                    closestHit = hitPos;
+                }
+            }
+            return closestHit == null ? entityRayEnd : closestHit;
         }
     }
 

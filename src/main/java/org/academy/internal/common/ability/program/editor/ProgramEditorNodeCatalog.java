@@ -496,8 +496,8 @@ public final class ProgramEditorNodeCatalog implements ProgramNodeLookup {
         }
 
         public List<Identifier> castSkills() {
-            return metadata instanceof CastSelection selection
-                    ? ProgramSkillCasting.skillsForCategory(selection.category()) : ProgramSkillCasting.skills();
+            return metadata instanceof CastSelection(var castCategory)
+                    ? ProgramSkillCasting.skillsForCategory(castCategory) : ProgramSkillCasting.skills();
         }
 
         /**

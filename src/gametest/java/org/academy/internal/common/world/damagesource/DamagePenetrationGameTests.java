@@ -378,7 +378,7 @@ public final class DamagePenetrationGameTests {
             var testTags = new HashMap<>(originalTags);
             var immuneTypes = new ArrayList<>(originalTags.getOrDefault(
                     MentalControlTags.IMMUNE, List.of()));
-            immuneTypes.add(EntityTypes.COW.builtInRegistryHolder());
+            immuneTypes.add(registry.wrapAsHolder(EntityTypes.COW));
             testTags.put(MentalControlTags.IMMUNE, immuneTypes);
             registry.prepareTagReload(new TagLoader.LoadResult<>(registry.key(), testTags)).apply();
             helper.assertTrue(MentalControlRuntime

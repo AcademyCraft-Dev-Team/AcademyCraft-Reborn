@@ -408,7 +408,8 @@ public final class ReflectionFilter extends Skill {
         public static Data getOrCreateData(ServerPlayer player) {
             var skill = Skills.REFLECTION_FILTER.get();
             var system = AbilitySystemServer.getSystem(player);
-            var playerData = system.getPlayerData(player.getUUID());
+            var playerData = system.findPlayerData(player.getUUID()).orElse(null);
+            if (playerData == null) return new Data();
             var raw = playerData.getSkillDataMap().get(skill.getKeyString());
             // An entry in the skill map grants the skill. Unlearned filters only use transient defaults.
             if (raw == null) return new Data();

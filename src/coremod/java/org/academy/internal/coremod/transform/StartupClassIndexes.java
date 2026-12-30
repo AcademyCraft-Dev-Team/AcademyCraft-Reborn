@@ -32,6 +32,7 @@ final class StartupClassIndexes {
         var flows = new ExternalVitalFlowIndex();
         var inputMutations = InputMutationIndex.initialTargets();
         var deathCallbacks = new HashSet<String>();
+        var customHealth = new CustomHealthEntityIndex();
         long started = System.nanoTime();
         visitContent.accept((path, resource) -> {
             if (!path.endsWith(".class")) return;
@@ -46,6 +47,11 @@ final class StartupClassIndexes {
                 vitality.inspect(bytes);
             } catch (IllegalArgumentException error) {
                 LOGGER.warn("Could not inspect auxiliary vitality dataflow in {}", path, error);
+            }
+            try {
+                customHealth.inspect(bytes);
+            } catch (RuntimeException | LinkageError error) {
+                LOGGER.debug("Could not inspect custom health entity in {}", path, error);
             }
 
             var constants = new String(bytes, StandardCharsets.ISO_8859_1);
@@ -70,8 +76,10 @@ final class StartupClassIndexes {
         LOGGER.info("Scanned classes for Academy startup indexes in {} ms ({} input mutation classes, {} death callback classes)",
                 (System.nanoTime() - started) / 1_000_000L, inputMutations.size(), deathCallbacks.size());
         flows.finish();
-        return new Indexes(vitality, flows, Set.copyOf(inputMutations), Set.copyOf(deathCallbacks));
+        customHealth.finish();
+        return new Indexes(vitality, flows, Set.copyOf(inputMutations), Set.copyOf(deathCallbacks), customHealth);
     }
 
-    record Indexes(VectorHealthFieldIndex vitality, ExternalVitalFlowIndex flows, Set<String> inputMutations, Set<String> deathCallbacks) {}
+    record Indexes(VectorHealthFieldIndex vitality, ExternalVitalFlowIndex flows, Set<String> inputMutations,
+                   Set<String> deathCallbacks, CustomHealthEntityIndex customHealth) {}
 }

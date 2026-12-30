@@ -552,7 +552,7 @@ final class NativeStructurePhysicsGraspSmokeChecks implements AutoCloseable {
         AcademyCraft.LOGGER.info("NATIVE_STRUCTURE_GRASP_STAGE {} {}", stage, instruction);
     }
     private void finish() {
-        evidence.append("grasp_window_pose_writes=0\ngrasp_window_velocity_writes=0\ngrasp_manual_wait_ticks=").append(manualTicks).append('\n');
+        evidence.append("grasp_window_pose_writes=0\ngrasp_window_velocity_writes=0\ngrasp_manual_wait_ticks=").append(manualTicks()).append('\n');
         close();
         phase = Phase.DONE;
     }

@@ -74,7 +74,6 @@ class JointBendFieldTest {
             // Cross product of actual deformed top-to-bottom edge and horizontal edge must point WITH deformed outward normal!
             Vector3f horiz = new Vector3f(p1).sub(p0);
             Vector3f vert = new Vector3f(p3).sub(p0);
-            Vector3f cross = new Vector3f(horiz).cross(vert); // for front face (-Z): (+X) x (+Y) = +Z -> wait: flip sign
             // Reference undeformed cross: (xB - xA, 0, 0) x (0, y1 - y0, 0) = (0, 0, (xB - xA)*(y1 - y0))
             // For faceZ < 0 (origNorm = -Z): xA=-2, xB=+2 => xB-xA = +4 => horiz x vert = +Z, so vert x horiz = -Z!
             // For faceZ > 0 (origNorm = +Z): xA=+2, xB=-2 => xB-xA = -4 => horiz x vert = -Z, so vert x horiz = +Z!

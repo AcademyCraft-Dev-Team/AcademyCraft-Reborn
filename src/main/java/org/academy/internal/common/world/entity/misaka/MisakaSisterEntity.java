@@ -655,12 +655,14 @@ public class MisakaSisterEntity extends PathfinderMob implements GeoEntity {
                 MisakaInteractionFeedback.refuse(this, serverPlayer);
                 return handledWithoutItem();
             }
-            if (!MisakaVitalState.recover(this)) return handledWithoutItem();
-            stack.shrink(1);
-            MisakaSisterRosterSync.syncFromRecord(this, record);
-            MisakaInteractionFeedback.recovered(this, serverPlayer);
-            InteractionGate.scheduleAfterInteract(server, record, name);
-            return InteractionResult.CONSUME;
+            if (MisakaVitalState.recover(this)) {
+                stack.shrink(1);
+                MisakaSisterRosterSync.syncFromRecord(this, record);
+                MisakaInteractionFeedback.recovered(this, serverPlayer);
+                InteractionGate.scheduleAfterInteract(server, record, name);
+                return InteractionResult.CONSUME;
+            }
+            return handledWithoutItem();
         }
 
         if (downed) {

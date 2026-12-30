@@ -19,6 +19,7 @@ import org.academy.api.client.ability.AbilitySystemClient;
 import org.academy.api.client.config.WingFlightConfig;
 import org.academy.api.common.ability.event.AbilityOverloadEvent;
 import org.academy.api.common.data.AbilityData;
+import org.academy.api.server.util.ServerPlayerUtil;
 import org.academy.internal.client.ability.WingFlightClient;
 import org.academy.internal.client.render.vfx.WhiteWingVfxClient;
 import org.academy.internal.common.ability.accelerator.flight.WingFlightRuntime;
@@ -320,7 +321,9 @@ public final class WhiteWing extends Skill {
 
         @SubscribeEvent
         public static void onPlayerTick(PlayerTickEvent.Post event) {
-            if (event.getEntity() instanceof ServerPlayer player) Server.tick(player);
+            if (event.getEntity() instanceof ServerPlayer player && ServerPlayerUtil.isOnline(player)) {
+                Server.tick(player);
+            }
         }
     }
 

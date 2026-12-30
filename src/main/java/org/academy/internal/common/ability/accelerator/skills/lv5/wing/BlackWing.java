@@ -30,6 +30,7 @@ import org.academy.AcademyCraftClient;
 import org.academy.AcademyCraftConfig;
 import org.academy.api.client.ability.AbilitySystemClient;
 import org.academy.api.client.config.WingFlightConfig;
+import org.academy.api.server.util.ServerPlayerUtil;
 import org.academy.internal.client.ability.WingFlightClient;
 import org.academy.internal.common.ability.accelerator.flight.WingFlightRuntime;
 import org.academy.api.client.hud.ability.ToggleStatusHud;
@@ -374,7 +375,9 @@ public final class BlackWing extends Skill {
 
         @SubscribeEvent
         public static void onPlayerTick(PlayerTickEvent.Post event) {
-            if (event.getEntity() instanceof ServerPlayer player) Server.tick(player);
+            if (event.getEntity() instanceof ServerPlayer player && ServerPlayerUtil.isOnline(player)) {
+                Server.tick(player);
+            }
         }
     }
 

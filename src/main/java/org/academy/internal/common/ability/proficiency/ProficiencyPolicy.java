@@ -14,6 +14,7 @@ import net.neoforged.neoforge.event.entity.player.PlayerEvent;
 import org.academy.AcademyCraft;
 import org.academy.api.common.ability.Skill;
 import org.academy.internal.common.network.PacketTypes;
+import org.academy.internal.common.util.ServerHost;
 import org.academy.internal.server.config.AbilityConfig;
 import org.jspecify.annotations.Nullable;
 import org.misaka.MisakaNetworkClient;
@@ -35,7 +36,7 @@ public final class ProficiencyPolicy {
 
     public static Snapshot server(@Nullable ServerPlayer player) {
         if (player == null) return Snapshot.DEFAULT;
-        var server = player.level().getServer();
+        var server = ServerHost.server(player.level());
         if (server == null || !server.hasAcademyCraftServer()) {
             return Snapshot.DEFAULT;
         }

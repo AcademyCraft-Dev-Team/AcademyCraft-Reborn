@@ -257,7 +257,7 @@ final class ExternalVitalFlowIndex {
             var first = flow.stack(cap, 1);
             var second = flow.stack(cap, 0);
             sum = addition(first) ? first : second;
-            if (!flow.positiveLimit(sum == first ? second : first)) return Optional.empty();
+            if (flow.invalidLimit(sum == first ? second : first)) return Optional.empty();
         }
         if (sum.getOpcode() != IADD || flow.index(sum) > flow.index(updated)
                 || flow.frames[flow.index(updated)].getStackSize() != 2) return Optional.empty();
@@ -289,7 +289,7 @@ final class ExternalVitalFlowIndex {
             var first = flow.stack(value, 1);
             var second = flow.stack(value, 0);
             sum = addition(first) ? first : second;
-            if (!flow.positiveLimit(first == sum ? second : first)) return false;
+            if (flow.invalidLimit(first == sum ? second : first)) return false;
         }
         if (!addition(sum)) return false;
         for (int i = 0; i < 2; i++) {
@@ -515,11 +515,12 @@ final class ExternalVitalFlowIndex {
             return -1;
         }
 
-        boolean positiveLimit(AbstractInsnNode value) {
+        boolean invalidLimit(AbstractInsnNode value) {
             if (math(value, "max")) value = number(stack(value, 1)) >= 0 ? stack(value, 0) : stack(value, 1);
             if (value.getOpcode() >= ISUB && value.getOpcode() <= DSUB && number(stack(value, 0)) >= 0) value = stack(value, 1);
             if (math(value, "floor")) value = stack(value, 0);
-            return number(value) > 0 || value instanceof MethodInsnNode max && invoke(max, "getMaxHealth", "()F") && target(max);
+            if (number(value) > 0) return false;
+            return !(value instanceof MethodInsnNode max) || !invoke(max, "getMaxHealth", "()F") || !target(max);
         }
 
         boolean increment(AbstractInsnNode value) {

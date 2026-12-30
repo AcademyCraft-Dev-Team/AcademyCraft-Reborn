@@ -48,6 +48,7 @@ import org.academy.internal.common.ability.darkmatter.skills.lv2.DarkmatterCut;
 import org.academy.internal.common.ability.darkmatter.skills.lv5.DarkmatterSixWings;
 import org.academy.internal.common.network.PacketTypes;
 import org.academy.internal.common.skilldata.DarkmatterCreationData;
+import org.academy.internal.common.util.ServerHost;
 import org.academy.internal.common.world.entity.EntityTypes;
 import org.academy.internal.common.world.entity.ability.DarkmatterBeetle;
 import org.jspecify.annotations.NonNull;
@@ -537,7 +538,7 @@ public final class DarkmatterCreation extends Skill {
         }
 
         private static boolean discardOne(ServerPlayer player, UUID uuid) {
-            var server = player.level().getServer();
+            var server = ServerHost.server(player.level());
             if (server != null) for (var level : server.getAllLevels()) {
                 if (level.getEntity(uuid) instanceof DarkmatterBeetle creature
                         && creature.isOwnedBy(player)) {
@@ -594,7 +595,7 @@ public final class DarkmatterCreation extends Skill {
                 discardAll(player);
                 return;
             }
-            var server = player.level().getServer();
+            var server = ServerHost.server(player.level());
             if (server == null) return;
             for (var record : records)
                 record.uuid().ifPresent(uuid -> {

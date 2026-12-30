@@ -100,7 +100,7 @@ public interface DevCondition {
             var system = AbilitySystemServer.getSystem(player);
             return isSatisfied(
                     depId,
-                    system.getPlayerData(player.getUUID())::isSkillLearned
+                    id -> system.isSkillLearned(player.getUUID(), id)
             );
         }
 
@@ -130,7 +130,8 @@ public interface DevCondition {
         @Override
         public boolean accepts(ServerPlayer player, WirelessUser developer) {
             var system = AbilitySystemServer.getSystem(player);
-            var data = system.getPlayerData(player.getUUID());
+            var data = system.findPlayerData(player.getUUID()).orElse(null);
+            if (data == null) return false;
             return Registries.SKILLS.stream()
                     .filter(LearningHelper::isSkillVisible)
                     .anyMatch(skill -> skill.getRecommendedLevel().levelCode >= requiredLevel

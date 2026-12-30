@@ -108,8 +108,15 @@ public final class VectorHealthLedger {
                 ? 0.0f : health;
     }
 
+    private static volatile boolean readGuardActive;
+
+    public static boolean isReadGuardActive() {
+        return readGuardActive;
+    }
+
     /** Called from the NeoForge class processor at every LivingEntity.getHealth return. */
     public static float guardParentRead(LivingEntity entity, float observedHealth) {
+        readGuardActive = true;
         if (VitalSuppressionService.isRawRead(entity)) return observedHealth;
         float protectedHealth = protectedHealth(entity);
         if (!Float.isNaN(protectedHealth)) return protectedHealth;
@@ -117,6 +124,17 @@ public final class VectorHealthLedger {
             return guardHealth(entity, observedHealth);
         }
         return observedHealth;
+    }
+
+    public static float guardFinalHealthRead(LivingEntity entity, float observedHealth) {
+        readGuardActive = true;
+        if (EntityDeathRuntime.isLethal(entity)) return 0.0f;
+        if (VitalSuppressionService.isRawRead(entity)) return observedHealth;
+        float protectedHealth = VitalSuppressionService.protectedHealth(entity);
+        if (!Float.isNaN(protectedHealth)) return protectedHealth;
+        float guarded = guardParentRead(entity, observedHealth);
+        float projected = VitalSuppressionService.projectedHealth(entity, guarded);
+        return Float.isFinite(projected) ? projected : guarded;
     }
 
     /** Keeps the last committed value for guard-only entities, including values below one HP. */

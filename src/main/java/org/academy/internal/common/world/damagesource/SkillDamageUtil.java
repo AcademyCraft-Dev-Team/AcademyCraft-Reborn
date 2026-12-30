@@ -19,6 +19,7 @@ import org.academy.internal.common.ability.aeromanip.AeromanipSuffocationRuntime
 import org.academy.internal.common.ability.aeromanip.skills.lv3.AtmosphereShield;
 import org.academy.internal.common.ability.darkmatter.targeting.DarkmatterTargeting;
 import org.academy.internal.common.attribute.PlayerAttributeRuntime;
+import org.academy.internal.common.entitycontrol.EntityControlApi;
 import org.academy.internal.server.entity.EntityDeathRuntime;
 import org.academy.mixin.common.LivingEntityDamageInvoker;
 import org.jspecify.annotations.Nullable;
@@ -70,7 +71,8 @@ public final class SkillDamageUtil {
         var baseSource = SkillDamageSource.of(attacker, skill, type);
         AeromanipSuffocationRuntime.applyActiveSkillBuildup(attacker, target, skill);
         var source = AeromanipSuffocationRuntime.transformSourceIfNeeded(attacker, target, baseSource);
-        var scaledAmount = AeromanipSuffocationRuntime.scaleAeromanipDamage(attacker, target, skill, amount);
+        var scaledAmount = AeromanipSuffocationRuntime.scaleAeromanipDamage(
+                attacker, target, skill, amount, maximumHealthPart);
         return DamageComposition.withMaximumHealthPart(
                 target, source, maximumHealthPart,
                 () -> DamageTypes.usesVerifiedTrueHealth(source)
@@ -138,7 +140,8 @@ public final class SkillDamageUtil {
         }
         AeromanipSuffocationRuntime.applyActiveSkillBuildup(attacker, target, source.getSkill());
         var effectiveSource = AeromanipSuffocationRuntime.transformSourceIfNeeded(attacker, target, source);
-        var scaledAmount = AeromanipSuffocationRuntime.scaleAeromanipDamage(attacker, target, source.getSkill(), amount);
+        var scaledAmount = AeromanipSuffocationRuntime.scaleAeromanipDamage(
+                attacker, target, source.getSkill(), amount, DamageComposition.maximumHealthPart(target, source));
         if (DamageTypes.usesVerifiedTrueHealth(effectiveSource)) {
             var handler = new CTAEntityActuallyHurt(target);
             return notifyCustomHurt
@@ -213,6 +216,13 @@ public final class SkillDamageUtil {
 
         var healthDamage = Math.max(0.0f, beforeHealth - target.getHealth());
         var absorptionDamage = Math.max(0.0f, beforeAbsorption - target.getAbsorptionAmount());
+        if (healthDamage <= EPSILON && beforeHealth > EPSILON) {
+            var remainingDamage = container.getNewDamage();
+            if (Float.isFinite(remainingDamage) && remainingDamage > EPSILON
+                    && HealthDamageObservations.settleDirectCustomStorage(target, source, beforeHealth, remainingDamage)) {
+                healthDamage = Math.max(0.0f, beforeHealth - EntityControlApi.getAuthoritativeHealth(target));
+            }
+        }
         var committed = healthDamage > EPSILON || absorptionDamage > EPSILON;
         // Zero damage can be an intentional Academy defense. Never retry as ordinary melee,
         // which would lose category identity and re-enter external mutable events.

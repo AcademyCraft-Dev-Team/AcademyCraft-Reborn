@@ -388,7 +388,7 @@ public final class DarkmatterBeetle extends Monster {
         var combatTarget = getTarget();
         if (combatTarget == null) {
             outOfCombatTicks++;
-            if (!ranged || !firingPositions.moving()) followOwner(owner, flying);
+            if (!ranged || firingPositions.isIdle()) followOwner(owner, flying);
         } else {
             outOfCombatTicks = 0;
             if (!ranged || scan) updateCombatMovement(combatTarget, flying);

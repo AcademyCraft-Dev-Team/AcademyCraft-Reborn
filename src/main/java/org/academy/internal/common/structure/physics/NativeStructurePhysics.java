@@ -241,10 +241,10 @@ public final class NativeStructurePhysics implements AutoCloseable {
             var attachment = entry.requirePhysicsAttachment();
             layout.add(new NativeStructurePhysicsRegionLayout.Region(attachment.regionId(),
                     entry.reference().dimension(), attachment.bounds()));
-            var previous = descriptions.get(attachment.regionId());
-            descriptions.put(attachment.regionId(), new StructurePhysicsRegionInfo(attachment.regionId(),
-                    attachment.bounds(), previous == null ? 1 : Math.incrementExact(previous.structures()),
-                    attachment.resumeAllowed() && (previous == null || previous.resumeAllowed())));
+            descriptions.compute(attachment.regionId(), (regionId, previous) ->
+                    new StructurePhysicsRegionInfo(regionId, attachment.bounds(),
+                            previous == null ? 1 : Math.incrementExact(previous.structures()),
+                            attachment.resumeAllowed() && (previous == null || previous.resumeAllowed())));
         }
         NativeStructurePhysicsRegionLayout.validate(layout);
         return List.copyOf(descriptions.values());

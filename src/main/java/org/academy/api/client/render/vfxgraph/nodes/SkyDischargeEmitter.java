@@ -18,6 +18,8 @@ import java.util.List;
 import java.util.Optional;
 import java.util.concurrent.atomic.AtomicLong;
 
+import static org.academy.api.client.render.vfxgraph.nodes.ElectricArcEmitter.time;
+import static org.academy.api.client.render.vfxgraph.nodes.ElectricArcEmitter.value;
 import static org.academy.api.client.render.vfxgraph.shape.SkyDischargeGeometry.*;
 
 /** Bounded, graph-authored discharge layers. Geometry is local to the emitter, independent of players. */
@@ -216,24 +218,8 @@ public final class SkyDischargeEmitter {
         buffer.setLifetime(i, 100f);
     }
 
-    private static float time(SimContext context, float[] epoch) {
-        if (!Float.isFinite(epoch[0])) epoch[0] = context.time();
-        float override = context.paramFloat("time", -1);
-        return Math.max(0, Float.isFinite(override) && override >= 0 ? override : context.time() - epoch[0]);
-    }
-
     private static long seed(SimContext context) {
         return (long) context.paramFloat("seed", 42);
-    }
-
-    private static float value(VfxBlock block, SimContext context, String key, float fallback, float min, float max) {
-        float property = fallback;
-        try {
-            property = Float.parseFloat(block.properties().getOrDefault(key, Float.toString(fallback)));
-        } catch (NumberFormatException ignored) {
-        }
-        float value = context.paramFloat(key, property);
-        return Float.isFinite(value) ? Math.clamp(value, min, max) : fallback;
     }
 
     private static PropertySpec number(String id, float value) {

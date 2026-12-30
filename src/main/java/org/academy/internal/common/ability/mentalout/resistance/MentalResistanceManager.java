@@ -73,7 +73,7 @@ public final class MentalResistanceManager {
                 || !controller.isAlive() || !subject.isAlive() || subject.isRemoved()
                 || controller.level().getServer() != subject.level().getServer()
                 || MentalImmunity.isSuppressed(subject) || isResistant(subject)
-                || !subject.getType().builtInRegistryHolder().is(MentalControlTags.RESISTANCE)) return;
+                || !hasResistanceTag(subject)) return;
         AUTOMATIC.mark(subject.getUUID(), subject.level().getGameTime());
     }
 
@@ -95,6 +95,10 @@ public final class MentalResistanceManager {
         challenge.refresh(subjectLevel, now);
     }
 
+    private static boolean hasResistanceTag(LivingEntity subject) {
+        return subject.getType().builtInRegistryHolder().is(MentalControlTags.RESISTANCE);
+    }
+
     public static void tick(MinecraftServer server) {
         var now = server.overworld().getGameTime();
         RESISTANCE_UNTIL.entrySet().removeIf(entry -> entry.getValue() <= now);
@@ -102,7 +106,7 @@ public final class MentalResistanceManager {
             var subject = findSubject(server, id);
             return subject != null && subject.isAlive() && !subject.isRemoved()
                     && !MentalImmunity.isSuppressed(subject)
-                    && subject.getType().builtInRegistryHolder().is(MentalControlTags.RESISTANCE);
+                    && hasResistanceTag(subject);
         })) {
             var subject = findSubject(server, subjectId);
             if (subject != null) breakFreeAutomatically(server, subject);

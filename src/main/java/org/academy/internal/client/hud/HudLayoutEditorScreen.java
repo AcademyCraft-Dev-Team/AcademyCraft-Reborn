@@ -11,8 +11,6 @@ import org.academy.internal.client.gui.AcademyGuiFont;
 import org.academy.internal.client.gui.chrome.SkillChromeDraw;
 import org.jetbrains.annotations.Nullable;
 
-import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.List;
 
 public final class HudLayoutEditorScreen extends Screen {
@@ -225,6 +223,6 @@ public final class HudLayoutEditorScreen extends Screen {
     }
 
     private static List<HudLayout.Region> editableRegions() {
-        return new ArrayList<>(Arrays.asList(HudLayout.Region.values()));
+        return HudLayout.Region.getEntries();
     }
 }

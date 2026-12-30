@@ -55,7 +55,7 @@ public final class ElectromasterExtensionClientSmoke {
     private static boolean opened, configured;
     private static volatile boolean ready;
     private static int ticks, total;
-    private static float yaw, pitch;
+    private static float yaw;
     private static int expectedRange, expectedAmmo = -1;
     private static boolean arcObserved, shieldObserved, bladeTrail, bladeImpact, bladeFirstPerson;
     private static final Set<UUID> rays = new HashSet<>();
@@ -77,7 +77,7 @@ public final class ElectromasterExtensionClientSmoke {
         if (mc.player == null || mc.getSingleplayerServer() == null) return;
         mc.options.pauseOnLostFocus = false;
         mc.player.setYRot(yaw); mc.player.yRotO = yaw;
-        mc.player.setXRot(pitch); mc.player.xRotO = pitch;
+        mc.player.setXRot(0.0f); mc.player.xRotO = 0.0f;
         if (!configured) {
             configured = true;
             mc.getTutorial().setStep(TutorialSteps.NONE);

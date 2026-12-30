@@ -159,9 +159,7 @@ public final class TimedSkillEffectRuntime {
     }
 
     private static void purgeExpired(long now) {
-        for (var iterator = EFFECTS.entrySet().iterator(); iterator.hasNext(); ) {
-            if (iterator.next().getValue().expiresAt() <= now) iterator.remove();
-        }
+        EFFECTS.entrySet().removeIf(entry -> entry.getValue().expiresAt() <= now);
     }
 
     @SubscribeEvent

@@ -168,7 +168,7 @@ public final class RelativeTeleportGameTest extends GameTestInstance {
         var result = transaction.commit();
         if (!result.successful()) {
             var failure = result.cause() instanceof ProgramActionFailure action ? action.diagnostic() : result.cause();
-            var subject = target instanceof ProgramFactor.Entity entity ? caster.level().getEntity(entity.id()) : null;
+            var subject = target instanceof ProgramFactor.Entity(var entityId) ? caster.level().getEntity(entityId) : null;
             throw new IllegalStateException("Relative teleport failed: " + failure + " " + config
                     + " subject=" + subject + " caster=" + caster.position()
                     + " CP=" + AbilitySystemServer.getSystem(caster).getPlayerAvailableCP(caster.getUUID()), result.cause());

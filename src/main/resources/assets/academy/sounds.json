@@ -2212,11 +2212,7 @@
     "darkmatter_shaping_material": {
         "subtitle": "skill.academy.darkmatter_shaping",
         "sounds": [
-            {
-                "name": "academy:darkmatter_generate",
-                "type": "event",
-                "pitch": 1.15
-            }
+            "academy:ability/darkmatter/skill/darkmatter_shaping/material"
         ]
     },
     "darkmatter_phase_tuning_alpha": {
@@ -2287,44 +2283,30 @@
     "darkmatter_interference_open": {
         "subtitle": "skill.academy.darkmatter_interference",
         "sounds": [
-            {
-                "name": "academy:darkmatter_wings",
-                "type": "event",
-                "pitch": 1.25,
-                "volume": 0.7
-            }
+            "academy:ability/darkmatter/skill/darkmatter_interference/open"
         ]
     },
     "darkmatter_interference_wind": {
         "subtitle": "skill.academy.darkmatter_interference",
         "sounds": [
             {
-                "name": "academy:darkmatter_wings",
-                "type": "event",
-                "pitch": 1.25,
-                "volume": 0.7
+                "name": "academy:darkmatter_interference_open",
+                "type": "event"
             }
         ]
     },
     "darkmatter_interference_edge": {
-        "subtitle": "skill.academy.darkmatter_interference",
+        "subtitle": "skill.academy.darkmatter_six_wings",
         "sounds": [
-            {
-                "name": "academy:darkmatter_wings",
-                "type": "event",
-                "pitch": 1.15,
-                "volume": 0.85
-            }
+            "academy:ability/darkmatter/skill/darkmatter_six_wings/edge"
         ]
     },
     "darkmatter_interference_veil": {
         "subtitle": "skill.academy.darkmatter_interference",
         "sounds": [
             {
-                "name": "academy:darkmatter_wings",
-                "type": "event",
-                "pitch": 1.25,
-                "volume": 0.7
+                "name": "academy:darkmatter_interference_open",
+                "type": "event"
             }
         ]
     },
@@ -2355,22 +2337,15 @@
     "darkmatter_repair_fix": {
         "subtitle": "skill.academy.darkmatter_repair",
         "sounds": [
-            {
-                "name": "academy:darkmatter_phase_tune",
-                "type": "event",
-                "pitch": 1.2,
-                "volume": 0.7
-            }
+            "academy:ability/darkmatter/skill/darkmatter_repair/fix"
         ]
     },
     "darkmatter_repair_heal": {
         "subtitle": "skill.academy.darkmatter_repair",
         "sounds": [
             {
-                "name": "academy:darkmatter_phase_tune",
-                "type": "event",
-                "pitch": 1.2,
-                "volume": 0.7
+                "name": "academy:darkmatter_repair_fix",
+                "type": "event"
             }
         ]
     },
@@ -2378,10 +2353,8 @@
         "subtitle": "skill.academy.darkmatter_repair",
         "sounds": [
             {
-                "name": "academy:darkmatter_phase_tune",
-                "type": "event",
-                "pitch": 1.2,
-                "volume": 0.7
+                "name": "academy:darkmatter_repair_fix",
+                "type": "event"
             }
         ]
     },
@@ -2400,11 +2373,7 @@
     "darkmatter_creation_build": {
         "subtitle": "skill.academy.darkmatter_creation",
         "sounds": [
-            {
-                "name": "academy:darkmatter_generate",
-                "type": "event",
-                "pitch": 0.9
-            }
+            "academy:ability/darkmatter/skill/darkmatter_creation/build"
         ]
     },
     "darkmatter_creation_spawn": {
@@ -2422,10 +2391,7 @@
     "darkmatter_six_wings_fold": {
         "subtitle": "skill.academy.darkmatter_six_wings",
         "sounds": [
-            {
-                "name": "academy:darkmatter_wings",
-                "type": "event"
-            }
+            "academy:ability/darkmatter/skill/darkmatter_six_wings/fold"
         ]
     },
     "output_control_open": {

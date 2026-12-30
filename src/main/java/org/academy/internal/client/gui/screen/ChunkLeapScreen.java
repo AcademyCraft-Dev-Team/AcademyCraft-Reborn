@@ -63,7 +63,7 @@ public final class ChunkLeapScreen extends UiScreen {
     private static final int ACCENT = SkillGuiTokens.ACCENT_TELEPORT;
     private static final int GOOD = SkillGuiTokens.SEMANTIC_OK;
     private static final int DANGER = SkillGuiTokens.SEMANTIC_DANGER;
-    private static final int FOOTER_H = 28;
+    private static final int FOOTER_H = SkillGuiTokens.FOOTER_HEIGHT;
     private static final int CONTROL_H = 16;
     private static final double DRAG_THRESHOLD_SQUARED = 9.0;
     /** How much closer than the full region view the player may zoom in. */
@@ -115,7 +115,6 @@ public final class ChunkLeapScreen extends UiScreen {
     private @Nullable EditBox coordinateXBox;
     private @Nullable EditBox coordinateZBox;
     private boolean coordinateBoxesVisible;
-    /** Remembered per dimension so the loading banner can show that page's own progress. */
     /** Last chunk we asked the server about, so hover does not spam inspect requests. */
     private long inspectedChunk = Long.MIN_VALUE;
     private long lastInspectRequestMs;

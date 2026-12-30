@@ -9,6 +9,7 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.phys.Vec3;
 import org.academy.api.common.vfx.RepairVisualParts;
 import org.academy.api.common.vfx.DirectionalArea;
+import org.academy.api.server.util.ServerPlayerUtil;
 import org.jspecify.annotations.Nullable;
 import org.misaka.MisakaNetworkServer;
 import org.misaka.api.common.network.ThreadType;
@@ -188,6 +189,7 @@ public final class DarkmatterVisualPacket extends Packet<ClientPacketListener, D
         double visibleDistanceSquared = visibleDistance * visibleDistance;
         boolean globalStop = kind == Kind.INTERFERENCE && !active;
         for (var observer : level.players()) {
+            if (!ServerPlayerUtil.isOnline(observer)) continue;
             if (globalStop || observer.position().distanceToSqr(position) <= visibleDistanceSquared)
                 MisakaNetworkServer.send(observer, this);
         }

@@ -13,6 +13,7 @@ import org.academy.AcademyCraft;
 import org.academy.api.client.render.graph.type.Value;
 import org.academy.api.client.render.vfxgraph.runtime.ActiveEffect;
 import org.academy.api.client.render.vfxgraph.runtime.VfxGraphManager;
+import org.academy.api.server.util.ServerPlayerUtil;
 import org.joml.Quaternionf;
 import org.joml.Vector3f;
 import org.jspecify.annotations.Nullable;
@@ -168,6 +169,7 @@ public final class SpawnVfxGraphPacket extends Packet<ClientPacketListener, Spaw
         var broadcastRange = BROADCAST_RANGE + Math.clamp(scale, 0.0, 128.0);
         var rangeSquared = broadcastRange * broadcastRange;
         for (var observer : level.players()) {
+            if (!ServerPlayerUtil.isOnline(observer)) continue;
             if (packet.distanceToEffectSquared(observer.position()) <= rangeSquared && canSee.test(observer)) {
                 MisakaNetworkServer.send(observer, packet);
             }

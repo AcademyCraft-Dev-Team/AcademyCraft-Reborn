@@ -46,6 +46,7 @@ import org.academy.internal.common.structure.StructureBackendRouter;
 import org.academy.internal.common.structure.transaction.StructureCellPayload;
 import org.academy.internal.common.sublevel.SubLevelServer;
 import org.academy.internal.common.sublevel.SubLevelStructureRefs;
+import org.academy.internal.common.util.ServerHost;
 import org.academy.internal.common.world.entity.structure.NativeStructureProjectionEntity;
 import org.jspecify.annotations.Nullable;
 
@@ -580,12 +581,6 @@ public final class MagneticStructureService {
         return ProgramResult.completed("control_acquired", reference);
     }
 
-    /**
-     * Program move entry: a bounded anchor correction toward an explicit world target while the
-     * program session keeps its converted pull profile. Force is scaled by magnetic
-     * participation, and the optional local force point becomes the application point. Expired
-     * magnetization, lost regions and range violations end the action while retaining the body.
-     */
     /** Ends paid translation without releasing the program's exact standing control. */
     public static ProgramResult programStopMove(ServerPlayer player, StructureRef reference, UUID controlId) {
         requireThread(player);
@@ -596,6 +591,12 @@ public final class MagneticStructureService {
         return ProgramResult.completed("movement_window_completed", reference);
     }
 
+    /**
+     * Program move entry: a bounded anchor correction toward an explicit world target while the
+     * program session keeps its converted pull profile. Force is scaled by magnetic
+     * participation, and the optional local force point becomes the application point. Expired
+     * magnetization, lost regions and range violations end the action while retaining the body.
+     */
     public static ProgramResult programMove(ServerPlayer player, StructureRef reference, UUID controlId,
                                             Vec3 target, long durationTicks,
                                             @Nullable BlockPos localForcePoint) {
@@ -794,9 +795,8 @@ public final class MagneticStructureService {
             var control = PROGRAM_CONTROLS.get(playerId);
             if (control == null) continue;
             var player = control.controller;
-            if (player.hasDisconnected() || !player.isAlive()
-                    || !(player.level() instanceof ServerLevel level)
-                    || level.getServer() != server) {
+            var level = player.hasDisconnected() || !player.isAlive() ? null : player.level();
+            if (level == null || level.getServer() != server) {
                 releaseProgram(playerId, "controller_unavailable");
                 continue;
             }
@@ -1131,7 +1131,8 @@ public final class MagneticStructureService {
                 return false;
             }
             if (transactionId != null) {
-                if (!(player.level() instanceof ServerLevel level)) {
+                var level = player.level();
+                if (!ServerHost.isServerLevel(level)) {
                     close();
                     return false;
                 }
@@ -1185,7 +1186,8 @@ public final class MagneticStructureService {
                     stage = Stage.SABLE_RETAINED;
                     return true;
                 }
-                if (!(player.level() instanceof ServerLevel level)) {
+                var level = player.level();
+                if (!ServerHost.isServerLevel(level)) {
                     close();
                     return false;
                 }
@@ -1212,7 +1214,8 @@ public final class MagneticStructureService {
 
         private boolean startSableSkillPull(ServerPlayer player, Vec3 destination, Vec3 fallback,
                                             double maxSpeedPerTick, double stopDistance, double range) {
-            if (!(player.level() instanceof ServerLevel level)) {
+            var level = player.level();
+            if (!ServerHost.isServerLevel(level)) {
                 close();
                 return false;
             }
@@ -1233,7 +1236,8 @@ public final class MagneticStructureService {
 
         private boolean tickSablePull(ServerPlayer player, Vec3 destination, Vec3 fallback,
                                       double maxSpeedPerTick, double stopDistance, double range) {
-            if (!(player.level() instanceof ServerLevel level)) {
+            var level = player.level();
+            if (!ServerHost.isServerLevel(level)) {
                 close();
                 return false;
             }

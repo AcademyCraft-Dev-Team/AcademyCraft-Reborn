@@ -313,7 +313,7 @@ public final class NativeStructurePlacementClientSmoke {
         player.getInventory().setSelectedSlot(emptySlot);
         player.setGameMode(GameType.SURVIVAL);
         require(!player.hasInfiniteMaterials(), "Consumption probe must run in survival");
-        player.getAbilities().mayfly = true; player.getAbilities().flying = true; player.onUpdateAbilities();
+        PrecisionSmokeSupport.enableFlight(player);
         var center = Vec3.atCenterOf(emptyHostArea(player.level(), player.blockPosition()));
         var rotation = new StructurePose(Vec3.ZERO, new Quaterniond().rotationXYZ(0.31, 0.57, -0.22));
         pose = new StructurePose(center.subtract(rotation.localToWorldPoint(Vec3.atCenterOf(SLAB.below()))), rotation.rotation());

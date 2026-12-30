@@ -2,6 +2,7 @@ package org.academy.internal.common.ability.accelerator.skills.lv5.wing;
 
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import org.academy.api.server.util.ServerPlayerUtil;
 import org.academy.internal.common.skilldata.SkillData;
 import org.academy.internal.common.sounds.SkillSounds;
 import net.minecraft.world.entity.LivingEntity;
@@ -257,6 +258,7 @@ public final class WingFlightSupport {
                 -8.0f + random.nextFloat() * 16.0f
         );
         for (var other : player.level().players()) {
+            if (!ServerPlayerUtil.isOnline(other)) continue;
             if (other.distanceToSqr(player) <= 128.0 * 128.0) {
                 MisakaNetworkServer.send(other, packet);
             }
@@ -266,6 +268,7 @@ public final class WingFlightSupport {
     static void broadcastBlackToWhiteTransition(ServerPlayer player) {
         var packet = new AdvancedWingTransitionPacket(player.getId());
         for (var other : player.level().players()) {
+            if (!ServerPlayerUtil.isOnline(other)) continue;
             if (other.distanceToSqr(player) <= 128.0 * 128.0) {
                 MisakaNetworkServer.send(other, packet);
             }

@@ -224,8 +224,8 @@ public final class LaminarBuffer extends Skill {
 
         static boolean isBufferActive(ServerPlayer player) {
             var skillId = Skills.LAMINAR_BUFFER.get().getKeyString();
-            return AbilitySystemServer.getSystem(player).getPlayerData(player.getUUID())
-                    .getCpOccupations().stream()
+            var data = AbilitySystemServer.getSystem(player).findPlayerData(player.getUUID()).orElse(null);
+            return data != null && data.getCpOccupations().stream()
                     .anyMatch(occupation -> occupation.isPermanent()
                             && skillId.equals(occupation.getSkillId()));
         }

@@ -1,7 +1,6 @@
 package org.academy.internal.common.ability.mentalout.control;
 
 import net.minecraft.network.chat.Component;
-import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.tags.TagKey;
 import net.minecraft.world.entity.EntityType;
@@ -15,6 +14,7 @@ import org.academy.internal.common.ability.accelerator.skills.lv4.VectorReflecti
 import org.academy.internal.common.ability.darkmatter.skills.lv5.DarkmatterSixWings;
 import org.academy.internal.common.ability.electromaster.arc.ElectromasterArcEffects;
 import org.academy.internal.common.ability.mentalout.resistance.MentalResistanceManager;
+import org.academy.internal.common.util.ServerHost;
 import org.academy.internal.common.world.entity.ability.DarkmatterBeetle;
 import org.jspecify.annotations.Nullable;
 
@@ -74,8 +74,9 @@ final class MentalControlProtection {
             var offset = Math.max(player.getBbWidth() * 0.95, 0.75);
             var center = player.getBoundingBox().getCenter().add(normal.scale(offset));
             VectorReflection.Server.spawnGlowCircle(player, normal, center);
-        } else if (kind == Kind.ELECTROMAGNETIC_FIELD
-                && player.level() instanceof ServerLevel level) {
+        } else if (kind == Kind.ELECTROMAGNETIC_FIELD) {
+            var level = player.level();
+            if (!ServerHost.isServerLevel(level)) return;
             var normal = direction.normalize();
             var offset = Math.max(player.getBbWidth() * 0.95, 0.75);
             var center = player.getBoundingBox().getCenter().add(normal.scale(offset));

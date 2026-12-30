@@ -67,6 +67,7 @@ import org.academy.internal.common.sublevel.SubLevelKineticLiftProfile;
 import org.academy.internal.common.sublevel.SubLevelServer;
 import org.academy.internal.common.sublevel.SubLevelStructureRefs;
 import org.academy.internal.common.sublevel.SubLevelTerrainBreaker;
+import org.academy.internal.common.util.ServerHost;
 import org.academy.internal.common.world.damagesource.PvpSetting;
 import org.academy.internal.common.world.entity.structure.NativeStructureProjectionEntity;
 import org.jspecify.annotations.Nullable;
@@ -457,10 +458,6 @@ public final class VectorStructureService {
         return ProgramResult.completed("control_acquired", reference);
     }
 
-    /**
-     * Program move entry: bounded anchor correction toward a world target. The body keeps its
-     * inertia; range violations and lost regions end the action while retaining the structure.
-     */
     /** Ends paid translation without releasing the program's exact standing control. */
     public static ProgramResult programStopMove(ServerPlayer player, StructureRef reference, UUID controlId) {
         requireThread(player);
@@ -471,6 +468,10 @@ public final class VectorStructureService {
         return ProgramResult.completed("movement_window_completed", reference);
     }
 
+    /**
+     * Program move entry: bounded anchor correction toward a world target. The body keeps its
+     * inertia; range violations and lost regions end the action while retaining the structure.
+     */
     public static ProgramResult programMove(ServerPlayer player, StructureRef reference, UUID controlId,
                                             Vec3 target, long durationTicks) {
         requireThread(player);
@@ -577,7 +578,7 @@ public final class VectorStructureService {
             return launchSableDirect(player, held, direction.normalize(), speedScale);
         }
         if (held.traction != null) return ProgramResult.unavailable("sable_launch");
-        if (!(player.level() instanceof ServerLevel)) return ProgramResult.rejected("host_unavailable");
+        if (!ServerHost.isServerLevel(player.level())) return ProgramResult.rejected("host_unavailable");
         if (!launchNative(player, held, direction.normalize(), speedScale)) {
             return ProgramResult.rejected("launch_rejected");
         }
@@ -1384,7 +1385,8 @@ public final class VectorStructureService {
         var playerId = player.getUUID();
         var capture = CAPTURES.get(playerId);
         if (capture == null) return;
-        if (!(player.level() instanceof ServerLevel level)
+        var level = player.level();
+        if (!ServerHost.isServerLevel(level)
                 || !capture.dimension.equals(player.level().dimension())
                 || !player.isAlive() || player.hasDisconnected()) {
             CAPTURES.remove(playerId);
@@ -1542,7 +1544,8 @@ public final class VectorStructureService {
         }
         if (held.region == null && isIndependent(held.reference)) {
             // Program extraction retains an independent body until its control node issues the lease.
-            if (!(player.level() instanceof ServerLevel level)
+            var level = player.level();
+            if (!ServerHost.isServerLevel(level)
                     || StructureSpaces.resolve(level.getServer(), held.reference)
                     .filter(handle -> handle.lifecycle() == StructureLifecycle.ACTIVE).isEmpty()) {
                 terminate(player.getUUID());
@@ -1671,7 +1674,8 @@ public final class VectorStructureService {
 
     /** Sable owns contact and collision; this only observes inertia until the window ends. */
     private static void tickSableFlight(ServerPlayer player, Session held) {
-        if (!(player.level() instanceof ServerLevel level)) {
+        var level = player.level();
+        if (!ServerHost.isServerLevel(level)) {
             terminate(player.getUUID());
             return;
         }

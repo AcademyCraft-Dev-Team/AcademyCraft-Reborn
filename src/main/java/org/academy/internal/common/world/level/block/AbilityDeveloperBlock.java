@@ -30,6 +30,7 @@ import net.minecraft.world.phys.shapes.EntityCollisionContext;
 import net.minecraft.world.phys.shapes.VoxelShape;
 import org.academy.api.common.ability.DevelopmentSource;
 import org.academy.api.common.vanilla.OpenScreenPacket;
+import org.academy.api.server.util.ServerPlayerUtil;
 import org.academy.internal.common.world.level.block.entity.AbilityDeveloperBlockEntity;
 import org.academy.internal.common.world.level.block.entity.MultiBlockEntity;
 import org.misaka.api.common.network.packet.S2CPacket;
@@ -152,6 +153,7 @@ public final class AbilityDeveloperBlock extends MultiBlock {
     }
 
     public static void openScreen(ServerPlayer player, DevelopmentSource source) {
+        if (!ServerPlayerUtil.isOnline(player)) return;
         var payloadBuffer = new FriendlyByteBuf(Unpooled.buffer());
         DevelopmentSource.CODEC.encode(payloadBuffer, source);
         var dataPayload = new byte[payloadBuffer.readableBytes()];

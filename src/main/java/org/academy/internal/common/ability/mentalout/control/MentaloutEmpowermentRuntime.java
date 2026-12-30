@@ -3,7 +3,6 @@ package org.academy.internal.common.ability.mentalout.control;
 import net.minecraft.core.Holder;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.MinecraftServer;
-import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.effect.MobEffect;
 import net.minecraft.world.effect.MobEffectInstance;
@@ -27,6 +26,7 @@ import org.academy.internal.common.ability.Skills;
 import org.academy.internal.common.ability.program.ProgramActionTransaction;
 import org.academy.internal.common.ability.mentalout.skills.lv5.MindDestruction;
 import org.academy.internal.common.ability.mentalout.skills.lv5.WideAreaInterference;
+import org.academy.internal.common.util.ServerHost;
 import org.academy.internal.common.world.damagesource.FriendlyFireSetting;
 import org.academy.internal.common.world.damagesource.PvpSetting;
 import org.jspecify.annotations.Nullable;
@@ -524,7 +524,9 @@ public final class MentaloutEmpowermentRuntime {
 
         @Override
         public List<LivingEntity> hostileTargetsForCoordinatedPair(@Nullable ServerPlayer empoweredPlayer, double range, int limit) {
-            if (empoweredPlayer == null || !(empoweredPlayer.level() instanceof ServerLevel level)
+            if (empoweredPlayer == null) return List.of();
+            var level = empoweredPlayer.level();
+            if (!ServerHost.isServerLevel(level)
                     || range <= 0.0 || limit <= 0) {
                 return List.of();
             }

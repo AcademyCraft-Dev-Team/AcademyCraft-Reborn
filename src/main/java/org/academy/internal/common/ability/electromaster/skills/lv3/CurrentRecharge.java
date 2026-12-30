@@ -37,6 +37,7 @@ import org.academy.api.common.ability.*;
 import org.academy.api.common.gson.TypeHandler;
 import org.academy.api.server.ability.AbilitySystemServer;
 import org.academy.api.server.ability.ServerContext;
+import org.academy.api.server.util.ServerPlayerUtil;
 import org.academy.api.server.vanilla.MinecraftServerContext;
 import org.academy.internal.common.ability.AbilityCategories;
 import org.academy.internal.common.ability.SkillNames;
@@ -305,7 +306,8 @@ public final class CurrentRecharge extends Skill {
         private static void migrateLegacySkill(ServerPlayer player) {
             if (MIGRATED_PLAYERS.contains(player)) return;
             var system = AbilitySystemServer.getSystem(player);
-            var playerData = system.getPlayerData(player.getUUID());
+            var playerData = system.findPlayerData(player.getUUID()).orElse(null);
+            if (playerData == null) return;
             var map = playerData.getMutableSkillDataMap();
             var legacy = map.remove(LEGACY_PULSE_CHARGE);
             if (legacy != null) {
@@ -580,7 +582,9 @@ public final class CurrentRecharge extends Skill {
 
         @SubscribeEvent
         public static void onPlayerTick(PlayerTickEvent.Post event) {
-            if (event.getEntity() instanceof ServerPlayer player) Server.migrateLegacySkill(player);
+            if (event.getEntity() instanceof ServerPlayer player && ServerPlayerUtil.isOnline(player)) {
+                Server.migrateLegacySkill(player);
+            }
         }
     }
 

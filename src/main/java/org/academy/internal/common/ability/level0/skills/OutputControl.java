@@ -121,8 +121,7 @@ public final class OutputControl extends Skill {
                 || isOutputAdjustmentBypassed()) {
             return amount;
         }
-        var playerData = system.getPlayerData(playerId);
-        var raw = playerData.getSkillDataMap().get(Skills.OUTPUT_CONTROL.get().getKeyString());
+        var raw = system.skillData(playerId, Skills.OUTPUT_CONTROL.get().getKeyString()).orElse(null);
         if (!(raw instanceof OutputControlData data) || !data.isEnabled()) return amount;
         return amount * cpMultiplier(data.getAbilityOutput());
     }
@@ -251,10 +250,7 @@ public final class OutputControl extends Skill {
     }
 
     private static @Nullable OutputControlData enabledData(ServerPlayer player) {
-        var raw = AbilitySystemServer.getSystem(player)
-                .getPlayerData(player.getUUID())
-                .getSkillDataMap()
-                .get(Skills.OUTPUT_CONTROL.get().getKeyString());
+        var raw = Skills.OUTPUT_CONTROL.get().getRuntimeData(player).orElse(null);
         return raw instanceof OutputControlData data && data.isEnabled() ? data : null;
     }
 

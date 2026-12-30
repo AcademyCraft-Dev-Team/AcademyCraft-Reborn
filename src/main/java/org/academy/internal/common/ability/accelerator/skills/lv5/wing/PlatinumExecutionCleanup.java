@@ -95,33 +95,32 @@ final class PlatinumExecutionCleanup {
                 continue;
             }
             if (node.depth >= MAX_DEPTH) continue;
-            if (value instanceof Optional<?> optional) {
-                optional.ifPresent(element -> queue.addLast(new Node(element, node.depth + 1)));
-                continue;
-            }
-            if (value instanceof Map<?, ?> map) {
-                for (var entry : map.entrySet()) {
-                    queue.addLast(new Node(entry.getKey(), node.depth + 1));
-                    queue.addLast(new Node(entry.getValue(), node.depth + 1));
+            switch (value) {
+                case Optional<?> optional ->
+                    optional.ifPresent(element -> queue.addLast(new Node(element, node.depth + 1)));
+                case Map<?, ?> map -> {
+                    for (var entry : map.entrySet()) {
+                        queue.addLast(new Node(entry.getKey(), node.depth + 1));
+                        queue.addLast(new Node(entry.getValue(), node.depth + 1));
+                    }
                 }
-                continue;
-            }
-            if (value instanceof Iterable<?> iterable) {
-                for (var element : iterable) queue.addLast(new Node(element, node.depth + 1));
-                continue;
-            }
-            if (value.getClass().isArray()) {
-                var length = Math.min(Array.getLength(value), MAX_OBJECTS - objects.size());
-                for (var i = 0; i < length; i++) {
-                    queue.addLast(new Node(Array.get(value, i), node.depth + 1));
+                case Iterable<?> iterable -> {
+                    for (var element : iterable) queue.addLast(new Node(element, node.depth + 1));
                 }
-                continue;
+                default -> {
+                    if (value.getClass().isArray()) {
+                        var length = Math.min(Array.getLength(value), MAX_OBJECTS - objects.size());
+                        for (var i = 0; i < length; i++) {
+                            queue.addLast(new Node(Array.get(value, i), node.depth + 1));
+                        }
+                    } else if (shouldInspect(value, target)) {
+                        forEachInstanceField(value.getClass(), field -> {
+                            var fieldValue = read(field, value);
+                            if (fieldValue != null) queue.addLast(new Node(fieldValue, node.depth + 1));
+                        });
+                    }
+                }
             }
-            if (!shouldInspect(value, target)) continue;
-            forEachInstanceField(value.getClass(), field -> {
-                var fieldValue = read(field, value);
-                if (fieldValue != null) queue.addLast(new Node(fieldValue, node.depth + 1));
-            });
         }
         return new Graph(objects, bossEvents, controllerBacked);
     }

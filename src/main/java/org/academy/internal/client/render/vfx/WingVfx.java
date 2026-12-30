@@ -378,15 +378,10 @@ public final class WingVfx implements Vfx {
         return true;
     }
 
-    private static boolean isActive(LivingEntity player, WingKind kind) {
-        return switch (kind) {
-            case STORM -> player.getData(AttachmentTypes.ACTIVATED_STORM_WING);
-            case BLACK -> player.getData(AttachmentTypes.ACTIVATED_BLACK_WING)
-                    || !(player instanceof Player) && BLACK_ATTACKS.containsKey(player.getId())
-                    && BLACK_ATTACKS.get(player.getId()).timeline.hasEvents();
-            case WHITE -> player.getData(AttachmentTypes.ACTIVATED_WHITE_WING);
-            case PLATINUM -> player.getData(AttachmentTypes.ACTIVATED_PLATINUM_WING);
-        };
+    private static boolean isBlackWingActive(LivingEntity player) {
+        return player.getData(AttachmentTypes.ACTIVATED_BLACK_WING)
+                || !(player instanceof Player) && BLACK_ATTACKS.containsKey(player.getId())
+                && BLACK_ATTACKS.get(player.getId()).timeline.hasEvents();
     }
 
     private static Matrix4f baseMatrix(WingKind kind) {
@@ -418,14 +413,14 @@ public final class WingVfx implements Vfx {
         players.sort(Comparator.comparingDouble(player -> player == minecraft.player ? -1e12
                 : player.distanceToSqr(camera.x, camera.y, camera.z)
                 - (BLACK_ATTACKS.containsKey(player.getId()) && BLACK_ATTACKS.get(player.getId()).timeline.hasEvents() ? 256 : 0)));
-        BLACK_BUDGET.beginFrame((int) players.stream().filter(player -> isActive(player, WingKind.BLACK)
+        BLACK_BUDGET.beginFrame((int) players.stream().filter(player -> isBlackWingActive(player)
                 || BLACK_TO_WHITE_TRANSITIONS.containsKey(player.getId())).count());
         blackVisibleCount = 0;
         BLACK_GRAPHS.values().forEach(effect -> effect.setFrameVisible(false));
         var retained = new HashSet<Integer>();
         for (var player : players) {
             var transition = transitionProjection(player.getId(), TemporalPresentationClock.sampleEntityTicks(player));
-            boolean active = isActive(player, WingKind.BLACK);
+            boolean active = isBlackWingActive(player);
             if ((!active && transition == null) || !player.isAlive()) continue;
             var pose = transition == null ? null : transition.blackWing();
             if (pose != null && !pose.visible()) continue;

@@ -185,8 +185,8 @@ public final class ProgramConfigurationOptions {
             return StreamSupport.stream(Registries.SKILLS.spliterator(), false)
                     .map(skill -> skill.getKey().toString()).sorted().map(ProgramConfigurationOptions::skillOption).toList();
         }
-        var sourceId = ProgramFactorCatalog.source(entry.id());
-        boolean blockTransfer = sourceId.equals(MeltdownerProgramNodeIds.BLOCK_TRANSFER);
+        var id = ProgramFactorCatalog.source(entry.id());
+        boolean blockTransfer = id.equals(MeltdownerProgramNodeIds.BLOCK_TRANSFER);
         if (field.equals("fetch") && (blockTransfer || entry.id().equals(MeltdownerProgramNodeIds.ENTITY_TRANSFER))) {
             return List.of(option(false, "screen.academy.zero_transfer.mode.send"), option(true, "screen.academy.zero_transfer.mode.fetch"));
         }
@@ -210,7 +210,6 @@ public final class ProgramConfigurationOptions {
                     option(true, "screen.academy.program.configuration.boolean.true")
             );
         }
-        var id = sourceId;
         var orientationReset = (id.equals(AcceleratorProgramNodeIds.STRUCTURE_RESET_ORIENTATION) || id.equals(AcceleratorProgramNodeIds.STRUCTURE_RESET_GROUP))
                 || (id.equals(ElectromasterProgramNodeIds.STRUCTURE_RESET_ORIENTATION) || id.equals(ElectromasterProgramNodeIds.STRUCTURE_RESET_GROUP))
                 || (id.equals(AeromanipProgramNodeIds.STRUCTURE_RESET_ORIENTATION) || id.equals(AeromanipProgramNodeIds.STRUCTURE_RESET_GROUP));

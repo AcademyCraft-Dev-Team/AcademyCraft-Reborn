@@ -34,4 +34,35 @@ public final class VectorHealthReadTransformer {
         }
         if (replaced == 0) throw new IllegalStateException("LivingEntity.getHealth has no float return");
     }
+
+    public static int applyOverride(ClassNode owner) {
+        var methodOpt = owner.methods.stream()
+                .filter(candidate -> candidate.name.equals("getHealth") && candidate.desc.equals("()F")
+                        && (candidate.access & (Opcodes.ACC_STATIC | Opcodes.ACC_ABSTRACT | Opcodes.ACC_NATIVE)) == 0)
+                .findFirst();
+        if (methodOpt.isEmpty()) return 0;
+        var method = methodOpt.get();
+        for (var insn : method.instructions) {
+            if (insn instanceof MethodInsnNode call && LEDGER.equals(call.owner)
+                    && "guardFinalHealthRead".equals(call.name)) {
+                return 0;
+            }
+        }
+        int replaced = 0;
+        int resultSlot = VectorHealthFieldTransformer.localCapacity(method);
+        for (var instruction : method.instructions.toArray()) {
+            if (instruction.getOpcode() != Opcodes.FRETURN) continue;
+            var guard = new InsnList();
+            guard.add(new VarInsnNode(Opcodes.FSTORE, resultSlot));
+            guard.add(new VarInsnNode(Opcodes.ALOAD, 0));
+            guard.add(new VarInsnNode(Opcodes.FLOAD, resultSlot));
+            guard.add(new MethodInsnNode(Opcodes.INVOKESTATIC, LEDGER, "guardFinalHealthRead",
+                    "(Lnet/minecraft/world/entity/LivingEntity;F)F", false));
+            method.instructions.insertBefore(instruction, guard);
+            method.maxStack = Math.max(method.maxStack, 2);
+            method.maxLocals = Math.max(method.maxLocals, resultSlot + 1);
+            replaced++;
+        }
+        return replaced;
+    }
 }

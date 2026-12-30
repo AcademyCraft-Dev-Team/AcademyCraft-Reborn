@@ -3,6 +3,8 @@ package org.academy.api.server.entity;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.entity.LivingEntity;
 import org.academy.internal.common.ability.accelerator.reflection.VectorHealthLedger;
+import org.academy.internal.common.entitycontrol.BossBarSuppressionBridge;
+import org.academy.internal.common.entitycontrol.EntityControlApi;
 import org.academy.internal.server.entity.VitalSuppressionRuntime;
 
 import java.util.function.DoublePredicate;
@@ -57,13 +59,24 @@ public final class VitalSuppressionService {
      */
     public static VitalSuppressionLease acquireCommitted(LivingEntity subject, Identifier source,
                                                          int durationTicks, float committedHealth) {
-        return VitalSuppressionRuntime.acquireCommitted(subject, source, durationTicks, committedHealth);
+        var lease = VitalSuppressionRuntime.acquireCommitted(subject, source, durationTicks, committedHealth);
+        BossBarSuppressionBridge.syncBossBars(subject);
+        return lease;
     }
 
     /** Forced ceiling from a damage intent. Getter projection remains even if physical setters refuse it. */
     public static VitalSuppressionLease acquireExpected(LivingEntity subject, Identifier source,
                                                         int durationTicks, float remainingHealth) {
-        return VitalSuppressionRuntime.acquireExpected(subject, source, durationTicks, remainingHealth);
+        if ("calibrated_storage".equals(EntityControlApi.describeTrueHealthLocator(subject))
+                && Float.isFinite(remainingHealth) && remainingHealth >= 0.0f) {
+            float current = EntityControlApi.getAuthoritativeHealth(subject);
+            if (Float.isFinite(current) && current > remainingHealth + 0.05f) {
+                EntityControlApi.setTrueHealth(subject, remainingHealth);
+            }
+        }
+        var lease = VitalSuppressionRuntime.acquireExpected(subject, source, durationTicks, remainingHealth);
+        BossBarSuppressionBridge.syncBossBars(subject);
+        return lease;
     }
 
     /** Returns NaN when no projection applies, including the subject's raw-read scope. */

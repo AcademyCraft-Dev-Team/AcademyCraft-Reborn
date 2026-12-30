@@ -58,6 +58,7 @@ import org.academy.internal.common.ability.SkillNames;
 import org.academy.internal.common.ability.Skills;
 import org.academy.internal.common.ability.program.ProgramProjection;
 import org.academy.internal.common.ability.program.ProgramDamage;
+import org.academy.internal.common.util.ServerHost;
 import org.jspecify.annotations.NonNull;
 import org.jspecify.annotations.Nullable;
 import org.academy.internal.common.ability.darkmatter.damage.DarkmatterLawMark;
@@ -348,7 +349,8 @@ public final class DarkmatterDisassemble extends Skill {
 
         public static boolean tryAutomatedAttack(ServerPlayer player, LivingEntity target) {
             var reach = Skills.DARKMATTER_DISASSEMBLE.get().scaledRange(player, RANGE);
-            if (!(player.level() instanceof ServerLevel level)
+            var level = player.level();
+            if (!ServerHost.isServerLevel(level)
                     || target == null || target.level() != level || !target.isAlive()
                     || player.distanceToSqr(target) > reach * reach
                     || !player.hasLineOfSight(target)) return false;
@@ -424,9 +426,9 @@ public final class DarkmatterDisassemble extends Skill {
         public static boolean canProgramAttack(ServerPlayer player, LivingEntity target,
                 Predicate<Vec3> reachable, @Nullable ProgramProjection projection) {
             if (projection != null) return projection.permits(player, target, true) && validTarget(player, target);
-            return player != null
-                    && target != null
-                    && player.level() instanceof ServerLevel level
+            if (player == null || target == null) return false;
+            var level = player.level();
+            return ServerHost.isServerLevel(level)
                     && target.level() == level
                     && validTarget(player, target)
                     && reachable.test(target.position())

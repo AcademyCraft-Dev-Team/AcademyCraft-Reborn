@@ -43,6 +43,7 @@ import org.academy.api.server.ability.AbilitySystemServer;
 import org.academy.api.server.ability.ServerContext;
 import org.academy.api.server.ability.meltdowner.MeltdownerProjectileEffects;
 import org.academy.api.server.team.TeamRelations;
+import org.academy.api.server.util.ServerPlayerUtil;
 import org.academy.api.server.vanilla.MinecraftServerContext;
 import org.academy.internal.client.renderer.effect.LightShieldEffectRenderer;
 import org.academy.internal.common.ability.AbilityCategories;
@@ -213,13 +214,16 @@ public final class LightShield extends Skill {
 
         @SubscribeEvent
         public static void onPlayerTick(PlayerTickEvent.Post event) {
-            if (event.getEntity() instanceof ServerPlayer player) migrateLegacySkills(player);
+            if (event.getEntity() instanceof ServerPlayer player && ServerPlayerUtil.isOnline(player)) {
+                migrateLegacySkills(player);
+            }
         }
 
         private static void migrateLegacySkills(ServerPlayer player) {
             if (MIGRATED_PLAYERS.contains(player)) return;
             var system = AbilitySystemServer.getSystem(player);
-            var playerData = system.getPlayerData(player.getUUID());
+            var playerData = system.findPlayerData(player.getUUID()).orElse(null);
+            if (playerData == null) return;
             var map = playerData.getMutableSkillDataMap();
             var changed = false;
 

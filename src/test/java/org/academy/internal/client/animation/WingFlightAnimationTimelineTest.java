@@ -17,6 +17,35 @@ class WingFlightAnimationTimelineTest {
     }
 
     @Test
+    void interruptedBoostReversesTheSameFrameEvenWhenInputChangesTwice() {
+        var timeline = new WingFlightAnimationTimeline();
+        timeline.update(WingFlightPose.Pose.FAST, 0);
+        var forward = timeline.update(WingFlightPose.Pose.FAST, 18.5);
+        assertEquals(START_FLYING_FAST, forward.phase());
+        assertEquals(forward, timeline.update(WingFlightPose.Pose.SLOW, 18.5));
+        var returning = timeline.update(WingFlightPose.Pose.SLOW, 21.5);
+        assertEquals(0.275f, returning.clipTimeSeconds(), 0.0001f);
+        assertEquals(returning, timeline.update(WingFlightPose.Pose.FAST, 21.5));
+        assertEquals(FLYING_FAST, phase(timeline, WingFlightPose.Pose.FAST, 36));
+    }
+
+    @Test
+    void brakingCanResumeOrContinueToIdleWithoutRestarting() {
+        var timeline = new WingFlightAnimationTimeline();
+        timeline.update(WingFlightPose.Pose.FAST, 0);
+        var brake = timeline.update(WingFlightPose.Pose.SLOW, 34);
+        assertEquals(QUIT_FLYING_FAST, brake.phase());
+        var middle = timeline.update(WingFlightPose.Pose.SLOW, 38);
+        assertEquals(middle, timeline.update(WingFlightPose.Pose.FAST, 38));
+        assertEquals(0.1f, timeline.update(WingFlightPose.Pose.FAST, 40).clipTimeSeconds(), 0.0001f);
+        assertEquals(FLYING_FAST, phase(timeline, WingFlightPose.Pose.FAST, 42));
+        timeline.update(WingFlightPose.Pose.SLOW, 45);
+        assertEquals(QUIT_FLYING_FAST, phase(timeline, WingFlightPose.Pose.IDLE, 49));
+        assertEquals(STOP_FLYING_SLOW, phase(timeline, WingFlightPose.Pose.IDLE, 55));
+        assertEquals(IDLE, phase(timeline, WingFlightPose.Pose.IDLE, 65));
+    }
+
+    @Test
     void acceleratesAndReturnsToSlowFlightThroughTransitionClips() {
         var timeline = new WingFlightAnimationTimeline();
         phase(timeline, WingFlightPose.Pose.SLOW, 100.0f);

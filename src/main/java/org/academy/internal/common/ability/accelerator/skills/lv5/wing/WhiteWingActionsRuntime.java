@@ -5,6 +5,7 @@ import net.minecraft.server.level.ServerPlayer;
 import org.academy.api.server.ability.program.PrecisionTarget;
 import org.academy.api.common.ability.SkillCastPoseId;
 import org.academy.api.server.ability.vector.VectorOperationAuthority;
+import org.academy.api.server.util.ServerPlayerUtil;
 import org.academy.internal.common.ability.accelerator.flight.WingFlightPose;
 import org.academy.internal.common.sounds.SkillSounds;
 import net.minecraft.world.entity.LivingEntity;
@@ -488,7 +489,11 @@ public final class WhiteWingActionsRuntime {
     private static void publish(LivingEntity subject, Session session, float impact, Vec3 start) {
         if (SESSIONS.get(subject) != session) return;
         var packet = packet(subject, session, impact, start);
-        for (var observer : session.level.players()) if (observer == subject || observer.distanceToSqr(subject) <= 128 * 128)
-            MisakaNetworkServer.send(observer, packet);
+        for (var observer : session.level.players()) {
+            if (!ServerPlayerUtil.isOnline(observer)) continue;
+            if (observer == subject || observer.distanceToSqr(subject) <= 128 * 128) {
+                MisakaNetworkServer.send(observer, packet);
+            }
+        }
     }
 }

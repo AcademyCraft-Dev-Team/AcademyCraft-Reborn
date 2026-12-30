@@ -17,7 +17,7 @@ import org.academy.api.common.ability.Skill;
 import org.academy.api.common.damage.SkillDamageSource;
 import org.academy.internal.common.network.PacketTypes;
 import org.academy.internal.server.config.AbilityConfig;
-import org.jetbrains.annotations.Nullable;
+import org.jspecify.annotations.Nullable;
 import org.misaka.MisakaNetworkClient;
 import org.misaka.MisakaNetworkServer;
 import org.misaka.api.common.network.ThreadType;
@@ -503,7 +503,7 @@ public final class SkillTuning {
         return Math.max(0.0f, finite(value, fallback));
     }
 
-    private static Map<String, Float> sanitizeFloatParams(@Nullable Map<String, Float> raw) {
+    private static Map<String, Float> sanitizeFloatParams(@Nullable Map<@Nullable String, @Nullable Float> raw) {
         if (raw == null || raw.isEmpty()) return Map.of();
         var clean = new HashMap<String, Float>();
         for (var entry : raw.entrySet()) {

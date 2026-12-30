@@ -1,5 +1,6 @@
 package org.academy.internal.common.ability.teleport.targeting;
 
+import org.academy.api.server.util.ServerPlayerUtil;
 import org.academy.internal.common.ability.teleport.effect.TeleportCompletedEvent;
 import org.academy.internal.common.ability.teleport.network.InstantTeleportSyncPacket;
 
@@ -124,6 +125,7 @@ public final class TeleportSync {
                 arrived.getId(), arrived.position(), arrived.getYRot(), arrived.getXRot(),
                 preserveViewRotation);
         for (var observer : destinationLevel.players()) {
+            if (!ServerPlayerUtil.isOnline(observer)) continue;
             if (observer == arrived
                     || observer.position().distanceToSqr(destination) <= CLIENT_SNAP_RANGE_SQUARED) {
                 MisakaNetworkServer.send(observer, packet);

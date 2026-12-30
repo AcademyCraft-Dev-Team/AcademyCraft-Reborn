@@ -8,7 +8,7 @@ import org.academy.internal.common.ability.darkmatter.Darkmatter;
 import org.academy.internal.common.ability.electromaster.Electromaster;
 import org.academy.internal.common.ability.meltdowner.Meltdowner;
 import org.academy.internal.common.ability.teleport.Teleport;
-import org.jetbrains.annotations.Nullable;
+import org.jspecify.annotations.Nullable;
 
 /**
  * Maps category-owned skills to their canonical damage type.
@@ -17,7 +17,7 @@ public final class SkillDamageTypeResolver {
     private SkillDamageTypeResolver() {
     }
 
-    public static @Nullable ResourceKey<DamageType> resolve(Skill skill) {
+    public static @Nullable ResourceKey<DamageType> resolve(@Nullable Skill skill) {
         if (skill == null) return null;
         if (skill.getDamageType().isPresent()) return skill.getDamageType().orElseThrow();
         if (skill.getDamageProfile().isPresent()) {

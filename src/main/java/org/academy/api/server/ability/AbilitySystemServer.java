@@ -188,7 +188,8 @@ public final class AbilitySystemServer {
         }
         var server = level.getServer();
         var instance = server.getAcademyCraftServer().getAbilitySystemServer();
-        var playerData = instance.getPlayerData(player.getUUID());
+        var playerData = instance.playerDataManager.getData(player.getUUID());
+        if (playerData == null) return new StartSkillDevPacket.Response(false, "Player data unavailable");
         var developData = getDevelopData(player.getUUID());
         if (developData.isDeveloping()) {
             return new StartSkillDevPacket.Response(false, "Already developing");
@@ -272,6 +273,8 @@ public final class AbilitySystemServer {
 
         var server = level.getServer();
         var instance = server.getAcademyCraftServer().getAbilitySystemServer();
+        var playerData = instance.playerDataManager.getData(player.getUUID());
+        if (playerData == null) return new StartLevelDevPacket.Response(false, "Player data unavailable");
         var currentCategory = instance.getPlayerAbilityCategory(player.getUUID());
         var initialDevelopment = currentCategory == AbilityCategories.LEVEL0.get();
         var mode = payload.getMode();
@@ -316,7 +319,7 @@ public final class AbilitySystemServer {
 
         AbilityCategory selectedInitialCategory = null;
         if (initialDevelopment) {
-            var propsData = instance.getPlayerData(player.getUUID()).getPropsData();
+            var propsData = playerData.getPropsData();
             if (mode == StartLevelDevPacket.Mode.DIRECT && propsData.isStarted()) {
                 mode = StartLevelDevPacket.Mode.PREVIEW;
             }
@@ -427,7 +430,8 @@ public final class AbilitySystemServer {
         if (!AbilityDevelopmentAccess.canLearnSkill(
                 source, skill.getRecommendedLevel().getLevelCode())) return false;
         var instance = getSystem(player);
-        var playerData = instance.getPlayerData(player.getUUID());
+        var playerData = instance.playerDataManager.getData(player.getUUID());
+        if (playerData == null) return false;
         if (!LearningHelper.isSkillAvailableForCategory(instance.getPlayerAbilityCategory(player.getUUID()), skill)
                 || playerData.isSkillLearned(skill.getKeyString())
                 || instance.getPlayerLevel(player.getUUID()) < skill.getRecommendedLevel().getLevelCode()) {
@@ -531,12 +535,12 @@ public final class AbilitySystemServer {
     }
 
     public static float getSPReductionRate(LivingEntity entity) {
-        return entity.getData(AttachmentTypes.SP_REDUCTION_RATE);
+        return entity.getExistingData(AttachmentTypes.SP_REDUCTION_RATE.get()).orElse(1.0f);
     }
 
     public static void setSPReductionRate(LivingEntity entity, float rate) {
         var clamped = Mth.clamp(rate, 0.0f, 1.0f);
-        if (Float.compare(entity.getData(AttachmentTypes.SP_REDUCTION_RATE), clamped) != 0) {
+        if (Float.compare(getSPReductionRate(entity), clamped) != 0) {
             entity.setData(AttachmentTypes.SP_REDUCTION_RATE, clamped);
         }
     }
@@ -624,6 +628,19 @@ public final class AbilitySystemServer {
         return ironSandResourceManager;
     }
 
+    public Optional<Player> findPlayerData(UUID uuid) {
+        return Optional.ofNullable(playerDataManager.getData(uuid));
+    }
+
+    public boolean isSkillLearned(UUID uuid, String skillKey) {
+        var data = playerDataManager.getData(uuid);
+        return data != null && data.isSkillLearned(skillKey);
+    }
+
+    public Optional<SkillData> skillData(UUID uuid, String skillKey) {
+        return findPlayerData(uuid).map(data -> data.getSkillDataMap().get(skillKey));
+    }
+
     public Player getPlayerData(UUID uuid) {
         return Objects.requireNonNull(playerDataManager.getData(uuid));
     }
@@ -650,7 +667,8 @@ public final class AbilitySystemServer {
     public void onOverloadRecovered(AbilityRecoveryEvent event) {
         if (!(event.getEntity() instanceof ServerPlayer player)) return;
         var uuid = player.getUUID();
-        var playerData = getPlayerData(uuid);
+        var playerData = playerDataManager.getData(uuid);
+        if (playerData == null) return;
 
         playerData.getSkillDataMap().forEach((skillId, data) -> {
             if (!data.isEnabled()) return;
@@ -711,7 +729,8 @@ public final class AbilitySystemServer {
         var categoryChanged = previousCategory != abilityCategory;
         if (!categoryChanged && !clearCategorySkills) return;
 
-        var playerData = getPlayerData(uuid);
+        var playerData = playerDataManager.getData(uuid);
+        if (playerData == null) return;
         if (!clearCategorySkills) {
             playerData.getSkillDataMap().forEach((skillId, data) -> {
                 if (!data.isEnabled()) return;
@@ -809,9 +828,11 @@ public final class AbilitySystemServer {
     }
 
     public void addPlayerSkill(ServerPlayer serverPlayer, String skillKey) {
-        var wasLearned = getPlayerData(serverPlayer.getUUID()).isSkillLearned(skillKey);
+        var playerData = playerDataManager.getData(serverPlayer.getUUID());
+        if (playerData == null) return;
+        var wasLearned = playerData.isSkillLearned(skillKey);
         skillDataManager.addSkill(serverPlayer, skillKey);
-        if (!wasLearned && getPlayerData(serverPlayer.getUUID()).isSkillLearned(skillKey)) {
+        if (!wasLearned && playerData.isSkillLearned(skillKey)) {
             switch (skillKey) {
                 case "academy:space_folding_theorem" -> SkillSounds.SPACE_FOLDING_THEOREM_LEARN.play(serverPlayer);
                 case "academy:brain_domain_development" -> SkillSounds.BRAIN_DOMAIN_DEVELOPMENT_LEARN.play(serverPlayer);
@@ -837,7 +858,7 @@ public final class AbilitySystemServer {
                 .orElse(null);
         if (skill == null
                 || !isStateMutationCallerAllowed("removePlayerSkill", skill.getClass())) return;
-        var wasLearned = getPlayerData(uuid).isSkillLearned(skillKey);
+        var wasLearned = isSkillLearned(uuid, skillKey);
         skillDataManager.removeSkill(uuid, skillKey);
         var player = minecraftServer.getPlayerList().getPlayer(uuid);
         if (wasLearned && player != null) {
@@ -851,8 +872,9 @@ public final class AbilitySystemServer {
                 .map(Holder.Reference::value)
                 .orElse(null);
         if (skill == null || !isStateMutationCallerAllowed("toggleSkill", skill.getClass())) return;
+        var playerData = playerDataManager.getData(uuid);
+        if (playerData == null) return;
         skillDataManager.toggleSkill(uuid, skillId);
-        var playerData = getPlayerData(uuid);
         var skillData = playerData.getSkillDataMap().get(skillId);
         if (skillData == null || !skillData.isEnabled()) {
             playerCPManager.releaseMaintenanceOccupation(uuid, skillId);
@@ -870,7 +892,8 @@ public final class AbilitySystemServer {
                 || !isStateMutationCallerAllowed("enableSkillReplacingMaintenance", target.getClass())
                 || Registries.SKILLS.get(target.getKey()).map(reference -> reference.value() != target).orElse(true)) return false;
         var uuid = player.getUUID();
-        var data = getPlayerData(uuid);
+        var data = playerDataManager.getData(uuid);
+        if (data == null) return false;
         var targetData = data.getSkillDataMap().get(target.getKeyString());
         if (targetData == null || targetData.isEnabled() || getPlayerStatus(uuid) == AbilityData.Status.OVERLOAD
                 || !LearningHelper.isSkillAvailableForCategory(getPlayerAbilityCategory(uuid), target)
@@ -1161,7 +1184,7 @@ public final class AbilitySystemServer {
         )) {
             return false;
         }
-        addPlayerSkillExp(uuid, skill, SkillDataManager.ExpEvent.ACT_EFFECTIVE);
+        addPlayerSkillProficiency(uuid, skill, ProficiencyEvent.TRIGGER);
         return true;
     }
 
@@ -1391,7 +1414,7 @@ public final class AbilitySystemServer {
         )) {
             return false;
         }
-        addPlayerSkillExp(uuid, castSkill, SkillDataManager.ExpEvent.ACT_EFFECTIVE);
+        addPlayerSkillProficiency(uuid, castSkill, ProficiencyEvent.TRIGGER);
         return true;
     }
 
@@ -1682,6 +1705,7 @@ public final class AbilitySystemServer {
                 var playerList = server.getPlayerList().getPlayers();
                 AcademyProfiler.runZone("academy.server.players", () ->
                         playerList.forEach(serverPlayer -> {
+                            if (instance.playerDataManager.getData(serverPlayer.getUUID()) == null) return;
                             AcademyProfiler.runZone("academy.server.ability.tick", () ->
                                     SubsystemRegistry.getSubsystems().forEach(abilitySubsystem -> abilitySubsystem.tick(serverPlayer)));
                             AcademyProfiler.runZone("academy.server.sync.tick", () ->

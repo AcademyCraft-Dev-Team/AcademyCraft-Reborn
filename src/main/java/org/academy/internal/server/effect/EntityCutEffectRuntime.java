@@ -13,6 +13,7 @@ import org.academy.AcademyCraft;
 import org.academy.api.common.effect.CutPlane;
 import org.academy.api.common.effect.EntityCutEffectRequest;
 import org.academy.api.server.effect.EntityCutEffects;
+import org.academy.api.server.util.ServerPlayerUtil;
 import org.academy.internal.common.network.EntityCutEffectPacket;
 import org.academy.mixin.common.LivingEntityDamageInvoker;
 import org.misaka.MisakaNetworkServer;
@@ -112,6 +113,7 @@ public final class EntityCutEffectRuntime {
             this.plane = plane;
             expiresAt = level.getGameTime() + PREPARE_LIFETIME_TICKS;
             observers = level.players().stream()
+                    .filter(ServerPlayerUtil::isOnline)
                     .filter(observer -> observer.distanceToSqr(target) <= OBSERVER_RANGE_SQUARED)
                     .map(LivingEntity::getUUID).toList();
         }

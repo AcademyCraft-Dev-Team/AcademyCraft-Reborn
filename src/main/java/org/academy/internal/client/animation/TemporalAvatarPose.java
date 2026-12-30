@@ -35,7 +35,8 @@ public record TemporalAvatarPose(Playback flight, SixWingMotion.@Nullable Frame 
         if (t >= 1) return next;
         var nearest = t < 0.5F ? this : next;
         var body = nearest.flight;
-        if (flight.phase() == next.flight.phase() && next.flight.elapsedSeconds() >= flight.elapsedSeconds()) {
+        if (flight.phase() == next.flight.phase()
+                && (flight.phase().isFastTransition() || next.flight.elapsedSeconds() >= flight.elapsedSeconds())) {
             body = new Playback(flight.phase(), Mth.lerp(t, flight.elapsedSeconds(), next.flight.elapsedSeconds()));
         }
         return new TemporalAvatarPose(body, blendWings(wings, next.wings, t), interpolateCast(next, t),

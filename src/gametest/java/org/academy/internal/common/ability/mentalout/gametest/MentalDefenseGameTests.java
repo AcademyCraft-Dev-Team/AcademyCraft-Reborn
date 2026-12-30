@@ -99,10 +99,10 @@ public final class MentalDefenseGameTests {
         registry.listTags().forEach(tag -> originalTags.put(tag.key(), tag.stream().toList()));
         var testTags = new HashMap<>(originalTags);
         testTags.put(MentalControlTags.IMMUNE, List.of(
-                EntityTypes.COW.builtInRegistryHolder(), EntityTypes.PIG.builtInRegistryHolder(),
-                EntityTypes.CHICKEN.builtInRegistryHolder()));
+                registry.wrapAsHolder(EntityTypes.COW), registry.wrapAsHolder(EntityTypes.PIG),
+                registry.wrapAsHolder(EntityTypes.CHICKEN)));
         testTags.put(MentalControlTags.RESISTANCE, List.of(
-                EntityTypes.SHEEP.builtInRegistryHolder(), EntityTypes.PLAYER.builtInRegistryHolder()));
+                registry.wrapAsHolder(EntityTypes.SHEEP), registry.wrapAsHolder(EntityTypes.PLAYER)));
         var feedback = new ArrayList<Component>();
         var players = new ArrayList<ServerPlayer>();
         var entities = new ArrayList<LivingEntity>();

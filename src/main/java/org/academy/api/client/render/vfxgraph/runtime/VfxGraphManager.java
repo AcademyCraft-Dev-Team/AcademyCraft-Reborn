@@ -137,8 +137,8 @@ public final class VfxGraphManager {
 
     /**
      * 逐 effect tick。移除已停止或跟随实体已移除的效果。
+     * Explicit simulation for tools/tests. In-game frame simulation is owned by renderFrame.
      */
-    /** Explicit simulation for tools/tests. In-game frame simulation is owned by renderFrame. */
     public void tick(float dt) {
         if (!initialized) return;
         var iterator = effects.iterator();

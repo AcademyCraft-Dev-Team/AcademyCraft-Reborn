@@ -199,7 +199,7 @@ public final class SubLevelContactResolver implements StructureContactResolver {
         // teleport-ack handshake which discards walking packets until the acknowledgement.
         // Repeating that for a resting body's tiny solver corrections continually stalls input.
         entity.setPos(position);
-        if (entity instanceof ServerPlayer player) player.connection.resetPosition();
+        if (entity instanceof ServerPlayer player && player.connection != null) player.connection.resetPosition();
     }
 
     static ClipResult clipMovement(AABB box, Vec3 movement, List<Obstacle> obstacles,

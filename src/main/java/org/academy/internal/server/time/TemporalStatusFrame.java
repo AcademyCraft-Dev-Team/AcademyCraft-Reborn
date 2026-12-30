@@ -62,7 +62,7 @@ record TemporalStatusFrame(Map<Holder<MobEffect>, Layer> values) {
             if (!SUPPORTED.contains(type) || values.containsKey(type)) continue;
             active.remove(type);
             type.value().removeAttributeModifiers(entity.getAttributes());
-            if (entity instanceof ServerPlayer player) {
+            if (entity instanceof ServerPlayer player && player.connection != null) {
                 player.connection.send(new ClientboundRemoveMobEffectPacket(entity.getId(), type));
             }
             changed = true;
@@ -83,7 +83,7 @@ record TemporalStatusFrame(Map<Holder<MobEffect>, Layer> values) {
             }
             if (before != null) replacement.copyBlendState(before);
             active.put(type, replacement);
-            if (entity instanceof ServerPlayer player) {
+            if (entity instanceof ServerPlayer player && player.connection != null) {
                 player.connection.send(new ClientboundUpdateMobEffectPacket(entity.getId(), replacement, before == null));
             }
             changed |= before == null || before.isAmbient() != replacement.isAmbient()

@@ -430,9 +430,7 @@ public final class NativeStructureChestClientSmoke {
         nearPose = new StructurePose(center.subtract(rotation.localToWorldPoint(Vec3.atCenterOf(CHEST))),
                 rotation.rotationX(), rotation.rotationY(), rotation.rotationZ(), rotation.rotationW());
         handle.setPose(nearPose);
-        player.getAbilities().mayfly = true;
-        player.getAbilities().flying = true;
-        player.onUpdateAbilities();
+        PrecisionSmokeSupport.enableFlight(player);
         require(player.teleport(new TeleportTransition(player.level(), center.add(0, 0.1 - player.getEyeHeight(), 3.3),
                 Vec3.ZERO, 0, 0, TeleportTransition.DO_NOTHING)) == player, "Host camera placement failed");
         player.lookAt(EntityAnchorArgument.Anchor.EYES, center);

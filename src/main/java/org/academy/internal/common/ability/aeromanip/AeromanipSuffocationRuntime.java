@@ -122,9 +122,18 @@ public final class AeromanipSuffocationRuntime {
                                              @Nullable LivingEntity target,
                                              @Nullable Skill skill,
                                              float amount) {
+        return scaleAeromanipDamage(owner, target, skill, amount, 0.0f);
+    }
+
+    public static float scaleAeromanipDamage(@Nullable ServerPlayer owner,
+                                             @Nullable LivingEntity target,
+                                             @Nullable Skill skill,
+                                             float amount,
+                                             float maximumHealthPart) {
         if (!isAeromanipSkill(skill) || target == null || !Float.isFinite(amount) || amount <= 0.0f) {
             return amount;
         }
+        if (maximumHealthPart >= amount) return amount;
         float scaled = amount * damageMultiplier(target);
         if (owner != null && CoordinatedEmpowermentQuery.isCoordinated(owner)
                 && value(target) >= MAX_VALUE

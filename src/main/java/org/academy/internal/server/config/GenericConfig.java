@@ -21,6 +21,15 @@ import java.util.List;
  */
 public class GenericConfig {
     public static final String KEY = "generic";
+    private static volatile boolean hackAllDamageVitalSuppressionEnabled;
+
+    public static boolean isHackAllDamageVitalSuppressionEnabled() {
+        return hackAllDamageVitalSuppressionEnabled;
+    }
+
+    public static void setHackAllDamageVitalSuppressionEnabled(boolean enabled) {
+        hackAllDamageVitalSuppressionEnabled = enabled;
+    }
 
     @SerializedName("general")
     public final GeneralSettings general = new GeneralSettings();
@@ -57,6 +66,9 @@ public class GenericConfig {
         /** 服务器启动时的开发者模式初值；可用命令临时切换。 */
         @SerializedName("devMode")
         public boolean devMode = false;
+
+        @SerializedName("hackAllDamageVitalSuppression")
+        public boolean hackAllDamageVitalSuppression = false;
 
         @SerializedName("reflectionTagPrefixes")
         public final List<String> reflectionTagPrefixes = new ArrayList<>(List.of("*"));

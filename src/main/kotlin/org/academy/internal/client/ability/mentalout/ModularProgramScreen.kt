@@ -315,9 +315,9 @@ class ModularProgramScreen(private val session: ModularProgramEditorSession) :
         updateSearchBounds()
     }
 
-    private fun applySidebarLayout(preserveView: Boolean) {
-        val centerX = if (preserveView && canvasW > 0) screenToGraphX(canvasX + canvasW / 2.0) else 0.0
-        val centerY = if (preserveView && canvasH > 0) screenToGraphY(canvasY + canvasH / 2.0) else 0.0
+    private fun applySidebarLayout() {
+        val centerX = if (canvasW > 0) screenToGraphX(canvasX + canvasW / 2.0) else 0.0
+        val centerY = if (canvasH > 0) screenToGraphY(canvasY + canvasH / 2.0) else 0.0
         if (precisionGuide != null) {
             val measuredTitle = ceil(TextWidget.getTextWidth(title.string, ProgramUiGraphics.HEADING_FONT_SIZE)).toInt()
             val chrome = buildPrecisionEditorChrome(
@@ -354,10 +354,8 @@ class ModularProgramScreen(private val session: ModularProgramEditorSession) :
                 layout.root.requestLayout()
             }
         }
-        if (preserveView) {
-            panX = canvasW / 2.0 - centerX * zoom
-            panY = canvasH / 2.0 - centerY * zoom
-        }
+        panX = canvasW / 2.0 - centerX * zoom
+        panY = canvasH / 2.0 - centerY * zoom
         updateSearchBounds()
         syncConfigurationInputs()
     }
@@ -2252,7 +2250,7 @@ class ModularProgramScreen(private val session: ModularProgramEditorSession) :
             return true
         }
         if (precisionMoreOpen && e.key() == InputConstants.KEY_ESCAPE) {
-            precisionMoreOpen = false;
+            precisionMoreOpen = false
             return true
         }
         if (numericUpgradePreview != null) {
@@ -2807,7 +2805,7 @@ class ModularProgramScreen(private val session: ModularProgramEditorSession) :
             updateSearchBounds()
         } else {
             leftCollapsed = !leftCollapsed
-            applySidebarLayout(true)
+            applySidebarLayout()
         }
     }
 
@@ -2819,7 +2817,7 @@ class ModularProgramScreen(private val session: ModularProgramEditorSession) :
             syncConfigurationInputs()
         } else {
             rightCollapsed = !rightCollapsed
-            applySidebarLayout(true)
+            applySidebarLayout()
         }
     }
 

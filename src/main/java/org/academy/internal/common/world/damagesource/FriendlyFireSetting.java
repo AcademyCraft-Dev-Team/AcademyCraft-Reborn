@@ -38,7 +38,7 @@ public final class FriendlyFireSetting {
     }
 
     public static boolean isFriendlyFireEnabled(@Nullable Player player) {
-        return player == null || player.getData(AttachmentTypes.FRIENDLY_FIRE_ENABLED.get());
+        return player == null || player.getExistingData(AttachmentTypes.FRIENDLY_FIRE_ENABLED.get()).orElse(true);
     }
 
     public static void setFriendlyFireEnabled(@Nullable Player player, boolean enabled) {

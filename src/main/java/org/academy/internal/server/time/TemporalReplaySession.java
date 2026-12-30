@@ -195,7 +195,7 @@ final class TemporalReplaySession implements TemporalTimeline {
         for (var uuid : continuous) {
             var entity = level.getEntity(uuid);
             if (!eligible(entity)) continue;
-            if (entity instanceof ServerPlayer player) {
+            if (entity instanceof ServerPlayer player && player.connection != null) {
                 player.connection.teleport(new PositionMoveRotation(player.position(), player.getDeltaMovement(),
                         player.getYRot(), player.getXRot()), Set.of());
             }
@@ -378,7 +378,9 @@ final class TemporalReplaySession implements TemporalTimeline {
                 history.time(), subject, sphere == null ? Vec3.ZERO : sphere.center(), sphere == null ? 0 : sphere.radius(),
                 profile);
         for (var player : level.players()) {
-            if (player.connection.hasChannel(TemporalReplayState.TYPE)) PacketDistributor.sendToPlayer(player, packet);
+            if (TemporalEntityTracking.canSend(player, TemporalReplayState.TYPE)) {
+                PacketDistributor.sendToPlayer(player, packet);
+            }
         }
     }
 }

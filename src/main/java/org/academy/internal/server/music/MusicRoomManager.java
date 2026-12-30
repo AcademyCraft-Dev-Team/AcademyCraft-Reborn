@@ -563,7 +563,7 @@ public final class MusicRoomManager {
             String hostName;
             int memberCount;
             synchronized (room) {
-                hostName = hostNameOf(room);
+                hostName = room.hostName();
                 memberCount = room.members.size();
             }
             player.sendSystemMessage(Component.literal("  [" + room.code + "] ")
@@ -602,14 +602,7 @@ public final class MusicRoomManager {
             sendError(player, "message.academy.music_room.already_in_room");
             return;
         }
-        boolean joined;
-        synchronized (room) {
-            joined = room.members.size() < maxMembers;
-            if (joined) {
-                room.members.put(player.getUUID(), player.getGameProfile().name());
-            }
-        }
-        if (!joined) {
+        if (!room.tryJoin(player)) {
             sendError(player, "message.academy.music_room.room_full");
             return;
         }
@@ -897,13 +890,6 @@ public final class MusicRoomManager {
         return "?";
     }
 
-    private static String hostNameOf(Room room) {
-        synchronized (room) {
-            var name = room.members.get(room.host);
-            return name != null ? name : nameOf(server, room.host);
-        }
-    }
-
     private static void announce(Room room, Component message) {
         for (var uuid : room.memberUuids()) {
             var member = server.getPlayerList().getPlayer(uuid);
@@ -922,7 +908,7 @@ public final class MusicRoomManager {
         synchronized (room) {
             members = room.memberUuids();
             host = room.host;
-            hostName = hostNameOf(room);
+            hostName = room.hostName();
             var stored = room.channel.timeline().orElse(null);
             // 广播前按当前tick重锚，接收端直接以锚点秒为基准，避免中途加入时误从头播放喵.
             packet = new MusicRoomPackets.SyncPacket(
@@ -963,7 +949,7 @@ public final class MusicRoomManager {
         for (var room : ROOMS.values()) {
             synchronized (room) {
                 summaries.add(new MusicRoomPackets.RoomSummary(
-                        room.code, room.name, hostNameOf(room), room.members.size()
+                        room.code, room.name, room.hostName(), room.members.size()
                 ));
             }
         }
@@ -990,6 +976,17 @@ public final class MusicRoomManager {
             this.name = name;
             this.host = host;
             this.members.put(host, hostName);
+        }
+
+        private synchronized String hostName() {
+            var memberName = members.get(host);
+            return memberName != null ? memberName : nameOf(server, host);
+        }
+
+        private synchronized boolean tryJoin(ServerPlayer player) {
+            if (members.size() >= maxMembers) return false;
+            members.put(player.getUUID(), player.getGameProfile().name());
+            return true;
         }
 
         List<UUID> memberUuids() {

@@ -42,6 +42,7 @@ import org.academy.internal.common.ability.darkmatter.resource.DarkmatterPhase;
 import org.academy.internal.common.ability.darkmatter.skills.lv1.DarkmatterShaping;
 import org.academy.internal.common.ability.darkmatter.skills.lv5.DarkmatterSixWings;
 import org.academy.internal.common.attribute.BlockLootPlayerContext;
+import org.academy.internal.common.util.ServerHost;
 import org.academy.internal.common.world.item.DarkmatterItemUtil;
 import org.academy.internal.common.world.item.Items;
 
@@ -104,8 +105,9 @@ public final class DarkmatterEquipmentEvents {
 
         @SubscribeEvent
         public static void onAttackEntity(AttackEntityEvent event) {
-            if (!(event.getEntity() instanceof ServerPlayer player)
-                    || !(player.level() instanceof ServerLevel level)
+            if (!(event.getEntity() instanceof ServerPlayer player)) return;
+            var level = player.level();
+            if (!ServerHost.isServerLevel(level)
                     || !(event.getTarget() instanceof LivingEntity target)
                     || target == player || TeamRelations.areAllied(player, target)) return;
             var held = player.getMainHandItem();

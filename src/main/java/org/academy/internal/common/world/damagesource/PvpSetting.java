@@ -23,6 +23,7 @@ import org.academy.AcademyCraft;
 import org.academy.api.server.ability.AbilityEffectPolicy;
 import org.academy.internal.common.attachment.AttachmentTypes;
 import org.academy.internal.common.network.PacketTypes;
+import org.academy.internal.common.util.ServerHost;
 import org.academy.internal.server.pvp.PvpCooldownData;
 import org.jspecify.annotations.Nullable;
 import org.misaka.MisakaNetworkClient;
@@ -55,7 +56,7 @@ public final class PvpSetting {
     }
 
     public static boolean isPvpEnabled(@Nullable Player player) {
-        return player == null || player.getData(AttachmentTypes.PVP_ENABLED.get());
+        return player == null || player.getExistingData(AttachmentTypes.PVP_ENABLED.get()).orElse(true);
     }
 
     private static void setPvpEnabled(ServerPlayer player, boolean enabled) {
@@ -87,12 +88,12 @@ public final class PvpSetting {
     }
 
     public static int remainingSwitchCooldownTicks(@Nullable ServerPlayer player) {
-        if (player == null || player.level().getServer() == null) return 0;
+        if (player == null || ServerHost.server(player.level()) == null) return 0;
         return PvpCooldownData.get(player.level().getServer()).remainingTicks(player.getUUID());
     }
 
     public static void startSwitchCooldown(@Nullable ServerPlayer player) {
-        if (player == null || player.level().getServer() == null) return;
+        if (player == null || ServerHost.server(player.level()) == null) return;
         PvpCooldownData.get(player.level().getServer()).startOrRefresh(
                 player.getUUID(), SWITCH_COOLDOWN_TICKS);
     }
@@ -151,7 +152,7 @@ public final class PvpSetting {
     /** Server-wide master gate; when false no player-vs-player skill effect is admitted. */
     public static boolean isServerPvpAllowed(Level level) {
         try {
-            var server = level.getServer();
+            var server = ServerHost.server(level);
             if (server == null || !server.hasAcademyCraftServer()) return true;
             return server.getAcademyCraftServer().getGenericConfig().general.pvp;
         } catch (Throwable ignored) {
@@ -283,7 +284,7 @@ public final class PvpSetting {
         @SubscribeEvent
         public static void onPlayerTick(PlayerTickEvent.Post event) {
             if (!(event.getEntity() instanceof ServerPlayer player)
-                    || player.level().getServer() == null) return;
+                    || ServerHost.server(player.level()) == null) return;
             PvpCooldownData.get(player.level().getServer()).tickOnline(player.getUUID());
         }
     }

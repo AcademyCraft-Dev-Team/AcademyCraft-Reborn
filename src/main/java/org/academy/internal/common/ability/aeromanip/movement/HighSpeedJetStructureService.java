@@ -55,6 +55,7 @@ import org.academy.internal.common.sublevel.SubLevelServer;
 import org.academy.internal.common.sublevel.SubLevelStructureRefs;
 import org.academy.internal.common.structure.NativeStructureCollisionBoxes;
 import org.academy.internal.common.structure.StructureBackendRouter;
+import org.academy.internal.common.util.ServerHost;
 import org.academy.internal.common.world.entity.skill.HighSpeedJetNozzle;
 import org.academy.internal.common.world.entity.structure.NativeStructureProjectionEntity;
 import org.jspecify.annotations.Nullable;
@@ -228,7 +229,8 @@ public final class HighSpeedJetStructureService {
         if (budget < 0 || budget > MAXIMUM_PROGRAM_BUDGET) {
             return ProgramResult.rejected("invalid_budget");
         }
-        if (!(player.level() instanceof ServerLevel level)
+        var level = player.level();
+        if (!ServerHost.isServerLevel(level)
                 || !Skills.HIGH_SPEED_JET.get().isEnabled(player)) {
             return ProgramResult.rejected("host_unavailable");
         }
@@ -403,14 +405,6 @@ public final class HighSpeedJetStructureService {
         return ProgramResult.completed("control_acquired", reference);
     }
 
-    /**
-     * Program move entry: bounded nozzle/pressure force at the captured local anchors. The world
-     * thrust direction of every anchor is re-derived from the live full pose each step; a world
-     * target turns the group into a bounded follow. The shared whole-body budget is split across
-     * the active anchors, so more nozzles or fragments never multiply it. The explicit anchor
-     * input must resolve to an actual captured support cell, and every rejection keeps the
-     * structure and its inertia. Sable applies the same bounded command at its physics step.
-     */
     /** Ends paid translation without releasing the program's exact standing control. */
     public static ProgramResult programStopMove(ServerPlayer player, StructureRef reference, UUID controlId) {
         requireThread(player);
@@ -423,6 +417,14 @@ public final class HighSpeedJetStructureService {
         return ProgramResult.completed("movement_window_completed", reference);
     }
 
+    /**
+     * Program move entry: bounded nozzle/pressure force at the captured local anchors. The world
+     * thrust direction of every anchor is re-derived from the live full pose each step; a world
+     * target turns the group into a bounded follow. The shared whole-body budget is split across
+     * the active anchors, so more nozzles or fragments never multiply it. The explicit anchor
+     * input must resolve to an actual captured support cell, and every rejection keeps the
+     * structure and its inertia. Sable applies the same bounded command at its physics step.
+     */
     public static ProgramResult programMove(
             ServerPlayer player,
             StructureRef reference,
@@ -661,8 +663,9 @@ public final class HighSpeedJetStructureService {
             float costMultiplier
     ) {
         requireThread(player);
-        if (request == null
-                || !(player.level() instanceof ServerLevel level)
+        if (request == null) return Optional.empty();
+        var level = player.level();
+        if (!ServerHost.isServerLevel(level)
                 || !Skills.HIGH_SPEED_JET.get().isEnabled(player)
                 || !Float.isFinite(costMultiplier) || costMultiplier <= 0.0f) {
             return Optional.empty();
@@ -768,8 +771,9 @@ public final class HighSpeedJetStructureService {
     }
 
     static Optional<LaunchPlan> plan(@Nullable ServerPlayer player, @Nullable LaunchRequest request) {
-        if (player == null || request == null
-                || !(player.level() instanceof ServerLevel level)
+        if (player == null || request == null) return Optional.empty();
+        var level = player.level();
+        if (!ServerHost.isServerLevel(level)
                 || !level.isInWorldBounds(request.seed)
                 || !level.isLoaded(request.seed)) {
             return Optional.empty();
@@ -1179,7 +1183,8 @@ public final class HighSpeedJetStructureService {
         var playerId = player.getUUID();
         var capture = CAPTURES.get(playerId);
         if (capture == null) return;
-        if (!(player.level() instanceof ServerLevel level)
+        var level = player.level();
+        if (!ServerHost.isServerLevel(level)
                 || capture.host != player.level()
                 || !player.isAlive() || player.hasDisconnected()) {
             CAPTURES.remove(playerId);

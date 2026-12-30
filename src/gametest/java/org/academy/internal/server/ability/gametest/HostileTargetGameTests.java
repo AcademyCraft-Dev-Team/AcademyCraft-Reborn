@@ -900,29 +900,31 @@ public final class HostileTargetGameTests {
                 LaminarCombatScenarios.terrain(helper, attacker, scenario.equals("cuts_staggered"), finish);
                 return;
             }
-            if (scenario.equals("beam_burst")) {
-                beamBurst(helper, attacker, other, finish);
-                return;
-            }
-            if (scenario.equals("beam_reload")) {
-                beamReload(helper, attacker, finish);
-                return;
-            }
-            if (scenario.equals("erosion_fragments")) {
-                erosionFragments(helper, finish);
-                return;
-            }
-            if (scenario.equals("erosion_cruise") || scenario.equals("erosion_rejected") || scenario.equals("erosion_removed")) {
-                erosionCruise(helper, attacker, finish, scenario);
-                return;
-            }
-            if (scenario.equals("cruise")) {
-                cruise(helper, attacker, finish);
-                return;
-            }
-            if (scenario.equals("end_precision")) {
-                endPrecision(helper, attacker, finish);
-                return;
+            switch (scenario) {
+                case "beam_burst" -> {
+                    beamBurst(helper, attacker, other, finish);
+                    return;
+                }
+                case "beam_reload" -> {
+                    beamReload(helper, attacker, finish);
+                    return;
+                }
+                case "erosion_fragments" -> {
+                    erosionFragments(helper, finish);
+                    return;
+                }
+                case "erosion_cruise", "erosion_rejected", "erosion_removed" -> {
+                    erosionCruise(helper, attacker, finish, scenario);
+                    return;
+                }
+                case "cruise" -> {
+                    cruise(helper, attacker, finish);
+                    return;
+                }
+                case "end_precision" -> {
+                    endPrecision(helper, attacker, finish);
+                    return;
+                }
             }
             try {
                 switch (scenario) {

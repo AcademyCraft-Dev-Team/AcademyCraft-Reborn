@@ -28,6 +28,7 @@ import net.minecraft.world.phys.AABB;
 import org.academy.api.common.misaka.MisakaNAT;
 import org.academy.api.common.wireless.WirelessUser;
 import org.academy.internal.common.misaka.MisakaNetworkPermission;
+import org.academy.internal.common.util.ServerHost;
 import org.academy.internal.common.world.inventory.AerospaceSignalCabinMenu;
 import org.academy.internal.common.world.item.LaserDesignatorItem;
 import org.academy.internal.common.world.level.block.AerospaceSignalCabinBlock;
@@ -214,7 +215,7 @@ public final class AerospaceSignalCabinBlockEntity extends MultiBlockEntity
         if (!(player instanceof ServerPlayer) || !(level instanceof ServerLevel sl) || connectedNodePos == null) {
             return false;
         }
-        var server = sl.getServer();
+        var server = ServerHost.server(sl);
         if (server == null) {
             return false;
         }

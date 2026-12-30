@@ -19,7 +19,7 @@ class BlenderArcGeometryTest {
         var arc = new ArcCurve();
         CurveGenerator.generateSurfaceArc(arc,
                 0, 0, 0, 0, 1, 0,
-                BlenderArcReference.ARC_HEIGHT, 0.78f, 0.006f, 12,
+                BlenderArcReference.ARC_HEIGHT, BlenderArcReference.ARC_THICKNESS, 0.006f, 12,
                 BlenderArcReference.ARC_COLOR_BLUE[0], BlenderArcReference.ARC_COLOR_BLUE[1],
                 BlenderArcReference.ARC_COLOR_BLUE[2], 1f,
                 BlenderArcReference.ARC_LIFETIME, 42L);
@@ -43,7 +43,7 @@ class BlenderArcGeometryTest {
         var arc = new ArcCurve();
         CurveGenerator.generateSurfaceArc(arc,
                 0, 0, 0, 0, 1, 0,
-                1.0f, 0.78f, 0.006f, 12,
+                1.0f, BlenderArcReference.ARC_THICKNESS, 0.006f, 12,
                 1f, 1f, 1f, 1f, BlenderArcReference.ARC_LIFETIME, 42L);
 
         var apexAge0 = maxY(arc);
@@ -109,13 +109,13 @@ class BlenderArcGeometryTest {
      */
     @Test
     void curveSampling() {
-        assertEquals(0.112f, BlenderArcCurves.sample(BlenderArcCurves.ARCH_GROWTH, 0f), 1e-4f);
-        assertEquals(1.0f, BlenderArcCurves.sample(BlenderArcCurves.ARCH_GROWTH, 1f), 1e-4f);
-        assertEquals(0.931f, BlenderArcCurves.sample(BlenderArcCurves.RADIUS_PROFILE, 0f), 1e-4f);
-        assertEquals(0.475f, BlenderArcCurves.sample(BlenderArcCurves.RADIUS_PROFILE, 0.5f), 1e-3f);
+        assertEquals(0.112f, BlenderArcCurves.sample(BlenderArcReference.CURVE_ARCH, 0f), 1e-4f);
+        assertEquals(1.0f, BlenderArcCurves.sample(BlenderArcReference.CURVE_ARCH, 1f), 1e-4f);
+        assertEquals(0.931f, BlenderArcCurves.sample(BlenderArcReference.CURVE_RADIUS, 0f), 1e-4f);
+        assertEquals(0.475f, BlenderArcCurves.sample(BlenderArcReference.CURVE_RADIUS, 0.5f), 1e-3f);
         // 中点线性插值 (0.5 介于 0.186→0.814 段的 0.475 平台附近)
-        assertEquals(1.0f, BlenderArcCurves.sample(BlenderArcCurves.RADIUS_AGE, 0f), 1e-4f);
-        assertEquals(0.0f, BlenderArcCurves.sample(BlenderArcCurves.RADIUS_AGE, 1f), 1e-4f);
+        assertEquals(1.0f, BlenderArcCurves.sample(BlenderArcReference.CURVE_RADIUS_AGE, 0f), 1e-4f);
+        assertEquals(0.0f, BlenderArcCurves.sample(BlenderArcReference.CURVE_RADIUS_AGE, 1f), 1e-4f);
     }
 
     /**
@@ -134,7 +134,8 @@ class BlenderArcGeometryTest {
             var arc = new ArcCurve();
             CurveGenerator.generateSurfaceArc(arc,
                     0, 0, 0, 0, 1, 0,
-                    1.0f, 0.78f, 0.0035f, 12,
+                    BlenderArcReference.ARC_HEIGHT, BlenderArcReference.ARC_THICKNESS, 0.0035f,
+                    BlenderArcReference.MEASURED_SPINE.length,
                     1f, 1f, 1f, 1f, 20f, seed);
             arc.setAge(20f);
             CurveGenerator.sampleSurfaceArch(arc);
@@ -153,7 +154,8 @@ class BlenderArcGeometryTest {
             var born = new ArcCurve();
             CurveGenerator.generateSurfaceArc(born,
                     0, 0, 0, 0, 1, 0,
-                    1.0f, 0.78f, 0.0035f, 12,
+                    BlenderArcReference.ARC_HEIGHT, BlenderArcReference.ARC_THICKNESS, 0.0035f,
+                    BlenderArcReference.MEASURED_SPINE.length,
                     1f, 1f, 1f, 1f, 20f, seed);
             if (born.width(0) > born.width(born.size() / 2)) radiusOk = true;
         }

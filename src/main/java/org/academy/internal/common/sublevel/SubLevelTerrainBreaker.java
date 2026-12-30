@@ -21,7 +21,6 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
-import java.util.WeakHashMap;
 import java.util.function.Predicate;
 
 import static org.academy.api.server.ability.WorldBlockTargets.hasChunkAt;
@@ -36,7 +35,6 @@ public final class SubLevelTerrainBreaker {
     private static final long SCAN_INTERVAL_TICKS = 1L;
     private static final Map<SubLevelId, Grant> GRANTS = new HashMap<>();
     private static final Map<SubLevelId, Long> NEXT_SCAN = new HashMap<>();
-    private static final Map<ServerLevel, Boolean> HOSTS = new WeakHashMap<>();
     private static volatile Predicate<Entity> nonPlayerPolicy = entity -> false;
 
     private SubLevelTerrainBreaker() {
@@ -51,7 +49,6 @@ public final class SubLevelTerrainBreaker {
     public static void remember(ServerLevel host, SubLevelId id, Entity actor) {
         if (host == null || id == null || !(actor instanceof Player)) return;
         GRANTS.put(id, new Grant(actor.getUUID(), host.dimension(), host.getGameTime() + GRANT_TICKS));
-        HOSTS.put(host, Boolean.TRUE);
     }
 
     public static void forget(SubLevelId id) {
@@ -60,7 +57,6 @@ public final class SubLevelTerrainBreaker {
     }
 
     public static void forgetHost(ServerLevel host) {
-        HOSTS.remove(host);
         GRANTS.entrySet().removeIf(entry -> entry.getValue().dimension().equals(host.dimension()));
         // SubLevel ids are not dimension-qualified; only drop records that are already expired.
         long now = host.getGameTime();
@@ -70,7 +66,6 @@ public final class SubLevelTerrainBreaker {
     public static void clear() {
         GRANTS.clear();
         NEXT_SCAN.clear();
-        HOSTS.clear();
     }
 
     /** Shared authorization gate used by scan/authorize/apply. */
