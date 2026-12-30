@@ -148,7 +148,7 @@ public final class MagneticWeaponAttackContext implements AutoCloseable {
             }
             var horizontal = direction.multiply(1.0, 0.0, 1.0).normalize().scale(0.4);
             target.push(horizontal.x, 0.1, horizontal.z);
-            if (target instanceof ServerPlayer serverPlayer) {
+            if (target instanceof ServerPlayer serverPlayer && serverPlayer.connection != null) {
                 serverPlayer.connection.send(new ClientboundSetEntityMotionPacket(serverPlayer));
             }
         }

@@ -47,7 +47,7 @@ class ProgramRunStatusTrackerTest {
         assertEquals(ProgramRunStatus.Phase.PREPARING, preparing.phase());
         assertTrue(preparing.updateSequence() > finished.updateSequence());
         tracker.finish(second, ProgramRunStatus.Phase.FAILED, 8, "ACTION_REJECTED", "value", "failed", true, 106, 6);
-        tracker.update(second, waiting(10, 15, 106), 7);
+        tracker.update(second, waiting(15, 106), 7);
         var failed = tracker.poll(owner, 10);
         assertNotNull(failed);
         assertEquals(ProgramRunStatus.Phase.FAILED, failed.phase()); assertTrue(failed.rollbackIncomplete());
@@ -69,7 +69,7 @@ class ProgramRunStatusTrackerTest {
         tracker.subscribe(owner, token, TARGET, 0, 100000);
         var handle = tracker.begin(owner, TARGET, 0, 100000);
         assertNotNull(handle);
-        tracker.update(handle, waiting(10, 110, 100000), 0);
+        tracker.update(handle, waiting(110, 100000), 0);
         var status = tracker.poll(owner, 0);
         assertNotNull(status);
         assertEquals(10, status.logicalTick()); assertEquals(110, status.wakeAtLogicalTick()); assertEquals(100000, status.worldGameTick());
@@ -129,8 +129,8 @@ class ProgramRunStatusTrackerTest {
         assertFalse(dto.reasonCode().contains("\n"));
     }
 
-    private static ProgramRunStatusTracker.Progress waiting(long logical, long wakeAt, long world) {
+    private static ProgramRunStatusTracker.Progress waiting(long wakeAt, long world) {
         return new ProgramRunStatusTracker.Progress(ProgramRunStatus.Phase.WAITING, ProgramRunStatus.WaitKind.WAIT,
-                3, 2, null, logical, wakeAt, world, "NONE", "", "wait_logical_ticks", false);
+                3, 2, null, 10, wakeAt, world, "NONE", "", "wait_logical_ticks", false);
     }
 }

@@ -140,10 +140,8 @@ public record RenderSpec(
         var texture1 = optionalId(node, "texture1");
         var layer = node.properties().getOrDefault("layer", "").trim();
         var arc = arcRender(node);
-        var topology = switch (node.properties().getOrDefault("topology", "").trim()) {
-            case "triangles" -> PrimitiveTopology.TRIANGLES;
-            default -> PrimitiveTopology.QUADS;
-        };
+        var topology = node.properties().getOrDefault("topology", "").trim().equals("triangles")
+                ? PrimitiveTopology.TRIANGLES : PrimitiveTopology.QUADS;
         return new RenderSpec(geometry, blend, vertex, fragment, texture, texture1, layer,
                 arc, Math.max(0f, floatProp(node.properties(), "bounds_scale", 0f)),
                 distortion ? distortionRing(node) : null,

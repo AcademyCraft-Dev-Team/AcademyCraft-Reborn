@@ -220,6 +220,7 @@ public final class AutoCruiseBeamCannon extends Skill {
             ) * damageScale;
             var maxHealthPart = target.getMaxHealth() * MAX_HEALTH_DAMAGE_RATIO * damageScale;
             var source = SkillDamageSource.of(owner, Skills.AUTO_CRUISE_BEAM_CANNON.get());
+            if (target.isInvulnerableTo(level, source)) return;
             var eye = owner.getEyePosition().add(0, -0.3, 0);
             var center = target.getBoundingBox().getCenter();
             if (!DamageComposition.hurt(target, level, source, damage, maxHealthPart)) return;

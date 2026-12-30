@@ -31,6 +31,7 @@ import org.academy.api.common.ability.SkillCastPoseId;
 import org.academy.api.common.gson.TypeHandler;
 import org.academy.api.server.ability.AbilityCastPresentation;
 import org.academy.api.server.ability.WorldBlockTargets;
+import org.academy.api.server.util.ServerPlayerUtil;
 import org.academy.api.server.vanilla.MinecraftServerContext;
 import org.academy.internal.client.ability.WingFlightClient;
 import org.academy.internal.client.config.WingFlightConfig;
@@ -372,7 +373,9 @@ public final class BlackWing extends Skill {
 
         @SubscribeEvent
         public static void onPlayerTick(PlayerTickEvent.Post event) {
-            if (event.getEntity() instanceof ServerPlayer player) Server.tick(player);
+            if (event.getEntity() instanceof ServerPlayer player && ServerPlayerUtil.isOnline(player)) {
+                Server.tick(player);
+            }
         }
     }
 

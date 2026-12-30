@@ -5,6 +5,7 @@ import net.minecraft.client.multiplayer.ClientPacketListener;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.world.phys.Vec3;
+import org.academy.api.server.util.ServerPlayerUtil;
 import org.academy.internal.client.render.vfx.VectorRedirectVfx;
 import org.academy.internal.common.network.PacketTypes;
 import org.misaka.MisakaNetworkClient;
@@ -92,6 +93,7 @@ public final class VectorRedirectEffectPacket
         );
         var level = plan.redirector().level();
         for (var observer : level.players()) {
+            if (!ServerPlayerUtil.isOnline(observer)) continue;
             if (observer.distanceToSqr(plan.mirrorPoint()) <= 128.0 * 128.0) {
                 MisakaNetworkServer.send(observer, packet);
             }

@@ -39,6 +39,7 @@ import org.academy.internal.common.structure.NativeStructureRuntime;
 import org.academy.internal.common.structure.StructureBackendRouter;
 import org.academy.internal.common.structure.transaction.StructureCellPayload;
 import org.academy.internal.common.sublevel.*;
+import org.academy.internal.common.util.ServerHost;
 import org.academy.internal.common.world.damagesource.PvpSetting;
 import org.academy.internal.common.world.entity.structure.NativeStructureProjectionEntity;
 import org.academy.internal.server.team.TeamRelations;
@@ -473,7 +474,7 @@ public final class VectorStructureService {
             return launchSubLevelDirect(player, held, direction.normalize(), speedScale);
         }
         if (held.traction != null) return ProgramResult.unavailable("sublevel_launch");
-        if (!(player.level() instanceof ServerLevel)) return ProgramResult.rejected("host_unavailable");
+        if (!ServerHost.isServerLevel(player.level())) return ProgramResult.rejected("host_unavailable");
         if (!launchNative(player, held, direction.normalize(), speedScale)) {
             return ProgramResult.rejected("launch_rejected");
         }
@@ -1148,7 +1149,8 @@ public final class VectorStructureService {
         var playerId = player.getUUID();
         var capture = CAPTURES.get(playerId);
         if (capture == null) return;
-        if (!(player.level() instanceof ServerLevel level)
+        var level = player.level();
+        if (!ServerHost.isServerLevel(level)
                 || !capture.dimension.equals(player.level().dimension())
                 || !player.isAlive() || player.hasDisconnected()) {
             CAPTURES.remove(playerId);
@@ -1306,7 +1308,8 @@ public final class VectorStructureService {
         }
         if (held.region == null && isIndependent(held.reference)) {
 
-            if (!(player.level() instanceof ServerLevel level)
+            var level = player.level();
+            if (!ServerHost.isServerLevel(level)
                     || StructureSpaces.resolve(level.getServer(), held.reference)
                     .filter(handle -> handle.lifecycle() == StructureLifecycle.ACTIVE).isEmpty()) {
                 terminate(player.getUUID());
@@ -1433,7 +1436,8 @@ public final class VectorStructureService {
     }
 
     private static void tickSubLevelFlight(ServerPlayer player, Session held) {
-        if (!(player.level() instanceof ServerLevel level)) {
+        var level = player.level();
+        if (!ServerHost.isServerLevel(level)) {
             terminate(player.getUUID());
             return;
         }

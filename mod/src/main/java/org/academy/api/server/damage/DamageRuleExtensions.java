@@ -32,6 +32,9 @@ public final class DamageRuleExtensions {
 
         default void afterDamage(LivingEntity target, DamageContainer container) {
         }
+
+        default void onResistanceApplied(LivingEntity target) {
+        }
     }
 
     private static final Map<IncomingStage, List<Consumer<LivingIncomingDamageEvent>>> INCOMING =
@@ -103,6 +106,13 @@ public final class DamageRuleExtensions {
         Objects.requireNonNull(container, "container");
         for (var hook : LIFECYCLE_HOOKS) {
             hook.afterDamage(target, container);
+        }
+    }
+
+    public static void fireResistanceApplied(LivingEntity target) {
+        Objects.requireNonNull(target, "target");
+        for (var hook : LIFECYCLE_HOOKS) {
+            hook.onResistanceApplied(target);
         }
     }
 

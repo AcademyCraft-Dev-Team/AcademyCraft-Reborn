@@ -9,12 +9,11 @@ import org.jspecify.annotations.Nullable;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
-import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.function.Predicate;
 import java.util.function.ToLongFunction;
 
 public final class ProgramSpacePolicy {
-    private static final List<Policy> POLICIES = new CopyOnWriteArrayList<>();
+    private static volatile @Nullable Policy policy;
 
     private ProgramSpacePolicy() {}
 
@@ -32,89 +31,52 @@ public final class ProgramSpacePolicy {
     private static void install(Identifier id, Predicate<ServerPlayer> canProject,
                                 Predicate<ServerPlayer> deepDamage, ToLongFunction<ServerPlayer> epoch,
                                 @Nullable Predicate<ServerPlayer> hasCrossed) {
-        var authorityId = Objects.requireNonNull(id);
-        for (var existing : POLICIES) {
-            if (existing.id.equals(authorityId)) {
-                throw new IllegalStateException("Program space authority already registered: " + authorityId);
-            }
-        }
-        POLICIES.add(new Policy(authorityId, Objects.requireNonNull(canProject),
-                Objects.requireNonNull(deepDamage), Objects.requireNonNull(epoch), hasCrossed));
+        var authority = policy;
+        if (authority != null) throw new IllegalStateException("Program space authority already registered: " + authority.id);
+        policy = new Policy(Objects.requireNonNull(id), Objects.requireNonNull(canProject),
+                Objects.requireNonNull(deepDamage), Objects.requireNonNull(epoch), hasCrossed);
     }
 
     static synchronized void unregisterForTest(Identifier id) {
-        POLICIES.removeIf(policy -> policy.id.equals(id));
-    }
-
-    public static boolean installed() {
-        return !POLICIES.isEmpty();
+        var authority = policy;
+        if (authority != null && authority.id.equals(id)) policy = null;
     }
 
     public static List<Identifier> registeredAuthorities() {
-        return POLICIES.stream().map(Policy::id).toList();
+        var authority = policy;
+        return authority == null ? List.of() : List.of(authority.id);
+    }
+
+    public static boolean installed() {
+        return policy != null;
     }
 
     public static Optional<Identifier> crossingSkill() {
-        for (var authority : POLICIES) {
-            if (authority.crossed != null) return Optional.of(authority.id);
-        }
-        return Optional.empty();
+        var authority = policy;
+        return authority == null || authority.crossed == null ? Optional.empty() : Optional.of(authority.id);
     }
 
-    private static boolean inactive(ServerPlayer player) {
-        return !player.level().getServer().isSameThread() || player.isRemoved()
-                || player.hasDisconnected() || !player.isAlive() || player.isSpectator();
+    private static boolean active(ServerPlayer player) {
+        return player.level().getServer().isSameThread() && !player.isRemoved()
+                && !player.hasDisconnected() && player.isAlive() && !player.isSpectator();
     }
 
     public static boolean hasCrossed(ServerPlayer player) {
-        if (inactive(player)) return false;
-        for (var authority : POLICIES) {
-            if (authority.crossed != null && authority.crossed.test(player)) return true;
-        }
-        return false;
+        var authority = policy;
+        return authority != null && authority.crossed != null && active(player) && authority.crossed.test(player);
     }
 
     public static boolean canProject(ServerPlayer player) {
-        if (inactive(player)) return false;
-        for (var authority : POLICIES) {
-            if (authority.project.test(player)) return true;
-        }
-        return false;
+        var authority = policy;
+        return authority != null && active(player) && authority.project.test(player);
     }
 
     public static @Nullable Mode capture(ServerPlayer player) {
-        if (inactive(player)) return null;
-        Policy fallback = null;
-        for (var authority : POLICIES) {
-            if (!authority.project.test(player)) continue;
-            if (authority.damage.test(player)) {
-                return modeFor(authority, player, true);
-            }
-            if (fallback == null) fallback = authority;
-        }
-        return fallback == null ? null : modeFor(fallback, player, false);
-    }
-
-    private static Mode modeFor(Policy authority, ServerPlayer player, boolean enabled) {
+        var authority = policy;
+        if (authority == null || !active(player) || !authority.project.test(player)) return null;
         return new Mode(Identifier.fromNamespaceAndPath(authority.id.getNamespace(),
-                authority.id.getPath() + "/" + player.getUUID()), enabled,
+                authority.id.getPath() + "/" + player.getUUID()), authority.damage.test(player),
                 authority.epoch.applyAsLong(player));
-    }
-
-    private static boolean matchesMode(Mode mode, ServerPlayer player) {
-        if (!mode.enabled || inactive(player)) return false;
-        var suffix = "/" + player.getUUID();
-        var path = mode.source.getPath();
-        if (!path.endsWith(suffix)) return false;
-        var authorityPath = path.substring(0, path.length() - suffix.length());
-        var authorityId = Identifier.fromNamespaceAndPath(mode.source.getNamespace(), authorityPath);
-        for (var authority : POLICIES) {
-            if (!authority.id.equals(authorityId)) continue;
-            return authority.project.test(player)
-                    && authority.damage.test(player)
-                    && authority.epoch.applyAsLong(player) == mode.epoch;
-        }
-        return false;
     }
 
     public static int suppressedTargets(ServerPlayer player) {
@@ -127,7 +89,7 @@ public final class ProgramSpacePolicy {
 
     public record Mode(Identifier source, boolean enabled, long epoch) {
         public boolean stillEnabled(ServerPlayer player) {
-            return matchesMode(this, player);
+            return enabled && equals(capture(player));
         }
     }
 

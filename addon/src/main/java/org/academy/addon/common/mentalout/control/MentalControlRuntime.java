@@ -851,7 +851,7 @@ public final class MentalControlRuntime {
                         || state.projections.containsKey(lease.id()) && !state.projections.get(lease.id()).permits(controller, subject, true)
                         || !bypassProtection && MentalControlProtection.rejectionReason(subject) != null
                         || lease.source().equals(IMPRESSION_GUARD_SOURCE)
-                        && !state.leases.hasImpressionAlliance(
+                        && state.leases.lacksImpressionAlliance(
                         lease.controllerId(),
                         lease.subjectId(),
                         lease.guardianRelationLeaseId(),
@@ -2053,17 +2053,17 @@ public final class MentalControlRuntime {
                             && lease.input().expiresAt() > now && !lease.entries().isEmpty());
         }
 
-        synchronized boolean hasImpressionAlliance(
+        synchronized boolean lacksImpressionAlliance(
                 UUID controllerId,
                 UUID subjectId,
                 @Nullable UUID relationLeaseId,
                 long now
         ) {
-            if (relationLeaseId == null) return false;
+            if (relationLeaseId == null) return true;
             var relation = effective(subjectId, ControlCapability.RELATION_CONTROL, now);
-            return relation != null && relation.leaseId().equals(relationLeaseId)
-                    && relation.controllerId().equals(controllerId)
-                    && relation.directive() instanceof ControlDirective.ImpressionAlliance;
+            return relation == null || !relation.leaseId().equals(relationLeaseId)
+                    || !relation.controllerId().equals(controllerId)
+                    || !(relation.directive() instanceof ControlDirective.ImpressionAlliance);
         }
 
         synchronized RemovalResult removeInvalidImpressionGuards(Set<UUID> subjectIds, long now) {
@@ -2071,7 +2071,7 @@ public final class MentalControlRuntime {
             var invalid = leases.values().stream()
                     .filter(lease -> subjectIds.contains(lease.input().subjectId()))
                     .filter(lease -> lease.input().source().equals(IMPRESSION_GUARD_SOURCE))
-                    .filter(lease -> !hasImpressionAlliance(
+                    .filter(lease -> lacksImpressionAlliance(
                             lease.input().controllerId(),
                             lease.input().subjectId(),
                             lease.input().guardianRelationLeaseId(),

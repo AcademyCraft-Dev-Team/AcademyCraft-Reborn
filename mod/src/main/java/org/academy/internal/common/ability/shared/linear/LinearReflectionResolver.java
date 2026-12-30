@@ -59,7 +59,7 @@ public final class LinearReflectionResolver {
                     && ElectromagneticShield.Server.isActive(player)) {
                 return LinearReflectionCandidate.Mode.ELECTROMAGNETIC_SHIELD_REFRACTION;
             }
-            if (player.getData(AttachmentTypes.LIGHT_SHIELD_ACTIVE.get())) {
+            if (player.getExistingData(AttachmentTypes.LIGHT_SHIELD_ACTIVE.get()).orElse(false)) {
                 return LinearReflectionCandidate.Mode.LIGHT_SHIELD_REFRACTION;
             }
             return null;
@@ -130,7 +130,7 @@ public final class LinearReflectionResolver {
                     candidate.incomingDirection()
             );
             case ELECTROMAGNETIC_SHIELD_REFRACTION -> candidate.reflector() instanceof ServerPlayer player && ElectromagneticShield.Server.isActive(player);
-            case LIGHT_SHIELD_REFRACTION -> candidate.reflector().getData(AttachmentTypes.LIGHT_SHIELD_ACTIVE.get());
+            case LIGHT_SHIELD_REFRACTION -> candidate.reflector().getExistingData(AttachmentTypes.LIGHT_SHIELD_ACTIVE.get()).orElse(false);
         };
     }
 

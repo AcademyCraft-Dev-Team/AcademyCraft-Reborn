@@ -20,6 +20,7 @@ import org.academy.api.server.damage.HealthDamageObservations;
 import org.academy.internal.common.ability.aeromanip.AeromanipSuffocationRuntime;
 import org.academy.internal.common.ability.aeromanip.skills.lv3.AtmosphereShield;
 import org.academy.internal.common.attribute.PlayerAttributeRuntime;
+import org.academy.internal.common.entitycontrol.EntityControlApi;
 import org.academy.internal.server.entity.EntityDeathRuntime;
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
@@ -203,6 +204,13 @@ public final class SkillDamageUtil {
 
         var healthDamage = Math.max(0.0f, beforeHealth - target.getHealth());
         var absorptionDamage = Math.max(0.0f, beforeAbsorption - target.getAbsorptionAmount());
+        if (healthDamage <= EPSILON && beforeHealth > EPSILON) {
+            var remainingDamage = container.getNewDamage();
+            if (Float.isFinite(remainingDamage) && remainingDamage > EPSILON
+                    && HealthDamageObservations.settleDirectCustomStorage(target, source, beforeHealth, remainingDamage)) {
+                healthDamage = Math.max(0.0f, beforeHealth - EntityControlApi.getAuthoritativeHealth(target));
+            }
+        }
         var committed = healthDamage > EPSILON || absorptionDamage > EPSILON;
 
         if (!committed) return false;

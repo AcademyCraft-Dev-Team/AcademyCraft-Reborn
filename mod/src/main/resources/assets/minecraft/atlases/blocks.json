@@ -1,0 +1,9 @@
+{
+  "sources": [
+    {
+      "type": "minecraft:single",
+      "resource": "academy:item/cat_engine",
+      "sprite": "academy:block/cat_engine"
+    }
+  ]
+}

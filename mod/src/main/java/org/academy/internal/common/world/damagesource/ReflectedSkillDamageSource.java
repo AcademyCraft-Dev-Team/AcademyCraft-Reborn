@@ -92,7 +92,6 @@ public final class ReflectedSkillDamageSource extends SkillDamageSource
     public boolean shouldTriggerSkillCallbacks() {
         var reflector = reflector();
         return AbilitySystemServer.getSystem(reflector)
-                .getPlayerData(reflector.getUUID())
-                .isSkillLearned(getSkill().getKeyString());
+                .isSkillLearned(reflector.getUUID(), getSkill().getKeyString());
     }
 }

@@ -15,6 +15,7 @@ import net.neoforged.neoforge.event.ServerChatEvent;
 import net.neoforged.neoforge.event.tick.PlayerTickEvent;
 import org.academy.api.common.ability.event.SkillExecutionFinishEvent;
 import org.academy.api.server.ability.program.ProgramSkillCasting;
+import org.academy.internal.server.ability.AbilitySystemServer;
 import net.minecraft.resources.Identifier;
 import org.jspecify.annotations.Nullable;
 
@@ -73,7 +74,8 @@ public final class AbilityProgramTriggerRuntime {
 
     @SubscribeEvent
     public static void onAttack(AttackEntityEvent event) {
-        if (event.getEntity() instanceof ServerPlayer player) {
+        if (event.getEntity() instanceof ServerPlayer player
+                && AbilitySystemServer.getSystem(player).findPlayerData(player.getUUID()).isPresent()) {
             PENDING_MELEE.put(player.getUUID(), event.getTarget());
         }
     }
@@ -190,6 +192,7 @@ public final class AbilityProgramTriggerRuntime {
     public static void onPlayerTick(PlayerTickEvent.Post event) {
         if (!(event.getEntity() instanceof ServerPlayer player)) return;
         var id = player.getUUID();
+        if (AbilitySystemServer.getSystem(player).findPlayerData(id).isEmpty()) return;
         var current = MovementState.capture(player);
         var previous = MOVEMENT.put(id, current);
         if (previous != null) {

@@ -332,9 +332,9 @@ public abstract class MixinEntity {
         if (damage <= 0) return damage;
         if (Entity.class.cast(this) instanceof LivingEntity self) {
             if (self.level().isClientSide()) return damage;
-            var data = self.getData(AttachmentTypes.QUANTUM_DATA.get());
+            var data = self.getExistingDataOrNull(AttachmentTypes.QUANTUM_DATA.get());
 
-            if (data.active()) {
+            if (data != null && data.active()) {
                 return damage * 1.15f;
             }
         }

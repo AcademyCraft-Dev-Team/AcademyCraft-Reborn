@@ -36,11 +36,11 @@ final class SubLevelMiningRules {
         return player.connection != null && player.connection.isAcceptingMessages();
     }
 
-    static boolean canUseMenu(ServerPlayer player) {
-        return acceptsMessages(player)
-                && player.connection.getPlayer() == player && !player.isSpectator()
-                && !player.isUsingItem() && player.containerMenu == player.inventoryMenu
-                && player.isAlive() && !player.isRemoved();
+    static boolean menuUnavailable(ServerPlayer player) {
+        return !acceptsMessages(player)
+                || player.connection.getPlayer() != player || player.isSpectator()
+                || player.isUsingItem() || player.containerMenu != player.inventoryMenu
+                || !player.isAlive() || player.isRemoved();
     }
 
     static boolean sameTool(ItemStack current, ItemStack expected) {

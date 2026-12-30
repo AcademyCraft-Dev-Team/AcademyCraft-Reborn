@@ -93,7 +93,9 @@ public final class EntityControlApi {
         if (entity == null) return "none";
         var reader = HEALTH_ACCESSORS.get(entity.getClass());
         var slot = reader.shape().slot();
-        return slot != null ? slot.description() : reader.numeric().description;
+        if (slot != null) return slot.description();
+        if (reader.shape().hasCandidates()) return "calibrated_storage";
+        return reader.numeric().description;
     }
 
     public static boolean hasConstantHealthReader(LivingEntity entity) {
@@ -133,13 +135,28 @@ public final class EntityControlApi {
                 var reader = HEALTH_ACCESSORS.get(entity.getClass());
                 var stringSlot = reader.shape().slot();
                 if (stringSlot != null) {
-                    return VitalSuppressionService.rawRead(entity, () -> {
+                    boolean stringWrote = VitalSuppressionService.rawRead(entity, () -> {
                         float stored = stringSlot.read(entity);
                         if (!Float.isFinite(stored) || Float.compare(stored, safeVisibleHealth(entity)) != 0) return false;
                         if (!stringSlot.write(entity, writeTarget)) return false;
                         float accepted = safeVisibleHealth(entity);
                         return Float.isFinite(accepted) && Math.abs(accepted - writeTarget) <= EPSILON;
                     });
+                    if (stringWrote) {
+                        BossBarSuppressionBridge.syncBossBars(entity);
+                        return true;
+                    }
+                }
+                if (reader.shape().hasCandidates()) {
+                    boolean calibratedWrote = HealthGetterStorage.writeCalibrated(entity, writeTarget);
+                    if (calibratedWrote) {
+                        try {
+                            entity.getEntityData().set(LivingEntity.DATA_HEALTH_ID, writeTarget);
+                        } catch (Throwable ignored) {
+                        }
+                        BossBarSuppressionBridge.syncBossBars(entity);
+                        return true;
+                    }
                 }
                 var accessor = reader.numeric();
                 boolean wrote = VectorDeviation.Server.runWithHealthWriteLimitBypassed(
@@ -156,12 +173,17 @@ public final class EntityControlApi {
                 }
                 var observed = getAuthoritativeHealth(entity);
                 if (!wrote) return false;
-                if (Float.isFinite(observed) && Math.abs(observed - writeTarget) <= EPSILON) return true;
+                if (Float.isFinite(observed) && Math.abs(observed - writeTarget) <= EPSILON) {
+                    BossBarSuppressionBridge.syncBossBars(entity);
+                    return true;
+                }
                 if (!accessor.description.equals("vanilla")) return false;
 
                 float stored = entity.getEntityData().get(
                         LivingEntity.DATA_HEALTH_ID);
-                return Float.isFinite(stored) && Math.abs(stored - writeTarget) <= EPSILON;
+                boolean ok = Float.isFinite(stored) && Math.abs(stored - writeTarget) <= EPSILON;
+                if (ok) BossBarSuppressionBridge.syncBossBars(entity);
+                return ok;
             }));
         } finally {
             if (force) BYPASS_GUARDS.set(previous);

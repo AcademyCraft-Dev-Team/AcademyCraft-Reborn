@@ -60,7 +60,8 @@ class AddonSkillStateTest {
         assertEquals(7, original.get("state").getAsInt());
         var updated = gson.toJsonTree(data, SkillData.class);
         assertEquals(2, updated.getAsJsonObject().get("stateVersion").getAsInt());
-        gson.fromJson(updated, SkillData.class);
+        var restored = gson.fromJson(updated, SkillData.class);
+        assertEquals(17, assertInstanceOf(CodecSkillData.class, restored).value());
         assertEquals(1, migrations.get());
     }
 

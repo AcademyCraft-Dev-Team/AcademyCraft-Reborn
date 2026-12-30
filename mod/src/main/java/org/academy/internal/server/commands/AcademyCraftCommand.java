@@ -9,6 +9,7 @@ import com.mojang.brigadier.arguments.StringArgumentType;
 import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import com.mojang.brigadier.context.CommandContext;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
+import com.mojang.brigadier.exceptions.SimpleCommandExceptionType;
 import com.mojang.brigadier.suggestion.Suggestions;
 import com.mojang.brigadier.suggestion.SuggestionsBuilder;
 import net.minecraft.commands.CommandSourceStack;
@@ -163,9 +164,17 @@ public final class AcademyCraftCommand {
         return Command.SINGLE_SUCCESS;
     }
 
+    private static ServerPlayer abilityPlayer(CommandContext<CommandSourceStack> context) throws CommandSyntaxException {
+        var player = context.getSource().getPlayerOrException();
+        if (CommandUtils.getSystem(context).findPlayerData(player.getUUID()).isEmpty()) {
+            throw new SimpleCommandExceptionType(Component.literal("Player ability data is unavailable.")).create();
+        }
+        return player;
+    }
+
     private static int resetProps(CommandContext<CommandSourceStack> context)
             throws CommandSyntaxException {
-        var player = context.getSource().getPlayerOrException();
+        var player = abilityPlayer(context);
         if (!CommandUtils.getSystem(context).resetProps(player)) {
             context.getSource().sendFailure(Component.translatable(
                     "command.academy.props.reset.failed"
@@ -188,7 +197,7 @@ public final class AcademyCraftCommand {
 
     private static int toggleSkillDebugMode(CommandContext<CommandSourceStack> context)
             throws CommandSyntaxException {
-        var player = context.getSource().getPlayerOrException();
+        var player = abilityPlayer(context);
         var enabled = CommandUtils.getSystem(context).togglePlayerSkillDebugMode(player.getUUID());
         return success(context.getSource(),
                 () -> Component.literal("§e[AC Debug]§r Skill god mode: "
@@ -200,7 +209,7 @@ public final class AcademyCraftCommand {
     private static int learnAllSkills(CommandContext<CommandSourceStack> context) throws CommandSyntaxException {
         var value = 1;
 
-        var player = context.getSource().getPlayerOrException();
+        var player = abilityPlayer(context);
         var playerUuid = player.getUUID();
         var serverContext = player.level().getServer();
         var abilitySystemServer = serverContext.getAcademyCraftServer().getAbilitySystemServer();
@@ -224,7 +233,7 @@ public final class AcademyCraftCommand {
     }
 
     private static int listLearnedSkills(CommandContext<CommandSourceStack> context) throws CommandSyntaxException {
-        var player = context.getSource().getPlayerOrException();
+        var player = abilityPlayer(context);
         var playerUuid = player.getUUID();
         var serverContext = player.level().getServer();
 
@@ -239,7 +248,7 @@ public final class AcademyCraftCommand {
     }
 
     private static int learnSingleSkill(CommandContext<CommandSourceStack> context) throws CommandSyntaxException {
-        var player = context.getSource().getPlayerOrException();
+        var player = abilityPlayer(context);
         var playerUuid = player.getUUID();
         var skillIdentifier = IdentifierArgument.getId(context, "skill_name");
 
@@ -278,7 +287,7 @@ public final class AcademyCraftCommand {
     }
 
     private static int setAbilityCategory(CommandContext<CommandSourceStack> context) throws CommandSyntaxException {
-        var player = context.getSource().getPlayerOrException();
+        var player = abilityPlayer(context);
         var playerUuid = player.getUUID();
         var categoryIdentifier = IdentifierArgument.getId(context, "category_name");
 
@@ -311,7 +320,7 @@ public final class AcademyCraftCommand {
     }
 
     private static int setAbilityLevel(CommandContext<CommandSourceStack> context) throws CommandSyntaxException {
-        var player = context.getSource().getPlayerOrException();
+        var player = abilityPlayer(context);
         var playerUuid = player.getUUID();
         var level = IntegerArgumentType.getInteger(context, "level");
         var abilitySystemServer = CommandUtils.getSystem(context);
@@ -326,7 +335,7 @@ public final class AcademyCraftCommand {
 
     private static CompletableFuture<Suggestions> suggestLearnableSkills(CommandContext<CommandSourceStack> context, SuggestionsBuilder builder) {
         try {
-            var player = context.getSource().getPlayerOrException();
+            var player = abilityPlayer(context);
             var playerUuid = player.getUUID();
             var serverContext = player.level().getServer();
             var abilitySystemServer = serverContext.getAcademyCraftServer().getAbilitySystemServer();
@@ -345,7 +354,7 @@ public final class AcademyCraftCommand {
     }
 
     private static int setSkillExp(CommandContext<CommandSourceStack> context) throws CommandSyntaxException {
-        var player = context.getSource().getPlayerOrException();
+        var player = abilityPlayer(context);
         var playerUuid = player.getUUID();
         var skillIdentifier = IdentifierArgument.getId(context, "skill_name");
         var amount = FloatArgumentType.getFloat(context, "amount");
@@ -372,7 +381,7 @@ public final class AcademyCraftCommand {
     }
 
     private static int maxSkillExp(CommandContext<CommandSourceStack> context) throws CommandSyntaxException {
-        var playerUuid = context.getSource().getPlayerOrException().getUUID();
+        var playerUuid = abilityPlayer(context).getUUID();
         var abilitySystemServer = CommandUtils.getSystem(context);
         var learnedSkills = List.copyOf(abilitySystemServer.getPlayerData(playerUuid).getSkillDataMap().keySet());
         if (learnedSkills.isEmpty()) {
@@ -420,7 +429,7 @@ public final class AcademyCraftCommand {
 
     public static CompletableFuture<Suggestions> suggestLearnedSkills(CommandContext<CommandSourceStack> context, SuggestionsBuilder builder) {
         try {
-            var player = context.getSource().getPlayerOrException();
+            var player = abilityPlayer(context);
             var playerUuid = player.getUUID();
             var serverContext = player.level().getServer();
             var abilitySystemServer = serverContext.getAcademyCraftServer().getAbilitySystemServer();

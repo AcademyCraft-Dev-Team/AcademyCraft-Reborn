@@ -75,6 +75,7 @@
   "gui_light": "front",
   "textures": {
     "back": "academy:item/coin_back",
-    "front": "academy:item/coin"
+    "front": "academy:item/coin",
+    "particle": "academy:item/coin"
   }
 }

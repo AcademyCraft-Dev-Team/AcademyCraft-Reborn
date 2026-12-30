@@ -28,6 +28,7 @@ class AcademyCraftConfigMutationSaveTest {
         var configFile = new AcademyCraftConfig(file.toFile());
         var mutableConfig = configFile.<MutableConfig>getConfig(CONFIG_KEY);
 
+        assertEquals("before", mutableConfig.value);
         mutableConfig.value = "after";
         configFile.save();
 

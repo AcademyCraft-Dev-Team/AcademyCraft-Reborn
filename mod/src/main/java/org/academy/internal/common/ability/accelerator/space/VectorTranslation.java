@@ -133,7 +133,9 @@ final class VectorTranslation {
             EntityMotionGuard.runWithMotionSource(actor, () -> target.setDeltaMovement(velocity));
             target.syncVelocity = true;
         }
-        if (target instanceof ServerPlayer player) player.connection.send(new ClientboundSetEntityMotionPacket(player));
+        if (target instanceof ServerPlayer player && player.connection != null) {
+            player.connection.send(new ClientboundSetEntityMotionPacket(player));
+        }
         return new Translation(OK, target.position());
     }
 

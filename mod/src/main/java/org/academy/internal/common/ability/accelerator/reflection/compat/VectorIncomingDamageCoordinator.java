@@ -70,17 +70,14 @@ public final class VectorIncomingDamageCoordinator {
                     : VectorIncomingDamageResult.passThrough(damage);
         }
         if (!(damage > 0.0f)) return VectorIncomingDamageResult.passThrough(damage);
-        if (!VectorDeviation.Server.canRefractSource(defender, source)) {
-            return VectorIncomingDamageResult.passThrough(damage);
+        if (VectorDeviation.Server.canRefractSource(defender, source) && VectorDeviation.Server.isActive(defender)) {
+            var classified = VectorExternalAttackClassifier.classify(defender, source, damage).orElse(null);
+            if (VectorExternalInterceptionService.tryFullRefraction(classified)) {
+                return VectorIncomingDamageResult.fullRedirect();
+            }
+            return VectorDeviation.Server.applyPartialReduction(defender, source, damage);
         }
-        if (!VectorDeviation.Server.isActive(defender)) {
-            return VectorIncomingDamageResult.passThrough(damage);
-        }
-        var classified = VectorExternalAttackClassifier.classify(defender, source, damage).orElse(null);
-        if (VectorExternalInterceptionService.tryFullRefraction(classified)) {
-            return VectorIncomingDamageResult.fullRedirect();
-        }
-        return VectorDeviation.Server.applyPartialReduction(defender, source, damage);
+        return VectorIncomingDamageResult.passThrough(damage);
     }
 
     public static boolean isAnomalousDamage(float damage) {

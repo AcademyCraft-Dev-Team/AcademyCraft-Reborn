@@ -135,8 +135,14 @@ public abstract class MixinLivingEntity implements VectorHealthLedger.Access {
             if (!(amount > 0)) return false;
         }
         float remaining = amount;
-        return HealthDamageObservations.observe(
-                entity, source, remaining, () -> original.call(level, source, remaining));
+        boolean routeDispatch = !TrueDamageCompatibility.isHurtNotification(entity)
+                && !HealthDamageObservations.isAcademyAttackActive()
+                && (source instanceof SkillDamageSource || DamageTypes.isAcademyDamage(source));
+        return routeDispatch
+                ? HealthDamageObservations.dispatch(entity, source, remaining,
+                        () -> original.call(level, source, remaining))
+                : HealthDamageObservations.observe(entity, source, remaining,
+                        () -> original.call(level, source, remaining));
     }
 
     @Inject(

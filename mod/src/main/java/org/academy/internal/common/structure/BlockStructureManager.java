@@ -407,7 +407,7 @@ public final class BlockStructureManager {
     }
 
     static List<BlockPos> cropImmediatelyBlocked(
-            Iterable<BlockPos> candidates,
+            Iterable<@Nullable BlockPos> candidates,
             Direction movementDirection,
             Predicate<BlockPos> externalBlocker
     ) {
@@ -426,7 +426,7 @@ public final class BlockStructureManager {
     }
 
     static List<BlockPos> cropNonFullBlocks(
-            Iterable<BlockPos> candidates,
+            Iterable<@Nullable BlockPos> candidates,
             Predicate<BlockPos> fullBlock
     ) {
         var kept = new LinkedHashSet<BlockPos>();
@@ -437,7 +437,7 @@ public final class BlockStructureManager {
     }
 
     public static List<BlockPos> cropToForwardHalfSpace(
-            Iterable<BlockPos> candidates,
+            Iterable<@Nullable BlockPos> candidates,
             Vec3 origin,
             Vec3 forward,
             double minimumForwardDistance

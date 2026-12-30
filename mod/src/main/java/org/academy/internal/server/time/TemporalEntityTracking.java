@@ -2,6 +2,7 @@ package org.academy.internal.server.time;
 
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
@@ -78,12 +79,17 @@ public final class TemporalEntityTracking {
         }
     }
 
+    static boolean canSend(ServerPlayer player, CustomPacketPayload.Type<?> type) {
+        var connection = player.connection;
+        return connection != null && connection.isAcceptingMessages() && connection.hasChannel(type);
+    }
+
     void flushClocks(List<ServerPlayer> players, boolean periodic) {
         if (!periodic && !clockFieldsDirty) return;
         clockFieldsDirty = false;
         var packets = new HashMap<ServerLevel, TemporalClockState>();
         for (var player : players) {
-            if (player.connection.hasChannel(TemporalClockState.TYPE)) {
+            if (canSend(player, TemporalClockState.TYPE)) {
                 PacketDistributor.sendToPlayer(player, packets.computeIfAbsent(player.level(), this::clockPacket));
             }
         }
@@ -102,7 +108,7 @@ public final class TemporalEntityTracking {
         visualFieldsDirty = false;
         var packets = new HashMap<ResourceKey<Level>, TemporalVisualFields>();
         for (var player : players) {
-            if (player.connection.hasChannel(TemporalVisualFields.TYPE)) {
+            if (canSend(player, TemporalVisualFields.TYPE)) {
                 PacketDistributor.sendToPlayer(player, packets.computeIfAbsent(player.level().dimension(), this::visualPacket));
             }
         }
@@ -238,7 +244,7 @@ public final class TemporalEntityTracking {
     private static void publish(Entity entity, double scale, @Nullable Anchor anchor, @Nullable Sample sample) {
         var packet = TemporalEntityState.of(entity, scale, anchor, sample);
         PacketDistributor.sendToPlayersTrackingEntity(entity, packet);
-        if (entity instanceof ServerPlayer player && player.connection.hasChannel(TemporalEntityState.TYPE)) {
+        if (entity instanceof ServerPlayer player && canSend(player, TemporalEntityState.TYPE)) {
             PacketDistributor.sendToPlayer(player, packet);
         }
     }
@@ -292,7 +298,7 @@ public final class TemporalEntityTracking {
     @SubscribeEvent
     public static void startTracking(PlayerEvent.StartTracking event) {
         if (!(event.getEntity() instanceof ServerPlayer viewer)
-                || !viewer.connection.hasChannel(TemporalEntityState.TYPE)) return;
+                || !canSend(viewer, TemporalEntityState.TYPE)) return;
         var entity = event.getTarget();
         var tracking = get(entity);
         if (tracking == null) return;
@@ -317,10 +323,10 @@ public final class TemporalEntityTracking {
     private static void sendVisualFields(ServerPlayer player) {
         var tracking = get(player);
         if (tracking == null) return;
-        if (player.connection.hasChannel(TemporalClockState.TYPE)) {
+        if (canSend(player, TemporalClockState.TYPE)) {
             PacketDistributor.sendToPlayer(player, tracking.clockPacket(player.level()));
         }
-        if (!tracking.visualFields.isEmpty() && player.connection.hasChannel(TemporalVisualFields.TYPE)) {
+        if (!tracking.visualFields.isEmpty() && canSend(player, TemporalVisualFields.TYPE)) {
             PacketDistributor.sendToPlayer(player, tracking.visualPacket(player.level().dimension()));
         }
     }

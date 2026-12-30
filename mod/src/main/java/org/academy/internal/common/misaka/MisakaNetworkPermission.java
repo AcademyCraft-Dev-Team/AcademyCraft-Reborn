@@ -28,7 +28,7 @@ public enum MisakaNetworkPermission {
         return false;
     }
 
-    public static boolean anyImplies(@Nullable Iterable<MisakaNetworkPermission> held, @Nullable MisakaNetworkPermission required) {
+    public static boolean anyImplies(@Nullable Iterable<@Nullable MisakaNetworkPermission> held, @Nullable MisakaNetworkPermission required) {
         if (held == null || required == null) {
             return false;
         }

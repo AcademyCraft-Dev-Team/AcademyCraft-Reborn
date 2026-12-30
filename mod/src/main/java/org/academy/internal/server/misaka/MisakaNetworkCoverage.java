@@ -10,6 +10,7 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.Level;
 import org.academy.api.common.misaka.MisakaRelayAccess;
+import org.academy.internal.common.util.ServerHost;
 import org.academy.internal.common.world.entity.misaka.MisakaSisterEntity;
 import org.academy.internal.server.world.level.storage.MisakaNetworkRegistry;
 import org.academy.internal.server.world.level.storage.MisakaSisterRecord;
@@ -86,7 +87,7 @@ public final class MisakaNetworkCoverage {
         }
         boolean sampleInEnergyHome = false;
         boolean inEnergy = false;
-        var server = sampleLevel.getServer();
+        var server = ServerHost.server(sampleLevel);
         if (server != null) {
             var energyHome = server.overworld();
             sampleInEnergyHome = sampleLevel.dimension().equals(energyHome.dimension());

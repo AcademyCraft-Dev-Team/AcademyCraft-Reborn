@@ -86,6 +86,7 @@ public final class ThunderLance extends Skill {
         var key = getKey();
         AcademyCraftConfig.registerTypeHandler(key, Client.Config.Action.INSTANCE);
         Client.CONFIG = AcademyCraftClient.Config.INSTANCE.getConfig(key);
+        Client.CONFIG.copyLegacyKeyBinding(Client.KEY_NAME_SPEAR, Client.OLD_KEY_NAME_QUICK);
         InputSystem.addKeyBinding(Client.KEY_NAME_SPEAR, Client.CONFIG.getKeyBinding(Client.KEY_NAME_SPEAR,
                 InputSystem.combo(
                         InputSystem.InputType.MOUSE,
@@ -113,6 +114,7 @@ public final class ThunderLance extends Skill {
                 )
         );
         public static final String KEY_NAME_SPEAR = SkillNames.THUNDER_LANCE + "_spear";
+        private static final String OLD_KEY_NAME_QUICK = SkillNames.THUNDER_LANCE + "_quick";
         public static Config CONFIG = new Config();
 
         public static void onQuickUse() {

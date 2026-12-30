@@ -84,6 +84,8 @@ public final class HibernationPodBlockEntity extends MultiBlockEntity implements
         if (!(level instanceof ServerLevel serverLevel)) {
             return false;
         }
+        if (ImaginaryDistrictPhase.isTemplateBlock(serverLevel, main.getBlockPos())
+                && !ImaginaryDistrictPhase.canPerceive(player)) return false;
         if (!main.spawnContainedSister(serverLevel, player)) {
             return false;
         }
@@ -127,6 +129,7 @@ public final class HibernationPodBlockEntity extends MultiBlockEntity implements
             roster.release(record.misakaUuid);
             return false;
         }
+        sister.setInvisible(true);
         containedSisterId = sister.getUUID();
         sisterReleased = false;
         return true;
@@ -176,9 +179,7 @@ public final class HibernationPodBlockEntity extends MultiBlockEntity implements
         sister.setPermanentlyInvulnerable(true);
         sister.noPhysics = true;
         sister.clearFire();
-        if (openingProgress >= REVEAL_TICKS) {
-            sister.setInvisible(false);
-        }
+        sister.setInvisible(openingProgress < REVEAL_TICKS || ImaginaryDistrictPhase.isTemplateBlock(level, pos));
     }
 
     private void releaseSister(ServerLevel level) {

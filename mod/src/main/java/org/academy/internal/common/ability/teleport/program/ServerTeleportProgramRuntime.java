@@ -1034,7 +1034,7 @@ public final class ServerTeleportProgramRuntime implements TeleportProgramRuntim
     }
 
     private static void syncMotion(Entity entity) {
-        if (entity instanceof ServerPlayer targetPlayer) {
+        if (entity instanceof ServerPlayer targetPlayer && targetPlayer.connection != null) {
             targetPlayer.connection.send(new ClientboundSetEntityMotionPacket(targetPlayer));
         }
     }

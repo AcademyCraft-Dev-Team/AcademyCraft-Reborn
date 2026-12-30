@@ -94,6 +94,7 @@ public final class AcademyCraftServer {
                 .floatMap.putIfAbsent("attackDelayTicks", 10.0f);
         genericConfig = serverConfig.getConfig(GenericConfig.KEY);
         AbilitySystemServer.setDevMode(genericConfig.general.devMode);
+        GenericConfig.setHackAllDamageVitalSuppressionEnabled(genericConfig.general.hackAllDamageVitalSuppression);
         serverConfig.save();
 
         var worldData = WorldData.getWorldData(worldDataFile);

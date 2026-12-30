@@ -178,7 +178,7 @@ public final class SubLevelContactResolver implements StructureContactResolver {
     private static void carryPosition(Entity entity, Vec3 position) {
 
         entity.setPos(position);
-        if (entity instanceof ServerPlayer player) player.connection.resetPosition();
+        if (entity instanceof ServerPlayer player && player.connection != null) player.connection.resetPosition();
     }
 
     static ClipResult clipMovement(AABB box, Vec3 movement, List<Obstacle> obstacles,

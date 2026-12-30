@@ -252,12 +252,13 @@ public final class MisakaSisterRosterSync {
     }
 
     public static void bindToRecord(MisakaSisterEntity sister, MisakaSisterRecord record) {
-        if (!MisakaVitalState.acceptsRecord(sister, record)) return;
-        sister.setPersistenceRequired();
-        sister.misakaUuid = record.misakaUuid;
-        sister.pendingSerial = record.serial;
-        sister.clearInitialRosterSync();
-        syncFromRecord(sister, record);
+        if (MisakaVitalState.acceptsRecord(sister, record)) {
+            sister.setPersistenceRequired();
+            sister.misakaUuid = record.misakaUuid;
+            sister.pendingSerial = record.serial;
+            sister.clearInitialRosterSync();
+            syncFromRecord(sister, record);
+        }
     }
 
     public static void setWanderStyle(MisakaSisterEntity sister, WanderStyle style) {

@@ -41,6 +41,7 @@ public final class ServerDarkmatterProgramRuntime implements DarkmatterProgramRu
     public static final double MAX_ACTION_RANGE = AbilityProgramSpatialRanges.forCategory(
             DarkmatterProgramNodeCatalog.DARKMATTER).actionRange();
     public static final int MAX_QUERY_RESULTS = ProgramFactor.Collection.MAX_MEMBERS;
+    private static final double CUT_RADIUS = 10.0;
 
     private final ServerPlayer player;
     private final float costMultiplier;
@@ -258,7 +259,7 @@ public final class ServerDarkmatterProgramRuntime implements DarkmatterProgramRu
                 if (!DarkmatterCut.Server.tryProgramCast(
                         player,
                         normalizedDirection,
-                        cutRadius(power),
+                        CUT_RADIUS,
                         cutDamageScale(power),
                         cutCost(power) * costMultiplier
                 )) {
@@ -457,12 +458,8 @@ public final class ServerDarkmatterProgramRuntime implements DarkmatterProgramRu
         return ProgramPowerScale.damageMultiplier(power);
     }
 
-    private static double cutRadius(float power) {
-        ProgramPowerScale.require(power);
-        return 10.0;
-    }
-
     private static float cutDamageScale(float power) {
+        ProgramPowerScale.require(power);
         return ProgramPowerScale.damageMultiplier(power);
     }
 

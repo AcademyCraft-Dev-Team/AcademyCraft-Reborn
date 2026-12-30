@@ -13,6 +13,7 @@ import net.minecraft.world.phys.shapes.BooleanOp;
 import net.minecraft.world.phys.shapes.Shapes;
 import net.minecraft.world.phys.shapes.VoxelShape;
 import org.academy.api.common.geometry.MaterialGrid;
+import org.academy.api.server.util.ServerPlayerUtil;
 import org.academy.internal.common.network.BlockDebrisPacket;
 import org.jspecify.annotations.Nullable;
 import org.misaka.MisakaNetworkServer;
@@ -89,6 +90,7 @@ public final class BeamErosion {
             var packet = new BlockDebrisPacket(level.dimension().identifier(), pos,
                     Block.getId(next.state()), debris.withHeat(next.solid().heat()));
             for (var observer : level.players()) {
+                if (!ServerPlayerUtil.isOnline(observer)) continue;
                 if (observer.distanceToSqr(Vec3.atCenterOf(pos)) <= 48 * 48)
                     MisakaNetworkServer.send(observer, packet);
             }

@@ -10,6 +10,7 @@ import org.academy.api.common.ability.AbilityDefenseEffects;
 import org.academy.api.common.entitycontrol.MentalImmunity;
 import org.academy.api.server.vanilla.MinecraftServerContext;
 import org.academy.internal.common.ability.electromaster.LevitationTuning;
+import org.academy.internal.common.util.ServerHost;
 import org.jspecify.annotations.Nullable;
 
 public final class MagneticFieldEffects {
@@ -26,7 +27,7 @@ public final class MagneticFieldEffects {
 
     public static LevitationTuning levitationTuning(@Nullable Entity subject) {
         if (subject == null || !(subject.level() instanceof ServerLevel level)) return LevitationTuning.DEFAULT;
-        if (!(level.getServer() instanceof MinecraftServerContext context)) return LevitationTuning.DEFAULT;
+        if (!(ServerHost.server(level) instanceof MinecraftServerContext context)) return LevitationTuning.DEFAULT;
         var server = context.getAcademyCraftServer();
         if (server == null) return LevitationTuning.DEFAULT;
         var config = server.getAbilityConfig();

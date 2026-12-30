@@ -55,7 +55,7 @@ public final class LiveStructureExtraction implements StructureExtraction {
             return failure(StructureOperation.Status.TERRAIN_PENDING, "capture_source_chunk_unloaded");
         }
         var source = read.get();
-        if (!source.hasCollisionGeometry()) {
+        if (source.localBoxes().isEmpty()) {
             return failure(StructureOperation.Status.UNSUPPORTED, "capture_source_has_no_collision_geometry");
         }
         var origin = source.source().origin();

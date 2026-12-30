@@ -52,6 +52,7 @@ import org.academy.internal.common.ability.accelerator.PlasmaChargeVisuals;
 import org.academy.internal.common.network.PacketTypes;
 import org.academy.internal.common.network.SkillVfxState;
 import org.academy.internal.common.sounds.SkillSounds;
+import org.academy.internal.common.util.ServerHost;
 import org.academy.internal.common.world.damagesource.DestroyBlocksSetting;
 import org.academy.internal.common.world.damagesource.PvpSetting;
 import org.academy.internal.common.world.entity.EntityTypes;
@@ -664,7 +665,8 @@ public class PlasmaGeneration extends Skill {
                 clearCharge(player);
                 return;
             }
-            if (!(player.level() instanceof ServerLevel level)
+            var level = player.level();
+            if (!ServerHost.isServerLevel(level)
                     || !(level.getEntity(state.plasmaEntityId) instanceof Plasma plasma)) {
                 clearCharge(player);
                 return;

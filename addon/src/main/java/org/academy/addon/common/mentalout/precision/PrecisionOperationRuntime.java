@@ -952,7 +952,7 @@ public final class PrecisionOperationRuntime {
         }
 
         private static double guardNumber(ProgramInputView inputs, String port, double fallback, double min, double max) {
-            var value = inputs.first(port).map(input -> ((Number) input.value()).doubleValue()).orElse(fallback);
+            double value = inputs.first(port).map(input -> ((Number) input.value()).doubleValue()).orElse(fallback);
             if (!Double.isFinite(value) || value < min || value > max) {
                 throw new ProgramActionFailure(ProgramVmDiagnostic.CONFIGURATION_INPUT_RANGE, port);
             }
@@ -2495,15 +2495,14 @@ public final class PrecisionOperationRuntime {
             while (iterator.hasNext()) {
                 var entry = iterator.next();
                 if (!entry.getValue().stream().allMatch(PrecisionOperationRuntime::isHandleClosed)) continue;
-                var diagnostic = entry.getValue().stream()
+                entry.getValue().stream()
                         .filter(ControlHandle.class::isInstance)
                         .map(ControlHandle.class::cast)
                         .map(ControlHandle::failureReason)
                         .flatMap(Optional::stream)
                         .findFirst()
                         .map(PrecisionOperationRuntime::diagnostic)
-                        .orElse(null);
-                if (diagnostic != null) failures.merge(diagnostic, 1, Integer::sum);
+                        .ifPresent(diagnostic -> failures.merge(diagnostic, 1, Integer::sum));
                 iterator.remove();
                 subjectCosts.remove(entry.getKey());
                 changed = true;

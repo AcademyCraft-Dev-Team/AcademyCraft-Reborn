@@ -12,6 +12,7 @@ import org.academy.api.common.structure.SpaceBlockRef;
 import org.academy.api.common.structure.StructureHit;
 import org.academy.api.common.structure.StructureInteractionController;
 import org.academy.internal.common.sublevel.*;
+import org.academy.internal.common.util.ServerHost;
 import org.jspecify.annotations.Nullable;
 import org.misaka.MisakaNetworkClient;
 import org.misaka.MisakaNetworkServer;
@@ -99,8 +100,7 @@ public final class SubLevelInteractPacket extends Packet<ServerGamePacketListene
         @SubscribePacket public static void handle(SubLevelInteractPacket packet) {
             ServerPlayer player = packet.getPacketListener().getPlayer();
             if (player == null || player.isSpectator()) return;
-            var server = player.level().getServer();
-            if (server == null || !server.isSameThread()) return;
+            if (ServerHost.isOffServerThread(player.level())) return;
             var runtime = SubLevelServer.runtime(player.level()).orElse(null);
             if (runtime == null) return;
             var subLevel = runtime.get(packet.id()).orElse(null);

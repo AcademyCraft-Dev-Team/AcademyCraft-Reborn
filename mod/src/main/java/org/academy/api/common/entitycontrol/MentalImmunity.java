@@ -32,8 +32,12 @@ public final class MentalImmunity {
 
     public static boolean isImmune(LivingEntity subject) {
         return !isSuppressed(subject)
-                && (subject.getType().builtInRegistryHolder().is(MentalControlTags.IMMUNE)
+                && (hasImmuneTag(subject)
                 || feedback(subject).isPresent());
+    }
+
+    static boolean hasImmuneTag(LivingEntity subject) {
+        return subject.getType().builtInRegistryHolder().is(MentalControlTags.IMMUNE);
     }
 
     public static Optional<Component> feedback(LivingEntity subject) {

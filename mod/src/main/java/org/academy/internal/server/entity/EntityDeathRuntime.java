@@ -222,11 +222,12 @@ public final class EntityDeathRuntime {
         player.setSharedFlagOnFire(false);
         player.getCombatTracker().recheckStatus();
         player.setLastDeathLocation(Optional.of(GlobalPos.of(level.dimension(), player.blockPosition())));
-        player.connection.markClientUnloadedAfterDeath();
+        if (player.connection != null) player.connection.markClientUnloadedAfterDeath();
     }
 
     private static void sendPlayerDeathMessage(ServerLevel level, ServerPlayer player, Component message) {
         VectorHealthSnapshot.endForDeath(player);
+        if (player.connection == null) return;
         if (!level.getGameRules().get(GameRules.SHOW_DEATH_MESSAGES)) {
             player.connection.send(new ClientboundPlayerCombatKillPacket(player.getId(), CommonComponents.EMPTY));
             return;

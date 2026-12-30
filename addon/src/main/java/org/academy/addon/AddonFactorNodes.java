@@ -276,17 +276,19 @@ public final class AddonFactorNodes {
         for (var entry : ENTRIES) {
             if (entry.id().equals(id)) {
                 var config = entry.encodeDefault();
-                if (id.getPath().equals("program/core/action/mental_attack")) {
-                    config.addProperty("power", ProgramPowerScale.DEFAULT);
-                    config.addProperty("strip_mental_protection", false);
-                } else if (id.getPath().equals("program/core/action/mental_equip")
-                        || id.getPath().equals("program/core/action/mental_build")) {
-                    config.addProperty("work_item", "");
-                } else if (id.getPath().equals("program/core/action/darkmatter_construct")) {
-                    config.addProperty("mode", Construction.DEFAULT.mode());
-                    config.addProperty("liquid", Construction.DEFAULT.liquid().getSerializedName());
-                    config.addProperty("hardness", Construction.DEFAULT.hardness());
-                    config.addProperty("explosion_resistance", Construction.DEFAULT.explosionResistance());
+                switch (id.getPath()) {
+                    case "program/core/action/mental_attack" -> {
+                        config.addProperty("power", ProgramPowerScale.DEFAULT);
+                        config.addProperty("strip_mental_protection", false);
+                    }
+                    case "program/core/action/mental_equip", "program/core/action/mental_build" ->
+                            config.addProperty("work_item", "");
+                    case "program/core/action/darkmatter_construct" -> {
+                        config.addProperty("mode", Construction.DEFAULT.mode());
+                        config.addProperty("liquid", Construction.DEFAULT.liquid().getSerializedName());
+                        config.addProperty("hardness", Construction.DEFAULT.hardness());
+                        config.addProperty("explosion_resistance", Construction.DEFAULT.explosionResistance());
+                    }
                 }
                 return config;
             }

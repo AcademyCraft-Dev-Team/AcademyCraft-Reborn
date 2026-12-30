@@ -11,6 +11,7 @@ import org.academy.api.common.damage.DamageComposition;
 import org.academy.api.common.damage.SkillDamageSource;
 import org.academy.api.server.ability.CoordinatedEmpowermentQuery;
 import org.academy.api.server.ability.SkillTuning;
+import org.academy.api.server.damage.DamageRuleExtensions;
 import org.academy.api.server.damage.HealthDamageObservations;
 import org.academy.api.server.entity.VitalSuppressionService;
 import org.academy.internal.common.ability.accelerator.reflection.ActorVectorReflection;
@@ -140,7 +141,9 @@ public final class CTAEntityActuallyHurt {
             );
 
             float intendedHealth = HealthDamageObservations.commitIntendedDamage(entity, source);
-            return applied[0] || Float.isFinite(intendedHealth) && intendedHealth < before;
+            boolean settled = applied[0] || Float.isFinite(intendedHealth) && intendedHealth < before;
+            if (settled && reducedAmount < amount) DamageRuleExtensions.fireResistanceApplied(entity);
+            return settled;
         }
     }
 

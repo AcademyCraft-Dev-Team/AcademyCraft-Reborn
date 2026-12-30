@@ -183,7 +183,7 @@ public final class AcademyCraftModelProvider extends ModelProvider {
         blockModels.createTrivialBlock(Blocks.CAT_ENGINE.get(), createDefault(
                 _ ->
                         new TextureMapping().put(
-                                TextureSlot.ALL, new Material(academy("cat_engine").withPrefix("item/"))
+                                TextureSlot.ALL, new Material(academy("cat_engine").withPrefix("block/"))
                         ), ModelTemplates.CUBE_ALL)
         );
 
@@ -242,6 +242,7 @@ public final class AcademyCraftModelProvider extends ModelProvider {
                     ExtendedModelTemplateBuilder
                             .builder()
                             .parent(CoinModelGenerator.COIN_ITEM_MODEL_ID)
+                            .requiredTextureSlot(TextureSlot.PARTICLE)
                             .requiredTextureSlot(TextureSlot.BACK)
                             .requiredTextureSlot(TextureSlot.FRONT)
                             .guiLight(UnbakedModel.GuiLight.FRONT)
@@ -272,6 +273,7 @@ public final class AcademyCraftModelProvider extends ModelProvider {
                     modelTemplate.create(
                             ModelLocationUtils.getModelLocation(coinItem),
                             new TextureMapping()
+                                    .put(TextureSlot.PARTICLE, TextureMapping.getItemTexture(coinItem))
                                     .put(TextureSlot.FRONT, TextureMapping.getItemTexture(coinItem))
                                     .put(TextureSlot.BACK, TextureMapping.getItemTexture(coinItem, "_back")),
                             itemModels.modelOutput)

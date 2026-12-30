@@ -31,7 +31,6 @@ import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.CropBlock;
 import net.minecraft.world.level.block.GameMasterBlock;
-import net.minecraft.world.level.block.entity.HopperBlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
@@ -1114,7 +1113,7 @@ public final class GroupControlRuntime {
         private @Nullable Container finishContainerApproach(ServerLevel level, BlockPos pos) {
             closeMovement();
             clearWorkApproach();
-            return HopperBlockEntity.getContainerAt(level, pos);
+            return CommandedSupplies.containerAt(level, pos);
         }
 
         private void clearWorkApproach() {
@@ -1272,7 +1271,7 @@ public final class GroupControlRuntime {
             if (sharedWork != null) {
                 var pos = sharedWork.nextContainer(level);
                 if (pos != null && hasChunkAt(level, pos) && level.mayInteract(controller, pos)) {
-                    var container = HopperBlockEntity.getContainerAt(level, pos);
+                    var container = CommandedSupplies.containerAt(level, pos);
                     if (container != null) {
                         var result = WorkInventoryTransfer.insert(container, bufferedDrops.getFirst(), farmOutputSlot, 16, WorkScheduling.budget(level));
                         farmOutputSlot = result.nextSlot();
@@ -2054,7 +2053,7 @@ public final class GroupControlRuntime {
                 var budget = WorkScheduling.budget(level);
                 for (int i = 0; i < 64 && containerScan.hasNext() && budget.spend(WorkBudget.Operation.BLOCK); i++) {
                     var pos = containerScan.next();
-                    if (hasChunkAt(level, pos) && HopperBlockEntity.getContainerAt(level, pos) != null) {
+                    if (hasChunkAt(level, pos) && CommandedSupplies.containerAt(level, pos) != null) {
                         containerPositions.add(pos.immutable());
                     } else {
                         containerPositions.remove(pos);

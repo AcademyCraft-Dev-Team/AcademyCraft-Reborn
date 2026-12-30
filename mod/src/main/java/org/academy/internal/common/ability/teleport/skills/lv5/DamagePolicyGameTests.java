@@ -30,6 +30,7 @@ import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Rotation;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.event.RegisterGameTestsEvent;
 import net.neoforged.neoforge.event.entity.living.LivingDamageEvent;
 import net.neoforged.neoforge.event.entity.living.LivingDropsEvent;
@@ -296,17 +297,25 @@ public final class DamagePolicyGameTests {
         var drops = new ArrayList<ItemEntity>();
         var space = SkillDamageSource.of(player, Skills.THREATENING_TELEPORT.get());
         var dropEvent = new LivingDropsEvent(zombie, space, drops, true);
+        long missSeed = 0;
+        for (; missSeed < 100_000; missSeed++) {
+            zombie.getRandom().setSeed(missSeed);
+            if (zombie.getRandom().nextFloat() >= 0.25f && zombie.getRandom().nextFloat() < 0.25f) break;
+        }
+        zombie.getRandom().setSeed(missSeed);
+        NeoForge.EVENT_BUS.post(dropEvent);
+        helper.assertTrue(drops.isEmpty(), "A failed teleport head roll must not receive a second attempt");
         long seed = 0;
         for (; seed < 100_000; seed++) {
             zombie.getRandom().setSeed(seed);
             if (zombie.getRandom().nextFloat() < 0.25f) break;
         }
         zombie.getRandom().setSeed(seed);
-        Flashing.Events.onDrops(dropEvent);
+        NeoForge.EVENT_BUS.post(dropEvent);
         helper.assertTrue(drops.size() == 1 && drops.getFirst().getItem().is(Items.ZOMBIE_HEAD),
                 "Successful teleport lethal roll must add the matching head");
         zombie.getRandom().setSeed(seed);
-        Flashing.Events.onDrops(dropEvent);
+        NeoForge.EVENT_BUS.post(dropEvent);
         helper.assertTrue(drops.size() == 1, "Teleport roll must not duplicate an existing head");
         zombie.discard();
     }

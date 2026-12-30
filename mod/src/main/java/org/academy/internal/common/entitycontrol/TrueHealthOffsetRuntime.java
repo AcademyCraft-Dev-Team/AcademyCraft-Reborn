@@ -18,6 +18,7 @@ import org.academy.internal.common.ability.accelerator.reflection.ActorVectorRef
 import org.academy.internal.common.ability.accelerator.skills.lv3.VectorDeviation;
 import org.academy.internal.common.ability.accelerator.skills.lv4.VectorReflection;
 import org.academy.internal.common.ability.teleport.skills.lv5.Flashing;
+import org.academy.internal.common.util.ServerHost;
 import org.academy.internal.common.world.damagesource.TrueDamageCompatibility;
 import org.academy.internal.common.world.entity.misaka.protection.MisakaVitalState;
 import org.academy.internal.server.damage.HealthLossGuards;
@@ -112,7 +113,7 @@ public final class TrueHealthOffsetRuntime {
     }
 
     private static boolean install(LivingEntity entity, float expected, boolean useCombatReader) {
-        if (!(entity.level() instanceof ServerLevel)
+        if (!ServerHost.isServerLevel(entity.level())
                 || !Float.isFinite(expected) || expected < 0 || !permits(entity, expected)) return false;
         double maximum = EntityControlApi.getTrueMaxHealth(entity);
         if (!Double.isFinite(maximum) || maximum <= 0 || expected > maximum) return false;
@@ -160,7 +161,7 @@ public final class TrueHealthOffsetRuntime {
     }
 
     public static void persistAndSync(LivingEntity entity) {
-        if (!(entity.level() instanceof ServerLevel)) return;
+        if (!ServerHost.isServerLevel(entity.level())) return;
         var state = ((HealthOffsetAccess) entity).academy$getHealthOffset();
         if (state == null) return;
         double offset = Double.longBitsToDouble(state.encodedOffset ^ state.mask);

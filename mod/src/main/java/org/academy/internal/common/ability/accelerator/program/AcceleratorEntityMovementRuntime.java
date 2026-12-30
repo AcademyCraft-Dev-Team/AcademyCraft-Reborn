@@ -161,7 +161,7 @@ public final class AcceleratorEntityMovementRuntime {
                 controller, () -> target.setDeltaMovement(velocity));
         target.syncVelocity = true;
         target.resetFallDistance();
-        if (target instanceof ServerPlayer targetPlayer) {
+        if (target instanceof ServerPlayer targetPlayer && targetPlayer.connection != null) {
             targetPlayer.connection.send(new ClientboundSetEntityMotionPacket(targetPlayer));
         }
     }
