@@ -15,12 +15,12 @@ import org.misaka.api.server.network.ServerReceiveContext;
 import java.util.UUID;
 
 public final class RenameMisakaNetworkPacket implements Serverbound {
+    private static final StreamCodec<ByteBuf, String> NAME = ByteBufCodecs.stringUtf8(48);
     public static final StreamCodec<ByteBuf, RenameMisakaNetworkPacket> CODEC = StreamCodec.of(
             (buf, packet) -> {
                 MisakaPacketCodecs.encodeUuid(buf, packet.networkId);
                 NAME.encode(buf, packet.name);
             }, buf -> new RenameMisakaNetworkPacket(MisakaPacketCodecs.decodeUuid(buf), NAME.decode(buf)));
-    private static final StreamCodec<ByteBuf, String> NAME = ByteBufCodecs.stringUtf8(48);
     private static boolean initialized;
     private final UUID networkId;
     private final String name;

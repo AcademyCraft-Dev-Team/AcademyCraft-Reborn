@@ -18,6 +18,7 @@ import org.misaka.api.common.network.packet.Clientbound;
 
 public final class DarkmatterVisualPacket implements Clientbound {
 
+    private static final Kind[] KINDS = Kind.values();
     public static final StreamCodec<ByteBuf, DarkmatterVisualPacket> CODEC = StreamCodec.of((b, p) -> {
         Identifier.STREAM_CODEC.encode(b, p.dimension);
         b.writeByte(p.kind.ordinal());
@@ -73,7 +74,6 @@ public final class DarkmatterVisualPacket implements Clientbound {
         return new DarkmatterVisualPacket(dimension, KINDS[kind], entity, active, position,
                 width, height, range, parts, finished, seed, area, alpha, beta, gamma, variant, direction, contact, roll);
     });
-    private static final Kind[] KINDS = Kind.values();
     public final Identifier dimension;
     public final Kind kind;
     public final int entityId;

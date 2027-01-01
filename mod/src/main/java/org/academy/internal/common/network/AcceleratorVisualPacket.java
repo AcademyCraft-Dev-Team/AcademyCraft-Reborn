@@ -11,6 +11,7 @@ import org.misaka.api.common.network.packet.Clientbound;
 import java.util.Objects;
 
 public final class AcceleratorVisualPacket implements Clientbound {
+    private static final Kind[] KINDS = Kind.values();
     public static final StreamCodec<ByteBuf, AcceleratorVisualPacket> CODEC = StreamCodec.of((buffer, packet) -> {
         Identifier.STREAM_CODEC.encode(buffer, packet.dimension);
         buffer.writeByte(packet.kind.ordinal());
@@ -28,7 +29,6 @@ public final class AcceleratorVisualPacket implements Clientbound {
                 ByteBufCodecs.VAR_INT.decode(buffer), Vec3.STREAM_CODEC.decode(buffer), Vec3.STREAM_CODEC.decode(buffer),
                 buffer.readFloat(), ByteBufCodecs.VAR_INT.decode(buffer));
     });
-    private static final Kind[] KINDS = Kind.values();
     public final Identifier dimension;
     public final Kind kind;
     public final int actorEntityId;

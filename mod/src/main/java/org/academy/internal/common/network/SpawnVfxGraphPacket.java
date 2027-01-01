@@ -31,6 +31,9 @@ import java.util.Optional;
 import java.util.function.IntFunction;
 
 public final class SpawnVfxGraphPacket implements Clientbound {
+    private static final StreamCodec<ByteBuf, Map<String, Float>> PARAM_CODEC =
+            ByteBufCodecs.map((IntFunction<Map<String, Float>>) HashMap::new,
+                    ByteBufCodecs.STRING_UTF8, ByteBufCodecs.FLOAT, 16);
     public static final StreamCodec<ByteBuf, SpawnVfxGraphPacket> CODEC = StreamCodec.of(
             (buffer, packet) -> {
                 Identifier.STREAM_CODEC.encode(buffer, packet.assetId);
@@ -55,9 +58,6 @@ public final class SpawnVfxGraphPacket implements Clientbound {
             )
     );
     private static final Logger LOGGER = AcademyCraft.getLogger();
-    private static final StreamCodec<ByteBuf, Map<String, Float>> PARAM_CODEC =
-            ByteBufCodecs.map((IntFunction<Map<String, Float>>) HashMap::new,
-                    ByteBufCodecs.STRING_UTF8, ByteBufCodecs.FLOAT, 16);
     private static final double BROADCAST_RANGE = 96.0;
     private static boolean clientInitialized;
 

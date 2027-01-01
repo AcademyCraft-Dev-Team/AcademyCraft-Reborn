@@ -15,6 +15,11 @@ import java.util.UUID;
 
 public final class MisakaNetworkAllocations extends SavedData {
     public static final int CURRENT_DATA_VERSION = 2;
+    private static final Codec<Map<UUID, Integer>> PLAYER_PERCENTS_CODEC =
+            Codec.unboundedMap(MisakaSavedDataCodecs.UUID_STRING_CODEC, Codec.INT).xmap(
+                    MisakaNetworkAllocations::clampPlayerPercents,
+                    map -> map
+            );
     public static final Codec<MisakaNetworkAllocations> CODEC = RecordCodecBuilder.create(instance -> instance.group(
             Codec.INT.optionalFieldOf("data_version", 0).forGetter(data -> data.dataVersion),
             Codec.unboundedMap(Codec.STRING, PLAYER_PERCENTS_CODEC)
@@ -26,11 +31,6 @@ public final class MisakaNetworkAllocations extends SavedData {
             MisakaNetworkAllocations::new,
             CODEC
     );
-    private static final Codec<Map<UUID, Integer>> PLAYER_PERCENTS_CODEC =
-            Codec.unboundedMap(MisakaSavedDataCodecs.UUID_STRING_CODEC, Codec.INT).xmap(
-                    MisakaNetworkAllocations::clampPlayerPercents,
-                    map -> map
-            );
     private final Map<UUID, Map<UUID, Integer>> byNetworkId = new HashMap<>();
     private int dataVersion = CURRENT_DATA_VERSION;
 

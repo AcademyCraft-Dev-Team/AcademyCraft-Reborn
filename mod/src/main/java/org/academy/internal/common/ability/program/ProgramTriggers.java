@@ -232,15 +232,15 @@ public final class ProgramTriggers {
     }
 
     public record ThresholdConfiguration(String resource, boolean above, double threshold) {
+        private static final Codec<String> RESOURCE_CODEC = Codec.STRING.validate(value -> switch (value) {
+            case "hp", "cp", "sp", "mp" -> DataResult.success(value);
+            default -> DataResult.error(() -> "Unknown threshold resource " + value);
+        });
         public static final Codec<ThresholdConfiguration> CODEC = RecordCodecBuilder.create(instance -> instance.group(
                 RESOURCE_CODEC.fieldOf("resource").forGetter(ThresholdConfiguration::resource),
                 Codec.BOOL.fieldOf("above").forGetter(ThresholdConfiguration::above),
                 Codec.doubleRange(0, Double.MAX_VALUE).fieldOf("threshold").forGetter(ThresholdConfiguration::threshold)
         ).apply(instance, ThresholdConfiguration::new));
-        private static final Codec<String> RESOURCE_CODEC = Codec.STRING.validate(value -> switch (value) {
-            case "hp", "cp", "sp", "mp" -> DataResult.success(value);
-            default -> DataResult.error(() -> "Unknown threshold resource " + value);
-        });
 
         boolean matches(ServerPlayer player) {
             var system = AbilitySystemServer.getSystem(player);

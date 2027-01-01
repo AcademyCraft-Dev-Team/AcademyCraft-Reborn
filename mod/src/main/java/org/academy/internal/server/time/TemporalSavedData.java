@@ -12,18 +12,6 @@ import org.academy.api.server.time.TemporalPauseSource;
 import java.util.*;
 
 public final class TemporalSavedData extends SavedData {
-    public static final Codec<TemporalSavedData> CODEC = RecordCodecBuilder.create(instance ->
-            instance.group(
-                    ENTRY_CODEC.listOf()
-                            .optionalFieldOf("persistent_immunities", List.of())
-                            .forGetter(TemporalSavedData::entries)
-            ).apply(instance, TemporalSavedData::new)
-    );
-    public static final SavedDataType<TemporalSavedData> SAVED_DATA_TYPE = new SavedDataType<>(
-            AcademyCraft.academy("temporal_state"),
-            TemporalSavedData::new,
-            CODEC
-    );
     private static final Codec<UUID> UUID_CODEC = Codec.STRING.comapFlatMap(
             value -> {
                 try {
@@ -51,6 +39,18 @@ public final class TemporalSavedData extends SavedData {
                     UUID_CODEC.fieldOf("entity").forGetter(ImmunityEntry::entityId),
                     SOURCE_CODEC.listOf().fieldOf("sources").forGetter(ImmunityEntry::sources)
             ).apply(instance, ImmunityEntry::new)
+    );
+    public static final Codec<TemporalSavedData> CODEC = RecordCodecBuilder.create(instance ->
+            instance.group(
+                    ENTRY_CODEC.listOf()
+                            .optionalFieldOf("persistent_immunities", List.of())
+                            .forGetter(TemporalSavedData::entries)
+            ).apply(instance, TemporalSavedData::new)
+    );
+    public static final SavedDataType<TemporalSavedData> SAVED_DATA_TYPE = new SavedDataType<>(
+            AcademyCraft.academy("temporal_state"),
+            TemporalSavedData::new,
+            CODEC
     );
     private final Map<UUID, EnumSet<TemporalPauseSource>> persistentImmunities;
 

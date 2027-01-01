@@ -14,6 +14,8 @@ import java.util.UUID;
 
 public final class WhiteWingStatePacket implements Clientbound {
     public static final int MAX_VISUAL_TARGETS = 256;
+    private static final StreamCodec<ByteBuf, List<Integer>> TARGETS_CODEC =
+            ByteBufCodecs.VAR_INT.apply(ByteBufCodecs.list(MAX_VISUAL_TARGETS));
     public static final StreamCodec<ByteBuf, WhiteWingStatePacket> CODEC = StreamCodec.of((buf, packet) -> {
         var s = packet.state;
         ByteBufCodecs.VAR_INT.encode(buf, s.entityId());
@@ -33,8 +35,6 @@ public final class WhiteWingStatePacket implements Clientbound {
             new UUID(buf.readLong(), buf.readLong()), buf.readLong(), buf.readLong(), buf.readLong(),
             buf.readBoolean(), buf.readByte(), TARGETS_CODEC.decode(buf), readVec(buf), readVec(buf),
             buf.readInt(), buf.readFloat())));
-    private static final StreamCodec<ByteBuf, List<Integer>> TARGETS_CODEC =
-            ByteBufCodecs.VAR_INT.apply(ByteBufCodecs.list(MAX_VISUAL_TARGETS));
     private final State state;
 
     public WhiteWingStatePacket(State state) {

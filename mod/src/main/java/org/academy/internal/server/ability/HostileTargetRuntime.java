@@ -53,7 +53,7 @@ public final class HostileTargetRuntime {
                 || !(attacker.level() instanceof ServerLevel) || attacker.level() != target.level()
                 || !attacker.isAlive() || attacker.isRemoved() || attacker.isSpectator()
                 || !target.isAlive() || target.isRemoved() || target.isSpectator()
-                || (target instanceof Player player && player.isCreative())
+                || (target instanceof Player victim && victim.isCreative())
                 || TeamRelations.areAllied(attacker, target) || TeamRelations.areAllied(target, attacker)
                 || (attacker instanceof Player player && PvpSetting.shouldPrevent(player, target));
     }

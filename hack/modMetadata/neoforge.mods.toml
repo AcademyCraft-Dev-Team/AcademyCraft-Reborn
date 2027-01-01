@@ -9,21 +9,21 @@ displayName = "${displayName}"
 authors = "${authors}"
 description = "${description}"
 
-[[dependencies.${ modId }]]
+[[dependencies."${modId}"]]
 modId = "neoforge"
 type = "required"
 versionRange = "[${neoVersion},)"
 ordering = "NONE"
 side = "BOTH"
 
-[[dependencies.${ modId }]]
+[[dependencies."${modId}"]]
 modId = "minecraft"
 type = "required"
 versionRange = "${minecraftVersion}"
 ordering = "NONE"
 side = "BOTH"
 
-[[dependencies.${ modId }]]
+[[dependencies."${modId}"]]
 modId = "${academyModId}"
 type = "required"
 versionRange = "[${academyVersion},)"

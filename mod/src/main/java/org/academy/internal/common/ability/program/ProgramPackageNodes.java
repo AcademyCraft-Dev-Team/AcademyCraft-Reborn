@@ -26,10 +26,6 @@ public final class ProgramPackageNodes {
     public static final Identifier RETURN = id("flow/package_return");
     public static final Identifier CALL = id("action/package_call");
     public static final Identifier QUERY = id("query/package_call");
-    public static final Codec<Call> CALL_CODEC = RecordCodecBuilder.create(instance -> instance.group(
-            NAME.fieldOf("name").forGetter(Call::name),
-            SIGNATURE.fieldOf("signature").forGetter(Call::signature)
-    ).apply(instance, Call::new));
     private static final Signature EMPTY = new Signature(List.of(), List.of());
     private static final Call DEFAULT_CALL = new Call("package", EMPTY);
     private static final Codec<ProgramValueType> PORT_TYPE = Identifier.CODEC.xmap(ProgramValueType::new, ProgramValueType::id);
@@ -51,6 +47,10 @@ public final class ProgramPackageNodes {
             return DataResult.error(error::getMessage);
         }
     });
+    public static final Codec<Call> CALL_CODEC = RecordCodecBuilder.create(instance -> instance.group(
+            NAME.fieldOf("name").forGetter(Call::name),
+            SIGNATURE.fieldOf("signature").forGetter(Call::signature)
+    ).apply(instance, Call::new));
 
     private ProgramPackageNodes() {
     }

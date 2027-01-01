@@ -49,7 +49,8 @@ public abstract class MixinMouseHandler {
                 && !TemporalClientRuntime.worldInputFrozen(mc);
     }
 
-    @Inject(method = "turnPlayer", at = @At(value = "INVOKE", target = "Lnet/neoforged/neoforge/client/ClientHooks;getTurnPlayerValues"))
+    @Inject(method = "turnPlayer", at = @At(value = "INVOKE",
+            target = "Lnet/neoforged/neoforge/client/ClientHooks;getTurnPlayerValues(DZ)Lnet/neoforged/neoforge/client/event/CalculatePlayerTurnEvent;"))
     private void academy$turnReached(CallbackInfo ignoredCi) {
         academy$turned = true;
     }
@@ -87,7 +88,8 @@ public abstract class MixinMouseHandler {
         }
     }
 
-    @Inject(method = "onScroll", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/ScrollWheelHandler;onMouseScroll"))
+    @Inject(method = "onScroll", at = @At(value = "INVOKE",
+            target = "Lnet/minecraft/client/ScrollWheelHandler;onMouseScroll(DD)Lorg/joml/Vector2i;"))
     private void academy$scrollReached(CallbackInfo ignoredCi) {
         academy$scrolled = true;
     }

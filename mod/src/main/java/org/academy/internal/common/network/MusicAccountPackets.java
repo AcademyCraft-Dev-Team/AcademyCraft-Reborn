@@ -39,11 +39,11 @@ public final class MusicAccountPackets {
         CLEAR,
         STATUS;
 
+        private static final AccountAction[] VALUES = values();
         public static final StreamCodec<ByteBuf, AccountAction> CODEC = ByteBufCodecs.idMapper(index -> {
             if (index < 0 || index >= VALUES.length) throw new DecoderException("Invalid account action: " + index);
             return VALUES[index];
         }, AccountAction::ordinal);
-        private static final AccountAction[] VALUES = values();
     }
 
     public static final class ResolveRequestPacket implements Serverbound {

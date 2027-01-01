@@ -13,6 +13,7 @@ import java.util.Objects;
  * 共享播放队列快照（音乐室队列/全服点播队列），revision 随每次变更自增，客户端据此刷新UI喵。
  */
 public record QueueSnapshot(List<QueueEntry> entries, int revision) {
+    private static final int MAX_ENTRIES = 256;
     public static final StreamCodec<ByteBuf, QueueSnapshot> CODEC = StreamCodec.of(
             (buf, snapshot) -> {
                 ByteBufCodecs.VAR_INT.encode(buf, snapshot.revision);
@@ -31,7 +32,6 @@ public record QueueSnapshot(List<QueueEntry> entries, int revision) {
                 return new QueueSnapshot(entries, revision);
             }
     );
-    private static final int MAX_ENTRIES = 256;
 
     public QueueSnapshot {
         entries = List.copyOf(entries);

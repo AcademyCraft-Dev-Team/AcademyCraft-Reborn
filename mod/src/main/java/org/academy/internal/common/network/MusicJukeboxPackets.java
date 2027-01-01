@@ -37,11 +37,11 @@ public final class MusicJukeboxPackets {
         SUBSCRIBE,
         REQUEST_STATE;
 
+        private static final JukeboxAction[] VALUES = values();
         public static final StreamCodec<ByteBuf, JukeboxAction> CODEC = ByteBufCodecs.idMapper(index -> {
             if (index < 0 || index >= VALUES.length) throw new DecoderException("Invalid jukebox action: " + index);
             return VALUES[index];
         }, JukeboxAction::ordinal);
-        private static final JukeboxAction[] VALUES = values();
     }
 
     public static final class ActionPacket implements Serverbound {

@@ -379,9 +379,9 @@ public final class EntityExecutionRuntime {
                     ? TrueHealthOffsetRuntime.effectiveHealth(target) <= 0
                     : target.isAlive())
                     && !actor.isSpectator()
-                    && !(target instanceof Player player && (player.isCreative() || player.isSpectator()))
+                    && !(target instanceof Player victim && (victim.isCreative() || victim.isSpectator()))
                     && !actor.isRemoved() && !target.isRemoved()
-                    && !(actor instanceof ServerPlayer player && player.hasDisconnected())
+                    && !(actor instanceof ServerPlayer serverPlayer && serverPlayer.hasDisconnected())
                     && level.getEntity(target.getUUID()) == target
                     && !(actor instanceof Player player && (CtaFriendlyFireWhitelist.shouldProtect(player, target)
                     || PvpSetting.shouldPrevent(player, target)))

@@ -16,6 +16,17 @@ import java.util.regex.Pattern;
  * Persistent self-service teams created through {@code /teams}.
  */
 public final class AcademyTeamData extends SavedData {
+    private static final Pattern VALID_NAME = Pattern.compile("[A-Za-z0-9_-]{1,32}");
+    private static final Codec<UUID> UUID_CODEC = Codec.STRING.comapFlatMap(
+            value -> {
+                try {
+                    return DataResult.success(UUID.fromString(value));
+                } catch (IllegalArgumentException exception) {
+                    return DataResult.error(() -> "Invalid UUID: " + value);
+                }
+            },
+            UUID::toString
+    );
     public static final Codec<AcademyTeamData> CODEC = RecordCodecBuilder.create(instance ->
             instance.group(
                     Codec.unboundedMap(Codec.STRING, Team.CODEC)
@@ -27,17 +38,6 @@ public final class AcademyTeamData extends SavedData {
             AcademyCraft.academy("teams"),
             AcademyTeamData::new,
             CODEC
-    );
-    private static final Pattern VALID_NAME = Pattern.compile("[A-Za-z0-9_-]{1,32}");
-    private static final Codec<UUID> UUID_CODEC = Codec.STRING.comapFlatMap(
-            value -> {
-                try {
-                    return DataResult.success(UUID.fromString(value));
-                } catch (IllegalArgumentException exception) {
-                    return DataResult.error(() -> "Invalid UUID: " + value);
-                }
-            },
-            UUID::toString
     );
     private final Map<String, Team> teams;
 

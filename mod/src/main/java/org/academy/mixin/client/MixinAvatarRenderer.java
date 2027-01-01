@@ -24,7 +24,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 @SuppressWarnings("AddedMixinMembersNamePattern")
 @Mixin(AvatarRenderer.class)
 public abstract class MixinAvatarRenderer {
-    @Inject(method = "setupRotations*", at = @At("HEAD"))
+    @Inject(method = "setupRotations(Lnet/minecraft/client/renderer/entity/state/AvatarRenderState;Lcom/mojang/blaze3d/vertex/PoseStack;FF)V", at = @At("HEAD"))
     private void alignWithAbilityDeveloperPod(
             AvatarRenderState state,
             PoseStack poseStack,
@@ -35,7 +35,7 @@ public abstract class MixinAvatarRenderer {
         AbilityDeveloperSleepClient.applyModelTransform(state, poseStack);
     }
 
-    @Inject(method = "setupRotations*", at = @At("RETURN"))
+    @Inject(method = "setupRotations(Lnet/minecraft/client/renderer/entity/state/AvatarRenderState;Lcom/mojang/blaze3d/vertex/PoseStack;FF)V", at = @At("RETURN"))
     private void captureModelRootMatrix(AvatarRenderState state, PoseStack poseStack, float ignoredBodyRot, float ignoredEntityScale, CallbackInfo ignoredCi) {
         var matrix = new Matrix4f(poseStack.last().pose());
         matrix.scale(-1.0f, -1.0f, 1.0f);

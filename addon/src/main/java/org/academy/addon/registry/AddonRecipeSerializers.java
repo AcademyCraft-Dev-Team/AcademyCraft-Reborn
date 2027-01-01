@@ -15,18 +15,6 @@ import static org.academy.AcademyCraft.MOD_ID;
 public final class AddonRecipeSerializers {
     public static final DeferredRegister<RecipeSerializer<?>> RECIPE_SERIALIZERS =
             DeferredRegister.create(Registries.RECIPE_SERIALIZER, MOD_ID);
-    public static final DeferredHolder<RecipeSerializer<?>, RecipeSerializer<DarkmatterDuplicationRecipe>>
-            DARKMATTER_DUPLICATION = RECIPE_SERIALIZERS.register("darkmatter_duplication", () ->
-            new RecipeSerializer<>(
-                    MapCodec.unit(DarkmatterDuplicationRecipe::new),
-                    DARKMATTER_DUPLICATION_STREAM_CODEC
-            ));
-    public static final DeferredHolder<RecipeSerializer<?>, RecipeSerializer<DarkmatterCoatingRecipe>>
-            DARKMATTER_COATING = RECIPE_SERIALIZERS.register("darkmatter_coating", () ->
-            new RecipeSerializer<>(
-                    MapCodec.unit(DarkmatterCoatingRecipe::new),
-                    DARKMATTER_COATING_STREAM_CODEC
-            ));
     static final StreamCodec<RegistryFriendlyByteBuf, DarkmatterDuplicationRecipe>
             DARKMATTER_DUPLICATION_STREAM_CODEC = StreamCodec.of(
             (_, _) -> {
@@ -39,6 +27,18 @@ public final class AddonRecipeSerializers {
             },
             _ -> new DarkmatterCoatingRecipe()
     );
+    public static final DeferredHolder<RecipeSerializer<?>, RecipeSerializer<DarkmatterDuplicationRecipe>>
+            DARKMATTER_DUPLICATION = RECIPE_SERIALIZERS.register("darkmatter_duplication", () ->
+            new RecipeSerializer<>(
+                    MapCodec.unit(DarkmatterDuplicationRecipe::new),
+                    DARKMATTER_DUPLICATION_STREAM_CODEC
+            ));
+    public static final DeferredHolder<RecipeSerializer<?>, RecipeSerializer<DarkmatterCoatingRecipe>>
+            DARKMATTER_COATING = RECIPE_SERIALIZERS.register("darkmatter_coating", () ->
+            new RecipeSerializer<>(
+                    MapCodec.unit(DarkmatterCoatingRecipe::new),
+                    DARKMATTER_COATING_STREAM_CODEC
+            ));
 
     private AddonRecipeSerializers() {
     }

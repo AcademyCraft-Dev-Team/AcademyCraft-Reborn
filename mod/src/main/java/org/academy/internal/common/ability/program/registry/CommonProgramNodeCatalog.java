@@ -17,12 +17,12 @@ import java.util.function.Function;
 import java.util.stream.IntStream;
 
 public final class CommonProgramNodeCatalog implements ProgramNodeLookup {
-    public static final CommonProgramNodeCatalog INSTANCE = new CommonProgramNodeCatalog();
     private static final Codec<Identifier> IDENTIFIER_CODEC = Codec.STRING.xmap(
             Identifier::parse,
             Identifier::toString
     );
     private static final Map<Identifier, ProgramValueType> VARIABLE_TYPES = variableTypes();
+    public static final CommonProgramNodeCatalog INSTANCE = new CommonProgramNodeCatalog();
     private final Map<Identifier, ProgramNodeType<?>> types;
 
     private CommonProgramNodeCatalog() {
@@ -1990,14 +1990,14 @@ public final class CommonProgramNodeCatalog implements ProgramNodeLookup {
     }
 
     public record VectorConfiguration(double x, double y, double z) {
+        private static final Codec<Double> COMPONENT = Codec.DOUBLE.validate(value -> Double.isFinite(value)
+                ? DataResult.success(value) : DataResult.error(() -> "Vector components must be finite"));
         public static final Codec<VectorConfiguration> CODEC = RecordCodecBuilder.create(instance ->
                 instance.group(
                         COMPONENT.optionalFieldOf("x", 0.0).forGetter(VectorConfiguration::x),
                         COMPONENT.optionalFieldOf("y", 0.0).forGetter(VectorConfiguration::y),
                         COMPONENT.optionalFieldOf("z", 0.0).forGetter(VectorConfiguration::z)
                 ).apply(instance, VectorConfiguration::new));
-        private static final Codec<Double> COMPONENT = Codec.DOUBLE.validate(value -> Double.isFinite(value)
-                ? DataResult.success(value) : DataResult.error(() -> "Vector components must be finite"));
     }
 
     public record DirectionConfiguration(double x, double y, double z) {

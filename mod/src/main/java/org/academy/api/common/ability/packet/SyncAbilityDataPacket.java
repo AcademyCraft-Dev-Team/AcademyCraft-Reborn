@@ -12,6 +12,15 @@ import java.util.List;
 import java.util.TreeMap;
 
 public final class SyncAbilityDataPacket implements Clientbound {
+    private static final StreamCodec<ByteBuf, SkillOccupationSnapshot> OCCUPATION_CODEC = StreamCodec.composite(
+            ByteBufCodecs.STRING_UTF8, SkillOccupationSnapshot::skillId,
+            ByteBufCodecs.VAR_INT, SkillOccupationSnapshot::stackCount,
+            ByteBufCodecs.VAR_INT, SkillOccupationSnapshot::remainingIterationPoints,
+            ByteBufCodecs.FLOAT, SkillOccupationSnapshot::occupiedCp,
+            SkillOccupationSnapshot::new
+    );
+    private static final StreamCodec<ByteBuf, List<SkillOccupationSnapshot>> OCCUPATION_LIST_CODEC =
+            OCCUPATION_CODEC.apply(ByteBufCodecs.list());
     public static final StreamCodec<ByteBuf, SyncAbilityDataPacket> CODEC = StreamCodec.of(
             (buf, packet) -> {
                 ByteBufCodecs.FLOAT.encode(buf, packet.cpData.getMaxCP());
@@ -42,15 +51,6 @@ public final class SyncAbilityDataPacket implements Clientbound {
                     OCCUPATION_LIST_CODEC.decode(buf)
             )
     );
-    private static final StreamCodec<ByteBuf, SkillOccupationSnapshot> OCCUPATION_CODEC = StreamCodec.composite(
-            ByteBufCodecs.STRING_UTF8, SkillOccupationSnapshot::skillId,
-            ByteBufCodecs.VAR_INT, SkillOccupationSnapshot::stackCount,
-            ByteBufCodecs.VAR_INT, SkillOccupationSnapshot::remainingIterationPoints,
-            ByteBufCodecs.FLOAT, SkillOccupationSnapshot::occupiedCp,
-            SkillOccupationSnapshot::new
-    );
-    private static final StreamCodec<ByteBuf, List<SkillOccupationSnapshot>> OCCUPATION_LIST_CODEC =
-            OCCUPATION_CODEC.apply(ByteBufCodecs.list());
     private final AbilityData cpData;
     private final float calculationIntensity;
     private final List<SkillOccupationSnapshot> skillOccupations;

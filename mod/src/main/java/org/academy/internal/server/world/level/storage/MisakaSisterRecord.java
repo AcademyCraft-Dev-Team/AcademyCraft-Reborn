@@ -14,6 +14,12 @@ import org.jspecify.annotations.Nullable;
 import java.util.*;
 
 public final class MisakaSisterRecord {
+    private static final Codec<Set<String>> STRING_SET_CODEC = Codec.STRING.listOf().xmap(
+            HashSet::new,
+            ArrayList::new
+    );
+    private static final Codec<Map<String, Integer>> FAVOR_MAP_CODEC =
+            Codec.unboundedMap(Codec.STRING, Codec.INT);
     public static final Codec<MisakaSisterRecord> CODEC = RecordCodecBuilder.create(instance -> instance.group(
             MisakaSavedDataCodecs.UUID_STRING_CODEC.fieldOf("misaka_uuid").forGetter(r -> r.misakaUuid),
             Codec.INT.fieldOf("serial").forGetter(r -> r.serial),
@@ -27,12 +33,6 @@ public final class MisakaSisterRecord {
             Codec.INT.fieldOf("rescued_day_index").forGetter(r -> r.rescuedDayIndex),
             AbilityActorState.CODEC.optionalFieldOf("ability").forGetter(r -> Optional.ofNullable(r.ability))
     ).apply(instance, MisakaSisterRecord::fromCodec));
-    private static final Codec<Set<String>> STRING_SET_CODEC = Codec.STRING.listOf().xmap(
-            HashSet::new,
-            ArrayList::new
-    );
-    private static final Codec<Map<String, Integer>> FAVOR_MAP_CODEC =
-            Codec.unboundedMap(Codec.STRING, Codec.INT);
     public final UUID misakaUuid;
     public final int serial;
     public final Map<String, Integer> favorByPlayerName = new HashMap<>();

@@ -14,6 +14,13 @@ import java.lang.reflect.Type;
 import java.util.Map;
 
 public class SyncSkillDataPacket implements Clientbound {
+    static final Gson GSON = new GsonBuilder()
+            .registerTypeAdapter(SkillData.class, new SkillDataSerializer<>())
+            .enableComplexMapKeySerialization()
+            .create();
+    private static final Type MAP_TYPE = new TypeToken<Map<String, SkillData>>() {
+    }.getType();
+    private static final StreamCodec<ByteBuf, String> PAYLOAD = ByteBufCodecs.stringUtf8(262_144);
     public static final StreamCodec<ByteBuf, SyncSkillDataPacket> CODEC = StreamCodec.of(
             (buf, packet) -> {
                 var json = GSON.toJson(packet.skillDataMap, MAP_TYPE);
@@ -25,13 +32,6 @@ public class SyncSkillDataPacket implements Clientbound {
                 return new SyncSkillDataPacket(map);
             }
     );
-    static final Gson GSON = new GsonBuilder()
-            .registerTypeAdapter(SkillData.class, new SkillDataSerializer<>())
-            .enableComplexMapKeySerialization()
-            .create();
-    private static final Type MAP_TYPE = new TypeToken<Map<String, SkillData>>() {
-    }.getType();
-    private static final StreamCodec<ByteBuf, String> PAYLOAD = ByteBufCodecs.stringUtf8(262_144);
     private final Map<String, SkillData> skillDataMap;
 
     public SyncSkillDataPacket(Map<String, SkillData> skillDataMap) {

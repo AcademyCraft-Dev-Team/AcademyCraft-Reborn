@@ -23,18 +23,6 @@ import java.util.stream.Stream;
 import static org.academy.AcademyCraft.academy;
 
 public final class WirelessNetworkData extends SavedData {
-    public static final Codec<WirelessNetworkData> CODEC = RecordCodecBuilder.create(instance ->
-            instance.group(
-                    Codec.simpleMap(BLOCKPOS_AS_STRING_CODEC, NodeConfig.CODEC, Keyable.forStrings(Stream::empty))
-                            .fieldOf("nodes")
-                            .forGetter(data -> data.nodes.getPrimaryMap())
-            ).apply(instance, WirelessNetworkData::new)
-    );
-    public static final SavedDataType<WirelessNetworkData> SAVED_DATA_TYPE = new SavedDataType<>(
-            academy("wireless"),
-            WirelessNetworkData::new,
-            CODEC
-    );
     public static final String DEFAULT_PASSWORD = "";
     public static final int DEFAULT_RADIUS = 32;
     public static final int DEFAULT_MAX_CONNECTIONS = 8;
@@ -55,6 +43,18 @@ public final class WirelessNetworkData extends SavedData {
             },
             pos -> DataResult.success(pos.getX() + ", " + pos.getY() + ", " + pos.getZ())
     ).stable();
+    public static final Codec<WirelessNetworkData> CODEC = RecordCodecBuilder.create(instance ->
+            instance.group(
+                    Codec.simpleMap(BLOCKPOS_AS_STRING_CODEC, NodeConfig.CODEC, Keyable.forStrings(Stream::empty))
+                            .fieldOf("nodes")
+                            .forGetter(data -> data.nodes.getPrimaryMap())
+            ).apply(instance, WirelessNetworkData::new)
+    );
+    public static final SavedDataType<WirelessNetworkData> SAVED_DATA_TYPE = new SavedDataType<>(
+            academy("wireless"),
+            WirelessNetworkData::new,
+            CODEC
+    );
     private static final Logger LOGGER = AcademyCraft.getLogger();
     private static final int MAX_AUTO_NAME_SUFFIX = 1_000;
 

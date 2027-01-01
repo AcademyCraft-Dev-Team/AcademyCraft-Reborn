@@ -28,6 +28,8 @@ import java.util.function.Supplier;
 
 @EventBusSubscriber
 public final class ShieldSuppressionRuntime {
+    private static final @Nullable Class<?> LEGACY_THREAD_DEATH =
+            Class.forName(Error.class.getModule(), "java.lang.ThreadDeath");
     private static final Map<Entity, Map<Identifier, VitalSuppressionState>> STATES = new IdentityHashMap<>();
     private static final Map<Identifier, ShieldPoolAdapter> POOLS = new LinkedHashMap<>();
     private static final Map<ShieldPoolAdapter, Identifier> IDS = new IdentityHashMap<>();
@@ -114,7 +116,8 @@ public final class ShieldSuppressionRuntime {
             return call.get();
         } catch (Throwable failure) {
             if (failure instanceof VirtualMachineError fatal) throw fatal;
-            if (failure instanceof ThreadDeath fatal) throw fatal;
+            if (failure instanceof Error fatal && LEGACY_THREAD_DEATH != null && LEGACY_THREAD_DEATH.isInstance(fatal))
+                throw fatal;
             synchronized (ShieldSuppressionRuntime.class) {
                 if (enabled(adapter)) {
                     var updated = Collections.newSetFromMap(new IdentityHashMap<ShieldPoolAdapter, Boolean>());

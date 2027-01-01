@@ -17,6 +17,16 @@ import java.util.UUID;
  * Persistent, server-authoritative PVP switch cooldowns measured in online player ticks.
  */
 public final class PvpCooldownData extends SavedData {
+    private static final Codec<UUID> UUID_CODEC = Codec.STRING.comapFlatMap(
+            value -> {
+                try {
+                    return DataResult.success(UUID.fromString(value));
+                } catch (IllegalArgumentException exception) {
+                    return DataResult.error(() -> "Invalid UUID: " + value);
+                }
+            },
+            UUID::toString
+    );
     public static final Codec<PvpCooldownData> CODEC = RecordCodecBuilder.create(instance ->
             instance.group(
                     Codec.unboundedMap(UUID_CODEC, Codec.INT)
@@ -28,16 +38,6 @@ public final class PvpCooldownData extends SavedData {
             AcademyCraft.academy("pvp_cooldowns"),
             PvpCooldownData::new,
             CODEC
-    );
-    private static final Codec<UUID> UUID_CODEC = Codec.STRING.comapFlatMap(
-            value -> {
-                try {
-                    return DataResult.success(UUID.fromString(value));
-                } catch (IllegalArgumentException exception) {
-                    return DataResult.error(() -> "Invalid UUID: " + value);
-                }
-            },
-            UUID::toString
     );
     private final Map<UUID, Integer> remainingTicks;
 

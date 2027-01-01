@@ -50,6 +50,12 @@ public final class AreaTeleportSetup {
     }
 
     public static final class MarkPacket implements Serverbound {
+        private static final int ACTION_MARK = 0;
+        public static final MarkPacket MARK = new MarkPacket(ACTION_MARK);
+        private static final int ACTION_TRANSFORM = 1;
+        public static final MarkPacket TRANSFORM = new MarkPacket(ACTION_TRANSFORM);
+        private static final int ACTION_SWAP = 2;
+        public static final MarkPacket TOGGLE_SWAP = new MarkPacket(ACTION_SWAP);
         public static final StreamCodec<ByteBuf, MarkPacket> CODEC = StreamCodec.of(
                 (buf, packet) -> buf.writeByte(packet.action),
                 buf -> switch (buf.readUnsignedByte()) {
@@ -57,12 +63,6 @@ public final class AreaTeleportSetup {
                     case ACTION_SWAP -> TOGGLE_SWAP;
                     default -> MARK;
                 });
-        private static final int ACTION_MARK = 0;
-        public static final MarkPacket MARK = new MarkPacket(ACTION_MARK);
-        private static final int ACTION_TRANSFORM = 1;
-        public static final MarkPacket TRANSFORM = new MarkPacket(ACTION_TRANSFORM);
-        private static final int ACTION_SWAP = 2;
-        public static final MarkPacket TOGGLE_SWAP = new MarkPacket(ACTION_SWAP);
         private final int action;
 
         private MarkPacket(int action) {

@@ -121,6 +121,7 @@
     "common.MixinTrueHealthOffset",
     "common.MixinVectorSpaceArrow",
     "common.MixinVectorSpacePearl",
+    "common.MixinVectorSpaceHurtingProjectile",
     "common.MixinVectorSpaceProjectile",
     "common.MixinVectorSpaceRandomTeleport",
     "common.item.MixinConsumable",

@@ -142,7 +142,7 @@ public final class EntityMotionGuard {
         if (target == null) return true;
         if (target.level().isClientSide()) return false;
         return SpatialInterference.blocksTeleport(target)
-                || target instanceof LivingEntity living && isImprisoned(living)
+                || target instanceof LivingEntity prisoner && isImprisoned(prisoner)
                 || source instanceof ServerPlayer player && target instanceof LivingEntity living
                 && lacksCooperativeMotion(source, target)
                 && lacksCooperativeMotion(player, living) && PvpSetting.shouldPrevent(player, living)

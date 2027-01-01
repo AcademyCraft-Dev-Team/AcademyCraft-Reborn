@@ -9,6 +9,7 @@ import com.geckolib.constant.DefaultAnimations;
 import com.geckolib.constant.dataticket.DataTicket;
 import com.geckolib.renderer.GeoEntityRenderer;
 import com.geckolib.renderer.base.BoneSnapshots;
+import com.geckolib.renderer.base.GeoRenderState;
 import com.geckolib.renderer.base.RenderPassInfo;
 import it.unimi.dsi.fastutil.objects.Reference2DoubleMaps;
 import net.minecraft.client.renderer.entity.EntityRendererProvider;
@@ -153,7 +154,8 @@ public final class MisakaSisterRenderer extends GeoEntityRenderer<MisakaSisterEn
             }
             double time = secondsAt(next, phase, animation.length());
             var point = AnimationPoint.createFor(animation, null, LoopType.LOOP, time);
-            var controller = new ControllerState(point, null, -1.0, 0, false, null, state, Reference2DoubleMaps.emptyMap());
+            var controller = new ControllerState(point, null, -1.0, 0, false, null,
+                    (GeoRenderState) state, Reference2DoubleMaps.emptyMap());
             state.addGeckolibData(DataTickets.ANIMATION_CONTROLLER_STATES, new ControllerState[]{controller});
         }
 

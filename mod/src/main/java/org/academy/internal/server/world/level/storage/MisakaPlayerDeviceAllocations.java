@@ -15,6 +15,11 @@ import java.util.Map;
 import java.util.UUID;
 
 public final class MisakaPlayerDeviceAllocations extends SavedData {
+    private static final Codec<Map<Identifier, Integer>> DEVICE_MAP_CODEC =
+            Codec.unboundedMap(Identifier.CODEC, Codec.INT).xmap(
+                    MisakaPlayerDeviceAllocations::sanitizeDeviceMap,
+                    map -> map
+            );
     public static final Codec<MisakaPlayerDeviceAllocations> CODEC = RecordCodecBuilder.create(instance -> instance.group(
             Codec.unboundedMap(MisakaSavedDataCodecs.UUID_STRING_CODEC, DEVICE_MAP_CODEC)
                     .fieldOf("players")
@@ -25,11 +30,6 @@ public final class MisakaPlayerDeviceAllocations extends SavedData {
             MisakaPlayerDeviceAllocations::new,
             CODEC
     );
-    private static final Codec<Map<Identifier, Integer>> DEVICE_MAP_CODEC =
-            Codec.unboundedMap(Identifier.CODEC, Codec.INT).xmap(
-                    MisakaPlayerDeviceAllocations::sanitizeDeviceMap,
-                    map -> map
-            );
     private final Map<UUID, Map<Identifier, Integer>> byPlayer;
 
     public MisakaPlayerDeviceAllocations() {

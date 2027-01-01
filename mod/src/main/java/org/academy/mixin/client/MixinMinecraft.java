@@ -127,12 +127,14 @@ public abstract class MixinMinecraft {
         ActionReplay.finish(mc);
     }
 
-    @Inject(method = "startAttack", at = @At(value = "INVOKE", target = "Lnet/neoforged/neoforge/client/ClientHooks;onClickInput"))
+    @Inject(method = "startAttack", at = @At(value = "INVOKE",
+            target = "Lnet/neoforged/neoforge/client/ClientHooks;onClickInput(ILnet/minecraft/client/KeyMapping;Lnet/minecraft/world/InteractionHand;)Lnet/neoforged/neoforge/client/event/InputEvent$InteractionKeyMappingTriggered;"))
     private void academy$attackReached(CallbackInfoReturnable<Boolean> ignoredCir) {
         ActionReplay.markAttack();
     }
 
-    @Inject(method = "continueAttack", at = @At(value = "INVOKE", target = "Lnet/neoforged/neoforge/client/ClientHooks;onClickInput"))
+    @Inject(method = "continueAttack", at = @At(value = "INVOKE",
+            target = "Lnet/neoforged/neoforge/client/ClientHooks;onClickInput(ILnet/minecraft/client/KeyMapping;Lnet/minecraft/world/InteractionHand;)Lnet/neoforged/neoforge/client/event/InputEvent$InteractionKeyMappingTriggered;"))
     private void academy$mineReached(CallbackInfo ignoredCi) {
         ActionReplay.markAttack();
     }
