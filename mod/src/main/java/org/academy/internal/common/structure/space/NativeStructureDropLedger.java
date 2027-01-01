@@ -7,23 +7,11 @@ import java.util.Objects;
 import java.util.function.Predicate;
 
 final class NativeStructureDropLedger<T> {
-    enum State { PENDING, ATTEMPTED, PUBLISHED, REJECTED, UNCERTAIN }
-
-    static final class Entry<T> {
-        private final T value;
-        private State state = State.PENDING;
-
-        private Entry(T value) { this.value = value; }
-        T value() { return value; }
-        State state() { return state; }
-    }
-
     private final int limit;
     private final List<Entry<T>> entries = new ArrayList<>();
     private final IdentityHashMap<T, Entry<T>> identities = new IdentityHashMap<>();
     private boolean sealed;
     private boolean failed;
-
     NativeStructureDropLedger(int limit) {
         if (limit < 1) throw new IllegalArgumentException("Drop limit must be positive");
         this.limit = limit;
@@ -45,10 +33,13 @@ final class NativeStructureDropLedger<T> {
         }
     }
 
-    List<Entry<T>> entries() { return List.copyOf(entries); }
+    List<Entry<T>> entries() {
+        return List.copyOf(entries);
+    }
 
     void publish(Predicate<T> publish) {
-        if (sealed || failed) throw new IllegalStateException("Native drop output cannot be replayed or published after a failure");
+        if (sealed || failed)
+            throw new IllegalStateException("Native drop output cannot be replayed or published after a failure");
         sealed = true;
         for (var entry : entries) {
             entry.state = State.ATTEMPTED;
@@ -61,6 +52,25 @@ final class NativeStructureDropLedger<T> {
             }
             entry.state = accepted ? State.PUBLISHED : State.REJECTED;
             if (!accepted) throw new IllegalStateException("Host refused a native structure drop");
+        }
+    }
+
+    enum State {PENDING, ATTEMPTED, PUBLISHED, REJECTED, UNCERTAIN}
+
+    static final class Entry<T> {
+        private final T value;
+        private State state = State.PENDING;
+
+        private Entry(T value) {
+            this.value = value;
+        }
+
+        T value() {
+            return value;
+        }
+
+        State state() {
+            return state;
         }
     }
 }

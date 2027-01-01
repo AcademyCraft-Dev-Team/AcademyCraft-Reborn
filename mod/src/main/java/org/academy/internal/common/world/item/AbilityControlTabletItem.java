@@ -27,6 +27,16 @@ public final class AbilityControlTabletItem extends Item implements AcademyEnerg
         super(properties.stacksTo(1).component(ItemDataComponents.ENERGY.get(), 0));
     }
 
+    public static int storedEnergy(@Nullable ItemStack stack) {
+        if (stack == null || !stack.is(Items.ABILITY_CONTROL_TABLET.get())) return 0;
+        return Math.clamp(stack.getOrDefault(ItemDataComponents.ENERGY.get(), 0), 0, ENERGY_CAPACITY);
+    }
+
+    public static void setStoredEnergy(@Nullable ItemStack stack, int energy) {
+        if (stack == null || !stack.is(Items.ABILITY_CONTROL_TABLET.get())) return;
+        stack.set(ItemDataComponents.ENERGY.get(), Math.clamp(energy, 0, ENERGY_CAPACITY));
+    }
+
     @Override
     public InteractionResult use(Level level, Player player, InteractionHand hand) {
 
@@ -72,16 +82,6 @@ public final class AbilityControlTabletItem extends Item implements AcademyEnerg
                 name
         );
         return InteractionResult.SUCCESS_SERVER.withoutItem();
-    }
-
-    public static int storedEnergy(@Nullable ItemStack stack) {
-        if (stack == null || !stack.is(Items.ABILITY_CONTROL_TABLET.get())) return 0;
-        return Math.clamp(stack.getOrDefault(ItemDataComponents.ENERGY.get(), 0), 0, ENERGY_CAPACITY);
-    }
-
-    public static void setStoredEnergy(@Nullable ItemStack stack, int energy) {
-        if (stack == null || !stack.is(Items.ABILITY_CONTROL_TABLET.get())) return;
-        stack.set(ItemDataComponents.ENERGY.get(), Math.clamp(energy, 0, ENERGY_CAPACITY));
     }
 
     @Override

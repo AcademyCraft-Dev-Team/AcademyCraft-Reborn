@@ -1,7 +1,13 @@
 {
   "pack": {
     "description": "Academy native structure GameTest dimensions",
-    "min_format": [121, 0],
-    "max_format": [121, 0]
+    "min_format": [
+      121,
+      0
+    ],
+    "max_format": [
+      121,
+      0
+    ]
   }
 }

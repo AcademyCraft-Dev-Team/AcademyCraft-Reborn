@@ -4,6 +4,10 @@ import java.util.*;
 
 public sealed interface ProgramFactor {
 
+    enum Empty implements ProgramFactor {
+        INSTANCE
+    }
+
     record Projection(UUID token, ProgramWorldPosition address, Optional<UUID> entity) implements ProgramFactor {
         public Projection {
             Objects.requireNonNull(token, "token");
@@ -91,6 +95,17 @@ public sealed interface ProgramFactor {
             return coordinate - Math.floor(coordinate) != 0.5;
         }
 
+        private static int count(ProgramFactor value, int depth, int remaining) {
+            if (depth > MAX_DEPTH || remaining == 0) {
+                throw new IllegalArgumentException("Factor collection exceeds its nesting or value limit");
+            }
+            remaining--;
+            if (value instanceof Collection(var members)) {
+                for (var member : members) remaining = count(member, depth + 1, remaining);
+            }
+            return remaining;
+        }
+
         public ProgramFactor at(Numeric index) {
             if (values.isEmpty() || index.value() < 1 || index.value() >= values.size() + 1.0) {
                 return Empty.INSTANCE;
@@ -113,21 +128,6 @@ public sealed interface ProgramFactor {
             var members = new LinkedHashSet<>(other.values);
             return new Collection(values.stream().filter(value -> !members.contains(value)).toList());
         }
-
-        private static int count(ProgramFactor value, int depth, int remaining) {
-            if (depth > MAX_DEPTH || remaining == 0) {
-                throw new IllegalArgumentException("Factor collection exceeds its nesting or value limit");
-            }
-            remaining--;
-            if (value instanceof Collection(var members)) {
-                for (var member : members) remaining = count(member, depth + 1, remaining);
-            }
-            return remaining;
-        }
-    }
-
-    enum Empty implements ProgramFactor {
-        INSTANCE
     }
 
     record PackageReference(String name) implements ProgramFactor {

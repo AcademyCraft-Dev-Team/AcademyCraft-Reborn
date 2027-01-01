@@ -13,6 +13,23 @@ import java.util.UUID;
 import static org.junit.jupiter.api.Assertions.*;
 
 class MisakaSisterRosterSerialPoolTest {
+    @SuppressWarnings("unchecked")
+    private static void fillEntirePool(MisakaSisterRoster roster) throws Exception {
+        Field byUuidField = MisakaSisterRoster.class.getDeclaredField("byUuid");
+        byUuidField.setAccessible(true);
+        Map<UUID, MisakaSisterRecord> byUuid = (Map<UUID, MisakaSisterRecord>) byUuidField.get(roster);
+        Map<UUID, MisakaSisterRecord> fill = new HashMap<>(MisakaSisterRoster.SERIAL_POOL_SIZE);
+        for (int serial = MisakaSisterRoster.SERIAL_MIN; serial <= MisakaSisterRoster.SERIAL_MAX; serial++) {
+            var record = new MisakaSisterRecord(UUID.randomUUID(), serial, MisakaPersonality.TIMID, 0);
+            fill.put(record.misakaUuid, record);
+        }
+        byUuid.putAll(fill);
+        Field ready = MisakaSisterRoster.class.getDeclaredField("freeSerialsReady");
+        ready.setAccessible(true);
+        ready.setBoolean(roster, false);
+        assertEquals(0, roster.availableSerialCount());
+    }
+
     @Test
     void deathReleasesSerialBackToPool() {
         var roster = new MisakaSisterRoster();
@@ -60,22 +77,5 @@ class MisakaSisterRosterSerialPoolTest {
         assertEquals(0, roster.availableSerialCount());
         assertTrue(roster.tryRegisterRescued(RandomSource.create(7L), 0).isEmpty());
         assertThrows(IllegalStateException.class, () -> roster.registerRescued(RandomSource.create(8L), 0));
-    }
-
-    @SuppressWarnings("unchecked")
-    private static void fillEntirePool(MisakaSisterRoster roster) throws Exception {
-        Field byUuidField = MisakaSisterRoster.class.getDeclaredField("byUuid");
-        byUuidField.setAccessible(true);
-        Map<UUID, MisakaSisterRecord> byUuid = (Map<UUID, MisakaSisterRecord>) byUuidField.get(roster);
-        Map<UUID, MisakaSisterRecord> fill = new HashMap<>(MisakaSisterRoster.SERIAL_POOL_SIZE);
-        for (int serial = MisakaSisterRoster.SERIAL_MIN; serial <= MisakaSisterRoster.SERIAL_MAX; serial++) {
-            var record = new MisakaSisterRecord(UUID.randomUUID(), serial, MisakaPersonality.TIMID, 0);
-            fill.put(record.misakaUuid, record);
-        }
-        byUuid.putAll(fill);
-        Field ready = MisakaSisterRoster.class.getDeclaredField("freeSerialsReady");
-        ready.setAccessible(true);
-        ready.setBoolean(roster, false);
-        assertEquals(0, roster.availableSerialCount());
     }
 }

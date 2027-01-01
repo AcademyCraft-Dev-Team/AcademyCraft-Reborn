@@ -17,13 +17,16 @@ import org.spongepowered.asm.mixin.injection.ModifyArg;
 
 @Mixin(LevelRenderer.class)
 public abstract class MixinChunkSectionsSurfaceMask {
-    @Shadow @Final private TextureManager textureManager;
-    @Shadow private @Nullable GpuSampler chunkLayerSampler;
+    @Shadow
+    @Final
+    private TextureManager textureManager;
+    @Shadow
+    private @Nullable GpuSampler chunkLayerSampler;
 
     @ModifyArg(method = "addMainPass", at = @At(value = "INVOKE",
             target = "Lcom/mojang/blaze3d/framegraph/FramePass;executes(Ljava/lang/Runnable;)V"))
     private Runnable academy$captureSurfaceMasks(Runnable render,
-                                                @Local(argsOnly = true) ChunkSectionsToRender chunks) {
+                                                 @Local(argsOnly = true) ChunkSectionsToRender chunks) {
         if (!WorldSurfaceMasks.active()) return render;
         return () -> {
             render.run();

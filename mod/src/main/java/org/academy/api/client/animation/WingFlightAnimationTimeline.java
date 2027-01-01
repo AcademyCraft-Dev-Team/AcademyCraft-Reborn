@@ -81,13 +81,6 @@ public final class WingFlightAnimationTimeline {
         phaseStartTick = nowTick - (next.durationTicks - elapsed);
     }
 
-    public record Playback(Phase phase, float elapsedSeconds) {
-        public float clipTimeSeconds() {
-            if (phase != Phase.STOP_FLYING_SLOW) return elapsedSeconds;
-            return Math.max(0.0f, phase.durationTicks / 20.0f - elapsedSeconds);
-        }
-    }
-
     public enum Phase {
         IDLE(0.0f),
         START_FLYING_SLOW(10.0f),
@@ -99,12 +92,19 @@ public final class WingFlightAnimationTimeline {
 
         private final float durationTicks;
 
+        Phase(float durationTicks) {
+            this.durationTicks = durationTicks;
+        }
+
         public boolean isFastTransition() {
             return this == START_FLYING_FAST || this == QUIT_FLYING_FAST;
         }
+    }
 
-        Phase(float durationTicks) {
-            this.durationTicks = durationTicks;
+    public record Playback(Phase phase, float elapsedSeconds) {
+        public float clipTimeSeconds() {
+            if (phase != Phase.STOP_FLYING_SLOW) return elapsedSeconds;
+            return Math.max(0.0f, phase.durationTicks / 20.0f - elapsedSeconds);
         }
     }
 }

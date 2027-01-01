@@ -12,7 +12,8 @@ public final class StructureRestSupport {
     private static final int MAX_TESTS = 8_192;
     private static final int MAX_CELLS = 2_048;
 
-    private StructureRestSupport() {}
+    private StructureRestSupport() {
+    }
 
     public static boolean grounded(ServerLevel host, OrientationBackendAccess.Body body) {
         if (!body.terrainReady()) return false;

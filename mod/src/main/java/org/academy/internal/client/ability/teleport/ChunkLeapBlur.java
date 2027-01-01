@@ -1,11 +1,14 @@
 package org.academy.internal.client.ability.teleport;
 
-import com.mojang.renderpearl.api.GpuFormat;
-import com.mojang.renderpearl.api.buffers.GpuBuffer;
 import com.mojang.blaze3d.buffers.Std140Builder;
 import com.mojang.blaze3d.pipeline.TextureTarget;
-import com.mojang.renderpearl.api.pipeline.*;
 import com.mojang.blaze3d.systems.RenderSystem;
+import com.mojang.renderpearl.api.GpuFormat;
+import com.mojang.renderpearl.api.buffers.GpuBuffer;
+import com.mojang.renderpearl.api.pipeline.BindGroupLayout;
+import com.mojang.renderpearl.api.pipeline.ColorTargetState;
+import com.mojang.renderpearl.api.pipeline.RenderPipeline;
+import com.mojang.renderpearl.api.pipeline.UniformType;
 import com.mojang.renderpearl.api.textures.FilterMode;
 import net.minecraft.client.Minecraft;
 import net.neoforged.api.distmarker.Dist;
@@ -34,7 +37,8 @@ public final class ChunkLeapBlur {
     private static @Nullable TextureTarget departure;
     private static @Nullable GpuBuffer uniform;
 
-    private ChunkLeapBlur() {}
+    private ChunkLeapBlur() {
+    }
 
     @SubscribeEvent
     public static void register(RegisterRenderPipelinesEvent event) {
@@ -64,7 +68,8 @@ public final class ChunkLeapBlur {
     static void draw(float strength, float reveal, float seconds) {
         var target = Minecraft.getInstance().gameRenderer.mainRenderTarget().getColorTextureView();
         var current = PostEffect.MAIN_SCENE.getColorTextureView();
-        if (target == null || current == null || departure == null) return;
+        var previous = departure == null ? null : departure.getColorTextureView();
+        if (target == null || current == null || previous == null || uniform == null) return;
         try (var stack = MemoryStack.stackPush()) {
             var data = Std140Builder.onStack(stack, 16);
             data.putVec4(strength, reveal, seconds, 0);
@@ -72,7 +77,7 @@ public final class ChunkLeapBlur {
         }
         var sampler = RenderSystem.getSamplerCache().getClampToEdge(FilterMode.LINEAR);
         Render.runBlitPass(target, BLUR, Render.Buffers.getInstance().getFSQuadVBNDC(),
-                List.of(new TextureBinding("Departure", departure.getColorTextureView(), sampler),
+                List.of(new TextureBinding("Departure", previous, sampler),
                         new TextureBinding("Arrival", current, sampler)),
                 List.of(new UniformBinding("Transition", uniform.slice())), false);
     }

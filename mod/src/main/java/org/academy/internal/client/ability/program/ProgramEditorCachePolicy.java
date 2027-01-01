@@ -12,7 +12,8 @@ public final class ProgramEditorCachePolicy {
     private static final Set<Class<?>> NUMBERS = Set.of(Byte.class, Short.class, Integer.class, Long.class,
             Float.class, Double.class, BigInteger.class, BigDecimal.class, LazilyParsedNumber.class);
 
-    private ProgramEditorCachePolicy() {}
+    private ProgramEditorCachePolicy() {
+    }
 
     public static boolean stableGraph(ProgramGraph graph) {
         return graph.nodes().stream().allMatch(node -> stableJson(node.configuration(), 0));

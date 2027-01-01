@@ -11,10 +11,6 @@ public enum AcceleratorProgramStrength {
         this.wireId = wireId;
     }
 
-    public int wireId() {
-        return wireId;
-    }
-
     public static AcceleratorProgramStrength byWireId(int wireId) {
         return switch (wireId) {
             case 0 -> CONTROLLED;
@@ -23,5 +19,9 @@ public enum AcceleratorProgramStrength {
             default -> throw new IllegalArgumentException(
                     "Unknown accelerator program strength " + wireId);
         };
+    }
+
+    public int wireId() {
+        return wireId;
     }
 }

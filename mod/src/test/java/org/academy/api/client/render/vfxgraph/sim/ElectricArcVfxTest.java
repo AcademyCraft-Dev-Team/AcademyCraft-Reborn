@@ -24,6 +24,22 @@ import java.util.Optional;
 import static org.junit.jupiter.api.Assertions.*;
 
 class ElectricArcVfxTest {
+    private static void at(VfxSystemSimulator sim, float time) {
+        sim.setLiveParam("time", Value.of(time));
+        sim.step(0);
+    }
+
+    private static float maxY(VfxSystemSimulator sim) {
+        var max = -Float.MAX_VALUE;
+        for (var i = 0; i < sim.arcBuffer().count(); i++) {
+            var arc = sim.arcBuffer().arc(i);
+            for (var p = 0; p < arc.size(); p++) {
+                max = Math.max(max, arc.y(p));
+            }
+        }
+        return max;
+    }
+
     @Test
     void novaRingSharesArcPaletteAndHasBoundedGeometryWithoutAccumulation() throws Exception {
         var sim = simulator("lightning_nova");
@@ -137,11 +153,6 @@ class ElectricArcVfxTest {
         }
     }
 
-    private static void at(VfxSystemSimulator sim, float time) {
-        sim.setLiveParam("time", Value.of(time));
-        sim.step(0);
-    }
-
     @Test
     void boltsConnectActualEndpointsAtAllRangesAndKeepAnIndependentWidthBudget() throws Exception {
         for (var asset : new String[]{"vector_redirect_arc"}) {
@@ -236,17 +247,6 @@ class ElectricArcVfxTest {
         var fromBinding = maxY(sim);
         assertTrue(fromBinding > 20.1f, "an explicit binding must beat the block property");
         assertTrue(fromBinding <= 30.05f);
-    }
-
-    private static float maxY(VfxSystemSimulator sim) {
-        var max = -Float.MAX_VALUE;
-        for (var i = 0; i < sim.arcBuffer().count(); i++) {
-            var arc = sim.arcBuffer().arc(i);
-            for (var p = 0; p < arc.size(); p++) {
-                max = Math.max(max, arc.y(p));
-            }
-        }
-        return max;
     }
 
     @Test

@@ -8,6 +8,19 @@ import java.util.Objects;
 
 public record CutPlane(Vec3 point, Vec3 normal) {
 
+    public CutPlane {
+        Objects.requireNonNull(point, "point");
+        Objects.requireNonNull(normal, "normal");
+        if (isNonFinite(point) || isNonFinite(normal)) {
+            throw new IllegalArgumentException("Cut plane coordinates must be finite");
+        }
+        var length = Math.hypot(Math.hypot(normal.x, normal.y), normal.z);
+        if (!Double.isFinite(length) || length < 1.0E-8) {
+            throw new IllegalArgumentException("Cut plane normal must have a finite nonzero length");
+        }
+        normal = normal.scale(1.0 / length);
+    }
+
     public static CutPlane fromForwardRotation(Vec3 point, Vec3 forward) {
         return fromForwardAndRoll(point, forward, 0.0f);
     }
@@ -29,26 +42,13 @@ public record CutPlane(Vec3 point, Vec3 normal) {
         return new CutPlane(point, new Vec3(up.x, up.y, up.z));
     }
 
-    public CutPlane {
-        Objects.requireNonNull(point, "point");
-        Objects.requireNonNull(normal, "normal");
-        if (isNonFinite(point) || isNonFinite(normal)) {
-            throw new IllegalArgumentException("Cut plane coordinates must be finite");
-        }
-        var length = Math.hypot(Math.hypot(normal.x, normal.y), normal.z);
-        if (!Double.isFinite(length) || length < 1.0E-8) {
-            throw new IllegalArgumentException("Cut plane normal must have a finite nonzero length");
-        }
-        normal = normal.scale(1.0 / length);
+    private static boolean isNonFinite(Vec3 vector) {
+        return !Double.isFinite(vector.x) || !Double.isFinite(vector.y) || !Double.isFinite(vector.z);
     }
 
     public double signedDistance(Vec3 position) {
         Objects.requireNonNull(position, "position");
         if (isNonFinite(position)) throw new IllegalArgumentException("Position must be finite");
         return position.subtract(point).dot(normal);
-    }
-
-    private static boolean isNonFinite(Vec3 vector) {
-        return !Double.isFinite(vector.x) || !Double.isFinite(vector.y) || !Double.isFinite(vector.z);
     }
 }

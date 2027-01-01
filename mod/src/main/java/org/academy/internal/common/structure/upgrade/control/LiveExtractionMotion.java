@@ -22,13 +22,15 @@ final class LiveExtractionMotion {
     private static final int MAX_RECEIPTS = 256;
     private static final Map<MinecraftServer, Registry> SERVERS = new IdentityHashMap<>();
 
-    private LiveExtractionMotion() {}
+    private LiveExtractionMotion() {
+    }
 
     static StructureOperation.Result<StructureExtraction.Plan> save(StructureOperation.Context context,
-                                                                     StructureExtraction.Plan plan) {
+                                                                    StructureExtraction.Plan plan) {
         var registry = registry(context.host().getServer());
         prune(registry);
-        if (registry.plans.size() >= MAX_PLANS) return failure(StructureOperation.Status.CONFLICT, "extraction_plan_capacity");
+        if (registry.plans.size() >= MAX_PLANS)
+            return failure(StructureOperation.Status.CONFLICT, "extraction_plan_capacity");
         registry.plans.put(plan.planId(), new SavedPlan(context, plan));
         return new StructureOperation.Result<>(StructureOperation.Status.READY, "extraction_plan_ready",
                 Optional.empty(), Optional.of(plan));
@@ -42,7 +44,7 @@ final class LiveExtractionMotion {
     }
 
     static StructureOperation.@Nullable Result<StructureExtraction.Snapshot> repeated(StructureOperation.Context context,
-                                                                            StructureExtraction.BeginRequest request) {
+                                                                                      StructureExtraction.BeginRequest request) {
         var registry = SERVERS.get(context.host().getServer());
         if (registry == null) return null;
         for (var entry : registry.receipts.values()) {
@@ -61,7 +63,7 @@ final class LiveExtractionMotion {
     }
 
     static StructureOperation.Result<StructureExtraction.Snapshot> begin(StructureOperation.Context context,
-                                                                          StructureExtraction.Plan plan) {
+                                                                         StructureExtraction.Plan plan) {
         var host = context.host();
         var registry = registry(host.getServer());
         prune(registry);
@@ -73,8 +75,10 @@ final class LiveExtractionMotion {
         }
         var access = StructureBackendRouter.orientationAccess(host, context.reference()).orElse(null);
         var body = authorized(context, plan.request().controlId()).orElse(null);
-        if (access == null || body == null) return failure(StructureOperation.Status.STALE, "extraction_authority_lost");
-        if (!body.body().terrainReady()) return failure(StructureOperation.Status.TERRAIN_PENDING, "extraction_terrain_pending");
+        if (access == null || body == null)
+            return failure(StructureOperation.Status.STALE, "extraction_authority_lost");
+        if (!body.body().terrainReady())
+            return failure(StructureOperation.Status.TERRAIN_PENDING, "extraction_terrain_pending");
         if (!plan.reference().equals(context.reference()) || !plan.runtimeId().equals(context.runtimeId())
                 || plan.contentRevision() != context.expectedContentRevision()
                 || plan.poseRevision() != body.body().poseRevision() || host.getGameTime() > plan.expiresAtGameTime()) {
@@ -219,9 +223,10 @@ final class LiveExtractionMotion {
         int minZ = ((int) Math.floor(bounds.minZ)) >> 4, maxZ = ((int) Math.floor(bounds.maxZ)) >> 4;
         long chunks = (long) (maxX - minX + 1) * (maxZ - minZ + 1);
         if (chunks <= 0 || chunks > 256) return false;
-        for (int x = minX; x <= maxX; x++) for (int z = minZ; z <= maxZ; z++) {
-            if (host.getChunkSource().getChunkNow(x, z) == null) return false;
-        }
+        for (int x = minX; x <= maxX; x++)
+            for (int z = minZ; z <= maxZ; z++) {
+                if (host.getChunkSource().getChunkNow(x, z) == null) return false;
+            }
         return true;
     }
 
@@ -354,10 +359,12 @@ final class LiveExtractionMotion {
             var query = world.query(box.sweptBounds(displacement), maximumTests - used);
             if (query.terrainRevision() != sequence) return OrientationSweep.Status.STALE;
             if (query.coverage() != ExtractionPlanner.Coverage.COMPLETE) return OrientationSweep.Status.TERRAIN_PENDING;
-            if (query.truncated() || query.obstacles().size() > maximumTests - used) return OrientationSweep.Status.BUDGET_EXHAUSTED;
+            if (query.truncated() || query.obstacles().size() > maximumTests - used)
+                return OrientationSweep.Status.BUDGET_EXHAUSTED;
             for (var obstacle : query.obstacles()) {
                 used++;
-                if (TranslationSweep.firstHit(box, displacement, obstacle.box()).isPresent()) return OrientationSweep.Status.BLOCKED;
+                if (TranslationSweep.firstHit(box, displacement, obstacle.box()).isPresent())
+                    return OrientationSweep.Status.BLOCKED;
             }
         }
         return OrientationSweep.Status.CLEAR;
@@ -373,13 +380,16 @@ final class LiveExtractionMotion {
             }
             long deadline = entry.arrivedAt < 0 ? entry.createdTick + entry.plan.request().extractionTimeoutTicks()
                     : entry.arrivedAt + entry.plan.request().hoverTicks() + entry.plan.request().extractionTimeoutTicks();
-            if (entry.context.host().getGameTime() > deadline) finish(registry, entry, StructureOperation.Status.BLOCKED,
-                    StructureExtraction.Phase.EXPIRED, "extraction_timeout");
+            if (entry.context.host().getGameTime() > deadline)
+                finish(registry, entry, StructureOperation.Status.BLOCKED,
+                        StructureExtraction.Phase.EXPIRED, "extraction_timeout");
         }
         prune(registry);
     }
 
-    static void stopped(MinecraftServer server) { SERVERS.remove(server); }
+    static void stopped(MinecraftServer server) {
+        SERVERS.remove(server);
+    }
 
     static Optional<OrientationBackendAccess.LinearBody> authorized(StructureOperation.Context context, UUID control) {
         var host = context.host();
@@ -388,7 +398,8 @@ final class LiveExtractionMotion {
                 || actor instanceof ServerPlayer player && player.hasDisconnected()
                 || host.getServer().getLevel(host.dimension()) != host
                 || !context.reference().dimension().equals(host.dimension().identifier())
-                || !StructureDirectControl.matches(context.reference(), actor.getUUID(), control, context.runtimeId())) return Optional.empty();
+                || !StructureDirectControl.matches(context.reference(), actor.getUUID(), control, context.runtimeId()))
+            return Optional.empty();
         var body = StructureBackendRouter.orientationAccess(host, context.reference())
                 .flatMap(access -> access.observeLinear(host, context.reference()));
         if (body.isEmpty() || !body.get().body().runtimeId().equals(context.runtimeId())
@@ -410,14 +421,14 @@ final class LiveExtractionMotion {
     }
 
     private static void finish(Registry registry, Entry entry, StructureOperation.Status status,
-                                StructureExtraction.Phase phase, String detail) {
+                               StructureExtraction.Phase phase, String detail) {
         entry.result = result(entry, status, phase, detail);
         registry.active.remove(entry.context.reference(), entry);
         entry.finishedAt = entry.context.host().getServer().getTickCount();
     }
 
     private static StructureOperation.Result<StructureExtraction.Snapshot> result(Entry entry, StructureOperation.Status status,
-                                                                                 StructureExtraction.Phase phase, String detail) {
+                                                                                  StructureExtraction.Phase phase, String detail) {
         return new StructureOperation.Result<>(status, detail, Optional.of(entry.id), Optional.of(
                 new StructureExtraction.Snapshot(entry.id, entry.control(), phase, entry.rise, entry.hoverClock.elapsedTicks(),
                         Math.max(0, entry.context.host().getGameTime() - entry.createdTick), Optional.empty())));
@@ -427,7 +438,9 @@ final class LiveExtractionMotion {
         return new StructureOperation.Result<>(status, detail, Optional.empty(), Optional.empty());
     }
 
-    private static Registry registry(MinecraftServer server) { return SERVERS.computeIfAbsent(server, ignored -> new Registry()); }
+    private static Registry registry(MinecraftServer server) {
+        return SERVERS.computeIfAbsent(server, ignored -> new Registry());
+    }
 
     private static void prune(Registry registry) {
         registry.plans.values().removeIf(saved -> saved.context.host().getGameTime() > saved.plan.expiresAtGameTime());
@@ -435,7 +448,8 @@ final class LiveExtractionMotion {
                 && entry.context.host().getServer().getTickCount() - entry.finishedAt > 1_200);
     }
 
-    private record SavedPlan(StructureOperation.Context context, StructureExtraction.Plan plan) {}
+    private record SavedPlan(StructureOperation.Context context, StructureExtraction.Plan plan) {
+    }
 
     private static final class Registry {
         final Map<UUID, SavedPlan> plans = new LinkedHashMap<>();
@@ -454,9 +468,9 @@ final class LiveExtractionMotion {
         final long createdTick;
         final StructurePose targetRotation;
         final StructureOrientation.Limits angularLimits;
+        final ExtractionHoverClock hoverClock;
         StructureOperation.Result<StructureExtraction.Snapshot> result;
         int waypoint = 1;
-        final ExtractionHoverClock hoverClock;
         long arrivedAt = -1;
         double rise;
         int finishedAt = -1;
@@ -465,7 +479,9 @@ final class LiveExtractionMotion {
 
         Entry(StructureOperation.Context context, StructureExtraction.Plan plan, OrientationBackendAccess access,
               OrientationBackendAccess.Body initial) {
-            this.context = context; this.plan = plan; this.access = access;
+            this.context = context;
+            this.plan = plan;
+            this.access = access;
             hoverClock = new ExtractionHoverClock(plan.request().hoverTicks());
             createdTick = context.host().getGameTime();
             sourceCenter = plan.request().sourcePose().localToWorldPoint(plan.request().localCenterOfMass());
@@ -481,6 +497,8 @@ final class LiveExtractionMotion {
             result = result(this, StructureOperation.Status.RUNNING, StructureExtraction.Phase.PREPARING, "extraction_queued");
         }
 
-        UUID control() { return plan.request().controlId(); }
+        UUID control() {
+            return plan.request().controlId();
+        }
     }
 }

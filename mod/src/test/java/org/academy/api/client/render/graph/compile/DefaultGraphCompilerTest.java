@@ -17,10 +17,6 @@ import static org.junit.jupiter.api.Assertions.*;
 class DefaultGraphCompilerTest {
     private final SimpleNodeRegistry registry = new SimpleNodeRegistry();
 
-    private DefaultGraphCompiler compiler() {
-        return new DefaultGraphCompiler(registry);
-    }
-
     /**
      * 测试求值器：折叠 constant（读 value 属性）与 add（a+b）。
      */
@@ -32,6 +28,10 @@ class DefaultGraphCompilerTest {
                     inputs.get("a").asFloat() + inputs.get("b").asFloat())));
             default -> Optional.empty();
         };
+    }
+
+    private DefaultGraphCompiler compiler() {
+        return new DefaultGraphCompiler(registry);
     }
 
     @Test

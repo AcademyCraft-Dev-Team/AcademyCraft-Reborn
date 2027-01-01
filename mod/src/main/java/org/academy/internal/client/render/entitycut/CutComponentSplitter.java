@@ -4,16 +4,7 @@ import net.minecraft.world.phys.Vec3;
 import org.academy.api.client.render.cut.CutTriangle;
 import org.jspecify.annotations.Nullable;
 
-import java.util.ArrayDeque;
-import java.util.ArrayList;
-import java.util.Comparator;
-import java.util.Deque;
-import java.util.HashMap;
-import java.util.HashSet;
-import java.util.LinkedHashSet;
-import java.util.List;
-import java.util.Map;
-import java.util.Set;
+import java.util.*;
 import java.util.function.IntSupplier;
 
 final class CutComponentSplitter {
@@ -278,12 +269,12 @@ final class CutComponentSplitter {
     }
 
     private static final class Group {
-        int firstIndex;
-        int lastIndex;
         final List<Integer> triangles = new ArrayList<>(12);
         final Set<Long> openHalfEdges = new HashSet<>(16);
         final Map<Long, Vec3> openEdgeNormals = new HashMap<>(16);
         final Set<Long> closedEdges = new HashSet<>(16);
+        int firstIndex;
+        int lastIndex;
         double signedVolume6;
         boolean sealed;
         boolean absorbed;

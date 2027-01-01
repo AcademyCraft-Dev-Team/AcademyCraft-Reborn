@@ -14,6 +14,14 @@ import java.util.UUID;
 import static org.junit.jupiter.api.Assertions.*;
 
 class OrientationBackendMotionTest {
+    private static OrientationBackendAccess.Body body(Vec3 velocity, Vec3 gravity) {
+        return new OrientationBackendAccess.Body(new StructureRef(UUID.randomUUID(),
+                Identifier.parse("minecraft:overworld"), Identifier.parse("academy:test"), 0), UUID.randomUUID(), 0, 0,
+                new OrientationController.State(StructurePose.identity(Vec3.ZERO), Vec3.ZERO, Vec3.ZERO, 1),
+                velocity, gravity, List.of(new AABB(0, 0, 0, 1, 1, 1)),
+                new OrientationTargets.Baselines(Optional.empty(), Optional.empty()), true);
+    }
+
     @Test
     void knownFreeStepCoversVelocityFirstAndContinuousGravityPaths() {
         var velocity = new Vec3(2, 0.3, -1);
@@ -84,13 +92,5 @@ class OrientationBackendMotionTest {
     void oldEntityBroadPhaseCannotAllocateUnboundedSectionArrays() {
         assertTrue(OrientationWorldSnapshot.boundedLegacyQuery(new AABB(-20, -20, -20, 20, 20, 20)));
         assertFalse(OrientationWorldSnapshot.boundedLegacyQuery(new AABB(-1e8, -1e8, -1e8, 1e8, 1e8, 1e8)));
-    }
-
-    private static OrientationBackendAccess.Body body(Vec3 velocity, Vec3 gravity) {
-        return new OrientationBackendAccess.Body(new StructureRef(UUID.randomUUID(),
-                Identifier.parse("minecraft:overworld"), Identifier.parse("academy:test"), 0), UUID.randomUUID(), 0, 0,
-                new OrientationController.State(StructurePose.identity(Vec3.ZERO), Vec3.ZERO, Vec3.ZERO, 1),
-                velocity, gravity, List.of(new AABB(0, 0, 0, 1, 1, 1)),
-                new OrientationTargets.Baselines(Optional.empty(), Optional.empty()), true);
     }
 }

@@ -10,9 +10,27 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class SkillDataProtectionTest {
+    private static CommonSkillData protectedData(
+            Class<?> owner,
+            Consumer<Boolean> listener
+    ) throws ReflectiveOperationException {
+        var data = new CommonSkillData();
+        setField(data, "activationOwner", owner);
+        setField(data, "activationStateListener", listener);
+        return data;
+    }
+
+    private static void setField(SkillData data, String name, Object value)
+            throws ReflectiveOperationException {
+        var field = SkillData.class.getDeclaredField(name);
+        field.setAccessible(true);
+        field.set(data, value);
+    }
+
     @Test
     void rejectsDirectMutationFromAnotherCodeSource() throws ReflectiveOperationException {
-        var data = protectedData(AcademyCraft.class, _ -> {});
+        var data = protectedData(AcademyCraft.class, _ -> {
+        });
 
         SkillData.class.getMethod("setEnabled", boolean.class).invoke(data, false);
         SkillData.class.getMethod("toggleEnabled").invoke(data);
@@ -33,22 +51,5 @@ class SkillDataProtectionTest {
 
         assertFalse(data.isEnabled());
         assertTrue(listenerCalled.get());
-    }
-
-    private static CommonSkillData protectedData(
-            Class<?> owner,
-            Consumer<Boolean> listener
-    ) throws ReflectiveOperationException {
-        var data = new CommonSkillData();
-        setField(data, "activationOwner", owner);
-        setField(data, "activationStateListener", listener);
-        return data;
-    }
-
-    private static void setField(SkillData data, String name, Object value)
-            throws ReflectiveOperationException {
-        var field = SkillData.class.getDeclaredField(name);
-        field.setAccessible(true);
-        field.set(data, value);
     }
 }

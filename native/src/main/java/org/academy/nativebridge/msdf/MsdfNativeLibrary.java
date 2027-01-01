@@ -21,7 +21,8 @@ final class MsdfNativeLibrary {
     private static final int MAX_LIBRARY_BYTES = 64 * 1024 * 1024;
     private static final Set<String> FIELDS = Set.of("format", "platform", "library", "sha256");
 
-    private MsdfNativeLibrary() {}
+    private MsdfNativeLibrary() {
+    }
 
     static synchronized void load() {
         try {

@@ -33,12 +33,6 @@ public final class KineticShockwaveRenderer
         poseStack.popPose();
     }
 
-    @Override
-    public void submit(KineticShockwaveRenderState state, PoseStack poseStack,
-                       SubmitNodeCollector collector, CameraRenderState cameraState) {
-        renderRings(poseStack, state.radius, state.progress, state.intensity, state.xRot, state.yRot);
-    }
-
     public static void renderRings(PoseStack poseStack, float radius, float progress,
                                    float intensity, float xRot, float yRot) {
         if (radius <= 0.01f || progress >= 1.0f) return;
@@ -52,6 +46,12 @@ public final class KineticShockwaveRenderer
         emitRing(poseStack, radius, strength * 0.8f, width, blur, 0.0f, 0.0f, 90.0f);
         emitRing(poseStack, radius, strength, width * 0.8f, blur,
                 180.0f, 90.0f - yRot, 90.0f + xRot);
+    }
+
+    @Override
+    public void submit(KineticShockwaveRenderState state, PoseStack poseStack,
+                       SubmitNodeCollector collector, CameraRenderState cameraState) {
+        renderRings(poseStack, state.radius, state.progress, state.intensity, state.xRot, state.yRot);
     }
 
     @Override

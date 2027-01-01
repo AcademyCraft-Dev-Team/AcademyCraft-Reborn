@@ -8,9 +8,9 @@ import java.io.IOException
 import java.nio.ByteBuffer
 import java.nio.ShortBuffer
 
-class VorbisAudioStream(audioData: ByteBuffer) : AudioStream {
+class VorbisAudioStream(private val audioData: ByteBuffer) : AudioStream {
     private val handle: Long
-    private val info: STBVorbisInfo
+    private var closed = false
     override val channels: Int
     override val sampleRate: Int
     override val totalSamples: Long
@@ -20,12 +20,16 @@ class VorbisAudioStream(audioData: ByteBuffer) : AudioStream {
             val error = stack.mallocInt(1)
             handle = STBVorbis.stb_vorbis_open_memory(audioData, error, null)
             if (handle == 0L) throw IOException("Failed to open Ogg Vorbis stream, error: ${error.get(0)}")
-            info = STBVorbisInfo.malloc()
-            STBVorbis.stb_vorbis_get_info(handle, info)
-
-            channels = info.channels()
-            sampleRate = info.sample_rate()
-            totalSamples = STBVorbis.stb_vorbis_stream_length_in_samples(handle).toLong()
+            try {
+                val info = STBVorbisInfo.malloc(stack)
+                STBVorbis.stb_vorbis_get_info(handle, info)
+                channels = info.channels()
+                sampleRate = info.sample_rate()
+                totalSamples = STBVorbis.stb_vorbis_stream_length_in_samples(handle).toLong()
+            } catch (failure: Throwable) {
+                STBVorbis.stb_vorbis_close(handle)
+                throw failure
+            }
         }
     }
 
@@ -37,9 +41,9 @@ class VorbisAudioStream(audioData: ByteBuffer) : AudioStream {
     }
 
     override fun close() {
-        info.free()
-        if (handle != 0L) {
-            STBVorbis.stb_vorbis_close(handle)
-        }
+        if (closed) return
+        closed = true
+        STBVorbis.stb_vorbis_close(handle)
+        java.lang.ref.Reference.reachabilityFence(audioData)
     }
 }

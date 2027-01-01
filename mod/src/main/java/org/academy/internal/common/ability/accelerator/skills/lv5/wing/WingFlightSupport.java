@@ -89,11 +89,13 @@ public final class WingFlightSupport {
             player.setData(attachment, active);
             player.syncData(attachment);
             if (!active && attachment == AttachmentTypes.ACTIVATED_BLACK_WING.get()) {
-                    SkillSounds.BLACK_WING_FLY.stop(player);
-                    SkillSounds.BLACK_WING_END.play(player);
-                }
-                if (!active && attachment == AttachmentTypes.ACTIVATED_WHITE_WING.get()) SkillSounds.WHITE_WING_FLY.stop(player);
-                if (!active && attachment == AttachmentTypes.ACTIVATED_PLATINUM_WING.get()) SkillSounds.PLATINUM_WING_END.play(player);
+                SkillSounds.BLACK_WING_FLY.stop(player);
+                SkillSounds.BLACK_WING_END.play(player);
+            }
+            if (!active && attachment == AttachmentTypes.ACTIVATED_WHITE_WING.get())
+                SkillSounds.WHITE_WING_FLY.stop(player);
+            if (!active && attachment == AttachmentTypes.ACTIVATED_PLATINUM_WING.get())
+                SkillSounds.PLATINUM_WING_END.play(player);
         }
         if (!active) {
 

@@ -19,13 +19,14 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 @Mixin(value = ClientLevel.class, priority = 1900)
 public abstract class MixinClientLevelTemporalScaling implements ClientBlockEntityTicks {
+    @Unique
+    private long academy$weatherEffectTick;
+
     @Inject(method = "removeEntity", at = @At("HEAD"))
     private void academy$retainCutSource(int id, Entity.RemovalReason ignoredReason, CallbackInfo ignoredCi) {
         var target = ClientLevel.class.cast(this).getEntity(id);
         if (target != null) EntityCutClient.retainBeforeRemoval(target);
     }
-
-    @Unique private long academy$weatherEffectTick;
 
     @WrapOperation(method = "tickTime", at = @At(value = "INVOKE",
             target = "Lnet/minecraft/client/multiplayer/ClientLevel$ClientLevelData;setGameTime(J)V"))
@@ -54,9 +55,9 @@ public abstract class MixinClientLevelTemporalScaling implements ClientBlockEnti
     private void academy$dispatchTemporalPlayerTicks(Entity entity, CallbackInfo ci) {
         if (TemporalEntityPresentation.dispatchTicks(ClientLevel.class.cast(this), entity) || entity instanceof Player player
                 && TemporalClientRuntime.dispatchPlayerTicks(
-                        ClientLevel.class.cast(this),
-                        player
-                )) {
+                ClientLevel.class.cast(this),
+                player
+        )) {
             ci.cancel();
         }
     }
@@ -84,7 +85,8 @@ public abstract class MixinClientLevelTemporalScaling implements ClientBlockEnti
     @Inject(method = "removeEntity", at = @At("HEAD"), cancellable = true)
     private void academy$finishDeathBeforeDiscard(int id, Entity.RemovalReason reason, CallbackInfo ci) {
         if (reason == Entity.RemovalReason.DISCARDED
-                && TemporalEntityPresentation.deferDeathRemoval(ClientLevel.class.cast(this).getEntity(id))) ci.cancel();
+                && TemporalEntityPresentation.deferDeathRemoval(ClientLevel.class.cast(this).getEntity(id)))
+            ci.cancel();
     }
 
     @Inject(method = "addEntity", at = @At(value = "INVOKE",

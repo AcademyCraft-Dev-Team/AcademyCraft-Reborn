@@ -26,10 +26,6 @@ import static org.academy.api.client.render.Render.BlurUniforms.getBlurUniformsB
 import static org.academy.api.client.render.Render.BlurUniforms.writeBlurUniforms;
 
 public final class GlowEffect {
-    public static RenderTarget glowTarget() {
-        return getInstance().getInput();
-    }
-
     private static final Phase BEFORE = new Phase("before");
     private static final Phase AFTER = new Phase("after");
     @Nullable
@@ -46,6 +42,10 @@ public final class GlowEffect {
     }
 
     private GlowEffect() {
+    }
+
+    public static RenderTarget glowTarget() {
+        return getInstance().getInput();
     }
 
     public static void init() {
@@ -71,6 +71,14 @@ public final class GlowEffect {
 
     public static void onResize() {
         if (instance != null) instance.releaseInput();
+    }
+
+    private static boolean hasSameDepthFormat(RenderTarget target, @Nullable GpuFormat depthFormat) {
+        var depth = target.getDepthTexture();
+        if (depth == null) {
+            return depthFormat == null;
+        }
+        return depthFormat != null && depth.getFormat() == depthFormat;
     }
 
     public void close() {
@@ -106,14 +114,6 @@ public final class GlowEffect {
             input.copyDepthFrom(mainRenderTarget);
         }
         return input;
-    }
-
-    private static boolean hasSameDepthFormat(RenderTarget target, @Nullable GpuFormat depthFormat) {
-        var depth = target.getDepthTexture();
-        if (depth == null) {
-            return depthFormat == null;
-        }
-        return depthFormat != null && depth.getFormat() == depthFormat;
     }
 
     private void releaseInput() {

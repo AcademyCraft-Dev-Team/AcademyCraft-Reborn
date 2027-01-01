@@ -12,6 +12,11 @@ public enum VortexAttackPattern {
         this.id = id;
     }
 
+    public static VortexAttackPattern byId(int id) {
+        for (var pattern : values()) if (pattern.id == id) return pattern;
+        return RISE_SLAM;
+    }
+
     public int id() {
         return id;
     }
@@ -36,10 +41,5 @@ public enum VortexAttackPattern {
 
     public VortexAttackPattern next() {
         return values()[(ordinal() + 1) % values().length];
-    }
-
-    public static VortexAttackPattern byId(int id) {
-        for (var pattern : values()) if (pattern.id == id) return pattern;
-        return RISE_SLAM;
     }
 }

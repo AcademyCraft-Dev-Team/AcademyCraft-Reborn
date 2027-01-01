@@ -52,7 +52,8 @@ public final class AddonFactorNodes {
                         var handle = PROGRAM_RUNTIME.action(actor, AcademyCraft.academy("darkmatter")).projection(address.center());
                         var pos = handle == null ? new BlockPos(address.x(), address.y(), address.z()) : handle.requireBlock(actor);
                         var undo = DarkmatterBlocks.thrustFromOwnedBlock(actor, pos, living(context, inputs, "entity"), true, handle);
-                        if (undo.isEmpty()) throw new ProgramActionFailure(ProgramVmDiagnostic.TARGET_REJECTED, "entity");
+                        if (undo.isEmpty())
+                            throw new ProgramActionFailure(ProgramVmDiagnostic.TARGET_REJECTED, "entity");
                         return undo.get()::run;
                     })),
             action("darkmatter_construct", "darkmatter", "darkmatter_shaping", Construction.CODEC, Construction.DEFAULT,
@@ -229,19 +230,19 @@ public final class AddonFactorNodes {
                             ProgramPortDefinition.output("work_status", TEXT),
                             ProgramPortDefinition.output("work_statuses", FACTOR_COLLECTION))),
                     ProgramNodeRole.QUERY, ProgramNodePurity.WORLD_QUERY, (context, ignored, inputs) -> {
-                        List<String> statuses;
-                        try {
-                            var order = UUID.fromString((String) inputs.requireCompatible("work_order", TEXT).value());
-                            statuses = MentaloutEffects.workOrderStatuses(caster(context), order);
-                            if (statuses.isEmpty() && frame(context).isWorkPending(order)) statuses = List.of("pending");
-                        } catch (IllegalArgumentException exception) {
-                            statuses = List.of();
-                        }
-                        var status = statuses.isEmpty() ? "unknown" : statuses.size() == 1 ? statuses.getFirst() : "mixed";
-                        return ProgramNodeStep.data(Map.of("work_status", new ProgramValue<>(TEXT, status),
-                                "work_statuses", new ProgramValue<>(FACTOR_COLLECTION, new ProgramFactor.Collection(
-                                        statuses.stream().<ProgramFactor>map(ProgramFactor.Text::new).toList()))));
-                    }, new ProgramNodeScope(Set.of(AcademyCraft.academy("mentalout")), Set.of())),
+                List<String> statuses;
+                try {
+                    var order = UUID.fromString((String) inputs.requireCompatible("work_order", TEXT).value());
+                    statuses = MentaloutEffects.workOrderStatuses(caster(context), order);
+                    if (statuses.isEmpty() && frame(context).isWorkPending(order)) statuses = List.of("pending");
+                } catch (IllegalArgumentException exception) {
+                    statuses = List.of();
+                }
+                var status = statuses.isEmpty() ? "unknown" : statuses.size() == 1 ? statuses.getFirst() : "mixed";
+                return ProgramNodeStep.data(Map.of("work_status", new ProgramValue<>(TEXT, status),
+                        "work_statuses", new ProgramValue<>(FACTOR_COLLECTION, new ProgramFactor.Collection(
+                                statuses.stream().<ProgramFactor>map(ProgramFactor.Text::new).toList()))));
+            }, new ProgramNodeScope(Set.of(AcademyCraft.academy("mentalout")), Set.of())),
             action("mental_release", "mentalout", "mental_intervention", UNIT, false,
                     ignored -> List.of(requiredInput("entities", FACTOR_COLLECTION)),
                     (context, ignored, inputs) -> mental(context, () -> {
@@ -250,7 +251,8 @@ public final class AddonFactorNodes {
                                     case ProgramFactor.Entity entity -> entity.id();
                                     case ProgramFactor.Projection phase -> PROGRAM_RUNTIME.resolve(context, phase)
                                             .requireLiving(caster(context)).getUUID();
-                                    default -> throw new ProgramActionFailure(ProgramVmDiagnostic.TARGET_TYPE_UNSUPPORTED, "entities");
+                                    default ->
+                                            throw new ProgramActionFailure(ProgramVmDiagnostic.TARGET_TYPE_UNSUPPORTED, "entities");
                                 })
                                 .collect(Collectors.toUnmodifiableSet());
                         MentaloutEffects.release(caster(context), ids);
@@ -262,7 +264,7 @@ public final class AddonFactorNodes {
     }
 
     public static Handlers include(Identifier category, Map<Identifier, ProgramNodeType<?>> types,
-            ProgramCatalogs.Builder editor, Handlers fallback) {
+                                   ProgramCatalogs.Builder editor, Handlers fallback) {
         var executors = new HashMap<Identifier, NodeHandler<?>>();
         for (var entry : ENTRIES) {
             if (!entry.scope().allowsCategory(category)) continue;
@@ -272,6 +274,7 @@ public final class AddonFactorNodes {
         }
         return Handlers.firstOf(executors::get, fallback);
     }
+
     public static JsonObject defaultConfiguration(Identifier id) {
         for (var entry : ENTRIES) {
             if (entry.id().equals(id)) {
@@ -296,33 +299,9 @@ public final class AddonFactorNodes {
         return new JsonObject();
     }
 
-    public record MentalAttackConfiguration(float power, boolean stripProtection) {
-        private static final Codec<MentalAttackConfiguration> CODEC = RecordCodecBuilder.create(instance -> instance.group(
-                Codec.floatRange(0, ProgramPowerScale.MAX).optionalFieldOf("power", ProgramPowerScale.DEFAULT)
-                        .forGetter(MentalAttackConfiguration::power),
-                Codec.BOOL.optionalFieldOf("strip_mental_protection", false)
-                        .forGetter(MentalAttackConfiguration::stripProtection)
-        ).apply(instance, MentalAttackConfiguration::new));
-    }
-
-    public record Construction(String mode, DarkmatterLiquid liquid, float hardness, float explosionResistance) {
-        private static final Construction DEFAULT = new Construction("solid", DarkmatterLiquid.WATER, DarkmatterBlockProfile.DEFAULT.hardness(),
-                DarkmatterBlockProfile.DEFAULT.explosionResistance());
-        private static final Codec<Construction> CODEC = RecordCodecBuilder.create(instance -> instance.group(
-                Codec.STRING.validate(value -> value.equals("solid") || value.equals("liquid")
-                                ? DataResult.success(value) : DataResult.error(() -> "Invalid construction mode"))
-                        .optionalFieldOf("mode", DEFAULT.mode()).forGetter(Construction::mode),
-                DarkmatterLiquid.CODEC.optionalFieldOf("liquid", DEFAULT.liquid()).forGetter(Construction::liquid),
-                Codec.floatRange(DarkmatterBlockProfile.MIN_HARDNESS, DarkmatterBlockProfile.MAX_HARDNESS)
-                        .optionalFieldOf("hardness", DEFAULT.hardness()).forGetter(Construction::hardness),
-                Codec.floatRange(DarkmatterBlockProfile.MIN_EXPLOSION_RESISTANCE, DarkmatterBlockProfile.MAX_EXPLOSION_RESISTANCE)
-                        .optionalFieldOf("explosion_resistance", DEFAULT.explosionResistance()).forGetter(Construction::explosionResistance)
-        ).apply(instance, Construction::new));
-    }
-
     private static <C> FactorNode<C> action(String path, String category, String skill,
-            Codec<C> codec, C defaults, Function<C, List<ProgramPortDefinition>> required,
-            NodeHandler<C> executor) {
+                                            Codec<C> codec, C defaults, Function<C, List<ProgramPortDefinition>> required,
+                                            NodeHandler<C> executor) {
         return new FactorNode<>("action/" + path, codec, defaults, config -> {
             var ports = new ArrayList<ProgramPortDefinition>();
             ports.add(new ProgramPortDefinition("flow", FLOW, true, Integer.MAX_VALUE));
@@ -342,7 +321,7 @@ public final class AddonFactorNodes {
     }
 
     private static FactorNode<Boolean> mentalBatch(String name, String skill,
-            BiPredicate<ServerPlayer, List<LivingEntity>> action) {
+                                                   BiPredicate<ServerPlayer, List<LivingEntity>> action) {
         return action(name, "mentalout", skill, UNIT, false,
                 ignored -> List.of(requiredInput("entities", FACTOR_COLLECTION)),
                 (context, ignored, inputs) -> mental(context, () -> action.test(caster(context), subjects(context, inputs))));
@@ -394,14 +373,7 @@ public final class AddonFactorNodes {
                     });
                     return ProgramNodeStep.next("flow", Map.of("work_order", new ProgramValue<>(TEXT, order.toString())));
                 }, new ProgramNodeScope(Set.of(AcademyCraft.academy("mentalout")),
-                        Set.of(AcademyCraft.academy("wide_area_interference"))));
-    }
-
-    public record WorkItemConfiguration(String selector) {
-        private static final Codec<WorkItemConfiguration> CODEC = Codec.STRING
-                .validate(value -> value.length() <= 128 ? DataResult.success(value)
-                        : DataResult.error(() -> "Work item selector is too long"))
-                .optionalFieldOf("work_item", "").xmap(WorkItemConfiguration::new, WorkItemConfiguration::selector).codec();
+                Set.of(AcademyCraft.academy("wide_area_interference"))));
     }
 
     private static FactorNode<WorkItemConfiguration> mentalSupplyOrder(String name, boolean construction) {
@@ -424,7 +396,7 @@ public final class AddonFactorNodes {
                     var source = workPosition(context, world, anchor);
                     var positions = construction
                             ? ((ProgramFactor.Collection) inputs.require("work_positions", FACTOR_COLLECTION).value()).values()
-                                    .stream().map(value -> workPosition(context, world, value)).distinct().toList()
+                            .stream().map(value -> workPosition(context, world, value)).distinct().toList()
                             : List.of(source);
                     var workers = subjects(context, inputs);
                     var order = UUID.randomUUID();
@@ -433,12 +405,13 @@ public final class AddonFactorNodes {
                         var result = MentaloutEffects.orderPrecisionWork(caster(context), world, workers, positions, source,
                                 construction ? WorkSettings.Mode.BUILDING : WorkSettings.Mode.EQUIPPING,
                                 Optional.of(source), item, order);
-                        if (result.applied() == 0) throw new ProgramActionFailure(ProgramVmDiagnostic.MENTAL_WORK_REJECTED, null);
+                        if (result.applied() == 0)
+                            throw new ProgramActionFailure(ProgramVmDiagnostic.MENTAL_WORK_REJECTED, null);
                         return () -> result.handles().forEach(GroupControlHandle::close);
                     });
                     return ProgramNodeStep.next("flow", Map.of("work_order", new ProgramValue<>(TEXT, order.toString())));
                 }, new ProgramNodeScope(Set.of(AcademyCraft.academy("mentalout")),
-                        Set.of(AcademyCraft.academy("wide_area_interference"))));
+                Set.of(AcademyCraft.academy("wide_area_interference"))));
     }
 
     private static ServerLevel workWorld(NodeContext context, ProgramFactor value) {
@@ -514,7 +487,8 @@ public final class AddonFactorNodes {
                         .orElse(position);
             }
             case ProgramFactor.Entity(var entityId) -> entityId;
-            case null, default -> throw new IllegalArgumentException("Entanglement requires an entity or a block position");
+            case null, default ->
+                    throw new IllegalArgumentException("Entanglement requires an entity or a block position");
         };
     }
 
@@ -546,6 +520,37 @@ public final class AddonFactorNodes {
                 .filter(ProgramFactor.Entity.class::isInstance).map(ProgramFactor.Entity.class::cast)
                 .map(ProgramFactor.Entity::id).toList()).orElse(List.of());
         return new DarkmatterBlockBehavior.AccessRule(denyList, ids);
+    }
+
+    public record MentalAttackConfiguration(float power, boolean stripProtection) {
+        private static final Codec<MentalAttackConfiguration> CODEC = RecordCodecBuilder.create(instance -> instance.group(
+                Codec.floatRange(0, ProgramPowerScale.MAX).optionalFieldOf("power", ProgramPowerScale.DEFAULT)
+                        .forGetter(MentalAttackConfiguration::power),
+                Codec.BOOL.optionalFieldOf("strip_mental_protection", false)
+                        .forGetter(MentalAttackConfiguration::stripProtection)
+        ).apply(instance, MentalAttackConfiguration::new));
+    }
+
+    public record Construction(String mode, DarkmatterLiquid liquid, float hardness, float explosionResistance) {
+        private static final Construction DEFAULT = new Construction("solid", DarkmatterLiquid.WATER, DarkmatterBlockProfile.DEFAULT.hardness(),
+                DarkmatterBlockProfile.DEFAULT.explosionResistance());
+        private static final Codec<Construction> CODEC = RecordCodecBuilder.create(instance -> instance.group(
+                Codec.STRING.validate(value -> value.equals("solid") || value.equals("liquid")
+                                ? DataResult.success(value) : DataResult.error(() -> "Invalid construction mode"))
+                        .optionalFieldOf("mode", DEFAULT.mode()).forGetter(Construction::mode),
+                DarkmatterLiquid.CODEC.optionalFieldOf("liquid", DEFAULT.liquid()).forGetter(Construction::liquid),
+                Codec.floatRange(DarkmatterBlockProfile.MIN_HARDNESS, DarkmatterBlockProfile.MAX_HARDNESS)
+                        .optionalFieldOf("hardness", DEFAULT.hardness()).forGetter(Construction::hardness),
+                Codec.floatRange(DarkmatterBlockProfile.MIN_EXPLOSION_RESISTANCE, DarkmatterBlockProfile.MAX_EXPLOSION_RESISTANCE)
+                        .optionalFieldOf("explosion_resistance", DEFAULT.explosionResistance()).forGetter(Construction::explosionResistance)
+        ).apply(instance, Construction::new));
+    }
+
+    public record WorkItemConfiguration(String selector) {
+        private static final Codec<WorkItemConfiguration> CODEC = Codec.STRING
+                .validate(value -> value.length() <= 128 ? DataResult.success(value)
+                        : DataResult.error(() -> "Work item selector is too long"))
+                .optionalFieldOf("work_item", "").xmap(WorkItemConfiguration::new, WorkItemConfiguration::selector).codec();
     }
 
 }

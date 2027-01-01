@@ -1,11 +1,7 @@
 package org.academy.api.common.ability.electromaster;
 
 import net.minecraft.world.phys.Vec3;
-import org.academy.api.common.structure.LegacyMotionUnits;
-import org.academy.api.common.structure.StructurePhysicsControl;
-import org.academy.api.common.structure.StructurePhysicsControls;
-import org.academy.api.common.structure.StructureMotionState;
-import org.academy.api.common.structure.StructureDynamics;
+import org.academy.api.common.structure.*;
 
 public final class MagneticStructureControl {
 
@@ -15,7 +11,8 @@ public final class MagneticStructureControl {
 
     public static final int BASE_MASS_BUDGET = 128;
 
-    private MagneticStructureControl() {}
+    private MagneticStructureControl() {
+    }
 
     public static int massBudget(int milestone) {
         return BASE_MASS_BUDGET << Math.clamp(milestone, 0, 2);

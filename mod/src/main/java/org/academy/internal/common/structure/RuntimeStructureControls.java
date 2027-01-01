@@ -19,7 +19,7 @@ import java.util.function.BiPredicate;
 public final class RuntimeStructureControls implements StructureServices.Controls {
     @Override
     public StructureTraction.Acquisition tryAcquire(Entity actor, UUID controllerId, StructureHit hit,
-                                         StructureTraction.Settings settings, BiPredicate<Entity, StructureHandle> permission) {
+                                                    StructureTraction.Settings settings, BiPredicate<Entity, StructureHandle> permission) {
         return StructureBackendRouter.acquire(actor, controllerId, hit, settings, permission);
     }
 
@@ -53,7 +53,8 @@ public final class RuntimeStructureControls implements StructureServices.Control
                 || LiveStructureExtraction.controls(host, reference))) {
 
             var body = SubLevelOrientationAccess.INSTANCE.observe(host, reference);
-            if (body.isPresent() && !body.get().terrainReady()) return StructureDirectControl.Probe.ready(body.get().runtimeId());
+            if (body.isPresent() && !body.get().terrainReady())
+                return StructureDirectControl.Probe.ready(body.get().runtimeId());
         }
         return probe;
     }
@@ -85,13 +86,13 @@ public final class RuntimeStructureControls implements StructureServices.Control
 
     @Override
     public boolean submitDirectControl(ServerLevel host, StructureRef reference, Entity actor, UUID controlId,
-                                StructurePhysicsControl control, boolean holdOrientation) {
+                                       StructurePhysicsControl control, boolean holdOrientation) {
         return StructureBackendRouter.submitDirectControl(host, reference, actor, controlId, control, holdOrientation);
     }
 
     @Override
     public boolean submitDirectControl(ServerLevel host, StructureRef reference, Entity actor, UUID controlId,
-                                StructurePhysicsControl control, StructurePose holdPose) {
+                                       StructurePhysicsControl control, StructurePose holdPose) {
         return StructureBackendRouter.submitDirectControl(host, reference, actor, controlId, control, holdPose);
     }
 }

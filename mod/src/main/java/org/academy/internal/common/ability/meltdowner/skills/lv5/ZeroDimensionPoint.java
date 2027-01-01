@@ -5,7 +5,6 @@ import io.netty.buffer.ByteBuf;
 import net.minecraft.client.Minecraft;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.server.network.ServerGamePacketListenerImpl;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.phys.Vec3;
@@ -36,7 +35,6 @@ import org.academy.internal.common.ability.SkillNames;
 import org.academy.internal.common.ability.Skills;
 import org.academy.internal.common.ability.meltdowner.spatial.ZeroDimensionTransferServer;
 import org.academy.internal.common.ability.meltdowner.targeting.MeltdownerTargeting;
-import org.academy.internal.common.network.PacketTypes;
 import org.academy.internal.common.network.SkillVfxState;
 import org.academy.internal.common.sounds.SkillSounds;
 import org.academy.internal.common.world.damagesource.CTAEntityActuallyHurt;
@@ -45,17 +43,23 @@ import org.academy.internal.common.world.damagesource.SkillDamageUtil;
 import org.academy.internal.server.ability.SkillVfxRuntime;
 import org.jspecify.annotations.Nullable;
 import org.misaka.MisakaNetworkServer;
-import org.misaka.api.common.network.ThreadType;
-import org.misaka.api.common.network.annotation.PacketTarget;
 import org.misaka.api.common.network.annotation.SubscribePacket;
-import org.misaka.api.common.network.packet.Packet;
-import org.misaka.api.common.network.packet.PacketType;
+import org.misaka.api.common.network.packet.Serverbound;
+import org.misaka.api.server.network.ServerReceiveContext;
 
 public final class ZeroDimensionPoint extends Skill {
     public static final double RANGE = 32;
     public static final int CP_COST = 200;
     public static final int ITERATION_POINTS = 50;
     public static final int SUPPRESSION_TICKS = 1200;
+
+    public ZeroDimensionPoint() {
+        super(Builder.of(AbilityCategories.MELTDOWNER.get()).damage().level(AbilityLevel.LEVEL5)
+                .energyCost(150_000).cpCost(CP_COST).longIterationTicks(ITERATION_POINTS).maxStacks(NO_STACK_LIMIT)
+                .damageType(DamageTypes.ZERO_DIMENSION_POINT)
+                .icon(AcademyCraft.academy("textures/ability/meltdowner/skill/zero_dimension_point/icon.png"))
+                .dependsOn(Skills.DISINTEGRATE));
+    }
 
     public static float calculateDamage(float currentHealth) {
         return calculateDamage(currentHealth, 1.0f);
@@ -66,31 +70,25 @@ public final class ZeroDimensionPoint extends Skill {
                 ? 20 * Math.max(0, multiplier) + currentHealth * .5f : 0;
     }
 
-    public ZeroDimensionPoint() {
-        super(Builder.of(AbilityCategories.MELTDOWNER.get()).damage().level(AbilityLevel.LEVEL5)
-                .energyCost(150_000).cpCost(CP_COST).longIterationTicks(ITERATION_POINTS).maxStacks(NO_STACK_LIMIT)
-                .damageType(DamageTypes.ZERO_DIMENSION_POINT)
-                .icon(AcademyCraft.academy("textures/ability/meltdowner/skill/zero_dimension_point/icon.png"))
-                .dependsOn(Skills.DISINTEGRATE));
-    }
-
-    @Override public void initClient() {
+    @Override
+    public void initClient() {
         AcademyCraftConfig.registerTypeHandler(getKey(), Client.Config.Action.INSTANCE);
         Client.CONFIG = AcademyCraftClient.Config.INSTANCE.getConfig(getKey());
         ZeroDimensionTransferClient.init();
         InputSystem.addMaintainedKeyBinding(Client.KEY, Client.CONFIG.getKeyBinding(Client.KEY,
-                InputSystem.combo(InputSystem.InputType.KEYBOARD, InputConstants.KEY_V,
-                        InputConstants.PRESS, InputConstants.MOD_ALT | InputConstants.MOD_SHIFT)),
+                        InputSystem.combo(InputSystem.InputType.KEYBOARD, InputConstants.KEY_V,
+                                InputConstants.PRESS, InputConstants.MOD_ALT | InputConstants.MOD_SHIFT)),
                 ignored -> ZeroDimensionTransferClient.press(), ignored -> ZeroDimensionTransferClient.release(),
                 () -> Minecraft.getInstance().gui.screen() == null
                         && (ZeroDimensionTransferClient.picking() || AbilitySystemClient.canUseSkill(this)));
         InputSystem.addKeyBinding(Client.SETTINGS, Client.CONFIG.getKeyBinding(Client.SETTINGS,
-                InputSystem.combo(InputSystem.InputType.KEYBOARD, InputConstants.KEY_M,
-                        InputConstants.PRESS, InputConstants.MOD_ALT | InputConstants.MOD_SHIFT)),
+                        InputSystem.combo(InputSystem.InputType.KEYBOARD, InputConstants.KEY_M,
+                                InputConstants.PRESS, InputConstants.MOD_ALT | InputConstants.MOD_SHIFT)),
                 ignored -> ZeroDimensionTransferClient.open());
     }
 
-    @Override public void initServer(MinecraftServerContext context) {
+    @Override
+    public void initServer(MinecraftServerContext context) {
         MisakaNetworkServer.NETWORK_MANAGER.register(Server.class);
         ZeroDimensionTransferServer.init();
     }
@@ -103,17 +101,27 @@ public final class ZeroDimensionPoint extends Skill {
         public static class Config extends KeyBindingConfig {
             public static final class Action implements TypeHandler<Config> {
                 public static final Action INSTANCE = new Action();
-                @Override public Config getDefault() { return new Config(); }
-                @Override public Class<Config> getTypeClass() { return Config.class; }
+
+                @Override
+                public Config getDefault() {
+                    return new Config();
+                }
+
+                @Override
+                public Class<Config> getTypeClass() {
+                    return Config.class;
+                }
             }
         }
     }
 
     public static final class Server {
-        private Server() {}
+        private Server() {
+        }
 
-        @SubscribePacket public static void handle(UsePacket packet) {
-            var player = packet.getPacketListener().getPlayer();
+        @SubscribePacket
+        public static void handle(UsePacket packet, ServerReceiveContext received) {
+            var player = received.player();
             ZeroDimensionTransferServer.press(player);
         }
 
@@ -150,7 +158,7 @@ public final class ZeroDimensionPoint extends Skill {
                     var damage = calculateDamage(health,
                             context.system().getPlayerDamageMultiplier(player.getUUID()) * damageMultiplier);
                     EntityCutEffects.apply(target, plane, () -> SkillDamageUtil.apply(
-                        player, target, skill, DamageTypes.ZERO_DIMENSION_POINT, damage, health * .5f));
+                            player, target, skill, DamageTypes.ZERO_DIMENSION_POINT, damage, health * .5f));
                     end = origin.add(forward.scale(origin.distanceTo(target.getBoundingBox().getCenter())));
                     SkillSounds.ZERO_DIMENSION_POINT_SEVER.play(target);
                 }
@@ -173,13 +181,11 @@ public final class ZeroDimensionPoint extends Skill {
         }
     }
 
-    @PacketTarget(ThreadType.SERVER)
-    public static final class UsePacket extends Packet<ServerGamePacketListenerImpl, UsePacket> {
+    public static final class UsePacket implements Serverbound {
         public static final UsePacket INSTANCE = new UsePacket();
         public static final StreamCodec<ByteBuf, UsePacket> CODEC = StreamCodec.unit(INSTANCE);
-        private UsePacket() {}
-        @Override public PacketType<ServerGamePacketListenerImpl, UsePacket> getPacketType() {
-            return PacketTypes.ZERO_DIMENSION_POINT_USE.get();
+
+        private UsePacket() {
         }
     }
 

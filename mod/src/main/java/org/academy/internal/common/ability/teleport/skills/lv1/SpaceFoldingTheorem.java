@@ -6,9 +6,9 @@ import org.academy.api.client.resources.R;
 import org.academy.api.common.ability.AbilityLevel;
 import org.academy.api.common.ability.DevCondition;
 import org.academy.api.common.ability.Skill;
+import org.academy.api.common.ability.effect.TimedSkillEffectRuntime;
 import org.academy.internal.common.ability.AbilityCategories;
 import org.academy.internal.common.ability.Skills;
-import org.academy.api.common.ability.effect.TimedSkillEffectRuntime;
 import org.academy.internal.server.ability.AbilitySystemServer;
 
 import java.util.List;

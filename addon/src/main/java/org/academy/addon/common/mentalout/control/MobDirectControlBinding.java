@@ -42,6 +42,44 @@ final class MobDirectControlBinding implements ControlBinding {
         return (jump ? 0.12 : 0.0) - (sneak ? 0.12 : 0.0);
     }
 
+    static boolean shouldSprint(boolean requested, Vec3 movementInput) {
+        return requested
+                && movementInput.x * movementInput.x + movementInput.z * movementInput.z > 1.0E-6;
+    }
+
+    static Vec3 movementInput(PlayerControlFrame frame, boolean freeFlying) {
+        double vertical = (frame.jump() ? 1.0 : 0.0) - (frame.sneak() ? 1.0 : 0.0);
+        Vec3 movement;
+        if (freeFlying) {
+            var forward = Vec3.directionFromRotation(frame.pitch(), frame.yaw());
+            var left = new Vec3(forward.z, 0.0, -forward.x);
+            if (left.lengthSqr() > 1.0E-6) left = left.normalize();
+            movement = forward.scale(frame.forward()).add(left.scale(frame.strafe())).add(
+                    0.0,
+                    vertical,
+                    0.0
+            );
+        } else {
+            var yaw = frame.yaw() * Mth.DEG_TO_RAD;
+            var sin = Mth.sin(yaw);
+            var cos = Mth.cos(yaw);
+            movement = new Vec3(
+                    -sin * frame.forward() + cos * frame.strafe(),
+                    vertical,
+                    cos * frame.forward() + sin * frame.strafe()
+            );
+        }
+        return movement.lengthSqr() > 1.0 ? movement.normalize() : movement;
+    }
+
+    static boolean isFreeFlying(Mob mob) {
+        return mob instanceof Vex
+                || mob instanceof Allay
+                || mob instanceof DirectMobMovementAccess
+                || mob.getNavigation() instanceof FlyingPathNavigation
+                || mob.isNoGravity();
+    }
+
     @Override
     public void tick() {
         var input = PlayerControlSessionManager.mobDirectInput(mob)
@@ -156,46 +194,8 @@ final class MobDirectControlBinding implements ControlBinding {
         }
     }
 
-    static boolean shouldSprint(boolean requested, Vec3 movementInput) {
-        return requested
-                && movementInput.x * movementInput.x + movementInput.z * movementInput.z > 1.0E-6;
-    }
-
     private Vec3 movementInput() {
         return movementInput(frame, isFreeFlying(mob));
-    }
-
-    static Vec3 movementInput(PlayerControlFrame frame, boolean freeFlying) {
-        double vertical = (frame.jump() ? 1.0 : 0.0) - (frame.sneak() ? 1.0 : 0.0);
-        Vec3 movement;
-        if (freeFlying) {
-            var forward = Vec3.directionFromRotation(frame.pitch(), frame.yaw());
-            var left = new Vec3(forward.z, 0.0, -forward.x);
-            if (left.lengthSqr() > 1.0E-6) left = left.normalize();
-            movement = forward.scale(frame.forward()).add(left.scale(frame.strafe())).add(
-                    0.0,
-                    vertical,
-                    0.0
-            );
-        } else {
-            var yaw = frame.yaw() * Mth.DEG_TO_RAD;
-            var sin = Mth.sin(yaw);
-            var cos = Mth.cos(yaw);
-            movement = new Vec3(
-                    -sin * frame.forward() + cos * frame.strafe(),
-                    vertical,
-                    cos * frame.forward() + sin * frame.strafe()
-            );
-        }
-        return movement.lengthSqr() > 1.0 ? movement.normalize() : movement;
-    }
-
-    static boolean isFreeFlying(Mob mob) {
-        return mob instanceof Vex
-                || mob instanceof Allay
-                || mob instanceof DirectMobMovementAccess
-                || mob.getNavigation() instanceof FlyingPathNavigation
-                || mob.isNoGravity();
     }
 
     private void attackFromView() {

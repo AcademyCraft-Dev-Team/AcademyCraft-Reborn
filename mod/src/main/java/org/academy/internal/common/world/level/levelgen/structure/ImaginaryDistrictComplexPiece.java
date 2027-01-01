@@ -19,7 +19,6 @@ import net.minecraft.world.level.levelgen.structure.pieces.StructurePieceSeriali
 import org.academy.AcademyCraft;
 import org.academy.internal.common.attachment.AttachmentTypes;
 import org.academy.internal.common.world.level.material.Fluids;
-import org.jspecify.annotations.Nullable;
 
 import java.util.HashSet;
 import java.util.Optional;
@@ -29,7 +28,8 @@ final class ImaginaryDistrictComplexPiece extends StructurePiece {
     private final BlockPos origin;
     private final long seed;
     private final ImaginaryDistrictLayout.Plan plan;
-    private volatile @Nullable Optional<ImaginaryDistrictComplexBlueprint> blueprint;
+    private Optional<ImaginaryDistrictComplexBlueprint> blueprint = Optional.empty();
+    private volatile boolean baked;
 
     ImaginaryDistrictComplexPiece(BlockPos origin, long seed, ImaginaryDistrictLayout.Plan plan) {
         super(ImaginaryDistrictStructures.COMPLEX_PIECE.get(), 0, ImaginaryDistrictComplexBlueprint.bounds(plan, origin));
@@ -43,6 +43,19 @@ final class ImaginaryDistrictComplexPiece extends StructurePiece {
         origin = tag.read("origin", BlockPos.CODEC).orElseThrow();
         seed = tag.getLongOr("layout_seed", 0L);
         plan = ImaginaryDistrictLayout.complex(origin.offset(8, 0, 8), seed);
+    }
+
+    private static boolean accepts(WorldGenLevel level, BoundingBox bounds, BlockPos.MutableBlockPos cursor,
+                                   ImaginaryDistrictComplexBlueprint.Column column) {
+        var floor = column.floor();
+        var bottom = floor.below(column.poolDepth());
+        var top = floor.above(column.clearance());
+        if (!bounds.isInside(bottom) || !bounds.isInside(top)) return false;
+        for (int y = bottom.getY(); y <= top.getY(); y++) {
+            var state = level.getBlockState(cursor.set(floor.getX(), y, floor.getZ()));
+            if (state.hasBlockEntity() || state.is(Blocks.BEDROCK) || !state.getFluidState().isEmpty()) return false;
+        }
+        return true;
     }
 
     @Override
@@ -102,31 +115,17 @@ final class ImaginaryDistrictComplexPiece extends StructurePiece {
     }
 
     private Optional<ImaginaryDistrictComplexBlueprint> blueprint(WorldGenLevel level) {
-        var result = blueprint;
-        if (result != null) return result;
+        if (baked) return blueprint;
         synchronized (this) {
-            result = blueprint;
-            if (result == null) {
+            if (!baked) {
                 var manager = level.getLevel().getStructureTemplateManager();
-                result = ImaginaryDistrictComplexBlueprint.bake(plan, origin, seed,
+                blueprint = ImaginaryDistrictComplexBlueprint.bake(plan, origin, seed,
                         module -> manager.get(module.id).map(template -> template.save(new CompoundTag())));
-                blueprint = result;
-                if (result.isEmpty()) AcademyCraft.LOGGER.warn("Unable to read modular Imaginary District at {}", origin);
+                baked = true;
+                if (blueprint.isEmpty())
+                    AcademyCraft.LOGGER.warn("Unable to read modular Imaginary District at {}", origin);
             }
-            return result;
+            return blueprint;
         }
-    }
-
-    private static boolean accepts(WorldGenLevel level, BoundingBox bounds, BlockPos.MutableBlockPos cursor,
-                                   ImaginaryDistrictComplexBlueprint.Column column) {
-        var floor = column.floor();
-        var bottom = floor.below(column.poolDepth());
-        var top = floor.above(column.clearance());
-        if (!bounds.isInside(bottom) || !bounds.isInside(top)) return false;
-        for (int y = bottom.getY(); y <= top.getY(); y++) {
-            var state = level.getBlockState(cursor.set(floor.getX(), y, floor.getZ()));
-            if (state.hasBlockEntity() || state.is(Blocks.BEDROCK) || !state.getFluidState().isEmpty()) return false;
-        }
-        return true;
     }
 }

@@ -30,18 +30,16 @@ class NestedBlurTest {
             BlurRegion(20f, 20f, 50f, 50f, 12f, commandIndex = 6)
         )
 
-        val segments = UiContext.splitCommandsForBlurByIndex(commands, regions)
+        val segments = planSegments(commands, regions.reversed())
 
         assertEquals(5, segments.size)
-        assertEquals(listOf(0, 1, 2), segments[0].first.map { it.commandIndex })
-        assertTrue(segments[0].second.isEmpty())
-        assertEquals(1, segments[1].second.size)
-        assertEquals(3, segments[1].second[0].commandIndex)
-        assertEquals(listOf(3, 4, 5), segments[2].first.map { it.commandIndex })
-        assertTrue(segments[2].second.isEmpty())
-        assertEquals(1, segments[3].second.size)
-        assertEquals(6, segments[3].second[0].commandIndex)
-        assertEquals(listOf(6, 7), segments[4].first.map { it.commandIndex })
+        assertEquals(listOf(0, 1, 2), segments[0].indices)
+        assertTrue(segments[0].regions.isEmpty())
+        assertEquals(3, segments[1].regions.single().commandIndex)
+        assertEquals(listOf(3, 4, 5), segments[2].indices)
+        assertTrue(segments[2].regions.isEmpty())
+        assertEquals(6, segments[3].regions.single().commandIndex)
+        assertEquals(listOf(6, 7), segments[4].indices)
     }
 
     @Test
@@ -51,12 +49,12 @@ class NestedBlurTest {
             BlurRegion(0f, 0f, 100f, 100f, 8f, commandIndex = 0)
         )
 
-        val segments = UiContext.splitCommandsForBlurByIndex(commands, regions)
+        val segments = planSegments(commands, regions)
 
         assertEquals(2, segments.size)
-        assertTrue(segments[0].first.isEmpty())
-        assertEquals(1, segments[0].second.size)
-        assertEquals(listOf(0, 1, 2), segments[1].first.map { it.commandIndex })
+        assertTrue(segments[0].batches.isEmpty())
+        assertEquals(regions, segments[0].regions)
+        assertEquals(listOf(0, 1, 2), segments[1].indices)
     }
 
     @Test
@@ -66,12 +64,12 @@ class NestedBlurTest {
             BlurRegion(0f, 0f, 100f, 100f, 8f, commandIndex = 3)
         )
 
-        val segments = UiContext.splitCommandsForBlurByIndex(commands, regions)
+        val segments = planSegments(commands, regions)
 
         assertEquals(2, segments.size)
-        assertEquals(listOf(0, 1, 2), segments[0].first.map { it.commandIndex })
-        assertEquals(1, segments[1].second.size)
-        assertTrue(segments[1].first.isEmpty())
+        assertEquals(listOf(0, 1, 2), segments[0].indices)
+        assertEquals(regions, segments[1].regions)
+        assertTrue(segments[1].batches.isEmpty())
     }
 
     @Test
@@ -88,16 +86,16 @@ class NestedBlurTest {
             BlurRegion(30f, 30f, 40f, 40f, 16f, commandIndex = 6)
         )
 
-        val segments = UiContext.splitCommandsForBlurByIndex(commands, regions)
+        val segments = planSegments(commands, regions)
 
         assertEquals(7, segments.size)
-        assertEquals(listOf(0, 1), segments[0].first.map { it.commandIndex })
-        assertEquals(1, segments[1].second.size)
-        assertEquals(listOf(2, 3), segments[2].first.map { it.commandIndex })
-        assertEquals(1, segments[3].second.size)
-        assertEquals(listOf(4, 5), segments[4].first.map { it.commandIndex })
-        assertEquals(1, segments[5].second.size)
-        assertEquals(listOf(6), segments[6].first.map { it.commandIndex })
+        assertEquals(listOf(0, 1), segments[0].indices)
+        assertEquals(regions[0], segments[1].regions.single())
+        assertEquals(listOf(2, 3), segments[2].indices)
+        assertEquals(regions[1], segments[3].regions.single())
+        assertEquals(listOf(4, 5), segments[4].indices)
+        assertEquals(regions[2], segments[5].regions.single())
+        assertEquals(listOf(6), segments[6].indices)
     }
 
     @Test
@@ -108,11 +106,11 @@ class NestedBlurTest {
             BlurRegion(20f, 20f, 30f, 30f, 12f, commandIndex = 1)
         )
 
-        val segments = UiContext.splitCommandsForBlurByIndex(commands, regions)
+        val segments = planSegments(commands, regions)
 
         assertEquals(3, segments.size)
-        assertEquals(listOf(0), segments[0].first.map { it.commandIndex })
-        assertEquals(2, segments[1].second.size)
-        assertEquals(listOf(1, 2), segments[2].first.map { it.commandIndex })
+        assertEquals(listOf(0), segments[0].indices)
+        assertEquals(regions, segments[1].regions)
+        assertEquals(listOf(1, 2), segments[2].indices)
     }
 }

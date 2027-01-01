@@ -40,15 +40,21 @@ final class RestorationPlacementView implements LevelReader {
     static boolean canSurvive(ServerLevel host, Map<BlockPos, BlockState> placements) {
         var view = new RestorationPlacementView(host, placements);
         try {
-            for (var entry : placements.entrySet()) if (!entry.getValue().canSurvive(view, entry.getKey())) return false;
+            for (var entry : placements.entrySet())
+                if (!entry.getValue().canSurvive(view, entry.getKey())) return false;
             return true;
-        } catch (RuntimeException unavailable) { return false; }
+        } catch (RuntimeException unavailable) {
+            return false;
+        }
     }
 
     static boolean collidableObstacle(ServerLevel host, BlockPos position) {
         var view = new RestorationPlacementView(host, Map.of());
-        try { return !view.getBlockState(position).getCollisionShape(view, position).isEmpty(); }
-        catch (RuntimeException unavailable) { return false; }
+        try {
+            return !view.getBlockState(position).getCollisionShape(view, position).isEmpty();
+        } catch (RuntimeException unavailable) {
+            return false;
+        }
     }
 
     private LevelChunk loaded(int x, int z) {
@@ -57,28 +63,101 @@ final class RestorationPlacementView implements LevelReader {
         if (chunk == null) throw new IllegalStateException("Restoration dependency is unloaded");
         return chunk;
     }
-    @Override public BlockState getBlockState(BlockPos pos) {
+
+    @Override
+    public BlockState getBlockState(BlockPos pos) {
         var proposed = placements.get(pos);
         return proposed == null ? loaded(pos.getX() >> 4, pos.getZ() >> 4).getBlockState(pos) : proposed;
     }
-    @Override public FluidState getFluidState(BlockPos pos) { return getBlockState(pos).getFluidState(); }
-    @Override public @Nullable BlockEntity getBlockEntity(BlockPos pos) {
+
+    @Override
+    public FluidState getFluidState(BlockPos pos) {
+        return getBlockState(pos).getFluidState();
+    }
+
+    @Override
+    public @Nullable BlockEntity getBlockEntity(BlockPos pos) {
         return placements.containsKey(pos) ? null : loaded(pos.getX() >> 4, pos.getZ() >> 4).getBlockEntities().get(pos);
     }
-    @Override public ChunkAccess getChunk(int x, int z, ChunkStatus status, boolean load) { return loaded(x, z); }
-    @Override public boolean hasChunk(int x, int z) { return host.getChunkSource().getChunkNow(x, z) != null; }
-    @Override public int getHeight(Heightmap.Types type, int x, int z) { return loaded(x >> 4, z >> 4).getHeight(type, x & 15, z & 15) + 1; }
-    @Override public int getSkyDarken() { return host.getSkyDarken(); }
-    @Override public BiomeManager getBiomeManager() { return host.getBiomeManager(); }
-    @Override public Holder<Biome> getUncachedNoiseBiome(int x, int y, int z) { return loaded(x >> 2, z >> 2).getNoiseBiome(x, y, z); }
-    @Override public boolean isClientSide() { return false; }
-    @Override public int getSeaLevel() { return host.getSeaLevel(); }
-    @Override public DimensionType dimensionType() { return host.dimensionType(); }
-    @Override public RegistryAccess registryAccess() { return host.registryAccess(); }
-    @Override public FeatureFlagSet enabledFeatures() { return host.enabledFeatures(); }
-    @Override public EnvironmentAttributeReader environmentAttributes() { return host.environmentAttributes(); }
-    @Override public LevelLightEngine getLightEngine() { return host.getLightEngine(); }
-    @Override public WorldBorder getWorldBorder() { return host.getWorldBorder(); }
-    @Override public RestorationPlacementView getChunkForCollisions(int x, int z) { loaded(x, z); return this; }
-    @Override public List<VoxelShape> getEntityCollisions(@Nullable Entity source, AABB area) { return host.getEntityCollisions(source, area); }
+
+    @Override
+    public ChunkAccess getChunk(int x, int z, ChunkStatus status, boolean load) {
+        return loaded(x, z);
+    }
+
+    @Override
+    public boolean hasChunk(int x, int z) {
+        return host.getChunkSource().getChunkNow(x, z) != null;
+    }
+
+    @Override
+    public int getHeight(Heightmap.Types type, int x, int z) {
+        return loaded(x >> 4, z >> 4).getHeight(type, x & 15, z & 15) + 1;
+    }
+
+    @Override
+    public int getSkyDarken() {
+        return host.getSkyDarken();
+    }
+
+    @Override
+    public BiomeManager getBiomeManager() {
+        return host.getBiomeManager();
+    }
+
+    @Override
+    public Holder<Biome> getUncachedNoiseBiome(int x, int y, int z) {
+        return loaded(x >> 2, z >> 2).getNoiseBiome(x, y, z);
+    }
+
+    @Override
+    public boolean isClientSide() {
+        return false;
+    }
+
+    @Override
+    public int getSeaLevel() {
+        return host.getSeaLevel();
+    }
+
+    @Override
+    public DimensionType dimensionType() {
+        return host.dimensionType();
+    }
+
+    @Override
+    public RegistryAccess registryAccess() {
+        return host.registryAccess();
+    }
+
+    @Override
+    public FeatureFlagSet enabledFeatures() {
+        return host.enabledFeatures();
+    }
+
+    @Override
+    public EnvironmentAttributeReader environmentAttributes() {
+        return host.environmentAttributes();
+    }
+
+    @Override
+    public LevelLightEngine getLightEngine() {
+        return host.getLightEngine();
+    }
+
+    @Override
+    public WorldBorder getWorldBorder() {
+        return host.getWorldBorder();
+    }
+
+    @Override
+    public RestorationPlacementView getChunkForCollisions(int x, int z) {
+        loaded(x, z);
+        return this;
+    }
+
+    @Override
+    public List<VoxelShape> getEntityCollisions(@Nullable Entity source, AABB area) {
+        return host.getEntityCollisions(source, area);
+    }
 }

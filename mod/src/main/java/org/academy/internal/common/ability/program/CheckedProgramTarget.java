@@ -6,7 +6,7 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.projectile.Projectile;
 import net.minecraft.world.phys.Vec3;
-import org.academy.api.common.ability.program.*;
+import org.academy.api.common.ability.program.ProgramFactor;
 import org.academy.api.server.ability.program.PrecisionTarget;
 import org.academy.api.server.ability.program.ProgramSpacePolicy;
 import org.jspecify.annotations.Nullable;
@@ -82,13 +82,35 @@ public final class CheckedProgramTarget implements PrecisionTarget {
         return ProgramReach.action(player).contains(point) && (!query || ProgramReach.query(player).contains(point));
     }
 
-    @Override public ServerPlayer caster() { return player; }
-    @Override public ServerLevel level() { return level; }
-    @Override public @Nullable Entity entity() { return entity; }
-    @Override public Vec3 origin() { return origin; }
+    public static @Nullable PrecisionTarget current(Entity actor) {
+        var target = ACTIVE.isBound() ? ACTIVE.get() : null;
+        return target != null && target.player == actor ? target : null;
+    }
 
-    @Override public boolean valid() {
-        if (player.level() != home || !player.isAlive() || player.hasDisconnected() || player.isSpectator()) return false;
+    @Override
+    public ServerPlayer caster() {
+        return player;
+    }
+
+    @Override
+    public ServerLevel level() {
+        return level;
+    }
+
+    @Override
+    public @Nullable Entity entity() {
+        return entity;
+    }
+
+    @Override
+    public Vec3 origin() {
+        return origin;
+    }
+
+    @Override
+    public boolean valid() {
+        if (player.level() != home || !player.isAlive() || player.hasDisconnected() || player.isSpectator())
+            return false;
         if (projection != null && !projection.available(player, false)) return false;
         return entity == null ? allowed(origin) : entity.level() == level && entity.isAlive() && !entity.isRemoved()
                 && !entity.isSpectator() && level.getEntity(entity.getUUID()) == entity && allowed(entity.position());
@@ -101,15 +123,14 @@ public final class CheckedProgramTarget implements PrecisionTarget {
                 && (level == home && local(player, point, query) || ProgramSpacePolicy.canProject(player));
     }
 
-    @Override public boolean permits(Vec3 point) { return valid() && allowed(point); }
-
-    @Override public <T extends @Nullable Object> T within(Supplier<T> operation) {
-        if (!valid()) throw ProgramProjection.unavailable();
-        return ScopedValue.where(ACTIVE, this).call(operation::get);
+    @Override
+    public boolean permits(Vec3 point) {
+        return valid() && allowed(point);
     }
 
-    public static @Nullable PrecisionTarget current(Entity actor) {
-        var target = ACTIVE.isBound() ? ACTIVE.get() : null;
-        return target != null && target.player == actor ? target : null;
+    @Override
+    public <T extends @Nullable Object> T within(Supplier<T> operation) {
+        if (!valid()) throw ProgramProjection.unavailable();
+        return ScopedValue.where(ACTIVE, this).call(operation::get);
     }
 }

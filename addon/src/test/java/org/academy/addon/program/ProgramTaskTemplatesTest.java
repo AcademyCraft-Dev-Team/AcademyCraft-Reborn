@@ -29,6 +29,27 @@ class ProgramTaskTemplatesTest {
     static void registerAddonDefinitions() {
         AddonProgramTestSetup.setup();
     }
+
+    private static AbilityProgram advanced(ProgramEditors.Kind kind) {
+        var definition = definition(kind);
+        return PROGRAM_EDITORS.create(empty(definition), definition, PROGRAM_EDITORS.requiredCapabilities(definition, kind), kind);
+    }
+
+    private static ProgramGraph.Node node(AbilityProgram program, Identifier type) {
+        return program.graph().nodes().stream().filter(node -> node.type().equals(type)).findFirst().orElseThrow();
+    }
+
+    private static ProgramCatalogs.Definition definition(ProgramEditors.Kind kind) {
+        return kind.advanced() && kind != ProgramEditors.Kind.CONSTRUCTION_CUT_INTERFERENCE
+                ? AddonProgramFixture.require(kind.category())
+                : PROGRAM_CATALOGS.require(kind.category());
+    }
+
+    private static AbilityProgram empty(ProgramCatalogs.Definition definition) {
+        return new AbilityProgram(AbilityProgram.CURRENT_SCHEMA_VERSION, UUID.randomUUID(), "editable task",
+                definition.category(), ProgramGraph.EMPTY, ProgramEditorLayout.EMPTY);
+    }
+
     @Test
     void everyTaskIsAnEditableStandardGraphForItsActualCategory() {
         assertEquals(21, ProgramEditors.Kind.values().length);
@@ -81,9 +102,9 @@ class ProgramTaskTemplatesTest {
             var expected = kinds.stream()
                     .filter(kind -> !kind.advanced() || kind == ProgramEditors.Kind.CONSTRUCTION_FILTERED_BLOCK)
                     .filter(kind -> PROGRAM_EDITORS.create(
-                            empty(definition), definition, allRequired, kind).graph().nodes().stream()
-                    .allMatch(node -> assertEntry(definition.editorCatalog(), node.type()).presentationStatus()
-                            == ProgramCatalogs.PresentationStatus.AVAILABLE)).toList();
+                                    empty(definition), definition, allRequired, kind).graph().nodes().stream()
+                            .allMatch(node -> assertEntry(definition.editorCatalog(), node.type()).presentationStatus()
+                                    == ProgramCatalogs.PresentationStatus.AVAILABLE)).toList();
             assertEquals(expected, offered);
             assertEquals(offered.stream().filter(kind -> PROGRAM_EDITORS.requiredCapabilities(definition, kind).isEmpty()).toList(),
                     PROGRAM_EDITORS.available(definition, Set.of()));
@@ -158,15 +179,6 @@ class ProgramTaskTemplatesTest {
         assertEquals("energy", recharge.configuration().getAsJsonObject().get("mode").getAsString());
         assertTrue(charging.graph().edges().contains(new ProgramGraph.Edge(
                 new ProgramGraph.Endpoint(blocks.id(), "result"), new ProgramGraph.Endpoint(recharge.id(), "blocks"))));
-    }
-
-    private static AbilityProgram advanced(ProgramEditors.Kind kind) {
-        var definition = definition(kind);
-        return PROGRAM_EDITORS.create(empty(definition), definition, PROGRAM_EDITORS.requiredCapabilities(definition, kind), kind);
-    }
-
-    private static ProgramGraph.Node node(AbilityProgram program, Identifier type) {
-        return program.graph().nodes().stream().filter(node -> node.type().equals(type)).findFirst().orElseThrow();
     }
 
     @Test
@@ -248,20 +260,9 @@ class ProgramTaskTemplatesTest {
         assertTrue(edited.orElseThrow().validation().valid());
         var independent = PROGRAM_EDITORS.create(empty(definition), definition, capabilities, kind);
         assertEquals(3.0, independent.graph().nodes().stream().filter(node -> node.type().equals(
-                CommonProgramNodeIds.FLOAT_CONSTANT)).findFirst().orElseThrow().configuration()
+                        CommonProgramNodeIds.FLOAT_CONSTANT)).findFirst().orElseThrow().configuration()
                 .getAsJsonObject().get("value").getAsDouble(), 1E-9);
         assertEquals("integer", assertEntry(definition.editorCatalog(), CommonProgramNodeIds.SCALAR_CONSTANT)
                 .defaultConfiguration().getAsJsonObject().get("type").getAsString());
-    }
-
-    private static ProgramCatalogs.Definition definition(ProgramEditors.Kind kind) {
-        return kind.advanced() && kind != ProgramEditors.Kind.CONSTRUCTION_CUT_INTERFERENCE
-                ? AddonProgramFixture.require(kind.category())
-                : PROGRAM_CATALOGS.require(kind.category());
-    }
-
-    private static AbilityProgram empty(ProgramCatalogs.Definition definition) {
-        return new AbilityProgram(AbilityProgram.CURRENT_SCHEMA_VERSION, UUID.randomUUID(), "editable task",
-                definition.category(), ProgramGraph.EMPTY, ProgramEditorLayout.EMPTY);
     }
 }

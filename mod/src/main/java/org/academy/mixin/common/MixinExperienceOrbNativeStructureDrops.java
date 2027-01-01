@@ -13,7 +13,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 public abstract class MixinExperienceOrbNativeStructureDrops {
     @Inject(method = "awardWithDirection", at = @At("HEAD"), cancellable = true)
     private static void academy$captureNativeMiningExperience(ServerLevel level, Vec3 position, Vec3 direction,
-                                                               int amount, CallbackInfo callback) {
+                                                              int amount, CallbackInfo callback) {
         if (NativeStructureBreakDrops.tryCaptureExperience(level, position, direction, amount)) callback.cancel();
     }
 }

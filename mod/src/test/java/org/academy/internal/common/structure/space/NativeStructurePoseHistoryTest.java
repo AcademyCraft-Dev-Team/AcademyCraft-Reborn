@@ -7,6 +7,10 @@ import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.*;
 
 class NativeStructurePoseHistoryTest {
+    private static StructurePose pose(double x) {
+        return StructurePose.identity(new Vec3(x, 80, 2));
+    }
+
     @Test
     void observationIsUsableThroughSixTicksButNotSeven() {
         var history = new NativeStructurePoseHistory();
@@ -90,9 +94,5 @@ class NativeStructurePoseHistoryTest {
         assertEquals(pose(1), history.find(101, 20, 7).orElseThrow().pose());
         history.clear();
         assertTrue(history.find(101, 20, 7).isEmpty());
-    }
-
-    private static StructurePose pose(double x) {
-        return StructurePose.identity(new Vec3(x, 80, 2));
     }
 }

@@ -4,27 +4,12 @@ import com.google.gson.JsonObject;
 import net.minecraft.resources.Identifier;
 import org.academy.AcademyCraft;
 import org.academy.addon.program.AddonProgramFixture;
-import org.academy.api.common.ability.program.ProgramActionTransaction;
-import org.academy.api.common.ability.program.ProgramBlockPosition;
-import org.academy.api.common.ability.program.ProgramDirection;
-import org.academy.api.common.ability.program.ProgramFactor;
-import org.academy.api.common.ability.program.ProgramGraph;
-import org.academy.api.common.ability.program.ProgramNodeStep;
-import org.academy.api.common.ability.program.ProgramValue;
-import org.academy.api.common.ability.program.ProgramValueTypes;
-import org.academy.api.common.ability.program.ProgramVector;
-import org.academy.api.common.ability.program.ProgramVmResult;
-import org.academy.api.common.ability.program.ProgramWorldPosition;
+import org.academy.api.common.ability.program.*;
 import org.academy.api.common.ability.program.registry.CommonProgramNodeIds;
 import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.Test;
 
-import java.util.ArrayList;
-import java.util.List;
-import java.util.Map;
-import java.util.Optional;
-import java.util.Set;
-import java.util.UUID;
+import java.util.*;
 
 import static org.academy.AcademyServices.PROGRAM_RUNTIME;
 import static org.academy.addon.program.AddonProgramFixture.assertCompiled;
@@ -32,6 +17,47 @@ import static org.academy.addon.program.AddonProgramFixture.assertNode;
 import static org.junit.jupiter.api.Assertions.*;
 
 class DarkmatterProgramExecutionBridgeTest {
+    private static ProgramGraph.Node node(
+            int id,
+            Identifier type,
+            JsonObject configuration
+    ) {
+        var nodeType = AddonProgramFixture.require(
+                DarkmatterProgramNodeCatalog.DARKMATTER).nodeLookup().find(type);
+        assertNotNull(nodeType, type.toString());
+        return new ProgramGraph.Node(id, type, nodeType.schemaVersion(), configuration);
+    }
+
+    private static JsonObject powerConfiguration() {
+        var configuration = new JsonObject();
+        configuration.addProperty("power", 2);
+        return configuration;
+    }
+
+    private static JsonObject directionConfiguration() {
+        var configuration = new JsonObject();
+        configuration.addProperty("x", 0.0);
+        configuration.addProperty("y", 0.0);
+        configuration.addProperty("z", 1.0);
+        return configuration;
+    }
+
+    private static JsonObject worldPositionConfiguration() {
+        var configuration = new JsonObject();
+        configuration.addProperty("dimension", "minecraft:overworld");
+        configuration.addProperty("x", 4.5);
+        configuration.addProperty("y", 70.0);
+        configuration.addProperty("z", -2.5);
+        return configuration;
+    }
+
+    private static ProgramGraph.Edge edgeToSkill(String fromPort, String toPort) {
+        return new ProgramGraph.Edge(
+                new ProgramGraph.Endpoint(1, fromPort),
+                new ProgramGraph.Endpoint(2, toPort)
+        );
+    }
+
     @Test
     void definitionExposesCategoryNodesAndCapabilityBounds() {
         var definition = AddonProgramFixture.require(
@@ -124,8 +150,8 @@ class DarkmatterProgramExecutionBridgeTest {
                         node(1, collection, new JsonObject()),
                         node(2, DarkmatterProgramNodeIds.DISASSEMBLE, powerConfiguration())
                 ), List.of(
-                        edgeToSkill("value", "targets")
-                )
+                edgeToSkill("value", "targets")
+        )
         );
         var definition = AddonProgramFixture.require(DarkmatterProgramNodeCatalog.DARKMATTER);
         var compiled = assertCompiled(definition.compile(graph, Set.of(DarkmatterProgramCapabilities.DISASSEMBLE)));
@@ -143,47 +169,6 @@ class DarkmatterProgramExecutionBridgeTest {
         assertEquals(targets.values(), runtime.disassemblyTargets);
         assertEquals(List.of("disassemble:2.0"), runtime.applied);
         transaction.release();
-    }
-
-    private static ProgramGraph.Node node(
-            int id,
-            Identifier type,
-            JsonObject configuration
-    ) {
-        var nodeType = AddonProgramFixture.require(
-                DarkmatterProgramNodeCatalog.DARKMATTER).nodeLookup().find(type);
-        assertNotNull(nodeType, type.toString());
-        return new ProgramGraph.Node(id, type, nodeType.schemaVersion(), configuration);
-    }
-
-    private static JsonObject powerConfiguration() {
-        var configuration = new JsonObject();
-        configuration.addProperty("power", 2);
-        return configuration;
-    }
-
-    private static JsonObject directionConfiguration() {
-        var configuration = new JsonObject();
-        configuration.addProperty("x", 0.0);
-        configuration.addProperty("y", 0.0);
-        configuration.addProperty("z", 1.0);
-        return configuration;
-    }
-
-    private static JsonObject worldPositionConfiguration() {
-        var configuration = new JsonObject();
-        configuration.addProperty("dimension", "minecraft:overworld");
-        configuration.addProperty("x", 4.5);
-        configuration.addProperty("y", 70.0);
-        configuration.addProperty("z", -2.5);
-        return configuration;
-    }
-
-    private static ProgramGraph.Edge edgeToSkill(String fromPort, String toPort) {
-        return new ProgramGraph.Edge(
-                new ProgramGraph.Endpoint(1, fromPort),
-                new ProgramGraph.Endpoint(2, toPort)
-        );
     }
 
     private static final class FakeRuntime implements DarkmatterProgramRuntime {

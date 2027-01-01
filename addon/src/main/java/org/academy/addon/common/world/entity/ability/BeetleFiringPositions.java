@@ -21,30 +21,6 @@ final class BeetleFiringPositions {
     private int detourUntil;
     private int retryAt;
 
-    boolean isIdle() {
-        return detourUntil == 0;
-    }
-
-    @Nullable LivingEntity acquire(DarkmatterBeetle beetle, List<LivingEntity> ranked,
-                                    boolean homing, boolean flying, double speed) {
-        var visible = firstClear(ranked, beetle.tickCount / SCAN_INTERVAL, candidate ->
-                DarkmatterCreatureProjectile.hasClearShot(beetle, beetle.position(),
-                        candidate.getBoundingBox().getCenter(), homing));
-        if (visible != null || ranked.isEmpty()) {
-            detourUntil = 0;
-            retryAt = 0;
-            return visible;
-        }
-        if (beetle.tickCount < retryAt) return null;
-        if (isIdle()) detourUntil = beetle.tickCount + DETOUR_TICKS;
-        if (beetle.tickCount >= detourUntil || !reposition(beetle, ranked.getFirst(), homing, flying, speed)) {
-            beetle.getNavigation().stop();
-            detourUntil = 0;
-            retryAt = beetle.tickCount + RETRY_TICKS;
-        }
-        return null;
-    }
-
     static <T> @Nullable T firstClear(List<T> ranked, int scan, Predicate<T> clear) {
 
         int fixed = MAX_PROBES / 2;
@@ -95,5 +71,29 @@ final class BeetleFiringPositions {
             positions.add(BlockPos.containing(target.add(radial.scale(5)).add(0, 3, 0)));
         }
         return positions;
+    }
+
+    boolean isIdle() {
+        return detourUntil == 0;
+    }
+
+    @Nullable LivingEntity acquire(DarkmatterBeetle beetle, List<LivingEntity> ranked,
+                                   boolean homing, boolean flying, double speed) {
+        var visible = firstClear(ranked, beetle.tickCount / SCAN_INTERVAL, candidate ->
+                DarkmatterCreatureProjectile.hasClearShot(beetle, beetle.position(),
+                        candidate.getBoundingBox().getCenter(), homing));
+        if (visible != null || ranked.isEmpty()) {
+            detourUntil = 0;
+            retryAt = 0;
+            return visible;
+        }
+        if (beetle.tickCount < retryAt) return null;
+        if (isIdle()) detourUntil = beetle.tickCount + DETOUR_TICKS;
+        if (beetle.tickCount >= detourUntil || !reposition(beetle, ranked.getFirst(), homing, flying, speed)) {
+            beetle.getNavigation().stop();
+            detourUntil = 0;
+            retryAt = beetle.tickCount + RETRY_TICKS;
+        }
+        return null;
     }
 }

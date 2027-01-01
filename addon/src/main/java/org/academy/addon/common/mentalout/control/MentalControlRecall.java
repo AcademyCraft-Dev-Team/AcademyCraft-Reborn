@@ -1,11 +1,10 @@
 package org.academy.addon.common.mentalout.control;
 
-import org.academy.addon.registry.AddonSkills;
-
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.phys.AABB;
+import org.academy.addon.registry.AddonSkills;
 import org.jspecify.annotations.Nullable;
 
 import java.util.*;

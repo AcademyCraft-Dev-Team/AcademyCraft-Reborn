@@ -4,7 +4,6 @@ import com.mojang.blaze3d.platform.NativeImage
 import com.mojang.blaze3d.systems.RenderSystem
 import com.mojang.renderpearl.api.textures.GpuTextureView
 import net.minecraft.client.Minecraft
-import net.minecraft.client.renderer.texture.DynamicTexture
 import net.minecraft.resources.Identifier
 import org.academy.api.client.gui.texture.IdentifierTextureSource
 import org.academy.api.client.gui.texture.TextureSource
@@ -14,6 +13,9 @@ import java.nio.file.Path
 
 class MinecraftUiEnvironment : UiEnvironment {
     private val mc get() = Minecraft.getInstance()
+
+    override val itemRenderer: UiItemRenderer = MinecraftItemRenderer()
+    override val dynamicTextures = DynamicUiTextures()
 
     override val guiScaledWidth: Int get() = mc.window.guiScaledWidth
     override val guiScaledHeight: Int get() = mc.window.guiScaledHeight
@@ -33,17 +35,23 @@ class MinecraftUiEnvironment : UiEnvironment {
         mc.resourceManager.getResource(Identifier.fromNamespaceAndPath(namespace, path)).map { it.open() }.orElse(null)
 
     override fun loadTexture(identifier: Identifier): GpuTextureView =
-        mc.textureManager.getTexture(identifier).getTextureView()
+        dynamicTextures[identifier]?.view ?: mc.textureManager.getTexture(identifier).getTextureView()
 
-    override fun resolveTexture(identifier: Identifier): ResolvedTexture? {
+    override fun resolveTexture(identifier: Identifier): ResolvedTexture {
+        dynamicTextures[identifier]?.let { return it }
         val texture = mc.textureManager.getTexture(identifier)
         return ResolvedTexture(texture.getTextureView(), texture.getSampler())
     }
 
     override fun createDynamicTextureSource(identifier: Identifier, bytes: ByteArray): TextureSource {
         val image = NativeImage.read(ByteArrayInputStream(bytes))
-        val texture = DynamicTexture({ "academy_${identifier.namespace}_${identifier.path}" }, image)
-        mc.textureManager.register(identifier, texture)
+        val texture = UiImageTexture.create("academy_${identifier.namespace}_${identifier.path}", image)
+        try {
+            dynamicTextures.stage(identifier, ResolvedTexture(texture.getTextureView(), texture.getSampler()), texture)
+        } catch (failure: Throwable) {
+            texture.close()
+            throw failure
+        }
         return IdentifierTextureSource(identifier, this)
     }
 

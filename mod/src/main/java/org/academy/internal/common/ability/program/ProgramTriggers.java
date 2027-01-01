@@ -1,18 +1,18 @@
 package org.academy.internal.common.ability.program;
 
-import org.academy.api.common.ability.program.compile.CompiledProgram;
-import org.academy.internal.common.ability.program.registry.CommonProgramNodeCatalog;
-import org.academy.api.common.ability.program.registry.CommonProgramNodeIds;
-import com.mojang.serialization.JsonOps;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.DataResult;
+import com.mojang.serialization.JsonOps;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
-import org.academy.AcademyCraft;
-import org.academy.internal.server.ability.AbilitySystemServer;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerPlayer;
+import org.academy.AcademyCraft;
 import org.academy.api.common.ability.program.AbilityProgram;
 import org.academy.api.common.ability.program.ProgramGraph;
+import org.academy.api.common.ability.program.compile.CompiledProgram;
+import org.academy.api.common.ability.program.registry.CommonProgramNodeIds;
+import org.academy.internal.common.ability.program.registry.CommonProgramNodeCatalog;
+import org.academy.internal.server.ability.AbilitySystemServer;
 import org.jspecify.annotations.Nullable;
 
 import java.util.HashMap;
@@ -22,10 +22,10 @@ import java.util.UUID;
 
 public final class ProgramTriggers {
     public static final int DEFAULT_LOOP_INTERVAL = 40;
-    private static final Map<HealthLatchKey, Boolean> HEALTH_LATCHES = new HashMap<>();
-    private static final Map<HealthLatchKey, ThresholdSample> THRESHOLD_SAMPLES = new HashMap<>();
     public static final Identifier RESOURCE_THRESHOLD = AcademyCraft.academy("program/core/flow/resource_threshold");
     public static final Identifier SKILL_TRIGGER = AcademyCraft.academy("program/core/flow/skill_trigger");
+    private static final Map<HealthLatchKey, Boolean> HEALTH_LATCHES = new HashMap<>();
+    private static final Map<HealthLatchKey, ThresholdSample> THRESHOLD_SAMPLES = new HashMap<>();
 
     private ProgramTriggers() {
     }
@@ -232,15 +232,15 @@ public final class ProgramTriggers {
     }
 
     public record ThresholdConfiguration(String resource, boolean above, double threshold) {
-        private static final Codec<String> RESOURCE_CODEC = Codec.STRING.validate(value -> switch (value) {
-            case "hp", "cp", "sp", "mp" -> DataResult.success(value);
-            default -> DataResult.error(() -> "Unknown threshold resource " + value);
-        });
         public static final Codec<ThresholdConfiguration> CODEC = RecordCodecBuilder.create(instance -> instance.group(
                 RESOURCE_CODEC.fieldOf("resource").forGetter(ThresholdConfiguration::resource),
                 Codec.BOOL.fieldOf("above").forGetter(ThresholdConfiguration::above),
                 Codec.doubleRange(0, Double.MAX_VALUE).fieldOf("threshold").forGetter(ThresholdConfiguration::threshold)
         ).apply(instance, ThresholdConfiguration::new));
+        private static final Codec<String> RESOURCE_CODEC = Codec.STRING.validate(value -> switch (value) {
+            case "hp", "cp", "sp", "mp" -> DataResult.success(value);
+            default -> DataResult.error(() -> "Unknown threshold resource " + value);
+        });
 
         boolean matches(ServerPlayer player) {
             var system = AbilitySystemServer.getSystem(player);

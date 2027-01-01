@@ -9,7 +9,8 @@ final class HumanoidProxyContact {
     private static final float[] PIVOT_X = {0, 0, -5f / 16, 5f / 16, -1.9f / 16, 1.9f / 16};
     private static final float[] PIVOT_Y = {0, 0, 2f / 16, 2f / 16, 12f / 16, 12f / 16};
 
-    private HumanoidProxyContact() { }
+    private HumanoidProxyContact() {
+    }
 
     static int select(Vector3fc effectContact, Matrix4fc modelRoot, Vector3f[] partMin, Vector3f[] partMax) {
         var point = new Matrix4f(modelRoot).invert().transformPosition(new Vector3f(effectContact));
@@ -24,7 +25,10 @@ final class HumanoidProxyContact {
             float dy = y - Math.clamp(y, min.y, max.y);
             float dz = point.z - Math.clamp(point.z, min.z, max.z);
             float distance = dx * dx + dy * dy + dz * dz;
-            if (distance < nearest) { nearest = distance; selected = part; }
+            if (distance < nearest) {
+                nearest = distance;
+                selected = part;
+            }
         }
         return selected;
     }

@@ -70,11 +70,10 @@ public final class TemporalRuntime implements TemporalService {
     );
     private static final Map<LevelTicks<?>, ScheduledQueueBinding<?>>
             SCHEDULED_QUEUE_BINDINGS = Collections.synchronizedMap(
-                    new WeakHashMap<>()
-            );
+            new WeakHashMap<>()
+    );
 
     private final MinecraftServer server;
-    private long serverClockTime = Long.MIN_VALUE;
     private final TemporalSavedData savedData;
     private final TemporalImmunityState transientImmunities =
             new TemporalImmunityState();
@@ -128,6 +127,7 @@ public final class TemporalRuntime implements TemporalService {
     private final ThreadLocal<Set<ResourceKey<Level>>> scaledCustomSpawnerStack =
             ThreadLocal.withInitial(HashSet::new);
     private final UUID clientStateSessionId = UUID.randomUUID();
+    private long serverClockTime = Long.MIN_VALUE;
     private Map<UUID, Integer> lastPublishedImmunityMasks = Map.of();
     private Map<UUID, Float> lastPublishedPlayerScales = Map.of();
     private long heartbeat;
@@ -140,6 +140,182 @@ public final class TemporalRuntime implements TemporalService {
         this.server = server;
         replayAdapters = new TemporalReplayAdapters(server);
         savedData = TemporalSavedData.get(server);
+    }
+
+    private static boolean hasImmunity(TemporalImmunityState state, UUID entityId, TemporalPauseSource source) {
+        return state.isImmune(entityId, source)
+                || source != source.immunityFamily() && state.isImmune(entityId, source.immunityFamily());
+    }
+
+    private static boolean hasTerminalImmunity(Entity entity, TemporalPauseSource source) {
+        return source == TemporalPauseSource.CONTROL_TERMINAL_DIMENSION
+                && ControlTerminalImmunity.carriesTerminal(entity);
+    }
+
+    public static EntityTickHook linkEntityTickHook() {
+        requireMergedHookCaller("linkEntityTickHook", ServerLevel.class, "MixinServerLevelTemporalScaling");
+        return TemporalRuntime::dispatchEntityTicksFromHook;
+    }
+
+    public static PlayerSimulationHook linkPlayerSimulationHook() {
+        requireMergedHookCaller("linkPlayerSimulationHook", ServerGamePacketListenerImpl.class,
+                "MixinServerGamePacketListenerTemporal");
+        return TemporalRuntime::dispatchPlayerSimulationTicksFromHook;
+    }
+
+    public static BlockEntityTickHook linkBlockEntityTickHook() {
+        requireMergedHookCaller("linkBlockEntityTickHook", Level.class, "MixinLevelTemporalScaling");
+        return TemporalRuntime::dispatchBlockEntityTicksFromHook;
+    }
+
+    public static NaturalSpawningHook linkNaturalSpawningHook() {
+        requireMergedHookCaller("linkNaturalSpawningHook", NaturalSpawner.class, "MixinNaturalSpawnerTemporalScaling");
+        return TemporalRuntime::dispatchNaturalSpawningTicksFromHook;
+    }
+
+    public static <T> boolean deferScheduledTickIfPaused(
+            LevelTicks<T> queue,
+            ScheduledTick<T> tick
+    ) {
+        requireHookCaller("deferScheduledTickIfPaused", LevelTicks.class);
+        ScheduledQueueBinding<T> binding;
+        synchronized (SCHEDULED_QUEUE_BINDINGS) {
+            @SuppressWarnings("unchecked")
+            var found = (ScheduledQueueBinding<T>) SCHEDULED_QUEUE_BINDINGS.get(queue);
+            binding = found;
+        }
+        if (binding == null || binding.runtime.stopped) return false;
+        return binding.runtime.deferScheduledTick(binding, tick);
+    }
+
+    private static int clampDiagnosticCount(long value) {
+        return (int) Math.clamp(value, 0L, Integer.MAX_VALUE);
+    }
+
+    private static String describeScope(TemporalScope scope) {
+        if (scope instanceof TemporalScope.Save) return "save";
+        if (scope instanceof TemporalScope.Dimension(var dimension)) {
+            return "dimension " + dimension.identifier();
+        }
+        if (scope instanceof TemporalScope.Sphere(var dimension, var center, var radius)) {
+            return String.format(
+                    Locale.ROOT,
+                    "sphere %s (%.1f, %.1f, %.1f) r=%.1f",
+                    dimension.identifier(),
+                    center.x,
+                    center.y,
+                    center.z,
+                    radius
+            );
+        }
+        if (scope instanceof TemporalScope.Entities(var entityIds)) {
+            return "entities " + entityIds.stream()
+                    .map(UUID::toString)
+                    .sorted()
+                    .collect(Collectors.joining(","));
+        }
+        return scope.toString();
+    }
+
+    private static double scheduledRelativeScale(
+            List<TemporalField> fields,
+            ServerLevel level,
+            BlockPos position,
+            TemporalChannel channel
+    ) {
+        var center = new Vec3(
+                position.getX() + 0.5D,
+                position.getY() + 0.5D,
+                position.getZ() + 0.5D
+        );
+        var scheduledScale = TemporalFieldResolver.resolve(
+                fields,
+                level.dimension(),
+                center,
+                channel,
+                ignored -> false
+        );
+        var levelClockScale = TemporalFieldResolver.resolve(
+                fields,
+                level.dimension(),
+                null,
+                TemporalChannel.LEVEL_CLOCK,
+                ignored -> false
+        );
+        return TemporalScheduledTickMath.relativeScale(
+                scheduledScale,
+                levelClockScale
+        );
+    }
+
+    private static @Nullable TemporalChannel scheduledChannel(
+            ServerLevel level,
+            LevelTicks<?> queue
+    ) {
+        if (queue == level.getBlockTicks()) return TemporalChannel.SCHEDULED_BLOCK;
+        if (queue == level.getFluidTicks()) return TemporalChannel.SCHEDULED_FLUID;
+        return null;
+    }
+
+    private static @Nullable TemporalChannel scheduledChannel(Object type) {
+        if (type instanceof Block) return TemporalChannel.SCHEDULED_BLOCK;
+        if (type instanceof Fluid) return TemporalChannel.SCHEDULED_FLUID;
+        return null;
+    }
+
+    private static LevelTicks<?> scheduledQueue(
+            ServerLevel level,
+            TemporalChannel channel
+    ) {
+        return channel == TemporalChannel.SCHEDULED_BLOCK
+                ? level.getBlockTicks() : level.getFluidTicks();
+    }
+
+    @SuppressWarnings({"unchecked", "rawtypes"})
+    private static boolean lacksScheduledTickUnchecked(
+            LevelTicks<?> queue,
+            BlockPos position,
+            Object type
+    ) {
+        return !((LevelTicks) queue).hasScheduledTick(position, type);
+    }
+
+    private static void requireAcademyStateCaller(String entryMethod) {
+        var caller = stateCallerAfter(entryMethod);
+        if (!caller.isAcademy()) {
+            throw new SecurityException("Unauthorized temporal state mutation.");
+        }
+    }
+
+    private static void requireHookCaller(String entryMethod, Class<?> targetClass) {
+        var caller = stateCallerAfter(entryMethod);
+        if (!caller.isOriginalClass(targetClass) && !caller.isAcademy()) {
+            throw new SecurityException("Unauthorized temporal lifecycle invocation.");
+        }
+    }
+
+    private static void requireMergedHookCaller(String entryMethod, Class<?> targetClass, String mixin) {
+        var caller = stateCallerAfter(entryMethod);
+        if (caller.declaringClass() != targetClass || !caller.isAcademy()
+                || !CallerAuthority.isMergedFrom(caller, "org.academy.mixin.common." + mixin)) {
+            throw new SecurityException("Unauthorized temporal hook linkage.");
+        }
+    }
+
+    private static CallerAuthority.Caller stateCallerAfter(String entryMethod) {
+        return CallerAuthority.after(TemporalRuntime.class, entryMethod);
+    }
+
+    private static CallerAuthority.Origin leaseOwnerAfterAcquire(String entryMethod) {
+        return CallerAuthority.after(TemporalRuntime.class, entryMethod, TemporalService.class, TemporalApi.class).origin();
+    }
+
+    private static CallerAuthority.Caller leaseCallerAfterClose() {
+        return CallerAuthority.after(Lease.class, "close");
+    }
+
+    private static CallerAuthority.Caller fieldLeaseCallerAfterClose() {
+        return CallerAuthority.after(FieldLease.class, "close");
     }
 
     @Override
@@ -564,18 +740,8 @@ public final class TemporalRuntime implements TemporalService {
     public boolean isRateImmune(@Nullable Entity entity, TemporalPauseSource source) {
         return !stopped && entity != null && entity.level().getServer() == server
                 && (TemporalPlayerImmunity.isAutomatic(entity)
-                    || hasTerminalImmunity(entity, source)
-                    || hasImmunity(transientRateImmunities, entity.getUUID(), source));
-    }
-
-    private static boolean hasImmunity(TemporalImmunityState state, UUID entityId, TemporalPauseSource source) {
-        return state.isImmune(entityId, source)
-                || source != source.immunityFamily() && state.isImmune(entityId, source.immunityFamily());
-    }
-
-    private static boolean hasTerminalImmunity(Entity entity, TemporalPauseSource source) {
-        return source == TemporalPauseSource.CONTROL_TERMINAL_DIMENSION
-                && ControlTerminalImmunity.carriesTerminal(entity);
+                || hasTerminalImmunity(entity, source)
+                || hasImmunity(transientRateImmunities, entity.getUUID(), source));
     }
 
     @Override
@@ -602,16 +768,6 @@ public final class TemporalRuntime implements TemporalService {
         return dispatchEntityTicksFromHook(level, entity);
     }
 
-    public static EntityTickHook linkEntityTickHook() {
-        requireMergedHookCaller("linkEntityTickHook", ServerLevel.class, "MixinServerLevelTemporalScaling");
-        return TemporalRuntime::dispatchEntityTicksFromHook;
-    }
-
-    @FunctionalInterface
-    public interface EntityTickHook {
-        boolean dispatch(TemporalRuntime runtime, ServerLevel level, Entity entity);
-    }
-
     private boolean dispatchEntityTicksFromHook(ServerLevel level, Entity entity) {
         requireServerThread();
         if (stopped || level.getServer() != server || entity.isRemoved()) return false;
@@ -626,10 +782,10 @@ public final class TemporalRuntime implements TemporalService {
         var logicalTicks = entity instanceof ServerPlayer player
                 ? playerTickPlan(player, scale).logicalTicks()
                 : logicalTicks(
-                        entityTickAccumulators,
-                        entityId,
-                        scale
-                );
+                entityTickAccumulators,
+                entityId,
+                scale
+        );
         if (logicalTicks == 1) return false;
         if (logicalTicks == 0) return true;
 
@@ -654,17 +810,6 @@ public final class TemporalRuntime implements TemporalService {
                 ServerGamePacketListenerImpl.class
         );
         dispatchPlayerSimulationTicksFromHook(player, vanillaPlayerTick);
-    }
-
-    public static PlayerSimulationHook linkPlayerSimulationHook() {
-        requireMergedHookCaller("linkPlayerSimulationHook", ServerGamePacketListenerImpl.class,
-                "MixinServerGamePacketListenerTemporal");
-        return TemporalRuntime::dispatchPlayerSimulationTicksFromHook;
-    }
-
-    @FunctionalInterface
-    public interface PlayerSimulationHook {
-        void dispatch(TemporalRuntime runtime, ServerPlayer player, Runnable vanillaPlayerTick);
     }
 
     private void dispatchPlayerSimulationTicksFromHook(ServerPlayer player, Runnable vanillaPlayerTick) {
@@ -708,16 +853,6 @@ public final class TemporalRuntime implements TemporalService {
     ) {
         requireHookCaller("dispatchBlockEntityTicks", Level.class);
         dispatchBlockEntityTicksFromHook(level, ticker);
-    }
-
-    public static BlockEntityTickHook linkBlockEntityTickHook() {
-        requireMergedHookCaller("linkBlockEntityTickHook", Level.class, "MixinLevelTemporalScaling");
-        return TemporalRuntime::dispatchBlockEntityTicksFromHook;
-    }
-
-    @FunctionalInterface
-    public interface BlockEntityTickHook {
-        void dispatch(TemporalRuntime runtime, ServerLevel level, TickingBlockEntity ticker);
     }
 
     private void dispatchBlockEntityTicksFromHook(ServerLevel level, TickingBlockEntity ticker) {
@@ -896,16 +1031,6 @@ public final class TemporalRuntime implements TemporalService {
         dispatchNaturalSpawningTicksFromHook(level, position, vanillaSpawnTick);
     }
 
-    public static NaturalSpawningHook linkNaturalSpawningHook() {
-        requireMergedHookCaller("linkNaturalSpawningHook", NaturalSpawner.class, "MixinNaturalSpawnerTemporalScaling");
-        return TemporalRuntime::dispatchNaturalSpawningTicksFromHook;
-    }
-
-    @FunctionalInterface
-    public interface NaturalSpawningHook {
-        void dispatch(TemporalRuntime runtime, ServerLevel level, BlockPos position, Runnable vanillaSpawnTick);
-    }
-
     private void dispatchNaturalSpawningTicksFromHook(ServerLevel level, BlockPos position, Runnable vanillaSpawnTick) {
         dispatchStochasticTicks(
                 level,
@@ -1065,21 +1190,6 @@ public final class TemporalRuntime implements TemporalService {
             binding.frozenRemaining.remove(key);
         }
         return TemporalScheduledTickMath.scaleNewDelay(delay, relativeScale);
-    }
-
-    public static <T> boolean deferScheduledTickIfPaused(
-            LevelTicks<T> queue,
-            ScheduledTick<T> tick
-    ) {
-        requireHookCaller("deferScheduledTickIfPaused", LevelTicks.class);
-        ScheduledQueueBinding<T> binding;
-        synchronized (SCHEDULED_QUEUE_BINDINGS) {
-            @SuppressWarnings("unchecked")
-            var found = (ScheduledQueueBinding<T>) SCHEDULED_QUEUE_BINDINGS.get(queue);
-            binding = found;
-        }
-        if (binding == null || binding.runtime.stopped) return false;
-        return binding.runtime.deferScheduledTick(binding, tick);
     }
 
     public void withChunkTicks(ServerLevel level, Runnable tickChunk) {
@@ -1407,35 +1517,6 @@ public final class TemporalRuntime implements TemporalService {
         );
     }
 
-    private static int clampDiagnosticCount(long value) {
-        return (int) Math.clamp(value, 0L, Integer.MAX_VALUE);
-    }
-
-    private static String describeScope(TemporalScope scope) {
-        if (scope instanceof TemporalScope.Save) return "save";
-        if (scope instanceof TemporalScope.Dimension(var dimension)) {
-            return "dimension " + dimension.identifier();
-        }
-        if (scope instanceof TemporalScope.Sphere(var dimension, var center, var radius)) {
-            return String.format(
-                    Locale.ROOT,
-                    "sphere %s (%.1f, %.1f, %.1f) r=%.1f",
-                    dimension.identifier(),
-                    center.x,
-                    center.y,
-                    center.z,
-                    radius
-            );
-        }
-        if (scope instanceof TemporalScope.Entities(var entityIds)) {
-            return "entities " + entityIds.stream()
-                    .map(UUID::toString)
-                    .sorted()
-                    .collect(Collectors.joining(","));
-        }
-        return scope.toString();
-    }
-
     private <T> ScheduledQueueBinding<T> bindScheduledQueue(
             LevelTicks<T> queue,
             ServerLevel level,
@@ -1610,69 +1691,6 @@ public final class TemporalRuntime implements TemporalService {
 
     private List<TemporalField> fieldSnapshot() {
         return List.copyOf(temporalFields.values());
-    }
-
-    private static double scheduledRelativeScale(
-            List<TemporalField> fields,
-            ServerLevel level,
-            BlockPos position,
-            TemporalChannel channel
-    ) {
-        var center = new Vec3(
-                position.getX() + 0.5D,
-                position.getY() + 0.5D,
-                position.getZ() + 0.5D
-        );
-        var scheduledScale = TemporalFieldResolver.resolve(
-                fields,
-                level.dimension(),
-                center,
-                channel,
-                ignored -> false
-        );
-        var levelClockScale = TemporalFieldResolver.resolve(
-                fields,
-                level.dimension(),
-                null,
-                TemporalChannel.LEVEL_CLOCK,
-                ignored -> false
-        );
-        return TemporalScheduledTickMath.relativeScale(
-                scheduledScale,
-                levelClockScale
-        );
-    }
-
-    private static @Nullable TemporalChannel scheduledChannel(
-            ServerLevel level,
-            LevelTicks<?> queue
-    ) {
-        if (queue == level.getBlockTicks()) return TemporalChannel.SCHEDULED_BLOCK;
-        if (queue == level.getFluidTicks()) return TemporalChannel.SCHEDULED_FLUID;
-        return null;
-    }
-
-    private static @Nullable TemporalChannel scheduledChannel(Object type) {
-        if (type instanceof Block) return TemporalChannel.SCHEDULED_BLOCK;
-        if (type instanceof Fluid) return TemporalChannel.SCHEDULED_FLUID;
-        return null;
-    }
-
-    private static LevelTicks<?> scheduledQueue(
-            ServerLevel level,
-            TemporalChannel channel
-    ) {
-        return channel == TemporalChannel.SCHEDULED_BLOCK
-                ? level.getBlockTicks() : level.getFluidTicks();
-    }
-
-    @SuppressWarnings({"unchecked", "rawtypes"})
-    private static boolean lacksScheduledTickUnchecked(
-            LevelTicks<?> queue,
-            BlockPos position,
-            Object type
-    ) {
-        return !((LevelTicks) queue).hasScheduledTick(position, type);
     }
 
     private double resolveScale(
@@ -2019,42 +2037,30 @@ public final class TemporalRuntime implements TemporalService {
         }
     }
 
-    private static void requireAcademyStateCaller(String entryMethod) {
-        var caller = stateCallerAfter(entryMethod);
-        if (!caller.isAcademy()) {
-            throw new SecurityException("Unauthorized temporal state mutation.");
-        }
+    private enum ForcedTickReason {
+        SERVER_LEVEL,
+        SERVER_HEARTBEAT,
+        WALL_CLOCK_DEBT
     }
 
-    private static void requireHookCaller(String entryMethod, Class<?> targetClass) {
-        var caller = stateCallerAfter(entryMethod);
-        if (!caller.isOriginalClass(targetClass) && !caller.isAcademy()) {
-            throw new SecurityException("Unauthorized temporal lifecycle invocation.");
-        }
+    @FunctionalInterface
+    public interface EntityTickHook {
+        boolean dispatch(TemporalRuntime runtime, ServerLevel level, Entity entity);
     }
 
-    private static void requireMergedHookCaller(String entryMethod, Class<?> targetClass, String mixin) {
-        var caller = stateCallerAfter(entryMethod);
-        if (caller.declaringClass() != targetClass || !caller.isAcademy()
-                || !CallerAuthority.isMergedFrom(caller, "org.academy.mixin.common." + mixin)) {
-            throw new SecurityException("Unauthorized temporal hook linkage.");
-        }
+    @FunctionalInterface
+    public interface PlayerSimulationHook {
+        void dispatch(TemporalRuntime runtime, ServerPlayer player, Runnable vanillaPlayerTick);
     }
 
-    private static CallerAuthority.Caller stateCallerAfter(String entryMethod) {
-        return CallerAuthority.after(TemporalRuntime.class, entryMethod);
+    @FunctionalInterface
+    public interface BlockEntityTickHook {
+        void dispatch(TemporalRuntime runtime, ServerLevel level, TickingBlockEntity ticker);
     }
 
-    private static CallerAuthority.Origin leaseOwnerAfterAcquire(String entryMethod) {
-        return CallerAuthority.after(TemporalRuntime.class, entryMethod, TemporalService.class, TemporalApi.class).origin();
-    }
-
-    private static CallerAuthority.Caller leaseCallerAfterClose() {
-        return CallerAuthority.after(Lease.class, "close");
-    }
-
-    private static CallerAuthority.Caller fieldLeaseCallerAfterClose() {
-        return CallerAuthority.after(FieldLease.class, "close");
+    @FunctionalInterface
+    public interface NaturalSpawningHook {
+        void dispatch(TemporalRuntime runtime, ServerLevel level, BlockPos position, Runnable vanillaSpawnTick);
     }
 
     private record TickSnapshot(
@@ -2070,12 +2076,6 @@ public final class TemporalRuntime implements TemporalService {
             Set<TemporalPauseSource> sources,
             List<TemporalImmunityLease> leases
     ) {
-    }
-
-    private enum ForcedTickReason {
-        SERVER_LEVEL,
-        SERVER_HEARTBEAT,
-        WALL_CLOCK_DEBT
     }
 
     private static final class AccumulatorState {
@@ -2129,6 +2129,26 @@ public final class TemporalRuntime implements TemporalService {
             this.level = level;
             queueReference = new WeakReference<>(queue);
             this.channel = channel;
+        }
+    }
+
+    private record PlayerTickPlan(
+            long heartbeat,
+            double scale,
+            int logicalTicks
+    ) {
+    }
+
+    public record ClientStateSnapshot(
+            UUID sessionId,
+            long revision,
+            long heartbeat,
+            Map<UUID, Integer> masks,
+            Map<UUID, Float> playerScales
+    ) {
+        public ClientStateSnapshot {
+            masks = Map.copyOf(masks);
+            playerScales = Map.copyOf(playerScales);
         }
     }
 
@@ -2239,26 +2259,6 @@ public final class TemporalRuntime implements TemporalService {
                 if (policy == TemporalImmunityPolicy.ALL_RATES) transientRateImmunities.release(entityId, sources);
                 publishClientState();
             }
-        }
-    }
-
-    private record PlayerTickPlan(
-            long heartbeat,
-            double scale,
-            int logicalTicks
-    ) {
-    }
-
-    public record ClientStateSnapshot(
-            UUID sessionId,
-            long revision,
-            long heartbeat,
-            Map<UUID, Integer> masks,
-            Map<UUID, Float> playerScales
-    ) {
-        public ClientStateSnapshot {
-            masks = Map.copyOf(masks);
-            playerScales = Map.copyOf(playerScales);
         }
     }
 }

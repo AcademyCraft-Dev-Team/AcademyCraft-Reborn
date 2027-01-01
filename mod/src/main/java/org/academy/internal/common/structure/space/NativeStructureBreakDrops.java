@@ -17,8 +17,8 @@ import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.gamerules.GameRules;
 import net.minecraft.world.level.storage.TagValueOutput;
-import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.event.level.BlockDropsEvent;
 import org.academy.api.common.structure.StructureBlockData;
@@ -26,11 +26,7 @@ import org.academy.api.common.structure.StructureHit;
 import org.academy.api.common.structure.StructurePose;
 import org.jspecify.annotations.Nullable;
 
-import java.util.ArrayList;
-import java.util.IdentityHashMap;
-import java.util.List;
-import java.util.Objects;
-import java.util.UUID;
+import java.util.*;
 import java.util.function.Supplier;
 
 import static org.academy.api.server.ability.WorldBlockTargets.hasChunkAt;
@@ -42,7 +38,8 @@ public final class NativeStructureBreakDrops {
     private static final int MAX_EVIDENCE_BYTES = 900_000;
     private static final ThreadLocal<@Nullable Scope> CURRENT = new ThreadLocal<>();
 
-    private NativeStructureBreakDrops() {}
+    private NativeStructureBreakDrops() {
+    }
 
     public static Scope open(ServerLevel host, ServerLevel storage, StructureHit hit,
                              StructureBlockData before, @Nullable BlockEntity oldBlockEntity) {
@@ -59,8 +56,8 @@ public final class NativeStructureBreakDrops {
     }
 
     public static Scope openProjected(ServerLevel host, ServerLevel storage, StructureHit hit,
-                                     StructureBlockData before, @Nullable BlockEntity oldBlockEntity,
-                                     BlockPos storageOrigin, AABB storageBounds) {
+                                      StructureBlockData before, @Nullable BlockEntity oldBlockEntity,
+                                      BlockPos storageOrigin, AABB storageBounds) {
         return open(host, storage, hit, before, oldBlockEntity, storageOrigin, storageBounds, true);
     }
 
@@ -69,7 +66,7 @@ public final class NativeStructureBreakDrops {
                               BlockPos storageOrigin, AABB storageBounds, boolean projectedHost) {
         if (!host.getServer().isSameThread() || host.getServer() != storage.getServer()
                 || CURRENT.get() != null || !(NativeStructureDimensions.isStorageLevel(storage.dimension())
-                    || projectedHost && storage == host)
+                || projectedHost && storage == host)
                 || NativeStructureDimensions.isStorageLevel(host.dimension())) {
             throw new IllegalStateException("Invalid or nested native mining output scope");
         }
@@ -119,6 +116,20 @@ public final class NativeStructureBreakDrops {
             } else scope.captureItem(entity);
         });
         return true;
+    }
+
+    private static CompoundTag vector(Vec3 point) {
+        var result = new CompoundTag();
+        result.putDouble("x", point.x);
+        result.putDouble("y", point.y);
+        result.putDouble("z", point.z);
+        return result;
+    }
+
+    private static void requireFinite(Vec3 point) {
+        if (!Double.isFinite(point.x) || !Double.isFinite(point.y) || !Double.isFinite(point.z)) {
+            throw new IllegalStateException("Non-finite native drop coordinates");
+        }
     }
 
     public static final class Scope implements AutoCloseable {
@@ -172,7 +183,8 @@ public final class NativeStructureBreakDrops {
 
         private void captureItem(ItemEntity item) {
             requireActive();
-            if (capturedEntities.containsKey(item)) throw new IllegalStateException("Repeated native item entity output");
+            if (capturedEntities.containsKey(item))
+                throw new IllegalStateException("Repeated native item entity output");
             var output = new Output(item, item.position(), item.getDeltaMovement(), 0);
             capturedEntities.put(item, output);
             ledger.capture(output);
@@ -192,10 +204,12 @@ public final class NativeStructureBreakDrops {
             var request = new ExperienceRequest(position, direction, amount);
             experienceRequests.add(request);
             experienceTotal += amount;
-            if (publishing || experienceTotal > MAX_EXPERIENCE) throw new IllegalStateException("Native experience output budget exceeded");
+            if (publishing || experienceTotal > MAX_EXPERIENCE)
+                throw new IllegalStateException("Native experience output budget exceeded");
 
             boolean hostCoordinates = isProjectedHostPoint(position);
-            if (hostCoordinates) requireHostPoint(position); else requireLocalPoint(position);
+            if (hostCoordinates) requireHostPoint(position);
+            else requireLocalPoint(position);
             requireFinite(direction);
             int remaining = amount;
             while (remaining > 0) {
@@ -212,7 +226,8 @@ public final class NativeStructureBreakDrops {
 
         private void captureOrb(ExperienceOrb orb) {
             requireActive();
-            if (capturedEntities.containsKey(orb)) throw new IllegalStateException("Repeated native experience orb output");
+            if (capturedEntities.containsKey(orb))
+                throw new IllegalStateException("Repeated native experience orb output");
             var output = new Output(orb, orb.position(), orb.getDeltaMovement(), orb.getValue());
             capturedEntities.put(orb, output);
             ledger.capture(output);
@@ -233,7 +248,8 @@ public final class NativeStructureBreakDrops {
         private void dropResources(BlockState state, BlockPos position, @Nullable BlockEntity blockEntity,
                                    @Nullable Entity breaker, ItemStack tool) {
             requireActive();
-            if (publishing || lootStages.size() >= MAX_OUTPUTS) throw new IllegalStateException("Nested native loot budget exceeded");
+            if (publishing || lootStages.size() >= MAX_OUTPUTS)
+                throw new IllegalStateException("Nested native loot budget exceeded");
             requireLocalPoint(Vec3.atCenterOf(position));
             var stage = new LootStage(position.immutable());
             lootStages.add(stage);
@@ -241,7 +257,8 @@ public final class NativeStructureBreakDrops {
             preparingLoot = stage;
             try {
                 stage.rawItems = Block.getDrops(state, storage, position, blockEntity, breaker, tool);
-                if (stage.rawItems.size() > MAX_OUTPUTS) throw new IllegalStateException("Native loot stack budget exceeded");
+                if (stage.rawItems.size() > MAX_OUTPUTS)
+                    throw new IllegalStateException("Native loot stack budget exceeded");
                 for (var stack : stage.rawItems) {
 
                     double halfHeight = EntityTypes.ITEM.getHeight() / 2.0;
@@ -254,7 +271,8 @@ public final class NativeStructureBreakDrops {
                     var item = new ItemEntity(storage, x, y, z, stack);
                     item.setDefaultPickUpDelay();
                     stage.entities.add(item);
-                    if (stage.entities.size() > MAX_OUTPUTS) throw new IllegalStateException("Native loot entity budget exceeded");
+                    if (stage.entities.size() > MAX_OUTPUTS)
+                        throw new IllegalStateException("Native loot entity budget exceeded");
                 }
             } finally {
                 preparingLoot = enclosingLoot;
@@ -269,13 +287,15 @@ public final class NativeStructureBreakDrops {
             stage.phase = "accepted";
             for (var entity : stage.entities) captureItem(entity);
             state.spawnAfterBreak(storage, position, tool, false);
-            if (event.getDroppedExperience() > 0) state.getBlock().popExperience(storage, position, event.getDroppedExperience());
+            if (event.getDroppedExperience() > 0)
+                state.getBlock().popExperience(storage, position, event.getDroppedExperience());
             stage.phase = "captured";
         }
 
         public void publish() {
             requireActive();
-            if (failed) throw new IllegalStateException("Native drop scope cannot publish after an intercepted failure");
+            if (failed)
+                throw new IllegalStateException("Native drop scope cannot publish after an intercepted failure");
             requireOutputBudget();
             recoveryEvidence();
             publishing = true;
@@ -298,7 +318,8 @@ public final class NativeStructureBreakDrops {
                     entity.setPos(world);
                     entity.setDeltaMovement(velocity);
                 }
-                if (entity.isAddedToLevel() || entity.isRemoved()) throw new IllegalStateException("Native drop was already published or removed");
+                if (entity.isAddedToLevel() || entity.isRemoved())
+                    throw new IllegalStateException("Native drop was already published or removed");
                 publishingEntity = entity;
                 try {
                     return host.addFreshEntity(entity);
@@ -314,7 +335,8 @@ public final class NativeStructureBreakDrops {
             requireFinite(point);
             var center = BlockPos.containing(point);
             if (host.getServer().getLevel(host.dimension()) != host || host.isOutsideBuildHeight(center)
-                    || !host.getWorldBorder().isWithinBounds(center)) throw new IllegalStateException("Native drop host is unavailable");
+                    || !host.getWorldBorder().isWithinBounds(center))
+                throw new IllegalStateException("Native drop host is unavailable");
 
             for (var cell : BlockPos.betweenClosed(center.offset(-2, -2, -2), center.offset(2, 2, 2))) {
                 if (!hasChunkAt(host, cell)) throw new IllegalStateException("Native drop host chunk is unloaded");
@@ -325,7 +347,8 @@ public final class NativeStructureBreakDrops {
             requireFinite(point);
             var cell = BlockPos.containing(point);
             if (!storageBounds.contains(point) || storage.isOutsideBuildHeight(cell)
-                    || !hasChunkAt(storage, cell)) throw new IllegalStateException("Native drop left its loaded storage domain");
+                    || !hasChunkAt(storage, cell))
+                throw new IllegalStateException("Native drop left its loaded storage domain");
         }
 
         private boolean isProjectedHostPoint(Vec3 point) {
@@ -335,7 +358,8 @@ public final class NativeStructureBreakDrops {
 
         private void validateOutputPosition(Output output) {
             output.hostCoordinates = isProjectedHostPoint(output.position);
-            if (output.hostCoordinates) requireHostPoint(output.position); else requireLocalPoint(output.position);
+            if (output.hostCoordinates) requireHostPoint(output.position);
+            else requireLocalPoint(output.position);
         }
 
         private void requireOutputBudget() {
@@ -344,12 +368,14 @@ public final class NativeStructureBreakDrops {
                 var entity = entry.value().entity;
                 if (entity != null) bytes += saveEntity(entity).sizeInBytes();
                 else bytes += 128;
-                if (bytes > MAX_OUTPUT_BYTES) throw new IllegalStateException("Native drop encoded output budget exceeded");
+                if (bytes > MAX_OUTPUT_BYTES)
+                    throw new IllegalStateException("Native drop encoded output budget exceeded");
             }
         }
 
         public CompoundTag recoveryEvidence() {
-            if (!host.getServer().isSameThread()) throw new IllegalStateException("Native drop evidence requires the server thread");
+            if (!host.getServer().isSameThread())
+                throw new IllegalStateException("Native drop evidence requires the server thread");
             var result = new CompoundTag();
             result.putString("schema", "native_mining_drops_v1");
             result.putBoolean("manual_recovery_only", true);
@@ -362,13 +388,15 @@ public final class NativeStructureBreakDrops {
             result.putBoolean("failed", failed);
             var original = new CompoundTag();
             original.putInt("block_state", Block.getId(before.state()));
-            if (before.blockEntityData() != null) original.put("block_entity", Objects.requireNonNull(before.blockEntityData()));
+            if (before.blockEntityData() != null)
+                original.put("block_entity", Objects.requireNonNull(before.blockEntityData()));
             result.put("before_cell_observation_do_not_restore", original);
             if (oldBlockEntity != null) {
                 var reporter = new ProblemReporter.Collector();
                 var output = TagValueOutput.createWithContext(reporter, storage.registryAccess());
                 oldBlockEntity.saveWithFullMetadata(output);
-                if (!reporter.isEmpty()) throw new IllegalStateException("Cannot encode remaining native block entity: " + reporter.getReport());
+                if (!reporter.isEmpty())
+                    throw new IllegalStateException("Cannot encode remaining native block entity: " + reporter.getReport());
                 result.put("remaining_block_entity", output.buildResult());
             }
             var outputs = new ListTag();
@@ -387,14 +415,15 @@ public final class NativeStructureBreakDrops {
             }
             result.put("outputs", outputs);
             var outstandingExperience = new ListTag();
-            for (var request : experienceRequests) if (request.unassigned != 0) {
-                var row = new CompoundTag();
-                row.putInt("amount", request.unassigned);
-                row.putString("coordinate_space", isProjectedHostPoint(request.position) ? "host_world" : "storage");
-                row.put("local_position", vector(request.position));
-                row.put("local_direction", vector(request.direction));
-                outstandingExperience.add(row);
-            }
+            for (var request : experienceRequests)
+                if (request.unassigned != 0) {
+                    var row = new CompoundTag();
+                    row.putInt("amount", request.unassigned);
+                    row.putString("coordinate_space", isProjectedHostPoint(request.position) ? "host_world" : "storage");
+                    row.put("local_position", vector(request.position));
+                    row.put("local_direction", vector(request.direction));
+                    outstandingExperience.add(row);
+                }
             result.put("unassigned_experience", outstandingExperience);
             var unsubmittedLoot = new ListTag();
             for (var stage : lootStages) {
@@ -403,12 +432,14 @@ public final class NativeStructureBreakDrops {
                 row.putString("phase", stage.phase);
                 row.putLong("local_position", stage.position.asLong());
                 var items = new ListTag();
-                for (var entity : stage.entities) if (!capturedEntities.containsKey(entity)) items.add(saveEntity(entity));
+                for (var entity : stage.entities)
+                    if (!capturedEntities.containsKey(entity)) items.add(saveEntity(entity));
                 row.put("unsubmitted_entities", items);
                 var reporter = new ProblemReporter.Collector();
                 var raw = TagValueOutput.createWithContext(reporter, storage.registryAccess());
                 raw.store("items", ItemStack.OPTIONAL_CODEC.listOf(), stage.rawItems);
-                if (!reporter.isEmpty()) throw new IllegalStateException("Cannot encode unfinished native loot: " + reporter.getReport());
+                if (!reporter.isEmpty())
+                    throw new IllegalStateException("Cannot encode unfinished native loot: " + reporter.getReport());
                 row.put("raw_loot_observation_do_not_replay", raw.buildResult());
                 unsubmittedLoot.add(row);
             }
@@ -424,11 +455,13 @@ public final class NativeStructureBreakDrops {
             var output = TagValueOutput.createWithContext(reporter, storage.registryAccess());
             output.putString("id", entity.typeHolder().getRegisteredName());
             entity.saveWithoutId(output);
-            if (!reporter.isEmpty()) throw new IllegalStateException("Cannot encode native output: " + reporter.getReport());
+            if (!reporter.isEmpty())
+                throw new IllegalStateException("Cannot encode native output: " + reporter.getReport());
             return output.buildResult();
         }
 
-        @Override public void close() {
+        @Override
+        public void close() {
             if (closed) return;
             if (CURRENT.get() != this) throw new IllegalStateException("Native drop scope stack was changed");
             CURRENT.remove();
@@ -439,10 +472,10 @@ public final class NativeStructureBreakDrops {
 
     private static final class Output {
         private final UUID id;
-        private @Nullable Entity entity;
         private final Vec3 position;
         private final Vec3 velocity;
         private final int experience;
+        private @Nullable Entity entity;
         private boolean hostCoordinates;
 
         private Output(@Nullable Entity entity, Vec3 position, Vec3 velocity, int experience) {
@@ -459,27 +492,21 @@ public final class NativeStructureBreakDrops {
         private final List<ItemEntity> entities = new ArrayList<>();
         private List<ItemStack> rawItems = List.of();
         private String phase = "calculating";
-        private LootStage(BlockPos position) { this.position = position; }
+
+        private LootStage(BlockPos position) {
+            this.position = position;
+        }
     }
 
     private static final class ExperienceRequest {
         private final Vec3 position;
         private final Vec3 direction;
         private int unassigned;
+
         private ExperienceRequest(Vec3 position, Vec3 direction, int amount) {
-            this.position = position; this.direction = direction; this.unassigned = amount;
-        }
-    }
-
-    private static CompoundTag vector(Vec3 point) {
-        var result = new CompoundTag();
-        result.putDouble("x", point.x); result.putDouble("y", point.y); result.putDouble("z", point.z);
-        return result;
-    }
-
-    private static void requireFinite(Vec3 point) {
-        if (!Double.isFinite(point.x) || !Double.isFinite(point.y) || !Double.isFinite(point.z)) {
-            throw new IllegalStateException("Non-finite native drop coordinates");
+            this.position = position;
+            this.direction = direction;
+            this.unassigned = amount;
         }
     }
 }

@@ -23,12 +23,6 @@ public class SharedPlaybackChannel {
     private Consumer<ChangeKind> changeListener = change -> {
     };
 
-    public enum ChangeKind {
-        TIMELINE,
-        QUEUE,
-        ENDED
-    }
-
     public void setChangeListener(Consumer<ChangeKind> listener) {
         this.changeListener = listener;
     }
@@ -213,5 +207,11 @@ public class SharedPlaybackChannel {
 
     protected List<QueueSnapshot.QueueEntry> historySnapshot() {
         return new ArrayList<>(history);
+    }
+
+    public enum ChangeKind {
+        TIMELINE,
+        QUEUE,
+        ENDED
     }
 }

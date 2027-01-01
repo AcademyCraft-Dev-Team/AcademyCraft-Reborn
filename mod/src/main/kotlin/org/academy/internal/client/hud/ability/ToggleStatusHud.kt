@@ -1,49 +1,31 @@
 package org.academy.internal.client.hud.ability
 
-import com.mojang.blaze3d.pipeline.RenderTarget
 import net.minecraft.client.Minecraft
-import net.neoforged.bus.api.SubscribeEvent
-import net.neoforged.neoforge.common.NeoForge
 import org.academy.api.client.ability.AbilitySystemClient
+import org.academy.api.client.gui.dsl.add
+import org.academy.api.client.gui.dsl.lp
 import org.academy.api.client.gui.layout.Gravity
 import org.academy.api.client.gui.layout.Orientation
 import org.academy.api.client.gui.layout.SizeMode
-import org.academy.api.client.gui.render.UiContext
 import org.academy.api.client.gui.texture.IdentifierTextureSource
 import org.academy.api.client.gui.widget.*
+import org.academy.api.client.hud.HudLayout
 import org.academy.api.client.input.InputSystem
-import org.academy.api.client.vanilla.ResizeDisplayEvent
 import org.academy.api.common.ability.LearningHelper
 import org.academy.api.common.ability.Skill
 import org.academy.api.common.registries.Registries
 import org.academy.api.common.util.L10n
-import org.academy.api.client.hud.HudLayout
 import java.util.concurrent.ConcurrentHashMap
 import java.util.function.BooleanSupplier
 import java.util.function.Supplier
 
 class ToggleStatusHud private constructor() {
     private val context = Context()
-    private val uiContext = UiContext()
 
     val root: WidgetContainer
         get() = context.get()
 
-    fun perform(mouseX: Double, mouseY: Double, deltaPartialTick: Float) {
-        uiContext.perform(context.get(), mouseX, mouseY, deltaPartialTick)
-    }
-
-    fun render(target: RenderTarget) {
-        uiContext.upload(target, false)
-        context.get().invalidate()
-    }
-
     fun rebuildLayout() {
-        context.rebuildLayout()
-    }
-
-    @SubscribeEvent
-    fun onResizeDisplay(event: ResizeDisplayEvent) {
         context.rebuildLayout()
     }
 
@@ -74,14 +56,18 @@ class ToggleStatusHud private constructor() {
             cachedSignature = null
             val region = HudLayout.Region.TOGGLE_STATUS
             val layout = FrameLayoutWidget()
-            layout.layoutParams = FrameLayoutWidget.LayoutParams().sizeMode(SizeMode.MATCH_PARENT)
+            layout.lp {
+                matchParent()
+            }
+
             val mount = LinearLayoutWidget()
             mount.orientation = Orientation.HORIZONTAL
             mount.spacing = 4f
-            mount.layoutParams = FrameLayoutWidget.LayoutParams().apply {
+            mount.lp {
                 sizeMode(SizeMode.WRAP_CONTENT)
                 gravity(Gravity.TOP_LEFT)
             }
+
             mount.origin = 0f
             mount.scaleX = region.scaleXY
             mount.scaleY = region.scaleXY
@@ -90,8 +76,8 @@ class ToggleStatusHud private constructor() {
             HudLayout.registerLiveSize(region.configKey) {
                 HudLayout.Rect(0f, 0f, mount.measuredWidth, mount.measuredHeight)
             }
-            layout.addChild("toggle_statuses", mount)
-            root.addChild("layout", layout)
+            layout.add("toggle_statuses", mount)
+            root.add("layout", layout)
         }
 
         private fun activeSkills(): List<Skill> {
@@ -129,57 +115,73 @@ class ToggleStatusHud private constructor() {
             val rows = rowsPerColumn(minecraft.window.guiScaledHeight, region.scaleXY)
             active.chunked(rows).forEachIndexed { index, skills ->
                 val column = LinearLayoutWidget().apply {
+                    lp {
+                        sizeMode(SizeMode.WRAP_CONTENT)
+                    }
+
                     orientation = Orientation.VERTICAL
                     spacing = 2f
-                    layoutParams = LinearLayoutWidget.LayoutParams().sizeMode(SizeMode.WRAP_CONTENT)
                 }
                 skills.forEachIndexed { row, skill ->
-                    column.addChild("toggle_$row", createStatusRow(skill))
+                    column.add("toggle_$row", createStatusRow(skill))
                 }
-                statuses.addChild("column_$index", column)
+                statuses.add("column_$index", column)
             }
             statuses.requestLayout()
         }
 
         private fun createStatusRow(skill: Skill): Widget {
             val row = FrameLayoutWidget()
-            row.layoutParams = LinearLayoutWidget.LayoutParams()
-                .sizeMode(SizeMode.WRAP_CONTENT, SizeMode.WRAP_CONTENT)
+            row.lp {
+                sizeMode(SizeMode.WRAP_CONTENT, SizeMode.WRAP_CONTENT)
+            }
 
             val background = FillWidget(0x48343434)
-            background.layoutParams = FrameLayoutWidget.LayoutParams().sizeMode(SizeMode.MATCH_PARENT)
-            row.addChild("background", background)
+            background.lp {
+                matchParent()
+            }
+
+            row.add("background", background)
 
             val content = LinearLayoutWidget()
             content.orientation = Orientation.HORIZONTAL
             content.spacing = 3f
-            content.layoutParams = FrameLayoutWidget.LayoutParams()
-                .sizeMode(SizeMode.WRAP_CONTENT)
-                .padding(4f, 2f, 5f, 2f)
-            row.addChild("content", content)
+            content.lp {
+                sizeMode(SizeMode.WRAP_CONTENT)
+                padding(4f, 2f, 5f, 2f)
+            }
+
+            row.add("content", content)
 
             val info = AbilitySystemClient.getSkillInfosForCategory(AbilitySystemClient.getCategory())
                 .firstOrNull { it.skill === skill }
             if (info != null) {
                 val icon = ImageWidget(IdentifierTextureSource(info.texture))
-                icon.layoutParams = LinearLayoutWidget.LayoutParams()
-                    .size(11f, 11f)
-                    .gravity(Gravity.CENTER_VERTICAL)
-                content.addChild("icon", icon)
+                icon.lp {
+                    size(11f, 11f)
+                    gravity(Gravity.CENTER_VERTICAL)
+                }
+
+                content.add("icon", icon)
             }
 
             val name = TextWidget(skill.translatedName)
             name.textSize = 8f
-            name.layoutParams = LinearLayoutWidget.LayoutParams().gravity(Gravity.CENTER_VERTICAL)
-            content.addChild("name", name)
+            name.lp {
+                gravity(Gravity.CENTER_VERTICAL)
+            }
+
+            content.add("name", name)
 
             val state = TextWidget(statusText(skill))
             state.textSize = 7f
             state.rgb(37f / 255f, 196f / 255f, 1f)
-            state.layoutParams = LinearLayoutWidget.LayoutParams()
-                .gravity(Gravity.CENTER_VERTICAL)
-                .margin(2f, 0f)
-            content.addChild("state", state)
+            state.lp {
+                gravity(Gravity.CENTER_VERTICAL)
+                margin(2f, 0f)
+            }
+
+            content.add("state", state)
             return row
         }
     }
@@ -219,7 +221,6 @@ class ToggleStatusHud private constructor() {
 
         fun initMain() {
             INSTANCE = ToggleStatusHud()
-            NeoForge.EVENT_BUS.register(INSTANCE)
         }
     }
 }

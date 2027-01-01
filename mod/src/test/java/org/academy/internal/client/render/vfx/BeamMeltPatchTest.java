@@ -20,10 +20,11 @@ class BeamMeltPatchTest {
     }
 
     private static CutVertex vertex(double x, double y, double z) {
-        return new CutVertex(new Vec3(x, y, z), (float)x, (float)y, RAY.reverse(), -1);
+        return new CutVertex(new Vec3(x, y, z), (float) x, (float) y, RAY.reverse(), -1);
     }
 
-    @Test void clipsOnlyTheFirstSurfaceAndFollowsThePosedTriangle() {
+    @Test
+    void clipsOnlyTheFirstSurfaceAndFollowsThePosedTriangle() {
         var front = plane(.1, 1);
         var behind = plane(.6, 2);
         var snapshot = new EntityVisualSnapshot(new CutMesh(List.of(behind, front)), Map.of(), Vec3.ZERO, 0);
@@ -40,6 +41,6 @@ class BeamMeltPatchTest {
             assertEquals(.7, point.at(moved).z - point.at(front).z, 1e-8);
             assertEquals(point.at(front).x, point.sample(front).u(), 1e-6);
         }
-        assertTrue(BeamMeltPatch.select(snapshot, new Vec3(5,0,0), RAY).faces().isEmpty());
+        assertTrue(BeamMeltPatch.select(snapshot, new Vec3(5, 0, 0), RAY).faces().isEmpty());
     }
 }

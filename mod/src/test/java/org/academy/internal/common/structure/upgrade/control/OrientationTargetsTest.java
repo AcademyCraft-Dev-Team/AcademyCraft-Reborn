@@ -12,6 +12,12 @@ import static org.junit.jupiter.api.Assertions.*;
 class OrientationTargetsTest {
     private static final Vec3 UP = new Vec3(0, 1, 0);
 
+    private static void vectorEquals(Vec3 expected, Vec3 actual) {
+        assertEquals(expected.x, actual.x, 1.0E-10);
+        assertEquals(expected.y, actual.y, 1.0E-10);
+        assertEquals(expected.z, actual.z, 1.0E-10);
+    }
+
     @Test
     void signedAxisAngleAndQuaternionSignChooseTheSameShortestError() {
         var negative = OrientationTargets.axisAngle(UP, -Math.PI / 2);
@@ -104,11 +110,5 @@ class OrientationTargetsTest {
         assertThrows(IllegalArgumentException.class, () -> OrientationTargets.axisAngle(UP, Double.NaN));
         assertThrows(IllegalArgumentException.class, () -> OrientationTargets.aroundCenterOfMass(
                 unit, Vec3.ZERO, StructurePose.identity(new Vec3(1, 0, 0))));
-    }
-
-    private static void vectorEquals(Vec3 expected, Vec3 actual) {
-        assertEquals(expected.x, actual.x, 1.0E-10);
-        assertEquals(expected.y, actual.y, 1.0E-10);
-        assertEquals(expected.z, actual.z, 1.0E-10);
     }
 }

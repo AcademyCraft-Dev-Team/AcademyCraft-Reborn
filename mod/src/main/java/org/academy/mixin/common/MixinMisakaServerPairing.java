@@ -19,11 +19,14 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 @Mixin(ServerEntity.class)
 public abstract class MixinMisakaServerPairing {
-    @Shadow @Final private Entity entity;
+    @Shadow
+    @Final
+    private Entity entity;
 
     @Inject(method = "removePairing", at = @At("HEAD"), cancellable = true)
     private void academy$protectPairing(ServerPlayer player, CallbackInfo ci) {
-        if (entity instanceof MisakaSisterEntity && !MisakaLifecycleGuard.mayStopTracking(ServerEntity.class.cast(this), entity, player)) ci.cancel();
+        if (entity instanceof MisakaSisterEntity && !MisakaLifecycleGuard.mayStopTracking(ServerEntity.class.cast(this), entity, player))
+            ci.cancel();
     }
 
     @Inject(method = "addPairing", at = @At("HEAD"), cancellable = true)

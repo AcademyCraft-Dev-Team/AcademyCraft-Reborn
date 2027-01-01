@@ -29,7 +29,8 @@ import java.util.function.Supplier;
 import static org.academy.api.server.ability.WorldBlockTargets.hasChunkAt;
 
 public final class NativeStructureMining {
-    private NativeStructureMining() {}
+    private NativeStructureMining() {
+    }
 
     public static boolean destroy(ServerPlayer player, StructureHit hit,
                                   Supplier<@Nullable StructureHit> revalidate) {
@@ -44,7 +45,8 @@ public final class NativeStructureMining {
         Objects.requireNonNull(revalidate);
         Objects.requireNonNull(targetReceipt);
         var host = player.level();
-        if (!host.getServer().isSameThread()) throw new IllegalStateException("Native mining requires the server thread");
+        if (!host.getServer().isSameThread())
+            throw new IllegalStateException("Native mining requires the server thread");
         var runtime = NativeStructureRuntime.backend(host.getServer());
         var handle = runtime.resolve(hit.block().structure()).orElse(null);
         if (handle == null || !handle.runtimeId().equals(hit.runtimeId()) || !runtime.isPresented(handle.reference())
@@ -57,7 +59,8 @@ public final class NativeStructureMining {
         boolean guarded;
         try {
             guarded = runtime.runInteraction(handle.reference(), () -> StructureContexts.run(handle, context -> {
-                if (!hit.equals(revalidate.get()) || !hit.equals(targetReceipt.get()) || actorUnavailable(player, host)) return;
+                if (!hit.equals(revalidate.get()) || !hit.equals(targetReceipt.get()) || actorUnavailable(player, host))
+                    return;
                 var before = handle.world().read(position);
                 var blockEntity = storage.getBlockEntity(position);
                 var tool = player.getMainHandItem();
@@ -142,9 +145,9 @@ public final class NativeStructureMining {
     }
 
     private static boolean unauthorized(ServerPlayer player, ServerLevel host, ServerLevel storage,
-                                      NativeStructureRuntime runtime, StructureHandle handle, StructureHit hit,
-                                      Ownership initial, boolean unchangedTool,
-                                      Supplier<@Nullable StructureHit> targetReceipt) {
+                                        NativeStructureRuntime runtime, StructureHandle handle, StructureHit hit,
+                                        Ownership initial, boolean unchangedTool,
+                                        Supplier<@Nullable StructureHit> targetReceipt) {
         if (ownershipLost(player, host, initial, unchangedTool) || !runtime.isPresented(handle.reference())
                 || storage.getBlockEntity(hit.block().localPosition()) != initial.blockEntity
                 || !initial.before.equals(handle.world().read(hit.block().localPosition()))
@@ -236,11 +239,19 @@ public final class NativeStructureMining {
         private final Vec3 look;
 
         private Ownership(ServerPlayer player, StructureBlockData before, @Nullable BlockEntity blockEntity, ItemStack tool) {
-            this.before = before; this.blockEntity = blockEntity; this.tool = tool; toolBefore = tool.copy();
-            otherTool = player.getOffhandItem(); otherBefore = otherTool.copy();
-            slot = player.getInventory().getSelectedSlot(); gameType = player.gameMode.getGameModeForPlayer();
-            creative = player.hasInfiniteMaterials(); preventDrops = player.preventsBlockDrops();
-            position = player.position(); eye = player.getEyePosition(); look = player.getLookAngle();
+            this.before = before;
+            this.blockEntity = blockEntity;
+            this.tool = tool;
+            toolBefore = tool.copy();
+            otherTool = player.getOffhandItem();
+            otherBefore = otherTool.copy();
+            slot = player.getInventory().getSelectedSlot();
+            gameType = player.gameMode.getGameModeForPlayer();
+            creative = player.hasInfiniteMaterials();
+            preventDrops = player.preventsBlockDrops();
+            position = player.position();
+            eye = player.getEyePosition();
+            look = player.getLookAngle();
         }
     }
 
@@ -262,7 +273,8 @@ public final class NativeStructureMining {
                 var output = TagValueOutput.createWithContext(reporter, storage.registryAccess());
                 output.store("before_observation_do_not_restore", ItemStack.OPTIONAL_CODEC, toolBefore);
                 output.store("current", ItemStack.OPTIONAL_CODEC, tool);
-                if (!reporter.isEmpty()) throw new IllegalStateException("Cannot encode native mining tool: " + reporter.getReport());
+                if (!reporter.isEmpty())
+                    throw new IllegalStateException("Cannot encode native mining tool: " + reporter.getReport());
                 result.put("tool", output.buildResult());
             }
             return result;

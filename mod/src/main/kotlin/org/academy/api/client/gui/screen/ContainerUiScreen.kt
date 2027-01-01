@@ -1,9 +1,6 @@
 package org.academy.api.client.gui.screen
 
-import com.mojang.blaze3d.pipeline.RenderTarget
 import com.mojang.blaze3d.platform.InputConstants
-import com.mojang.blaze3d.systems.RenderSystem
-import com.mojang.renderpearl.api.textures.FilterMode
 import net.minecraft.client.gui.GuiGraphicsExtractor
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen
 import net.minecraft.client.input.CharacterEvent
@@ -21,33 +18,51 @@ import org.academy.api.client.gui.animation.ObjectAnimator
 import org.academy.api.client.gui.drawable.StateListDrawable
 import org.academy.api.client.gui.drawable.TextureDrawable
 import org.academy.api.client.gui.dsl.*
-import org.academy.api.client.gui.event.CharTypedEvent
-import org.academy.api.client.gui.event.EventType
 import org.academy.api.client.gui.event.MouseEvent
 import org.academy.api.client.gui.imgui.ImGuiUtilApi
 import org.academy.api.client.gui.layout.Orientation
 import org.academy.api.client.gui.layout.SizeMode
 import org.academy.api.client.gui.widget.*
-import org.academy.api.client.render.Render
 import org.academy.api.client.resources.R
-import org.academy.api.client.gui.event.KeyEvent as GuiKeyEvent
+
+internal fun LinearLayoutWidget.revealInventory(page: FrameLayoutWidget, duration: Long) {
+    originY = 0f
+    page.originY = 0f
+    startPlacementAnimation(
+        ObjectAnimator.ofFloat({ progress ->
+            alpha = progress
+            revealY = progress
+            page.scaleY = progress
+        }, 0f, 1f)
+            .setDuration(duration)
+            .setInterpolator(EasingFunctions.EASE_OUT_EXPO)
+    )
+}
 
 abstract class ContainerUiScreen<T : AbstractContainerMenu> protected constructor(
     menu: T,
     playerInventory: Inventory,
     title: Component
-) : AbstractContainerScreen<T>(menu, playerInventory, title), RenderRoot {
-    override val root = standaloneFrame {
-        name = "root"
-    }
+) : AbstractContainerScreen<T>(menu, playerInventory, title), ScreenUiHost {
+    final override val screenUi = ScreenUi(standaloneFrame())
+
+    private val gestures = InventoryGestures()
+    private val inventory get() = InventoryGeometry(invHeight(), invTranslationY())
+    private val canUseSlots get() = isHandleContainer && isRenderInventory && inventory.visible
 
     protected open val infoPanelWidth: Int = 0
     var isHandleContainer: Boolean = true
+        set(value) {
+            if (field == value) return
+            field = value
+            cancelInventoryGestures()
+        }
 
     private val handleContainer: Boolean
         get() = isHandleContainer && !TextInputFocus.isActiveWithin(root)
     var isRenderInventory: Boolean = true
         set(renderInventory) {
+            if (field != renderInventory) cancelInventoryGestures()
             field = renderInventory
             invVisible.invoke(renderInventory)
         }
@@ -55,108 +70,63 @@ abstract class ContainerUiScreen<T : AbstractContainerMenu> protected constructo
     private var invTranslationY: () -> Float = { 1f }
     private var invVisible = { _: Boolean -> }
 
+    override fun cancelScreenPointer() = cancelInventoryGestures()
+
+    private fun cancelInventoryGestures() {
+        gestures.cancel()
+        isQuickCrafting = false
+        quickCraftSlots.clear()
+        hoveredSlot = null
+        root.cancelPointer()
+    }
+
     override fun init() {
+        cancelInventoryGestures()
         super.init()
         if (infoPanelWidth > 0 && leftPos + imageWidth + infoPanelWidth > width) {
             leftPos = maxOf(16, width - imageWidth - infoPanelWidth)
         }
-        ImGuiUtilApi.clearEventsQueue()
 
-        root.apply {
-            clearChildren()
-
+        screenUi.rebuild {
             val finalHeight = 187f
             val duration = 600L
 
-            lateinit var buttonGroupPage: RadioGroupWidget
-            lateinit var buttonInv: RadioButtonWidget
-            lateinit var content: FrameLayoutWidget
-            lateinit var pageInv: FrameLayoutWidget
-
             row("main") {
-                lp {
+                lp(height = finalHeight) {
                     widthMode(SizeMode.WRAP_CONTENT)
-                    heightMode(SizeMode.WRAP_CONTENT)
                     margin((leftPos - 16).toFloat(), (topPos - 22).toFloat(), 0f, 0f)
                 }
 
-                startAnimation(
-                    ObjectAnimator.ofFloat({ alpha = it }, 0f, 1.0f)
-                        .setDuration(duration)
-                        .setInterpolator(EasingFunctions.EASE_OUT_EXPO)
-                )
-
-                startAnimation(
-                    ObjectAnimator.ofFloat({ height = it }, 0f, finalHeight)
-                        .setDuration(duration)
-                        .setInterpolator(EasingFunctions.EASE_OUT_EXPO)
-                )
-
-                buttonGroupPage = radioGroup("button_group_page") {
-                    lp {
-                        width(16f)
-                        heightMode(SizeMode.WRAP_CONTENT)
-                    }
-
+                val buttonInv: RadioButtonWidget
+                val buttonGroupPage = radioGroup("button_group_page") {
+                    lp(width = 16f)
                     orientation = Orientation.VERTICAL
 
-                    buttonInv = add(
-                        "inv", createButtonPage(
-                            R.textures.gui.icon.icon_inv
-                        ).apply {
-                            lp {
-                                widthMode(SizeMode.MATCH_PARENT)
-                                height(16f)
-                            }
-                            selectButton(this)
-                        }
-                    )
+                    buttonInv = add("inv", createButtonPage(R.textures.gui.icon.icon_inv)) {
+                        lp(height = 16f)
+                    }
+                    selectButton(buttonInv)
                 }
 
-                content = frame("content") {
-                    lp {
-                        width(imageWidth.toFloat())
-                        height(187f)
-                    }
+                val pageInv: FrameLayoutWidget
+                val content = frame("content") {
+                    lp(imageWidth.toFloat(), finalHeight)
 
                     pageInv = frame("page_inv") {
-                        lp {
-                            matchParent()
-                        }
-
                         invTranslationY = { translationY }
-                        invHeight = { height }
+                        invHeight = { height * scaleY }
                         invVisible = {
-                            visibility = (if (it) Widget.Visibility.VISIBLE else Widget.Visibility.GONE)
-                        }
-                        startAnimation(
-                            ObjectAnimator.ofFloat({
-                                height = it
-
-                            }, 0f, finalHeight).setDuration(duration)
-                                .setInterpolator(EasingFunctions.EASE_OUT_EXPO)
-                        )
-
-                        blendQuad("back") {
-                            lp {
-                                matchParent()
-                            }
-
-                            alpha = 0.5f
+                            visibility = if (it) Widget.Visibility.VISIBLE else Widget.Visibility.GONE
                         }
 
-                        image(R.textures.gui.element.ui_inventory, "inv") {
-                            lp {
-                                matchParent()
-                            }
-                        }
+                        blendQuad("back") { alpha = 0.5f }
+                        image(R.textures.gui.element.ui_inventory, "inv")
                     }
                 }
+
+                revealInventory(pageInv, duration)
+                onInit(buttonGroupPage, buttonInv, content, pageInv)
             }
-
-            onInit(buttonGroupPage, buttonInv, content, pageInv)
-
-            if (!isAttached()) dispatchAttached()
         }
     }
 
@@ -187,38 +157,39 @@ abstract class ContainerUiScreen<T : AbstractContainerMenu> protected constructo
     }
 
     override fun extractRenderState(graphics: GuiGraphicsExtractor, mouseX: Int, mouseY: Int, a: Float) {
-        val renderTarget: RenderTarget = ScreenDispatcher.getRenderTarget()
-        val colorTextureView = renderTarget.getColorTextureView() ?: return
+        if (!extractUiLayer(graphics)) return
 
-        graphics.innerBlit(
-            Render.RenderPipelines.IMAGE_PREMULTIPLIED_ALPHA,
-            colorTextureView,
-            RenderSystem.getSamplerCache().getClampToEdge(FilterMode.NEAREST),
-            0, 0, graphics.guiWidth(), graphics.guiHeight(),
-            0f, 1f, 1f, 0f, -1
-        )
-
-        if (isRenderInventory) {
-            val originHeight = 187f
-            val currentHeight = invHeight()
-            val scaleY = currentHeight / originHeight
-            graphics.pose().pushMatrix()
-            graphics.pose().translate(0f, topPos.toFloat())
-            graphics.pose().scale(1f, scaleY)
-            graphics.pose().translate(0f, -topPos + invTranslationY())
-
-            extractContents(graphics, mouseX, mouseY, a)
+        val geometry = inventory
+        if (isRenderInventory && geometry.visible) {
+            val pose = graphics.pose()
+            pose.pushMatrix()
+            try {
+                pose.translate(0f, topPos + geometry.top)
+                pose.scale(1f, geometry.scale)
+                pose.translate(0f, 22f - topPos)
+                extractContents(graphics, mouseX, mouseY, a)
+            } finally {
+                pose.popMatrix()
+            }
             extractCarriedItem(graphics, mouseX, mouseY)
-
-            graphics.pose().popMatrix()
+        } else {
+            hoveredSlot = null
         }
         extractTooltip(graphics, mouseX, mouseY)
     }
 
+    override fun isHovering(left: Int, top: Int, w: Int, h: Int, xm: Double, ym: Double): Boolean {
+        if (!canUseSlots) return false
+        val local = inventory.unproject(ym - topPos) ?: return false
+        return super.isHovering(left, top, w, h, xm, local + topPos)
+    }
+
     override fun removed() {
-        super.removed()
-        root.apply {
-            if (isAttached()) dispatchDetached()
+        cancelInventoryGestures()
+        try {
+            super.removed()
+        } finally {
+            screenUi.detach()
         }
     }
 
@@ -254,65 +225,51 @@ abstract class ContainerUiScreen<T : AbstractContainerMenu> protected constructo
     }
 
     override fun mouseMoved(mouseX: Double, mouseY: Double) {
-        if (ImGuiUtilApi.wantCaptureMouse()) return
-
-        val event: MouseEvent = MouseEvent.createMoveEvent(mouseX, mouseY)
-        root.dispatchEvent(event)
-        super.mouseMoved(mouseX, mouseY)
+        if (!screenUi.mouseMoved(mouseX, mouseY)) super.mouseMoved(mouseX, mouseY)
     }
 
-    override fun mouseScrolled(mouseX: Double, mouseY: Double, scrollX: Double, scrollY: Double): Boolean {
-        if (ImGuiUtilApi.wantCaptureMouse()) return true
+    override fun mouseScrolled(mouseX: Double, mouseY: Double, scrollX: Double, scrollY: Double): Boolean =
+        screenUi.mouseScrolled(mouseX, mouseY, scrollY) ||
+                canUseSlots && super.mouseScrolled(mouseX, mouseY, scrollX, scrollY)
 
-        val event = MouseEvent.createScrollEvent(mouseX, mouseY, scrollY)
-        root.dispatchEvent(event)
-        val rootResult = event.isConsumed
+    override fun mouseReleased(e: MouseButtonEvent): Boolean = routePointer(e, true, 0.0, 0.0)
 
-        var superResult = false
-        if (isHandleContainer) superResult = super.mouseScrolled(mouseX, mouseY, scrollX, scrollY)
+    override fun mouseDragged(e: MouseButtonEvent, mouseX: Double, mouseY: Double): Boolean =
+        routePointer(e, false, mouseX, mouseY)
 
-        return rootResult || superResult
-    }
+    private fun routePointer(e: MouseButtonEvent, release: Boolean, dx: Double, dy: Double): Boolean {
+        if (ImGuiUtilApi.wantCaptureMouse()) {
+            cancelInventoryGestures()
+            return true
+        }
+        return when (gestures.owner(e.button(), release)) {
+            InventoryGestures.Owner.WIDGET -> {
+                val event = if (release) MouseEvent.createReleaseEvent(e.x(), e.y(), e.button())
+                else MouseEvent.createDragEvent(e.x(), e.y(), e.button(), dx, dy)
+                root.dispatchEvent(event)
+                true
+            }
 
-    override fun mouseReleased(e: MouseButtonEvent): Boolean {
-        if (ImGuiUtilApi.wantCaptureMouse()) return true
+            InventoryGestures.Owner.MENU -> {
+                if (!canUseSlots) cancelInventoryGestures()
+                else if (release) super.mouseReleased(e) else super.mouseDragged(e, dx, dy)
+                true
+            }
 
-        val event: MouseEvent = MouseEvent.createReleaseEvent(e.x(), e.y(), e.button())
-        root.dispatchEvent(event)
-        val rootResult = event.isConsumed
-
-        var superResult = false
-        if (isHandleContainer) superResult = super.mouseReleased(e)
-
-        return rootResult || superResult
-    }
-
-    override fun mouseDragged(e: MouseButtonEvent, mouseX: Double, mouseY: Double): Boolean {
-        if (ImGuiUtilApi.wantCaptureMouse()) return true
-
-        val event: MouseEvent = MouseEvent.createDragEvent(
-            e.x(), e.y(), e.button(), mouseX, mouseY
-        )
-        root.dispatchEvent(event)
-        val rootResult = event.isConsumed
-
-        var superResult = false
-        if (isHandleContainer) superResult = super.mouseDragged(e, mouseX, mouseY)
-
-        return rootResult || superResult
+            null -> false
+        }
     }
 
     override fun mouseClicked(e: MouseButtonEvent, isDoubleClick: Boolean): Boolean {
-        if (ImGuiUtilApi.wantCaptureMouse()) return true
-
-        val event: MouseEvent = MouseEvent.createPressEvent(e.x(), e.y(), e.button())
-        root.dispatchEvent(event)
-        val rootResult = event.isConsumed
-
-        var superResult = false
-        if (isHandleContainer) superResult = super.mouseClicked(e, isDoubleClick)
-
-        return rootResult || superResult
+        if (ImGuiUtilApi.wantCaptureMouse()) {
+            cancelInventoryGestures()
+            return true
+        }
+        return gestures.press(e.button(), canUseSlots, {
+            val event = MouseEvent.createPressEvent(e.x(), e.y(), e.button())
+            root.dispatchEvent(event)
+            event.isConsumed
+        }, { super.mouseClicked(e, isDoubleClick) })
     }
 
     override fun keyPressed(e: KeyEvent): Boolean {
@@ -323,11 +280,7 @@ abstract class ContainerUiScreen<T : AbstractContainerMenu> protected constructo
             return true
         }
 
-        val event = GuiKeyEvent(
-            EventType.KEY_PRESSED, e.key(), e.keycode(), e.modifiers()
-        )
-        root.dispatchEvent(event)
-        if (event.isConsumed) return true
+        if (screenUi.keyPressed(e)) return true
         if (e.key() == InputConstants.KEY_ESCAPE && shouldCloseOnEsc()) {
             onClose()
             return true
@@ -335,15 +288,15 @@ abstract class ContainerUiScreen<T : AbstractContainerMenu> protected constructo
         return handleContainer && super.keyPressed(e)
     }
 
-    override fun charTyped(e: CharacterEvent): Boolean {
-        if (ImGuiUtilApi.wantCaptureKeyboard()) return true
+    override fun keyReleased(e: KeyEvent): Boolean =
+        screenUi.keyReleased(e) || handleContainer && super.keyReleased(e)
 
-        val event = CharTypedEvent(e.codepoint())
-        root.dispatchEvent(event)
-        return event.isConsumed || handleContainer && super.charTyped(e)
-    }
+    override fun charTyped(e: CharacterEvent): Boolean =
+        screenUi.charTyped(e) || handleContainer && super.charTyped(e)
 
     override fun hasClickedOutside(mouseX: Double, mouseY: Double, guiLeft: Int, guiTop: Int): Boolean {
-        return mouseX < guiLeft || mouseY < guiTop - 22 || mouseX >= guiLeft + imageWidth + infoPanelWidth || mouseY >= guiTop + 187
+        if (!canUseSlots) return false
+        return !inventory.contains(mouseX - guiLeft, mouseY - guiTop, imageWidth + infoPanelWidth) &&
+                root.children.values.none { it.isVisible() && it.isMouseOver(mouseX, mouseY) }
     }
 }

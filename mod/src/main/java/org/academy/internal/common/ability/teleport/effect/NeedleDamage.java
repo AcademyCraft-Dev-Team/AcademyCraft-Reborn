@@ -43,23 +43,6 @@ public final class NeedleDamage extends SkillDamageSource {
         return scaled > 0.0f && Float.isFinite(scaled) ? scaled : 0.0f;
     }
 
-    public record Progress(float damage, long pinnedUntil) {
-        public static final Progress EMPTY = new Progress(0, 0);
-        public static final MapCodec<Progress> CODEC = RecordCodecBuilder.mapCodec(i -> i.group(
-                Codec.FLOAT.fieldOf("damage").forGetter(Progress::damage),
-                Codec.LONG.fieldOf("pinned_until").forGetter(Progress::pinnedUntil)
-        ).apply(i, Progress::new));
-
-        Progress add(float loss, float maximum, long now) {
-            if (!(loss > 0) || !Float.isFinite(loss) || !(maximum > 0) || !Float.isFinite(maximum)) return this;
-            var threshold = maximum * 0.5f;
-            var sum = damage + loss;
-            return sum >= threshold
-                    ? new Progress(sum % threshold, now + PIN_TICKS)
-                    : new Progress(sum, pinnedUntil);
-        }
-    }
-
     public static void record(LivingEntity target, float healthDamage) {
         if (!(target.level() instanceof ServerLevel level) || !target.isAlive()) return;
         var previous = target.getData(AttachmentTypes.NEEDLE_PROGRESS);
@@ -101,6 +84,23 @@ public final class NeedleDamage extends SkillDamageSource {
         if (!isPinned(event.getEntity())) return;
         switch (event.getItemStack().getUseAnimation()) {
             case BOW, CROSSBOW, TRIDENT, SPEAR -> event.setCanceled(true);
+        }
+    }
+
+    public record Progress(float damage, long pinnedUntil) {
+        public static final Progress EMPTY = new Progress(0, 0);
+        public static final MapCodec<Progress> CODEC = RecordCodecBuilder.mapCodec(i -> i.group(
+                Codec.FLOAT.fieldOf("damage").forGetter(Progress::damage),
+                Codec.LONG.fieldOf("pinned_until").forGetter(Progress::pinnedUntil)
+        ).apply(i, Progress::new));
+
+        Progress add(float loss, float maximum, long now) {
+            if (!(loss > 0) || !Float.isFinite(loss) || !(maximum > 0) || !Float.isFinite(maximum)) return this;
+            var threshold = maximum * 0.5f;
+            var sum = damage + loss;
+            return sum >= threshold
+                    ? new Progress(sum % threshold, now + PIN_TICKS)
+                    : new Progress(sum, pinnedUntil);
         }
     }
 }

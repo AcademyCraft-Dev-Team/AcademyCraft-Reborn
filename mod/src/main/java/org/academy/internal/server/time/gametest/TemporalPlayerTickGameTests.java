@@ -33,17 +33,13 @@ import net.neoforged.neoforge.event.RegisterGameTestsEvent;
 import net.neoforged.neoforge.registries.RegisterEvent;
 import org.academy.AcademyCraft;
 import org.academy.api.common.damage.ReactionSlowdown;
+import org.academy.api.common.gametest.GameTestData;
 import org.academy.api.server.time.*;
 import org.academy.internal.common.ability.AbilityCategories;
-import org.academy.api.common.gametest.GameTestData;
 import org.academy.internal.server.time.TemporalRuntime;
 import org.jspecify.annotations.Nullable;
 
-import java.util.List;
-import java.util.Locale;
-import java.util.Objects;
-import java.util.Set;
-import java.util.UUID;
+import java.util.*;
 
 @EventBusSubscriber
 public final class TemporalPlayerTickGameTests {
@@ -341,6 +337,7 @@ public final class TemporalPlayerTickGameTests {
             cleanup();
             helper.succeed();
         }
+
         private TemporalFieldLease field(Set<UUID> playerIds, double scale) {
             return TemporalApi.get(helper.getLevel().getServer()).acquireField(
                     new TemporalField(

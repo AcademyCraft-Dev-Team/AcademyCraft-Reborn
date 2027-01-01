@@ -22,7 +22,8 @@ final class CameraIntegrity {
             "position", "blockPosition", "rotation", "entity", "xRot", "yRot", "getRoll",
             "getViewRotationMatrix", "prepareCullFrustum");
 
-    private CameraIntegrity() {}
+    private CameraIntegrity() {
+    }
 
     static boolean targets(String owner) {
         return owner.equals(CAMERA) || owner.equals(GAME_RENDERER) || owner.equals(DISPATCHER) || owner.equals(EXTRACTOR);
@@ -38,11 +39,13 @@ final class CameraIntegrity {
         for (var method : owner.methods) methods.put(method.name + method.desc, method);
         boolean camera = owner.name.equals(CAMERA);
         if (camera && !methods.containsKey("academy$alignProtected(F)V")) return 0;
-        if (owner.name.equals(DISPATCHER) && !methods.containsKey("academy$renderLocal(L" + RENDERER + ";" + ENTITY + ")" + STATE)) return 0;
+        if (owner.name.equals(DISPATCHER) && !methods.containsKey("academy$renderLocal(L" + RENDERER + ";" + ENTITY + ")" + STATE))
+            return 0;
         for (var original : baseline.methods) {
             if ((original.access & Opcodes.ACC_STATIC) != 0) continue;
             if (camera ? !METHODS.contains(original.name)
-                    : !original.name.equals("extractEntity") || !original.desc.equals("(" + ENTITY + "F)" + STATE)) continue;
+                    : !original.name.equals("extractEntity") || !original.desc.equals("(" + ENTITY + "F)" + STATE))
+                continue;
             var target = methods.get(original.name + original.desc);
             if (target == null || methods.containsKey(PREFIX + original.name + original.desc)) continue;
             var clean = VectorMixinIntegrity.copy(original, PREFIX + original.name);
@@ -75,9 +78,11 @@ final class CameraIntegrity {
         var metadata = new MixinInjectorMetadata();
         int count = 0;
         for (var handler : owner.methods) {
-            if (!handler.desc.startsWith("(L" + CAMERA + ";") && !handler.desc.startsWith("(L" + EXTRACTOR + ";" + ENTITY)) continue;
+            if (!handler.desc.startsWith("(L" + CAMERA + ";") && !handler.desc.startsWith("(L" + EXTRACTOR + ";" + ENTITY))
+                continue;
             if (handler.instructions.getFirst() instanceof VarInsnNode first
-                    && first.getNext() instanceof MethodInsnNode guard && guard.owner.equals(TemporalInputTransformer.RUNTIME)) continue;
+                    && first.getNext() instanceof MethodInsnNode guard && guard.owner.equals(TemporalInputTransformer.RUNTIME))
+                continue;
             var injector = metadata.find(owner, handler);
             if (injector == null || !injector.desc.equals(MixinInjectorMetadata.REDIRECT)) continue;
             var operation = VectorMixinNeutralizer.redirectOperation(baseline, handler, injector);

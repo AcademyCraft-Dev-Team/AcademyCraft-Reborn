@@ -4,15 +4,19 @@ import com.google.gson.JsonObject;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import org.junit.jupiter.api.Test;
+
 import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicReference;
+
 import static org.junit.jupiter.api.Assertions.*;
 
 class ProgramNodePaletteTest {
-    @Test void presetsFollowServerSnapshotAndOwnTheirConfiguration() {
+    @Test
+    void presetsFollowServerSnapshotAndOwnTheirConfiguration() {
         var id = Identifier.fromNamespaceAndPath("test", UUID.randomUUID().toString());
-        var config = new JsonObject(); config.addProperty("package_id", "one");
+        var config = new JsonObject();
+        config.addProperty("package_id", "one");
         var preset = new ProgramNodePalette.Preset(config, Component.literal("Named spell"));
         var current = new AtomicReference<>(List.of(preset));
         long before = ProgramNodePalette.registrationRevision();
@@ -31,7 +35,9 @@ class ProgramNodePaletteTest {
         assertTrue(ProgramNodePalette.hasProvider(id));
         assertNull(ProgramNodePalette.label(id, preset.configuration()));
     }
-    @Test void duplicateProvidersAreRejected() {
+
+    @Test
+    void duplicateProvidersAreRejected() {
         var id = Identifier.fromNamespaceAndPath("test", UUID.randomUUID().toString());
         ProgramNodePalette.register(id, List::of);
         long registered = ProgramNodePalette.registrationRevision();

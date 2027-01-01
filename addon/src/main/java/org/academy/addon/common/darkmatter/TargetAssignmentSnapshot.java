@@ -15,17 +15,22 @@ public final class TargetAssignmentSnapshot<T> {
     }
 
     public static <E, T> TargetAssignmentSnapshot<T> capture(Iterable<E> sources,
-                                                            Predicate<E> accepted,
-                                                            Function<E, @Nullable T> target) {
+                                                             Predicate<E> accepted,
+                                                             Function<E, @Nullable T> target) {
         var counts = new IdentityHashMap<T, Integer>();
-        for (var source : sources) if (accepted.test(source)) {
-            var assignment = target.apply(source);
-            if (assignment != null) counts.merge(assignment, 1, Integer::sum);
-        }
+        for (var source : sources)
+            if (accepted.test(source)) {
+                var assignment = target.apply(source);
+                if (assignment != null) counts.merge(assignment, 1, Integer::sum);
+            }
         return new TargetAssignmentSnapshot<>(counts);
     }
 
-    public boolean contains(T target) { return counts.containsKey(target); }
+    public boolean contains(T target) {
+        return counts.containsKey(target);
+    }
 
-    public int count(T target) { return counts.getOrDefault(target, 0); }
+    public int count(T target) {
+        return counts.getOrDefault(target, 0);
+    }
 }

@@ -27,6 +27,13 @@ public final class DefaultGraphValidator implements GraphValidator {
         this.converter = converter;
     }
 
+    private static @Nullable Port findPort(GraphNode node, String portId) {
+        for (var port : node.ports()) {
+            if (port.id().equals(portId)) return port;
+        }
+        return null;
+    }
+
     @Override
     public List<GraphIssue> validate(Graph graph) {
         var issues = new ArrayList<GraphIssue>();
@@ -130,12 +137,5 @@ public final class DefaultGraphValidator implements GraphValidator {
         visiting.remove(nodeId);
         visited.add(nodeId);
         return false;
-    }
-
-    private static @Nullable Port findPort(GraphNode node, String portId) {
-        for (var port : node.ports()) {
-            if (port.id().equals(portId)) return port;
-        }
-        return null;
     }
 }

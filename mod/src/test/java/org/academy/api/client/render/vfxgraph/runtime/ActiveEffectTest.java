@@ -29,6 +29,18 @@ import java.util.Objects;
 import static org.junit.jupiter.api.Assertions.*;
 
 class ActiveEffectTest {
+    private VfxNodeRegistry vfxRegistry;
+
+    private static Graph burstGraph(String rate) {
+        return new Graph("g",
+                List.of(
+                        new GraphNode("spawn", "vfx.spawn_rate",
+                                Map.of("rate", rate, "lifetime", "100", "shape", "point"), List.of(), 0f, 0f),
+                        new GraphNode("out", "vfx.output_quad", Map.of(), List.of(), 0f, 0f)
+                ),
+                List.of(), List.of(), List.of("out"));
+    }
+
     @Test
     void proceduralPathBindingSurvivesContainerReloadAndHonorsEmptyInput() throws Exception {
         var metadata = new SimpleNodeRegistry();
@@ -90,22 +102,10 @@ class ActiveEffectTest {
         }
     }
 
-    private VfxNodeRegistry vfxRegistry;
-
     @BeforeEach
     void setUp() {
         vfxRegistry = new VfxNodeRegistry();
         VfxNodes.registerAll(new SimpleNodeRegistry(), vfxRegistry);
-    }
-
-    private static Graph burstGraph(String rate) {
-        return new Graph("g",
-                List.of(
-                        new GraphNode("spawn", "vfx.spawn_rate",
-                                Map.of("rate", rate, "lifetime", "100", "shape", "point"), List.of(), 0f, 0f),
-                        new GraphNode("out", "vfx.output_quad", Map.of(), List.of(), 0f, 0f)
-                ),
-                List.of(), List.of(), List.of("out"));
     }
 
     @Test

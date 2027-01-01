@@ -1,7 +1,5 @@
 package org.academy.addon.common.mentalout.precision;
 
-import org.academy.addon.common.mentalout.precision.PrecisionOperationRuntime;
-
 import org.academy.addon.common.mentalout.config.MentaloutConfig;
 import org.junit.jupiter.api.Test;
 

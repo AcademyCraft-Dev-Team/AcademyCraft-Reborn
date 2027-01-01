@@ -15,7 +15,12 @@ import java.util.Optional;
 import java.util.UUID;
 
 public final class StructurePathDamage {
-    private StructurePathDamage() {}
+    private StructurePathDamage() {
+    }
+
+    private static boolean isNonFinite(Vec3 point) {
+        return !Double.isFinite(point.x) || !Double.isFinite(point.y) || !Double.isFinite(point.z);
+    }
 
     @FunctionalInterface
     public interface Transmission {
@@ -26,7 +31,8 @@ public final class StructurePathDamage {
                           StructureDamage.DropPolicy drops, boolean spawnParticles,
                           boolean canBlock, boolean simulate, boolean silentNeighbors,
                           boolean includeFluids, @Nullable StructureDropHandler loot,
-                          StructureDamage.Targets targets, Optional<Sweep> sweep, boolean reportRemovedCells, boolean perforate) {
+                          StructureDamage.Targets targets, Optional<Sweep> sweep, boolean reportRemovedCells,
+                          boolean perforate) {
         public Request(Vec3 start, Vec3 end, float radius, int miningLevel,
                        StructureDamage.DropPolicy drops, boolean spawnParticles, boolean canBlock, boolean simulate,
                        boolean silentNeighbors, boolean includeFluids, @Nullable StructureDropHandler loot,
@@ -34,6 +40,7 @@ public final class StructurePathDamage {
             this(start, end, radius, miningLevel, drops, spawnParticles, canBlock, simulate, silentNeighbors,
                     includeFluids, loot, targets, sweep, reportRemovedCells, false);
         }
+
         public Request(Vec3 start, Vec3 end, float radius, int miningLevel,
                        StructureDamage.DropPolicy drops, boolean spawnParticles, boolean canBlock,
                        boolean simulate, boolean silentNeighbors, boolean includeFluids, @Nullable StructureDropHandler loot,
@@ -41,6 +48,7 @@ public final class StructurePathDamage {
             this(start, end, radius, miningLevel, drops, spawnParticles, canBlock, simulate, silentNeighbors,
                     includeFluids, loot, targets, sweep, false);
         }
+
         public Request(Vec3 start, Vec3 end, float radius, int miningLevel,
                        StructureDamage.DropPolicy drops, boolean spawnParticles,
                        boolean canBlock, boolean simulate, boolean silentNeighbors,
@@ -48,6 +56,7 @@ public final class StructurePathDamage {
             this(start, end, radius, miningLevel, drops, spawnParticles, canBlock, simulate,
                     silentNeighbors, includeFluids, loot, StructureDamage.Targets.ALL, Optional.empty());
         }
+
         public Request(Vec3 start, Vec3 end, float radius, int miningLevel,
                        StructureDamage.DropPolicy drops, boolean spawnParticles,
                        boolean canBlock, boolean simulate, boolean silentNeighbors,
@@ -55,6 +64,7 @@ public final class StructurePathDamage {
             this(start, end, radius, miningLevel, drops, spawnParticles, canBlock, simulate,
                     silentNeighbors, includeFluids, loot, targets, Optional.empty());
         }
+
         public Request {
             Objects.requireNonNull(start, "start");
             Objects.requireNonNull(end, "end");
@@ -68,15 +78,19 @@ public final class StructurePathDamage {
         }
     }
 
-    public record Sweep(List<AABB> localBoxes, StructurePose previous, StructurePose current, Optional<SourceWitness> source) {
+    public record Sweep(List<AABB> localBoxes, StructurePose previous, StructurePose current,
+                        Optional<SourceWitness> source) {
         public Sweep(List<AABB> localBoxes, StructurePose previous, StructurePose current) {
             this(localBoxes, previous, current, Optional.empty());
         }
+
         public Sweep {
             localBoxes = List.copyOf(localBoxes);
-            Objects.requireNonNull(previous); Objects.requireNonNull(current);
+            Objects.requireNonNull(previous);
+            Objects.requireNonNull(current);
             Objects.requireNonNull(source);
-            if (localBoxes.isEmpty() || localBoxes.size() > 128) throw new IllegalArgumentException("Invalid sweep geometry budget");
+            if (localBoxes.isEmpty() || localBoxes.size() > 128)
+                throw new IllegalArgumentException("Invalid sweep geometry budget");
             for (var box : localBoxes) {
                 if (!Double.isFinite(box.minX) || !Double.isFinite(box.minY) || !Double.isFinite(box.minZ)
                         || !Double.isFinite(box.maxX) || !Double.isFinite(box.maxY) || !Double.isFinite(box.maxZ)
@@ -88,14 +102,21 @@ public final class StructurePathDamage {
 
     public record SourceWitness(StructureRef reference, UUID runtimeId, long geometryRevision, StructurePose pose) {
         public SourceWitness {
-            Objects.requireNonNull(reference); Objects.requireNonNull(runtimeId); Objects.requireNonNull(pose);
+            Objects.requireNonNull(reference);
+            Objects.requireNonNull(runtimeId);
+            Objects.requireNonNull(pose);
             if (geometryRevision < 0) throw new IllegalArgumentException("Invalid source geometry revision");
         }
+
         public boolean current(ServerLevel host) {
             if (!host.dimension().identifier().equals(reference.dimension())) return false;
-            try { return StructureSpaces.resolve(host.getServer(), reference).filter(this::matches).isPresent(); }
-            catch (IllegalArgumentException | IllegalStateException unavailable) { return false; }
+            try {
+                return StructureSpaces.resolve(host.getServer(), reference).filter(this::matches).isPresent();
+            } catch (IllegalArgumentException | IllegalStateException unavailable) {
+                return false;
+            }
         }
+
         public boolean matches(StructureHandle handle) {
             return handle.lifecycle() == StructureLifecycle.ACTIVE && handle.reference().equals(reference)
                     && handle.runtimeId().equals(runtimeId) && handle.geometryRevision() == geometryRevision && handle.pose().equals(pose);
@@ -103,14 +124,17 @@ public final class StructurePathDamage {
     }
 
     public record Result(StructureOperation.Status status, String detail, double distance,
-                         StructureDamage.Receipt receipt, Optional<StructureDamage.Cell> obstruction, List<BlockPos> removedWorldCells) {
+                         StructureDamage.Receipt receipt, Optional<StructureDamage.Cell> obstruction,
+                         List<BlockPos> removedWorldCells) {
         public Result(StructureOperation.Status status, String detail, double distance,
                       StructureDamage.Receipt receipt, Optional<StructureDamage.Cell> obstruction) {
             this(status, detail, distance, receipt, obstruction, List.of());
         }
+
         public Result(StructureOperation.Status status, String detail, double distance, StructureDamage.Receipt receipt) {
             this(status, detail, distance, receipt, Optional.empty());
         }
+
         public Result {
             Objects.requireNonNull(status, "status");
             Objects.requireNonNull(detail, "detail");
@@ -119,9 +143,5 @@ public final class StructurePathDamage {
             removedWorldCells = List.copyOf(removedWorldCells);
             if (!Double.isFinite(distance) || distance < 0) throw new IllegalArgumentException("Invalid path distance");
         }
-    }
-
-    private static boolean isNonFinite(Vec3 point) {
-        return !Double.isFinite(point.x) || !Double.isFinite(point.y) || !Double.isFinite(point.z);
     }
 }

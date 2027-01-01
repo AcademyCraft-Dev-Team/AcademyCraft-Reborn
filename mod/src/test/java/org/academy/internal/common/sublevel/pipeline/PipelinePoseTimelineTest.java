@@ -13,11 +13,11 @@ import java.util.UUID;
 import static org.junit.jupiter.api.Assertions.*;
 
 class PipelinePoseTimelineTest {
-    private final PipelinePoseTimeline timeline = new PipelinePoseTimeline();
     private static final StructureRef REF = new StructureRef(UUID.randomUUID(),
             Identifier.fromNamespaceAndPath("minecraft", "overworld"),
             Identifier.fromNamespaceAndPath("academy", "sublevel"), 1);
     private static final StructurePipeline.Epoch EPOCH = new StructurePipeline.Epoch(REF, UUID.randomUUID(), 1);
+    private final PipelinePoseTimeline timeline = new PipelinePoseTimeline();
 
     private static StructurePipeline.PoseFrame frame(long sequence, long tick, double x, Vec3 velocity,
                                                      boolean teleport) {

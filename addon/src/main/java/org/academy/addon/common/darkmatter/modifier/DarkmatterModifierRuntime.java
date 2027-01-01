@@ -152,7 +152,7 @@ public final class DarkmatterModifierRuntime {
         if (feathers > 0 && target.level() instanceof ServerLevel level) {
             for (var index = 0; index < feathers; index++) {
                 var feather = AddonEntityTypes.DARKMATTER_FEATHER_PROJECTILE.get().create(
-                                level, EntitySpawnReason.TRIGGERED);
+                        level, EntitySpawnReason.TRIGGERED);
                 if (feather == null) continue;
                 var angle = Math.PI * 2.0 * index / feathers;
                 feather.configure(attacker, target,
@@ -269,6 +269,192 @@ public final class DarkmatterModifierRuntime {
             var y = entity.getY() + entity.getRandom().nextIntBetweenInclusive(-8, 8);
             var z = entity.getZ() + (entity.getRandom().nextDouble() - 0.5) * maximumRange * 2.0;
             if (entity.randomTeleport(x, y, z, true, state -> false)) return;
+        }
+    }
+
+    private static void applyProjectilePhase(
+            ServerPlayer owner, LivingEntity target, ItemStack source
+    ) {
+        var shape = DarkmatterItemUtil.shape(source);
+        if (!shape.isRanged()) return;
+        var damage = DarkmatterShaping.Server.phaseDamageBonus(
+                DarkmatterItemUtil.effectAlphaPower(source))
+                * ABILITIES.system(owner)
+                .getPlayerDamageMultiplier(owner.getUUID());
+        if (!(damage > 0.0f)) return;
+        var penetration = DarkmatterShaping.Server.penetration(
+                shape, DarkmatterItemUtil.effectBetaPower(source));
+        var armor = target.getAttribute(Attributes.ARMOR);
+        if (armor == null || penetration <= 0.0f) {
+            DarkmatterTargeting.hurt(owner.level(), target,
+                    SkillDamageSource.of(owner, AddonSkills.DARKMATTER_SHAPING.get()), damage);
+            return;
+        }
+        var existing = armor.getModifier(PROJECTILE_PENETRATION_ID);
+        if (existing != null) armor.removeModifier(PROJECTILE_PENETRATION_ID);
+        armor.addTransientModifier(new AttributeModifier(
+                PROJECTILE_PENETRATION_ID,
+                -Math.clamp(penetration, 0.0f, 0.50f),
+                AttributeModifier.Operation.ADD_MULTIPLIED_BASE));
+        try {
+            DarkmatterTargeting.hurt(owner.level(), target,
+                    SkillDamageSource.of(owner, AddonSkills.DARKMATTER_SHAPING.get()), damage);
+        } finally {
+            armor.removeModifier(PROJECTILE_PENETRATION_ID);
+            if (existing != null) armor.addTransientModifier(existing);
+        }
+    }
+
+    private static boolean till(ServerPlayer player, ItemStack held, InteractionHand hand,
+                                BlockPos center, int radius) {
+        var world = player.level();
+
+        var tool = new ItemStack(Items.NETHERITE_HOE);
+        tool.set(DataComponents.UNBREAKABLE, Unit.INSTANCE);
+        var changed = false;
+        for (var x = -radius; x <= radius; x++) {
+            for (var z = -radius; z <= radius; z++) {
+                if (!usable(held) || player.getItemInHand(hand) != held) return changed;
+                var pos = center.offset(x, 0, z);
+                if (!hasChunkAt(world, pos) || !player.mayInteract(world, pos)) continue;
+                if (!player.mayBuild() && !held.canPlaceOnBlockInAdventureMode(
+                        new BlockInWorld(world, pos, false))) continue;
+                var hit = new BlockHitResult(Vec3.atCenterOf(pos), Direction.UP, pos, false);
+                var context = new UseOnContext(world, player, hand, tool, hit);
+                if (!Items.NETHERITE_HOE.useOn(context).consumesAction()) continue;
+                if (tool != held && !player.hasInfiniteMaterials()) damageForUse(player, held, hand, 1);
+                changed = true;
+            }
+        }
+        return changed;
+    }
+
+    private static boolean harvest(ServerPlayer player, ItemStack held,
+                                   InteractionHand hand, BlockPos center,
+                                   int level, BlockHitResult originalHit) {
+        var changed = false;
+        var world = player.level();
+        for (var x = -level; x <= level; x++)
+            for (var z = -level; z <= level; z++) {
+                var pos = center.offset(x, 0, z);
+                var state = world.getBlockState(pos);
+                if (state.is(INTERACT_HARVESTABLES)) {
+                    changed |= state.useWithoutItem(world, player,
+                            new BlockHitResult(Vec3.atCenterOf(pos), originalHit.getDirection(),
+                                    pos, false)).consumesAction();
+                    continue;
+                }
+                if (state.is(STACKABLE_HARVESTABLES)) {
+                    var bottom = pos;
+                    while (world.getBlockState(bottom.below()).is(STACKABLE_HARVESTABLES)) {
+                        bottom = bottom.below();
+                    }
+                    var second = bottom.above();
+                    if (world.getBlockState(second).is(STACKABLE_HARVESTABLES)) {
+                        changed |= WORLD_ACTIONS.withBlockDrops(
+                                player, () -> player.gameMode.destroyBlock(second));
+                    }
+                    continue;
+                }
+                var crop = state.getBlock() instanceof CropBlock cropBlock && cropBlock.isMaxAge(state);
+                if (!(crop || state.is(ADDITIONAL_HARVESTABLE_CROPS)
+                        || state.is(BlockTags.CROPS))) continue;
+                if (!WORLD_ACTIONS.withBlockDrops(player, () -> player.gameMode.destroyBlock(pos))) continue;
+                changed = true;
+                if (consumeNearbySeed(world, pos, player)) {
+                    world.setBlock(pos, crop
+                            ? ((CropBlock) state.getBlock()).getStateForAge(0)
+                            : state.getBlock().defaultBlockState(), 3);
+                }
+            }
+        if (changed) damageForUse(player, held, hand, 1);
+        return changed;
+    }
+
+    private static boolean damageForUse(ServerPlayer player, ItemStack stack,
+                                        InteractionHand hand, int amount) {
+        if (DarkmatterItemUtil.isNativeEquipment(stack)) {
+            return DarkmatterItemUtil.damageIntegrity(stack, amount / 12_000.0f);
+        }
+
+        if (!stack.isDamageableItem()) return true;
+        stack.hurtAndBreak(amount, player, hand == InteractionHand.MAIN_HAND
+                ? EquipmentSlot.MAINHAND : EquipmentSlot.OFFHAND);
+        return true;
+    }
+
+    private static boolean consumeNearbySeed(ServerLevel level, BlockPos pos, ServerPlayer player) {
+        for (var unit : WORLD_ACTIONS.carriedUnits(player)) {
+            if (!WORLD_ACTIONS.storageEnabled(unit)) continue;
+            if (WORLD_ACTIONS.consumeStoredItem(level.getServer(), unit, stack -> stack.is(HARVEST_REPLANT_ITEMS)))
+                return true;
+        }
+        for (var item : level.getEntitiesOfClass(ItemEntity.class,
+                new AABB(pos).inflate(1.5), entity ->
+                        entity.isAlive() && entity.getItem().is(HARVEST_REPLANT_ITEMS))) {
+            item.getItem().shrink(1);
+            if (item.getItem().isEmpty()) item.discard();
+            return true;
+        }
+        return false;
+    }
+
+    private static int armorModifier(ServerPlayer player, String id) {
+        var result = 0;
+        for (var slot : new EquipmentSlot[]{EquipmentSlot.HEAD, EquipmentSlot.CHEST,
+                EquipmentSlot.LEGS, EquipmentSlot.FEET}) {
+            var stack = player.getItemBySlot(slot);
+            if (usable(stack)) result = Math.max(result, DarkmatterItemUtil.modifierLevel(stack, id));
+        }
+        return result;
+    }
+
+    private static int equippedModifier(ServerPlayer player, String id) {
+        var result = Math.max(DarkmatterItemUtil.modifierLevel(player.getMainHandItem(), id),
+                DarkmatterItemUtil.modifierLevel(player.getOffhandItem(), id));
+        return Math.max(result, armorModifier(player, id));
+    }
+
+    private static void updateAttributes(ServerPlayer player) {
+        var antigravity = equippedModifier(player, DarkmatterModifiers.ANTIGRAVITY);
+        replaceAttribute(player, Attributes.GRAVITY, GRAVITY_ID,
+                -0.20 * antigravity, AttributeModifier.Operation.ADD_MULTIPLIED_BASE);
+        replaceAttribute(player, Attributes.SAFE_FALL_DISTANCE, SAFE_FALL_ID,
+                antigravity, AttributeModifier.Operation.ADD_VALUE);
+        var reach = equippedModifier(player, DarkmatterModifiers.REACH);
+        replaceAttribute(player, Attributes.BLOCK_INTERACTION_RANGE, BLOCK_REACH_ID,
+                reach, AttributeModifier.Operation.ADD_VALUE);
+        replaceAttribute(player, Attributes.ENTITY_INTERACTION_RANGE, ENTITY_REACH_ID,
+                reach, AttributeModifier.Operation.ADD_VALUE);
+    }
+
+    private static void replaceAttribute(ServerPlayer player,
+                                         Holder<Attribute> attribute,
+                                         Identifier id, double amount,
+                                         AttributeModifier.Operation operation) {
+        var instance = player.getAttribute(attribute);
+        if (instance == null) return;
+        instance.removeModifier(id);
+        if (Math.abs(amount) > 1.0e-8) {
+            instance.addTransientModifier(new AttributeModifier(id, amount, operation));
+        }
+    }
+
+    private static void tickMagnet(LivingEntity player) {
+        var expiry = MAGNETIC_UNTIL.get(player.getUUID());
+        if (expiry == null) return;
+        if (player.level().getGameTime() > expiry) {
+            MAGNETIC_UNTIL.remove(player.getUUID(), expiry);
+            return;
+        }
+        var range = 5.0;
+        for (var item : player.level().getEntitiesOfClass(ItemEntity.class,
+                player.getBoundingBox().inflate(range), ItemEntity::isAlive)) {
+            var delta = player.getEyePosition().subtract(item.position());
+            if (delta.lengthSqr() < 0.04) continue;
+            item.setDeltaMovement(item.getDeltaMovement().scale(0.35)
+                    .add(delta.normalize().scale(0.32)));
+            item.syncVelocity = true;
         }
     }
 
@@ -392,191 +578,6 @@ public final class DarkmatterModifierRuntime {
             if (event.getLevel().isClientSide() || event.getEntity() instanceof Player) return;
             MAGNETIC_UNTIL.remove(event.getEntity().getUUID());
             TELEPORT_SUPPRESSED_UNTIL.remove(event.getEntity().getUUID());
-        }
-    }
-
-    private static void applyProjectilePhase(
-            ServerPlayer owner, LivingEntity target, ItemStack source
-    ) {
-        var shape = DarkmatterItemUtil.shape(source);
-        if (!shape.isRanged()) return;
-        var damage = DarkmatterShaping.Server.phaseDamageBonus(
-                DarkmatterItemUtil.effectAlphaPower(source))
-                * ABILITIES.system(owner)
-                .getPlayerDamageMultiplier(owner.getUUID());
-        if (!(damage > 0.0f)) return;
-        var penetration = DarkmatterShaping.Server.penetration(
-                shape, DarkmatterItemUtil.effectBetaPower(source));
-        var armor = target.getAttribute(Attributes.ARMOR);
-        if (armor == null || penetration <= 0.0f) {
-            DarkmatterTargeting.hurt(owner.level(), target,
-                    SkillDamageSource.of(owner, AddonSkills.DARKMATTER_SHAPING.get()), damage);
-            return;
-        }
-        var existing = armor.getModifier(PROJECTILE_PENETRATION_ID);
-        if (existing != null) armor.removeModifier(PROJECTILE_PENETRATION_ID);
-        armor.addTransientModifier(new AttributeModifier(
-                PROJECTILE_PENETRATION_ID,
-                -Math.clamp(penetration, 0.0f, 0.50f),
-                AttributeModifier.Operation.ADD_MULTIPLIED_BASE));
-        try {
-            DarkmatterTargeting.hurt(owner.level(), target,
-                    SkillDamageSource.of(owner, AddonSkills.DARKMATTER_SHAPING.get()), damage);
-        } finally {
-            armor.removeModifier(PROJECTILE_PENETRATION_ID);
-            if (existing != null) armor.addTransientModifier(existing);
-        }
-    }
-
-    private static boolean till(ServerPlayer player, ItemStack held, InteractionHand hand,
-                                BlockPos center, int radius) {
-        var world = player.level();
-
-        var tool = new ItemStack(Items.NETHERITE_HOE);
-        tool.set(DataComponents.UNBREAKABLE, Unit.INSTANCE);
-        var changed = false;
-        for (var x = -radius; x <= radius; x++) {
-            for (var z = -radius; z <= radius; z++) {
-                if (!usable(held) || player.getItemInHand(hand) != held) return changed;
-                var pos = center.offset(x, 0, z);
-                if (!hasChunkAt(world, pos) || !player.mayInteract(world, pos)) continue;
-                if (!player.mayBuild() && !held.canPlaceOnBlockInAdventureMode(
-                        new BlockInWorld(world, pos, false))) continue;
-                var hit = new BlockHitResult(Vec3.atCenterOf(pos), Direction.UP, pos, false);
-                var context = new UseOnContext(world, player, hand, tool, hit);
-                if (!Items.NETHERITE_HOE.useOn(context).consumesAction()) continue;
-                if (tool != held && !player.hasInfiniteMaterials()) damageForUse(player, held, hand, 1);
-                changed = true;
-            }
-        }
-        return changed;
-    }
-
-    private static boolean harvest(ServerPlayer player, ItemStack held,
-                                   InteractionHand hand, BlockPos center,
-                                   int level, BlockHitResult originalHit) {
-        var changed = false;
-        var world = player.level();
-        for (var x = -level; x <= level; x++)
-            for (var z = -level; z <= level; z++) {
-                var pos = center.offset(x, 0, z);
-                var state = world.getBlockState(pos);
-                if (state.is(INTERACT_HARVESTABLES)) {
-                    changed |= state.useWithoutItem(world, player,
-                            new BlockHitResult(Vec3.atCenterOf(pos), originalHit.getDirection(),
-                                    pos, false)).consumesAction();
-                    continue;
-                }
-                if (state.is(STACKABLE_HARVESTABLES)) {
-                    var bottom = pos;
-                    while (world.getBlockState(bottom.below()).is(STACKABLE_HARVESTABLES)) {
-                        bottom = bottom.below();
-                    }
-                    var second = bottom.above();
-                    if (world.getBlockState(second).is(STACKABLE_HARVESTABLES)) {
-                        changed |= WORLD_ACTIONS.withBlockDrops(
-                                player, () -> player.gameMode.destroyBlock(second));
-                    }
-                    continue;
-                }
-                var crop = state.getBlock() instanceof CropBlock cropBlock && cropBlock.isMaxAge(state);
-                if (!(crop || state.is(ADDITIONAL_HARVESTABLE_CROPS)
-                        || state.is(BlockTags.CROPS))) continue;
-                if (!WORLD_ACTIONS.withBlockDrops(player, () -> player.gameMode.destroyBlock(pos))) continue;
-                changed = true;
-                if (consumeNearbySeed(world, pos, player)) {
-                    world.setBlock(pos, crop
-                            ? ((CropBlock) state.getBlock()).getStateForAge(0)
-                            : state.getBlock().defaultBlockState(), 3);
-                }
-            }
-        if (changed) damageForUse(player, held, hand, 1);
-        return changed;
-    }
-
-    private static boolean damageForUse(ServerPlayer player, ItemStack stack,
-                                        InteractionHand hand, int amount) {
-        if (DarkmatterItemUtil.isNativeEquipment(stack)) {
-            return DarkmatterItemUtil.damageIntegrity(stack, amount / 12_000.0f);
-        }
-
-        if (!stack.isDamageableItem()) return true;
-        stack.hurtAndBreak(amount, player, hand == InteractionHand.MAIN_HAND
-                ? EquipmentSlot.MAINHAND : EquipmentSlot.OFFHAND);
-        return true;
-    }
-
-    private static boolean consumeNearbySeed(ServerLevel level, BlockPos pos, ServerPlayer player) {
-        for (var unit : WORLD_ACTIONS.carriedUnits(player)) {
-            if (!WORLD_ACTIONS.storageEnabled(unit)) continue;
-            if (WORLD_ACTIONS.consumeStoredItem(level.getServer(), unit, stack -> stack.is(HARVEST_REPLANT_ITEMS))) return true;
-        }
-        for (var item : level.getEntitiesOfClass(ItemEntity.class,
-                new AABB(pos).inflate(1.5), entity ->
-                        entity.isAlive() && entity.getItem().is(HARVEST_REPLANT_ITEMS))) {
-            item.getItem().shrink(1);
-            if (item.getItem().isEmpty()) item.discard();
-            return true;
-        }
-        return false;
-    }
-
-    private static int armorModifier(ServerPlayer player, String id) {
-        var result = 0;
-        for (var slot : new EquipmentSlot[]{EquipmentSlot.HEAD, EquipmentSlot.CHEST,
-                EquipmentSlot.LEGS, EquipmentSlot.FEET}) {
-            var stack = player.getItemBySlot(slot);
-            if (usable(stack)) result = Math.max(result, DarkmatterItemUtil.modifierLevel(stack, id));
-        }
-        return result;
-    }
-
-    private static int equippedModifier(ServerPlayer player, String id) {
-        var result = Math.max(DarkmatterItemUtil.modifierLevel(player.getMainHandItem(), id),
-                DarkmatterItemUtil.modifierLevel(player.getOffhandItem(), id));
-        return Math.max(result, armorModifier(player, id));
-    }
-
-    private static void updateAttributes(ServerPlayer player) {
-        var antigravity = equippedModifier(player, DarkmatterModifiers.ANTIGRAVITY);
-        replaceAttribute(player, Attributes.GRAVITY, GRAVITY_ID,
-                -0.20 * antigravity, AttributeModifier.Operation.ADD_MULTIPLIED_BASE);
-        replaceAttribute(player, Attributes.SAFE_FALL_DISTANCE, SAFE_FALL_ID,
-                antigravity, AttributeModifier.Operation.ADD_VALUE);
-        var reach = equippedModifier(player, DarkmatterModifiers.REACH);
-        replaceAttribute(player, Attributes.BLOCK_INTERACTION_RANGE, BLOCK_REACH_ID,
-                reach, AttributeModifier.Operation.ADD_VALUE);
-        replaceAttribute(player, Attributes.ENTITY_INTERACTION_RANGE, ENTITY_REACH_ID,
-                reach, AttributeModifier.Operation.ADD_VALUE);
-    }
-
-    private static void replaceAttribute(ServerPlayer player,
-                                         Holder<Attribute> attribute,
-                                         Identifier id, double amount,
-                                         AttributeModifier.Operation operation) {
-        var instance = player.getAttribute(attribute);
-        if (instance == null) return;
-        instance.removeModifier(id);
-        if (Math.abs(amount) > 1.0e-8) {
-            instance.addTransientModifier(new AttributeModifier(id, amount, operation));
-        }
-    }
-
-    private static void tickMagnet(LivingEntity player) {
-        var expiry = MAGNETIC_UNTIL.get(player.getUUID());
-        if (expiry == null) return;
-        if (player.level().getGameTime() > expiry) {
-            MAGNETIC_UNTIL.remove(player.getUUID(), expiry);
-            return;
-        }
-        var range = 5.0;
-        for (var item : player.level().getEntitiesOfClass(ItemEntity.class,
-                player.getBoundingBox().inflate(range), ItemEntity::isAlive)) {
-            var delta = player.getEyePosition().subtract(item.position());
-            if (delta.lengthSqr() < 0.04) continue;
-            item.setDeltaMovement(item.getDeltaMovement().scale(0.35)
-                    .add(delta.normalize().scale(0.32)));
-            item.syncVelocity = true;
         }
     }
 }

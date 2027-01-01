@@ -1,9 +1,8 @@
 package org.academy.internal.common.ability.program;
 
-import org.academy.internal.common.ability.program.registry.CommonProgramNodeCatalog;
-
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.LivingEntity;
+import org.academy.internal.common.ability.program.registry.CommonProgramNodeCatalog;
 import org.academy.internal.server.ability.AbilitySystemServer;
 
 import java.util.Objects;

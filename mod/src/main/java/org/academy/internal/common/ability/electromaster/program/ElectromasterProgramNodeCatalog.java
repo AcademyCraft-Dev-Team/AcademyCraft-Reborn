@@ -109,15 +109,6 @@ public final class ElectromasterProgramNodeCatalog implements ProgramNodeLookup 
         types = Map.copyOf(result);
     }
 
-    @Override
-    public @Nullable ProgramNodeType<?> find(Identifier id) {
-        return types.get(id);
-    }
-
-    public Map<Identifier, ProgramNodeType<?>> types() {
-        return types;
-    }
-
     private static ProgramNodeSchema querySchema() {
         return new ProgramNodeSchema(
                 List.of(),
@@ -432,6 +423,94 @@ public final class ElectromasterProgramNodeCatalog implements ProgramNodeLookup 
         }
     }
 
+    @Override
+    public @Nullable ProgramNodeType<?> find(Identifier id) {
+        return types.get(id);
+    }
+
+    public Map<Identifier, ProgramNodeType<?>> types() {
+        return types;
+    }
+
+    public enum EnergyTargetType {
+        ENTITY("entity", "entity", ProgramValueTypes.ENTITY_REFERENCE),
+        BLOCK("block", "block", ProgramValueTypes.BLOCK_POSITION);
+
+        private static final Codec<EnergyTargetType> CODEC = Codec.STRING.xmap(
+                EnergyTargetType::byName, EnergyTargetType::wireName);
+        private final String wireName;
+        private final String port;
+        private final ProgramValueType valueType;
+
+        EnergyTargetType(String wireName, String port,
+                         ProgramValueType valueType) {
+            this.wireName = wireName;
+            this.port = port;
+            this.valueType = valueType;
+        }
+
+        private static EnergyTargetType byName(String value) {
+            for (var type : values()) if (type.wireName.equals(value)) return type;
+            throw new IllegalArgumentException("Unknown energy target type " + value);
+        }
+
+        public String wireName() {
+            return wireName;
+        }
+
+        public String port() {
+            return port;
+        }
+
+        public ProgramValueType valueType() {
+            return valueType;
+        }
+    }
+
+    public enum ComparisonMode {
+        BELOW("below"), ABOVE("above");
+        private static final Codec<ComparisonMode> CODEC = Codec.STRING.xmap(
+                ComparisonMode::byName, ComparisonMode::wireName);
+        private final String wireName;
+
+        ComparisonMode(String wireName) {
+            this.wireName = wireName;
+        }
+
+        private static ComparisonMode byName(String value) {
+            for (var mode : values()) if (mode.wireName.equals(value)) return mode;
+            throw new IllegalArgumentException("Unknown comparison mode " + value);
+        }
+
+        public String wireName() {
+            return wireName;
+        }
+    }
+
+    public enum MagneticMode {
+        PULL("pull"), LAUNCH("launch"), TRANSFER("transfer");
+        private static final Codec<MagneticMode> CODEC = Codec.STRING.xmap(
+                MagneticMode::byName, MagneticMode::wireName);
+        private final String wireName;
+
+        MagneticMode(String wireName) {
+            this.wireName = wireName;
+        }
+
+        private static MagneticMode byName(String value) {
+            for (var mode : values()) if (mode.wireName.equals(value)) return mode;
+            throw new IllegalArgumentException("Unknown magnetic mode " + value);
+        }
+
+        public String wireName() {
+            return wireName;
+        }
+    }
+
+    private enum EmptyConfiguration {
+        INSTANCE
+    }
+
     public record PowerConfiguration(float power) {
         public static final Codec<PowerConfiguration> CODEC = Codec.floatRange(0.0f, 2.0f)
                 .fieldOf("power")
@@ -528,85 +607,6 @@ public final class ElectromasterProgramNodeCatalog implements ProgramNodeLookup 
                         Codec.BOOL.optionalFieldOf("force_magnetize", false)
                                 .forGetter(MagneticConfiguration::forceMagnetize)
                 ).apply(instance, MagneticConfiguration::new));
-    }
-
-    public enum EnergyTargetType {
-        ENTITY("entity", "entity", ProgramValueTypes.ENTITY_REFERENCE),
-        BLOCK("block", "block", ProgramValueTypes.BLOCK_POSITION);
-
-        private static final Codec<EnergyTargetType> CODEC = Codec.STRING.xmap(
-                EnergyTargetType::byName, EnergyTargetType::wireName);
-        private final String wireName;
-        private final String port;
-        private final ProgramValueType valueType;
-
-        EnergyTargetType(String wireName, String port,
-                         ProgramValueType valueType) {
-            this.wireName = wireName;
-            this.port = port;
-            this.valueType = valueType;
-        }
-
-        public String wireName() {
-            return wireName;
-        }
-
-        public String port() {
-            return port;
-        }
-
-        public ProgramValueType valueType() {
-            return valueType;
-        }
-
-        private static EnergyTargetType byName(String value) {
-            for (var type : values()) if (type.wireName.equals(value)) return type;
-            throw new IllegalArgumentException("Unknown energy target type " + value);
-        }
-    }
-
-    public enum ComparisonMode {
-        BELOW("below"), ABOVE("above");
-        private static final Codec<ComparisonMode> CODEC = Codec.STRING.xmap(
-                ComparisonMode::byName, ComparisonMode::wireName);
-        private final String wireName;
-
-        ComparisonMode(String wireName) {
-            this.wireName = wireName;
-        }
-
-        public String wireName() {
-            return wireName;
-        }
-
-        private static ComparisonMode byName(String value) {
-            for (var mode : values()) if (mode.wireName.equals(value)) return mode;
-            throw new IllegalArgumentException("Unknown comparison mode " + value);
-        }
-    }
-
-    public enum MagneticMode {
-        PULL("pull"), LAUNCH("launch"), TRANSFER("transfer");
-        private static final Codec<MagneticMode> CODEC = Codec.STRING.xmap(
-                MagneticMode::byName, MagneticMode::wireName);
-        private final String wireName;
-
-        MagneticMode(String wireName) {
-            this.wireName = wireName;
-        }
-
-        public String wireName() {
-            return wireName;
-        }
-
-        private static MagneticMode byName(String value) {
-            for (var mode : values()) if (mode.wireName.equals(value)) return mode;
-            throw new IllegalArgumentException("Unknown magnetic mode " + value);
-        }
-    }
-
-    private enum EmptyConfiguration {
-        INSTANCE
     }
 
     private record FixedNodeType<C>(

@@ -7,9 +7,9 @@ import net.minecraft.core.UUIDUtil;
 import net.minecraft.resources.Identifier;
 import org.academy.api.common.ability.program.ProgramFactor;
 
-import java.util.Optional;
-import java.util.Locale;
 import java.util.List;
+import java.util.Locale;
+import java.util.Optional;
 import java.util.UUID;
 
 public record DarkmatterBlockBehavior(Optional<Identifier> template, int range, Optional<String> packageName,
@@ -94,25 +94,6 @@ public record DarkmatterBlockBehavior(Optional<Identifier> template, int range, 
         return glint || template.isPresent() || !visibility.equals(AccessRule.ALL);
     }
 
-    public record AccessRule(boolean denyList, List<UUID> members) {
-        public static final int MAX_MEMBERS = 64;
-        public static final AccessRule NONE = new AccessRule(false, List.of());
-        public static final AccessRule ALL = new AccessRule(true, List.of());
-        public static final Codec<AccessRule> CODEC = RecordCodecBuilder.create(instance -> instance.group(
-                Codec.BOOL.fieldOf("deny_list").forGetter(AccessRule::denyList),
-                UUIDUtil.STRING_CODEC.listOf(0, MAX_MEMBERS).fieldOf("members").forGetter(AccessRule::members)
-        ).apply(instance, AccessRule::new));
-
-        public AccessRule {
-            if (members.size() > MAX_MEMBERS) throw new IllegalArgumentException("Too many darkmatter list members");
-            members = members.stream().distinct().toList();
-        }
-
-        public boolean permits(UUID subject) {
-            return denyList != members.contains(subject);
-        }
-    }
-
     public enum Trigger {
         PLACE, BREAK, MINE, INTERACT, STEP, IMPACT, DELAY, REDSTONE;
 
@@ -158,6 +139,25 @@ public record DarkmatterBlockBehavior(Optional<Identifier> template, int range, 
 
         public String id() {
             return name().toLowerCase(Locale.ROOT);
+        }
+    }
+
+    public record AccessRule(boolean denyList, List<UUID> members) {
+        public static final int MAX_MEMBERS = 64;
+        public static final AccessRule NONE = new AccessRule(false, List.of());
+        public static final AccessRule ALL = new AccessRule(true, List.of());
+        public static final Codec<AccessRule> CODEC = RecordCodecBuilder.create(instance -> instance.group(
+                Codec.BOOL.fieldOf("deny_list").forGetter(AccessRule::denyList),
+                UUIDUtil.STRING_CODEC.listOf(0, MAX_MEMBERS).fieldOf("members").forGetter(AccessRule::members)
+        ).apply(instance, AccessRule::new));
+
+        public AccessRule {
+            if (members.size() > MAX_MEMBERS) throw new IllegalArgumentException("Too many darkmatter list members");
+            members = members.stream().distinct().toList();
+        }
+
+        public boolean permits(UUID subject) {
+            return denyList != members.contains(subject);
         }
     }
 }

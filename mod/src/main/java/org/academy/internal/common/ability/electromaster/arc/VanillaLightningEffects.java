@@ -32,13 +32,13 @@ public final class VanillaLightningEffects {
         }
     }
 
+    static boolean isFinite(Vec3 value) {
+        return Double.isFinite(value.x) && Double.isFinite(value.y) && Double.isFinite(value.z);
+    }
+
     public static final class ColdBolt extends LightningBolt {
         private ColdBolt(ServerLevel level) {
             super(EntityTypes.LIGHTNING_BOLT, level);
         }
-    }
-
-    static boolean isFinite(Vec3 value) {
-        return Double.isFinite(value.x) && Double.isFinite(value.y) && Double.isFinite(value.z);
     }
 }

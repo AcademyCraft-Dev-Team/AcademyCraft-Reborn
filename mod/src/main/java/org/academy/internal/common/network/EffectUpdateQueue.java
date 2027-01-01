@@ -8,13 +8,9 @@ import java.util.function.Consumer;
  * Bounded latest-state queue; transitions/end events bypass it and cancel older pending updates.
  */
 public final class EffectUpdateQueue<T> {
-    private record Pending<T>(T value, long tick) {
-    }
-
     private final Map<Long, Pending<T>> pending = new LinkedHashMap<>();
     private final int capacity;
     private long dropped;
-
     public EffectUpdateQueue(int capacity) {
         if (capacity < 1) throw new IllegalArgumentException("Positive capacity required");
         this.capacity = capacity;
@@ -55,5 +51,8 @@ public final class EffectUpdateQueue<T> {
             sink.accept(next.value);
             sent++;
         }
+    }
+
+    private record Pending<T>(T value, long tick) {
     }
 }

@@ -19,7 +19,8 @@ public final class StructureDebugCommands {
     private static final List<Supplier<LiteralArgumentBuilder<CommandSourceStack>>> EXTENSIONS =
             new CopyOnWriteArrayList<>();
 
-    private StructureDebugCommands() {}
+    private StructureDebugCommands() {
+    }
 
     public static void registerExtension(Supplier<LiteralArgumentBuilder<CommandSourceStack>> extension) {
         Objects.requireNonNull(extension, "extension");

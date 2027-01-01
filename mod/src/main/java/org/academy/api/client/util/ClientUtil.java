@@ -13,6 +13,8 @@ import org.academy.api.client.gui.environment.UiEnvironment;
 import org.academy.api.common.ability.Skill;
 
 public final class ClientUtil {
+    private static final Identifier UI_SELECT_SOUND = Identifier.fromNamespaceAndPath("academy", "select");
+
     private ClientUtil() {
     }
 
@@ -35,8 +37,6 @@ public final class ClientUtil {
     public static double animationFactor(double animationDuration) {
         return UiEnvironment.get().frameDeltaTicks() / animationDuration;
     }
-
-    private static final Identifier UI_SELECT_SOUND = Identifier.fromNamespaceAndPath("academy", "select");
 
     public static void playDownSound() {
         var minecraft = Minecraft.getInstance();

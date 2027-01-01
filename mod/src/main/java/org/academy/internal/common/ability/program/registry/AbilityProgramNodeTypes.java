@@ -31,7 +31,7 @@ public final class AbilityProgramNodeTypes {
                 }));
         builtIns.entrySet().stream()
                 .sorted(Comparator.comparing(entry -> entry.getKey().toString()))
-                .forEach(entry -> REGISTER.register(entry.getKey().getPath(), entry::getValue));
+                .forEach(entry -> REGISTER.register(entry.getKey().getPath(), () -> entry.getValue()));
     }
 
     private AbilityProgramNodeTypes() {

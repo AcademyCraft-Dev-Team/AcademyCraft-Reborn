@@ -9,13 +9,7 @@ import com.mojang.serialization.codecs.RecordCodecBuilder;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
 import net.minecraft.core.registries.Registries;
-import net.minecraft.gametest.framework.GameTestHelper;
-import net.minecraft.gametest.framework.GameTestInfo;
-import net.minecraft.gametest.framework.GameTestInstance;
-import net.minecraft.gametest.framework.GameTestListener;
-import net.minecraft.gametest.framework.GameTestRunner;
-import net.minecraft.gametest.framework.TestData;
-import net.minecraft.gametest.framework.TestEnvironmentDefinition;
+import net.minecraft.gametest.framework.*;
 import net.minecraft.network.Connection;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
@@ -25,9 +19,9 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.network.CommonListenerCookie;
 import net.minecraft.util.Mth;
 import net.minecraft.world.Container;
-import net.minecraft.world.entity.*;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
+import net.minecraft.world.entity.*;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.ai.memory.MemoryModuleType;
 import net.minecraft.world.entity.boss.enderdragon.phases.EnderDragonPhase;
@@ -256,16 +250,23 @@ public final class MentaloutGameTests {
     private static void onFinish(GameTestHelper helper, Runnable cleanup) {
         helper.testInfo.addListener(new GameTestListener() {
             @Override
-            public void testStructureLoaded(GameTestInfo info) {}
+            public void testStructureLoaded(GameTestInfo info) {
+            }
 
             @Override
-            public void testPassed(GameTestInfo info, GameTestRunner runner) { cleanup.run(); }
+            public void testPassed(GameTestInfo info, GameTestRunner runner) {
+                cleanup.run();
+            }
 
             @Override
-            public void testFailed(GameTestInfo info, GameTestRunner runner) { cleanup.run(); }
+            public void testFailed(GameTestInfo info, GameTestRunner runner) {
+                cleanup.run();
+            }
 
             @Override
-            public void testAddedForRerun(GameTestInfo original, GameTestInfo copy, GameTestRunner runner) { cleanup.run(); }
+            public void testAddedForRerun(GameTestInfo original, GameTestInfo copy, GameTestRunner runner) {
+                cleanup.run();
+            }
         });
     }
 
@@ -560,7 +561,8 @@ public final class MentaloutGameTests {
                 });
                 helper.runAtTickTime(25, () -> {
                     var armorModifier = armor.getModifier(Identifier.fromNamespaceAndPath("academy", "control_default_armor"));
-                    if (armorModifier == null) throw helper.assertionException(Component.literal("Missing virtual armor modifier"));
+                    if (armorModifier == null)
+                        throw helper.assertionException(Component.literal("Missing virtual armor modifier"));
                     helper.assertValueEqual(armorModifier.amount(),
                             9.0, "An occupied armor slot must not receive virtual armor");
                     helper.assertTrue(attack.getModifier(Identifier.fromNamespaceAndPath("academy", "control_default_weapon")) == null,
@@ -992,8 +994,7 @@ public final class MentaloutGameTests {
                 helper.runAtTickTime(10L, () -> {
                     helper.assertTrue(zombie.getTarget() == null,
                             "Path control retained the vanilla villager target");
-                    var attackTarget = zombie.getBrain().getMemoryInternal(MemoryModuleType.ATTACK_TARGET);
-                    helper.assertTrue(attackTarget == null || attackTarget.isEmpty(),
+                    helper.assertTrue(!zombie.getBrain().hasMemoryValue(MemoryModuleType.ATTACK_TARGET),
                             "Path control retained a vanilla ATTACK_TARGET memory");
                 });
                 helper.runAtTickTime(150L, () -> {
@@ -1391,130 +1392,130 @@ public final class MentaloutGameTests {
                 var newerGuardTarget = new ControlHandle[1];
 
                 helper.startSequence().thenExecuteAfter(2, () -> {
-                    guardian.setTarget(villager);
-                    helper.assertTrue(
-                            guardian.getTarget() == null,
-                            "Impression allowed an ordinary villager target"
-                    );
-                    helper.assertValueEqual(
-                            MentalControlApi.attackDecision(guardian, villager),
-                            AttackDecision.DENY,
-                            "Ordinary hostility decision"
-                    );
+                            guardian.setTarget(villager);
+                            helper.assertTrue(
+                                    guardian.getTarget() == null,
+                                    "Impression allowed an ordinary villager target"
+                            );
+                            helper.assertValueEqual(
+                                    MentalControlApi.attackDecision(guardian, villager),
+                                    AttackDecision.DENY,
+                                    "Ordinary hostility decision"
+                            );
 
-                    helper.assertTrue(
-                            guardian.hurtServer(
-                                    level,
-                                    level.damageSources().mobAttack(selfAggressor),
-                                    2.0F
-                            ),
-                            "Guardian did not receive real retaliation damage"
-                    );
-                    helper.assertValueEqual(
-                            MentalControlApi.attackDecision(guardian, selfAggressor),
-                            AttackDecision.ALLOW,
-                            "Damage retaliation authorization"
-                    );
-                }).thenWaitUntil(() -> {
-                    helper.assertTrue(
-                            guardian.getLastHurtByMob() == selfAggressor,
-                            "Guardian did not record its real attacker"
-                    );
-                    helper.assertTrue(
-                            guardian.getTarget() == selfAggressor,
-                            "Guardian did not naturally retaliate against its attacker"
-                    );
-                }).thenExecute(() -> {
-                    var previousHealth = controller.getHealth();
-                    helper.assertTrue(
-                            controller.hurtServer(
-                                    level,
-                                    level.damageSources().mobAttack(controllerAggressor),
-                                    2.0F
-                            ),
-                            "Controller did not receive real guard-triggering damage"
-                    );
-                    helper.assertTrue(
-                            controller.getHealth() < previousHealth,
-                            "Controller damage event did not inflict health damage"
-                    );
-                }).thenWaitUntil(() ->
-                        helper.assertTrue(
-                                MentalControlRuntime.getForcedTarget(guardian) == controllerAggressor,
-                                "Controller damage did not trigger guardian hostility"
-                        ))
-                .thenExecute(() -> {
-                    controllerTarget[0] = forceTarget(
-                            controller,
-                            targetingAggressor,
-                            controller,
-                            20L
-                    );
-                    helper.assertTrue(
-                            targetingAggressor.getTarget() == controller,
-                            "Aggressor could not establish the controller as its final target"
-                    );
-                }).thenWaitUntil(() ->
-                        helper.assertTrue(
-                                MentalControlRuntime.getForcedTarget(guardian) == targetingAggressor,
-                                "Controller target event did not replace the guardian target"
-                        ))
-                .thenExecute(() -> {
-                    controllerTarget[0].close();
-                    explicitTarget[0] = forceTarget(controller, guardian, villager, 40L);
-                    newerGuardTarget[0] = impressionGuardTarget(controller, guardian, controllerAggressor);
-                }).thenWaitUntil(() -> {
-                    helper.assertTrue(
-                            MentalControlRuntime.getForcedTarget(guardian) == villager,
-                            "Explicit ForceTarget did not override impression hostility"
-                    );
-                    helper.assertValueEqual(
-                            MentalControlApi.attackDecision(guardian, villager),
-                            AttackDecision.ALLOW,
-                            "Explicit ForceTarget hostility decision"
-                    );
-                    helper.assertTrue(
-                            guardian.getTarget() == villager,
-                            "Guardian did not adopt the explicit ForceTarget"
-                    );
-                }).thenExecute(() -> explicitTarget[0].close())
-                .thenWaitUntil(() -> {
-                    helper.assertTrue(
-                            MentalControlRuntime.getForcedTarget(guardian) == controllerAggressor,
-                            "Newer low-priority impression guard did not resume after explicit target release"
-                    );
-                    helper.assertTrue(
-                            guardian.getTarget() == controllerAggressor,
-                            "Guardian did not resume the derived impression target"
-                    );
-                }).thenExecute(() -> {
-                    relation.close();
-                    GameType.CREATIVE.updatePlayerAbilities(controller.getAbilities());
-                    villager.setPermanentlyInvulnerable(false);
-                }).thenWaitUntil(() -> {
-                    helper.assertTrue(
-                            MentalControlRuntime.getForcedTarget(guardian) == null,
-                            "Impression guard target survived relation release"
-                    );
-                    helper.assertTrue(
-                            newerGuardTarget[0].isClosed(),
-                            "Derived impression guard handle remained active after relation release"
-                    );
-                    helper.assertValueEqual(
-                            MentalControlApi.attackDecision(guardian, villager),
-                            AttackDecision.PASS,
-                            "Released impression retained a hostility restriction"
-                    );
-                }).thenWaitUntil(() ->
-                        helper.assertTrue(
-                                guardian.getTarget() == villager,
-                                "Zombie target selector did not autonomously recover after impression release"
-                        ))
-                .thenExecute(() -> {
-                    villager.setPermanentlyInvulnerable(true);
-                    newerGuardTarget[0].close();
-                    helper.getLevel().getServer().getPlayerList().remove(controller);
-                }).thenSucceed();
+                            helper.assertTrue(
+                                    guardian.hurtServer(
+                                            level,
+                                            level.damageSources().mobAttack(selfAggressor),
+                                            2.0F
+                                    ),
+                                    "Guardian did not receive real retaliation damage"
+                            );
+                            helper.assertValueEqual(
+                                    MentalControlApi.attackDecision(guardian, selfAggressor),
+                                    AttackDecision.ALLOW,
+                                    "Damage retaliation authorization"
+                            );
+                        }).thenWaitUntil(() -> {
+                            helper.assertTrue(
+                                    guardian.getLastHurtByMob() == selfAggressor,
+                                    "Guardian did not record its real attacker"
+                            );
+                            helper.assertTrue(
+                                    guardian.getTarget() == selfAggressor,
+                                    "Guardian did not naturally retaliate against its attacker"
+                            );
+                        }).thenExecute(() -> {
+                            var previousHealth = controller.getHealth();
+                            helper.assertTrue(
+                                    controller.hurtServer(
+                                            level,
+                                            level.damageSources().mobAttack(controllerAggressor),
+                                            2.0F
+                                    ),
+                                    "Controller did not receive real guard-triggering damage"
+                            );
+                            helper.assertTrue(
+                                    controller.getHealth() < previousHealth,
+                                    "Controller damage event did not inflict health damage"
+                            );
+                        }).thenWaitUntil(() ->
+                                helper.assertTrue(
+                                        MentalControlRuntime.getForcedTarget(guardian) == controllerAggressor,
+                                        "Controller damage did not trigger guardian hostility"
+                                ))
+                        .thenExecute(() -> {
+                            controllerTarget[0] = forceTarget(
+                                    controller,
+                                    targetingAggressor,
+                                    controller,
+                                    20L
+                            );
+                            helper.assertTrue(
+                                    targetingAggressor.getTarget() == controller,
+                                    "Aggressor could not establish the controller as its final target"
+                            );
+                        }).thenWaitUntil(() ->
+                                helper.assertTrue(
+                                        MentalControlRuntime.getForcedTarget(guardian) == targetingAggressor,
+                                        "Controller target event did not replace the guardian target"
+                                ))
+                        .thenExecute(() -> {
+                            controllerTarget[0].close();
+                            explicitTarget[0] = forceTarget(controller, guardian, villager, 40L);
+                            newerGuardTarget[0] = impressionGuardTarget(controller, guardian, controllerAggressor);
+                        }).thenWaitUntil(() -> {
+                            helper.assertTrue(
+                                    MentalControlRuntime.getForcedTarget(guardian) == villager,
+                                    "Explicit ForceTarget did not override impression hostility"
+                            );
+                            helper.assertValueEqual(
+                                    MentalControlApi.attackDecision(guardian, villager),
+                                    AttackDecision.ALLOW,
+                                    "Explicit ForceTarget hostility decision"
+                            );
+                            helper.assertTrue(
+                                    guardian.getTarget() == villager,
+                                    "Guardian did not adopt the explicit ForceTarget"
+                            );
+                        }).thenExecute(() -> explicitTarget[0].close())
+                        .thenWaitUntil(() -> {
+                            helper.assertTrue(
+                                    MentalControlRuntime.getForcedTarget(guardian) == controllerAggressor,
+                                    "Newer low-priority impression guard did not resume after explicit target release"
+                            );
+                            helper.assertTrue(
+                                    guardian.getTarget() == controllerAggressor,
+                                    "Guardian did not resume the derived impression target"
+                            );
+                        }).thenExecute(() -> {
+                            relation.close();
+                            GameType.CREATIVE.updatePlayerAbilities(controller.getAbilities());
+                            villager.setPermanentlyInvulnerable(false);
+                        }).thenWaitUntil(() -> {
+                            helper.assertTrue(
+                                    MentalControlRuntime.getForcedTarget(guardian) == null,
+                                    "Impression guard target survived relation release"
+                            );
+                            helper.assertTrue(
+                                    newerGuardTarget[0].isClosed(),
+                                    "Derived impression guard handle remained active after relation release"
+                            );
+                            helper.assertValueEqual(
+                                    MentalControlApi.attackDecision(guardian, villager),
+                                    AttackDecision.PASS,
+                                    "Released impression retained a hostility restriction"
+                            );
+                        }).thenWaitUntil(() ->
+                                helper.assertTrue(
+                                        guardian.getTarget() == villager,
+                                        "Zombie target selector did not autonomously recover after impression release"
+                                ))
+                        .thenExecute(() -> {
+                            villager.setPermanentlyInvulnerable(true);
+                            newerGuardTarget[0].close();
+                            helper.getLevel().getServer().getPlayerList().remove(controller);
+                        }).thenSucceed();
             }
         },
         IMPRESSION_INTERNAL_ANGER_WHITELIST("impression_internal_anger_whitelist", 50) {

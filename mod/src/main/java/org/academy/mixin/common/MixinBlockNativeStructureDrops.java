@@ -29,13 +29,14 @@ public abstract class MixinBlockNativeStructureDrops {
     @Inject(method = "dropResources(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/level/Level;Lnet/minecraft/core/BlockPos;)V",
             at = @At("HEAD"), cancellable = true)
     private static void academy$nativeDrops(BlockState state, Level level, BlockPos position, CallbackInfo callback) {
-        if (NativeStructureBreakDrops.tryDropResources(state, level, position, null, null, ItemStack.EMPTY)) callback.cancel();
+        if (NativeStructureBreakDrops.tryDropResources(state, level, position, null, null, ItemStack.EMPTY))
+            callback.cancel();
     }
 
     @Inject(method = "dropResources(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/level/LevelAccessor;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/block/entity/BlockEntity;)V",
             at = @At("HEAD"), cancellable = true)
     private static void academy$nativeEntityDrops(BlockState state, LevelAccessor level, BlockPos position,
-                                                 BlockEntity blockEntity, CallbackInfo callback) {
+                                                  BlockEntity blockEntity, CallbackInfo callback) {
         if (level instanceof Level actual && NativeStructureBreakDrops.tryDropResources(state, actual, position,
                 blockEntity, null, ItemStack.EMPTY)) callback.cancel();
     }
@@ -43,8 +44,9 @@ public abstract class MixinBlockNativeStructureDrops {
     @Inject(method = "dropResources(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/level/Level;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/block/entity/BlockEntity;Lnet/minecraft/world/entity/Entity;Lnet/minecraft/world/item/ItemStack;)V",
             at = @At("HEAD"), cancellable = true)
     private static void academy$nativePlayerDrops(BlockState state, Level level, BlockPos position,
-                                                 BlockEntity blockEntity, Entity breaker, ItemStack tool,
-                                                 CallbackInfo callback) {
-        if (NativeStructureBreakDrops.tryDropResources(state, level, position, blockEntity, breaker, tool)) callback.cancel();
+                                                  BlockEntity blockEntity, Entity breaker, ItemStack tool,
+                                                  CallbackInfo callback) {
+        if (NativeStructureBreakDrops.tryDropResources(state, level, position, blockEntity, breaker, tool))
+            callback.cancel();
     }
 }

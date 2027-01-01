@@ -10,6 +10,7 @@ import org.academy.internal.common.network.SubLevelMiningProgressPacket;
 import org.academy.internal.common.structure.space.NativeStructureView;
 import org.academy.internal.common.sublevel.SubLevelId;
 import org.jspecify.annotations.Nullable;
+import org.misaka.api.client.network.ClientReceiveContext;
 
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -31,14 +32,21 @@ public final class SubLevelMiningClient {
         if (ticks % 20 == 0) purge();
     }
 
-    public static void accept(SubLevelMiningProgressPacket packet) {
+    static void clear() {
+        ENTRIES.clear();
+    }
+
+    public static void accept(SubLevelMiningProgressPacket packet, ClientReceiveContext received) {
         var minecraft = Minecraft.getInstance();
-        if (minecraft.getConnection() == null || packet.getPacketListener() != minecraft.getConnection()) return;
-        SubLevelClientInteraction.accept(packet);
-        if (packet.id() == null) return;
+        if (minecraft.getConnection() == null || received.listener() != minecraft.getConnection()) return;
+        if (packet.id() == null) {
+            SubLevelClientInteraction.accept(packet);
+            return;
+        }
         var key = new Key(packet.actorEntityId(), packet.requestId(), packet.id(), packet.local());
         var entry = ENTRIES.get(key);
         if (entry != null && packet.sequence() <= entry.sequence) return;
+        SubLevelClientInteraction.accept(packet);
         if (entry == null) {
             if (ENTRIES.size() >= MAX_ENTRIES) return;
             entry = new Entry();
@@ -59,7 +67,10 @@ public final class SubLevelMiningClient {
             if (value.stage < 0 || value.stage > 9) continue;
             if (ticks - value.updatedTick > VISUAL_TTL) continue;
             if (view.getBlockState(key.local).isAir()) continue;
-            result.merge(key.local, value.stage, Math::max);
+            var player = Minecraft.getInstance().player;
+            int stage = player != null && key.actor == player.getId()
+                    ? Math.max(value.stage, SubLevelClientInteraction.predictedStage(id, key.local)) : value.stage;
+            result.merge(key.local, stage, Math::max);
         }
         return result;
     }

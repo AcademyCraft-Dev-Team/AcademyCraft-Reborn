@@ -15,6 +15,13 @@ import java.util.*;
 import java.util.function.Predicate;
 
 public final class DarkmatterEntanglementData extends SavedData {
+    public static final Codec<DarkmatterEntanglementData> CODEC = RecordCodecBuilder.create(instance -> instance.group(
+            ENDPOINT.listOf().fieldOf("endpoints").forGetter(data -> List.copyOf(data.endpoints.values())),
+            Codec.unboundedMap(UUIDUtil.STRING_CODEC, FREQUENCY).fieldOf("players")
+                    .forGetter(data -> Map.copyOf(data.frequencies))
+    ).apply(instance, DarkmatterEntanglementData::new));
+    public static final SavedDataType<DarkmatterEntanglementData> TYPE = new SavedDataType<>(
+            AcademyCraft.academy("darkmatter_entanglement"), DarkmatterEntanglementData::new, CODEC);
     private static final Codec<Integer> FREQUENCY = Codec.intRange(0, 65_535);
     private static final Codec<Double> AMOUNT = Codec.doubleRange(0, 1_000_000_000);
     private static final Codec<Location> LOCATION = RecordCodecBuilder.create(instance -> instance.group(
@@ -30,14 +37,6 @@ public final class DarkmatterEntanglementData extends SavedData {
             AMOUNT.fieldOf("life").forGetter(Endpoint::life),
             LOCATION.optionalFieldOf("location").forGetter(Endpoint::location)
     ).apply(instance, Endpoint::new));
-    public static final Codec<DarkmatterEntanglementData> CODEC = RecordCodecBuilder.create(instance -> instance.group(
-            ENDPOINT.listOf().fieldOf("endpoints").forGetter(data -> List.copyOf(data.endpoints.values())),
-            Codec.unboundedMap(UUIDUtil.STRING_CODEC, FREQUENCY).fieldOf("players")
-                    .forGetter(data -> Map.copyOf(data.frequencies))
-    ).apply(instance, DarkmatterEntanglementData::new));
-    public static final SavedDataType<DarkmatterEntanglementData> TYPE = new SavedDataType<>(
-            AcademyCraft.academy("darkmatter_entanglement"), DarkmatterEntanglementData::new, CODEC);
-
     private final Map<UUID, Endpoint> endpoints = new HashMap<>();
     private final Map<UUID, Integer> frequencies = new HashMap<>();
     private boolean settling;
@@ -53,6 +52,18 @@ public final class DarkmatterEntanglementData extends SavedData {
     public static DarkmatterEntanglementData get(MinecraftServer server) {
         if (!server.isSameThread()) throw new IllegalStateException("Entanglement requires the server thread");
         return server.overworld().getDataStorage().computeIfAbsent(TYPE);
+    }
+
+    private static void requireFrequency(int frequency) {
+        if (frequency < 0 || frequency > 65_535) throw new IllegalArgumentException("Invalid entanglement frequency");
+    }
+
+    private static void checkAmounts(double... amounts) {
+        for (var amount : amounts) {
+            if (!Double.isFinite(amount) || amount < 0 || amount > 1_000_000_000) {
+                throw new IllegalArgumentException("Invalid entanglement resource amount");
+            }
+        }
     }
 
     public int frequency(UUID owner) {
@@ -182,18 +193,6 @@ public final class DarkmatterEntanglementData extends SavedData {
             return true;
         } finally {
             settling = false;
-        }
-    }
-
-    private static void requireFrequency(int frequency) {
-        if (frequency < 0 || frequency > 65_535) throw new IllegalArgumentException("Invalid entanglement frequency");
-    }
-
-    private static void checkAmounts(double... amounts) {
-        for (var amount : amounts) {
-            if (!Double.isFinite(amount) || amount < 0 || amount > 1_000_000_000) {
-                throw new IllegalArgumentException("Invalid entanglement resource amount");
-            }
         }
     }
 

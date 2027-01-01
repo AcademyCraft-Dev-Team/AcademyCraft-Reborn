@@ -47,13 +47,13 @@
 
 只要命中 1–3 中任一条，即为 hack，代码必须位于 `hack/`。
 
-| 机制 | 归类 | 说明 |
-|------|------|------|
-| coremod（`ClassProcessorProvider`，`FMLModType=LIBRARY`） | hack | 在 module layer 建立前改写字节码 |
-| java agent（`premain` / `agentmain` / `Instrumentation`） | hack | JVM 级类加载拦截 |
-| 直接操纵 class / `Unsafe` / 放宽校验的启动参数 | hack | JVM 层手段，代码放 `hack/`（启动参数仅登记） |
-| Mixin（`@Mixin` / `@Inject` / `@Accessor` / `@Invoker` / `*.mixins.json`） | 非 hack | 保留在 `mod/` |
-| access transformer / access widener / interface injection | 非 hack | 保留在 `mod/` |
+| 机制                                                                       | 归类    | 说明                                         |
+|----------------------------------------------------------------------------|---------|----------------------------------------------|
+| coremod（`ClassProcessorProvider`，`FMLModType=LIBRARY`）                  | hack    | 在 module layer 建立前改写字节码             |
+| java agent（`premain` / `agentmain` / `Instrumentation`）                  | hack    | JVM 级类加载拦截                             |
+| 直接操纵 class / `Unsafe` / 放宽校验的启动参数                             | hack    | JVM 层手段，代码放 `hack/`（启动参数仅登记） |
+| Mixin（`@Mixin` / `@Inject` / `@Accessor` / `@Invoker` / `*.mixins.json`） | 非 hack | 保留在 `mod/`                                |
+| access transformer / access widener / interface injection                  | 非 hack | 保留在 `mod/`                                |
 
 ## 5. 反例与正例
 
@@ -79,17 +79,21 @@ package org.academy.hack.coremod.transform;
 
 ## 6. 与其它约定文档的关系
 
-`api_internal.md` 中「hack」一词指**越过 `api` / `internal` 边界的包依赖违规**，即外部代码强行使用 `internal`。那是关于依赖方向与使用面合规性的约定，与本文的「JVM 层 hack」是两回事。
+`api_internal.md` 中「hack」一词指**越过 `api` / `internal` 边界的包依赖违规**，即外部代码强行使用 `internal`
+。那是关于依赖方向与使用面合规性的约定，与本文的「JVM 层 hack」是两回事。
 
 两者互不替代：一段代码可以是 JVM 层 hack（归本文管辖），同时在其包归属上完全合规；反之亦然。
 
 ## 7. 当前实现
 
-- coremod 位于 `hack/src/coremod/`，包名 `org.academy.hack.coremod.transform`，编译为 `FMLModType=LIBRARY` 的嵌套 jar（`Automatic-Module-Name=academy.hack.coremod`）后并入 `academy_hack`。
+- coremod 位于 `hack/src/coremod/`，包名 `org.academy.hack.coremod.transform`，编译为 `FMLModType=LIBRARY` 的嵌套 jar（
+  `Automatic-Module-Name=academy.hack.coremod`）后并入 `academy_hack`。
 - 处理器命名空间统一使用 `academy_hack`。
 - java agent 目前无实现，`hack/` 为其预留位置。
-- **注意**：分离后 `academy_hack` 成为独立附加 mod，需与 `academy` 一同安装。仅安装 `academy` 时，coremod 提供的健康读取保护、temporal boundary、WorldWeaver 兼容等注入不会生效。
+- **注意**：分离后 `academy_hack` 成为独立附加 mod，需与 `academy` 一同安装。仅安装 `academy` 时，coremod 提供的健康读取保护、temporal
+  boundary、WorldWeaver 兼容等注入不会生效。
 
 ## 8. 一句话总结
 
-coremod、java agent 及其它直接作用于 JVM / 字节码加载层的机制是 hack，其代码一律放 `hack/`；Mixin、access transformer、interface injection 不是 hack，留在 `mod/`。
+coremod、java agent 及其它直接作用于 JVM / 字节码加载层的机制是 hack，其代码一律放 `hack/`；Mixin、access
+transformer、interface injection 不是 hack，留在 `mod/`。

@@ -58,15 +58,8 @@ public final class ProgramProjection implements ProgramRuntime.Projection {
         this.anchor = anchor;
     }
 
-    private record EntityAnchor(UUID id, Object generation, BlockPos start, Object chunkGeneration) {
-        boolean chunkValid(ServerLevel level) {
-            var chunk = loaded(level, start);
-            return chunk != null && GENERATIONS.get(chunk) == chunkGeneration;
-        }
-    }
-
     private static @Nullable ProgramProjection projectEntity(ServerPlayer actor, ServerLevel level,
-                                                              Vec3 origin, LevelChunk chunk, Entity entity) {
+                                                             Vec3 origin, LevelChunk chunk, Entity entity) {
         var start = entity.blockPosition();
         var targetChunk = loaded(level, start);
         if (targetChunk == null) return null;
@@ -164,7 +157,8 @@ public final class ProgramProjection implements ProgramRuntime.Projection {
 
     private static boolean acceptsShot(ServerPlayer actor, ServerLevel level, Projectile shot) {
         if (shot.level() != level || !shot.isAlive() || shot.isRemoved() || level.getEntity(shot.getUUID()) != shot
-                || loaded(level, shot.blockPosition()) == null || !level.mayInteract(actor, shot.blockPosition())) return false;
+                || loaded(level, shot.blockPosition()) == null || !level.mayInteract(actor, shot.blockPosition()))
+            return false;
         var owner = shot.getOwner();
         return owner == actor || owner instanceof LivingEntity living && accepts(actor, level, living, true)
                 || owner == null && HostileProjectiles.isThreatTo(actor, shot);
@@ -191,48 +185,8 @@ public final class ProgramProjection implements ProgramRuntime.Projection {
                 && !CtaFriendlyFireWhitelist.shouldProtect(actor, entity);
     }
 
-    public boolean validOrigin(ServerPlayer player) {
-        if (player != owner || !ProgramSpacePolicy.canProject(player)
-                || player.level().getServer().getLevel(level.dimension()) != level) return false;
-        var chunk = loaded(level, pos);
-        return chunk != null && GENERATIONS.get(chunk) == generation && level.mayInteract(player, pos);
-    }
-
-    public boolean permits(ServerPlayer actor, LivingEntity entity, boolean requireAlive) {
-        if (anchor == null || !entity.getUUID().equals(anchor.id()) || !validOrigin(actor)
-                || GENERATIONS.get(entity) != anchor.generation() || !accepts(actor, level, entity, requireAlive)) return false;
-        return anchor.chunkValid(level);
-    }
-
-    public boolean permitsEntity(ServerPlayer actor, Entity entity, boolean requireAlive) {
-        if (anchor == null || !entity.getUUID().equals(anchor.id()) || !validOrigin(actor)
-                || GENERATIONS.get(entity) != anchor.generation() || !acceptsEntity(actor, level, entity, requireAlive)) return false;
-        return anchor.chunkValid(level);
-    }
-
-    public boolean permitsShot(ServerPlayer actor, Projectile shot) {
-        if (anchor == null || !shot.getUUID().equals(anchor.id()) || !validOrigin(actor)
-                || GENERATIONS.get(shot) != anchor.generation() || !acceptsShot(actor, level, shot)) return false;
-        return anchor.chunkValid(level);
-    }
-
     public static ProgramProjection resolve(ProgramVmContext context, ProgramFactor factor) {
         return handles(context).require(factor);
-    }
-
-    public boolean permitsMovement(ServerPlayer actor, Entity entity, Vec3 destination,
-                                   boolean continuous) {
-        var end = BlockPos.containing(destination);
-        if (!permitsEntity(actor, entity, true) || !level.mayInteract(actor, end)) return false;
-        if (continuous && (!level.isPositionEntityTicking(entity.blockPosition())
-                || !level.isPositionEntityTicking(end))) return false;
-        var offset = destination.subtract(entity.position());
-        var box = entity.getBoundingBox();
-        if (!continuous) return loadedArea(level, box.move(offset).inflate(1));
-        if (offset.lengthSqr() <= 64.0 * 64.0) {
-            return loadedArea(level, box.expandTowards(offset).inflate(1));
-        }
-        return loadedSegment(level, box, offset);
     }
 
     public static boolean loadedSegment(ServerLevel level, AABB startBox, Vec3 delta) {
@@ -263,6 +217,52 @@ public final class ProgramProjection implements ProgramRuntime.Projection {
             }
         }
         return true;
+    }
+
+    public static ProgramActionFailure unavailable() {
+        return new ProgramActionFailure(ProgramVmDiagnostic.WORLD_UNAVAILABLE, "UNLOADED");
+    }
+
+    public boolean validOrigin(ServerPlayer player) {
+        if (player != owner || !ProgramSpacePolicy.canProject(player)
+                || player.level().getServer().getLevel(level.dimension()) != level) return false;
+        var chunk = loaded(level, pos);
+        return chunk != null && GENERATIONS.get(chunk) == generation && level.mayInteract(player, pos);
+    }
+
+    public boolean permits(ServerPlayer actor, LivingEntity entity, boolean requireAlive) {
+        if (anchor == null || !entity.getUUID().equals(anchor.id()) || !validOrigin(actor)
+                || GENERATIONS.get(entity) != anchor.generation() || !accepts(actor, level, entity, requireAlive))
+            return false;
+        return anchor.chunkValid(level);
+    }
+
+    public boolean permitsEntity(ServerPlayer actor, Entity entity, boolean requireAlive) {
+        if (anchor == null || !entity.getUUID().equals(anchor.id()) || !validOrigin(actor)
+                || GENERATIONS.get(entity) != anchor.generation() || !acceptsEntity(actor, level, entity, requireAlive))
+            return false;
+        return anchor.chunkValid(level);
+    }
+
+    public boolean permitsShot(ServerPlayer actor, Projectile shot) {
+        if (anchor == null || !shot.getUUID().equals(anchor.id()) || !validOrigin(actor)
+                || GENERATIONS.get(shot) != anchor.generation() || !acceptsShot(actor, level, shot)) return false;
+        return anchor.chunkValid(level);
+    }
+
+    public boolean permitsMovement(ServerPlayer actor, Entity entity, Vec3 destination,
+                                   boolean continuous) {
+        var end = BlockPos.containing(destination);
+        if (!permitsEntity(actor, entity, true) || !level.mayInteract(actor, end)) return false;
+        if (continuous && (!level.isPositionEntityTicking(entity.blockPosition())
+                || !level.isPositionEntityTicking(end))) return false;
+        var offset = destination.subtract(entity.position());
+        var box = entity.getBoundingBox();
+        if (!continuous) return loadedArea(level, box.move(offset).inflate(1));
+        if (offset.lengthSqr() <= 64.0 * 64.0) {
+            return loadedArea(level, box.expandTowards(offset).inflate(1));
+        }
+        return loadedSegment(level, box, offset);
     }
 
     public boolean isEntityProjection() {
@@ -313,16 +313,24 @@ public final class ProgramProjection implements ProgramRuntime.Projection {
         return entity != null && permitsEntity(actor, entity, true);
     }
 
-    public ServerLevel level() { return level; }
-    public Vec3 origin() { return origin; }
+    public ServerLevel level() {
+        return level;
+    }
 
-    public static ProgramActionFailure unavailable() {
-        return new ProgramActionFailure(ProgramVmDiagnostic.WORLD_UNAVAILABLE, "UNLOADED");
+    public Vec3 origin() {
+        return origin;
+    }
+
+    private record EntityAnchor(UUID id, Object generation, BlockPos start, Object chunkGeneration) {
+        boolean chunkValid(ServerLevel level) {
+            var chunk = loaded(level, start);
+            return chunk != null && GENERATIONS.get(chunk) == chunkGeneration;
+        }
     }
 
     static final class Handles {
-        private final LinkedHashMap<ProgramFactor.Projection, ProgramProjection> values = new LinkedHashMap<>();
         final ProgramProjectionIndex.Cursors cursors = new ProgramProjectionIndex.Cursors();
+        private final LinkedHashMap<ProgramFactor.Projection, ProgramProjection> values = new LinkedHashMap<>();
 
         ProgramFactor.Projection issue(ProgramProjection target) {
             var point = target.origin;

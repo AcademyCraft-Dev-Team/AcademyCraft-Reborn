@@ -11,7 +11,7 @@ public final class DataTypes {
     public static final DeferredRegister<DataType<?>> SYNC_DATA_TYPES =
             DeferredRegister.create(Registries.Keys.DATA_TYPES, AcademyCraft.MOD_ID);
     public static final DeferredHolder<DataType<?>, DataType<Boolean>> BOOL =
-            SYNC_DATA_TYPES.register("bool", () -> new DataType<>(ByteBufCodecs.BOOL));
+            SYNC_DATA_TYPES.register("bool", () -> new DataType<>(Boolean.class, ByteBufCodecs.BOOL));
 
     private DataTypes() {
     }

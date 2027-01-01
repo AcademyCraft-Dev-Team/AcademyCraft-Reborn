@@ -1,7 +1,7 @@
 package org.academy.api.common.ability.vector;
 
-import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
 
 public final class WingBladeGeometry {
     public static final int BLADE_COUNT = 4;
@@ -13,7 +13,8 @@ public final class WingBladeGeometry {
     public static final double BLADE_RADIUS = 1.25;
     public static final int SWEEP_SAMPLES_PER_TICK = 16;
 
-    private WingBladeGeometry() {}
+    private WingBladeGeometry() {
+    }
 
     public static Vec3 slashPoint(Vec3 origin, Vec3 direction, int blade, double progress, double range) {
         if (blade < 0 || blade >= BLADE_COUNT) throw new IllegalArgumentException("blade");

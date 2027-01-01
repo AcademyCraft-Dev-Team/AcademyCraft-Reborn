@@ -30,6 +30,10 @@ class PrecisionOperationScreenTest {
         AddonProgramTestSetup.setup();
     }
 
+    private static ProgramGraph.Endpoint endpoint(int nodeId, String port) {
+        return new ProgramGraph.Endpoint(nodeId, port);
+    }
+
     @AfterEach
     void resetPrecisionSession() {
         PrecisionOperationClient.resetSession();
@@ -183,9 +187,5 @@ class PrecisionOperationScreenTest {
         assertEquals(program, PrecisionOperationClient.serverProgram(2));
         assertEquals(PrecisionGraph.EMPTY, PrecisionOperationClient.graph(2));
         assertEquals(12L, PrecisionOperationClient.revision());
-    }
-
-    private static ProgramGraph.Endpoint endpoint(int nodeId, String port) {
-        return new ProgramGraph.Endpoint(nodeId, port);
     }
 }

@@ -1,7 +1,5 @@
 package org.academy.addon.server.ability;
 
-import org.academy.addon.registry.AddonBlockEntityTypes;
-
 import net.minecraft.network.protocol.Packet;
 import net.minecraft.network.protocol.game.ClientGamePacketListener;
 import net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket;
@@ -9,6 +7,7 @@ import net.minecraft.network.protocol.game.ClientboundBundlePacket;
 import net.minecraft.network.protocol.game.ClientboundLevelChunkWithLightPacket;
 import net.minecraft.server.level.ServerPlayer;
 import org.academy.addon.common.world.level.block.entity.DarkmatterBlockEntity;
+import org.academy.addon.registry.AddonBlockEntityTypes;
 import org.jspecify.annotations.Nullable;
 
 import java.util.ArrayList;

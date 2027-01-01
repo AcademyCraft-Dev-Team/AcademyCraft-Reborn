@@ -7,12 +7,11 @@ public final class ExtractionController {
     public static final double POSITION_TOLERANCE = 0.08;
     public static final double SPEED_TOLERANCE = 0.15;
 
-    private ExtractionController() {}
-
-    public record Step(Vec3 velocity, Vec3 displacement, double force, boolean stable) {}
+    private ExtractionController() {
+    }
 
     static Vec3 clearanceDisplacement(Vec3 center, Vec3 target, Vec3 observedVelocity,
-                                       StructureExtraction.Limits limits) {
+                                      StructureExtraction.Limits limits) {
         OrientationTargets.requireFinite(center, "center");
         OrientationTargets.requireFinite(target, "target");
         OrientationTargets.requireFinite(observedVelocity, "observedVelocity");
@@ -59,8 +58,14 @@ public final class ExtractionController {
         }
         var next = velocity.add(delta);
         var actual = next.subtract(velocity);
-        if (actual.length() > maximum * (1 + 1.0E-12)) { next = velocity; actual = Vec3.ZERO; }
+        if (actual.length() > maximum * (1 + 1.0E-12)) {
+            next = velocity;
+            actual = Vec3.ZERO;
+        }
         return new Step(next, next.add(gravity.scale(seconds)).scale(seconds), actual.length() * mass / seconds,
                 distance <= POSITION_TOLERANCE && velocity.length() <= SPEED_TOLERANCE);
+    }
+
+    public record Step(Vec3 velocity, Vec3 displacement, double force, boolean stable) {
     }
 }

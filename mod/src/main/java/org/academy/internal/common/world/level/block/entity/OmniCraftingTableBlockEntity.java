@@ -24,12 +24,11 @@ import java.util.Objects;
 
 public final class OmniCraftingTableBlockEntity extends MultiBlockEntity
         implements Container, WirelessUser {
-    private final EnergyUpdateThrottle energyUpdates = new EnergyUpdateThrottle();
     public static final int MAX_ENERGY_STORAGE = AbilityDeveloperBlockEntity.MAX_ENERGY_STORAGE;
     public static final int MAX_FLUID_STORAGE = 4_000;
     public static final int FLUID_PER_UNIT = 1_000;
-
     public final AnimationState unfoldingState = new AnimationState();
+    private final EnergyUpdateThrottle energyUpdates = new EnergyUpdateThrottle();
     public int ticks;
     public int energyStored;
     public int imagPhaseFluidStored;

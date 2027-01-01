@@ -50,6 +50,10 @@ public final class EntityMotionGuard {
             "teleportSetPosition", "absSnapTo", "snapTo", "copyPosition",
             "setPosRaw", "randomTeleport", "lerpMotion", "lerpPositionAndRotationStep"
     );
+    private static final ThreadLocal<@Nullable ArrayDeque<CooperativeMotion>> COOPERATIVE_MOTION = new ThreadLocal<>();
+
+    private EntityMotionGuard() {
+    }
 
     public static boolean shouldBlockMovement(Entity entity) {
         return shouldBlockMotion(entity);
@@ -75,7 +79,7 @@ public final class EntityMotionGuard {
                             || frame.getMethodName().equals("setDeltaMovement"))
                             || frame.getDeclaringClass() == LivingEntity.class && (frame.getMethodName().contains("academy$guardItemUse")
                             || frame.getMethodName().equals("stopUsingItem")))
-                    .findFirst().map(frame -> !ControlSovereignty.trusted(CallerAuthority.sourceName(frame))).orElse(false));
+                    .limit(1).anyMatch(frame -> !ControlSovereignty.trusted(CallerAuthority.sourceName(frame))));
         } catch (RuntimeException | LinkageError failure) {
             ControlSovereignty.warn("motion caller", failure);
             return false;
@@ -110,19 +114,20 @@ public final class EntityMotionGuard {
         return value == 0 && protectReset(entity) ? entity.hurtTime : value;
     }
 
-    private static final ThreadLocal<@Nullable ArrayDeque<CooperativeMotion>> COOPERATIVE_MOTION = new ThreadLocal<>();
-
-    public interface MotionScope extends AutoCloseable { @Override void close(); }
-
     public static MotionScope cooperativeMotion(Entity source, Entity target, boolean cooperative) {
-        if (!cooperative) return () -> {};
+        if (!cooperative) return () -> {
+        };
         var motions = COOPERATIVE_MOTION.get();
-        if (motions == null) { motions = new ArrayDeque<>(); COOPERATIVE_MOTION.set(motions); }
+        if (motions == null) {
+            motions = new ArrayDeque<>();
+            COOPERATIVE_MOTION.set(motions);
+        }
         var motion = new CooperativeMotion(source, target.getUUID());
         motions.push(motion);
         var stack = motions;
         return () -> {
-            if (stack.peek() != motion) throw new IllegalStateException("Cooperative motion scopes must close in order");
+            if (stack.peek() != motion)
+                throw new IllegalStateException("Cooperative motion scopes must close in order");
             stack.pop();
             if (stack.isEmpty()) COOPERATIVE_MOTION.remove();
         };
@@ -132,8 +137,6 @@ public final class EntityMotionGuard {
         var motions = COOPERATIVE_MOTION.get();
         return motions == null || motions.stream().noneMatch(motion -> motion.source == source && motion.target.equals(target.getUUID()));
     }
-
-    private record CooperativeMotion(Entity source, UUID target) {}
 
     public static boolean wouldBlockTeleportFrom(Entity source, @Nullable Entity target) {
         if (target == null) return true;
@@ -522,8 +525,8 @@ public final class EntityMotionGuard {
         }
         var now = gameTime(entity);
         if (state.expirations.entrySet().removeIf(entry -> entry.getValue() <= now)) {
-                state.updateShackle(entity);
-            }
+            state.updateShackle(entity);
+        }
         state.reactions.entrySet().removeIf(entry -> entry.getValue().expiration <= now
                 || !state.expirations.containsKey(entry.getKey()));
         if (!state.expirations.isEmpty()) return state;
@@ -567,6 +570,14 @@ public final class EntityMotionGuard {
         DENY
     }
 
+    public interface MotionScope extends AutoCloseable {
+        @Override
+        void close();
+    }
+
+    private record CooperativeMotion(Entity source, UUID target) {
+    }
+
     private static final class Imprisonment {
         private final WeakReference<LivingEntity> entity;
         private final Vec3 anchor;
@@ -575,17 +586,17 @@ public final class EntityMotionGuard {
         private final Map<String, DisplacementReaction> reactions = new HashMap<>();
         private boolean shackled;
 
-            private void updateShackle(LivingEntity target) {
-                if (!shackled || expirations.keySet().stream().anyMatch(id -> id.startsWith("shackle:"))) return;
-                shackled = false;
-                SkillSounds.SHACKLE_HOLD.stop(target);
-                SkillSounds.SHACKLE_RELEASE.play(target);
-            }
-
         private Imprisonment(LivingEntity entity, Vec3 anchor, String dimensionId) {
             this.entity = new WeakReference<>(entity);
             this.anchor = anchor;
             this.dimensionId = dimensionId;
+        }
+
+        private void updateShackle(LivingEntity target) {
+            if (!shackled || expirations.keySet().stream().anyMatch(id -> id.startsWith("shackle:"))) return;
+            shackled = false;
+            SkillSounds.SHACKLE_HOLD.stop(target);
+            SkillSounds.SHACKLE_RELEASE.play(target);
         }
     }
 
@@ -604,8 +615,5 @@ public final class EntityMotionGuard {
             this.thresholdSquared = thresholdSquared;
             this.callback = callback;
         }
-    }
-
-    private EntityMotionGuard() {
     }
 }

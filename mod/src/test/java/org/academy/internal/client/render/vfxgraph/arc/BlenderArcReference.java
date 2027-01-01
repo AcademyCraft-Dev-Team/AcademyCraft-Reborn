@@ -15,15 +15,12 @@ package org.academy.internal.client.render.vfxgraph.arc;
  * <p>复刻目标 = 亮蓝电光（用户确认），电弧颜色属性取 LColor 蓝 [0.13,0.21,1.0]。</p>
  */
 public final class BlenderArcReference {
-    private BlenderArcReference() {
-    }
-
-    // ==================== 场景 ====================
-
     /**
      * 地面平面：2×2（x/z ∈ [-1,1]，y=0），复刻 Blender Plane。
      */
     public static final float PLANE_SIZE = 2f;
+
+    // ==================== 场景 ====================
     /**
      * 悬浮球世界位置：复刻 Blender Sphere loc (0.52, 0.38, 4.34)。
      */
@@ -34,14 +31,14 @@ public final class BlenderArcReference {
      * 球半径 ≈1。
      */
     public static final float SPHERE_RADIUS = 1f;
-
-    // ==================== modifier 实际生效参数（权威） ====================
-
-    // --- 表面电弧面板 ---
     /**
      * 电弧密度（随机点云阵列 Density，单位面积点数）。
      */
     public static final float ARC_DENSITY = 1.0f;
+
+    // ==================== modifier 实际生效参数（权威） ====================
+
+    // --- 表面电弧面板 ---
     /**
      * 电弧粗细（Curve to Mesh Scale 乘数，管半径）。
      */
@@ -82,12 +79,12 @@ public final class BlenderArcReference {
      * 随机点云阵列散布频率（帧门控用）。
      */
     public static final int ARC_SPREAD_FREQ = 30;
-
-    // --- 接触闪电面板 ---
     /**
      * 接触范围（Sample Nearest Surface 距离剔除阈值）。
      */
     public static final float CONTACT_RANGE = 4.1f;
+
+    // --- 接触闪电面板 ---
     /**
      * 接触闪电 Density（随机点云阵列.001）。
      */
@@ -112,12 +109,12 @@ public final class BlenderArcReference {
      * 接触闪电出现概率。
      */
     public static final float CONTACT_APPEAR_PROB = 0.15f;
-
-    // --- 粒子面板 ---
     /**
      * 粒子密度（Curve to Points 随机删减保留率）。
      */
     public static final float PARTICLE_DENSITY = 0.48f;
+
+    // --- 粒子面板 ---
     /**
      * 粒子缩放（实例 Scale 乘数）。
      */
@@ -142,13 +139,12 @@ public final class BlenderArcReference {
      * 粒子颜色（PColor；复刻目标取材质 fallback 蓝 [0.23,0.35,0.69]）。
      */
     public static final float[] PARTICLE_COLOR_BLUE = {0.23f, 0.35f, 0.69f, 1.0f};
-
-    // ==================== FloatCurve 控制点（权威，主源 BlenderCurves） ====================
-
     /**
      * FloatCurve.001 弧拱成长曲线（age/生命周期 → 控制柄上推乘数）。
      */
     public static final float[][] CURVE_ARCH = BlenderCurves.ARCH_GROWTH;
+
+    // ==================== FloatCurve 控制点（权威，主源 BlenderCurves） ====================
     /**
      * FloatCurve.002 管半径沿弧剖面（端粗中细）。
      */
@@ -161,13 +157,12 @@ public final class BlenderArcReference {
      * FloatCurve.003 粒子缩放随生命衰减。
      */
     public static final float[][] CURVE_PARTICLE_LIFE = BlenderCurves.PARTICLE_LIFE;
-
-    // --- M30 一比一复刻补充（2026-08-23 从实际 .blend 提取，先前缺失） ---
-
     /**
      * 表面电弧噪声乘数 pa 沿弧剖面（Float Curve 无名，脉冲：两端 0、中段 1）。
      */
     public static final float[][] CURVE_NOISE_PA = BlenderCurves.NOISE_PA;
+
+    // --- M30 一比一复刻补充（2026-08-23 从实际 .blend 提取，先前缺失） ---
     /**
      * 接触电弧噪声乘数 shapep（Float Curve.007，同 pa 脉冲）。
      */
@@ -188,9 +183,6 @@ public final class BlenderArcReference {
      * 接触电弧寿命沿弧变化（Float Curve.008，删除阈值 = 曲线×3 + 6 帧）。
      */
     public static final float[][] CURVE_CONTACT_LIFE_VAR = BlenderCurves.CONTACT_LIFE_VAR;
-
-    // ==================== 实测几何（frame40） ====================
-
     /**
      * 实测表面电弧管 spine（12 环中心，Blender 坐标）：从 (0.879,-0.736,0) 起，
      * 拱到 (0.892,-0.239,0.512)（高 ~0.51），回落 (1.000,0.110,0)。水平跨度 ~0.86。
@@ -211,6 +203,7 @@ public final class BlenderArcReference {
             {1.000f, 0.110f, 0.000f},
     };
 
+    // ==================== 实测几何（frame40） ====================
     /**
      * 实测表面电弧逐环管半径（最小 0.0024 / 最大 0.0034）。
      */
@@ -218,13 +211,14 @@ public final class BlenderArcReference {
             0.0034f, 0.0030f, 0.0028f, 0.0026f, 0.0025f, 0.0025f,
             0.0024f, 0.0024f, 0.0025f, 0.0026f, 0.0029f, 0.0034f,
     };
-
     /**
      * frame40 各材质弧数（实测）：表面电弧 2 条 / 接触闪电 4 条（+1 平面）/ 粒子 160 条。
      */
     public static final int MEASURED_SURFACE_ARCS = 2;
     public static final int MEASURED_CONTACT_ARCS = 4;
     public static final int MEASURED_PARTICLES = 160;
+    private BlenderArcReference() {
+    }
 
     // ==================== 曲线采样辅助 ====================
 

@@ -196,11 +196,14 @@ public final class SkillCastPoseRuntime {
                 || (progress == 1.0f && lastProgress < 1.0f);
     }
 
-    record LoopSource(SkillCastPoseId pose, Class<?> source) {}
+    record LoopSource(SkillCastPoseId pose, Class<?> source) {
+    }
 
-    record PoseUpdate(SkillCastPoseId pose, byte flags, int duration, float roll, float progress) {}
+    record PoseUpdate(SkillCastPoseId pose, byte flags, int duration, float roll, float progress) {
+    }
 
-    private record TrackedState(ServerLevel level, State state) {}
+    private record TrackedState(ServerLevel level, State state) {
+    }
 
     private static final class LoopEntry {
         private final boolean charging;

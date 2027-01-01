@@ -34,25 +34,26 @@ import java.util.function.Consumer;
 import java.util.function.Predicate;
 
 public final class AcademySpatialServices {
-    private AcademySpatialServices() {}
+    private AcademySpatialServices() {
+    }
 
     public static VectorSpaceEffects.Translation previewTranslation(AbilityActorContext actor, LivingEntity target, Vec3 offset,
-                                                 Predicate<Vec3> allowed) {
+                                                                    Predicate<Vec3> allowed) {
         return VectorSpaceRuntime.translation(actor, target, offset, allowed, false);
     }
 
     public static VectorSpaceEffects.Translation translate(AbilityActorContext actor, LivingEntity target, Vec3 offset,
-                                        Predicate<Vec3> allowed) {
+                                                           Predicate<Vec3> allowed) {
         return VectorSpaceRuntime.translation(actor, target, offset, allowed, true);
     }
 
     public static VectorSpaceEffects.Translation previewTranslation(AbilityActorContext actor, BlockPos source, Vec3 offset,
-                                                 Predicate<Vec3> allowed) {
+                                                                    Predicate<Vec3> allowed) {
         return VectorSpaceRuntime.translation(actor, source, offset, allowed, false);
     }
 
     public static VectorSpaceEffects.Translation translate(AbilityActorContext actor, BlockPos source, Vec3 offset,
-                                        Predicate<Vec3> allowed) {
+                                                           Predicate<Vec3> allowed) {
         return VectorSpaceRuntime.translation(actor, source, offset, allowed, true);
     }
 
@@ -82,22 +83,22 @@ public final class AcademySpatialServices {
     }
 
     public static VectorSpaceEffects.ProjectileMove previewProjectile(AbilityActorContext actor, Projectile shot,
-                                                  @Nullable Vec3 exit, @Nullable Vec3 direction) {
+                                                                      @Nullable Vec3 exit, @Nullable Vec3 direction) {
         return VectorSpaceRuntime.projectile(actor, shot, exit, direction, false);
     }
 
     public static VectorSpaceEffects.ProjectileMove moveProjectile(AbilityActorContext actor, Projectile shot,
-                                               @Nullable Vec3 exit, @Nullable Vec3 direction) {
+                                                                   @Nullable Vec3 exit, @Nullable Vec3 direction) {
         return VectorSpaceRuntime.projectile(actor, shot, exit, direction, true);
     }
 
     public static AbilityExecutionHandle bend(AbilityActorContext actor, Vec3 point, Vec3 direction,
-                                                Consumer<Projectile> onSuccess) {
+                                              Consumer<Projectile> onSuccess) {
         return VectorSpaceRuntime.bend(actor, point, VectorSpaceEffects.unit(direction), onSuccess);
     }
 
     public static AbilityExecutionHandle relay(AbilityActorContext actor, Vec3 entry, Vec3 incoming,
-                                                 Vec3 exit, Vec3 outgoing, Consumer<Projectile> onSuccess) {
+                                               Vec3 exit, Vec3 outgoing, Consumer<Projectile> onSuccess) {
         return VectorSpaceRuntime.relay(actor, entry, VectorSpaceEffects.unit(incoming), exit, VectorSpaceEffects.unit(outgoing), onSuccess);
     }
 
@@ -134,7 +135,7 @@ public final class AcademySpatialServices {
     }
 
     public static BlockSpatialTransfers.Result prepareTranslation(LivingEntity actor, BlockPos source, BlockPos offset,
-                                            BiPredicate<ServerLevel, BlockPos> permission) {
+                                                                  BiPredicate<ServerLevel, BlockPos> permission) {
         return BlockTransferRuntime.prepareTranslation(actor, source, offset, permission);
     }
 

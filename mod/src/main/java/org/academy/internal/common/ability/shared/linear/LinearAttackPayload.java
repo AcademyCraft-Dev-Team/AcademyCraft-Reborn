@@ -11,11 +11,13 @@ import org.jspecify.annotations.Nullable;
 
 import java.util.Objects;
 import java.util.function.BiConsumer;
+import java.util.function.BiPredicate;
 import java.util.function.Predicate;
 
 public final class LinearAttackPayload {
     private final boolean preferPassengers;
     private final BiConsumer<LivingEntity, LinearSegment> segmentHitEffect;
+    private final BiPredicate<Entity, LinearSegment> segmentContact;
     private final LivingEntity attacker;
     private final Skill skill;
     private final DamageSource outgoingDamageSource;
@@ -40,6 +42,7 @@ public final class LinearAttackPayload {
         hitEffect = builder.hitEffect;
         preferPassengers = builder.preferPassengers;
         segmentHitEffect = builder.segmentHitEffect;
+        segmentContact = builder.segmentContact;
     }
 
     public static Builder builder(
@@ -90,6 +93,10 @@ public final class LinearAttackPayload {
         return target != attacker && outboundTargetFilter.test(target);
     }
 
+    boolean contacts(Entity target, LinearSegment segment) {
+        return segmentContact.test(target, segment);
+    }
+
     boolean preferPassengers() {
         return preferPassengers;
     }
@@ -121,6 +128,10 @@ public final class LinearAttackPayload {
         private Predicate<Entity> returnTargetFilter = _ -> true;
         private HitEffect hitEffect = (_, _, _) -> {
         };
+        private boolean preferPassengers;
+        private BiConsumer<LivingEntity, LinearSegment> segmentHitEffect = (target, segment) -> {
+        };
+        private BiPredicate<Entity, LinearSegment> segmentContact = (_, _) -> true;
 
         private Builder(
                 LivingEntity attacker,
@@ -162,8 +173,10 @@ public final class LinearAttackPayload {
             return this;
         }
 
-        private boolean preferPassengers;
-        private BiConsumer<LivingEntity, LinearSegment> segmentHitEffect = (target, segment) -> {};
+        public Builder segmentContact(BiPredicate<Entity, LinearSegment> contact) {
+            segmentContact = Objects.requireNonNull(contact);
+            return this;
+        }
 
         public Builder preferPassengers(boolean preferPassengers) {
             this.preferPassengers = preferPassengers;

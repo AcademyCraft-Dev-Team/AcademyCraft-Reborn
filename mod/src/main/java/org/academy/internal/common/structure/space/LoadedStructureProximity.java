@@ -4,24 +4,24 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import org.academy.api.common.structure.*;
+import org.academy.internal.common.ability.program.ProgramQueryProfiling;
 import org.academy.internal.common.structure.StructureBackendRouter;
 import org.academy.internal.common.structure.upgrade.control.OrientationBackendAccess;
-import org.academy.internal.common.ability.program.ProgramQueryProfiling;
+
+import java.util.*;
 
 import static org.academy.internal.common.ability.program.ProgramQueryProfiling.Counter.*;
 import static org.academy.internal.common.ability.program.ProgramQueryProfiling.Zone.*;
 
-import java.util.*;
-
 public final class LoadedStructureProximity {
     public static final int MAX_CANDIDATES = 4_096;
-
-    private static final int BOX_CANDIDATES_PER_BACKEND = 4_096;
     public static final Comparator<StructureProximity> ORDER = Comparator.comparingDouble(StructureProximity::distance)
             .thenComparing(value -> value.reference().backend().toString())
             .thenComparing(value -> value.reference().id().toString());
+    private static final int BOX_CANDIDATES_PER_BACKEND = 4_096;
 
-    private LoadedStructureProximity() {}
+    private LoadedStructureProximity() {
+    }
 
     public static List<StructureProximity> nearby(ServerLevel host, Vec3 center, double radius) {
         try (var profile = ProgramQueryProfiling.begin(NEARBY)) {
@@ -75,7 +75,8 @@ public final class LoadedStructureProximity {
             if (!candidates.complete()) throw new IllegalStateException("structure_query_coverage_unavailable");
             for (var body : candidates.bodies()) {
                 var pose = body.motion().pose();
-                if (body.localBoxes().stream().noneMatch(box -> shape.intersects(BlockStructureOrientedBox.transform(box, pose)))) continue;
+                if (body.localBoxes().stream().noneMatch(box -> shape.intersects(BlockStructureOrientedBox.transform(box, pose))))
+                    continue;
                 var distance = measure(body, observer);
                 if (distance.distance() <= radius) matches.put(body.reference(), distance);
             }
@@ -94,7 +95,10 @@ public final class LoadedStructureProximity {
                 var clamped = new Vec3(Math.clamp(local.x, box.minX, box.maxX),
                         Math.clamp(local.y, box.minY, box.maxY), Math.clamp(local.z, box.minZ, box.maxZ));
                 var distance = local.distanceToSqr(clamped);
-                if (distance < squared) { squared = distance; nearest = clamped; }
+                if (distance < squared) {
+                    squared = distance;
+                    nearest = clamped;
+                }
             }
             return new StructureProximity(body.reference(), body.runtimeId(),
                     pose.localToWorldPoint(Objects.requireNonNull(nearest)), Math.sqrt(squared));

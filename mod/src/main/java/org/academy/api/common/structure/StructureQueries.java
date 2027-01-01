@@ -28,7 +28,7 @@ public final class StructureQueries {
     }
 
     public static Optional<StructureHit> raycast(ServerLevel host, Vec3 worldFrom, Vec3 worldTo,
-                                                ClipContext.Block shape) {
+                                                 ClipContext.Block shape) {
         return STRUCTURES.world().raycast(host, worldFrom, worldTo, shape);
     }
 

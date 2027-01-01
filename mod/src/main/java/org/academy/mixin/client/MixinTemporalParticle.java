@@ -2,9 +2,9 @@ package org.academy.mixin.client;
 
 import net.minecraft.client.particle.Particle;
 import org.academy.api.server.time.TemporalAccumulator;
+import org.academy.internal.client.time.TemporalParticleHistory;
 import org.academy.internal.client.time.TemporalParticleHistory.QuadAccess;
 import org.academy.internal.client.time.TemporalParticleHistory.Sample;
-import org.academy.internal.client.time.TemporalParticleHistory;
 import org.academy.internal.client.time.TemporalReplayClient;
 import org.academy.internal.client.time.TemporalSpatialPresentation;
 import org.jspecify.annotations.Nullable;
@@ -15,9 +15,12 @@ import java.util.UUID;
 
 @Mixin(Particle.class)
 public abstract class MixinTemporalParticle implements TemporalSpatialPresentation.ParticleClock, TemporalParticleHistory.Access {
-    @Unique private @Nullable UUID academy$emitter;
-    @Unique private @Nullable TemporalAccumulator academy$credit;
-    @Unique private double academy$scale = 1.0D;
+    @Unique
+    private @Nullable UUID academy$emitter;
+    @Unique
+    private @Nullable TemporalAccumulator academy$credit;
+    @Unique
+    private double academy$scale = 1.0D;
 
     @Override
     public @Nullable UUID academy$emitter() {
@@ -86,7 +89,8 @@ public abstract class MixinTemporalParticle implements TemporalSpatialPresentati
             if (track != null && track.playing()) return TemporalParticleHistory.phase(track, partialTick);
         }
         if (academy$scale == 0.0D
-                || TemporalSpatialPresentation.particleScale(particle.level, academy$emitter, particle.x, particle.y, particle.z) == 0.0D) return 1.0F;
+                || TemporalSpatialPresentation.particleScale(particle.level, academy$emitter, particle.x, particle.y, particle.z) == 0.0D)
+            return 1.0F;
         return academy$credit == null || academy$scale >= 1.0D ? partialTick
                 : (float) Math.clamp(academy$credit.credit() + partialTick * academy$scale, 0.0D, 1.0D);
     }

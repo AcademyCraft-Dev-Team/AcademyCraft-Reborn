@@ -27,7 +27,8 @@ import java.util.UUID;
 import java.util.function.Consumer;
 
 public final class ProgramDamageGameTests {
-    private ProgramDamageGameTests() {}
+    private ProgramDamageGameTests() {
+    }
 
     public static void verify(GameTestHelper helper, ServerPlayer player, LivingEntity target, ServerPlayer defender) {
         var system = AbilitySystemServer.getSystem(player);
@@ -120,7 +121,7 @@ public final class ProgramDamageGameTests {
             helper.assertTrue(target.getHealth() == 1000, "Released ceiling still clamps healing");
             var composed = SkillDamageSource.of(player, Skills.ELECTRICAL_CONTACT.get());
             helper.assertTrue(DamageComposition.hurt(
-                    target, helper.getLevel(), composed, 20, 10) && target.getHealth() == 980,
+                            target, helper.getLevel(), composed, 20, 10) && target.getHealth() == 980,
                     "Composed attack entered vanilla damage");
             var result = HealthLossGuards.protectDeath(target, 1,
                     () -> SkillDamageUtil.applyVerifiedTrueHealth(target, source, 1000));

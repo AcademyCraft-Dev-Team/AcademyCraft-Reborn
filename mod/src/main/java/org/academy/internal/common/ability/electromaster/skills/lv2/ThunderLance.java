@@ -5,7 +5,6 @@ import io.netty.buffer.ByteBuf;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.server.network.ServerGamePacketListenerImpl;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.phys.Vec3;
@@ -32,7 +31,6 @@ import org.academy.internal.common.ability.shared.linear.LinearAttackExecutor;
 import org.academy.internal.common.ability.shared.linear.LinearAttackPayload;
 import org.academy.internal.common.ability.shared.linear.LinearReflectionResolver;
 import org.academy.internal.common.ability.shared.linear.LinearSegment;
-import org.academy.internal.common.network.PacketTypes;
 import org.academy.internal.common.sounds.SkillSounds;
 import org.academy.internal.common.world.damagesource.PvpSetting;
 import org.academy.internal.server.ability.AbilitySystemServer;
@@ -40,11 +38,9 @@ import org.academy.internal.server.ability.ElectromasterGraphEffects;
 import org.academy.internal.server.team.TeamRelations;
 import org.misaka.MisakaNetworkClient;
 import org.misaka.MisakaNetworkServer;
-import org.misaka.api.common.network.ThreadType;
-import org.misaka.api.common.network.annotation.PacketTarget;
 import org.misaka.api.common.network.annotation.SubscribePacket;
-import org.misaka.api.common.network.packet.Packet;
-import org.misaka.api.common.network.packet.PacketType;
+import org.misaka.api.common.network.packet.Serverbound;
+import org.misaka.api.server.network.ServerReceiveContext;
 
 import java.util.Comparator;
 import java.util.LinkedHashSet;
@@ -144,14 +140,14 @@ public final class ThunderLance extends Skill {
 
     public static final class Server {
         @SubscribePacket
-        public static void handle(StartPacket packet) {
-            var player = packet.getPacketListener().getPlayer();
+        public static void handle(StartPacket packet, ServerReceiveContext received) {
+            var player = received.player();
             Skills.THUNDER_LANCE.get().executeActive(player, (context, _) -> fireQuick(player, context.milestone()));
         }
 
         @SubscribePacket
-        public static void handle(QuickPacket packet) {
-            var player = packet.getPacketListener().getPlayer();
+        public static void handle(QuickPacket packet, ServerReceiveContext received) {
+            var player = received.player();
             Skills.THUNDER_LANCE.get().executeActive(player, _ -> QUICK_CP_COST,
                     (context, _) -> fireQuick(player, context.milestone()));
         }
@@ -212,38 +208,26 @@ public final class ThunderLance extends Skill {
                                     && !PvpSetting.shouldPrevent(player, candidate))
                     .stream().min(Comparator.comparingDouble(origin::distanceToSqr))
                     .ifPresent(target -> {
-                            if (ElectromasterArcActions.strikeChain(level, player, source, origin, target, damage * 0.4f)) {
-                                SkillSounds.THUNDER_LANCE_BRANCH.play(target);
-                            }
-                        });
+                        if (ElectromasterArcActions.strikeChain(level, player, source, origin, target, damage * 0.4f)) {
+                            SkillSounds.THUNDER_LANCE_BRANCH.play(target);
+                        }
+                    });
         }
     }
 
-    @PacketTarget(ThreadType.SERVER)
-    public static final class StartPacket extends Packet<ServerGamePacketListenerImpl, StartPacket> {
+    public static final class StartPacket implements Serverbound {
         public static final StartPacket INSTANCE = new StartPacket();
         public static final StreamCodec<ByteBuf, StartPacket> CODEC = StreamCodec.unit(INSTANCE);
 
         private StartPacket() {
         }
-
-        @Override
-        public PacketType<ServerGamePacketListenerImpl, StartPacket> getPacketType() {
-            return PacketTypes.THUNDER_LANCE_START.get();
-        }
     }
 
-    @PacketTarget(ThreadType.SERVER)
-    public static final class QuickPacket extends Packet<ServerGamePacketListenerImpl, QuickPacket> {
+    public static final class QuickPacket implements Serverbound {
         public static final QuickPacket INSTANCE = new QuickPacket();
         public static final StreamCodec<ByteBuf, QuickPacket> CODEC = StreamCodec.unit(INSTANCE);
 
         private QuickPacket() {
-        }
-
-        @Override
-        public PacketType<ServerGamePacketListenerImpl, QuickPacket> getPacketType() {
-            return PacketTypes.THUNDER_LANCE_QUICK.get();
         }
     }
 }

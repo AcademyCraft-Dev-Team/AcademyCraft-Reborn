@@ -97,13 +97,6 @@ public sealed interface ControlDirective permits ControlDirective.TakeoverAi, Co
     record Guard(ControlDestination destination, double detectionRadius, double arrivalRadius,
                  double pursuitRadius, Optional<AttackArea> attackArea, Vec3 stationOffset)
             implements ControlDirective {
-        public record AttackArea(AABB bounds, Set<UUID> members, boolean spread) {
-            public AttackArea {
-                Objects.requireNonNull(bounds);
-                members = Set.copyOf(members);
-            }
-        }
-
         public Guard {
             Objects.requireNonNull(destination, "destination");
             Objects.requireNonNull(attackArea, "attackArea");
@@ -131,6 +124,13 @@ public sealed interface ControlDirective permits ControlDirective.TakeoverAi, Co
         @Override
         public ControlCapability capability() {
             return ControlCapability.GUARD_CONTROL;
+        }
+
+        public record AttackArea(AABB bounds, Set<UUID> members, boolean spread) {
+            public AttackArea {
+                Objects.requireNonNull(bounds);
+                members = Set.copyOf(members);
+            }
         }
     }
 }

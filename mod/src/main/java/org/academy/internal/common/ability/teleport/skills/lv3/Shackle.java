@@ -5,7 +5,6 @@ import io.netty.buffer.ByteBuf;
 import net.minecraft.client.Minecraft;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
-import net.minecraft.server.network.ServerGamePacketListenerImpl;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
 import net.neoforged.bus.api.SubscribeEvent;
@@ -17,29 +16,26 @@ import org.academy.api.client.config.KeyBindingConfig;
 import org.academy.api.client.input.InputSystem;
 import org.academy.api.client.render.LevelRenderEvent;
 import org.academy.api.client.resources.sounds.SkillSoundClient;
-import org.academy.api.common.ability.SkillCastPoseId;
-import org.academy.api.server.ability.AbilityCastPresentation;
-import org.academy.internal.client.render.vfx.TargetSelectionRenderer;
-import org.academy.internal.client.time.TemporalEntityPresentation;
 import org.academy.api.common.ability.AbilityLevel;
 import org.academy.api.common.ability.Skill;
+import org.academy.api.common.ability.SkillCastPoseId;
 import org.academy.api.common.damage.SkillDamageSource;
 import org.academy.api.common.gson.TypeHandler;
+import org.academy.api.server.ability.AbilityCastPresentation;
 import org.academy.api.server.vanilla.MinecraftServerContext;
+import org.academy.internal.client.render.vfx.TargetSelectionRenderer;
+import org.academy.internal.client.time.TemporalEntityPresentation;
 import org.academy.internal.common.ability.AbilityCategories;
 import org.academy.internal.common.ability.SkillNames;
 import org.academy.internal.common.ability.Skills;
 import org.academy.internal.common.ability.teleport.targeting.TeleportTargeting;
 import org.academy.internal.common.entitycontrol.EntityMotionGuard;
-import org.academy.internal.common.network.PacketTypes;
 import org.academy.internal.common.sounds.SkillSounds;
 import org.misaka.MisakaNetworkClient;
 import org.misaka.MisakaNetworkServer;
-import org.misaka.api.common.network.ThreadType;
-import org.misaka.api.common.network.annotation.PacketTarget;
 import org.misaka.api.common.network.annotation.SubscribePacket;
-import org.misaka.api.common.network.packet.Packet;
-import org.misaka.api.common.network.packet.PacketType;
+import org.misaka.api.common.network.packet.Serverbound;
+import org.misaka.api.server.network.ServerReceiveContext;
 
 public class Shackle extends Skill {
     private static final double MAX_RANGE = 32.0;
@@ -142,8 +138,8 @@ public class Shackle extends Skill {
         private static final int SHACKLE_DURATION = 160;
 
         @SubscribePacket
-        public static void handle(UsePacket packet) {
-            var player = packet.getPacketListener().getPlayer();
+        public static void handle(UsePacket packet, ServerReceiveContext received) {
+            var player = received.player();
             var range = Skills.SHACKLE.get().scaledRange(player, MAX_RANGE);
             if (!(player.level().getEntity(packet.getTargetEntityId()) instanceof LivingEntity target)
                     || target == player || !target.isAlive()
@@ -189,8 +185,7 @@ public class Shackle extends Skill {
         }
     }
 
-    @PacketTarget(ThreadType.SERVER)
-    public static final class UsePacket extends Packet<ServerGamePacketListenerImpl, UsePacket> {
+    public static final class UsePacket implements Serverbound {
         public static final StreamCodec<ByteBuf, UsePacket> CODEC = ByteBufCodecs.VAR_INT
                 .map(UsePacket::new, UsePacket::getTargetEntityId);
         private final int targetEntityId;
@@ -201,11 +196,6 @@ public class Shackle extends Skill {
 
         public int getTargetEntityId() {
             return targetEntityId;
-        }
-
-        @Override
-        public PacketType<ServerGamePacketListenerImpl, UsePacket> getPacketType() {
-            return PacketTypes.SHACKLE_USE.get();
         }
     }
 }

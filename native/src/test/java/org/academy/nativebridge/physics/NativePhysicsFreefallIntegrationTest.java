@@ -11,6 +11,13 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 @Timeout(20)
 final class NativePhysicsFreefallIntegrationTest {
+    private static NativePhysicsBody box(NativePhysicsWorld world, BodyType type,
+                                         double x, double y, double z, double hx, double hz) {
+        var shape = new PhysicsBox(PhysicsVector.ZERO, PhysicsQuaternion.IDENTITY, new PhysicsVector(hx, 0.5, hz));
+        return world.createBody(type, new PhysicsPose(new PhysicsVector(x, y, z), PhysicsQuaternion.IDENTITY),
+                List.of(shape), type == BodyType.DYNAMIC ? 1 : 0, 0.6, 0, type == BodyType.DYNAMIC);
+    }
+
     @Test
     void releasedBlocksLandWithoutReboundOrLosingPitSupport() throws IOException {
         try (var library = NativePhysicsLibrary.openConfigured()) {
@@ -37,12 +44,5 @@ final class NativePhysicsFreefallIntegrationTest {
                 }
             }
         }
-    }
-
-    private static NativePhysicsBody box(NativePhysicsWorld world, BodyType type,
-                                         double x, double y, double z, double hx, double hz) {
-        var shape = new PhysicsBox(PhysicsVector.ZERO, PhysicsQuaternion.IDENTITY, new PhysicsVector(hx, 0.5, hz));
-        return world.createBody(type, new PhysicsPose(new PhysicsVector(x, y, z), PhysicsQuaternion.IDENTITY),
-                List.of(shape), type == BodyType.DYNAMIC ? 1 : 0, 0.6, 0, type == BodyType.DYNAMIC);
     }
 }

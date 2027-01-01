@@ -12,6 +12,10 @@ import java.util.concurrent.atomic.AtomicInteger;
 import static org.junit.jupiter.api.Assertions.*;
 
 class ProgramEditorCachePolicyTest {
+    private static ProgramGraph graph(JsonObject encoded) {
+        return new ProgramGraph(List.of(new ProgramGraph.Node(0, Identifier.parse("academy:test"), 1, encoded)), List.of());
+    }
+
     @Test
     void mutableNumberSurvivesGraphCopiesAndMustUseTheLiveEditorPath() {
         var number = new AtomicInteger(1);
@@ -31,9 +35,5 @@ class ProgramEditorCachePolicyTest {
         encoded.addProperty("mutable", new AtomicInteger(0));
         assertTrue(ProgramEditorCachePolicy.stableGraph(graph));
         assertFalse(ProgramEditorCachePolicy.stableGraph(graph(encoded)));
-    }
-
-    private static ProgramGraph graph(JsonObject encoded) {
-        return new ProgramGraph(List.of(new ProgramGraph.Node(0, Identifier.parse("academy:test"), 1, encoded)), List.of());
     }
 }

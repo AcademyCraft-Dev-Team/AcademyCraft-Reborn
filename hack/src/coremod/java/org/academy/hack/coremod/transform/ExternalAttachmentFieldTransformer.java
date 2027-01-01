@@ -74,7 +74,8 @@ final class ExternalAttachmentFieldTransformer {
                     changed++;
                 } else if (opcode == Opcodes.GETFIELD) {
                     if (isGuard(field.getNext(), "guardRead")
-                            || field.getNext() instanceof VarInsnNode load && isGuard(load.getNext(), "guardWrite")) continue;
+                            || field.getNext() instanceof VarInsnNode load && isGuard(load.getNext(), "guardWrite"))
+                        continue;
                     method.maxLocals = Math.max(method.maxLocals, local + 1);
                     var before = new InsnList();
                     before.add(new VarInsnNode(Opcodes.ASTORE, local));

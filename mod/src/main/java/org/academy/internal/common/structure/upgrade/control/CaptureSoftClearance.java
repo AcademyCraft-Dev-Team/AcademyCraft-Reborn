@@ -29,7 +29,8 @@ public final class CaptureSoftClearance {
 
     private static final double SOFT_CONTACT_SKIN = 0.01;
 
-    private CaptureSoftClearance() {}
+    private CaptureSoftClearance() {
+    }
 
     public static StructureOperation.Result<StructureCaptureRequest> prepareSelection(
             ServerLevel host, Entity actor, StructureCaptureRequest capture) {
@@ -47,7 +48,8 @@ public final class CaptureSoftClearance {
             return rejected("capture_actor_unavailable");
         }
         if (actor instanceof ServerPlayer player
-                && (player.isSpectator() || !player.getAbilities().mayBuild)) return rejected("capture_actor_cannot_build");
+                && (player.isSpectator() || !player.getAbilities().mayBuild))
+            return rejected("capture_actor_cannot_build");
         if (!capture.physical() || host.getServer().getLevel(host.dimension()) != host
                 || NativeStructureDimensions.isStorageLevel(host.dimension())) {
             return rejected("capture_host_or_mode_unavailable");
@@ -65,7 +67,8 @@ public final class CaptureSoftClearance {
         for (var position : capture.positions()) {
             if (position.getX() - origin.getX() >= capture.maximumSpan()
                     || position.getY() - origin.getY() >= capture.maximumSpan()
-                    || position.getZ() - origin.getZ() >= capture.maximumSpan()) return rejected("selection_span_exceeded");
+                    || position.getZ() - origin.getZ() >= capture.maximumSpan())
+                return rejected("selection_span_exceeded");
             if (!host.isInWorldBounds(position) || !host.getWorldBorder().isWithinBounds(position)
                     || host.getChunkSource().getChunkNow(position.getX() >> 4, position.getZ() >> 4) == null) {
                 return rejected("capture_source_unloaded_or_out_of_world");
@@ -112,8 +115,9 @@ public final class CaptureSoftClearance {
     public static StructureOperation.Result<Void> inspectPath(ServerLevel host, Selection selection,
                                                               StructureExtraction.CaptureRequest request) {
         LevelCaptureSource.Snapshot source;
-        try { source = LevelCaptureSource.read(host, request.capture()).orElse(null); }
-        catch (LevelCaptureSource.Rejected rejected) {
+        try {
+            source = LevelCaptureSource.read(host, request.capture()).orElse(null);
+        } catch (LevelCaptureSource.Rejected rejected) {
             return new StructureOperation.Result<>(rejected.status, rejected.detail, Optional.empty(), Optional.empty());
         }
         if (source == null) return new StructureOperation.Result<>(StructureOperation.Status.TERRAIN_PENDING,
@@ -133,7 +137,7 @@ public final class CaptureSoftClearance {
     }
 
     public static int clearSelectionObstacles(ServerLevel host, Entity actor, Selection selection, double height,
-                                               BooleanSupplier active) {
+                                              BooleanSupplier active) {
         return clear(host, actor, selection.request(), height, selection.soft().stream().map(StructureTerrainBreakPolicy.Candidate::position).toList(), active);
     }
 
@@ -147,7 +151,8 @@ public final class CaptureSoftClearance {
         if (!host.getServer().isSameThread()) throw new IllegalStateException("Clearance requires server thread");
         if (!active.getAsBoolean()) return rejected("extraction_preparation_cancelled");
         if (actor == null || actor.level() != host || !actor.isAlive() || actor.isRemoved()
-                || actor instanceof ServerPlayer player && player.hasDisconnected()) return rejected("capture_actor_unavailable");
+                || actor instanceof ServerPlayer player && player.hasDisconnected())
+            return rejected("capture_actor_unavailable");
         if (!current(host, selection)) return rejected("capture_source_changed_during_soft_clearance");
         if (!selection.soft().isEmpty()) {
             SubLevelTerrainBreakPolicy.applyCandidates(host, actor, selection.soft(),
@@ -212,8 +217,11 @@ public final class CaptureSoftClearance {
         var excluded = new HashSet<>(capture.positions());
         excluded.addAll(additionalExcluded);
         LevelCaptureSource.Snapshot source;
-        try { source = LevelCaptureSource.read(host, capture).orElse(null); }
-        catch (LevelCaptureSource.Rejected rejected) { return 0; }
+        try {
+            source = LevelCaptureSource.read(host, capture).orElse(null);
+        } catch (LevelCaptureSource.Rejected rejected) {
+            return 0;
+        }
         if (source == null || source.localBoxes().isEmpty()) return 0;
         var boxes = softContactBoxes(source.localBoxes()).stream()
                 .map(box -> box.move(source.source().origin()).expandTowards(0, height, 0)).toList();
@@ -236,10 +244,15 @@ public final class CaptureSoftClearance {
                 boolean hit = false;
                 for (var shape : shapes) {
                     if ((tests += boxes.size()) > 65_536) return 0;
-                    if (intersects(boxes, shape.move(position))) { hit = true; break; }
+                    if (intersects(boxes, shape.move(position))) {
+                        hit = true;
+                        break;
+                    }
                 }
                 if (hit) candidates.add(new StructureTerrainBreakPolicy.Candidate(position.immutable(), state));
-            } catch (LoadedChunkView.Unavailable | LoadedChunkView.ShapeFailure unavailable) { return 0; }
+            } catch (LoadedChunkView.Unavailable | LoadedChunkView.ShapeFailure unavailable) {
+                return 0;
+            }
         }
         if (!view.current()) return 0;
         return SubLevelTerrainBreakPolicy.applyCandidates(host, actor, candidates,

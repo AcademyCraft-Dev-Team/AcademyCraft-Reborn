@@ -16,19 +16,19 @@ import java.util.function.BooleanSupplier;
 public final class EntityExecutionServiceBinding implements Provider {
     @Override
     public @Nullable EntityExecutionHandle authorize(LivingEntity actor, LivingEntity target,
-            DamageSource source, Identifier reason, int delayTicks) {
+                                                     DamageSource source, Identifier reason, int delayTicks) {
         return EntityExecutionRuntime.authorize(actor, target, source, reason, delayTicks);
     }
 
     @Override
     public @Nullable EntityExecutionHandle authorize(LivingEntity actor, LivingEntity target,
-            DamageSource source, Identifier reason, int delayTicks, BooleanSupplier authorizationStillValid) {
+                                                     DamageSource source, Identifier reason, int delayTicks, BooleanSupplier authorizationStillValid) {
         return EntityExecutionRuntime.authorize(actor, target, source, reason, delayTicks, authorizationStillValid);
     }
 
     @Override
     public @Nullable EntityExecutionHandle finishStalledDeath(LivingEntity actor, Mob target,
-            DamageSource source, Identifier reason, BooleanSupplier stillStalled) {
+                                                              DamageSource source, Identifier reason, BooleanSupplier stillStalled) {
         return EntityExecutionRuntime.prepare(actor, target, source, reason, 1, stillStalled, true);
     }
 

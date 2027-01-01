@@ -2,24 +2,18 @@ package org.academy.internal.common.ability.electromaster.skystrike;
 
 import io.netty.buffer.ByteBuf;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.multiplayer.ClientPacketListener;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.phys.Vec3;
 import org.academy.api.server.util.ServerPlayerUtil;
 import org.academy.internal.common.ability.electromaster.Electromaster;
-import org.academy.internal.common.network.PacketTypes;
 import org.misaka.MisakaNetworkClient;
 import org.misaka.MisakaNetworkServer;
-import org.misaka.api.common.network.ThreadType;
-import org.misaka.api.common.network.annotation.PacketTarget;
 import org.misaka.api.common.network.annotation.SubscribePacket;
-import org.misaka.api.common.network.packet.Packet;
-import org.misaka.api.common.network.packet.PacketType;
+import org.misaka.api.common.network.packet.Clientbound;
 
-@PacketTarget(ThreadType.CLIENT)
-public final class SkyStrikeVisualPacket extends Packet<ClientPacketListener, SkyStrikeVisualPacket> {
+public final class SkyStrikeVisualPacket implements Clientbound {
     public static final double BROADCAST_RANGE = 128.0;
     public static final StreamCodec<ByteBuf, SkyStrikeVisualPacket> CODEC = StreamCodec.of(
             (buffer, packet) -> {
@@ -74,11 +68,6 @@ public final class SkyStrikeVisualPacket extends Packet<ClientPacketListener, Sk
 
     public SkyStrikeProfile profile() {
         return profile;
-    }
-
-    @Override
-    public PacketType<ClientPacketListener, SkyStrikeVisualPacket> getPacketType() {
-        return PacketTypes.SKY_STRIKE_VISUAL.get();
     }
 
     public static final class Client {

@@ -14,19 +14,32 @@ import java.util.UUID;
 import static org.junit.jupiter.api.Assertions.*;
 
 class StructureCombatContractTest {
-    @Test void damageAuthorityMustNameAnActiveActorOrAuthenticatedLaunchClaim() {
+    private static StructureImpactFeed.Contact contact(double timeFraction,
+                                                       StructureImpactFeed.TimingPrecision precision) {
+        var reference = new StructureRef(UUID.randomUUID(),
+                Identifier.fromNamespaceAndPath("minecraft", "overworld"),
+                Identifier.fromNamespaceAndPath("academy", "sublevel"), 0);
+        return new StructureImpactFeed.Contact(reference, UUID.randomUUID(), 0, 5, 0,
+                timeFraction, precision, "minecraft:overworld/terrain/0,0,0", Vec3.ZERO,
+                new Vec3(0, 1, 0), 10, 5);
+    }
+
+    @Test
+    void damageAuthorityMustNameAnActiveActorOrAuthenticatedLaunchClaim() {
         assertThrows(NullPointerException.class, () -> new StructureDamage.ActiveActor(null));
         assertThrows(NullPointerException.class, () -> new StructureDamage.Launched(null));
     }
 
-    @Test void unsupportedCannotPretendToOwnAnOperationOrResult() {
+    @Test
+    void unsupportedCannotPretendToOwnAnOperationOrResult() {
         assertThrows(IllegalArgumentException.class, () -> new StructureOperation.Result<>(
                 StructureOperation.Status.UNSUPPORTED, "disabled", Optional.of(UUID.randomUUID()), Optional.empty()));
         assertThrows(IllegalArgumentException.class, () -> new StructureOperation.Result<>(
                 StructureOperation.Status.RUNNING, "pending", Optional.empty(), Optional.empty()));
     }
 
-    @Test void fractureCannotAssignTheSameMutableCellToTwoChildren() {
+    @Test
+    void fractureCannotAssignTheSameMutableCellToTwoChildren() {
         var mutable = new BlockPos.MutableBlockPos(1, 2, 3);
         var first = new StructureFracture.Fragment(List.of(mutable));
         mutable.set(9, 9, 9);
@@ -36,14 +49,16 @@ class StructureCombatContractTest {
                 UUID.randomUUID(), UUID.randomUUID(), List.of(first, second)));
     }
 
-    @Test void damageCannotExceedScansOrPublishAmbiguousCellAddresses() {
+    @Test
+    void damageCannotExceedScansOrPublishAmbiguousCellAddresses() {
         assertThrows(IllegalArgumentException.class, () -> new StructureDamage.Request(
                 UUID.randomUUID(), Vec3.ZERO, 3, 1, 10, 11, StructureDamage.DropPolicy.NO_DROPS));
         assertThrows(IllegalArgumentException.class, () -> new StructureDamage.Cell(
                 Optional.empty(), Optional.empty(), 0, "state"));
     }
 
-    @Test void asynchronousDamageQueryMustReturnTheSameEffectsPreparedPlan() {
+    @Test
+    void asynchronousDamageQueryMustReturnTheSameEffectsPreparedPlan() {
         var operationId = UUID.randomUUID();
         var effectId = UUID.randomUUID();
         var request = new StructureDamage.Request(effectId, Vec3.ZERO, 3, 10,
@@ -60,7 +75,8 @@ class StructureCombatContractTest {
                 new StructureDamage.Receipt(2, 0, 3), Optional.empty()));
     }
 
-    @Test void fractureProgressCannotReturnAnotherPlansReservationOrClaimCompletionWithoutReceipt() {
+    @Test
+    void fractureProgressCannotReturnAnotherPlansReservationOrClaimCompletionWithoutReceipt() {
         var operationId = UUID.randomUUID();
         var planId = UUID.randomUUID();
         var plan = new StructureFracture.Plan(planId, UUID.randomUUID(),
@@ -84,7 +100,8 @@ class StructureCombatContractTest {
                 Optional.empty(), Optional.of(reservation), Optional.empty()).reservation().orElseThrow());
     }
 
-    @Test void contactTimingRetainsPrecisionAndRejectsInvalidFractions() {
+    @Test
+    void contactTimingRetainsPrecisionAndRejectsInvalidFractions() {
         var precise = contact(0.125, StructureImpactFeed.TimingPrecision.STEP_FRACTION);
         var coarse = contact(0.0, StructureImpactFeed.TimingPrecision.SUBSTEP_ONLY);
         assertEquals(0.125, precise.timeFraction());
@@ -95,7 +112,8 @@ class StructureCombatContractTest {
         }
     }
 
-    @Test void boundedContactPagesCanResumeWithinTheSameStepWithoutAliasingTheirContents() {
+    @Test
+    void boundedContactPagesCanResumeWithinTheSameStepWithoutAliasingTheirContents() {
         var source = new ArrayList<StructureImpactFeed.Contact>();
         source.add(contact(0.1, StructureImpactFeed.TimingPrecision.STEP_FRACTION));
         var first = new StructureImpactFeed.Batch(1, 5, false, source);
@@ -110,15 +128,5 @@ class StructureCombatContractTest {
         assertDoesNotThrow(() -> new StructureImpactFeed.Batch(0, -1, false, List.of()));
         assertThrows(IllegalArgumentException.class,
                 () -> new StructureImpactFeed.Batch(1, 4, false, first.reports()));
-    }
-
-    private static StructureImpactFeed.Contact contact(double timeFraction,
-                                                       StructureImpactFeed.TimingPrecision precision) {
-        var reference = new StructureRef(UUID.randomUUID(),
-                Identifier.fromNamespaceAndPath("minecraft", "overworld"),
-                Identifier.fromNamespaceAndPath("academy", "sublevel"), 0);
-        return new StructureImpactFeed.Contact(reference, UUID.randomUUID(), 0, 5, 0,
-                timeFraction, precision, "minecraft:overworld/terrain/0,0,0", Vec3.ZERO,
-                new Vec3(0, 1, 0), 10, 5);
     }
 }

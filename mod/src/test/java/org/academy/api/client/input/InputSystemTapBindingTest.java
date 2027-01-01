@@ -20,6 +20,20 @@ class InputSystemTapBindingTest {
     private static final int RIGHT_ALT = SDLKeycode.SDL_KMOD_RALT;
     private final List<InputSystem.BindingContext> taps = new ArrayList<>();
 
+    private static void pressAlt() {
+        key(InputConstants.KEY_RALT, InputConstants.PRESS, RIGHT_ALT);
+    }
+
+    private static void releaseAlt() {
+        key(InputConstants.KEY_RALT, InputConstants.RELEASE, 0);
+    }
+
+    private static void key(int input, int action, int modifiers) {
+        try (var ignored = InputSystem.beginTimeIndependentInput(KEYBOARD, input, action, modifiers, false)) {
+            InputSystem.dispatch(KEYBOARD, input, action, InputSystem.modifiersForDispatch(KEYBOARD, input, action, modifiers));
+        }
+    }
+
     @AfterEach
     void cleanUp() {
         InputSystem.cancelRebind();
@@ -81,7 +95,8 @@ class InputSystemTapBindingTest {
         InputSystem.setKeyBindingEnabled(TOGGLE, true);
         releaseAlt();
         pressAlt();
-        InputSystem.beginRebind(TOGGLE, () -> {});
+        InputSystem.beginRebind(TOGGLE, () -> {
+        });
         InputSystem.cancelRebind();
         releaseAlt();
         pressAlt();
@@ -98,19 +113,5 @@ class InputSystemTapBindingTest {
     private void register() {
         InputSystem.addTapKeyBinding(TOGGLE, InputSystem.combo(KEYBOARD, InputConstants.KEY_RALT,
                 InputConstants.PRESS, InputSystem.ANY_MODIFIER, true), taps::add);
-    }
-
-    private static void pressAlt() {
-        key(InputConstants.KEY_RALT, InputConstants.PRESS, RIGHT_ALT);
-    }
-
-    private static void releaseAlt() {
-        key(InputConstants.KEY_RALT, InputConstants.RELEASE, 0);
-    }
-
-    private static void key(int input, int action, int modifiers) {
-        try (var ignored = InputSystem.beginTimeIndependentInput(KEYBOARD, input, action, modifiers, false)) {
-            InputSystem.dispatch(KEYBOARD, input, action, InputSystem.modifiersForDispatch(KEYBOARD, input, action, modifiers));
-        }
     }
 }

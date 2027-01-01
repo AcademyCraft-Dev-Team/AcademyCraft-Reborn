@@ -66,6 +66,15 @@ public final class ServerPlayerMentalControlAdapter implements MentalControlAdap
             session = PlayerControlSessionManager.beginPath(context, subject);
         }
 
+        private static PlayerMovementMode movementMode(ServerPlayer player) {
+            if (player.isPassenger()) return PlayerMovementMode.MOUNT;
+            if (player.isFallFlying()) return PlayerMovementMode.GLIDE;
+            if (player.getAbilities().flying) return PlayerMovementMode.FLY;
+            if (player.isInWater()) return PlayerMovementMode.SWIM;
+            if (player.onClimbable()) return PlayerMovementMode.CLIMB;
+            return PlayerMovementMode.WALK;
+        }
+
         @Override
         public void tick() {
             if (closed || complete || failure != null) return;
@@ -115,15 +124,6 @@ public final class ServerPlayerMentalControlAdapter implements MentalControlAdap
             closed = true;
             PlayerControlSessionManager.submitPathFrame(session, PlayerControlFrame.NEUTRAL);
             PlayerControlSessionManager.closePath(session, false);
-        }
-
-        private static PlayerMovementMode movementMode(ServerPlayer player) {
-            if (player.isPassenger()) return PlayerMovementMode.MOUNT;
-            if (player.isFallFlying()) return PlayerMovementMode.GLIDE;
-            if (player.getAbilities().flying) return PlayerMovementMode.FLY;
-            if (player.isInWater()) return PlayerMovementMode.SWIM;
-            if (player.onClimbable()) return PlayerMovementMode.CLIMB;
-            return PlayerMovementMode.WALK;
         }
     }
 }

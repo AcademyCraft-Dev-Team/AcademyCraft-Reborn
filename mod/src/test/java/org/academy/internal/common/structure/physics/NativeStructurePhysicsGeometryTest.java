@@ -1,7 +1,10 @@
 package org.academy.internal.common.structure.physics;
 
-import org.academy.nativebridge.physics.*;
 import net.minecraft.world.phys.shapes.Shapes;
+import org.academy.nativebridge.physics.NativePhysicsWorld;
+import org.academy.nativebridge.physics.PhysicsBox;
+import org.academy.nativebridge.physics.PhysicsQuaternion;
+import org.academy.nativebridge.physics.PhysicsVector;
 import org.junit.jupiter.api.Test;
 
 import java.util.ArrayList;
@@ -11,6 +14,16 @@ import java.util.List;
 import static org.junit.jupiter.api.Assertions.*;
 
 class NativeStructurePhysicsGeometryTest {
+    private static double volume(List<PhysicsBox> boxes) {
+        return boxes.stream().mapToDouble(box -> 8 * box.halfExtents().x() * box.halfExtents().y() * box.halfExtents().z()).sum();
+    }
+
+    private static boolean contains(List<PhysicsBox> boxes, double x, double y, double z) {
+        return boxes.stream().anyMatch(box -> Math.abs(x - box.center().x()) < box.halfExtents().x()
+                && Math.abs(y - box.center().y()) < box.halfExtents().y()
+                && Math.abs(z - box.center().z()) < box.halfExtents().z());
+    }
+
     @Test
     void fullBlockAndBottomSlabKeepTheirActualVolumeAndOffset() {
         var offset = new PhysicsVector(-3, 80, 7);
@@ -86,10 +99,12 @@ class NativeStructurePhysicsGeometryTest {
     @Test
     void fullBlockPrismsMergeButPartialShapesStayExact() {
         var boxes = new ArrayList<PhysicsBox>();
-        for (int y = 0; y < 4; y++) for (int x = 0; x < 6; x++) for (int z = 0; z < 6; z++) {
-            boxes.add(new PhysicsBox(new PhysicsVector(x + 0.5, y + 0.5, z + 0.5),
-                    PhysicsQuaternion.IDENTITY, new PhysicsVector(0.5, 0.5, 0.5)));
-        }
+        for (int y = 0; y < 4; y++)
+            for (int x = 0; x < 6; x++)
+                for (int z = 0; z < 6; z++) {
+                    boxes.add(new PhysicsBox(new PhysicsVector(x + 0.5, y + 0.5, z + 0.5),
+                            PhysicsQuaternion.IDENTITY, new PhysicsVector(0.5, 0.5, 0.5)));
+                }
         var merged = NativeStructurePhysicsGeometry.mergeFullBlocks(boxes);
         assertEquals(1, merged.size());
         assertEquals(3.0, merged.getFirst().center().x(), 1.0E-12);
@@ -137,15 +152,5 @@ class NativeStructurePhysicsGeometryTest {
         assertEquals(NativeStructurePhysicsGeometry.Failure.INVALID_BOUNDS,
                 assertThrows(NativeStructurePhysicsGeometry.GeometryException.class,
                         () -> NativeStructurePhysicsGeometry.requireCellBudget(2, 0, 0, 1, 0, 0)).failure());
-    }
-
-    private static double volume(List<PhysicsBox> boxes) {
-        return boxes.stream().mapToDouble(box -> 8 * box.halfExtents().x() * box.halfExtents().y() * box.halfExtents().z()).sum();
-    }
-
-    private static boolean contains(List<PhysicsBox> boxes, double x, double y, double z) {
-        return boxes.stream().anyMatch(box -> Math.abs(x - box.center().x()) < box.halfExtents().x()
-                && Math.abs(y - box.center().y()) < box.halfExtents().y()
-                && Math.abs(z - box.center().z()) < box.halfExtents().z());
     }
 }

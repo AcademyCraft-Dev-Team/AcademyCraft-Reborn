@@ -4,7 +4,6 @@ import net.minecraft.client.model.EntityModel;
 import net.minecraft.client.model.geom.ModelPart;
 import net.minecraft.client.model.geom.builders.LayerDefinition;
 import net.minecraft.util.Mth;
-import org.academy.addon.client.model.DistanceModelPolicy;
 import org.academy.addon.client.renderer.entity.state.DarkmatterCreatureRenderState;
 
 public final class DarkmatterCreatureModel extends EntityModel<DarkmatterCreatureRenderState> {
@@ -33,11 +32,12 @@ public final class DarkmatterCreatureModel extends EntityModel<DarkmatterCreatur
         for (var i = 0; i < torsos.length; i++) torsos[i] = all.getChild("torso_" + i);
         for (var i = 0; i < limbs.length; i++) {
             limbs[i] = all.getChild("limbs_" + i);
-            for (var side = 0; side < 2; side++) for (var leg = 0; leg < 3; leg++) {
-                var part = limbs[i].getChild("leg_" + (side == 0 ? "left_" : "right_") + LEG_NAMES[leg]);
-                legs[i][side * 3 + leg] = part;
-                tibiae[i][side * 3 + leg] = part.getChild("tibia");
-            }
+            for (var side = 0; side < 2; side++)
+                for (var leg = 0; leg < 3; leg++) {
+                    var part = limbs[i].getChild("leg_" + (side == 0 ? "left_" : "right_") + LEG_NAMES[leg]);
+                    legs[i][side * 3 + leg] = part;
+                    tibiae[i][side * 3 + leg] = part.getChild("tibia");
+                }
         }
         for (var i = 0; i < additional.length; i++) additional[i] = all.getChild("additional_" + i);
         for (var side = 0; side < 2; side++) {
@@ -62,6 +62,14 @@ public final class DarkmatterCreatureModel extends EntityModel<DarkmatterCreatur
         return DarkmatterCreatureLowDetailGeometry.createBodyLayer();
     }
 
+    private static boolean valid(ModelPart[] parts, int selected) {
+        return selected >= 0 && selected < parts.length;
+    }
+
+    private static void select(ModelPart[] parts, int selected) {
+        for (var i = 0; i < parts.length; i++) parts[i].visible = i == selected;
+    }
+
     @Override
     public void setupAnim(DarkmatterCreatureRenderState state) {
 
@@ -82,7 +90,8 @@ public final class DarkmatterCreatureModel extends EntityModel<DarkmatterCreatur
     }
 
     private void resetSelectedPose(DarkmatterCreatureRenderState state) {
-        root.resetPose(); all.resetPose();
+        root.resetPose();
+        all.resetPose();
         if (valid(heads, state.headModel)) {
             heads[state.headModel].resetPose();
             if (state.headModel == 0) for (var jaw : jaws) jaw.resetPose();
@@ -91,24 +100,25 @@ public final class DarkmatterCreatureModel extends EntityModel<DarkmatterCreatur
         if (valid(torsos, state.torsoModel)) {
             torsos[state.torsoModel].resetPose();
             if (state.torsoModel == 1) for (var i = 0; i < 2; i++) {
-                elytra[i].resetPose(); wings[i].resetPose();
+                elytra[i].resetPose();
+                wings[i].resetPose();
             }
             if (state.torsoModel == 2) {
-                swimTail.resetPose(); for (var fin : fins) fin.resetPose();
+                swimTail.resetPose();
+                for (var fin : fins) fin.resetPose();
             }
         }
         if (valid(limbs, state.limbsModel)) {
             limbs[state.limbsModel].resetPose();
             for (var i = 0; i < 6; i++) {
-                legs[state.limbsModel][i].resetPose(); tibiae[state.limbsModel][i].resetPose();
+                legs[state.limbsModel][i].resetPose();
+                tibiae[state.limbsModel][i].resetPose();
             }
         }
         if (valid(additional, state.additionalModel)) additional[state.additionalModel].resetPose();
         if (state.additionalModel == 2) for (var sensor : sensors) sensor.resetPose();
         if (state.additionalModel == 3) dorsalCannon.resetPose();
     }
-
-    private static boolean valid(ModelPart[] parts, int selected) { return selected >= 0 && selected < parts.length; }
 
     public void applyLocomotion(int torsoModel, float distance, float speed, float age, boolean swimming) {
         for (var branch = 0; branch < legs.length; branch++) {
@@ -119,7 +129,8 @@ public final class DarkmatterCreatureModel extends EntityModel<DarkmatterCreatur
 
     public void applyLocomotion(int torsoModel, int limbsModel, float distance, float speed, float age,
                                 boolean swimming, boolean secondaryMotion) {
-        if (valid(limbs, limbsModel)) applyLegPose(torsoModel, limbsModel, distance, speed, age, swimming, secondaryMotion);
+        if (valid(limbs, limbsModel))
+            applyLegPose(torsoModel, limbsModel, distance, speed, age, swimming, secondaryMotion);
         applyTorsoPose(torsoModel, speed, age, swimming, secondaryMotion);
     }
 
@@ -201,9 +212,5 @@ public final class DarkmatterCreatureModel extends EntityModel<DarkmatterCreatur
             dorsalCannon.yRot += Math.clamp(yaw, -40.0f, 40.0f) * Mth.DEG_TO_RAD * .5f;
             dorsalCannon.z += Mth.sin(Math.clamp(attackProgress, 0.0f, 1.0f) * Mth.PI) * .3f;
         }
-    }
-
-    private static void select(ModelPart[] parts, int selected) {
-        for (var i = 0; i < parts.length; i++) parts[i].visible = i == selected;
     }
 }

@@ -1,10 +1,9 @@
 package org.academy.api.server.ability;
 
-import org.academy.AcademyAbilityEffects;
-
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.LivingEntity;
+import org.academy.AcademyAbilityEffects;
 import org.academy.api.common.ability.Skill;
 import org.academy.api.common.ability.SkillCastPoseId;
 

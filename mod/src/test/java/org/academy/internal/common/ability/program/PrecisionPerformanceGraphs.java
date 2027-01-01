@@ -2,18 +2,22 @@ package org.academy.internal.common.ability.program;
 
 import com.google.gson.JsonObject;
 import net.minecraft.resources.Identifier;
-import org.academy.api.common.ability.program.*;
+import org.academy.api.common.ability.program.AbilityProgram;
+import org.academy.api.common.ability.program.ProgramEditorLayout;
+import org.academy.api.common.ability.program.ProgramGraph;
+import org.academy.api.common.ability.program.ProgramValueTypes;
+import org.academy.api.common.ability.program.registry.CommonProgramNodeIds;
 import org.academy.internal.common.ability.program.registry.AbilityProgramDefinition;
 import org.academy.internal.common.ability.program.registry.AbilityProgramDefinitions;
 import org.academy.internal.common.ability.program.registry.BaseAbilityProgramDefinition;
-import org.academy.api.common.ability.program.registry.CommonProgramNodeIds;
 import org.jspecify.annotations.Nullable;
 
 import java.nio.charset.StandardCharsets;
 import java.util.*;
 
 public final class PrecisionPerformanceGraphs {
-    private PrecisionPerformanceGraphs() {}
+    private PrecisionPerformanceGraphs() {
+    }
 
     public static AbilityProgram editorGraph(int count) {
         var definition = AbilityProgramDefinitions.require(Identifier.parse("academy:accelerator"));
@@ -35,9 +39,13 @@ public final class PrecisionPerformanceGraphs {
         output.addProperty("text", "{value}");
         output.addProperty("audience", "self");
         nodes.add(node(definition, 1, CommonProgramNodeIds.DEBUG_OUTPUT, output));
-        var scalar = new JsonObject(); scalar.addProperty("type", "float"); scalar.addProperty("value", "1.0");
+        var scalar = new JsonObject();
+        scalar.addProperty("type", "float");
+        scalar.addProperty("value", "1.0");
         nodes.add(node(definition, 2, CommonProgramNodeIds.SCALAR_CONSTANT, scalar));
-        var bool = new JsonObject(); bool.addProperty("type", "boolean"); bool.addProperty("value", "true");
+        var bool = new JsonObject();
+        bool.addProperty("type", "boolean");
+        bool.addProperty("value", "true");
         nodes.add(node(definition, 3, CommonProgramNodeIds.SCALAR_CONSTANT, bool));
         int previous = 2;
         String previousPort = "value";
@@ -51,7 +59,8 @@ public final class PrecisionPerformanceGraphs {
                 edges.add(edge(previous, previousPort, id, "when_true"));
                 edges.add(edge(2, "value", id, "when_false"));
             } else {
-                config.addProperty("type", "float"); config.addProperty("operator", "add");
+                config.addProperty("type", "float");
+                config.addProperty("operator", "add");
                 nodes.add(node(definition, id, CommonProgramNodeIds.NUMERIC_ARITHMETIC, config));
                 edges.add(edge(previous, previousPort, id, "left"));
                 edges.add(edge(2, "value", id, "right"));
@@ -61,8 +70,9 @@ public final class PrecisionPerformanceGraphs {
         }
         edges.add(edge(0, "flow", 1, "flow"));
         edges.add(edge(previous, previousPort, 1, "value"));
-        for (int id = 0; id < count; id++) positions.put(id,
-                new ProgramEditorLayout.NodePosition((id % 8) * 116, Math.floorDiv(id, 8) * 105));
+        for (int id = 0; id < count; id++)
+            positions.put(id,
+                    new ProgramEditorLayout.NodePosition((id % 8) * 116, Math.floorDiv(id, 8) * 105));
         var result = program(definition, "editor-" + count, new ProgramGraph(nodes, edges), positions);
         requireValid(result);
         if (edges.size() != count * 2) throw new IllegalStateException("Dense graph missed its exact edge boundary");
@@ -85,7 +95,8 @@ public final class PrecisionPerformanceGraphs {
     private static ProgramGraph.Node node(AbilityProgramDefinition definition, int id, Identifier type, @Nullable JsonObject config) {
         var entry = Objects.requireNonNull(definition.editorCatalog().entry(type), type.toString());
         var configuration = entry.defaultConfiguration().getAsJsonObject();
-        if (config != null) config.entrySet().forEach(field -> configuration.add(field.getKey(), field.getValue().deepCopy()));
+        if (config != null)
+            config.entrySet().forEach(field -> configuration.add(field.getKey(), field.getValue().deepCopy()));
         return new ProgramGraph.Node(id, type, entry.type().schemaVersion(), configuration);
     }
 

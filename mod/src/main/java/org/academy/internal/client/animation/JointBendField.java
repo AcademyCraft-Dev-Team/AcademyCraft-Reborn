@@ -31,29 +31,18 @@ public final class JointBendField {
 
     private static final int LUT_SAMPLES = 24;
     private static final float ACTIVE_EPS = 1.0e-3f;
-
-    public enum Mode {
-        ARM,
-        LEG,
-        SPINE
-    }
-
     private final Mode mode;
     private final boolean active;
-
     private final float bendRad;
     private final float twistRad;
     private final float bandStartY;
     private final float bandEndY;
-
     private final float waistPitchRad;
     private final float waistYawRad;
     private final float waistRollRad;
-
     private final float[] lutX;
     private final float[] lutY;
     private final float[] lutZ;
-
     private JointBendField(
             Mode mode,
             float bendRad,
@@ -107,6 +96,23 @@ public final class JointBendField {
     public static JointBendField spine(float waistPitchRad, float waistYawRad, float waistRollRad) {
         return new JointBendField(Mode.SPINE, 0.0f, 0.0f, SPINE_BAND_TOP, SPINE_BAND_BOTTOM,
                 waistPitchRad, waistYawRad, waistRollRad);
+    }
+
+    public static float computeRenderedLegVerticalDrop(
+            float hipXRot,
+            float hipYRot,
+            float hipZRot,
+            JointBendField legBend
+    ) {
+        Vector3f localSole = legBend.deformPoint(0.0f, LEG_MAX_Y, 0.0f, 0.0f, 0.0f, new Vector3f());
+        Quaternionf qHip = new Quaternionf().rotationZYX(hipZRot, hipYRot, hipXRot);
+        qHip.transform(localSole);
+        return localSole.y;
+    }
+
+    private static float smoothStep(float t) {
+        float x = Mth.clamp(t, 0.0f, 1.0f);
+        return x * x * (3.0f - 2.0f * x);
     }
 
     public Mode mode() {
@@ -355,18 +361,6 @@ public final class JointBendField {
         return computeWristDeltaMatrix(wristY, 0.0f);
     }
 
-    public static float computeRenderedLegVerticalDrop(
-            float hipXRot,
-            float hipYRot,
-            float hipZRot,
-            JointBendField legBend
-    ) {
-        Vector3f localSole = legBend.deformPoint(0.0f, LEG_MAX_Y, 0.0f, 0.0f, 0.0f, new Vector3f());
-        Quaternionf qHip = new Quaternionf().rotationZYX(hipZRot, hipYRot, hipXRot);
-        qHip.transform(localSole);
-        return localSole.y;
-    }
-
     private float limbBendAngleAt(float y) {
         if (y <= bandStartY) return 0.0f;
         if (y >= bandEndY) return bendRad;
@@ -386,8 +380,9 @@ public final class JointBendField {
         return smoothStep((bandEndY - y) / (bandEndY - bandStartY));
     }
 
-    private static float smoothStep(float t) {
-        float x = Mth.clamp(t, 0.0f, 1.0f);
-        return x * x * (3.0f - 2.0f * x);
+    public enum Mode {
+        ARM,
+        LEG,
+        SPINE
     }
 }

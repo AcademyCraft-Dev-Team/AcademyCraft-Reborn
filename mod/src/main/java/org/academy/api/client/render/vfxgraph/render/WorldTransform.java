@@ -59,12 +59,17 @@ public record WorldTransform(Vector3f position, Quaternionf rotation, float scal
     public void applyClipPlane(float x, float y, float z, float offset, Vector3fc camera, float[] out) {
         float localLength = (float) Math.sqrt(x * x + y * y + z * z);
         if (!(localLength > 0.000001f) || Math.abs(scale) < 0.000001f) {
-            out[0] = 0; out[1] = 0; out[2] = 0; out[3] = 1;
+            out[0] = 0;
+            out[1] = 0;
+            out[2] = 0;
+            out[3] = 1;
             return;
         }
         applyDirection(x, y, z, out);
         float worldLength = (float) Math.sqrt(out[0] * out[0] + out[1] * out[1] + out[2] * out[2]);
-        out[0] /= worldLength; out[1] /= worldLength; out[2] /= worldLength;
+        out[0] /= worldLength;
+        out[1] /= worldLength;
+        out[2] /= worldLength;
         out[3] = offset * Math.abs(scale) / localLength
                 + out[0] * (camera.x() - position.x) + out[1] * (camera.y() - position.y)
                 + out[2] * (camera.z() - position.z);

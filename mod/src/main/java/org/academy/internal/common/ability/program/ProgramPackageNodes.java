@@ -26,6 +26,10 @@ public final class ProgramPackageNodes {
     public static final Identifier RETURN = id("flow/package_return");
     public static final Identifier CALL = id("action/package_call");
     public static final Identifier QUERY = id("query/package_call");
+    public static final Codec<Call> CALL_CODEC = RecordCodecBuilder.create(instance -> instance.group(
+            NAME.fieldOf("name").forGetter(Call::name),
+            SIGNATURE.fieldOf("signature").forGetter(Call::signature)
+    ).apply(instance, Call::new));
     private static final Signature EMPTY = new Signature(List.of(), List.of());
     private static final Call DEFAULT_CALL = new Call("package", EMPTY);
     private static final Codec<ProgramValueType> PORT_TYPE = Identifier.CODEC.xmap(ProgramValueType::new, ProgramValueType::id);
@@ -47,10 +51,6 @@ public final class ProgramPackageNodes {
             return DataResult.error(error::getMessage);
         }
     });
-    public static final Codec<Call> CALL_CODEC = RecordCodecBuilder.create(instance -> instance.group(
-            NAME.fieldOf("name").forGetter(Call::name),
-            SIGNATURE.fieldOf("signature").forGetter(Call::signature)
-    ).apply(instance, Call::new));
 
     private ProgramPackageNodes() {
     }
@@ -130,9 +130,10 @@ public final class ProgramPackageNodes {
         var result = new ArrayList<ProgramPortDefinition>();
         if (flow) result.addAll(flowInputs(ports));
         if (selector) result.add(ProgramPortDefinition.optionalInput("package_name", TEXT));
-        for (var port : ports) if (!port.type().equals(FLOW)) {
-            result.add(new ProgramPortDefinition(port.name(), port.type(), port.required(), 1));
-        }
+        for (var port : ports)
+            if (!port.type().equals(FLOW)) {
+                result.add(new ProgramPortDefinition(port.name(), port.type(), port.required(), 1));
+            }
         return result;
     }
 
@@ -190,9 +191,24 @@ public final class ProgramPackageNodes {
 
     private record Type<C>(Codec<C> configurationCodec, ProgramNodeRole role, ProgramNodePurity purity,
                            Function<C, ProgramNodeSchema> schemas) implements ProgramNodeType<C> {
-        @Override public int schemaVersion() { return 1; }
-        @Override public ProgramNodeSchema schema(C configuration) { return schemas.apply(configuration); }
-        @Override public ProgramNodeScope scope() { return ProgramNodeScope.COMMON; }
-        @Override public List<ProgramConfigurationPort> configurationPorts(C configuration) { return List.of(); }
+        @Override
+        public int schemaVersion() {
+            return 1;
+        }
+
+        @Override
+        public ProgramNodeSchema schema(C configuration) {
+            return schemas.apply(configuration);
+        }
+
+        @Override
+        public ProgramNodeScope scope() {
+            return ProgramNodeScope.COMMON;
+        }
+
+        @Override
+        public List<ProgramConfigurationPort> configurationPorts(C configuration) {
+            return List.of();
+        }
     }
 }

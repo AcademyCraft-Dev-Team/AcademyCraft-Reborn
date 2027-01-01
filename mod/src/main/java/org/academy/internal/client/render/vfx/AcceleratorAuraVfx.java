@@ -5,23 +5,23 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.client.renderer.rendertype.RenderType;
 import net.minecraft.util.Mth;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.phys.Vec3;
 import org.academy.AcademyCraft;
+import org.academy.api.client.ability.AbilitySystemClient;
+import org.academy.api.common.ability.data.SkillData;
 import org.academy.internal.client.render.effect.FrameContext;
 import org.academy.internal.client.render.effect.VfxContexts;
 import org.academy.internal.client.time.TemporalEffectHistory;
+import org.academy.internal.client.time.TemporalEntityPresentation;
 import org.academy.internal.client.time.TemporalPresentationClock;
+import org.academy.internal.common.ability.Skills;
+import org.academy.internal.common.attachment.AttachmentTypes;
 import org.joml.Vector3f;
 import org.joml.Vector4f;
 
 import java.util.ArrayList;
 import java.util.List;
-import net.minecraft.world.entity.player.Player;
-import org.academy.api.client.ability.AbilitySystemClient;
-import org.academy.api.common.ability.data.SkillData;
-import org.academy.internal.client.time.TemporalEntityPresentation;
-import org.academy.internal.common.ability.Skills;
-import org.academy.internal.common.attachment.AttachmentTypes;
 
 public final class AcceleratorAuraVfx {
     private static final RenderType RIBBON = EffectQuad.textured("accelerator_ribbon",
@@ -74,7 +74,8 @@ public final class AcceleratorAuraVfx {
             if (abyssActive) {
                 emitAbyssRing(actorSink, camPos, px, py, pz, time, isLocal && localFirstPerson);
             }
-            if (HISTORY.live(player, sampledPos, 160L * actorSink.size(), null, () -> actorSink)) ribbons.addAll(actorSink);
+            if (HISTORY.live(player, sampledPos, 160L * actorSink.size(), null, () -> actorSink))
+                ribbons.addAll(actorSink);
         }
         HISTORY.replay(partial, ribbons::addAll);
         EffectQuad.submit(poses, output, camPos, RIBBON, .25f, ribbons);

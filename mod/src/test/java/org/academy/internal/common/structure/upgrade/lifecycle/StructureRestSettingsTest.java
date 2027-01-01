@@ -3,10 +3,12 @@ package org.academy.internal.common.structure.upgrade.lifecycle;
 import org.academy.internal.server.config.GenericConfig;
 import org.junit.jupiter.api.Test;
 
-import static org.junit.jupiter.api.Assertions.*;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 
 class StructureRestSettingsTest {
-    @Test void missingSettingsFailClosedAndMalformedBudgetsStayBounded() {
+    @Test
+    void missingSettingsFailClosedAndMalformedBudgetsStayBounded() {
         assertFalse(StructureRestSettings.from(null).enabled());
         var config = new GenericConfig.StructureRestorationSettings();
         config.restTicks = -1;

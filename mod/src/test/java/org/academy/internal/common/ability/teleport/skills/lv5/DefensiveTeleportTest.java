@@ -7,6 +7,16 @@ import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.*;
 
 class DefensiveTeleportTest {
+    private static void assertRestoresWorldBox(AABB expected, AABB relative, Vec3 camera) {
+        var restored = relative.move(camera);
+        assertEquals(expected.minX, restored.minX, 1.0e-9);
+        assertEquals(expected.minY, restored.minY, 1.0e-9);
+        assertEquals(expected.minZ, restored.minZ, 1.0e-9);
+        assertEquals(expected.maxX, restored.maxX, 1.0e-9);
+        assertEquals(expected.maxY, restored.maxY, 1.0e-9);
+        assertEquals(expected.maxZ, restored.maxZ, 1.0e-9);
+    }
+
     @Test
     void projectileMustHaveMotionTowardPlayer() {
         var toPlayer = new Vec3(4, 0, 0);
@@ -73,15 +83,5 @@ class DefensiveTeleportTest {
                 true,
                 6.0
         ));
-    }
-
-    private static void assertRestoresWorldBox(AABB expected, AABB relative, Vec3 camera) {
-        var restored = relative.move(camera);
-        assertEquals(expected.minX, restored.minX, 1.0e-9);
-        assertEquals(expected.minY, restored.minY, 1.0e-9);
-        assertEquals(expected.minZ, restored.minZ, 1.0e-9);
-        assertEquals(expected.maxX, restored.maxX, 1.0e-9);
-        assertEquals(expected.maxY, restored.maxY, 1.0e-9);
-        assertEquals(expected.maxZ, restored.maxZ, 1.0e-9);
     }
 }

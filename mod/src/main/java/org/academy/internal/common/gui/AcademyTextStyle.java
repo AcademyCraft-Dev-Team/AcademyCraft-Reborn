@@ -8,7 +8,8 @@ import org.academy.AcademyCraft;
 public final class AcademyTextStyle {
     public static final FontDescription.Resource FONT = new FontDescription.Resource(AcademyCraft.academy("ui_text"));
 
-    private AcademyTextStyle() {}
+    private AcademyTextStyle() {
+    }
 
     public static MutableComponent apply(Component text) {
         return text.copy().withStyle(style -> style.withFont(FONT));

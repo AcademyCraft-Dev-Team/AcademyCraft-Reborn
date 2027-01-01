@@ -12,15 +12,23 @@ import org.jspecify.annotations.Nullable;
 
 public interface DamageDomain {
     StructureHandle handle();
+
     ServerLevel storage();
+
     BlockPos origin();
+
     AABB localBounds();
+
     boolean current();
 
-    default boolean retiringEmptyCell(BlockPos local, StructurePose pose) { return false; }
+    default boolean retiringEmptyCell(BlockPos local, StructurePose pose) {
+        return false;
+    }
+
     long contentRevision();
 
     void changed();
+
     void flush();
 
     default boolean transactionPending() {
@@ -33,5 +41,7 @@ public interface DamageDomain {
         return storage().getChunkSource().getChunkNow(position.getX() >> 4, position.getZ() >> 4);
     }
 
-    default BlockPos position(BlockPos local) { return origin().offset(local); }
+    default BlockPos position(BlockPos local) {
+        return origin().offset(local);
+    }
 }

@@ -21,7 +21,8 @@ import java.util.Collection;
 
 @Mixin(AbstractArrow.class)
 public abstract class MixinVectorSpaceArrow {
-    @Shadow protected abstract Collection<EntityHitResult> findHitEntities(Vec3 from, Vec3 to);
+    @Shadow
+    protected abstract Collection<EntityHitResult> findHitEntities(Vec3 from, Vec3 to);
 
     @WrapOperation(method = "tick", at = @At(value = "INVOKE",
             target = "Lnet/minecraft/world/level/Level;clipIncludingBorder(Lnet/minecraft/world/level/ClipContext;)Lnet/minecraft/world/phys/BlockHitResult;"))
@@ -39,7 +40,7 @@ public abstract class MixinVectorSpaceArrow {
 
     @Inject(method = "tick", at = @At("RETURN"))
     private void academy$afterSpaceArrow(CallbackInfo ignoredCi,
-                                        @Share("spaceFlight") LocalRef<VectorFlightGate.Flight> shared) {
+                                         @Share("spaceFlight") LocalRef<VectorFlightGate.Flight> shared) {
         if (shared.get() != null) shared.get().finish();
     }
 }

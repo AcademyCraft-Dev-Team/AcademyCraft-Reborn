@@ -423,7 +423,7 @@ public final class MentalControlRuntime {
         if (takeover != null
                 && state.leases.forcedTarget(attacker.getUUID(), now) == null
                 && state.leases.effective(
-                        attacker.getUUID(), ControlCapability.GUARD_CONTROL, now) == null) {
+                attacker.getUUID(), ControlCapability.GUARD_CONTROL, now) == null) {
             return AttackDecision.DENY;
         }
         for (var capability : List.of(
@@ -1071,9 +1071,9 @@ public final class MentalControlRuntime {
             state.guardTargets.entrySet().removeIf(entry -> entry.getValue().equals(subjectId));
             var removal = preserveDebugControl
                     ? state.leases.removeBySubject(subjectId, lease -> {
-                        var controller = server.getPlayerList().getPlayer(lease.input().controllerId());
-                        return controller == null || !COMBAT.bypassesMentalProtection(controller, lease.input().source());
-                    })
+                var controller = server.getPlayerList().getPlayer(lease.input().controllerId());
+                return controller == null || !COMBAT.bypassesMentalProtection(controller, lease.input().source());
+            })
                     : state.leases.removeBySubject(subjectId);
             recordTerminalStates(state, removal.leaseIds(), ControlState.CANCELLED);
             reconcileRecovering(server, state, removal);
@@ -1679,9 +1679,8 @@ public final class MentalControlRuntime {
 
     private static final class SafeBinding implements ControlBinding {
         private final ControlBinding delegate;
-        private boolean closed;
-
         private final @Nullable Mob equippedSubject;
+        private boolean closed;
 
         private SafeBinding(ControlBinding delegate, @Nullable Mob equippedSubject) {
             this.delegate = delegate;

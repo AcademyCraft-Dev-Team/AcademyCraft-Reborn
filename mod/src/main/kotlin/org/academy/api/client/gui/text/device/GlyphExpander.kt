@@ -1,6 +1,7 @@
 package org.academy.api.client.gui.text.device
 
 import com.mojang.renderpearl.api.textures.GpuTextureView
+import org.academy.api.client.gui.frame.UiSampleWindow
 import org.academy.api.client.gui.text.font.FontRepository
 import org.academy.api.client.gui.text.glyph.RasterPathPolicy
 import org.academy.api.client.gui.text.glyph.RasterSpec
@@ -13,6 +14,9 @@ import org.academy.api.client.gui.text.model.TextLine
 import kotlin.math.roundToLong
 
 object GlyphExpander {
+    internal fun rasterSize(fontSize: Float, deviceScale: Float, guiScale: Float) =
+        GlyphRasterizer.quantize(fontSize * deviceScale * maxOf(guiScale, 0f))
+
     class DeviceGlyph(
         val kind: GlyphKind,
         val textureView: GpuTextureView,
@@ -42,7 +46,7 @@ object GlyphExpander {
         val fadeWidth = fadeViewportWidth * contentScale
         val fadeLen = fadeLength * contentScale
 
-        val rasterPx = GlyphRasterizer.quantize(fontSize * deviceScale * maxOf(guiScale, 0f))
+        val rasterPx = rasterSize(fontSize, deviceScale, guiScale)
         val ctmScale = if (contentScale > 0f && deviceScale > 0f) deviceScale / contentScale else 1f
         val pixelsPerLocalUnit = ctmScale.toDouble() * guiScale
         val pixelsPerTextUnit = contentScale * pixelsPerLocalUnit
@@ -57,16 +61,18 @@ object GlyphExpander {
             if (unitsPerEm == 0) continue
             val fontUnitScale = fontSize / unitsPerEm
             val msdf = MsdfGlyphCache.of(font)
-            val runBitmap = decideBitmap(run.glyphIndices, run.charIndices, msdf, rasterPx, revealCodeUnits)
-
-            if (runBitmap && rasterPx > RasterPathPolicy.BITMAP_PX_THRESHOLD) {
-                for (g in run.glyphIndices.indices) {
-                    val charIndex = run.charIndices[g]
-                    if (charIndex >= revealCodeUnits) continue
-                    if (!msdf.isReady(run.glyphIndices[g])) {
-                        msdf.getGlyphByIndex(run.glyphIndices[g], codePointAt(blob.text, charIndex))
-                    }
+            val runBitmap = decideBitmap(
+                run.glyphIndices, run.charIndices, rasterPx, revealCodeUnits, msdf::isReady
+            ) { glyph, charIndex ->
+                msdf.getGlyphByIndex(glyph, codePointAt(blob.text, charIndex))
+            }
+            if (UiSampleWindow.active.isBound && run.charIndices.any { it < revealCodeUnits }) {
+                val reason = when {
+                    rasterPx <= RasterPathPolicy.BITMAP_PX_THRESHOLD -> "bitmapSizeRuns"
+                    runBitmap -> "bitmapPendingRuns"
+                    else -> "msdfReadyRuns"
                 }
+                UiSampleWindow.active.get().count(reason)
             }
 
             for (g in run.glyphIndices.indices) {
@@ -152,20 +158,21 @@ object GlyphExpander {
         return out
     }
 
-    private fun decideBitmap(
+    internal inline fun decideBitmap(
         glyphIndices: IntArray,
         charIndices: IntArray,
-        msdf: MsdfGlyphCache,
         rasterPx: Float,
-        revealCodeUnits: Int
+        revealCodeUnits: Int,
+        isReady: (Int) -> Boolean,
+        request: (Int, Int) -> Unit
     ): Boolean {
         if (rasterPx <= RasterPathPolicy.BITMAP_PX_THRESHOLD) return true
         var allReady = true
         for (g in glyphIndices.indices) {
             if (charIndices[g] >= revealCodeUnits) continue
-            if (!msdf.isReady(glyphIndices[g])) {
+            if (!isReady(glyphIndices[g])) {
                 allReady = false
-                break
+                request(glyphIndices[g], charIndices[g])
             }
         }
         return !allReady

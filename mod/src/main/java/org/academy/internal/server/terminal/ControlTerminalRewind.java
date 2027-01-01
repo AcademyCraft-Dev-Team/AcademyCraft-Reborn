@@ -3,17 +3,10 @@ package org.academy.internal.server.terminal;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
-import net.neoforged.neoforge.network.PacketDistributor;
 import org.academy.api.server.time.TemporalApi;
 import org.academy.api.server.time.TemporalScope;
 import org.academy.api.server.time.TemporalTimeline;
-import org.academy.internal.common.network.ControlTerminalPackets.Operation;
-import org.academy.internal.common.network.ControlTerminalPackets.Options;
-import org.academy.internal.common.network.ControlTerminalPackets.Result;
-import org.academy.internal.common.network.ControlTerminalPackets.RewindRequest;
-import org.academy.internal.common.network.ControlTerminalPackets.RewindState;
-import org.academy.internal.common.network.ControlTerminalPackets.Scope;
-import org.academy.internal.common.network.ControlTerminalPackets.Timeline;
+import org.academy.internal.common.network.ControlTerminalPackets.*;
 import org.academy.internal.server.time.TemporalRuntime;
 import org.jspecify.annotations.Nullable;
 
@@ -25,6 +18,26 @@ final class ControlTerminalRewind {
     private Options options = Options.DEFAULT;
     private @Nullable UUID selected;
     private int lastStatus = -5;
+
+    private static Timeline describe(ServerLevel level, TemporalTimeline session) {
+        Scope scope;
+        String subject;
+        if (session.scope() instanceof TemporalScope.Entities(var entityIds)) {
+            scope = Scope.ENTITY;
+            var id = entityIds.iterator().next();
+            var entity = level.getEntity(id);
+            subject = entity == null ? id.toString() : entity.getName().getString(64);
+        } else if (session.scope() instanceof TemporalScope.Sphere sphere) {
+            scope = Scope.SPHERE;
+            var center = sphere.center();
+            subject = String.format(Locale.ROOT, "%.1f, %.1f, %.1f  R%s", center.x, center.y, center.z, sphere.radius());
+        } else {
+            scope = Scope.DIMENSION;
+            subject = level.dimension().identifier().toString();
+        }
+        return new Timeline(session.id(), scope, subject.substring(0, Math.min(80, subject.length())),
+                session.profile(), session.mode(), session.availableTicks(), session.skippedChanges());
+    }
 
     void click(ServerPlayer player, boolean left) {
         var result = execute(player, new RewindRequest(left ? Operation.RECORD : Operation.REWIND, options, selected));
@@ -50,27 +63,7 @@ final class ControlTerminalRewind {
         var runtime = (TemporalRuntime) TemporalApi.get(player);
         var timelines = runtime.debugTimelines(level).stream().map(session -> describe(level, session)).toList();
         if (timelines.stream().noneMatch(line -> line.id().equals(selected))) selected = null;
-        PacketDistributor.sendToPlayer(player, new RewindState(options, selected, timelines, result));
-    }
-
-    private static Timeline describe(ServerLevel level, TemporalTimeline session) {
-        Scope scope;
-        String subject;
-        if (session.scope() instanceof TemporalScope.Entities(var entityIds)) {
-            scope = Scope.ENTITY;
-            var id = entityIds.iterator().next();
-            var entity = level.getEntity(id);
-            subject = entity == null ? id.toString() : entity.getName().getString(64);
-        } else if (session.scope() instanceof TemporalScope.Sphere sphere) {
-            scope = Scope.SPHERE;
-            var center = sphere.center();
-            subject = String.format(Locale.ROOT, "%.1f, %.1f, %.1f  R%s", center.x, center.y, center.z, sphere.radius());
-        } else {
-            scope = Scope.DIMENSION;
-            subject = level.dimension().identifier().toString();
-        }
-        return new Timeline(session.id(), scope, subject.substring(0, Math.min(80, subject.length())),
-                session.profile(), session.mode(), session.availableTicks(), session.skippedChanges());
+        RewindState.CHANNEL.send(player, new RewindState(options, selected, timelines, result));
     }
 
     private Result execute(ServerPlayer player, RewindRequest request) {

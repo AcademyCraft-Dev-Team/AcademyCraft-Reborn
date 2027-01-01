@@ -40,11 +40,7 @@ import org.jspecify.annotations.Nullable;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.util.ArrayList;
-import java.util.List;
-import java.util.Objects;
-import java.util.Optional;
-import java.util.UUID;
+import java.util.*;
 import java.util.function.BiPredicate;
 
 @EventBusSubscriber
@@ -83,24 +79,24 @@ public final class StructureTransactionGameTests {
         private final MinecraftServer server;
         private final StructureBackend backend;
         private final NativeStructureRuntime runtime;
-        private @Nullable UUID captureId;
-        private @Nullable StructureRef captureRef;
         private final List<BlockPos> captureCells = new ArrayList<>();
         private final List<BlockState> captureStates = new ArrayList<>();
-        private @Nullable StructureRef rollbackRef;
         private final List<BlockPos> rollbackCells = new ArrayList<>();
+        private final List<BlockPos> forwardCells = new ArrayList<>();
+        private final List<BlockPos> randomTickCells = new ArrayList<>();
+        private final List<BlockState> randomTickStates = new ArrayList<>();
+        private final List<BlockPos> resourceCells = new ArrayList<>();
+        private final List<BlockState> resourceStates = new ArrayList<>();
+        private @Nullable UUID captureId;
+        private @Nullable StructureRef captureRef;
+        private @Nullable StructureRef rollbackRef;
         private @Nullable UUID rollbackId;
         private @Nullable StructureRef forwardRef;
-        private final List<BlockPos> forwardCells = new ArrayList<>();
         private @Nullable UUID forwardId;
         private @Nullable UUID randomTickId;
         private @Nullable StructureRef randomTickRef;
-        private final List<BlockPos> randomTickCells = new ArrayList<>();
-        private final List<BlockState> randomTickStates = new ArrayList<>();
         private @Nullable UUID resourceId;
         private @Nullable StructureRef resourceRef;
-        private final List<BlockPos> resourceCells = new ArrayList<>();
-        private final List<BlockState> resourceStates = new ArrayList<>();
         private @Nullable StructureRef probeA;
         private @Nullable StructureRef probeB;
 
@@ -110,6 +106,16 @@ public final class StructureTransactionGameTests {
             this.server = host.getServer();
             this.backend = StructureSpaces.backend(server);
             this.runtime = NativeStructureRuntime.backend(server);
+        }
+
+        private static BlockPos origin(List<BlockPos> positions) {
+            int x = Integer.MAX_VALUE, y = Integer.MAX_VALUE, z = Integer.MAX_VALUE;
+            for (var position : positions) {
+                x = Math.min(x, position.getX());
+                y = Math.min(y, position.getY());
+                z = Math.min(z, position.getZ());
+            }
+            return new BlockPos(x, y, z);
         }
 
         private void beginCapture() {
@@ -487,16 +493,6 @@ public final class StructureTransactionGameTests {
 
         private BlockPos hostPos(BlockPos relative) {
             return helper.absolutePos(relative);
-        }
-
-        private static BlockPos origin(List<BlockPos> positions) {
-            int x = Integer.MAX_VALUE, y = Integer.MAX_VALUE, z = Integer.MAX_VALUE;
-            for (var position : positions) {
-                x = Math.min(x, position.getX());
-                y = Math.min(y, position.getY());
-                z = Math.min(z, position.getZ());
-            }
-            return new BlockPos(x, y, z);
         }
 
         private void require(boolean condition, String message) {

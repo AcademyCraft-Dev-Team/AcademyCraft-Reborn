@@ -9,7 +9,8 @@ public final class SubLevelPipelineBootstrap {
     public static final boolean GAMEPLAY_ENABLED = false;
     public static final StructurePipeline DRAFT = new SubLevelPipelineDraft();
 
-    private SubLevelPipelineBootstrap() {}
+    private SubLevelPipelineBootstrap() {
+    }
 
     public static void register(IEventBus bus) {
         bus.addListener(SubLevelPipelineBootstrap::setup);

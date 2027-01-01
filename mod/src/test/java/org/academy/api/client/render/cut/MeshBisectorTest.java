@@ -10,6 +10,51 @@ import java.util.Set;
 import static org.junit.jupiter.api.Assertions.*;
 
 class MeshBisectorTest {
+    private static CutMesh cube(int material, int component, Vec3 offset) {
+        var points = new Vec3[]{new Vec3(-1, -1, -1), new Vec3(1, -1, -1), new Vec3(1, 1, -1), new Vec3(-1, 1, -1),
+                new Vec3(-1, -1, 1), new Vec3(1, -1, 1), new Vec3(1, 1, 1), new Vec3(-1, 1, 1)};
+        int[][] faces = {{0, 3, 2, 1}, {4, 5, 6, 7}, {0, 4, 7, 3}, {1, 2, 6, 5}, {0, 1, 5, 4}, {3, 7, 6, 2}};
+        var triangles = new ArrayList<CutTriangle>();
+        for (var face : faces) {
+            var normal = points[face[1]].subtract(points[face[0]]).cross(points[face[2]].subtract(points[face[0]])).normalize();
+            var vertices = new CutVertex[4];
+            for (int i = 0; i < 4; i++) {
+                var point = points[face[i]];
+                vertices[i] = new CutVertex(point.add(offset), (float) (point.x + 1) / 2,
+                        (float) (point.y + 1) / 2, normal, 0xFFFFFFFF, 0x00F000F0, 0);
+            }
+            triangles.add(new CutTriangle(material, component, vertices[0], vertices[1], vertices[2]));
+            triangles.add(new CutTriangle(material, component, vertices[0], vertices[2], vertices[3]));
+        }
+        return new CutMesh(triangles);
+    }
+
+    private static double volume(CutMesh mesh) {
+        double result = 0;
+        for (var triangle : mesh.triangles()) {
+            result += triangle.a().position().dot(triangle.b().position().cross(triangle.c().position())) / 6;
+        }
+        return result;
+    }
+
+    private static void assertClosed(CutMesh mesh) {
+        var edges = new HashMap<String, Integer>();
+        for (var triangle : mesh.triangles()) {
+            var vertices = triangle.vertices();
+            for (int i = 0; i < 3; i++) {
+                String a = key(vertices.get(i).position());
+                String b = key(vertices.get((i + 1) % 3).position());
+                String edge = a.compareTo(b) < 0 ? a + "/" + b : b + "/" + a;
+                edges.merge(edge, 1, Integer::sum);
+            }
+        }
+        edges.forEach((edge, count) -> assertEquals(2, count, "Open/nonmanifold edge: " + edge));
+    }
+
+    private static String key(Vec3 position) {
+        return Math.round(position.x * 1.0e8) + "," + Math.round(position.y * 1.0e8) + "," + Math.round(position.z * 1.0e8);
+    }
+
     @Test
     void bisectsTexturedCubeIntoTwoClosedHalvesWithOppositeCaps() {
         var result = MeshBisector.split(cube(7, 3, Vec3.ZERO), Vec3.ZERO, new Vec3(1, 0, 0));
@@ -66,9 +111,10 @@ class MeshBisectorTest {
         assertTrue(volume(result.negative()) > 0);
         assertClosed(result.positive());
         assertClosed(result.negative());
-        for (var triangle : result.positive().triangles()) for (var vertex : triangle.vertices()) {
-            assertTrue(vertex.position().subtract(point).dot(normal) >= -1.0e-8);
-        }
+        for (var triangle : result.positive().triangles())
+            for (var vertex : triangle.vertices()) {
+                assertTrue(vertex.position().subtract(point).dot(normal) >= -1.0e-8);
+            }
     }
 
     @Test
@@ -148,50 +194,5 @@ class MeshBisectorTest {
         assertThrows(IllegalArgumentException.class,
                 () -> MeshBisector.split(source, Vec3.ZERO, new Vec3(1, 0, 0), new MeshBisector.Options(1.0e-6, 12, 12, -1)));
         assertThrows(UnsupportedOperationException.class, () -> source.triangles().clear());
-    }
-
-    private static CutMesh cube(int material, int component, Vec3 offset) {
-        var points = new Vec3[]{new Vec3(-1, -1, -1), new Vec3(1, -1, -1), new Vec3(1, 1, -1), new Vec3(-1, 1, -1),
-                new Vec3(-1, -1, 1), new Vec3(1, -1, 1), new Vec3(1, 1, 1), new Vec3(-1, 1, 1)};
-        int[][] faces = {{0, 3, 2, 1}, {4, 5, 6, 7}, {0, 4, 7, 3}, {1, 2, 6, 5}, {0, 1, 5, 4}, {3, 7, 6, 2}};
-        var triangles = new ArrayList<CutTriangle>();
-        for (var face : faces) {
-            var normal = points[face[1]].subtract(points[face[0]]).cross(points[face[2]].subtract(points[face[0]])).normalize();
-            var vertices = new CutVertex[4];
-            for (int i = 0; i < 4; i++) {
-                var point = points[face[i]];
-                vertices[i] = new CutVertex(point.add(offset), (float) (point.x + 1) / 2,
-                        (float) (point.y + 1) / 2, normal, 0xFFFFFFFF, 0x00F000F0, 0);
-            }
-            triangles.add(new CutTriangle(material, component, vertices[0], vertices[1], vertices[2]));
-            triangles.add(new CutTriangle(material, component, vertices[0], vertices[2], vertices[3]));
-        }
-        return new CutMesh(triangles);
-    }
-
-    private static double volume(CutMesh mesh) {
-        double result = 0;
-        for (var triangle : mesh.triangles()) {
-            result += triangle.a().position().dot(triangle.b().position().cross(triangle.c().position())) / 6;
-        }
-        return result;
-    }
-
-    private static void assertClosed(CutMesh mesh) {
-        var edges = new HashMap<String, Integer>();
-        for (var triangle : mesh.triangles()) {
-            var vertices = triangle.vertices();
-            for (int i = 0; i < 3; i++) {
-                String a = key(vertices.get(i).position());
-                String b = key(vertices.get((i + 1) % 3).position());
-                String edge = a.compareTo(b) < 0 ? a + "/" + b : b + "/" + a;
-                edges.merge(edge, 1, Integer::sum);
-            }
-        }
-        edges.forEach((edge, count) -> assertEquals(2, count, "Open/nonmanifold edge: " + edge));
-    }
-
-    private static String key(Vec3 position) {
-        return Math.round(position.x * 1.0e8) + "," + Math.round(position.y * 1.0e8) + "," + Math.round(position.z * 1.0e8);
     }
 }

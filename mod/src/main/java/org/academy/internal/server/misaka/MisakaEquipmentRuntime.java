@@ -14,6 +14,7 @@ import org.academy.api.common.misaka.MisakaEquipmentSlots;
 import org.academy.api.server.ability.EquipmentEffects;
 import org.academy.internal.common.network.misaka.MisakaEquipmentStatePacket;
 import org.academy.internal.common.world.item.MisakaEquipmentItem;
+import org.academy.internal.server.util.PlayerSnapshotSync;
 import org.jspecify.annotations.Nullable;
 import org.misaka.MisakaNetworkServer;
 
@@ -21,15 +22,8 @@ import java.util.*;
 
 public final class MisakaEquipmentRuntime {
     private static final Map<UUID, State> STATES = new HashMap<>();
-
-    private static final class State {
-        final Map<MisakaEquipmentItem.Kind, ItemStack> pending = new EnumMap<>(MisakaEquipmentItem.Kind.class);
-        final Map<MisakaEquipmentItem.Kind, Float> rates = new EnumMap<>(MisakaEquipmentItem.Kind.class);
-        @Nullable LivingEntity target;
-        long lastActionTick = Long.MIN_VALUE;
-        long requestedTick = Long.MIN_VALUE;
-        long settledTick = Long.MIN_VALUE;
-    }
+    private static final PlayerSnapshotSync<MisakaEquipmentStatePacket> SNAPSHOTS =
+            new PlayerSnapshotSync<>(MisakaEquipmentRuntime::sameUnlockedState);
 
     private MisakaEquipmentRuntime() {
     }
@@ -95,7 +89,7 @@ public final class MisakaEquipmentRuntime {
         if (state.rates.getOrDefault(MisakaEquipmentItem.Kind.GOGGLES, 0f) <= 0
                 || state.target != null && (state.target.level() != player.level()
                 || !EquipmentTargeting.canLock(player, state.target, lockRange(state)))) state.target = null;
-        if (player.level().getServer().getTickCount() % 5 == 0) sync(player);
+        if (tick % 5 == 0) sync(player, false);
     }
 
     private static double lockRange(State state) {
@@ -138,6 +132,15 @@ public final class MisakaEquipmentRuntime {
     }
 
     public static void sync(ServerPlayer player) {
+        sync(player, true);
+    }
+
+    static boolean sameUnlockedState(MisakaEquipmentStatePacket last, MisakaEquipmentStatePacket next) {
+        return last.targetUuid() == null && next.targetUuid() == null
+                && last.targetId() == next.targetId() && last.rows().equals(next.rows());
+    }
+
+    private static void sync(ServerPlayer player, boolean force) {
         var state = STATES.get(player.getUUID());
         var rows = new ArrayList<MisakaEquipmentStatePacket.Row>();
         for (var kind : MisakaEquipmentItem.Kind.values()) {
@@ -146,15 +149,28 @@ public final class MisakaEquipmentRuntime {
                     state == null ? 0 : state.rates.getOrDefault(kind, 0f)));
         }
         var target = state == null ? null : state.target;
-        MisakaNetworkServer.send(player, new MisakaEquipmentStatePacket(rows,
-                target == null ? -1 : target.getId(), target == null ? null : target.getUUID()));
+        var packet = new MisakaEquipmentStatePacket(rows,
+                target == null ? -1 : target.getId(), target == null ? null : target.getUUID());
+        SNAPSHOTS.sync(player.getUUID(), player.level().getServer().getTickCount(), packet, force,
+                update -> MisakaNetworkServer.send(player, update));
     }
 
     public static void clear(UUID player) {
         STATES.remove(player);
+        SNAPSHOTS.remove(player);
     }
 
     public static void clearRuntime() {
         STATES.clear();
+        SNAPSHOTS.clear();
+    }
+
+    private static final class State {
+        final Map<MisakaEquipmentItem.Kind, ItemStack> pending = new EnumMap<>(MisakaEquipmentItem.Kind.class);
+        final Map<MisakaEquipmentItem.Kind, Float> rates = new EnumMap<>(MisakaEquipmentItem.Kind.class);
+        @Nullable LivingEntity target;
+        long lastActionTick = Long.MIN_VALUE;
+        long requestedTick = Long.MIN_VALUE;
+        long settledTick = Long.MIN_VALUE;
     }
 }

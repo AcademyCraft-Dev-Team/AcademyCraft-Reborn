@@ -21,14 +21,14 @@ import org.spongepowered.asm.mixin.injection.At;
 abstract class MixinSovereigntyPackets {
     @WrapOperation(method = "handleUseItem", at = @At(value = "INVOKE", target = "Lnet/minecraft/server/level/ServerPlayerGameMode;useItem"))
     private InteractionResult academy$use(ServerPlayerGameMode mode, ServerPlayer player, Level level, ItemStack stack,
-                                           InteractionHand hand, Operation<InteractionResult> original) {
+                                          InteractionHand hand, Operation<InteractionResult> original) {
         return SovereigntyRecheck.check(player, () -> original.call(mode, player, level, stack, hand),
                 () -> SovereigntyRecheck.use(player, hand, stack));
     }
 
     @WrapOperation(method = "handleUseItemOn", at = @At(value = "INVOKE", target = "Lnet/minecraft/server/level/ServerPlayerGameMode;useItemOn"))
     private InteractionResult academy$useOn(ServerPlayerGameMode mode, ServerPlayer player, Level level, ItemStack stack,
-                                             InteractionHand hand, BlockHitResult hit, Operation<InteractionResult> original) {
+                                            InteractionHand hand, BlockHitResult hit, Operation<InteractionResult> original) {
         return SovereigntyRecheck.check(player, () -> original.call(mode, player, level, stack, hand, hit),
                 () -> SovereigntyRecheck.useOn(player, hand, stack, hit));
     }

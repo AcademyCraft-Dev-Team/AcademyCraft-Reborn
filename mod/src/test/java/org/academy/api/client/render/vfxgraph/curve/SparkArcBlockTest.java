@@ -1,13 +1,13 @@
 package org.academy.api.client.render.vfxgraph.curve;
-import org.academy.VfxSeriesTestRegistration;
-import org.academy.internal.client.render.vfxgraph.arc.ArcTestSupport;
 
+import org.academy.VfxSeriesTestRegistration;
 import org.academy.api.client.render.graph.registry.SimpleNodeRegistry;
 import org.academy.api.client.render.vfxgraph.model.*;
 import org.academy.api.client.render.vfxgraph.nodes.VfxBlockRegistry;
 import org.academy.api.client.render.vfxgraph.operator.VfxOperatorRegistry;
 import org.academy.api.client.render.vfxgraph.operator.VfxOperators;
 import org.academy.api.client.render.vfxgraph.sim.VfxSystemSimulator;
+import org.academy.internal.client.render.vfxgraph.arc.ArcTestSupport;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
@@ -23,15 +23,6 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class SparkArcBlockTest {
     private VfxBlockRegistry blocks;
     private VfxOperatorRegistry ops;
-
-    @BeforeEach
-    void setUp() {
-        blocks = new VfxBlockRegistry();
-        ops = new VfxOperatorRegistry();
-        var metadata = new SimpleNodeRegistry();
-        VfxSeriesTestRegistration.registerAll(metadata, blocks);
-        VfxOperators.registerAll(metadata, ops);
-    }
 
     private static VfxBlock block(String id, String type, Map<String, String> props) {
         return new VfxBlock(id, type, props, List.of());
@@ -57,6 +48,15 @@ class SparkArcBlockTest {
                 ),
                 List.of(), List.of(new VfxFlowEdge("spawn", "out")),
                 List.of(), List.of(), List.of("bO"));
+    }
+
+    @BeforeEach
+    void setUp() {
+        blocks = new VfxBlockRegistry();
+        ops = new VfxOperatorRegistry();
+        var metadata = new SimpleNodeRegistry();
+        VfxSeriesTestRegistration.registerAll(metadata, blocks);
+        VfxOperators.registerAll(metadata, ops);
     }
 
     @Test

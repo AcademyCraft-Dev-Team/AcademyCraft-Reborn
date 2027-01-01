@@ -11,6 +11,16 @@ class ProgramTextOperationsTest {
     private static final ProgramWorldPosition ORIGIN = new ProgramWorldPosition(
             Identifier.parse("minecraft:the_nether"), 10, 64, -20);
 
+    private static ProgramTextOperations.Coordinates coordinates(String text) {
+        return ProgramTextOperations.parseCoordinates(text, false, 0).orElseThrow();
+    }
+
+    private static void assertVector(double x, double y, double z, ProgramVector actual) {
+        assertEquals(x, actual.x(), 1e-9);
+        assertEquals(y, actual.y(), 1e-9);
+        assertEquals(z, actual.z(), 1e-9);
+    }
+
     @Test
     void acceptsDocumentedTriplesAndRejectsPartialOrNonFiniteNumbers() {
         for (var text : List.of("10 64 -20", "10,64,-20", "(10, 64, -20)", "[10 64 -20]",
@@ -70,15 +80,5 @@ class ProgramTextOperationsTest {
                 ProgramTextOperations.SplitMode.DELIMITER, "|", false, true));
         assertThrows(IllegalArgumentException.class, () -> ProgramTextOperations.split("text",
                 ProgramTextOperations.SplitMode.DELIMITER, "", true, true));
-    }
-
-    private static ProgramTextOperations.Coordinates coordinates(String text) {
-        return ProgramTextOperations.parseCoordinates(text, false, 0).orElseThrow();
-    }
-
-    private static void assertVector(double x, double y, double z, ProgramVector actual) {
-        assertEquals(x, actual.x(), 1e-9);
-        assertEquals(y, actual.y(), 1e-9);
-        assertEquals(z, actual.z(), 1e-9);
     }
 }

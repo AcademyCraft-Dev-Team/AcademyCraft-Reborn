@@ -29,6 +29,10 @@ public final class DarkmatterStateData {
     @SerializedName("reservedMatter")
     private float reservedMatter;
 
+    private static float finiteNonNegative(float value) {
+        return Float.isFinite(value) ? Math.max(0.0f, value) : 0.0f;
+    }
+
     public boolean reconcilePhase(int abilityLevel) {
         var total = Math.clamp(abilityLevel, 0, 5) * 50;
         var changed = false;
@@ -175,9 +179,5 @@ public final class DarkmatterStateData {
             changed = true;
         }
         return changed;
-    }
-
-    private static float finiteNonNegative(float value) {
-        return Float.isFinite(value) ? Math.max(0.0f, value) : 0.0f;
     }
 }

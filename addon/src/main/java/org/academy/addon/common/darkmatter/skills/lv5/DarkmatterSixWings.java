@@ -6,7 +6,6 @@ import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.server.network.ServerGamePacketListenerImpl;
 import net.minecraft.world.entity.LivingEntity;
 import net.neoforged.bus.api.EventPriority;
 import net.neoforged.bus.api.SubscribeEvent;
@@ -24,6 +23,7 @@ import org.academy.addon.common.darkmatter.damage.DarkmatterSlashDamageSource;
 import org.academy.addon.common.darkmatter.resource.DarkmatterPhase;
 import org.academy.addon.common.darkmatter.skills.lv4.DarkmatterCreation;
 import org.academy.addon.common.darkmatter.targeting.DarkmatterTargeting;
+import org.academy.addon.common.event.CombatCooldowns;
 import org.academy.addon.registry.*;
 import org.academy.addon.server.ability.DarkmatterGraphEffects;
 import org.academy.api.client.ability.AbilitySystemClient;
@@ -47,27 +47,18 @@ import org.academy.api.server.vanilla.MinecraftServerContext;
 import org.jspecify.annotations.Nullable;
 import org.misaka.MisakaNetworkClient;
 import org.misaka.MisakaNetworkServer;
-import org.misaka.api.common.network.ThreadType;
-import org.misaka.api.common.network.annotation.PacketTarget;
 import org.misaka.api.common.network.annotation.SubscribePacket;
-import org.misaka.api.common.network.packet.Packet;
-import org.misaka.api.common.network.packet.PacketType;
+import org.misaka.api.common.network.packet.Serverbound;
+import org.misaka.api.server.network.ServerReceiveContext;
 
 import java.util.List;
 import java.util.Map;
-import java.util.UUID;
 import java.util.WeakHashMap;
-import java.util.concurrent.ConcurrentHashMap;
 
 import static org.academy.AcademyServices.ABILITIES;
 import static org.academy.AcademyServices.COMBAT;
 
 public final class DarkmatterSixWings extends Skill {
-    private static final Map<WingStrikePair, Long> NEXT_WING_STRIKE_TICK =
-            new ConcurrentHashMap<>();
-
-    private record WingStrikePair(UUID attacker, UUID target) {
-    }
 
     public static final float MIN_RESERVED_CP = 120.0f;
     public static final float ACTIVATION_MATTER_COST = 10.0f;
@@ -94,19 +85,19 @@ public final class DarkmatterSixWings extends Skill {
         );
     }
 
-    @Override
-    public float getMaintenanceCost(ServerPlayer player) {
-        var maximum = ABILITIES.system(player).getPlayerMaxCP(player.getUUID());
-        var ratio = maintenanceRatio(getEffectiveProficiencyMilestone(player));
-        return Math.max(MIN_RESERVED_CP, maximum * ratio);
-    }
-
     static float maintenanceRatio(int milestone) {
         return Math.clamp(milestone, 0, 3) >= 1 ? 0.30f : 0.35f;
     }
 
     static float activationMatterCost(int milestone) {
         return Math.clamp(milestone, 0, 3) >= 3 ? 5.0f : ACTIVATION_MATTER_COST;
+    }
+
+    @Override
+    public float getMaintenanceCost(ServerPlayer player) {
+        var maximum = ABILITIES.system(player).getPlayerMaxCP(player.getUUID());
+        var ratio = maintenanceRatio(getEffectiveProficiencyMilestone(player));
+        return Math.max(MIN_RESERVED_CP, maximum * ratio);
     }
 
     @Override
@@ -172,12 +163,13 @@ public final class DarkmatterSixWings extends Skill {
 
     public static final class Server {
         private static final Map<ServerPlayer, SixWingFlightState.Tracker> FLIGHT_TRACKERS = new WeakHashMap<>();
+
         private Server() {
         }
 
         @SubscribePacket
-        public static void handle(TogglePacket packet) {
-            var player = packet.getPacketListener().getPlayer();
+        public static void handle(TogglePacket packet, ServerReceiveContext received) {
+            var player = received.player();
             var skill = AddonSkills.DARKMATTER_SIX_WINGS.get();
             var wasEnabled = skill.isEnabled(player);
             if (!wasEnabled) {
@@ -294,10 +286,10 @@ public final class DarkmatterSixWings extends Skill {
             }
             var flightState = AddonAttachmentTypes.SIX_WING_FLIGHT.get();
             if (pose != SixWingFlightState.GROUND) {
-                    AddonSkillSounds.DARKMATTER_SIX_WINGS_FLY.loop(player);
-                } else if (player.getData(flightState) != SixWingFlightState.GROUND) {
-                    AddonSkillSounds.DARKMATTER_SIX_WINGS_FLY.stop(player);
-                }
+                AddonSkillSounds.DARKMATTER_SIX_WINGS_FLY.loop(player);
+            } else if (player.getData(flightState) != SixWingFlightState.GROUND) {
+                AddonSkillSounds.DARKMATTER_SIX_WINGS_FLY.stop(player);
+            }
             if (player.getData(flightState) != pose) {
                 player.setData(flightState, pose);
                 player.syncData(flightState);
@@ -355,10 +347,7 @@ public final class DarkmatterSixWings extends Skill {
                     || !Server.isActive(player)) return;
             var alpha = DarkmatterPhase.alpha(player);
             if (!(alpha > 0.0f)) return;
-            var now = level.getGameTime();
-            var pair = new WingStrikePair(player.getUUID(), target.getUUID());
-            if (now < NEXT_WING_STRIKE_TICK.getOrDefault(pair, 0L)) return;
-            NEXT_WING_STRIKE_TICK.put(pair, now + 10L);
+            if (!CombatCooldowns.strike(player, target.getUUID())) return;
             DarkmatterGraphEffects.wingStrike(player);
             var plane = CutPlane.fromForwardRotation(target.getBoundingBox().getCenter(), player.getLookAngle());
             var source = new DarkmatterSlashDamageSource(SkillDamageSource.of(player, AddonSkills.DARKMATTER_SIX_WINGS.get()));
@@ -385,17 +374,11 @@ public final class DarkmatterSixWings extends Skill {
         }
     }
 
-    @PacketTarget(ThreadType.SERVER)
-    public static final class TogglePacket extends Packet<ServerGamePacketListenerImpl, TogglePacket> {
+    public static final class TogglePacket implements Serverbound {
         public static final TogglePacket INSTANCE = new TogglePacket();
         public static final StreamCodec<ByteBuf, TogglePacket> CODEC = StreamCodec.unit(INSTANCE);
 
         private TogglePacket() {
-        }
-
-        @Override
-        public PacketType<ServerGamePacketListenerImpl, TogglePacket> getPacketType() {
-            return AddonPacketTypes.DARKMATTER_SIX_WINGS_TOGGLE.get();
         }
     }
 }

@@ -15,5 +15,5 @@ public record PhysicsObjectRef(String providerId, UUID worldId, long worldEpoch,
         }
     }
 
-    public enum Kind { RIGID, SOFT, FLUID }
+    public enum Kind {RIGID, SOFT, FLUID}
 }

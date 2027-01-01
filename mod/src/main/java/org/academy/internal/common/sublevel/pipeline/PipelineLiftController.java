@@ -13,6 +13,21 @@ public final class PipelineLiftController {
     public static final int DEFAULT_HOVER_TICKS = 200;
     private static final Set<Double> TIERS = Set.of(3.0, 5.0, 7.0);
 
+    private static int hoverTicks(StructurePipeline.LiftRequest request) {
+        return request.hoverTicks() == 0 ? DEFAULT_HOVER_TICKS : request.hoverTicks();
+    }
+
+    private static boolean terminal(StructurePipeline.LiftPhase phase) {
+        return phase == StructurePipeline.LiftPhase.LAUNCHED
+                || phase == StructurePipeline.LiftPhase.BLOCKED
+                || phase == StructurePipeline.LiftPhase.EXPIRED
+                || phase == StructurePipeline.LiftPhase.CANCELLED;
+    }
+
+    private static boolean isInvalidVector(@Nullable Vec3 value) {
+        return value == null || !Double.isFinite(value.x) || !Double.isFinite(value.y) || !Double.isFinite(value.z);
+    }
+
     public StructurePipeline.LiftState advance(StructurePipeline.LiftRequest request,
                                                StructurePipeline.@Nullable LiftState previous,
                                                StructureDynamics.State actual, long serverTick) {
@@ -20,7 +35,8 @@ public final class PipelineLiftController {
         if (request.epoch() == null || request.epoch().reference() == null || request.epoch().runtimeId() == null) {
             throw new IllegalArgumentException("Lift request epoch is invalid");
         }
-        if (isInvalidVector(request.sourceCenter())) throw new IllegalArgumentException("Lift source center must be finite");
+        if (isInvalidVector(request.sourceCenter()))
+            throw new IllegalArgumentException("Lift source center must be finite");
         if (!Double.isFinite(request.rise()) || !TIERS.contains(request.rise())) {
             throw new IllegalArgumentException("Lift rise must be one of 3/5/7 blocks");
         }
@@ -35,7 +51,8 @@ public final class PipelineLiftController {
         if (previous != null && terminal(previous.phase())) return previous;
 
         var actualCenter = actual.pose().localToWorldPoint(actual.localCenterOfMass());
-        if (isInvalidVector(actualCenter)) throw new IllegalStateException("Lift observation produced a non-finite center");
+        if (isInvalidVector(actualCenter))
+            throw new IllegalStateException("Lift observation produced a non-finite center");
         double rise = actualCenter.y - request.sourceCenter().y;
         double horizontal = Math.hypot(actualCenter.x - request.sourceCenter().x, actualCenter.z - request.sourceCenter().z);
         boolean arrived = rise >= request.rise() - HEIGHT_TOLERANCE && horizontal <= HORIZONTAL_TOLERANCE;
@@ -73,20 +90,5 @@ public final class PipelineLiftController {
         }
         return new StructurePipeline.LiftState(request.epoch(), StructurePipeline.LiftPhase.LIFTING,
                 -1, -1, "lifting");
-    }
-
-    private static int hoverTicks(StructurePipeline.LiftRequest request) {
-        return request.hoverTicks() == 0 ? DEFAULT_HOVER_TICKS : request.hoverTicks();
-    }
-
-    private static boolean terminal(StructurePipeline.LiftPhase phase) {
-        return phase == StructurePipeline.LiftPhase.LAUNCHED
-                || phase == StructurePipeline.LiftPhase.BLOCKED
-                || phase == StructurePipeline.LiftPhase.EXPIRED
-                || phase == StructurePipeline.LiftPhase.CANCELLED;
-    }
-
-    private static boolean isInvalidVector(@Nullable Vec3 value) {
-        return value == null || !Double.isFinite(value.x) || !Double.isFinite(value.y) || !Double.isFinite(value.z);
     }
 }

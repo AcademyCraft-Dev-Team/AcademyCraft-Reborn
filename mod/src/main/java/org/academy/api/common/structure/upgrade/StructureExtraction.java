@@ -20,6 +20,34 @@ public interface StructureExtraction {
     double MAX_LIFT_HEIGHT = 64.0;
     double MAX_RETREAT_DISTANCE = 2.0;
 
+    private static Vec3 finiteVector(Vec3 value, double maximum, String name) {
+        Objects.requireNonNull(value, name);
+        if (!Double.isFinite(value.x) || !Double.isFinite(value.y) || !Double.isFinite(value.z)
+                || Math.abs(value.x) > maximum || Math.abs(value.y) > maximum || Math.abs(value.z) > maximum) {
+            throw new IllegalArgumentException(name + " must be finite and in bounds");
+        }
+        return new Vec3(value.x, value.y, value.z);
+    }
+
+    private static void positive(double value, double maximum, String name) {
+        nonnegative(value, maximum, name);
+        if (value == 0.0) throw new IllegalArgumentException(name + " must be positive");
+    }
+
+    private static void nonnegative(double value, double maximum, String name) {
+        if (!Double.isFinite(value) || value < 0.0 || value > maximum) {
+            throw new IllegalArgumentException(name + " outside [0, " + maximum + "]");
+        }
+    }
+
+    private static void count(int value, int maximum, String name) {
+        if (value <= 0 || value > maximum) throw new IllegalArgumentException(name + " outside (0, " + maximum + "]");
+    }
+
+    private static void revision(long value, String name) {
+        if (value < 0) throw new IllegalArgumentException(name + " cannot be negative");
+    }
+
     StructureOperation.Result<CapturePlan> planCapture(StructureOperation.ActorContext context,
                                                        CaptureRequest request);
 
@@ -33,9 +61,9 @@ public interface StructureExtraction {
 
     StructureOperation.Result<Snapshot> cancel(StructureOperation.Context context, CancelRequest request);
 
-    enum Phase { PREPARING, EXTRACTING, CLEAR, HOVERING, RELEASED, BLOCKED, CANCELLED, EXPIRED }
+    enum Phase {PREPARING, EXTRACTING, CLEAR, HOVERING, RELEASED, BLOCKED, CANCELLED, EXPIRED}
 
-    enum SourceKind { NEW_CAPTURE, EXISTING_STRUCTURE }
+    enum SourceKind {NEW_CAPTURE, EXISTING_STRUCTURE}
 
     record Limits(double maxLinearSpeed, double maxLinearAcceleration, double maxForce,
                   double maxRetreatDistance, int maxShapeTests) {
@@ -193,33 +221,5 @@ public interface StructureExtraction {
             obstructionPoint = Objects.requireNonNull(obstructionPoint, "obstructionPoint")
                     .map(point -> finiteVector(point, 30_000_000.0, "obstructionPoint"));
         }
-    }
-
-    private static Vec3 finiteVector(Vec3 value, double maximum, String name) {
-        Objects.requireNonNull(value, name);
-        if (!Double.isFinite(value.x) || !Double.isFinite(value.y) || !Double.isFinite(value.z)
-                || Math.abs(value.x) > maximum || Math.abs(value.y) > maximum || Math.abs(value.z) > maximum) {
-            throw new IllegalArgumentException(name + " must be finite and in bounds");
-        }
-        return new Vec3(value.x, value.y, value.z);
-    }
-
-    private static void positive(double value, double maximum, String name) {
-        nonnegative(value, maximum, name);
-        if (value == 0.0) throw new IllegalArgumentException(name + " must be positive");
-    }
-
-    private static void nonnegative(double value, double maximum, String name) {
-        if (!Double.isFinite(value) || value < 0.0 || value > maximum) {
-            throw new IllegalArgumentException(name + " outside [0, " + maximum + "]");
-        }
-    }
-
-    private static void count(int value, int maximum, String name) {
-        if (value <= 0 || value > maximum) throw new IllegalArgumentException(name + " outside (0, " + maximum + "]");
-    }
-
-    private static void revision(long value, String name) {
-        if (value < 0) throw new IllegalArgumentException(name + " cannot be negative");
     }
 }

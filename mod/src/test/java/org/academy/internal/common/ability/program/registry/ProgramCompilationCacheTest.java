@@ -31,6 +31,34 @@ class ProgramCompilationCacheTest {
     private static final Identifier CUSTOM = Identifier.parse("test:custom_control");
     private static final AbilityProgramDefinition DEFINITION = AbilityProgramDefinitions.require(CATEGORY);
 
+    private static ProgramCompileResult compile(ProgramCompilationCache cache, ProgramGraph graph,
+                                                Set<Identifier> capabilities, AtomicInteger calls) {
+        var context = new ProgramCompileContext(CATEGORY, capabilities, ProgramLimits.DEFAULT);
+        return cache.compile(graph, context, DEFINITION.categoryNodeTypes(), () -> {
+            calls.incrementAndGet();
+            return ProgramCompiler.compile(graph, context, DEFINITION.nodeLookup());
+        });
+    }
+
+    private static ProgramGraph integerGraph(int value) {
+        var configuration = new JsonObject();
+        configuration.addProperty("value", value);
+        return graph(CommonProgramNodeIds.INTEGER_CONSTANT, configuration);
+    }
+
+    private static ProgramGraph graph(Identifier type, JsonObject configuration) {
+        var entry = BaseAbilityProgramDefinition.entryId(CATEGORY);
+        var known = DEFINITION.nodeLookup().find(type);
+        boolean flow = known == null || known.role().requiresFlow();
+        return new ProgramGraph(List.of(new ProgramGraph.Node(0, entry, 1, new JsonObject()),
+                new ProgramGraph.Node(1, type, 1, configuration)), flow ? List.of(new ProgramGraph.Edge(
+                new ProgramGraph.Endpoint(0, "flow"), new ProgramGraph.Endpoint(1, "flow"))) : List.of());
+    }
+
+    private static <C> C decodedDefault(ProgramNodeType<C> type, JsonElement encoded) {
+        return type.configurationCodec().parse(JsonOps.INSTANCE, encoded).getOrThrow();
+    }
+
     @AfterEach
     void clearGlobalTestEntries() {
         AcademyProfiler.stopZoneCapture();
@@ -72,8 +100,11 @@ class ProgramCompilationCacheTest {
         DEFINITION.clearCompilationCache();
         var first = DEFINITION.compile(original, capabilities);
         AcademyProfiler.startZoneCapture();
-        try { assertSame(first, DEFINITION.compile(original, capabilities)); }
-        finally { AcademyProfiler.stopZoneCapture(); }
+        try {
+            assertSame(first, DEFINITION.compile(original, capabilities));
+        } finally {
+            AcademyProfiler.stopZoneCapture();
+        }
         var thread = AcademyProfiler.snapshot().getZones().get(Thread.currentThread().getName());
         long migrationRequests = thread.topSlices(100, true).stream()
                 .mapToLong(slice -> slice.counters().getOrDefault("program.compile.migration_requests", 0L)).sum();
@@ -96,8 +127,10 @@ class ProgramCompilationCacheTest {
         assertEquals(firstNumber, secondNumber, "Gson 2.14 uses double equality for parsed numbers");
         assertEquals(firstNumber.hashCode(), secondNumber.hashCode());
         assertNotEquals(firstNumber.getAsInt(), secondNumber.getAsInt());
-        var firstConfig = new JsonObject(); firstConfig.add("value", firstNumber);
-        var secondConfig = new JsonObject(); secondConfig.add("value", secondNumber);
+        var firstConfig = new JsonObject();
+        firstConfig.add("value", firstNumber);
+        var secondConfig = new JsonObject();
+        secondConfig.add("value", secondNumber);
         var cache = new ProgramCompilationCache();
         var calls = new AtomicInteger();
         var first = compile(cache, graph(CommonProgramNodeIds.INTEGER_CONSTANT, firstConfig), Set.of(), calls);
@@ -121,8 +154,12 @@ class ProgramCompilationCacheTest {
                         assertCompiled(first).nodes().get(1).configuration()).value()),
                 Double.doubleToRawLongBits(((CommonProgramNodeCatalog.FloatConfiguration)
                         assertCompiled(second).nodes().get(1).configuration()).value()));
-        var ordered = new JsonObject(); ordered.addProperty("value", 7); ordered.addProperty("unused", "safe");
-        var reversed = new JsonObject(); reversed.addProperty("unused", "safe"); reversed.addProperty("value", 7);
+        var ordered = new JsonObject();
+        ordered.addProperty("value", 7);
+        ordered.addProperty("unused", "safe");
+        var reversed = new JsonObject();
+        reversed.addProperty("unused", "safe");
+        reversed.addProperty("value", 7);
         var canonical = compile(cache, graph(CommonProgramNodeIds.INTEGER_CONSTANT, ordered), Set.of(), calls);
         assertSame(canonical, compile(cache, graph(CommonProgramNodeIds.INTEGER_CONSTANT, reversed), Set.of(), calls));
         assertEquals(3, calls.get());
@@ -131,7 +168,8 @@ class ProgramCompilationCacheTest {
     @Test
     void mutableRawNumbersAreNeverRetainedAsSemanticKeys() {
         var value = new AtomicInteger(1);
-        var configuration = new JsonObject(); configuration.addProperty("value", value);
+        var configuration = new JsonObject();
+        configuration.addProperty("value", value);
         var graph = graph(CommonProgramNodeIds.INTEGER_CONSTANT, configuration);
         var cache = new ProgramCompilationCache();
         var calls = new AtomicInteger();
@@ -150,7 +188,8 @@ class ProgramCompilationCacheTest {
         var cache = new ProgramCompilationCache();
         var calls = new AtomicInteger();
         var type = new MutableType();
-        var configuration = new JsonObject(); configuration.addProperty("value", "original");
+        var configuration = new JsonObject();
+        configuration.addProperty("value", "original");
         var graph = graph(CUSTOM, configuration);
         Map<Identifier, ProgramNodeType<?>> types = Map.of(
                 BaseAbilityProgramDefinition.entryId(CATEGORY), DEFINITION.categoryNodeTypes().get(BaseAbilityProgramDefinition.entryId(CATEGORY)),
@@ -158,11 +197,13 @@ class ProgramCompilationCacheTest {
         var context = new ProgramCompileContext(CATEGORY, Set.of(), ProgramLimits.DEFAULT);
         var lookup = ProgramNodeLookup.firstOf(types::get, CommonProgramNodeCatalog.INSTANCE);
         var first = cache.compile(graph, context, types, () -> {
-            calls.incrementAndGet(); return ProgramCompiler.compile(graph, context, lookup);
+            calls.incrementAndGet();
+            return ProgramCompiler.compile(graph, context, lookup);
         });
         ((MutableConfiguration) assertCompiled(first).nodes().get(1).configuration()).values().add("modified");
         var second = cache.compile(graph, context, types, () -> {
-            calls.incrementAndGet(); return ProgramCompiler.compile(graph, context, lookup);
+            calls.incrementAndGet();
+            return ProgramCompiler.compile(graph, context, lookup);
         });
         assertEquals(List.of("original"), ((MutableConfiguration) assertCompiled(second).nodes().get(1).configuration()).values());
         assertEquals(2, calls.get());
@@ -172,13 +213,15 @@ class ProgramCompilationCacheTest {
         Map<Identifier, ProgramNodeType<?>> extensionTypes = Map.of(
                 BaseAbilityProgramDefinition.entryId(CATEGORY), types.get(BaseAbilityProgramDefinition.entryId(CATEGORY)), CUSTOM, extension);
         var extensionLookup = ProgramNodeLookup.firstOf(extensionTypes::get, CommonProgramNodeCatalog.INSTANCE);
-        var extensionConfiguration = new JsonObject(); extensionConfiguration.addProperty("value", 1);
+        var extensionConfiguration = new JsonObject();
+        extensionConfiguration.addProperty("value", 1);
         var extensionGraph = graph(CUSTOM, extensionConfiguration);
         var extensionCalls = new AtomicInteger();
-        for (int i = 0; i < 2; i++) assertTrue(cache.compile(extensionGraph, context, extensionTypes, () -> {
-            extensionCalls.incrementAndGet();
-            return ProgramCompiler.compile(extensionGraph, context, extensionLookup);
-        }).valid());
+        for (int i = 0; i < 2; i++)
+            assertTrue(cache.compile(extensionGraph, context, extensionTypes, () -> {
+                extensionCalls.incrementAndGet();
+                return ProgramCompiler.compile(extensionGraph, context, extensionLookup);
+            }).valid());
         assertEquals(2, extensionCalls.get(), "Even an audited immutable payload cannot opt an extension into caching");
         assertEquals(0, cache.stats().entries());
         assertFalse(ProgramCompilationCache.immutableConfiguration(new UnknownRecord(1), 0));
@@ -236,7 +279,8 @@ class ProgramCompilationCacheTest {
     void oversizedConfigurationAndCapabilityPayloadsCannotEnterTheBudget() {
         var cache = new ProgramCompilationCache(64, 8192);
         var calls = new AtomicInteger();
-        var configuration = new JsonObject(); configuration.addProperty("value", 1);
+        var configuration = new JsonObject();
+        configuration.addProperty("value", 1);
         configuration.addProperty("unused", "x".repeat(8192));
         assertTrue(compile(cache, graph(CommonProgramNodeIds.INTEGER_CONSTANT, configuration), Set.of(), calls).valid());
         var longCapability = Identifier.parse("test:" + "a".repeat(4096));
@@ -254,10 +298,11 @@ class ProgramCompilationCacheTest {
         var start = new CountDownLatch(1);
         try (var executor = Executors.newFixedThreadPool(8)) {
             var futures = new ArrayList<Future<ProgramCompileResult>>();
-            for (int i = 0; i < 32; i++) futures.add(executor.submit(() -> {
-                assertTrue(start.await(5, TimeUnit.SECONDS));
-                return compile(cache, graph, Set.of(), calls);
-            }));
+            for (int i = 0; i < 32; i++)
+                futures.add(executor.submit(() -> {
+                    assertTrue(start.await(5, TimeUnit.SECONDS));
+                    return compile(cache, graph, Set.of(), calls);
+                }));
             start.countDown();
             var first = futures.getFirst().get(10, TimeUnit.SECONDS);
             for (var future : futures) assertSame(first, future.get(10, TimeUnit.SECONDS));
@@ -300,69 +345,89 @@ class ProgramCompilationCacheTest {
         }
     }
 
-    private static ProgramCompileResult compile(ProgramCompilationCache cache, ProgramGraph graph,
-                                                Set<Identifier> capabilities, AtomicInteger calls) {
-        var context = new ProgramCompileContext(CATEGORY, capabilities, ProgramLimits.DEFAULT);
-        return cache.compile(graph, context, DEFINITION.categoryNodeTypes(), () -> {
-            calls.incrementAndGet();
-            return ProgramCompiler.compile(graph, context, DEFINITION.nodeLookup());
-        });
+    private enum MutableEnum {VALUE {private final List<String> state = new ArrayList<>();}}
+
+    private record UnknownRecord(int value) {
     }
 
-    private static ProgramGraph integerGraph(int value) {
-        var configuration = new JsonObject(); configuration.addProperty("value", value);
-        return graph(CommonProgramNodeIds.INTEGER_CONSTANT, configuration);
+    private record MutableConfiguration(List<String> values) {
     }
-
-    private static ProgramGraph graph(Identifier type, JsonObject configuration) {
-        var entry = BaseAbilityProgramDefinition.entryId(CATEGORY);
-        var known = DEFINITION.nodeLookup().find(type);
-        boolean flow = known == null || known.role().requiresFlow();
-        return new ProgramGraph(List.of(new ProgramGraph.Node(0, entry, 1, new JsonObject()),
-                new ProgramGraph.Node(1, type, 1, configuration)), flow ? List.of(new ProgramGraph.Edge(
-                new ProgramGraph.Endpoint(0, "flow"), new ProgramGraph.Endpoint(1, "flow"))) : List.of());
-    }
-
-    private static <C> C decodedDefault(ProgramNodeType<C> type, JsonElement encoded) {
-        return type.configurationCodec().parse(JsonOps.INSTANCE, encoded).getOrThrow();
-    }
-
-    private record UnknownRecord(int value) {}
-    private record MutableConfiguration(List<String> values) {}
-    private enum MutableEnum { VALUE { private final List<String> state = new ArrayList<>(); } }
 
     private static class MutableType implements ProgramNodeType<MutableConfiguration> {
-        @Override public Codec<MutableConfiguration> configurationCodec() {
+        @Override
+        public Codec<MutableConfiguration> configurationCodec() {
             return Codec.STRING.fieldOf("value").codec().xmap(value -> new MutableConfiguration(new ArrayList<>(List.of(value))),
                     value -> value.values().getFirst());
         }
-        @Override public int schemaVersion() { return 1; }
-        @Override public ProgramNodeSchema schema(MutableConfiguration configuration) {
+
+        @Override
+        public int schemaVersion() {
+            return 1;
+        }
+
+        @Override
+        public ProgramNodeSchema schema(MutableConfiguration configuration) {
             return new ProgramNodeSchema(List.of(ProgramPortDefinition.requiredInput("flow", ProgramValueTypes.FLOW)),
                     List.of(ProgramPortDefinition.output("flow", ProgramValueTypes.FLOW)));
         }
-        @Override public ProgramNodeRole role() { return ProgramNodeRole.CONTROL; }
-        @Override public ProgramNodePurity purity() { return ProgramNodePurity.PURE; }
-        @Override public ProgramNodeScope scope() { return ProgramNodeScope.category(CATEGORY); }
+
+        @Override
+        public ProgramNodeRole role() {
+            return ProgramNodeRole.CONTROL;
+        }
+
+        @Override
+        public ProgramNodePurity purity() {
+            return ProgramNodePurity.PURE;
+        }
+
+        @Override
+        public ProgramNodeScope scope() {
+            return ProgramNodeScope.category(CATEGORY);
+        }
     }
 
     private static final class ExtensionType implements ProgramNodeExtension<CommonProgramNodeCatalog.IntegerConfiguration> {
-        @Override public Codec<CommonProgramNodeCatalog.IntegerConfiguration> configurationCodec() {
+        @Override
+        public Codec<CommonProgramNodeCatalog.IntegerConfiguration> configurationCodec() {
             return CommonProgramNodeCatalog.IntegerConfiguration.CODEC;
         }
-        @Override public int schemaVersion() { return 1; }
-        @Override public ProgramNodeSchema schema(CommonProgramNodeCatalog.IntegerConfiguration configuration) {
+
+        @Override
+        public int schemaVersion() {
+            return 1;
+        }
+
+        @Override
+        public ProgramNodeSchema schema(CommonProgramNodeCatalog.IntegerConfiguration configuration) {
             return new ProgramNodeSchema(List.of(ProgramPortDefinition.requiredInput("flow", ProgramValueTypes.FLOW)),
                     List.of(ProgramPortDefinition.output("flow", ProgramValueTypes.FLOW)));
         }
-        @Override public ProgramNodeRole role() { return ProgramNodeRole.CONTROL; }
-        @Override public ProgramNodePurity purity() { return ProgramNodePurity.PURE; }
-        @Override public ProgramNodeScope scope() { return ProgramNodeScope.category(CATEGORY); }
-        @Override public ProgramNodeExecution<CommonProgramNodeCatalog.IntegerConfiguration> execution() {
+
+        @Override
+        public ProgramNodeRole role() {
+            return ProgramNodeRole.CONTROL;
+        }
+
+        @Override
+        public ProgramNodePurity purity() {
+            return ProgramNodePurity.PURE;
+        }
+
+        @Override
+        public ProgramNodeScope scope() {
+            return ProgramNodeScope.category(CATEGORY);
+        }
+
+        @Override
+        public ProgramNodeExecution<CommonProgramNodeCatalog.IntegerConfiguration> execution() {
             return (_, _, _) -> ProgramNodeStep.data(Map.of());
         }
-        @Override public ProgramNodeEditorMetadata editorMetadata() {
-            var value = new JsonObject(); value.addProperty("value", 1);
+
+        @Override
+        public ProgramNodeEditorMetadata editorMetadata() {
+            var value = new JsonObject();
+            value.addProperty("value", 1);
             return new ProgramNodeEditorMetadata(value, ProgramNodeEditorMetadata.Group.FLOW, "test.custom", "test.port.");
         }
     }

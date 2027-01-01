@@ -66,10 +66,11 @@ class PipelineGeometryCompilerTest {
     @Test
     void hollowCenterIsNotFilledByTheHull() {
         var cells = new ArrayList<StructurePipeline.CellShape>();
-        for (int x = 0; x < 3; x++) for (int z = 0; z < 3; z++) {
-            if (x == 1 && z == 1) continue;
-            cells.add(full(x, 0, z, 3));
-        }
+        for (int x = 0; x < 3; x++)
+            for (int z = 0; z < 3; z++) {
+                if (x == 1 && z == 1) continue;
+                cells.add(full(x, 0, z, 3));
+            }
         var geometry = compiler.compile(new StructurePipeline.GeometryInput(EPOCH, cells, false), LIMIT);
         assertEquals(8, geometry.parts().stream().mapToDouble(p ->
                 p.bounds().getXsize() * p.bounds().getYsize() * p.bounds().getZsize()).sum(), 1.0E-9);

@@ -16,7 +16,14 @@ import static org.junit.jupiter.api.Assertions.*;
 class StructureTeleportMathTest {
     private static final double EPS = 1E-10;
 
-    @Test void destinationCentersTheWholeBodyRatherThanItsOriginOrTargetedBlock() {
+    private static void assertVector(Vec3 expected, Vec3 actual) {
+        assertEquals(expected.x, actual.x, EPS);
+        assertEquals(expected.y, actual.y, EPS);
+        assertEquals(expected.z, actual.z, EPS);
+    }
+
+    @Test
+    void destinationCentersTheWholeBodyRatherThanItsOriginOrTargetedBlock() {
         var source = new StructurePose(new Vec3(100, 30, -40), new Quaterniond().rotationXYZ(.4, .7, -.2));
         var center = new Vec3(3.25, -2, .5);
         var wanted = new Vec3(-400, 120, 500);
@@ -27,7 +34,8 @@ class StructureTeleportMathTest {
         assertTrue(result.worldOrigin().distanceTo(wanted) > 1, "COM must not be confused with grid origin");
     }
 
-    @Test void unspecifiedRotationPreservesTiltAndEveryRelativePoint() {
+    @Test
+    void unspecifiedRotationPreservesTiltAndEveryRelativePoint() {
         var source = new StructurePose(new Vec3(5, 9, 1), new Quaterniond().rotationXYZ(.4, -.2, 1.1));
         var center = new Vec3(2, .5, -3);
         var destination = StructureTeleportMath.destination(source, center, new Vec3(20, 40, -10), null);
@@ -37,7 +45,8 @@ class StructureTeleportMathTest {
         }
     }
 
-    @Test void orientationChangeRotatesLinearAndAngularMomentumWithoutChangingSpeed() {
+    @Test
+    void orientationChangeRotatesLinearAndAngularMomentumWithoutChangingSpeed() {
         var source = StructurePose.identity(Vec3.ZERO);
         var destination = new StructurePose(Vec3.ZERO, new Quaterniond().rotationY(Math.PI / 2));
         var motion = new Vec3(0, 2, 40);
@@ -48,7 +57,8 @@ class StructureTeleportMathTest {
         assertVector(new Vec3(3, 0, 0), StructureTeleportMath.rotateMotion(source, destination, new Vec3(0, 0, 3)));
     }
 
-    @Test void structureForwardMatchesMinecraftViewDirectionIncludingVerticalPitch() {
+    @Test
+    void structureForwardMatchesMinecraftViewDirectionIncludingVerticalPitch() {
         for (float yaw : new float[]{-180, -90, 0, 90, 145}) {
             for (float pitch : new float[]{-90, -37, 0, 50, 90}) {
                 var forward = TeleportStructures.facing(yaw, pitch).localToWorldDirection(new Vec3(0, 0, 1));
@@ -60,7 +70,8 @@ class StructureTeleportMathTest {
         }
     }
 
-    @Test void chunkCarriedContactOnlyPreservesTheSameCollisionImageAndRelativeGeometry() {
+    @Test
+    void chunkCarriedContactOnlyPreservesTheSameCollisionImageAndRelativeGeometry() {
         var id = UUID.randomUUID();
         var source = StructurePose.identity(new Vec3(10, 20 - 1E-6, 30));
         var displacement = new Vec3(48, 0, -16);
@@ -77,9 +88,5 @@ class StructureTeleportMathTest {
                 "a rotation is not the same terrain-relative geometry");
         assertFalse(observation.permits(id, StructurePose.identity(source.worldOrigin().add(0, 1, 0)), target, floor),
                 "a stale source pose cannot authorize inherited contacts");
-    }
-
-    private static void assertVector(Vec3 expected, Vec3 actual) {
-        assertEquals(expected.x, actual.x, EPS); assertEquals(expected.y, actual.y, EPS); assertEquals(expected.z, actual.z, EPS);
     }
 }

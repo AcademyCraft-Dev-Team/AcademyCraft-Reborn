@@ -12,6 +12,15 @@ import static org.junit.jupiter.api.Assertions.*;
 class AeromanipBladeAssetTest {
     private static final String GRAPH_PATH = "/assets/academy/vfxgraph/aeromanip_mist_blade.json";
 
+    private static JsonObject context(JsonObject graph, String type) {
+        var contexts = graph.getAsJsonArray("contexts");
+        for (var element : contexts) {
+            var context = element.getAsJsonObject();
+            if (type.equals(context.get("type").getAsString())) return context;
+        }
+        throw new AssertionError("missing context " + type);
+    }
+
     @Test
     void bladeUsesThinPlanarSlashWithDedicatedSheetShaders() {
         var graphStream = getClass().getResourceAsStream(GRAPH_PATH);
@@ -37,15 +46,6 @@ class AeromanipBladeAssetTest {
             assertShaderExists(properties.get("vertex").getAsString(), ".vsh");
             assertShaderExists(properties.get("shader").getAsString(), ".fsh");
         }
-    }
-
-    private static JsonObject context(JsonObject graph, String type) {
-        var contexts = graph.getAsJsonArray("contexts");
-        for (var element : contexts) {
-            var context = element.getAsJsonObject();
-            if (type.equals(context.get("type").getAsString())) return context;
-        }
-        throw new AssertionError("missing context " + type);
     }
 
     private void assertShaderExists(String id, String extension) {

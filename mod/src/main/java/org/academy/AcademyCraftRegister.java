@@ -60,8 +60,11 @@ import org.academy.internal.common.world.level.block.entity.BlockEntityTypes;
 import org.academy.internal.common.world.level.levelgen.feature.Features;
 import org.academy.internal.common.world.level.levelgen.structure.ImaginaryDistrictStructures;
 import org.academy.internal.common.world.level.material.Fluids;
+import org.academy.internal.server.ability.AbilitySystemServer;
 import org.academy.internal.server.ability.SkillTuningCore;
 import org.academy.internal.server.misaka.MisakaComputeDevicesBootstrap;
+import org.academy.internal.server.wireless.WirelessManager;
+import org.misaka.MisakaNetworkServer;
 
 import static org.academy.AcademyCraft.MOD_ID;
 import static org.academy.AcademyCraft.MOD_NAME;
@@ -116,6 +119,7 @@ public final class AcademyCraftRegister {
         AbilityCategories.ABILITY_CATEGORIES.register(modEventBus);
         PacketTypes.PACKET_TYPES.register(modEventBus);
         org.academy.internal.common.network.PacketTypes.PACKET_TYPES.register(modEventBus);
+        org.academy.internal.common.network.PacketTypes.registerChannels(modEventBus);
         Skills.SKILLS.register(modEventBus);
         ChunkLeapTickets.TICKET_TYPES.register(modEventBus);
         AbilityProgramNodeTypes.REGISTER.register(modEventBus);
@@ -142,6 +146,12 @@ public final class AcademyCraftRegister {
 
     private static void onCommonSetup(FMLCommonSetupEvent event) {
         event.enqueueWork(() -> {
+            var rpc = MisakaNetworkServer.FUTURE_MANAGER;
+            rpc.register(PacketTypes.GET_CURRENT_NODE, WirelessManager::onGetCurrentNode);
+            rpc.register(PacketTypes.GET_AVAILABLE_NODES, WirelessManager::onGetAvailableNodes);
+            rpc.register(PacketTypes.LEARN_SKILL, AbilitySystemServer::handleLearnSkill);
+            rpc.register(PacketTypes.START_SKILL_DEV, AbilitySystemServer::handleStartSkillDev);
+            rpc.register(PacketTypes.START_LEVEL_DEV, AbilitySystemServer::handleStartLevelDev);
             AbilityProgramService.registerBackend(new AbilityProgramServiceBackend());
             SkillTuning.registerProvider(new SkillTuningCore());
             Skill.registerCastCostModifier((player, skill, _, cost, discrete) ->

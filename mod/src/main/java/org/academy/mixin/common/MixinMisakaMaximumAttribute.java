@@ -17,8 +17,12 @@ public abstract class MixinMisakaMaximumAttribute {
         AttributeInstance self = AttributeInstance.class.cast(this);
         if (!MisakaVitalState.beforeAttributeMutation(self)) return;
         boolean success = false;
-        try { original.call(value); success = true; }
-        finally { MisakaVitalState.afterAttributeMutation(self, success); }
+        try {
+            original.call(value);
+            success = true;
+        } finally {
+            MisakaVitalState.afterAttributeMutation(self, success);
+        }
     }
 
     @WrapMethod(method = {"addOrUpdateTransientModifier", "addTransientModifier", "addOrReplacePermanentModifier",
@@ -27,8 +31,12 @@ public abstract class MixinMisakaMaximumAttribute {
         AttributeInstance self = AttributeInstance.class.cast(this);
         if (!MisakaVitalState.beforeAttributeMutation(self)) return;
         boolean success = false;
-        try { original.call(modifier); success = true; }
-        finally { MisakaVitalState.afterAttributeMutation(self, success); }
+        try {
+            original.call(modifier);
+            success = true;
+        } finally {
+            MisakaVitalState.afterAttributeMutation(self, success);
+        }
     }
 
     @WrapMethod(method = "addPermanentModifiers")
@@ -36,8 +44,12 @@ public abstract class MixinMisakaMaximumAttribute {
         AttributeInstance self = AttributeInstance.class.cast(this);
         if (!MisakaVitalState.beforeAttributeMutation(self)) return;
         boolean success = false;
-        try { original.call(modifiers); success = true; }
-        finally { MisakaVitalState.afterAttributeMutation(self, success); }
+        try {
+            original.call(modifiers);
+            success = true;
+        } finally {
+            MisakaVitalState.afterAttributeMutation(self, success);
+        }
     }
 
     @WrapMethod(method = "removeModifiers")
@@ -45,8 +57,12 @@ public abstract class MixinMisakaMaximumAttribute {
         AttributeInstance self = AttributeInstance.class.cast(this);
         if (!MisakaVitalState.beforeAttributeMutation(self)) return;
         boolean success = false;
-        try { original.call(); success = true; }
-        finally { MisakaVitalState.afterAttributeMutation(self, success); }
+        try {
+            original.call();
+            success = true;
+        } finally {
+            MisakaVitalState.afterAttributeMutation(self, success);
+        }
     }
 
     @WrapMethod(method = "removeModifier(Lnet/minecraft/resources/Identifier;)Z")
@@ -54,8 +70,13 @@ public abstract class MixinMisakaMaximumAttribute {
         AttributeInstance self = AttributeInstance.class.cast(this);
         if (!MisakaVitalState.beforeAttributeMutation(self)) return false;
         boolean success = false;
-        try { boolean result = original.call(id); success = true; return result; }
-        finally { MisakaVitalState.afterAttributeMutation(self, success); }
+        try {
+            boolean result = original.call(id);
+            success = true;
+            return result;
+        } finally {
+            MisakaVitalState.afterAttributeMutation(self, success);
+        }
     }
 
     @WrapMethod(method = "replaceFrom")
@@ -63,8 +84,12 @@ public abstract class MixinMisakaMaximumAttribute {
         AttributeInstance self = AttributeInstance.class.cast(this);
         if (!MisakaVitalState.beforeAttributeMutation(self)) return;
         boolean success = false;
-        try { original.call(source); success = true; }
-        finally { MisakaVitalState.afterAttributeMutation(self, success); }
+        try {
+            original.call(source);
+            success = true;
+        } finally {
+            MisakaVitalState.afterAttributeMutation(self, success);
+        }
     }
 
     @WrapMethod(method = "apply")
@@ -72,7 +97,11 @@ public abstract class MixinMisakaMaximumAttribute {
         AttributeInstance self = AttributeInstance.class.cast(this);
         if (!MisakaVitalState.beforeAttributeMutation(self)) return;
         boolean success = false;
-        try { original.call(packed); success = true; }
-        finally { MisakaVitalState.afterAttributeMutation(self, success); }
+        try {
+            original.call(packed);
+            success = true;
+        } finally {
+            MisakaVitalState.afterAttributeMutation(self, success);
+        }
     }
 }

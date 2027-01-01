@@ -28,7 +28,8 @@ record SovereigntySettings(Set<String> methods, Set<String> trusted) {
             if (!root.has("sovereignty")) return defaults;
             var section = root.getAsJsonObject("sovereignty");
             var methods = strings(section, "protectedMethods", defaults.methods);
-            if (!methods.stream().allMatch(site -> SITE.matcher(site).matches())) throw new IllegalArgumentException("method descriptor");
+            if (!methods.stream().allMatch(site -> SITE.matcher(site).matches()))
+                throw new IllegalArgumentException("method descriptor");
             return new SovereigntySettings(methods, strings(section, "trustedNamespaces", TRUSTED));
         } catch (RuntimeException | IOException | LinkageError badConfig) {
             LoggerFactory.getLogger(SovereigntySettings.class).warn("Using control sovereignty defaults for {}", file, badConfig);
@@ -65,7 +66,8 @@ record SovereigntySettings(Set<String> methods, Set<String> trusted) {
             if (prefix.indexOf('.') >= 0) continue;
             try {
                 var mod = FMLLoader.getCurrent().getLoadingModList().getModFileById(prefix);
-                if (mod != null && mod.getFile().getContents().containsFile(name.replace('.', '/') + ".class")) return true;
+                if (mod != null && mod.getFile().getContents().containsFile(name.replace('.', '/') + ".class"))
+                    return true;
             } catch (RuntimeException | LinkageError unavailable) {
                 LoggerFactory.getLogger(SovereigntySettings.class).debug("Cannot resolve mod id {}", prefix);
             }

@@ -11,11 +11,8 @@ public final class OrientationSweep {
     private static final double SEGMENT_ANGLE = 0.05;
     private static final int MAX_SEGMENTS = 1_024;
 
-    private OrientationSweep() {}
-
-    public enum Status { CLEAR, BLOCKED, TERRAIN_PENDING, BUDGET_EXHAUSTED, STALE }
-
-    public record Result(Status status, int shapeTests, String detail) {}
+    private OrientationSweep() {
+    }
 
     public static Result check(List<AABB> localBoxes, StructurePose source, Vec3 localCenterOfMass,
                                Vec3 worldAngularVelocity, Vec3 linearDisplacement, double seconds,
@@ -61,9 +58,11 @@ public final class OrientationSweep {
                 double margin = 2 * radius * Math.sin(angle / segments / 4)
                         + linearDisplacement.length() / segments / 2 + linearUncertainty;
                 var enclosure = TranslationSweep.Box.of(box.inflate(margin), pose);
-                if (++used > maxShapeTests) return new Result(Status.BUDGET_EXHAUSTED, used - 1, "angular_query_budget");
+                if (++used > maxShapeTests)
+                    return new Result(Status.BUDGET_EXHAUSTED, used - 1, "angular_query_budget");
                 var query = obstacles.query(enclosure.bounds(), maxShapeTests - used);
-                if (query.terrainRevision() != terrainRevision) return new Result(Status.STALE, used, "terrain_changed");
+                if (query.terrainRevision() != terrainRevision)
+                    return new Result(Status.STALE, used, "terrain_changed");
                 if (query.coverage() != ExtractionPlanner.Coverage.COMPLETE) {
                     return new Result(Status.TERRAIN_PENDING, used, "terrain_unknown");
                 }
@@ -103,5 +102,10 @@ public final class OrientationSweep {
         if (!Double.isFinite(vector.x) || !Double.isFinite(vector.y) || !Double.isFinite(vector.z)) {
             throw new IllegalArgumentException("Nonfinite sweep vector");
         }
+    }
+
+    public enum Status {CLEAR, BLOCKED, TERRAIN_PENDING, BUDGET_EXHAUSTED, STALE}
+
+    public record Result(Status status, int shapeTests, String detail) {
     }
 }

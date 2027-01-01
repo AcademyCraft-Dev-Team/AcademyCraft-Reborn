@@ -93,35 +93,14 @@ public final class PlayerData implements AbilityPlayerData {
     private boolean electromasterMigrated;
     @SerializedName("ironSandInitialized")
     private boolean ironSandInitialized;
-
-    public boolean isElectromasterMigrated() {
-        return electromasterMigrated;
-    }
-
-    public void setElectromasterMigrated(boolean value) {
-        electromasterMigrated = value;
-        markDirty();
-    }
-
-    public boolean isIronSandInitialized() {
-        return ironSandInitialized;
-    }
-
-    public void setIronSandInitialized(boolean value) {
-        ironSandInitialized = value;
-        markDirty();
-    }
-
     @SerializedName("appliedCommonSkillMaxCpBonus")
     private float appliedCommonSkillMaxCpBonus;
     @SerializedName("maxCpInitialized")
     private boolean maxCpInitialized;
-
     @SerializedName("academyMaxCp")
     private float academyMaxCp;
     @SerializedName("challengeCpBonus")
     private float challengeCpBonus;
-
     @SerializedName("level")
     private @Nullable Integer legacyLevel;
     @SerializedName("computingPower")
@@ -130,7 +109,6 @@ public final class PlayerData implements AbilityPlayerData {
     private @Nullable Float legacyMaxComputingPower;
     @SerializedName("computingPowerRecoverySpeed")
     private @Nullable Float legacyComputingPowerRecoverySpeed;
-
     private transient volatile boolean isDirty = false;
     private transient boolean skillActivationSyncDirty;
 
@@ -158,6 +136,57 @@ public final class PlayerData implements AbilityPlayerData {
         return Registries.SKILLS.get(id)
                 .map(reference -> reference.value().getMaxSkillLevel())
                 .orElse(3);
+    }
+
+    private static boolean isStateMutationCallerAllowed(String entryMethod) {
+        var caller = STATE_STACK_WALKER.walk(frames -> frames
+                .dropWhile(frame -> frame.getDeclaringClass() != PlayerData.class
+                        || !frame.getMethodName().equals(entryMethod))
+                .skip(1)
+                .map(StackWalker.StackFrame::getDeclaringClass)
+                .findFirst()).orElse(null);
+        return sameStateCodeSource(caller, AcademyCraft.class);
+    }
+
+    private static boolean sameStateCodeSource(@Nullable Class<?> left, @Nullable Class<?> right) {
+        if (left == null || right == null) return false;
+        var leftDomain = stateProtectionDomain(left);
+        var rightDomain = stateProtectionDomain(right);
+        if (leftDomain != null && leftDomain == rightDomain) return true;
+        var leftLocation = stateCodeSourceLocation(leftDomain);
+        var rightLocation = stateCodeSourceLocation(rightDomain);
+        return leftLocation != null && leftLocation.equals(rightLocation);
+    }
+
+    private static @Nullable ProtectionDomain stateProtectionDomain(Class<?> type) {
+        try {
+            return type.getProtectionDomain();
+        } catch (SecurityException ignored) {
+            return null;
+        }
+    }
+
+    private static @Nullable URL stateCodeSourceLocation(@Nullable ProtectionDomain domain) {
+        return domain == null || domain.getCodeSource() == null
+                ? null : domain.getCodeSource().getLocation();
+    }
+
+    public boolean isElectromasterMigrated() {
+        return electromasterMigrated;
+    }
+
+    public void setElectromasterMigrated(boolean value) {
+        electromasterMigrated = value;
+        markDirty();
+    }
+
+    public boolean isIronSandInitialized() {
+        return ironSandInitialized;
+    }
+
+    public void setIronSandInitialized(boolean value) {
+        ironSandInitialized = value;
+        markDirty();
     }
 
     public void markDirty() {
@@ -395,47 +424,14 @@ public final class PlayerData implements AbilityPlayerData {
         return Collections.unmodifiableList(cpOccupations);
     }
 
-    public List<AbilityData.CpOccupationData> getMutableCpOccupations() {
-        return isStateMutationCallerAllowed("getMutableCpOccupations") ? cpOccupations : List.of();
-    }
-
     public void setCpOccupations(List<AbilityData.CpOccupationData> cpOccupations) {
         if (!isStateMutationCallerAllowed("setCpOccupations")) return;
         this.cpOccupations = cpOccupations;
         markDirty();
     }
 
-    private static boolean isStateMutationCallerAllowed(String entryMethod) {
-        var caller = STATE_STACK_WALKER.walk(frames -> frames
-                .dropWhile(frame -> frame.getDeclaringClass() != PlayerData.class
-                        || !frame.getMethodName().equals(entryMethod))
-                .skip(1)
-                .map(StackWalker.StackFrame::getDeclaringClass)
-                .findFirst()).orElse(null);
-        return sameStateCodeSource(caller, AcademyCraft.class);
-    }
-
-    private static boolean sameStateCodeSource(@Nullable Class<?> left, @Nullable Class<?> right) {
-        if (left == null || right == null) return false;
-        var leftDomain = stateProtectionDomain(left);
-        var rightDomain = stateProtectionDomain(right);
-        if (leftDomain != null && leftDomain == rightDomain) return true;
-        var leftLocation = stateCodeSourceLocation(leftDomain);
-        var rightLocation = stateCodeSourceLocation(rightDomain);
-        return leftLocation != null && leftLocation.equals(rightLocation);
-    }
-
-    private static @Nullable ProtectionDomain stateProtectionDomain(Class<?> type) {
-        try {
-            return type.getProtectionDomain();
-        } catch (SecurityException ignored) {
-            return null;
-        }
-    }
-
-    private static @Nullable URL stateCodeSourceLocation(@Nullable ProtectionDomain domain) {
-        return domain == null || domain.getCodeSource() == null
-                ? null : domain.getCodeSource().getLocation();
+    public List<AbilityData.CpOccupationData> getMutableCpOccupations() {
+        return isStateMutationCallerAllowed("getMutableCpOccupations") ? cpOccupations : List.of();
     }
 
     public float getAppliedCommonSkillMaxCpBonus() {
@@ -453,6 +449,13 @@ public final class PlayerData implements AbilityPlayerData {
         return maxCpInitialized;
     }
 
+    public void setMaxCpInitialized(boolean initialized) {
+        if (maxCpInitialized != initialized) {
+            maxCpInitialized = initialized;
+            markDirty();
+        }
+    }
+
     public float getAcademyMaxCp() {
         return academyMaxCp;
     }
@@ -462,13 +465,6 @@ public final class PlayerData implements AbilityPlayerData {
         if (!Float.isFinite(maxCp) || maxCp < 100.0f) return;
         if (Float.compare(academyMaxCp, maxCp) != 0) {
             academyMaxCp = maxCp;
-            markDirty();
-        }
-    }
-
-    public void setMaxCpInitialized(boolean initialized) {
-        if (maxCpInitialized != initialized) {
-            maxCpInitialized = initialized;
             markDirty();
         }
     }

@@ -13,43 +13,11 @@ import java.util.UUID;
 
 public final class OrientationSession {
 
-    public record Binding(StructureRef reference, UUID runtimeId, UUID actorId, UUID controlId,
-                          long contentRevision) {
-        public Binding {
-            Objects.requireNonNull(reference, "reference");
-            Objects.requireNonNull(runtimeId, "runtimeId");
-            Objects.requireNonNull(actorId, "actorId");
-            Objects.requireNonNull(controlId, "controlId");
-            if (contentRevision < 0) throw new IllegalArgumentException("Negative content revision");
-        }
-    }
-
-    public record Observation(Binding binding, long stepSequence, long poseRevision,
-                              long terrainRevision, OrientationController.State state) {
-        public Observation {
-            Objects.requireNonNull(binding, "binding");
-            Objects.requireNonNull(state, "state");
-            if (stepSequence < 0 || poseRevision < 0 || terrainRevision < 0) {
-                throw new IllegalArgumentException("Negative observation revision");
-            }
-        }
-    }
-
-    public interface Backend {
-
-        Optional<Observation> observe(Binding authority);
-
-        OrientationSweep.Status sweep(Observation observed, OrientationController.Step command,
-                                      double seconds, int maxShapeTests);
-
-        boolean applyAngularVelocity(Observation observed, Vec3 nextAngularVelocity);
-    }
-
     private final UUID operationId;
     private final Binding binding;
-    private StructureOrientation.Plan plan;
     private final StructureOrientation.@Nullable SpinRequest spin;
     private final long createdTick;
+    private StructureOrientation.Plan plan;
     private StructureOrientation.Phase phase = StructureOrientation.Phase.PREPARING;
     private StructureOperation.Status status = StructureOperation.Status.RUNNING;
     private String detail = "orientation_preparing";
@@ -59,12 +27,10 @@ public final class OrientationSession {
     private double angleError;
     private double angularSpeed;
     private boolean braking;
-
     public OrientationSession(Binding binding, StructureOrientation.Plan plan,
                               Optional<StructureOrientation.SpinRequest> spin, long createdTick) {
         this(UUID.randomUUID(), binding, plan, spin, createdTick);
     }
-
     public OrientationSession(UUID operationId, Binding binding, StructureOrientation.Plan plan,
                               Optional<StructureOrientation.SpinRequest> spin, long createdTick) {
         this.operationId = Objects.requireNonNull(operationId, "operationId");
@@ -84,7 +50,24 @@ public final class OrientationSession {
         lastTick = createdTick;
     }
 
-    public UUID operationId() { return operationId; }
+    static StructureOrientation.Limits restrict(StructureOrientation.Limits previous, StructureOrientation.Limits requested) {
+        return new StructureOrientation.Limits(Math.min(previous.maxAngularSpeed(), requested.maxAngularSpeed()),
+                Math.min(previous.maxAngularAcceleration(), requested.maxAngularAcceleration()),
+                Math.min(previous.maxTorque(), requested.maxTorque()), Math.min(previous.timeoutTicks(), requested.timeoutTicks()),
+                Math.min(previous.angleTolerance(), requested.angleTolerance()),
+                Math.min(previous.angularSpeedTolerance(), requested.angularSpeedTolerance()),
+                Math.min(previous.maxRetreatDistance(), requested.maxRetreatDistance()),
+                Math.min(previous.maxShapeTests(), requested.maxShapeTests()));
+    }
+
+    private static StructureOperation.Result<StructureOrientation.Snapshot> denied() {
+        return new StructureOperation.Result<>(StructureOperation.Status.DENIED, "orientation_receipt_not_owned",
+                Optional.empty(), Optional.empty());
+    }
+
+    public UUID operationId() {
+        return operationId;
+    }
 
     public StructureOperation.Result<StructureOrientation.Snapshot> poll(Binding caller, UUID requestedOperation) {
         if (!binding.equals(caller) || !operationId.equals(requestedOperation)) return denied();
@@ -193,16 +176,6 @@ public final class OrientationSession {
         return receipt();
     }
 
-    static StructureOrientation.Limits restrict(StructureOrientation.Limits previous, StructureOrientation.Limits requested) {
-        return new StructureOrientation.Limits(Math.min(previous.maxAngularSpeed(), requested.maxAngularSpeed()),
-                Math.min(previous.maxAngularAcceleration(), requested.maxAngularAcceleration()),
-                Math.min(previous.maxTorque(), requested.maxTorque()), Math.min(previous.timeoutTicks(), requested.timeoutTicks()),
-                Math.min(previous.angleTolerance(), requested.angleTolerance()),
-                Math.min(previous.angularSpeedTolerance(), requested.angularSpeedTolerance()),
-                Math.min(previous.maxRetreatDistance(), requested.maxRetreatDistance()),
-                Math.min(previous.maxShapeTests(), requested.maxShapeTests()));
-    }
-
     public double remainingSpinSeconds() {
         return spin != null && !braking && !terminal()
                 ? Math.max(0.0, spin.durationTicks() * 0.05 - controlledSeconds) : 0.0;
@@ -227,8 +200,35 @@ public final class OrientationSession {
         return new StructureOperation.Result<>(status, detail, Optional.of(operationId), Optional.of(snapshot));
     }
 
-    private static StructureOperation.Result<StructureOrientation.Snapshot> denied() {
-        return new StructureOperation.Result<>(StructureOperation.Status.DENIED, "orientation_receipt_not_owned",
-                Optional.empty(), Optional.empty());
+    public interface Backend {
+
+        Optional<Observation> observe(Binding authority);
+
+        OrientationSweep.Status sweep(Observation observed, OrientationController.Step command,
+                                      double seconds, int maxShapeTests);
+
+        boolean applyAngularVelocity(Observation observed, Vec3 nextAngularVelocity);
+    }
+
+    public record Binding(StructureRef reference, UUID runtimeId, UUID actorId, UUID controlId,
+                          long contentRevision) {
+        public Binding {
+            Objects.requireNonNull(reference, "reference");
+            Objects.requireNonNull(runtimeId, "runtimeId");
+            Objects.requireNonNull(actorId, "actorId");
+            Objects.requireNonNull(controlId, "controlId");
+            if (contentRevision < 0) throw new IllegalArgumentException("Negative content revision");
+        }
+    }
+
+    public record Observation(Binding binding, long stepSequence, long poseRevision,
+                              long terrainRevision, OrientationController.State state) {
+        public Observation {
+            Objects.requireNonNull(binding, "binding");
+            Objects.requireNonNull(state, "state");
+            if (stepSequence < 0 || poseRevision < 0 || terrainRevision < 0) {
+                throw new IllegalArgumentException("Negative observation revision");
+            }
+        }
     }
 }

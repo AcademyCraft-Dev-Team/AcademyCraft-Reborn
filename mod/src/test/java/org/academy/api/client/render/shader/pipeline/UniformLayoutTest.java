@@ -12,6 +12,10 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
 class UniformLayoutTest {
+    private static GraphParameter param(String id, ValueType type) {
+        return new GraphParameter(id, id, type, Value.of(0f), Optional.empty());
+    }
+
     @Test
     void timeMemberComesFirst() {
         var layout = new UniformLayout(List.of());
@@ -86,9 +90,5 @@ class UniformLayoutTest {
     void unsupportedTypeThrows() {
         assertThrows(IllegalArgumentException.class,
                 () -> new UniformLayout(List.of(param("s", ValueType.STRING))));
-    }
-
-    private static GraphParameter param(String id, ValueType type) {
-        return new GraphParameter(id, id, type, Value.of(0f), Optional.empty());
     }
 }

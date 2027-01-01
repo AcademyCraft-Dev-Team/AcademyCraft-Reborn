@@ -31,35 +31,20 @@ import java.util.stream.Stream;
 public final class TemporalReplayAdapterGameTests {
     private static final Identifier TYPE = AcademyCraft.academy("temporal_replay_adapters");
 
-    private TemporalReplayAdapterGameTests() {}
+    private TemporalReplayAdapterGameTests() {
+    }
 
-    @SubscribeEvent public static void registerType(RegisterEvent event) {
+    @SubscribeEvent
+    public static void registerType(RegisterEvent event) {
         event.register(Registries.TEST_INSTANCE_TYPE, TYPE, () -> Instance.CODEC);
     }
 
-    @SubscribeEvent public static void registerTests(RegisterGameTestsEvent event) {
+    @SubscribeEvent
+    public static void registerTests(RegisterGameTestsEvent event) {
         var environment = event.registerEnvironment(TYPE, new TestEnvironmentDefinition.AllOf(List.of()));
         event.registerTest(AcademyCraft.academy("time_replay_adapters"), new Instance(GameTestData.of(
                 environment, Identifier.withDefaultNamespace("empty"), 40, 0, true,
                 Rotation.NONE, false, 1, 1, false, 16)));
-    }
-
-    private static class Channel implements TemporalReplayAdapter {
-        final byte[] value = {1};
-        final List<Byte> writes = new ArrayList<>();
-        int reads;
-
-        @Override public byte @Nullable [] capture(Entity entity) {
-            reads++;
-            return value[0] < 0 ? null : value;
-        }
-
-        @Override public boolean restore(Entity entity, byte[] sample) {
-            value[0] = sample[0];
-            writes.add(sample[0]);
-            sample[0] = 100;
-            return true;
-        }
     }
 
     private static void verify(GameTestHelper helper) {
@@ -135,12 +120,14 @@ public final class TemporalReplayAdapterGameTests {
 
     private static void verifyIsolation(GameTestHelper helper, TemporalService service, TemporalScope single) {
         var broken = new Channel() {
-            @Override public byte[] capture(Entity entity) {
+            @Override
+            public byte[] capture(Entity entity) {
                 throw new IllegalStateException("Test adapter failure");
             }
         };
         var oversized = new Channel() {
-            @Override public byte[] capture(Entity entity) {
+            @Override
+            public byte[] capture(Entity entity) {
                 return new byte[MAX_SAMPLE_BYTES + 1];
             }
         };
@@ -154,11 +141,46 @@ public final class TemporalReplayAdapterGameTests {
         }
     }
 
+    private static class Channel implements TemporalReplayAdapter {
+        final byte[] value = {1};
+        final List<Byte> writes = new ArrayList<>();
+        int reads;
+
+        @Override
+        public byte @Nullable [] capture(Entity entity) {
+            reads++;
+            return value[0] < 0 ? null : value;
+        }
+
+        @Override
+        public boolean restore(Entity entity, byte[] sample) {
+            value[0] = sample[0];
+            writes.add(sample[0]);
+            sample[0] = 100;
+            return true;
+        }
+    }
+
     private static final class Instance extends GameTestInstance {
         private static final MapCodec<Instance> CODEC = TestData.CODEC.xmap(Instance::new, Instance::info);
-        private Instance(TestData<Holder<TestEnvironmentDefinition<?>>> info) { super(info); }
-        @Override public void run(GameTestHelper helper) { verify(helper); }
-        @Override public MapCodec<? extends GameTestInstance> codec() { return CODEC; }
-        @Override protected MutableComponent typeDescription() { return Component.literal("Temporal replay adapters"); }
+
+        private Instance(TestData<Holder<TestEnvironmentDefinition<?>>> info) {
+            super(info);
+        }
+
+        @Override
+        public void run(GameTestHelper helper) {
+            verify(helper);
+        }
+
+        @Override
+        public MapCodec<? extends GameTestInstance> codec() {
+            return CODEC;
+        }
+
+        @Override
+        protected MutableComponent typeDescription() {
+            return Component.literal("Temporal replay adapters");
+        }
     }
 }

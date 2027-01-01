@@ -27,15 +27,9 @@ import java.util.concurrent.ThreadLocalRandom;
  * 全服点播队列空闲时按模式自动续播；阶段3提供一键导入命令，本阶段支持手工编辑喵。
  */
 public final class PresetPlaylistStore {
-    public enum Mode {
-        SEQUENTIAL,
-        SHUFFLE,
-        LOOP
-    }
-
     private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
     private static final Path FILE = Path.of("config", "academy", "music", "server_playlist.json");
-
+    private static @Nullable PresetPlaylistStore instance;
     private volatile boolean enabled;
     private volatile Mode mode = Mode.SEQUENTIAL;
     private volatile List<SharedTrackEntry> tracks = List.of();
@@ -43,8 +37,6 @@ public final class PresetPlaylistStore {
 
     private PresetPlaylistStore() {
     }
-
-    private static @Nullable PresetPlaylistStore instance;
 
     public static PresetPlaylistStore getInstance() {
         if (instance == null) {
@@ -56,6 +48,14 @@ public final class PresetPlaylistStore {
 
     public static void resetForTest() {
         instance = null;
+    }
+
+    private static Mode parseMode(String raw) {
+        try {
+            return Mode.valueOf(raw.trim().toUpperCase(Locale.ROOT));
+        } catch (IllegalArgumentException exception) {
+            return Mode.SEQUENTIAL;
+        }
     }
 
     public boolean isEnabled() {
@@ -133,11 +133,9 @@ public final class PresetPlaylistStore {
         }
     }
 
-    private static Mode parseMode(String raw) {
-        try {
-            return Mode.valueOf(raw.trim().toUpperCase(Locale.ROOT));
-        } catch (IllegalArgumentException exception) {
-            return Mode.SEQUENTIAL;
-        }
+    public enum Mode {
+        SEQUENTIAL,
+        SHUFFLE,
+        LOOP
     }
 }

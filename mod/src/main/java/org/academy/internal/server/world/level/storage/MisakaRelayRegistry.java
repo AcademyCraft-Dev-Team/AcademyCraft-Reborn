@@ -14,13 +14,7 @@ import org.academy.internal.server.misaka.MisakaComputeIndex;
 import org.academy.internal.server.misaka.MisakaOrbitalStrikeSupport;
 import org.jspecify.annotations.Nullable;
 
-import java.util.ArrayList;
-import java.util.HashMap;
-import java.util.HashSet;
-import java.util.List;
-import java.util.Map;
-import java.util.Set;
-import java.util.UUID;
+import java.util.*;
 
 public final class MisakaRelayRegistry {
 
@@ -32,22 +26,61 @@ public final class MisakaRelayRegistry {
             Codec.INT.optionalFieldOf("data_version", 0).forGetter(r -> r.dataVersion),
             Codec.list(MisakaRelayEntry.ENTRY_CODEC).fieldOf("satellites").forGetter(MisakaRelayRegistry::snapshotList)
     ).apply(instance, MisakaRelayRegistry::fromCodec));
-
-    int dataVersion = CURRENT_DATA_VERSION;
     final Map<UUID, MisakaRelayEntry> byId = new HashMap<>();
     final Map<Long, UUID> laserOwner = new HashMap<>();
     final Map<Long, Integer> poweredCountByNetDim = new HashMap<>();
     final Set<UUID> fedThisTick = new HashSet<>();
-
     final Set<UUID> recoveryFedThisTick = new HashSet<>();
-    int respawnCheckTick;
     final MisakaRelayLifecycle lifecycle = new MisakaRelayLifecycle(this);
     final MisakaRelayPowerTicker power = new MisakaRelayPowerTicker(this);
-    private Runnable persistentDirty = () -> {};
-    private @Nullable transient MinecraftServer owningServer;
+    int dataVersion = CURRENT_DATA_VERSION;
+    int respawnCheckTick;
+    private Runnable persistentDirty = () -> {
+    };
+    private @Nullable
+    transient MinecraftServer owningServer;
     private boolean legacyNetworkMigrated = true;
 
     public MisakaRelayRegistry() {
+    }
+
+    private static MisakaRelayRegistry fromCodec(int dataVersion, List<MisakaRelayEntry> entries) {
+        var registry = new MisakaRelayRegistry();
+        registry.dataVersion = dataVersion;
+        for (var entry : entries) {
+            registry.byId.put(entry.satelliteId, entry);
+            if (entry.laserBound) {
+                registry.laserOwner.put(laserKey(entry.laserDimension, entry.laserPos), entry.satelliteId);
+            }
+            if (entry.legacyNetworkIdPos != null) {
+                registry.legacyNetworkMigrated = false;
+            }
+        }
+        if (registry.byId.values().stream().noneMatch(e -> e.legacyNetworkIdPos != null)) {
+            registry.legacyNetworkMigrated = true;
+            registry.dataVersion = CURRENT_DATA_VERSION;
+        }
+        return registry;
+    }
+
+    public static MisakaRelayRegistry get(MinecraftServer server) {
+        var registry = server.overworld().getDataStorage().computeIfAbsent(Persistence.TYPE).registry;
+        registry.owningServer = server;
+        registry.migrateLegacyNetworkIds(server);
+        return registry;
+    }
+
+    public static long laserKey(@Nullable ResourceKey<Level> dimension, @Nullable BlockPos pos) {
+        long dimHash = dimension == null ? 0L : dimension.identifier().hashCode();
+        return (dimHash << 32) ^ (pos == null ? 0L : pos.asLong());
+    }
+
+    static long netDimKey(@Nullable UUID networkId, @Nullable ResourceKey<Level> dimension) {
+        long dimHash = dimension == null ? 0L : (long) dimension.identifier().hashCode();
+        long netHash = networkId == null
+                ? 0L
+                : networkId.getMostSignificantBits() ^ networkId.getLeastSignificantBits();
+        return netHash ^ (dimHash * 31L);
     }
 
     private void bindPersistentDirty(Runnable callback) {
@@ -70,34 +103,8 @@ public final class MisakaRelayRegistry {
         }
     }
 
-    private static MisakaRelayRegistry fromCodec(int dataVersion, List<MisakaRelayEntry> entries) {
-        var registry = new MisakaRelayRegistry();
-        registry.dataVersion = dataVersion;
-        for (var entry : entries) {
-            registry.byId.put(entry.satelliteId, entry);
-            if (entry.laserBound) {
-                registry.laserOwner.put(laserKey(entry.laserDimension, entry.laserPos), entry.satelliteId);
-            }
-            if (entry.legacyNetworkIdPos != null) {
-                registry.legacyNetworkMigrated = false;
-            }
-        }
-        if (registry.byId.values().stream().noneMatch(e -> e.legacyNetworkIdPos != null)) {
-            registry.legacyNetworkMigrated = true;
-            registry.dataVersion = CURRENT_DATA_VERSION;
-        }
-        return registry;
-    }
-
     private List<MisakaRelayEntry> snapshotList() {
         return new ArrayList<>(byId.values());
-    }
-
-    public static MisakaRelayRegistry get(MinecraftServer server) {
-        var registry = server.overworld().getDataStorage().computeIfAbsent(Persistence.TYPE).registry;
-        registry.owningServer = server;
-        registry.migrateLegacyNetworkIds(server);
-        return registry;
     }
 
     private void migrateLegacyNetworkIds(MinecraftServer server) {
@@ -127,42 +134,6 @@ public final class MisakaRelayRegistry {
         if (changed) {
             markPersistentDirty();
         }
-    }
-
-    private static final class Persistence extends SavedData {
-        private static final Codec<Persistence> CODEC = MisakaRelayRegistry.CODEC.xmap(
-                Persistence::new,
-                holder -> holder.registry
-        );
-        private static final SavedDataType<Persistence> TYPE = new SavedDataType<>(
-                AcademyCraft.academy("misaka_relay_satellites"),
-                Persistence::new,
-                CODEC
-        );
-
-        private final MisakaRelayRegistry registry;
-
-        private Persistence() {
-            this(new MisakaRelayRegistry());
-        }
-
-        private Persistence(MisakaRelayRegistry registry) {
-            this.registry = registry;
-            registry.bindPersistentDirty(this::setDirty);
-        }
-    }
-
-    public static long laserKey(@Nullable ResourceKey<Level> dimension, @Nullable BlockPos pos) {
-        long dimHash = dimension == null ? 0L : dimension.identifier().hashCode();
-        return (dimHash << 32) ^ (pos == null ? 0L : pos.asLong());
-    }
-
-    static long netDimKey(@Nullable UUID networkId, @Nullable ResourceKey<Level> dimension) {
-        long dimHash = dimension == null ? 0L : (long) dimension.identifier().hashCode();
-        long netHash = networkId == null
-                ? 0L
-                : networkId.getMostSignificantBits() ^ networkId.getLeastSignificantBits();
-        return netHash ^ (dimHash * 31L);
     }
 
     public boolean hasActiveRelay(@Nullable UUID networkId, @Nullable ResourceKey<Level> dimension) {
@@ -394,5 +365,28 @@ public final class MisakaRelayRegistry {
 
     public void testingEndTick(int crashTimeoutTicks) {
         power.testingEndTick(crashTimeoutTicks);
+    }
+
+    private static final class Persistence extends SavedData {
+        private static final Codec<Persistence> CODEC = MisakaRelayRegistry.CODEC.xmap(
+                Persistence::new,
+                holder -> holder.registry
+        );
+        private static final SavedDataType<Persistence> TYPE = new SavedDataType<>(
+                AcademyCraft.academy("misaka_relay_satellites"),
+                Persistence::new,
+                CODEC
+        );
+
+        private final MisakaRelayRegistry registry;
+
+        private Persistence() {
+            this(new MisakaRelayRegistry());
+        }
+
+        private Persistence(MisakaRelayRegistry registry) {
+            this.registry = registry;
+            registry.bindPersistentDirty(this::setDirty);
+        }
     }
 }

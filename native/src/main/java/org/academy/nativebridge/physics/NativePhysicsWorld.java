@@ -16,23 +16,13 @@ public final class NativePhysicsWorld implements AutoCloseable {
     private final PhysicsNativeAccess access;
     private final PhysicsVector gravity;
     private final boolean onDemand;
-    private long handle;
     private final PhysicsVector origin;
     private final Set<NativePhysicsBody> bodies = new LinkedHashSet<>();
+    private final @Nullable NativePhysicsTrace trace = NativePhysicsTrace.open();
+    private long handle;
     private int boxes;
     private boolean failed;
     private boolean closed;
-    private final @Nullable NativePhysicsTrace trace = NativePhysicsTrace.open();
-
-    private void trace(String operation, long body, double[] values) {
-        if (trace == null) return;
-        try {
-            trace.write(operation, body, values);
-        } catch (RuntimeException failure) {
-            failed = true;
-            throw failure;
-        }
-    }
 
     NativePhysicsWorld(NativePhysicsLibrary library, PhysicsNativeAccess access, PhysicsVector gravity,
                        PhysicsVector origin, boolean onDemand) {
@@ -50,6 +40,24 @@ public final class NativePhysicsWorld implements AutoCloseable {
             } catch (RuntimeException cleanup) {
                 failure.addSuppressed(cleanup);
             }
+            throw failure;
+        }
+    }
+
+    private static PhysicsVector vector(double[] values, int offset) {
+        return new PhysicsVector(values[offset], values[offset + 1], values[offset + 2]);
+    }
+
+    private static PhysicsQuaternion quaternion(double[] values, int offset) {
+        return new PhysicsQuaternion(values[offset], values[offset + 1], values[offset + 2], values[offset + 3]);
+    }
+
+    private void trace(String operation, long body, double[] values) {
+        if (trace == null) return;
+        try {
+            trace.write(operation, body, values);
+        } catch (RuntimeException failure) {
+            failed = true;
             throw failure;
         }
     }
@@ -76,13 +84,15 @@ public final class NativePhysicsWorld implements AutoCloseable {
         Objects.requireNonNull(pose, "pose");
         Objects.requireNonNull(cuboids, "cuboids");
         int count = cuboids.size();
-        if (count == 0 || count > MAX_BOXES_PER_BODY) throw new IllegalArgumentException("Native body requires 1 to 256 cuboids");
+        if (count == 0 || count > MAX_BOXES_PER_BODY)
+            throw new IllegalArgumentException("Native body requires 1 to 256 cuboids");
         if (bodies.size() >= MAX_BODIES || boxes + count > MAX_BOXES) {
             throw new IllegalStateException("Native physics world body/cuboid limit reached");
         }
         var shapes = List.copyOf(cuboids);
         PhysicsLimits.range(density, 0, 1.0E9, "density");
-        if (type == BodyType.DYNAMIC && density == 0) throw new IllegalArgumentException("Dynamic bodies require positive density");
+        if (type == BodyType.DYNAMIC && density == 0)
+            throw new IllegalArgumentException("Dynamic bodies require positive density");
         PhysicsLimits.range(friction, 0, 10, "friction");
         PhysicsLimits.range(restitution, 0, 1, "restitution");
         var description = new double[21];
@@ -100,10 +110,16 @@ public final class NativePhysicsWorld implements AutoCloseable {
             var center = shape.center();
             var rotation = shape.rotation();
             var extent = shape.halfExtents();
-            data[offset] = center.x(); data[offset + 1] = center.y(); data[offset + 2] = center.z();
-            data[offset + 3] = rotation.x(); data[offset + 4] = rotation.y();
-            data[offset + 5] = rotation.z(); data[offset + 6] = rotation.w();
-            data[offset + 7] = extent.x(); data[offset + 8] = extent.y(); data[offset + 9] = extent.z();
+            data[offset] = center.x();
+            data[offset + 1] = center.y();
+            data[offset + 2] = center.z();
+            data[offset + 3] = rotation.x();
+            data[offset + 4] = rotation.y();
+            data[offset + 5] = rotation.z();
+            data[offset + 6] = rotation.w();
+            data[offset + 7] = extent.x();
+            data[offset + 8] = extent.y();
+            data[offset + 9] = extent.z();
         }
         if (!isAllocated()) allocate();
         long bodyHandle;
@@ -145,7 +161,8 @@ public final class NativePhysicsWorld implements AutoCloseable {
         run(() -> access.createFixedJoint(handle, first.handle, second.handle, new double[]{
                 firstAnchor.x(), firstAnchor.y(), firstAnchor.z(),
                 secondAnchor.x(), secondAnchor.y(), secondAnchor.z()}));
-        if (trace != null) trace("JOINT", first.handle, new double[]{second.handle, firstAnchor.x(), firstAnchor.y(), firstAnchor.z(), secondAnchor.x(), secondAnchor.y(), secondAnchor.z()});
+        if (trace != null)
+            trace("JOINT", first.handle, new double[]{second.handle, firstAnchor.x(), firstAnchor.y(), firstAnchor.z(), secondAnchor.x(), secondAnchor.y(), secondAnchor.z()});
     }
 
     public void step(double duration, int substeps) {
@@ -167,7 +184,8 @@ public final class NativePhysicsWorld implements AutoCloseable {
             if (data.length != 26 || data[25] != body.type.code || data[24] != 0 && data[24] != 1) {
                 throw new IllegalStateException("Malformed native physics state");
             }
-            for (double value : data) if (!Double.isFinite(value)) throw new IllegalStateException("Non-finite native physics state");
+            for (double value : data)
+                if (!Double.isFinite(value)) throw new IllegalStateException("Non-finite native physics state");
             return new PhysicsBodyState(new PhysicsPose(vector(data, 0).add(origin), quaternion(data, 3)),
                     vector(data, 7), vector(data, 10), data[13], vector(data, 14), vector(data, 17),
                     quaternion(data, 20), data[24] == 1, body.type);
@@ -187,7 +205,8 @@ public final class NativePhysicsWorld implements AutoCloseable {
         PhysicsLimits.vector(Objects.requireNonNull(angular, "angular"), 1.0E4, "angular velocity");
         run(() -> access.setVelocity(handle, body.handle,
                 new double[]{linear.x(), linear.y(), linear.z(), angular.x(), angular.y(), angular.z()}));
-        if (trace != null) trace("VELOCITY", body.handle, new double[]{linear.x(), linear.y(), linear.z(), angular.x(), angular.y(), angular.z()});
+        if (trace != null)
+            trace("VELOCITY", body.handle, new double[]{linear.x(), linear.y(), linear.z(), angular.x(), angular.y(), angular.z()});
     }
 
     public void impulse(NativePhysicsBody body, PhysicsVector impulse, PhysicsVector worldPoint) {
@@ -197,11 +216,21 @@ public final class NativePhysicsWorld implements AutoCloseable {
         PhysicsLimits.vector(point, 1.0E6, "relative impulse point");
         run(() -> access.impulse(handle, body.handle,
                 new double[]{impulse.x(), impulse.y(), impulse.z(), point.x(), point.y(), point.z()}));
-        if (trace != null) trace("IMPULSE", body.handle, new double[]{impulse.x(), impulse.y(), impulse.z(), point.x(), point.y(), point.z()});
+        if (trace != null)
+            trace("IMPULSE", body.handle, new double[]{impulse.x(), impulse.y(), impulse.z(), point.x(), point.y(), point.z()});
     }
 
-    void sleep(NativePhysicsBody body) { requireSimulatingDynamic(body); run(() -> access.sleep(handle, body.handle)); if (trace != null) trace("SLEEP", body.handle, new double[0]); }
-    void wake(NativePhysicsBody body) { requireSimulatingDynamic(body); run(() -> access.wake(handle, body.handle)); if (trace != null) trace("WAKE", body.handle, new double[0]); }
+    void sleep(NativePhysicsBody body) {
+        requireSimulatingDynamic(body);
+        run(() -> access.sleep(handle, body.handle));
+        if (trace != null) trace("SLEEP", body.handle, new double[0]);
+    }
+
+    void wake(NativePhysicsBody body) {
+        requireSimulatingDynamic(body);
+        run(() -> access.wake(handle, body.handle));
+        if (trace != null) trace("WAKE", body.handle, new double[0]);
+    }
 
     void setSimulationPaused(NativePhysicsBody body, boolean paused) {
         requireDynamic(body);
@@ -229,7 +258,8 @@ public final class NativePhysicsWorld implements AutoCloseable {
 
     void requireBody(NativePhysicsBody body) {
         requireOpen();
-        if (body.removed || !bodies.contains(body)) throw new IllegalStateException("Native physics body is no longer alive");
+        if (body.removed || !bodies.contains(body))
+            throw new IllegalStateException("Native physics body is no longer alive");
     }
 
     private void requireDynamic(NativePhysicsBody body) {
@@ -264,7 +294,10 @@ public final class NativePhysicsWorld implements AutoCloseable {
     }
 
     private void run(Runnable action) {
-        call(() -> { action.run(); return true; });
+        call(() -> {
+            action.run();
+            return true;
+        });
     }
 
     private void releaseWorld() {
@@ -289,13 +322,5 @@ public final class NativePhysicsWorld implements AutoCloseable {
         boxes = 0;
         library.removed(this);
         if (trace != null) trace.close();
-    }
-
-    private static PhysicsVector vector(double[] values, int offset) {
-        return new PhysicsVector(values[offset], values[offset + 1], values[offset + 2]);
-    }
-
-    private static PhysicsQuaternion quaternion(double[] values, int offset) {
-        return new PhysicsQuaternion(values[offset], values[offset + 1], values[offset + 2], values[offset + 3]);
     }
 }

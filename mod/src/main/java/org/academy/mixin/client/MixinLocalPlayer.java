@@ -32,6 +32,10 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 @Mixin(LocalPlayer.class)
 public abstract class MixinLocalPlayer extends AbstractClientPlayer implements ImagineBreakerHealthAccess, VectorHealthSnapshot.Receiver {
+    protected MixinLocalPlayer(ClientLevel level, GameProfile gameProfile) {
+        super(level, gameProfile);
+    }
+
     @Override
     public VectorHealthSnapshot.@Nullable Session academy$vectorSession() {
         var player = LocalPlayer.class.cast(this);
@@ -57,6 +61,7 @@ public abstract class MixinLocalPlayer extends AbstractClientPlayer implements I
     private void academy$baseStep() {
         super.aiStep();
     }
+
     @WrapOperation(method = "aiStep", at = @At(value = "INVOKE",
             target = "Lnet/neoforged/neoforge/client/ClientHooks;onMovementInputUpdate(Lnet/minecraft/world/entity/player/Player;Lnet/minecraft/client/player/ClientInput;)V"))
     private void academy$guardMovementInput(Player player, ClientInput input, Operation<Void> original) {
@@ -66,7 +71,8 @@ public abstract class MixinLocalPlayer extends AbstractClientPlayer implements I
 
     @Inject(method = "raycastHitResult", at = @At("RETURN"), cancellable = true)
     private void academy$pickBoreWall(float partial, Entity camera, CallbackInfoReturnable<HitResult> result) {
-        if (camera != this || !isShiftKeyDown() || isSpectator() || result.getReturnValue().getType() != HitResult.Type.MISS) return;
+        if (camera != this || !isShiftKeyDown() || isSpectator() || result.getReturnValue().getType() != HitResult.Type.MISS)
+            return;
         var eye = getEyePosition(partial);
         var feet = getPosition(partial);
         for (var pos = BlockPos.containing(eye); pos.getY() >= Mth.floor(feet.y); pos = pos.below()) {
@@ -81,10 +87,6 @@ public abstract class MixinLocalPlayer extends AbstractClientPlayer implements I
             result.setReturnValue(new BlockHitResult(hit, Direction.getApproximateNearest(normal.x, normal.y, normal.z), pos, false));
             return;
         }
-    }
-
-    protected MixinLocalPlayer(ClientLevel level, GameProfile gameProfile) {
-        super(level, gameProfile);
     }
 
     @Override

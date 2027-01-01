@@ -17,34 +17,16 @@ import net.minecraft.world.level.storage.ValueOutput;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.phys.shapes.VoxelShape;
-import org.academy.api.common.structure.BlockStructure;
-import org.academy.api.common.structure.BlockStructureCollision;
-import org.academy.api.common.structure.BlockStructureGridAlignment;
-import org.academy.api.common.structure.BlockStructureImpact;
-import org.academy.api.common.structure.BlockStructurePlacementPolicy;
-import org.academy.api.common.structure.BlockStructureRestoreResult;
-import org.academy.api.common.structure.BlockStructureSettlementResult;
-import org.academy.api.common.structure.BlockStructureSnapshot;
+import org.academy.api.common.structure.*;
 import org.academy.api.common.structure.BlockStructureKinetics;
-import org.academy.internal.server.team.TeamRelations;
 import org.academy.internal.common.entitycontrol.EntityMotionGuard;
-import org.academy.internal.common.structure.BlockStructureCollisionGeometry;
-import org.academy.internal.common.structure.BlockStructureCollisionRuntime;
-import org.academy.internal.common.structure.BlockStructureKineticRuntime;
-import org.academy.internal.common.structure.BlockStructureManager;
-import org.academy.internal.common.structure.BlockStructureSettlementMotion;
-import org.academy.internal.common.structure.BlockStructureTransferState;
+import org.academy.internal.common.structure.*;
 import org.academy.internal.common.world.damagesource.PvpSetting;
 import org.academy.internal.common.world.entity.EntityTypes;
+import org.academy.internal.server.team.TeamRelations;
 import org.jspecify.annotations.Nullable;
 
-import java.util.ArrayList;
-import java.util.HashMap;
-import java.util.HashSet;
-import java.util.List;
-import java.util.Map;
-import java.util.Set;
-import java.util.UUID;
+import java.util.*;
 import java.util.function.Consumer;
 
 public final class BlockStructureEntity extends Entity
@@ -69,12 +51,11 @@ public final class BlockStructureEntity extends Entity
     private static final double PLATFORM_ALIGNMENT_EPSILON = 1.0e-5;
     private static final int GENERIC_IMPACT_COOLDOWN_TICKS = 10;
     private static final int MOTION_CONTROLLER_TICKS = 100;
-
+    private final Map<UUID, Long> genericImpactTicks = new HashMap<>();
+    private final Set<UUID> supportedEntityIds = new HashSet<>();
     private BlockStructureSnapshot structure = BlockStructureSnapshot.EMPTY;
     private BlockStructureCollisionGeometry collisionGeometry =
             BlockStructureCollisionGeometry.EMPTY;
-    private final Map<UUID, Long> genericImpactTicks = new HashMap<>();
-    private final Set<UUID> supportedEntityIds = new HashSet<>();
     private @Nullable UUID motionControllerId;
     private long motionControllerExpiresAt;
     private @Nullable BlockStructureTransferState pendingTransfer;
@@ -88,6 +69,19 @@ public final class BlockStructureEntity extends Entity
 
     public BlockStructureEntity(ServerLevel level) {
         this(EntityTypes.BLOCK_STRUCTURE.get(), level);
+    }
+
+    private static Vec3 finiteVelocity(@Nullable Vec3 velocity) {
+        if (velocity == null
+                || !Double.isFinite(velocity.x)
+                || !Double.isFinite(velocity.y)
+                || !Double.isFinite(velocity.z)) {
+            return Vec3.ZERO;
+        }
+        var lengthSquared = velocity.lengthSqr();
+        return lengthSquared > MAX_SPEED * MAX_SPEED
+                ? velocity.normalize().scale(MAX_SPEED)
+                : velocity;
     }
 
     public void initialize(
@@ -641,18 +635,5 @@ public final class BlockStructureEntity extends Entity
         output.putBoolean("academy_restore_when_settled",
                 entityData.get(RESTORE_WHEN_SETTLED));
         if (pendingTransfer != null) pendingTransfer.save(output.child("academy_pending_transfer"));
-    }
-
-    private static Vec3 finiteVelocity(@Nullable Vec3 velocity) {
-        if (velocity == null
-                || !Double.isFinite(velocity.x)
-                || !Double.isFinite(velocity.y)
-                || !Double.isFinite(velocity.z)) {
-            return Vec3.ZERO;
-        }
-        var lengthSquared = velocity.lengthSqr();
-        return lengthSquared > MAX_SPEED * MAX_SPEED
-                ? velocity.normalize().scale(MAX_SPEED)
-                : velocity;
     }
 }

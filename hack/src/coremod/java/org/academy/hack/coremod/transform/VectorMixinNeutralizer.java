@@ -6,16 +6,13 @@ import org.objectweb.asm.Opcodes;
 import org.objectweb.asm.Type;
 import org.objectweb.asm.tree.*;
 
-import java.util.HashSet;
-import java.util.ArrayList;
-import java.util.HashMap;
-import java.util.List;
-import java.util.Set;
+import java.util.*;
 
 final class VectorMixinNeutralizer {
     private static final String OPERATION = "com/llamalad7/mixinextras/injector/wrapoperation/Operation";
 
-    private VectorMixinNeutralizer() {}
+    private VectorMixinNeutralizer() {
+    }
 
     static Set<String> reachable(ClassNode owner, Set<String> methods) {
         Set<String> result = new HashSet<>(methods);
@@ -117,19 +114,20 @@ final class VectorMixinNeutralizer {
         if (target == null) return null;
         Object opcode = MixinInjectorMetadata.value(at, "opcode");
         AbstractInsnNode selected = null;
-        for (var method : baseline.methods) for (var instruction : method.instructions) {
-            String candidate;
-            if (instruction instanceof MethodInsnNode call && !call.name.equals("<init>")) {
-                if (call.getOpcode() == Opcodes.INVOKESPECIAL && !call.owner.equals(baseline.name)) continue;
-                candidate = "L" + call.owner + ";" + call.name + call.desc;
-            } else if (instruction instanceof FieldInsnNode field)
-                candidate = "L" + field.owner + ";" + field.name + ":" + field.desc;
-            else continue;
-            if (!candidate.equals(target) || opcode instanceof Integer specified && specified >= 0
-                    && instruction.getOpcode() != specified || !compatible(handler, instruction)) continue;
-            if (selected != null && selected.getOpcode() != instruction.getOpcode()) return null;
-            selected = instruction;
-        }
+        for (var method : baseline.methods)
+            for (var instruction : method.instructions) {
+                String candidate;
+                if (instruction instanceof MethodInsnNode call && !call.name.equals("<init>")) {
+                    if (call.getOpcode() == Opcodes.INVOKESPECIAL && !call.owner.equals(baseline.name)) continue;
+                    candidate = "L" + call.owner + ";" + call.name + call.desc;
+                } else if (instruction instanceof FieldInsnNode field)
+                    candidate = "L" + field.owner + ";" + field.name + ":" + field.desc;
+                else continue;
+                if (!candidate.equals(target) || opcode instanceof Integer specified && specified >= 0
+                        && instruction.getOpcode() != specified || !compatible(handler, instruction)) continue;
+                if (selected != null && selected.getOpcode() != instruction.getOpcode()) return null;
+                selected = instruction;
+            }
         return selected;
     }
 

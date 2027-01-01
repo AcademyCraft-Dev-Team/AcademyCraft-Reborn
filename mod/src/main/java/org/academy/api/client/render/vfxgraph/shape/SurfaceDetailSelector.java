@@ -8,6 +8,30 @@ public final class SurfaceDetailSelector {
     public static final int FAR = 2;
     private int detail = FULL;
 
+    public static int validDetail(int value) {
+        return value >= FULL && value <= FAR ? value : FULL;
+    }
+
+    public static int gridX(int detail) {
+        return switch (validDetail(detail)) {
+            case MEDIUM -> 12;
+            case FAR -> 8;
+            default -> 16;
+        };
+    }
+
+    public static int gridY(int detail) {
+        return switch (validDetail(detail)) {
+            case MEDIUM -> 6;
+            case FAR -> 4;
+            default -> 8;
+        };
+    }
+
+    public static int indexCount(int detail) {
+        return gridX(detail) * gridY(detail) * 6;
+    }
+
     public int update(float featureLength, float completeRadius, float cameraDistance, Matrix4fc projection) {
         if (!Float.isFinite(featureLength) || !Float.isFinite(completeRadius)
                 || !Float.isFinite(cameraDistance) || featureLength <= 0 || completeRadius < 0
@@ -31,11 +55,11 @@ public final class SurfaceDetailSelector {
         return detail;
     }
 
-    public int reset() { return detail = FULL; }
-    public int detail() { return detail; }
+    public int reset() {
+        return detail = FULL;
+    }
 
-    public static int validDetail(int value) { return value >= FULL && value <= FAR ? value : FULL; }
-    public static int gridX(int detail) { return switch (validDetail(detail)) { case MEDIUM -> 12; case FAR -> 8; default -> 16; }; }
-    public static int gridY(int detail) { return switch (validDetail(detail)) { case MEDIUM -> 6; case FAR -> 4; default -> 8; }; }
-    public static int indexCount(int detail) { return gridX(detail) * gridY(detail) * 6; }
+    public int detail() {
+        return detail;
+    }
 }

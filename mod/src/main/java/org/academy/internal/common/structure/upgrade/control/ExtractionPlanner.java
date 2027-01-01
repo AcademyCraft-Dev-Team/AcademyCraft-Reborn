@@ -5,11 +5,7 @@ import net.minecraft.world.phys.Vec3;
 import org.academy.api.common.structure.StructurePose;
 import org.academy.api.common.structure.upgrade.StructureExtraction;
 
-import java.util.ArrayList;
-import java.util.LinkedHashSet;
-import java.util.List;
-import java.util.Objects;
-import java.util.Optional;
+import java.util.*;
 
 public final class ExtractionPlanner {
     public static final int MAX_LOCAL_BOXES = 4_096;
@@ -25,13 +21,90 @@ public final class ExtractionPlanner {
     private ExtractionPlanner() {
     }
 
+    public static Result plan(Request request, ObstacleSnapshot snapshot) {
+        Objects.requireNonNull(request, "request");
+        Objects.requireNonNull(snapshot, "snapshot");
+        var geometry = request.geometry;
+        var start = geometry.currentPose.worldOrigin();
+        double targetY = geometry.sourcePose.localToWorldPoint(geometry.localCenterOfMass).y + request.liftHeight;
+        double currentY = geometry.currentPose.localToWorldPoint(geometry.localCenterOfMass).y;
+        var target = TranslationSweep.vector(start.add(0.0, targetY - currentY, 0.0));
+        var boxes = geometry.localBoxes.stream().map(box -> TranslationSweep.Box.of(box, geometry.currentPose)).toList();
+        var work = new Work(request, snapshot, boxes);
+        var directPath = List.of(start, target);
+        var direct = work.evaluate(directPath);
+        if (successful(direct.status) || terminal(direct.status)
+                || direct.blockage.filter(Blockage::initialOverlap).isPresent()) {
+            return result(request, targetY, work, direct);
+        }
+        if (request.limits.maxRetreatDistance == 0.0) return result(request, targetY, work, direct);
+        if (exceedsRetreat(request, start)) return result(request, targetY, work, direct);
+
+        var retreatStart = direct.blockage.map(Blockage::pathOrigin).orElse(start);
+        double verticalLength = Math.abs(target.y - start.y);
+        if (verticalLength > 0.0 && !retreatStart.equals(start)) {
+            double backoff = Math.min(CONTACT_GAP, retreatStart.distanceTo(start));
+            retreatStart = retreatStart.add(0.0, -Math.signum(target.y - start.y) * backoff, 0.0);
+        }
+        boolean unknown = direct.status == Status.TERRAIN_PENDING;
+        int rings = (int) Math.ceil(request.limits.maxRetreatDistance / request.limits.retreatStep);
+        for (int ring = 1; ring <= rings; ring++) {
+            double radius = Math.min(ring * request.limits.retreatStep, request.limits.maxRetreatDistance);
+            for (var direction : RETREAT_DIRECTIONS) {
+                var offset = direction.scale(radius);
+                if (exceedsRetreat(request, target.add(offset))) continue;
+                var path = path(start, retreatStart, retreatStart.add(offset), target.add(offset));
+                var candidate = work.evaluate(path);
+                if (successful(candidate.status) || terminal(candidate.status)) {
+                    return result(request, targetY, work, candidate);
+                }
+                unknown |= candidate.status == Status.TERRAIN_PENDING;
+            }
+        }
+        return result(request, targetY, work, new Evaluation(unknown ? Status.TERRAIN_PENDING : Status.BLOCKED,
+                List.of(), List.of(), direct.blockage));
+    }
+
+    private static Result result(Request request, double targetY, Work work, Evaluation evaluation) {
+        return new Result(evaluation.status, evaluation.path, evaluation.softIds, evaluation.blockage,
+                targetY, request.hoverTicks, request.geometry.contentRevision, request.geometry.poseRevision,
+                request.expectedTerrainRevision, new Usage(work.candidates, work.queries, work.shapeTests));
+    }
+
+    private static boolean successful(Status status) {
+        return status == Status.CLEAR || status == Status.NEEDS_AUTHORIZATION;
+    }
+
+    private static boolean terminal(Status status) {
+        return status == Status.BUDGET_EXHAUSTED || status == Status.STALE;
+    }
+
+    private static boolean exceedsRetreat(Request request, Vec3 origin) {
+        var anchor = request.geometry.sourcePose.worldOrigin();
+        return !(Math.hypot(origin.x - anchor.x, origin.z - anchor.z) <= request.limits.maxRetreatDistance);
+    }
+
+    private static List<Vec3> path(Vec3... points) {
+        var result = new ArrayList<Vec3>();
+        for (var point : points) {
+            TranslationSweep.vector(point);
+            if (result.isEmpty() || !result.getLast().equals(point)) result.add(point);
+        }
+        if (result.size() == 1) result.add(result.getFirst());
+        return List.copyOf(result);
+    }
+
+    private static void bounded(int value, int maximum, String name) {
+        if (value <= 0 || value > maximum) throw new IllegalArgumentException("Invalid " + name + " budget");
+    }
+
     public enum Status {
         CLEAR, NEEDS_AUTHORIZATION, BLOCKED, TERRAIN_PENDING, BUDGET_EXHAUSTED, STALE
     }
 
-    public enum Coverage { COMPLETE, UNKNOWN }
+    public enum Coverage {COMPLETE, UNKNOWN}
 
-    public enum ObstacleKind { HARD, SOFT_REQUIRES_PERMISSION }
+    public enum ObstacleKind {HARD, SOFT_REQUIRES_PERMISSION}
 
     @FunctionalInterface
     public interface ObstacleSnapshot {
@@ -124,83 +197,6 @@ public final class ExtractionPlanner {
         }
     }
 
-    public static Result plan(Request request, ObstacleSnapshot snapshot) {
-        Objects.requireNonNull(request, "request");
-        Objects.requireNonNull(snapshot, "snapshot");
-        var geometry = request.geometry;
-        var start = geometry.currentPose.worldOrigin();
-        double targetY = geometry.sourcePose.localToWorldPoint(geometry.localCenterOfMass).y + request.liftHeight;
-        double currentY = geometry.currentPose.localToWorldPoint(geometry.localCenterOfMass).y;
-        var target = TranslationSweep.vector(start.add(0.0, targetY - currentY, 0.0));
-        var boxes = geometry.localBoxes.stream().map(box -> TranslationSweep.Box.of(box, geometry.currentPose)).toList();
-        var work = new Work(request, snapshot, boxes);
-        var directPath = List.of(start, target);
-        var direct = work.evaluate(directPath);
-        if (successful(direct.status) || terminal(direct.status)
-                || direct.blockage.filter(Blockage::initialOverlap).isPresent()) {
-            return result(request, targetY, work, direct);
-        }
-        if (request.limits.maxRetreatDistance == 0.0) return result(request, targetY, work, direct);
-        if (exceedsRetreat(request, start)) return result(request, targetY, work, direct);
-
-        var retreatStart = direct.blockage.map(Blockage::pathOrigin).orElse(start);
-        double verticalLength = Math.abs(target.y - start.y);
-        if (verticalLength > 0.0 && !retreatStart.equals(start)) {
-            double backoff = Math.min(CONTACT_GAP, retreatStart.distanceTo(start));
-            retreatStart = retreatStart.add(0.0, -Math.signum(target.y - start.y) * backoff, 0.0);
-        }
-        boolean unknown = direct.status == Status.TERRAIN_PENDING;
-        int rings = (int) Math.ceil(request.limits.maxRetreatDistance / request.limits.retreatStep);
-        for (int ring = 1; ring <= rings; ring++) {
-            double radius = Math.min(ring * request.limits.retreatStep, request.limits.maxRetreatDistance);
-            for (var direction : RETREAT_DIRECTIONS) {
-                var offset = direction.scale(radius);
-                if (exceedsRetreat(request, target.add(offset))) continue;
-                var path = path(start, retreatStart, retreatStart.add(offset), target.add(offset));
-                var candidate = work.evaluate(path);
-                if (successful(candidate.status) || terminal(candidate.status)) {
-                    return result(request, targetY, work, candidate);
-                }
-                unknown |= candidate.status == Status.TERRAIN_PENDING;
-            }
-        }
-        return result(request, targetY, work, new Evaluation(unknown ? Status.TERRAIN_PENDING : Status.BLOCKED,
-                List.of(), List.of(), direct.blockage));
-    }
-
-    private static Result result(Request request, double targetY, Work work, Evaluation evaluation) {
-        return new Result(evaluation.status, evaluation.path, evaluation.softIds, evaluation.blockage,
-                targetY, request.hoverTicks, request.geometry.contentRevision, request.geometry.poseRevision,
-                request.expectedTerrainRevision, new Usage(work.candidates, work.queries, work.shapeTests));
-    }
-
-    private static boolean successful(Status status) {
-        return status == Status.CLEAR || status == Status.NEEDS_AUTHORIZATION;
-    }
-
-    private static boolean terminal(Status status) {
-        return status == Status.BUDGET_EXHAUSTED || status == Status.STALE;
-    }
-
-    private static boolean exceedsRetreat(Request request, Vec3 origin) {
-        var anchor = request.geometry.sourcePose.worldOrigin();
-        return !(Math.hypot(origin.x - anchor.x, origin.z - anchor.z) <= request.limits.maxRetreatDistance);
-    }
-
-    private static List<Vec3> path(Vec3... points) {
-        var result = new ArrayList<Vec3>();
-        for (var point : points) {
-            TranslationSweep.vector(point);
-            if (result.isEmpty() || !result.getLast().equals(point)) result.add(point);
-        }
-        if (result.size() == 1) result.add(result.getFirst());
-        return List.copyOf(result);
-    }
-
-    private static void bounded(int value, int maximum, String name) {
-        if (value <= 0 || value > maximum) throw new IllegalArgumentException("Invalid " + name + " budget");
-    }
-
     private record Evaluation(Status status, List<Vec3> path, List<String> softIds, Optional<Blockage> blockage) {
         private static Evaluation failure(Status status) {
             return new Evaluation(status, List.of(), List.of(), Optional.empty());
@@ -235,7 +231,8 @@ public final class ExtractionPlanner {
                 var displacement = path.get(i).subtract(origin);
                 var moving = boxes.stream().map(box -> offset.equals(Vec3.ZERO) ? box : box.translated(offset)).toList();
                 var bounds = moving.getFirst().sweptBounds(displacement);
-                for (int box = 1; box < moving.size(); box++) bounds = bounds.minmax(moving.get(box).sweptBounds(displacement));
+                for (int box = 1; box < moving.size(); box++)
+                    bounds = bounds.minmax(moving.get(box).sweptBounds(displacement));
                 queries++;
                 var query = Objects.requireNonNull(snapshot.query(bounds, request.limits.maxObstacleShapes), "query");
                 if (query.terrainRevision != request.expectedTerrainRevision) return Evaluation.failure(Status.STALE);
@@ -247,7 +244,8 @@ public final class ExtractionPlanner {
                 Obstacle obstacle = null;
                 for (var bodyBox : moving) {
                     for (var candidate : query.obstacles) {
-                        if (shapeTests >= request.limits.maxShapeTests) return Evaluation.failure(Status.BUDGET_EXHAUSTED);
+                        if (shapeTests >= request.limits.maxShapeTests)
+                            return Evaluation.failure(Status.BUDGET_EXHAUSTED);
                         shapeTests++;
                         var hit = TranslationSweep.firstHit(bodyBox, displacement, candidate.box);
                         if (hit.isEmpty()) continue;

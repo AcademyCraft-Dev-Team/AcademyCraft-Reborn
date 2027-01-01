@@ -17,11 +17,7 @@ import org.academy.api.server.util.ServerPlayerUtil;
 import org.academy.internal.common.network.EntityCutEffectPacket;
 import org.misaka.MisakaNetworkServer;
 
-import java.util.HashMap;
-import java.util.List;
-import java.util.Map;
-import java.util.Objects;
-import java.util.UUID;
+import java.util.*;
 
 @EventBusSubscriber
 public final class EntityCutEffectRuntime {
@@ -89,9 +85,18 @@ public final class EntityCutEffectRuntime {
     }
 
     private record DeclinedPreparation(UUID sessionId) implements EntityCutEffects.PreparedCut {
-        @Override public boolean complete(boolean damageApplied) { return false; }
-        @Override public void cancel() { }
-        @Override public void close() { }
+        @Override
+        public boolean complete(boolean damageApplied) {
+            return false;
+        }
+
+        @Override
+        public void cancel() {
+        }
+
+        @Override
+        public void close() {
+        }
     }
 
     private static final class Preparation implements EntityCutEffects.PreparedCut {

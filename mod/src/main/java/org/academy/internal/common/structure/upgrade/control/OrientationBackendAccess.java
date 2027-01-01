@@ -21,24 +21,33 @@ public interface OrientationBackendAccess {
                 body.motion().angularVelocity(), body.terrainReady()));
     }
 
-    default Vec3 positionRounding(Body body) { return Vec3.ZERO; }
+    default Vec3 positionRounding(Body body) {
+        return Vec3.ZERO;
+    }
 
     Nearby nearby(ServerLevel host, AABB bounds, int maximumBodies);
 
     boolean apply(ServerLevel host, Body expected, Vec3 angularVelocity);
 
-    default Optional<LinearBody> observeLinear(ServerLevel host, StructureRef reference) { return Optional.empty(); }
+    default Optional<LinearBody> observeLinear(ServerLevel host, StructureRef reference) {
+        return Optional.empty();
+    }
 
-    default boolean applyLinear(ServerLevel host, LinearBody expected, Vec3 linearVelocity) { return false; }
+    default boolean applyLinear(ServerLevel host, LinearBody expected, Vec3 linearVelocity) {
+        return false;
+    }
 
     default boolean applyMotion(ServerLevel host, LinearBody expected, Vec3 linearVelocity, Vec3 angularVelocity) {
         return expected.body().motion().angularVelocity().equals(angularVelocity) && applyLinear(host, expected, linearVelocity);
     }
 
     default boolean teleport(ServerLevel host, Body expected, StructurePose destination,
-                             Vec3 linearVelocity, Vec3 angularVelocity) { return false; }
+                             Vec3 linearVelocity, Vec3 angularVelocity) {
+        return false;
+    }
 
-    default void cancelQueuedTranslation(ServerLevel host, StructureRef reference, UUID controlId) {}
+    default void cancelQueuedTranslation(ServerLevel host, StructureRef reference, UUID controlId) {
+    }
 
     record RestState(StructureRef reference, UUID runtimeId, long contentRevision, StructurePose pose,
                      Vec3 linearVelocity, Vec3 angularVelocity, boolean terrainReady) {
@@ -76,6 +85,12 @@ public interface OrientationBackendAccess {
             }
         }
 
+        private static void requireStep(double seconds) {
+            if (!Double.isFinite(seconds) || seconds <= 0 || seconds > OrientationController.MAX_SUBSTEP_SECONDS) {
+                throw new IllegalArgumentException("Invalid free motion step");
+            }
+        }
+
         public boolean sameObservation(@Nullable Body other) {
             return other != null && reference.equals(other.reference) && runtimeId.equals(other.runtimeId)
                     && contentRevision == other.contentRevision && poseRevision == other.poseRevision
@@ -93,15 +108,11 @@ public interface OrientationBackendAccess {
             requireStep(seconds);
             return 0.5 * freeAcceleration.length() * seconds * seconds;
         }
-
-        private static void requireStep(double seconds) {
-            if (!Double.isFinite(seconds) || seconds <= 0 || seconds > OrientationController.MAX_SUBSTEP_SECONDS) {
-                throw new IllegalArgumentException("Invalid free motion step");
-            }
-        }
     }
 
     record Nearby(List<Body> bodies, boolean complete) {
-        public Nearby { bodies = List.copyOf(bodies); }
+        public Nearby {
+            bodies = List.copyOf(bodies);
+        }
     }
 }

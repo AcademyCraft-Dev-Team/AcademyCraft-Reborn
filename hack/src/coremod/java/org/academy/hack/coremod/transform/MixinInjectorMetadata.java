@@ -22,8 +22,13 @@ final class MixinInjectorMetadata {
     private final BytecodeProvider bytecode;
     private final Map<String, ClassNode> sources = new ConcurrentHashMap<>();
 
-    MixinInjectorMetadata() { this(MixinInjectorMetadata::readSource); }
-    MixinInjectorMetadata(BytecodeProvider bytecode) { this.bytecode = bytecode; }
+    MixinInjectorMetadata() {
+        this(MixinInjectorMetadata::readSource);
+    }
+
+    MixinInjectorMetadata(BytecodeProvider bytecode) {
+        this.bytecode = bytecode;
+    }
 
     static Optional<String> mergedSource(MethodNode method) {
         var annotation = annotation(method.visibleAnnotations, MERGED);
@@ -46,32 +51,6 @@ final class MixinInjectorMetadata {
         }
     }
 
-    @Nullable AnnotationNode find(ClassNode target, MethodNode handler) {
-        var direct = direct(handler);
-        if (direct != null) return direct;
-        String source = string(annotation(handler.visibleAnnotations, MERGED), "mixin");
-        if (source == null) return null;
-        var original = sources.computeIfAbsent(source, name -> {
-            var node = new ClassNode();
-            try {
-                new ClassReader(bytecode.getByteCode(name)).accept(node,
-                        ClassReader.SKIP_CODE | ClassReader.SKIP_DEBUG | ClassReader.SKIP_FRAMES);
-            } catch (ClassNotFoundException unavailable) { }
-            return node;
-        });
-        String renamed = string(annotation(handler.visibleAnnotations, RENAMED), "originalName");
-        var matches = new ArrayList<AnnotationNode>();
-        for (var method : original.methods) {
-            String descriptor = method.desc.replace("L" + source.replace('.', '/') + ";", "L" + target.name + ";");
-            if (!descriptor.equals(handler.desc)) continue;
-            if (renamed != null ? !renamed.equals(method.name)
-                    : !handler.name.equals(method.name) && !handler.name.endsWith("$" + method.name)) continue;
-            var candidate = direct(method);
-            if (candidate != null) matches.add(candidate);
-        }
-        return matches.size() == 1 ? matches.getFirst() : null;
-    }
-
     static boolean condition(@Nullable AnnotationNode annotation) {
         return annotation != null && (annotation.desc.equals("Lcom/llamalad7/mixinextras/injector/WrapWithCondition;")
                 || annotation.desc.equals("Lcom/llamalad7/mixinextras/injector/v2/WrapWithCondition;"));
@@ -80,7 +59,8 @@ final class MixinInjectorMetadata {
     static @Nullable AnnotationNode direct(MethodNode method) {
         for (var annotations : List.of(method.visibleAnnotations == null ? List.<AnnotationNode>of() : method.visibleAnnotations,
                 method.invisibleAnnotations == null ? List.<AnnotationNode>of() : method.invisibleAnnotations)) {
-            for (var annotation : annotations) if (condition(annotation) || annotation.desc.equals(REDIRECT)) return annotation;
+            for (var annotation : annotations)
+                if (condition(annotation) || annotation.desc.equals(REDIRECT)) return annotation;
         }
         return null;
     }
@@ -97,7 +77,35 @@ final class MixinInjectorMetadata {
     }
 
     private static @Nullable AnnotationNode annotation(@Nullable List<AnnotationNode> annotations, String descriptor) {
-        if (annotations != null) for (var annotation : annotations) if (annotation.desc.equals(descriptor)) return annotation;
+        if (annotations != null)
+            for (var annotation : annotations) if (annotation.desc.equals(descriptor)) return annotation;
         return null;
+    }
+
+    @Nullable AnnotationNode find(ClassNode target, MethodNode handler) {
+        var direct = direct(handler);
+        if (direct != null) return direct;
+        String source = string(annotation(handler.visibleAnnotations, MERGED), "mixin");
+        if (source == null) return null;
+        var original = sources.computeIfAbsent(source, name -> {
+            var node = new ClassNode();
+            try {
+                new ClassReader(bytecode.getByteCode(name)).accept(node,
+                        ClassReader.SKIP_CODE | ClassReader.SKIP_DEBUG | ClassReader.SKIP_FRAMES);
+            } catch (ClassNotFoundException unavailable) {
+            }
+            return node;
+        });
+        String renamed = string(annotation(handler.visibleAnnotations, RENAMED), "originalName");
+        var matches = new ArrayList<AnnotationNode>();
+        for (var method : original.methods) {
+            String descriptor = method.desc.replace("L" + source.replace('.', '/') + ";", "L" + target.name + ";");
+            if (!descriptor.equals(handler.desc)) continue;
+            if (renamed != null ? !renamed.equals(method.name)
+                    : !handler.name.equals(method.name) && !handler.name.endsWith("$" + method.name)) continue;
+            var candidate = direct(method);
+            if (candidate != null) matches.add(candidate);
+        }
+        return matches.size() == 1 ? matches.getFirst() : null;
     }
 }

@@ -34,6 +34,7 @@ import org.academy.internal.common.ability.accelerator.flight.WingFlightMotion;
 import org.academy.internal.common.ability.accelerator.flight.WingFlightRuntime;
 import org.academy.internal.common.ability.accelerator.skills.lv5.CrossingTheAbyss;
 import org.academy.internal.server.ability.AbilitySystemServer;
+import org.misaka.api.server.network.ServerReceiveContext;
 
 import java.util.List;
 import java.util.UUID;
@@ -136,23 +137,20 @@ public final class WingFlightNetworkGameTests {
         var paid = data.getCpOccupations().stream().filter(entry -> !entry.isPermanent()).findFirst().orElseThrow();
 
         var activate = BlackWing.TogglePacket.INSTANCE;
-        activate.setPacketListener(player.connection);
-        BlackWing.Server.handleToggle(activate);
+        BlackWing.Server.handleToggle(activate, new ServerReceiveContext(player.connection));
         helper.assertTrue(black.isEnabled(player), "Black wing activation failed");
         var intensity = system.getPlayerCalculationIntensity(uuid);
         var released = black.getMaintenanceCost(player) * intensity;
         var required = white.getMaintenanceCost(player) * intensity;
         system.setPlayerAvailableCP(uuid, required - released / 2);
         var upgrade = WhiteWing.TogglePacket.INSTANCE;
-        upgrade.setPacketListener(player.connection);
-        WhiteWing.Server.handleToggle(upgrade);
+        WhiteWing.Server.handleToggle(upgrade, new ServerReceiveContext(player.connection));
         helper.assertTrue(!black.isEnabled(player) && white.isEnabled(player), "Old maintenance was not credited");
         var remaining = system.getPlayerAvailableCP(uuid);
         helper.assertTrue(Math.abs(remaining - released / 2) < 0.0001f, "Incorrect maintenance balance");
 
         var expensive = PlatinumWing.TogglePacket.INSTANCE;
-        expensive.setPacketListener(player.connection);
-        PlatinumWing.Server.handleToggle(expensive);
+        PlatinumWing.Server.handleToggle(expensive, new ServerReceiveContext(player.connection));
         helper.assertTrue(white.isEnabled(player) && !platinum.isEnabled(player), "Unaffordable upgrade lost the active wing");
         helper.assertValueEqual(system.getPlayerAvailableCP(uuid), remaining, "Rejected exchange changed CP");
         helper.assertTrue(data.getCpOccupations().size() == 2 && data.getCpOccupations().contains(paid),

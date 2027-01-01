@@ -1,12 +1,11 @@
 package org.academy.api.server.ability.spatial;
 
-import org.academy.AcademySpatialServices;
-
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.level.block.Rotation;
+import org.academy.AcademySpatialServices;
 import org.academy.api.server.ability.AbilityResourceAccount;
 import org.jspecify.annotations.Nullable;
 
@@ -19,64 +18,7 @@ import java.util.function.Consumer;
 import java.util.function.Predicate;
 
 public final class SpatialTransferOperations {
-    private SpatialTransferOperations() {}
-
-    public enum Kind { ENTITY, BLOCKS }
-    public enum Status { LOADING, SELECTING, CHARGING, READY, TRANSFERRED, CANCELLED, FAILED, RECOVERY_REQUIRED }
-
-    public record Request(Kind kind, EntitySpatialTransfers.Address source, EntitySpatialTransfers.Address destination,
-                          @Nullable UUID target, List<BlockPos> blocks, Rotation rotation,
-                          boolean fetch, boolean trackLocalTarget, boolean followCasterDestination) {
-        public Request {
-            Objects.requireNonNull(kind);
-            Objects.requireNonNull(source);
-            Objects.requireNonNull(destination);
-            Objects.requireNonNull(rotation);
-            blocks = blocks.stream().map(BlockPos::immutable).distinct().toList();
-            if (blocks.size() > BlockSpatialTransfers.MAX_CELLS || kind == Kind.BLOCKS && blocks.isEmpty()
-                    || kind == Kind.ENTITY && !blocks.isEmpty()) throw new IllegalArgumentException("Invalid spatial selection");
-        }
-    }
-
-    @FunctionalInterface public interface Charge {
-        AbilityResourceAccount.@Nullable Debit debit(float baseCp, int iterationPoints);
-    }
-
-    public record Authority(BooleanSupplier authorized, Charge charge, Predicate<Entity> targets,
-                            Predicate<Entity> cooperative, BiPredicate<ServerLevel, BlockPos> blocks,
-                            int maximumBlockSpan, Consumer<Handle> changed) {
-        public Authority {
-            Objects.requireNonNull(authorized);
-            Objects.requireNonNull(charge);
-            Objects.requireNonNull(targets);
-            Objects.requireNonNull(cooperative);
-            Objects.requireNonNull(blocks);
-            Objects.requireNonNull(changed);
-            if (maximumBlockSpan < 1 || maximumBlockSpan > 4) throw new IllegalArgumentException("Block span");
-        }
-    }
-
-    public record Candidate(UUID id, String name) {}
-    public record Quote(float cp, int iterationPoints, int preparationTicks) {}
-    public record Preview(EntitySpatialTransfers.Address source, EntitySpatialTransfers.Address destination,
-                          @Nullable UUID target, List<Candidate> candidates,
-                          List<BlockPos> sourceBlocks, List<BlockPos> destinationBlocks, Quote quote) {
-        public Preview {
-            candidates = List.copyOf(candidates);
-            sourceBlocks = List.copyOf(sourceBlocks);
-            destinationBlocks = List.copyOf(destinationBlocks);
-        }
-    }
-
-    public interface Handle {
-        UUID id();
-        Status status();
-        String detail();
-        @Nullable Preview preview();
-        int remainingTicks();
-        boolean select(UUID target);
-        boolean commit();
-        void cancel();
+    private SpatialTransferOperations() {
     }
 
     public static Quote quote(Kind kind, int count, boolean crossDimension, boolean hostilePlayer, boolean fetch) {
@@ -93,7 +35,10 @@ public final class SpatialTransferOperations {
             cp = crossDimension ? 160 : 100;
             iterations = crossDimension ? 50 : 30;
         }
-        if (fetch) { cp += 40; iterations += 10; }
+        if (fetch) {
+            cp += 40;
+            iterations += 10;
+        }
         int preparationTicks = crossDimension ? 16 : 8;
         if (hostilePlayer) preparationTicks = crossDimension ? 30 : 20;
         return new Quote(cp, iterations, preparationTicks);
@@ -105,5 +50,77 @@ public final class SpatialTransferOperations {
 
     public static @Nullable Handle current(LivingEntity caster) {
         return AcademySpatialServices.current(caster);
+    }
+
+    public enum Kind {ENTITY, BLOCKS}
+
+    public enum Status {LOADING, SELECTING, CHARGING, READY, TRANSFERRED, CANCELLED, FAILED, RECOVERY_REQUIRED}
+
+    @FunctionalInterface
+    public interface Charge {
+        AbilityResourceAccount.@Nullable Debit debit(float baseCp, int iterationPoints);
+    }
+
+    public interface Handle {
+        UUID id();
+
+        Status status();
+
+        String detail();
+
+        @Nullable Preview preview();
+
+        int remainingTicks();
+
+        boolean select(UUID target);
+
+        boolean commit();
+
+        void cancel();
+    }
+
+    public record Request(Kind kind, EntitySpatialTransfers.Address source, EntitySpatialTransfers.Address destination,
+                          @Nullable UUID target, List<BlockPos> blocks, Rotation rotation,
+                          boolean fetch, boolean trackLocalTarget, boolean followCasterDestination) {
+        public Request {
+            Objects.requireNonNull(kind);
+            Objects.requireNonNull(source);
+            Objects.requireNonNull(destination);
+            Objects.requireNonNull(rotation);
+            blocks = blocks.stream().map(BlockPos::immutable).distinct().toList();
+            if (blocks.size() > BlockSpatialTransfers.MAX_CELLS || kind == Kind.BLOCKS && blocks.isEmpty()
+                    || kind == Kind.ENTITY && !blocks.isEmpty())
+                throw new IllegalArgumentException("Invalid spatial selection");
+        }
+    }
+
+    public record Authority(BooleanSupplier authorized, Charge charge, Predicate<Entity> targets,
+                            Predicate<Entity> cooperative, BiPredicate<ServerLevel, BlockPos> blocks,
+                            int maximumBlockSpan, Consumer<Handle> changed) {
+        public Authority {
+            Objects.requireNonNull(authorized);
+            Objects.requireNonNull(charge);
+            Objects.requireNonNull(targets);
+            Objects.requireNonNull(cooperative);
+            Objects.requireNonNull(blocks);
+            Objects.requireNonNull(changed);
+            if (maximumBlockSpan < 1 || maximumBlockSpan > 4) throw new IllegalArgumentException("Block span");
+        }
+    }
+
+    public record Candidate(UUID id, String name) {
+    }
+
+    public record Quote(float cp, int iterationPoints, int preparationTicks) {
+    }
+
+    public record Preview(EntitySpatialTransfers.Address source, EntitySpatialTransfers.Address destination,
+                          @Nullable UUID target, List<Candidate> candidates,
+                          List<BlockPos> sourceBlocks, List<BlockPos> destinationBlocks, Quote quote) {
+        public Preview {
+            candidates = List.copyOf(candidates);
+            sourceBlocks = List.copyOf(sourceBlocks);
+            destinationBlocks = List.copyOf(destinationBlocks);
+        }
     }
 }

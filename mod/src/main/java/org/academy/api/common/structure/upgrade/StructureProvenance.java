@@ -20,6 +20,11 @@ public interface StructureProvenance {
 
     StructureOperation.Result<Preparation> prepare(StructureOperation.Context context, Metadata metadata);
 
+    enum CreationKind {
+        SKILL_CAPTURE,
+        SKILL_FRAGMENT
+    }
+
     record SkillCreation(UUID ownerId, Identifier skillId, RestorePolicy restorePolicy) {
         public SkillCreation {
             Objects.requireNonNull(ownerId, "ownerId");
@@ -35,11 +40,6 @@ public interface StructureProvenance {
             return new Metadata(CreationKind.SKILL_CAPTURE, operationId, operationId, Optional.empty(),
                     Optional.of(ownerId), skillId, new GridRotation(0, 0, 0, 1), restorePolicy, gameTime);
         }
-    }
-
-    enum CreationKind {
-        SKILL_CAPTURE,
-        SKILL_FRAGMENT
     }
 
     record GridRotation(double x, double y, double z, double w) {

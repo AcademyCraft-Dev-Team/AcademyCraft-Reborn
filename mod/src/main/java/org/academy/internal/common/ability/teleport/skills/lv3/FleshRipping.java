@@ -8,7 +8,6 @@ import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.server.network.ServerGamePacketListenerImpl;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.ai.attributes.AttributeModifier;
@@ -46,18 +45,15 @@ import org.academy.internal.common.ability.teleport.effect.TeleportDamage;
 import org.academy.internal.common.ability.teleport.skills.lv1.SpaceFoldingTheorem;
 import org.academy.internal.common.ability.teleport.skills.lv2.PiercingTeleportation;
 import org.academy.internal.common.ability.teleport.targeting.TeleportTargeting;
-import org.academy.internal.common.network.PacketTypes;
 import org.academy.internal.common.sounds.SkillSounds;
 import org.academy.internal.common.sounds.SoundEvents;
 import org.academy.internal.common.world.damagesource.CtaFriendlyFireWhitelist;
 import org.jspecify.annotations.Nullable;
 import org.misaka.MisakaNetworkClient;
 import org.misaka.MisakaNetworkServer;
-import org.misaka.api.common.network.ThreadType;
-import org.misaka.api.common.network.annotation.PacketTarget;
 import org.misaka.api.common.network.annotation.SubscribePacket;
-import org.misaka.api.common.network.packet.Packet;
-import org.misaka.api.common.network.packet.PacketType;
+import org.misaka.api.common.network.packet.Serverbound;
+import org.misaka.api.server.network.ServerReceiveContext;
 
 import java.util.List;
 
@@ -137,8 +133,7 @@ public final class FleshRipping extends Skill {
             context.cleanup();
             if (!ClientUtil.hasScreen() && targetId >= 0) {
                 MisakaNetworkClient.send(new CastPacket(targetId));
-            }
-            else SkillSoundClient.playLocal(SkillSounds.FLESH_RIPPING_CANCEL);
+            } else SkillSoundClient.playLocal(SkillSounds.FLESH_RIPPING_CANCEL);
         }
 
         public static final class RippingContext extends ClientContext {
@@ -148,6 +143,10 @@ public final class FleshRipping extends Skill {
 
             private RippingContext(LocalPlayer player) {
                 this.player = player;
+            }
+
+            private static @Nullable LivingEntity findTarget(LocalPlayer player) {
+                return TeleportTargeting.findFirstLivingEntity(player, MAX_RANGE);
             }
 
             @SubscribeEvent
@@ -182,10 +181,6 @@ public final class FleshRipping extends Skill {
                 }
             }
 
-            private static @Nullable LivingEntity findTarget(LocalPlayer player) {
-                return TeleportTargeting.findFirstLivingEntity(player, MAX_RANGE);
-            }
-
             private void cleanup() {
                 AbilitySystemClient.unregisterContext(this);
                 if (currentContext == this) currentContext = null;
@@ -214,8 +209,8 @@ public final class FleshRipping extends Skill {
 
     public static final class Server {
         @SubscribePacket
-        public static void handle(CastPacket packet) {
-            var player = packet.getPacketListener().getPlayer();
+        public static void handle(CastPacket packet, ServerReceiveContext received) {
+            var player = received.player();
             var skill = Skills.FLESH_RIPPING.get();
             boolean coordinated = CoordinatedEmpowermentQuery.isCoordinated(player);
             var range = coordinated ? 128.0 : skill.scaledRange(player, MAX_RANGE);
@@ -296,8 +291,7 @@ public final class FleshRipping extends Skill {
         }
     }
 
-    @PacketTarget(ThreadType.SERVER)
-    public static final class CastPacket extends Packet<ServerGamePacketListenerImpl, CastPacket> {
+    public static final class CastPacket implements Serverbound {
         public static final StreamCodec<ByteBuf, CastPacket> CODEC = ByteBufCodecs.VAR_INT
                 .map(CastPacket::new, CastPacket::getTargetEntityId);
         private final int targetEntityId;
@@ -308,11 +302,6 @@ public final class FleshRipping extends Skill {
 
         public int getTargetEntityId() {
             return targetEntityId;
-        }
-
-        @Override
-        public PacketType<ServerGamePacketListenerImpl, CastPacket> getPacketType() {
-            return PacketTypes.FLESH_RIPPING_CAST.get();
         }
     }
 }

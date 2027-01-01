@@ -34,7 +34,9 @@ import java.util.function.Predicate;
 @EventBusSubscriber
 public final class EntityAbilityRuntime {
     private static boolean retaliating;
-    private EntityAbilityRuntime() {}
+
+    private EntityAbilityRuntime() {
+    }
 
     public static AbilityActorProfile sisterProfile() {
         return new AbilityActorProfile(Identifier.fromNamespaceAndPath("academy", "misaka_lv2"),
@@ -49,20 +51,27 @@ public final class EntityAbilityRuntime {
                 var sister = (MisakaSisterEntity) actor;
                 var record = sister.rosterRecord().orElse(null);
                 if (record == null) return null;
-                if (record.ability == null) { record.ability = new AbilityActorState(sisterProfile()); changed(actor); }
+                if (record.ability == null) {
+                    record.ability = new AbilityActorState(sisterProfile());
+                    changed(actor);
+                }
                 return record.ability;
             }
+
             public void setState(LivingEntity actor, AbilityActorState state) {
                 ((MisakaSisterEntity) actor).rosterRecord().orElseThrow().ability = state;
             }
+
             public void changed(LivingEntity actor) {
                 MisakaSisterRoster.get(((ServerLevel) actor.level()).getServer()).setDirty();
             }
+
             public boolean canAct(LivingEntity actor) {
                 var sister = (MisakaSisterEntity) actor;
                 return sister.isAlive() && sister.isAwakened() && !sister.isStarving() && !sister.isIncapacitated()
                         && !sister.isSleeping() && !sister.isNoAi() && !sister.isPassenger();
             }
+
             public boolean mayTarget(LivingEntity actor, LivingEntity target) {
                 if (target instanceof MisakaSisterEntity) return false;
                 if (target instanceof Player player) return ((MisakaSisterEntity) actor).rosterRecord().map(record -> {
@@ -80,8 +89,13 @@ public final class EntityAbilityRuntime {
         maintained(Skills.KINETIC_ENERGY_APPLIED.get(), 2, actor -> {
             KineticEnergyApplied.Server.syncAttributes(actor.subject(), true);
             return new AbilityExecutionHandle() {
-                public boolean tick() { return true; }
-                public void stop() { KineticEnergyApplied.Server.syncAttributes(actor.subject(), false); }
+                public boolean tick() {
+                    return true;
+                }
+
+                public void stop() {
+                    KineticEnergyApplied.Server.syncAttributes(actor.subject(), false);
+                }
             };
         });
         for (var wing : List.of(Skills.STORM_WING.get(), Skills.BLACK_WING.get())) {
@@ -91,7 +105,10 @@ public final class EntityAbilityRuntime {
                 var flight = WingFlightService.start(actor, wing.getKey(), 1, 1);
                 actor.subject().setData(active, true);
                 return new AbilityExecutionHandle() {
-                    public boolean tick() { return flight.tick(); }
+                    public boolean tick() {
+                        return flight.tick();
+                    }
+
                     public void stop() {
                         actor.subject().setData(active, false);
                         flight.stop();
@@ -102,14 +119,32 @@ public final class EntityAbilityRuntime {
     }
 
     private static void maintained(Skill skill, int level,
-                                    Function<AbilityActorContext, AbilityExecutionHandle> start) {
+                                   Function<AbilityActorContext, AbilityExecutionHandle> start) {
         EntityAbilityService.register(new AbilitySkillExecutor() {
-            public Skill skill() { return skill; }
-            public int minimumLevel() { return level; }
-            public int cooldownTicks() { return 0; }
-            public double range() { return 0; }
-            public boolean permanent() { return true; }
-            public boolean requiresTarget() { return false; }
+            public Skill skill() {
+                return skill;
+            }
+
+            public int minimumLevel() {
+                return level;
+            }
+
+            public int cooldownTicks() {
+                return 0;
+            }
+
+            public double range() {
+                return 0;
+            }
+
+            public boolean permanent() {
+                return true;
+            }
+
+            public boolean requiresTarget() {
+                return false;
+            }
+
             public AbilityExecutionHandle start(AbilityActorContext actor, AbilityCastRequest request, Predicate<LivingEntity> permitted) {
                 return start.apply(actor);
             }
@@ -118,18 +153,40 @@ public final class EntityAbilityRuntime {
 
     private static void register(Skill skill, int level, int cooldown, double range, int kind) {
         EntityAbilityService.register(new AbilitySkillExecutor() {
-            public Skill skill() { return skill; }
-            public int minimumLevel() { return level; }
-            public int cooldownTicks() { return cooldown; }
-            public double range() { return range; }
-            public boolean requiresTarget() { return kind < 2; }
-            public boolean permanent() { return kind == 3; }
+            public Skill skill() {
+                return skill;
+            }
+
+            public int minimumLevel() {
+                return level;
+            }
+
+            public int cooldownTicks() {
+                return cooldown;
+            }
+
+            public double range() {
+                return range;
+            }
+
+            public boolean requiresTarget() {
+                return kind < 2;
+            }
+
+            public boolean permanent() {
+                return kind == 3;
+            }
+
             public @Nullable AbilityExecutionHandle start(AbilityActorContext actor, AbilityCastRequest request, Predicate<LivingEntity> allowed) {
                 switch (kind) {
                     case 0 -> ElectromasterActions.fireArc(actor, request.target(), allowed);
                     case 1 -> ElectromasterActions.fireLance(actor, request.target(), allowed);
-                    case 2 -> { return ElectromasterActions.lightningNova(actor, allowed); }
-                    case 3 -> { return ElectromasterActions.electricalContact(actor, allowed); }
+                    case 2 -> {
+                        return ElectromasterActions.lightningNova(actor, allowed);
+                    }
+                    case 3 -> {
+                        return ElectromasterActions.electricalContact(actor, allowed);
+                    }
                     default -> throw new IllegalStateException();
                 }
                 return null;
@@ -139,7 +196,8 @@ public final class EntityAbilityRuntime {
 
     @SubscribeEvent
     public static void tick(EntityTickEvent.Post event) {
-        if (!(event.getEntity() instanceof LivingEntity actor) || actor instanceof Player || !(actor.level() instanceof ServerLevel)) return;
+        if (!(event.getEntity() instanceof LivingEntity actor) || actor instanceof Player || !(actor.level() instanceof ServerLevel))
+            return;
         if (actor instanceof MisakaSisterEntity sister && sister.getWanderStyle() == WanderStyle.WAITING)
             EntityAbilityService.stopAll(actor);
         EntityAbilityService.tick(actor);
@@ -163,17 +221,21 @@ public final class EntityAbilityRuntime {
             ElectromasterActions.contactHit(actor, attacker, skill,
                     (float) (2 * state.profile().abilityPower() * state.profile().damageMultiplier()),
                     target -> EntityAbilityService.mayTarget(actor, target), true);
-        } finally { retaliating = false; }
+        } finally {
+            retaliating = false;
+        }
     }
 
     @SubscribeEvent
     public static void leave(EntityLeaveLevelEvent event) {
-        if (event.getEntity() instanceof LivingEntity actor && actor.level() instanceof ServerLevel) EntityAbilityService.stopAll(actor);
+        if (event.getEntity() instanceof LivingEntity actor && actor.level() instanceof ServerLevel)
+            EntityAbilityService.stopAll(actor);
     }
 
     @SubscribeEvent
     public static void stop(ServerStoppingEvent event) {
-        for (var level : event.getServer().getAllLevels()) for (var entity : level.getAllEntities())
-            if (entity instanceof LivingEntity actor) EntityAbilityService.stopAll(actor);
+        for (var level : event.getServer().getAllLevels())
+            for (var entity : level.getAllEntities())
+                if (entity instanceof LivingEntity actor) EntityAbilityService.stopAll(actor);
     }
 }

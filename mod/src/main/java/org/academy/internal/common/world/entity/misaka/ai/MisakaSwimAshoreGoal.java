@@ -1,6 +1,5 @@
 package org.academy.internal.common.world.entity.misaka.ai;
 
-import java.util.EnumSet;
 import net.minecraft.core.BlockPos;
 import net.minecraft.tags.FluidTags;
 import net.minecraft.world.entity.ai.goal.Goal;
@@ -9,6 +8,8 @@ import net.minecraft.world.level.pathfinder.PathComputationType;
 import net.minecraft.world.phys.Vec3;
 import org.academy.internal.common.world.entity.misaka.MisakaSisterEntity;
 import org.jspecify.annotations.Nullable;
+
+import java.util.EnumSet;
 
 public final class MisakaSwimAshoreGoal extends Goal {
     private static final double SPEED = 1.2;

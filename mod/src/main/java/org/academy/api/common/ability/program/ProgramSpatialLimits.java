@@ -14,6 +14,23 @@ public record ProgramSpatialLimits(double queryRange, double actionRange) {
         return new ProgramSpatialLimits(range, range);
     }
 
+    private static double requireWithin(double range, double maximum, String name) {
+        if (!Double.isFinite(range) || range < 0.0 || range > maximum) {
+            throw new IllegalArgumentException(name + " is outside the allowed limit");
+        }
+        return range;
+    }
+
+    private static boolean containsDistance(double distance, double maximum) {
+        return Double.isFinite(distance) && distance >= 0.0 && distance <= maximum;
+    }
+
+    private static void requirePositiveFinite(double value, String name) {
+        if (!Double.isFinite(value) || value <= 0.0) {
+            throw new IllegalArgumentException(Objects.requireNonNull(name) + " must be positive");
+        }
+    }
+
     public double requireQueryRange(double range) {
         return requireWithin(range, queryRange, "Query range");
     }
@@ -35,22 +52,5 @@ public record ProgramSpatialLimits(double queryRange, double actionRange) {
             throw new IllegalArgumentException("Action range must be finite and non-negative");
         }
         return Math.min(requestedRange, actionRange);
-    }
-
-    private static double requireWithin(double range, double maximum, String name) {
-        if (!Double.isFinite(range) || range < 0.0 || range > maximum) {
-            throw new IllegalArgumentException(name + " is outside the allowed limit");
-        }
-        return range;
-    }
-
-    private static boolean containsDistance(double distance, double maximum) {
-        return Double.isFinite(distance) && distance >= 0.0 && distance <= maximum;
-    }
-
-    private static void requirePositiveFinite(double value, String name) {
-        if (!Double.isFinite(value) || value <= 0.0) {
-            throw new IllegalArgumentException(Objects.requireNonNull(name) + " must be positive");
-        }
     }
 }

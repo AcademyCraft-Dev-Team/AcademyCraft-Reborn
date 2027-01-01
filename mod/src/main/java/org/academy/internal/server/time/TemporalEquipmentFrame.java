@@ -15,8 +15,8 @@ import org.jspecify.annotations.Nullable;
 
 final class TemporalEquipmentFrame {
     private static final int PLAYER_SLOTS = Inventory.SLOT_OFFHAND + 1;
-    private static final EquipmentSlot[] EQUIPMENT = { EquipmentSlot.MAINHAND, EquipmentSlot.OFFHAND,
-            EquipmentSlot.FEET, EquipmentSlot.LEGS, EquipmentSlot.CHEST, EquipmentSlot.HEAD };
+    private static final EquipmentSlot[] EQUIPMENT = {EquipmentSlot.MAINHAND, EquipmentSlot.OFFHAND,
+            EquipmentSlot.FEET, EquipmentSlot.LEGS, EquipmentSlot.CHEST, EquipmentSlot.HEAD};
 
     private final ItemStackTemplate[] slots;
     private final int selected;
@@ -39,6 +39,29 @@ final class TemporalEquipmentFrame {
         }
         if (previous != null && selected == previous.selected && slots == previous.slots) return previous;
         return new TemporalEquipmentFrame(slots, selected);
+    }
+
+    private static boolean unavailable(LivingEntity entity) {
+        if (!((TemporalEquipmentSync) entity).academy$hasStandardEquipment()) return true;
+        if (!(entity instanceof Player)) return false;
+        return !(entity instanceof ServerPlayer player) || player.getInventory().getClass() != Inventory.class
+                || player.containerMenu != player.inventoryMenu || !player.inventoryMenu.getCarried().isEmpty()
+                || !player.inventoryMenu.getCraftSlots().isEmpty();
+    }
+
+    private static int selection(LivingEntity entity) {
+        return entity instanceof Player player ? player.getInventory().getSelectedSlot() : -1;
+    }
+
+    private static ItemStack read(LivingEntity entity, int index) {
+        return entity instanceof Player player ? player.getInventory().getItem(index) : entity.getItemBySlot(EQUIPMENT[index]);
+    }
+
+    private static void syncEquipment(LivingEntity entity) {
+        var slots = EquipmentSlot.VALUES.stream().map(slot -> Pair.of(slot, entity.getItemBySlot(slot).copy())).toList();
+        ((TemporalEquipmentSync) entity).academy$markEquipmentReplayed();
+        ((ServerLevel) entity.level()).getChunkSource().sendToTrackingPlayers(entity,
+                new ClientboundSetEquipmentPacket(entity.getId(), slots));
     }
 
     boolean restore(LivingEntity entity) {
@@ -66,7 +89,8 @@ final class TemporalEquipmentFrame {
             inventory.setSelectedSlot(selected);
             inventory.setChanged();
             if (rearranged) player.inventoryMenu.sendAllDataToRemote();
-            if (switchHand && player.connection != null) player.connection.send(new ClientboundSetHeldSlotPacket(selected));
+            if (switchHand && player.connection != null)
+                player.connection.send(new ClientboundSetHeldSlotPacket(selected));
         }
         syncEquipment(entity);
         return true;
@@ -94,28 +118,5 @@ final class TemporalEquipmentFrame {
             }
         }
         return result;
-    }
-
-    private static boolean unavailable(LivingEntity entity) {
-        if (!((TemporalEquipmentSync) entity).academy$hasStandardEquipment()) return true;
-        if (!(entity instanceof Player)) return false;
-        return !(entity instanceof ServerPlayer player) || player.getInventory().getClass() != Inventory.class
-                || player.containerMenu != player.inventoryMenu || !player.inventoryMenu.getCarried().isEmpty()
-                || !player.inventoryMenu.getCraftSlots().isEmpty();
-    }
-
-    private static int selection(LivingEntity entity) {
-        return entity instanceof Player player ? player.getInventory().getSelectedSlot() : -1;
-    }
-
-    private static ItemStack read(LivingEntity entity, int index) {
-        return entity instanceof Player player ? player.getInventory().getItem(index) : entity.getItemBySlot(EQUIPMENT[index]);
-    }
-
-    private static void syncEquipment(LivingEntity entity) {
-        var slots = EquipmentSlot.VALUES.stream().map(slot -> Pair.of(slot, entity.getItemBySlot(slot).copy())).toList();
-        ((TemporalEquipmentSync) entity).academy$markEquipmentReplayed();
-        ((ServerLevel) entity.level()).getChunkSource().sendToTrackingPlayers(entity,
-                new ClientboundSetEquipmentPacket(entity.getId(), slots));
     }
 }

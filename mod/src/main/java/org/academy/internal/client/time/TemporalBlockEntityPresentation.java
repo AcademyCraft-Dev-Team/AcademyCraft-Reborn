@@ -11,7 +11,8 @@ import org.academy.internal.common.util.WeakIdentityMap;
 public final class TemporalBlockEntityPresentation {
     private static WeakIdentityMap<BlockEntity, TemporalAccumulator> clocks = new WeakIdentityMap<>();
 
-    private TemporalBlockEntityPresentation() {}
+    private TemporalBlockEntityPresentation() {
+    }
 
     static void reset() {
         clocks = new WeakIdentityMap<>();

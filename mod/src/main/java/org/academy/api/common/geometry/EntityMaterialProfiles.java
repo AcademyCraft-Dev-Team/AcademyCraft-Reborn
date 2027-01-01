@@ -10,21 +10,24 @@ import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 
 public final class EntityMaterialProfiles {
+    public static final MaterialGrid HUMANOID = MaterialGrid.box(3, 12, 3, 13, 16, 13)
+            .union(MaterialGrid.box(4, 6, 5, 12, 12, 11))
+            .union(MaterialGrid.box(0, 6, 5, 4, 12, 11)).union(MaterialGrid.box(12, 6, 5, 16, 12, 11))
+            .union(MaterialGrid.box(4, 0, 5, 8, 6, 11)).union(MaterialGrid.box(9, 0, 5, 13, 6, 11));
     private static final Map<EntityType<?>, MaterialGrid> REGISTERED = new ConcurrentHashMap<>();
-    public static final MaterialGrid HUMANOID = MaterialGrid.box(3,12,3,13,16,13)
-            .union(MaterialGrid.box(4,6,5,12,12,11))
-            .union(MaterialGrid.box(0,6,5,4,12,11)).union(MaterialGrid.box(12,6,5,16,12,11))
-            .union(MaterialGrid.box(4,0,5,8,6,11)).union(MaterialGrid.box(9,0,5,13,6,11));
-    private static final MaterialGrid CREEPER = MaterialGrid.box(2,11,2,14,16,14)
-            .union(MaterialGrid.box(2,4,5,14,11,11))
-            .union(MaterialGrid.box(1,0,0,7,4,7)).union(MaterialGrid.box(9,0,0,15,4,7))
-            .union(MaterialGrid.box(1,0,9,7,4,16)).union(MaterialGrid.box(9,0,9,15,4,16));
+    private static final MaterialGrid CREEPER = MaterialGrid.box(2, 11, 2, 14, 16, 14)
+            .union(MaterialGrid.box(2, 4, 5, 14, 11, 11))
+            .union(MaterialGrid.box(1, 0, 0, 7, 4, 7)).union(MaterialGrid.box(9, 0, 0, 15, 4, 7))
+            .union(MaterialGrid.box(1, 0, 9, 7, 4, 16)).union(MaterialGrid.box(9, 0, 9, 15, 4, 16));
 
-    private EntityMaterialProfiles() {}
+    private EntityMaterialProfiles() {
+    }
 
     public static void register(EntityType<?> type, MaterialGrid grid) {
-        if (grid.count() == 0 || grid.components().size() != 1) throw new IllegalArgumentException("Expected a connected rig");
-        if (REGISTERED.putIfAbsent(type, grid) != null) throw new IllegalStateException("Duplicate material profile for "+type);
+        if (grid.count() == 0 || grid.components().size() != 1)
+            throw new IllegalArgumentException("Expected a connected rig");
+        if (REGISTERED.putIfAbsent(type, grid) != null)
+            throw new IllegalStateException("Duplicate material profile for " + type);
     }
 
     public static MaterialGrid original(LivingEntity target) {

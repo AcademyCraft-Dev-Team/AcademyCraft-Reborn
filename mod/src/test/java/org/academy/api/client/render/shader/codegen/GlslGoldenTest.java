@@ -39,6 +39,10 @@ class GlslGoldenTest {
     private SimpleNodeRegistry registry;
     private GlslNodeRegistry glslRegistry;
 
+    private static String normalizeLineEndings(String source) {
+        return source.replace("\r\n", "\n").replace('\r', '\n');
+    }
+
     @BeforeEach
     void setUp() {
         registry = new SimpleNodeRegistry();
@@ -69,10 +73,6 @@ class GlslGoldenTest {
         assertNotNull(stream, "missing golden resource " + resource + " (run with -Dgolden.update=true)");
         var expected = new String(stream.readAllBytes(), StandardCharsets.UTF_8);
         assertEquals(normalizeLineEndings(expected), normalizeLineEndings(source), "golden mismatch for " + name);
-    }
-
-    private static String normalizeLineEndings(String source) {
-        return source.replace("\r\n", "\n").replace('\r', '\n');
     }
 
     @Test

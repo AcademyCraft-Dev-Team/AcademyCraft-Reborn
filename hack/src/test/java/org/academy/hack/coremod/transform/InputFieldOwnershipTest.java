@@ -13,7 +13,21 @@ class InputFieldOwnershipTest {
     private static final String INPUT = "net/minecraft/client/player/ClientInput";
     private static final String DESC = "Lnet/minecraft/world/entity/player/Input;";
 
-    @Test void resolvesCustomInheritedOwnerWithoutTreatingShadowedStorageAsVanillaInput() {
+    private static FieldInsnNode write(String owner) {
+        return new FieldInsnNode(Opcodes.PUTFIELD, owner, "keyPresses", DESC);
+    }
+
+    private static ClassNode type(String name, String parent) {
+        var node = new ClassNode();
+        node.version = Opcodes.V17;
+        node.access = Opcodes.ACC_PUBLIC;
+        node.name = name;
+        node.superName = parent;
+        return node;
+    }
+
+    @Test
+    void resolvesCustomInheritedOwnerWithoutTreatingShadowedStorageAsVanillaInput() {
         var base = type("fixture/Base", INPUT);
         var resolver = new InputFieldOwnership(name -> {
             assertEquals("fixture.Base", name);
@@ -29,18 +43,11 @@ class InputFieldOwnershipTest {
         assertTrue(resolver.isInputField(shadowed, write(INPUT)));
     }
 
-    @Test void unavailableOwnerIsNotMistakenForInput() {
-        var resolver = new InputFieldOwnership(name -> { throw new ClassNotFoundException(name); });
+    @Test
+    void unavailableOwnerIsNotMistakenForInput() {
+        var resolver = new InputFieldOwnership(name -> {
+            throw new ClassNotFoundException(name);
+        });
         assertFalse(resolver.isInputField(type("fixture/Other", "java/lang/Object"), write("missing/Input")));
-    }
-
-    private static FieldInsnNode write(String owner) { return new FieldInsnNode(Opcodes.PUTFIELD, owner, "keyPresses", DESC); }
-    private static ClassNode type(String name, String parent) {
-        var node = new ClassNode();
-        node.version = Opcodes.V17;
-        node.access = Opcodes.ACC_PUBLIC;
-        node.name = name;
-        node.superName = parent;
-        return node;
     }
 }

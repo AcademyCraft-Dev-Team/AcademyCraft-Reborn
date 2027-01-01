@@ -5,13 +5,11 @@ import com.mojang.renderpearl.api.textures.GpuTextureView;
 import io.netty.buffer.ByteBuf;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
-import net.minecraft.client.multiplayer.ClientPacketListener;
 import net.minecraft.client.renderer.state.level.CameraRenderState;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.server.network.ServerGamePacketListenerImpl;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.ai.attributes.AttributeInstance;
 import net.minecraft.world.entity.ai.attributes.AttributeModifier;
@@ -33,33 +31,28 @@ import org.academy.api.client.render.vfxgraph.runtime.VfxGraphManager;
 import org.academy.api.client.render.vfxgraph.shape.FirstPersonHandSurfaceSampler;
 import org.academy.api.client.render.vfxgraph.shape.HumanoidSurfaceSampler;
 import org.academy.api.client.resources.R;
-import org.academy.api.common.ability.AbilityLevel;
-import org.academy.api.common.ability.DevCondition;
-import org.academy.api.common.ability.Skill;
-import org.academy.api.common.ability.SkillCastPoseId;
-import org.academy.api.common.ability.SyncTypes;
+import org.academy.api.common.ability.*;
 import org.academy.api.common.ability.data.SkillData;
 import org.academy.api.common.ability.data.SkillDataSerializer;
+import org.academy.api.common.ability.effect.TimedSkillEffectRuntime;
 import org.academy.api.common.gson.TypeHandler;
 import org.academy.api.server.ability.AbilityCastPresentation;
 import org.academy.api.server.util.ServerPlayerUtil;
 import org.academy.api.server.vanilla.MinecraftServerContext;
+import org.academy.internal.client.render.effect.VfxContexts;
 import org.academy.internal.common.ability.AbilityCategories;
 import org.academy.internal.common.ability.SkillNames;
 import org.academy.internal.common.ability.Skills;
-import org.academy.api.common.ability.effect.TimedSkillEffectRuntime;
-import org.academy.internal.common.network.PacketTypes;
 import org.academy.internal.common.skilldata.BioelectricSurgeData;
 import org.academy.internal.common.sounds.SkillSounds;
 import org.academy.internal.server.ability.AbilitySystemServer;
 import org.jspecify.annotations.Nullable;
 import org.misaka.MisakaNetworkClient;
 import org.misaka.MisakaNetworkServer;
-import org.misaka.api.common.network.ThreadType;
-import org.misaka.api.common.network.annotation.PacketTarget;
 import org.misaka.api.common.network.annotation.SubscribePacket;
-import org.misaka.api.common.network.packet.Packet;
-import org.misaka.api.common.network.packet.PacketType;
+import org.misaka.api.common.network.packet.Clientbound;
+import org.misaka.api.common.network.packet.Serverbound;
+import org.misaka.api.server.network.ServerReceiveContext;
 
 import java.util.*;
 
@@ -96,6 +89,7 @@ public final class BioelectricOperation extends Skill {
         AcademyCraftConfig.registerTypeHandler(key, Client.Config.Action.INSTANCE);
         Client.CONFIG = AcademyCraftClient.Config.INSTANCE.getConfig(key);
         MisakaNetworkClient.NETWORK_MANAGER.register(SurfacePacket.Handler.class);
+        VfxContexts.onWorldReset(Client.SurfaceVisuals::clear);
         InputSystem.addKeyBinding(
                 Client.KEY_NAME_TOGGLE,
                 Client.CONFIG.getKeyBinding(
@@ -205,11 +199,7 @@ public final class BioelectricOperation extends Skill {
             @SubscribeEvent
             public static void tick(ClientTickEvent.Post ignored) {
                 resetWorld();
-                if (world == null) {
-                    VISUALS.values().forEach(visual -> visual.effect.stop());
-                    VISUALS.clear();
-                    return;
-                }
+                if (world == null) return;
                 var now = world.getGameTime();
                 var iterator = VISUALS.entrySet().iterator();
                 while (iterator.hasNext()) {
@@ -226,10 +216,15 @@ public final class BioelectricOperation extends Skill {
             private static void resetWorld() {
                 var next = Minecraft.getInstance().level;
                 if (next == world) return;
+                clear();
+                world = next;
+            }
+
+            private static void clear() {
+                world = null;
                 VISUALS.values().forEach(visual -> visual.effect.stop());
                 VISUALS.clear();
                 HandVisuals.disable();
-                world = next;
             }
 
             private static void remove(int entityId) {
@@ -266,10 +261,9 @@ public final class BioelectricOperation extends Skill {
 
             static void disable() {
                 enabled = false;
-                if (effect != null) {
-                    effect.close();
-                    effect = null;
-                }
+                var previous = effect;
+                effect = null;
+                if (previous != null) previous.close();
             }
 
             public static void render(GpuTextureView target, GpuTextureView depth, CameraRenderState state) {
@@ -299,7 +293,7 @@ public final class BioelectricOperation extends Skill {
 
             public static boolean hasGlow() {
                 var minecraft = Minecraft.getInstance();
-                return enabled && effect != null && minecraft.player != null
+                return enabled && effect != null && effect.hasArcs() && minecraft.player != null
                         && minecraft.options.getCameraType().isFirstPerson();
             }
         }
@@ -329,12 +323,13 @@ public final class BioelectricOperation extends Skill {
         }
 
         @SubscribePacket
-        public static void handle(TogglePacket packet) {
-            var player = packet.getPacketListener().getPlayer();
+        public static void handle(TogglePacket packet, ServerReceiveContext received) {
+            var player = received.player();
             var skill = Skills.BIOELECTRIC_OPERATION.get();
             var wasEnabled = skill.isEnabled(player);
             skill.toggle(player);
-            if (wasEnabled != skill.isEnabled(player)) (wasEnabled ? SkillSounds.BIOELECTRIC_OPERATION_OFF : SkillSounds.BIOELECTRIC_OPERATION_ON).play(player);
+            if (wasEnabled != skill.isEnabled(player))
+                (wasEnabled ? SkillSounds.BIOELECTRIC_OPERATION_OFF : SkillSounds.BIOELECTRIC_OPERATION_ON).play(player);
             if (!wasEnabled && skill.isEnabled(player)) {
                 AbilityCastPresentation.triggerPose(player, SkillCastPoseId.ELECTRO_BIO_OVERDRIVE, 10);
             }
@@ -450,22 +445,15 @@ public final class BioelectricOperation extends Skill {
         }
     }
 
-    @PacketTarget(ThreadType.SERVER)
-    public static final class TogglePacket extends Packet<ServerGamePacketListenerImpl, TogglePacket> {
+    public static final class TogglePacket implements Serverbound {
         public static final TogglePacket INSTANCE = new TogglePacket();
         public static final StreamCodec<ByteBuf, TogglePacket> CODEC = StreamCodec.unit(INSTANCE);
 
         private TogglePacket() {
         }
-
-        @Override
-        public PacketType<ServerGamePacketListenerImpl, TogglePacket> getPacketType() {
-            return PacketTypes.BIOELECTRIC_OPERATION_TOGGLE.get();
-        }
     }
 
-    @PacketTarget(ThreadType.CLIENT)
-    public static final class SurfacePacket extends Packet<ClientPacketListener, SurfacePacket> {
+    public static final class SurfacePacket implements Clientbound {
         public static final StreamCodec<ByteBuf, SurfacePacket> CODEC = StreamCodec.of(
                 (buffer, packet) -> {
                     Identifier.STREAM_CODEC.encode(buffer, packet.dimension);
@@ -501,11 +489,6 @@ public final class BioelectricOperation extends Skill {
                     MisakaNetworkServer.send(observer, packet);
                 }
             }
-        }
-
-        @Override
-        public PacketType<ClientPacketListener, SurfacePacket> getPacketType() {
-            return PacketTypes.BIOELECTRIC_OPERATION_SURFACE.get();
         }
 
         public static final class Handler {

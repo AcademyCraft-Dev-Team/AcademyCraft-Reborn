@@ -33,130 +33,6 @@ public final class JsonGraphCodec implements GraphCodec {
         this.migrations = migrations;
     }
 
-    @Override
-    public JsonObject encode(Graph graph) {
-        var root = new JsonObject();
-        root.addProperty(GraphSchemaVersion.VERSION_FIELD, GraphSchemaVersion.CURRENT);
-        root.addProperty("id", graph.id());
-
-        var params = new JsonArray();
-        for (var p : graph.parameters()) {
-            var o = new JsonObject();
-            o.addProperty("id", p.id());
-            o.addProperty("name", p.name());
-            o.addProperty("type", p.type().name());
-            o.add("default", encodeValue(p.defaultValue()));
-            p.range().ifPresent(r -> {
-                o.addProperty("min", r.min());
-                o.addProperty("max", r.max());
-            });
-            params.add(o);
-        }
-        root.add("parameters", params);
-
-        var nodes = new JsonArray();
-        for (var n : graph.nodes()) {
-            var o = new JsonObject();
-            o.addProperty("id", n.id());
-            o.addProperty("type", n.type());
-            o.addProperty("x", n.x());
-            o.addProperty("y", n.y());
-            var props = new JsonObject();
-            n.properties().forEach(props::addProperty);
-            o.add("properties", props);
-            nodes.add(o);
-        }
-        root.add("nodes", nodes);
-
-        var edges = new JsonArray();
-        for (var e : graph.edges()) {
-            var o = new JsonObject();
-            o.add("from", encodePortRef(e.from()));
-            o.add("to", encodePortRef(e.to()));
-            edges.add(o);
-        }
-        root.add("edges", edges);
-
-        var outputs = new JsonArray();
-        graph.outputs().forEach(outputs::add);
-        root.add("outputs", outputs);
-
-        return root;
-    }
-
-    @Override
-    public Graph decode(JsonObject json) {
-        var migrated = GraphMigrations.apply(json, migrations);
-        var id = migrated.get("id").getAsString();
-
-        var params = new ArrayList<GraphParameter>();
-        for (var el : migrated.getAsJsonArray("parameters")) {
-            params.add(decodeParameter(el.getAsJsonObject()));
-        }
-
-        var nodes = new ArrayList<GraphNode>();
-        for (var el : migrated.getAsJsonArray("nodes")) {
-            nodes.add(decodeNode(el.getAsJsonObject()));
-        }
-
-        var edges = new ArrayList<Edge>();
-        for (var el : migrated.getAsJsonArray("edges")) {
-            edges.add(decodeEdge(el.getAsJsonObject()));
-        }
-
-        var outputs = new ArrayList<String>();
-        for (var el : migrated.getAsJsonArray("outputs")) {
-            outputs.add(el.getAsString());
-        }
-
-        return new Graph(id, nodes, edges, params, outputs);
-    }
-
-    private GraphNode decodeNode(JsonObject o) {
-        var id = o.get("id").getAsString();
-        var typeId = o.get("type").getAsString();
-        var x = o.get("x").getAsFloat();
-        var y = o.get("y").getAsFloat();
-
-        Map<String, String> props = new LinkedHashMap<>();
-        var propsEl = o.get("properties");
-        if (propsEl != null && propsEl.isJsonObject()) {
-            for (var entry : propsEl.getAsJsonObject().entrySet()) {
-                props.put(entry.getKey(), entry.getValue().getAsString());
-            }
-        }
-
-        return new GraphNode(id, typeId, props, derivePorts(typeId), x, y);
-    }
-
-    private List<Port> derivePorts(String typeId) {
-        var type = registry.find(typeId);
-        if (type == null) {
-            return List.of();
-        }
-        var ports = new ArrayList<Port>(type.ports().size());
-        for (var spec : type.ports()) {
-            ports.add(new Port(spec.id(), spec.name(), spec.direction(), spec.type(), spec.defaultValue()));
-        }
-        return ports;
-    }
-
-    private GraphParameter decodeParameter(JsonObject o) {
-        var id = o.get("id").getAsString();
-        var name = o.get("name").getAsString();
-        var type = ValueType.valueOf(o.get("type").getAsString());
-        var defaultValue = decodeValue(o.getAsJsonObject("default"));
-        Optional<GraphParameter.Range> range = Optional.empty();
-        if (o.has("min") && o.has("max")) {
-            range = Optional.of(new GraphParameter.Range(o.get("min").getAsDouble(), o.get("max").getAsDouble()));
-        }
-        return new GraphParameter(id, name, type, defaultValue, range);
-    }
-
-    private Edge decodeEdge(JsonObject o) {
-        return new Edge(decodePortRef(o.getAsJsonObject("from")), decodePortRef(o.getAsJsonObject("to")));
-    }
-
     private static JsonObject encodePortRef(Edge.PortRef ref) {
         var o = new JsonObject();
         o.addProperty("nodeId", ref.nodeId());
@@ -289,5 +165,129 @@ public final class JsonGraphCodec implements GraphCodec {
                     o.get("b").getAsFloat(), o.get("a").getAsFloat()));
         }
         return new Gradient(stops);
+    }
+
+    @Override
+    public JsonObject encode(Graph graph) {
+        var root = new JsonObject();
+        root.addProperty(GraphSchemaVersion.VERSION_FIELD, GraphSchemaVersion.CURRENT);
+        root.addProperty("id", graph.id());
+
+        var params = new JsonArray();
+        for (var p : graph.parameters()) {
+            var o = new JsonObject();
+            o.addProperty("id", p.id());
+            o.addProperty("name", p.name());
+            o.addProperty("type", p.type().name());
+            o.add("default", encodeValue(p.defaultValue()));
+            p.range().ifPresent(r -> {
+                o.addProperty("min", r.min());
+                o.addProperty("max", r.max());
+            });
+            params.add(o);
+        }
+        root.add("parameters", params);
+
+        var nodes = new JsonArray();
+        for (var n : graph.nodes()) {
+            var o = new JsonObject();
+            o.addProperty("id", n.id());
+            o.addProperty("type", n.type());
+            o.addProperty("x", n.x());
+            o.addProperty("y", n.y());
+            var props = new JsonObject();
+            n.properties().forEach(props::addProperty);
+            o.add("properties", props);
+            nodes.add(o);
+        }
+        root.add("nodes", nodes);
+
+        var edges = new JsonArray();
+        for (var e : graph.edges()) {
+            var o = new JsonObject();
+            o.add("from", encodePortRef(e.from()));
+            o.add("to", encodePortRef(e.to()));
+            edges.add(o);
+        }
+        root.add("edges", edges);
+
+        var outputs = new JsonArray();
+        graph.outputs().forEach(outputs::add);
+        root.add("outputs", outputs);
+
+        return root;
+    }
+
+    @Override
+    public Graph decode(JsonObject json) {
+        var migrated = GraphMigrations.apply(json, migrations);
+        var id = migrated.get("id").getAsString();
+
+        var params = new ArrayList<GraphParameter>();
+        for (var el : migrated.getAsJsonArray("parameters")) {
+            params.add(decodeParameter(el.getAsJsonObject()));
+        }
+
+        var nodes = new ArrayList<GraphNode>();
+        for (var el : migrated.getAsJsonArray("nodes")) {
+            nodes.add(decodeNode(el.getAsJsonObject()));
+        }
+
+        var edges = new ArrayList<Edge>();
+        for (var el : migrated.getAsJsonArray("edges")) {
+            edges.add(decodeEdge(el.getAsJsonObject()));
+        }
+
+        var outputs = new ArrayList<String>();
+        for (var el : migrated.getAsJsonArray("outputs")) {
+            outputs.add(el.getAsString());
+        }
+
+        return new Graph(id, nodes, edges, params, outputs);
+    }
+
+    private GraphNode decodeNode(JsonObject o) {
+        var id = o.get("id").getAsString();
+        var typeId = o.get("type").getAsString();
+        var x = o.get("x").getAsFloat();
+        var y = o.get("y").getAsFloat();
+
+        Map<String, String> props = new LinkedHashMap<>();
+        var propsEl = o.get("properties");
+        if (propsEl != null && propsEl.isJsonObject()) {
+            for (var entry : propsEl.getAsJsonObject().entrySet()) {
+                props.put(entry.getKey(), entry.getValue().getAsString());
+            }
+        }
+
+        return new GraphNode(id, typeId, props, derivePorts(typeId), x, y);
+    }
+
+    private List<Port> derivePorts(String typeId) {
+        var type = registry.find(typeId);
+        if (type == null) {
+            return List.of();
+        }
+        var ports = new ArrayList<Port>(type.ports().size());
+        for (var spec : type.ports()) {
+            ports.add(new Port(spec.id(), spec.name(), spec.direction(), spec.type(), spec.defaultValue()));
+        }
+        return ports;
+    }
+
+    private GraphParameter decodeParameter(JsonObject o) {
+        var id = o.get("id").getAsString();
+        var name = o.get("name").getAsString();
+        var type = ValueType.valueOf(o.get("type").getAsString());
+        var defaultValue = decodeValue(o.getAsJsonObject("default"));
+        Optional<GraphParameter.Range> range = Optional.empty();
+        if (o.has("min") && o.has("max")) {
+            range = Optional.of(new GraphParameter.Range(o.get("min").getAsDouble(), o.get("max").getAsDouble()));
+        }
+        return new GraphParameter(id, name, type, defaultValue, range);
+    }
+
+    private Edge decodeEdge(JsonObject o) {
+        return new Edge(decodePortRef(o.getAsJsonObject("from")), decodePortRef(o.getAsJsonObject("to")));
     }
 }

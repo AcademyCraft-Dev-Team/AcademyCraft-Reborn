@@ -9,6 +9,11 @@ import static org.junit.jupiter.api.Assertions.*;
 class StructureMotionStateTest {
     private static final StructurePose POSE = StructurePose.identity(new Vec3(29_999_000.125, 80, -29_999_000.25));
 
+    private static StructureMotionState state(Vec3 linear, Vec3 angular, Vec3 center, double mass,
+                                              long revision, long epoch) {
+        return new StructureMotionState(POSE, linear, angular, center, mass, false, revision, epoch);
+    }
+
     @Test
     void snapshotPreservesGridOriginSeparateFromCenterOfMassAndRuntimeVersions() {
         var state = state(new Vec3(1, 0, 0), new Vec3(0, 0, 2),
@@ -47,10 +52,5 @@ class StructureMotionStateTest {
                 new AABB(-Double.MAX_VALUE, 0, 0, Double.MAX_VALUE, 1, 1)}) {
             assertThrows(IllegalArgumentException.class, () -> StructurePhysics.requireBounds(bounds));
         }
-    }
-
-    private static StructureMotionState state(Vec3 linear, Vec3 angular, Vec3 center, double mass,
-                                               long revision, long epoch) {
-        return new StructureMotionState(POSE, linear, angular, center, mass, false, revision, epoch);
     }
 }

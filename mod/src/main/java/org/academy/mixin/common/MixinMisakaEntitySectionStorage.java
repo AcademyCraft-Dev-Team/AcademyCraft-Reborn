@@ -16,8 +16,14 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 @Mixin(EntitySectionStorage.class)
 public abstract class MixinMisakaEntitySectionStorage<T extends EntityAccess> {
-    @Shadow @Final @Mutable private Long2ObjectMap<EntitySection<T>> sections;
-    @Shadow @Final @Mutable private LongSortedSet sectionIds;
+    @Shadow
+    @Final
+    @Mutable
+    private Long2ObjectMap<EntitySection<T>> sections;
+    @Shadow
+    @Final
+    @Mutable
+    private LongSortedSet sectionIds;
 
     @Inject(method = "<init>", at = @At("RETURN"))
     private void academy$guardMisakaWholeSections(CallbackInfo ignoredCi) {

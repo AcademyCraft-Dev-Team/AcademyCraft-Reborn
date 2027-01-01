@@ -15,7 +15,9 @@ import org.spongepowered.asm.mixin.injection.At;
 
 @Mixin(LevelChunk.class)
 abstract class MixinTemporalBlockChanges {
-    @Shadow @Final private Level level;
+    @Shadow
+    @Final
+    private Level level;
 
     @ModifyExpressionValue(method = "setBlockState", at = @At(value = "INVOKE",
             target = "Lnet/minecraft/world/level/chunk/LevelChunkSection;setBlockState(IIILnet/minecraft/world/level/block/state/BlockState;)Lnet/minecraft/world/level/block/state/BlockState;"))

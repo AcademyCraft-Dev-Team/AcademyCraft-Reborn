@@ -1,18 +1,14 @@
 package org.academy.internal.common.ability.program;
 
-import org.academy.api.common.ability.program.compile.CompiledProgram;
-import org.academy.internal.common.ability.program.registry.ProgramExecutorLookup;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.MinecraftServer;
+import org.academy.api.common.ability.program.compile.CompiledProgram;
 import org.academy.api.server.time.TemporalApi;
+import org.academy.internal.common.ability.program.registry.ProgramExecutorLookup;
 import org.academy.internal.server.time.TemporalRuntime;
 import org.jspecify.annotations.Nullable;
 
-import java.util.HashMap;
-import java.util.IdentityHashMap;
-import java.util.List;
-import java.util.Map;
-import java.util.UUID;
+import java.util.*;
 
 public final class ServerProgramScheduler {
     private static final Map<MinecraftServer, SchedulerState> SCHEDULERS =
@@ -64,8 +60,6 @@ public final class ServerProgramScheduler {
         var invocation = frame.invocation().orElse(null);
         return invocation == null ? null : new Observation(observed.session(), frame, invocation);
     }
-
-    record Observation(ProgramVm.Session session, ProgramExecutionFrame frame, ProgramInvocationContext invocation) {}
 
     public static boolean resume(
             MinecraftServer server,
@@ -127,6 +121,9 @@ public final class ServerProgramScheduler {
         if (server == null || !server.isSameThread()) {
             throw new IllegalStateException("Ability programs must be scheduled on the server thread");
         }
+    }
+
+    record Observation(ProgramVm.Session session, ProgramExecutionFrame frame, ProgramInvocationContext invocation) {
     }
 
     private static final class SchedulerState {

@@ -62,30 +62,6 @@ public final class ChunkMapViewService {
     private ChunkMapViewService() {
     }
 
-    private record EntityAdvertisement(String dimensionId, UUID entityUuid) {
-    }
-
-    private static final class ViewSession {
-        private final UUID player;
-        private @Nullable ResourceKey<Level> dimension;
-        private @Nullable ChunkLeapRegion region;
-        private int epoch;
-        private int entityIntervalTicks = ENTITY_INTERVAL_TICKS;
-
-        private final ArrayDeque<ChunkPos> pending = new ArrayDeque<>();
-
-        private final Map<ChunkPos, Long> awaiting = new HashMap<>();
-        private long lastEntityTick;
-        private long lastStatusTick;
-        private final Map<StructureRef, Integer> structureMarkerIds = new HashMap<>();
-        private final Map<StructureRef, UUID> advertisedStructures = new HashMap<>();
-        private int nextStructureMarker = Integer.MAX_VALUE;
-
-        private ViewSession(UUID player) {
-            this.player = player;
-        }
-    }
-
     public static void onViewRequest(@Nullable ServerPlayer player, ChunkLeapPackets.@Nullable ViewRequestPacket packet) {
         if (player == null || packet == null || packet.region() == null) return;
         var server = ServerHost.server(player.level());
@@ -328,10 +304,12 @@ public final class ChunkMapViewService {
                             new ProgramStructureReference(body.reference(), body.runtimeId())));
                 }
             }
-        } catch (IllegalStateException unavailable) { session.advertisedStructures.clear(); }
+        } catch (IllegalStateException unavailable) {
+            session.advertisedStructures.clear();
+        }
         session.structureMarkerIds.keySet().retainAll(session.advertisedStructures.keySet());
         var dimensionId = level.dimension().identifier().toString();
-        MisakaNetworkServer.send(player, new ChunkLeapPackets.EntitiesPacket(dimensionId, markers));
+        MisakaNetworkServer.send(player, new ChunkLeapPackets.EntitiesPacket(dimensionId, session.epoch, markers));
         rememberEntityAdvertisements(player.getUUID(), dimensionId, markers, tick);
     }
 
@@ -361,7 +339,7 @@ public final class ChunkMapViewService {
     }
 
     public static boolean advertisedStructure(ServerPlayer player,
-            ProgramStructureReference target) {
+                                              ProgramStructureReference target) {
         var session = SESSIONS.get(player.getUUID());
         return session != null && session.dimension != null
                 && session.dimension.identifier().equals(target.reference().dimension())
@@ -397,7 +375,7 @@ public final class ChunkMapViewService {
             }
         }
         MisakaNetworkServer.send(player, new ChunkLeapPackets.ViewStatusPacket(
-                dimension.identifier().toString(), loaded, total));
+                dimension.identifier().toString(), session.epoch, loaded, total));
     }
 
     private static void releaseSession(ViewSession session) {
@@ -429,5 +407,27 @@ public final class ChunkMapViewService {
         var session = SESSIONS.remove(player.getUUID());
         if (session != null) releaseSession(session);
         ChunkTicketLeaseManager.release(ChunkTicketLeaseManager.preloadOwner(player.getUUID()));
+    }
+
+    private record EntityAdvertisement(String dimensionId, UUID entityUuid) {
+    }
+
+    private static final class ViewSession {
+        private final UUID player;
+        private final ArrayDeque<ChunkPos> pending = new ArrayDeque<>();
+        private final Map<ChunkPos, Long> awaiting = new HashMap<>();
+        private final Map<StructureRef, Integer> structureMarkerIds = new HashMap<>();
+        private final Map<StructureRef, UUID> advertisedStructures = new HashMap<>();
+        private @Nullable ResourceKey<Level> dimension;
+        private @Nullable ChunkLeapRegion region;
+        private int epoch;
+        private int entityIntervalTicks = ENTITY_INTERVAL_TICKS;
+        private long lastEntityTick;
+        private long lastStatusTick;
+        private int nextStructureMarker = Integer.MAX_VALUE;
+
+        private ViewSession(UUID player) {
+            this.player = player;
+        }
     }
 }

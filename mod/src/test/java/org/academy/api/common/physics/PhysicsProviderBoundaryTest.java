@@ -9,6 +9,10 @@ import java.util.*;
 import static org.junit.jupiter.api.Assertions.*;
 
 class PhysicsProviderBoundaryTest {
+    private static PhysicsObjectRef reference(UUID world, long epoch, PhysicsObjectRef.Kind kind) {
+        return new PhysicsObjectRef("test:provider", world, epoch, UUID.randomUUID(), 1, kind);
+    }
+
     @Test
     void rejectedResultCannotContainAWorldOrSuccessfulPayload() {
         assertThrows(IllegalArgumentException.class, () -> new PhysicsResult<>(
@@ -164,14 +168,10 @@ class PhysicsProviderBoundaryTest {
                     Set.of(PhysicsObjectRef.Kind.RIGID), true, List.of(first, foreign), 4));
             assertThrows(IllegalArgumentException.class, () -> new PhysicsProvider.TerrainPublication(
                     1, UUID.randomUUID(), 0, 1, List.of(), List.of(
-                            new PhysicsProvider.CoverageAssignment(first, Set.of("0:4:0")),
-                            new PhysicsProvider.CoverageAssignment(foreign, Set.of("0:4:0")))));
+                    new PhysicsProvider.CoverageAssignment(first, Set.of("0:4:0")),
+                    new PhysicsProvider.CoverageAssignment(foreign, Set.of("0:4:0")))));
             assertThrows(IllegalArgumentException.class, () -> new PhysicsProvider.TerrainReceipt(
                     1, UUID.randomUUID(), 1, Set.of(first), Set.of(foreign)));
         }
-    }
-
-    private static PhysicsObjectRef reference(UUID world, long epoch, PhysicsObjectRef.Kind kind) {
-        return new PhysicsObjectRef("test:provider", world, epoch, UUID.randomUUID(), 1, kind);
     }
 }

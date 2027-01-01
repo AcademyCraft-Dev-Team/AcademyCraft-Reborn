@@ -17,14 +17,16 @@ import java.util.Map;
 import java.util.WeakHashMap;
 
 public final class DarkmatterGraphEffects {
-    private record RepairPulse(long tick, int parts) { }
     private static final Map<LivingEntity, RepairPulse> REPAIR_PULSES = new WeakHashMap<>();
-    private DarkmatterGraphEffects() { }
+
+    private DarkmatterGraphEffects() {
+    }
 
     public static void interference(LivingEntity actor, float range) {
         var cone = new DirectionalArea.Cone(range, Math.cos(Math.toRadians(40)));
         interference(actor, new DirectionalArea(actor.getEyePosition(), actor.getLookAngle(), cone, cone));
     }
+
     public static void interference(LivingEntity actor, DirectionalArea area) {
         if (!(actor.level() instanceof ServerLevel level)) return;
         var phase = actor instanceof ServerPlayer player ? DarkmatterPhase.weights(player) : new DarkmatterPhase.Weights(.5f, .5f, 0);
@@ -34,17 +36,30 @@ public final class DarkmatterGraphEffects {
                 actor.getUUID().getLeastSignificantBits(), area, phase.alpha(), phase.beta(), phase.gamma(),
                 0, area.direction()).broadcast(level);
     }
-    public static void stopInterference(LivingEntity actor) { attached(actor, Kind.INTERFERENCE, false, 0, 0); }
-    public static void lightContact(LivingEntity target) { attached(target, Kind.CONTACT, true, 0, 0); }
+
+    public static void stopInterference(LivingEntity actor) {
+        attached(actor, Kind.INTERFERENCE, false, 0, 0);
+    }
+
+    public static void lightContact(LivingEntity target) {
+        attached(target, Kind.CONTACT, true, 0, 0);
+    }
 
     public static void generation(LivingEntity actor, boolean erase) {
         attached(actor, erase ? Kind.ELIMINATION : Kind.GENERATION, true, 0, 0);
     }
+
     public static void stopGeneration(LivingEntity actor, boolean erase) {
         attached(actor, erase ? Kind.ELIMINATION : Kind.GENERATION, false, 0, 0);
     }
-    public static void phaseTuning(LivingEntity actor) { attached(actor, Kind.PHASE_TUNING, true, 0, 0); }
-    public static void stopPhaseTuning(LivingEntity actor) { attached(actor, Kind.PHASE_TUNING, false, 0, 0); }
+
+    public static void phaseTuning(LivingEntity actor) {
+        attached(actor, Kind.PHASE_TUNING, true, 0, 0);
+    }
+
+    public static void stopPhaseTuning(LivingEntity actor) {
+        attached(actor, Kind.PHASE_TUNING, false, 0, 0);
+    }
 
     public static void shaping(LivingEntity actor, int shape, float alphaRatio) {
         if (!(actor.level() instanceof ServerLevel level)) return;
@@ -54,8 +69,13 @@ public final class DarkmatterGraphEffects {
                 Math.clamp(shape, 0, 10), actor.getLookAngle()).broadcast(level);
     }
 
-    public static void summon(LivingEntity creature) { attached(creature, Kind.SUMMON, true, 0, 0); }
-    public static void creatureContact(LivingEntity target) { attached(target, Kind.CREATURE_CONTACT, true, 0, 0); }
+    public static void summon(LivingEntity creature) {
+        attached(creature, Kind.SUMMON, true, 0, 0);
+    }
+
+    public static void creatureContact(LivingEntity target) {
+        attached(target, Kind.CREATURE_CONTACT, true, 0, 0);
+    }
 
     public static void dismiss(LivingEntity creature) {
         if (!(creature.level() instanceof ServerLevel level)) return;
@@ -77,9 +97,15 @@ public final class DarkmatterGraphEffects {
                 null, phase.alpha(), phase.beta(), phase.gamma(), reverse < 0 ? -1 : 1, direction, null, rollRadians)
                 .broadcast(level);
     }
-    public static void wingStrike(LivingEntity actor) { attached(actor, Kind.WING_STRIKE, true, 2.2f, 0); }
 
-    public static void repair(LivingEntity subject) { repair(subject, RepairVisualParts.BODY); }
+    public static void wingStrike(LivingEntity actor) {
+        attached(actor, Kind.WING_STRIKE, true, 2.2f, 0);
+    }
+
+    public static void repair(LivingEntity subject) {
+        repair(subject, RepairVisualParts.BODY);
+    }
+
     public static void repair(LivingEntity subject, int parts) {
         parts &= RepairVisualParts.ALL;
         if (parts == 0) return;
@@ -97,7 +123,9 @@ public final class DarkmatterGraphEffects {
         attached(subject, Kind.REPAIR, true, 0, parts);
     }
 
-    public static void disassemble(LivingEntity subject) { attached(subject, Kind.DISASSEMBLE, true, 0, 0); }
+    public static void disassemble(LivingEntity subject) {
+        attached(subject, Kind.DISASSEMBLE, true, 0, 0);
+    }
 
     public static void disassemble(LivingEntity actor, LivingEntity subject, Vec3 impact) {
         var normal = impact.subtract(subject.getBoundingBox().getCenter());
@@ -108,7 +136,8 @@ public final class DarkmatterGraphEffects {
 
     public static void disassemble(LivingEntity actor, LivingEntity subject, Vec3 impact, Vec3 normal) {
         if (!(subject.level() instanceof ServerLevel level) || actor.level() != level) return;
-        if (!Double.isFinite(impact.lengthSqr()) || !Double.isFinite(normal.lengthSqr()) || normal.lengthSqr() < 1e-12) return;
+        if (!Double.isFinite(impact.lengthSqr()) || !Double.isFinite(normal.lengthSqr()) || normal.lengthSqr() < 1e-12)
+            return;
         var phase = phase(actor);
         var box = subject.getBoundingBox();
         double x = Math.clamp(impact.x, box.minX, box.maxX);
@@ -141,7 +170,7 @@ public final class DarkmatterGraphEffects {
     }
 
     public static void disassembleBlock(ServerLevel level, BlockPos position,
-                                       @Nullable LivingEntity actor) {
+                                        @Nullable LivingEntity actor) {
         int faces = 0;
         for (var face : Direction.values()) {
             if (!level.getBlockState(position.relative(face)).isSolidRender()) faces |= 1 << face.ordinal();
@@ -170,5 +199,8 @@ public final class DarkmatterGraphEffects {
 
     private static DarkmatterPhase.Weights phase(LivingEntity actor) {
         return actor instanceof ServerPlayer player ? DarkmatterPhase.weights(player) : new DarkmatterPhase.Weights(.5f, .5f, 0);
+    }
+
+    private record RepairPulse(long tick, int parts) {
     }
 }

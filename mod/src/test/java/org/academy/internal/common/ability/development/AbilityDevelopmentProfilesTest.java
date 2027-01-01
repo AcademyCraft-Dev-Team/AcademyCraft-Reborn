@@ -1,7 +1,7 @@
 package org.academy.internal.common.ability.development;
 
-import org.academy.api.common.ability.development.AbilityDevelopmentProfiles;
 import org.academy.api.common.ability.AbilityFactorProfile;
+import org.academy.api.common.ability.development.AbilityDevelopmentProfiles;
 import org.academy.internal.common.ability.accelerator.Accelerator;
 import org.academy.internal.common.ability.aeromanip.Aeromanip;
 import org.academy.internal.common.ability.electromaster.Electromaster;

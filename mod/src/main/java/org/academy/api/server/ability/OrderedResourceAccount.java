@@ -16,27 +16,36 @@ public final class OrderedResourceAccount implements AbilityResourceAccount {
         this.recoveryTarget = recoveryTarget;
     }
 
-    @Override public double current() {
+    private static void rollback(List<Debit> payments) {
+        for (int index = payments.size() - 1; index >= 0; index--) payments.get(index).rollback();
+    }
+
+    @Override
+    public double current() {
         return sources.get().stream().mapToDouble(AbilityResourceAccount::current).sum();
     }
 
-    @Override public double capacity() {
+    @Override
+    public double capacity() {
         return sources.get().stream().mapToDouble(AbilityResourceAccount::capacity).sum();
     }
 
-    @Override public double recover(double amount) {
+    @Override
+    public double recover(double amount) {
         if (!Double.isFinite(amount) || amount <= 0) return 0;
         return recoveryTarget.recover(amount);
     }
 
-    @Override public boolean tryConsume(double amount) {
+    @Override
+    public boolean tryConsume(double amount) {
         var payment = debit(amount);
         if (payment == null) return false;
         payment.commit();
         return true;
     }
 
-    @Override public @Nullable Debit debit(double amount) {
+    @Override
+    public @Nullable Debit debit(double amount) {
         if (!Double.isFinite(amount) || amount < 0) return null;
         var accounts = List.copyOf(sources.get());
         if (accounts.stream().mapToDouble(AbilityResourceAccount::current).sum() + EPSILON < amount) return null;
@@ -59,21 +68,25 @@ public final class OrderedResourceAccount implements AbilityResourceAccount {
         }
         return new Debit() {
             private boolean completed;
-            @Override public double amount() { return amount; }
-            @Override public void commit() {
+
+            @Override
+            public double amount() {
+                return amount;
+            }
+
+            @Override
+            public void commit() {
                 if (completed) return;
                 completed = true;
                 payments.forEach(Debit::commit);
             }
-            @Override public void rollback() {
+
+            @Override
+            public void rollback() {
                 if (completed) return;
                 completed = true;
                 OrderedResourceAccount.rollback(payments);
             }
         };
-    }
-
-    private static void rollback(List<Debit> payments) {
-        for (int index = payments.size() - 1; index >= 0; index--) payments.get(index).rollback();
     }
 }

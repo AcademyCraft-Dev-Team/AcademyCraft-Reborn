@@ -6,12 +6,39 @@ import org.joml.Quaternionf;
 import org.joml.Vector3f;
 import org.junit.jupiter.api.Test;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertNull;
-import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.*;
 
 class JointBendFieldTest {
+    private static void verifyNonInvertingInnerFace(
+            JointBendField field, float minY, float maxY, float faceZ, Vector3f origNormal, String label
+    ) {
+        float[] rings = ArticulatedLimbDeformer.RING_T;
+        Vector3f p0 = new Vector3f(), p1 = new Vector3f(), p2 = new Vector3f(), p3 = new Vector3f();
+        Vector3f refNorm = new Vector3f();
+        for (int i = 0; i < rings.length - 1; i++) {
+            float y0 = Mth.lerp(rings[i], minY, maxY);
+            float y1 = Mth.lerp(rings[i + 1], minY, maxY);
+
+            float xA = origNormal.z < 0 ? -2.0f : 2.0f;
+            float xB = -xA;
+            field.deformPoint(xA, y0, faceZ, 0.0f, 0.0f, p0);
+            field.deformPoint(xB, y0, faceZ, 0.0f, 0.0f, p1);
+            field.deformPoint(xB, y1, faceZ, 0.0f, 0.0f, p2);
+            field.deformPoint(xA, y1, faceZ, 0.0f, 0.0f, p3);
+
+            Vector3f horiz = new Vector3f(p1).sub(p0);
+            Vector3f vert = new Vector3f(p3).sub(p0);
+
+            Vector3f outwardAreaVec = new Vector3f(vert).cross(horiz);
+            float midY = 0.5f * (y0 + y1);
+            field.deformNormal(origNormal.x, origNormal.y, origNormal.z, midY, refNorm);
+            float signedArea = outwardAreaVec.dot(refNorm);
+            assertTrue(signedArea > 0.05f,
+                    "Inner mesh folded/inverted on " + label + " strip " + i + " (y=" + y0 + ".." + y1
+                            + "): signedArea=" + signedArea);
+        }
+    }
+
     @Test
     void zeroBendIsExactIdentityAcrossAllModes() {
         JointBendField[] fields = {
@@ -51,36 +78,6 @@ class JointBendFieldTest {
 
             verifyNonInvertingInnerFace(maxKnee, 0.0f, 12.0f, r, new Vector3f(0.0f, 0.0f, 1.0f),
                     "LEG max 115 deg r=" + r);
-        }
-    }
-
-    private static void verifyNonInvertingInnerFace(
-            JointBendField field, float minY, float maxY, float faceZ, Vector3f origNormal, String label
-    ) {
-        float[] rings = ArticulatedLimbDeformer.RING_T;
-        Vector3f p0 = new Vector3f(), p1 = new Vector3f(), p2 = new Vector3f(), p3 = new Vector3f();
-        Vector3f refNorm = new Vector3f();
-        for (int i = 0; i < rings.length - 1; i++) {
-            float y0 = Mth.lerp(rings[i], minY, maxY);
-            float y1 = Mth.lerp(rings[i + 1], minY, maxY);
-
-            float xA = origNormal.z < 0 ? -2.0f : 2.0f;
-            float xB = -xA;
-            field.deformPoint(xA, y0, faceZ, 0.0f, 0.0f, p0);
-            field.deformPoint(xB, y0, faceZ, 0.0f, 0.0f, p1);
-            field.deformPoint(xB, y1, faceZ, 0.0f, 0.0f, p2);
-            field.deformPoint(xA, y1, faceZ, 0.0f, 0.0f, p3);
-
-            Vector3f horiz = new Vector3f(p1).sub(p0);
-            Vector3f vert = new Vector3f(p3).sub(p0);
-
-            Vector3f outwardAreaVec = new Vector3f(vert).cross(horiz);
-            float midY = 0.5f * (y0 + y1);
-            field.deformNormal(origNormal.x, origNormal.y, origNormal.z, midY, refNorm);
-            float signedArea = outwardAreaVec.dot(refNorm);
-            assertTrue(signedArea > 0.05f,
-                    "Inner mesh folded/inverted on " + label + " strip " + i + " (y=" + y0 + ".." + y1
-                            + "): signedArea=" + signedArea);
         }
     }
 

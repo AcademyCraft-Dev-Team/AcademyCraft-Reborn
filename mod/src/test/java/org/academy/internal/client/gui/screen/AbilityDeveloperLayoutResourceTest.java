@@ -15,6 +15,10 @@ class AbilityDeveloperLayoutResourceTest {
     private static final float MAX_NODE_X = 257.0f - 16.0f;
     private static final float MAX_NODE_Y = 139.0f - 16.0f;
 
+    private static boolean isHalfPixelSnapped(float value) {
+        return Math.abs(value * 2.0f - Math.round(value * 2.0f)) < 0.0001f;
+    }
+
     @Test
     void everySkillNodeFitsInsideTheDeveloperTreeArea() throws Exception {
         var input = getClass().getResourceAsStream(RESOURCE_PATH);
@@ -47,9 +51,5 @@ class AbilityDeveloperLayoutResourceTest {
                         () -> node + " is not snapped to the 0.5 pixel grid");
             }
         }
-    }
-
-    private static boolean isHalfPixelSnapped(float value) {
-        return Math.abs(value * 2.0f - Math.round(value * 2.0f)) < 0.0001f;
     }
 }

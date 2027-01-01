@@ -15,6 +15,11 @@ class SubLevelManifestTest {
     @TempDir
     Path directory;
 
+    private static SubLevelManifest.Entry entry(Vec3 origin, SubLevelState state, long revision) {
+        return new SubLevelManifest.Entry(SubLevelId.random(), new PlotPos(2, 3),
+                new AABB(0, 0, 0, 3, 2, 1), StructurePose.identity(origin), state, revision);
+    }
+
     @Test
     void manifestRoundTripsThroughAtomicFile() throws Exception {
         var first = entry(new Vec3(10, 20, 30), SubLevelState.ACTIVE, 4);
@@ -57,10 +62,12 @@ class SubLevelManifestTest {
     @Test
     void expandedAndLegacyPlotsCoexistWithoutRebasing() throws Exception {
         var manifest = new SubLevelManifest(directory);
-        var old = entry(new Vec3(10,20,30), SubLevelState.ACTIVE, 5);
-        var grown = new SubLevelManifest.Entry(SubLevelId.random(), new PlotPos(PlotLayout.SPACIOUS_MARKER,1),
-                new AABB(-33,-4,-2,34,6,3), old.pose(), SubLevelState.ACTIVE, 8);
-        manifest.put(old); manifest.put(grown); manifest.persist();
+        var old = entry(new Vec3(10, 20, 30), SubLevelState.ACTIVE, 5);
+        var grown = new SubLevelManifest.Entry(SubLevelId.random(), new PlotPos(PlotLayout.SPACIOUS_MARKER, 1),
+                new AABB(-33, -4, -2, 34, 6, 3), old.pose(), SubLevelState.ACTIVE, 8);
+        manifest.put(old);
+        manifest.put(grown);
+        manifest.persist();
         var loaded = new SubLevelManifest(directory);
         assertEquals(old, loaded.get(old.id()).orElseThrow());
         assertEquals(grown, loaded.get(grown.id()).orElseThrow());
@@ -79,10 +86,5 @@ class SubLevelManifestTest {
         list.add(list.getFirst().copy());
         duplicate.put("entries", list);
         assertThrows(Exception.class, () -> SubLevelManifest.decode(duplicate));
-    }
-
-    private static SubLevelManifest.Entry entry(Vec3 origin, SubLevelState state, long revision) {
-        return new SubLevelManifest.Entry(SubLevelId.random(), new PlotPos(2, 3),
-                new AABB(0, 0, 0, 3, 2, 1), StructurePose.identity(origin), state, revision);
     }
 }

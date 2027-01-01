@@ -17,7 +17,8 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 public final class AddonProgramFixture {
-    private AddonProgramFixture() {}
+    private AddonProgramFixture() {
+    }
 
     public static ProgramCatalogs.Entry assertEntry(ProgramCatalogs.Catalog catalog, Identifier id) {
         var entry = catalog.entry(id);

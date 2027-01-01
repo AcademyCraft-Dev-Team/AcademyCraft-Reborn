@@ -1,32 +1,35 @@
 package org.academy.desktop.platform
 
+import com.google.common.io.Closer
 import com.mojang.blaze3d.pipeline.TextureTarget
+import com.mojang.blaze3d.systems.RenderSystem
 import com.mojang.renderpearl.api.GpuFormat
 import org.academy.api.client.gui.event.CharTypedEvent
 import org.academy.api.client.gui.event.EventType
 import org.academy.api.client.gui.event.KeyEvent
-import org.academy.api.client.gui.event.MouseEvent
 import org.academy.api.client.gui.frame.UiFrame
 import org.academy.api.client.gui.render.UiContext
 import org.academy.api.client.gui.widget.WidgetContainer
 import org.academy.internal.client.gui.imgui.ImGuiBackend
 import org.academy.internal.client.gui.imgui.ImGuiImplSdl
 import org.lwjgl.sdl.SDLClipboard
-import org.lwjgl.sdl.SDLEvents
-import org.lwjgl.sdl.SDLKeycode
+import org.lwjgl.sdl.SDLEvents.*
 import org.lwjgl.sdl.SDL_Event
+import java.io.Closeable
 
 class DesktopUiHost(
     private val app: EditorApp,
     private val environment: DesktopEnvironment,
-) {
+) : AutoCloseable {
 
     private val uiContext = UiContext()
     private var window: DesktopWindow? = null
     var target: TextureTarget? = null
         private set
 
-    val root: WidgetContainer = app.createRoot()
+    private val session = DesktopUiSession(app, environment)
+    val root: WidgetContainer get() = session.root
+    val drawable: Boolean get() = session.drawable
 
     private var imGuiBackend: ImGuiBackend? = null
 
@@ -35,22 +38,15 @@ class DesktopUiHost(
 
     private val sdlEvent = SDL_Event.malloc()
 
-    private var mouseX = 0.0
-    private var mouseY = 0.0
-    private var ctrlDown = false
-    private val pressedButtons = HashSet<Int>()
-    private var autoTuned = false
+    private var closed = false
     var surfaceNeedsReconfigure = false
-
-    init {
-        if (!root.isAttached()) root.dispatchAttached()
-    }
 
     fun bind(window: DesktopWindow) {
         this.window = window
         environment.clipboardGetter = { SDLClipboard.SDL_GetClipboardText() ?: "" }
         environment.clipboardSetter = { text -> SDLClipboard.SDL_SetClipboardText(text) }
-        framebufferSizeChanged()
+        resize(window)
+        applyResize()
         if (app.usesImGui) {
             imGuiBackend = ImGuiBackend(
                 window.handle,
@@ -61,95 +57,84 @@ class DesktopUiHost(
     }
 
     fun pollEvents() {
-        while (SDLEvents.SDL_PollEvent(sdlEvent)) {
-            if (window?.handleEvent(sdlEvent) == true) framebufferSizeChanged()
+        val window = window ?: return
+        while (SDL_PollEvent(sdlEvent)) {
+            if (window.handleEvent(sdlEvent)) resize(window)
             when (sdlEvent.type()) {
+                SDL_EVENT_WINDOW_FOCUS_GAINED, SDL_EVENT_WINDOW_FOCUS_LOST -> session.focus(window.isFocused)
                 SDL_EVENT_KEY_DOWN, SDL_EVENT_KEY_UP -> onKey(sdlEvent)
                 SDL_EVENT_TEXT_INPUT -> onChar(sdlEvent)
                 SDL_EVENT_MOUSE_MOTION -> {
                     val motion = sdlEvent.motion()
-                    onCursorPos(motion.x().toDouble(), motion.y().toDouble())
+                    session.move(motion.x().toDouble(), motion.y().toDouble())
                 }
 
-                SDL_EVENT_MOUSE_BUTTON_DOWN, SDL_EVENT_MOUSE_BUTTON_UP -> onMouseButton(sdlEvent)
+                SDL_EVENT_MOUSE_BUTTON_DOWN, SDL_EVENT_MOUSE_BUTTON_UP -> {
+                    val button = sdlEvent.button()
+                    session.button(
+                        button.x().toDouble(), button.y().toDouble(), button.button().toInt() and 0xFF,
+                        sdlEvent.type() == SDL_EVENT_MOUSE_BUTTON_DOWN
+                    )
+                }
+
                 SDL_EVENT_MOUSE_WHEEL -> {
                     val wheel = sdlEvent.wheel()
-                    onScroll(wheel.y().toDouble())
+                    session.scroll(wheel.mouse_x().toDouble(), wheel.mouse_y().toDouble(), wheel.y().toDouble())
                 }
             }
             imGuiBackend?.onSdlEvent(sdlEvent)
         }
+        applyResize()
     }
 
-    private fun createTarget() {
-        target?.destroyBuffers()
+    private fun resize(window: DesktopWindow) {
+        session.resize(
+            window.width,
+            window.height,
+            if (window.isIconified) 0 else window.framebufferWidth,
+            window.framebufferHeight
+        )
+    }
+
+    private fun applyResize() {
+        if (!session.applyResize()) return
+        surfaceNeedsReconfigure = true
+        target?.let { UiContext.retire(it::destroyBuffers) }
         target = TextureTarget(
             "Editor", environment.physicalWidth, environment.physicalHeight, GpuFormat.RGBA8_UNORM, GpuFormat.D32_FLOAT
         )
     }
 
-    fun frame(partialTick: Float) {
+    fun frame(partialTick: Float, presentable: Boolean) {
         environment.frameDeltaTicks = partialTick
         environment.drainMainThreadTasks()
         environment.drainRenderThreadTasks()
         UiFrame.onFrame()
+        RenderSystem.executePendingTasks()
         app.onFrame(partialTick)
-        uiContext.perform(root, mouseX, mouseY, partialTick)
-        uiContext.upload(target!!, true)
-        app.renderBackground(target!!)
-        imGuiBackend?.render(target!!) { app.renderImGui() }
+        if (!presentable || !drawable) return
+        val target = target ?: return
+        uiContext.perform(root, session.mouseX, session.mouseY, partialTick)
+        uiContext.upload(target, true)
+        app.renderBackground(target)
+        imGuiBackend?.render(target) { app.renderImGui() }
     }
 
-    fun close() {
-        imGuiBackend?.dispose()
-        imGuiBackend = null
-        target?.destroyBuffers()
-        target = null
-        uiContext.close()
-        sdlEvent.free()
-    }
-
-    private fun framebufferSizeChanged() {
-        val w = window ?: return
-        environment.physicalWidth = w.framebufferWidth
-        environment.physicalHeight = w.framebufferHeight
-        if (!autoTuned) {
-            autoTuned = true
-            environment.guiScale = (w.framebufferWidth / TARGET_LOGICAL_WIDTH).coerceIn(0.75f, 4f)
+    override fun close() {
+        if (closed) return
+        closed = true
+        Closer.create().use { resources ->
+            resources.register(Closeable(sdlEvent::free))
+            resources.register(Closeable(uiContext::close))
+            target?.let { output -> resources.register(Closeable { UiContext.retire(output::destroyBuffers) }) }
+            target = null
+            imGuiBackend?.let { resources.register(Closeable(it::dispose)) }
+            imGuiBackend = null
+            environment.imguiBackend = null
+            environment.clipboardGetter = { "" }
+            environment.clipboardSetter = {}
+            session.close()
         }
-        createTarget()
-        root.requestLayout()
-        app.onResize(environment.guiScaledWidth, environment.guiScaledHeight)
-        surfaceNeedsReconfigure = true
-    }
-
-    private fun onCursorPos(x: Double, y: Double) {
-        val gx = x / environment.guiScale
-        val gy = y / environment.guiScale
-        mouseX = gx
-        mouseY = gy
-        val event = if (pressedButtons.isNotEmpty()) {
-            val button = pressedButtons.first()
-            MouseEvent.createDragEvent(gx, gy, button, gx, gy)
-        } else {
-            MouseEvent.createMoveEvent(gx, gy)
-        }
-        root.dispatchEvent(event)
-    }
-
-    private fun onMouseButton(event: SDL_Event) {
-        val button = event.button().button().toInt() and 0xFF
-        if (event.type() == SDL_EVENT_MOUSE_BUTTON_DOWN) {
-            pressedButtons.add(button)
-            root.dispatchEvent(MouseEvent.createPressEvent(mouseX, mouseY, button))
-        } else {
-            pressedButtons.remove(button)
-            root.dispatchEvent(MouseEvent.createReleaseEvent(mouseX, mouseY, button))
-        }
-    }
-
-    private fun onScroll(y: Double) {
-        root.dispatchEvent(MouseEvent.createScrollEvent(mouseX, mouseY, y))
     }
 
     private fun onKey(event: SDL_Event) {
@@ -160,7 +145,6 @@ class DesktopUiHost(
             else -> KEY_PRESS
         }
         val modifiers = key.mod().toInt() and 0xFFFF
-        ctrlDown = (modifiers and SDLKeycode.SDL_KMOD_CTRL) != 0
         if (app.onKey(key.key(), action, modifiers)) return
         val type = when (action) {
             KEY_PRESS, KEY_REPEAT -> EventType.KEY_PRESSED
@@ -177,16 +161,6 @@ class DesktopUiHost(
     }
 
     private companion object {
-        const val TARGET_LOGICAL_WIDTH = 720f
-
-        const val SDL_EVENT_KEY_DOWN = 0x300
-        const val SDL_EVENT_KEY_UP = 0x301
-        const val SDL_EVENT_TEXT_INPUT = 0x303
-        const val SDL_EVENT_MOUSE_MOTION = 0x400
-        const val SDL_EVENT_MOUSE_BUTTON_DOWN = 0x401
-        const val SDL_EVENT_MOUSE_BUTTON_UP = 0x402
-        const val SDL_EVENT_MOUSE_WHEEL = 0x403
-
         const val KEY_RELEASE = 0
         const val KEY_PRESS = 1
         const val KEY_REPEAT = -1

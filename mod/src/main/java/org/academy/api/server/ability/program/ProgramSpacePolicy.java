@@ -1,9 +1,8 @@
 package org.academy.api.server.ability.program;
 
-import org.academy.AcademySpatialServices;
-
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerPlayer;
+import org.academy.AcademySpatialServices;
 import org.jspecify.annotations.Nullable;
 
 import java.util.List;
@@ -15,7 +14,8 @@ import java.util.function.ToLongFunction;
 public final class ProgramSpacePolicy {
     private static volatile @Nullable Policy policy;
 
-    private ProgramSpacePolicy() {}
+    private ProgramSpacePolicy() {
+    }
 
     public static synchronized void register(Identifier id, Predicate<ServerPlayer> canProject,
                                              Predicate<ServerPlayer> deepDamage, ToLongFunction<ServerPlayer> epoch) {
@@ -32,7 +32,8 @@ public final class ProgramSpacePolicy {
                                 Predicate<ServerPlayer> deepDamage, ToLongFunction<ServerPlayer> epoch,
                                 @Nullable Predicate<ServerPlayer> hasCrossed) {
         var authority = policy;
-        if (authority != null) throw new IllegalStateException("Program space authority already registered: " + authority.id);
+        if (authority != null)
+            throw new IllegalStateException("Program space authority already registered: " + authority.id);
         policy = new Policy(Objects.requireNonNull(id), Objects.requireNonNull(canProject),
                 Objects.requireNonNull(deepDamage), Objects.requireNonNull(epoch), hasCrossed);
     }
@@ -94,5 +95,6 @@ public final class ProgramSpacePolicy {
     }
 
     private record Policy(Identifier id, Predicate<ServerPlayer> project, Predicate<ServerPlayer> damage,
-                          ToLongFunction<ServerPlayer> epoch, @Nullable Predicate<ServerPlayer> crossed) {}
+                          ToLongFunction<ServerPlayer> epoch, @Nullable Predicate<ServerPlayer> crossed) {
+    }
 }

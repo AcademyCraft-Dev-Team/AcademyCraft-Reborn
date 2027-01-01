@@ -23,6 +23,21 @@ import java.util.concurrent.atomic.AtomicInteger;
 import static org.junit.jupiter.api.Assertions.*;
 
 class ProgramQueryProfilingTest {
+    private static ZoneSlice slice(ProgramQueryProfiling.Zone zone) {
+        var thread = AcademyProfiler.snapshot().getZones().get(Thread.currentThread().getName());
+        assertNotNull(thread);
+        return thread.topSlices(64, true).stream().filter(value -> value.name().equals(zone.label()))
+                .findFirst().orElseThrow();
+    }
+
+    private static OrientationBackendAccess.Body body() {
+        return new OrientationBackendAccess.Body(new StructureRef(UUID.randomUUID(), Identifier.parse("minecraft:overworld"),
+                Identifier.parse("academy:native"), 1), UUID.randomUUID(), 1, 1,
+                new OrientationController.State(StructurePose.identity(Vec3.ZERO), Vec3.ZERO, Vec3.ZERO, 1),
+                Vec3.ZERO, Vec3.ZERO, List.of(new AABB(0, 0, 0, 1, 1, 1), new AABB(10, 0, 0, 11, 1, 1)),
+                new OrientationTargets.Baselines(Optional.empty(), Optional.empty()), true);
+    }
+
     @Test
     void disabledQueriesReuseTheNoOpScopeAndDoNotChangeDistance() {
         AcademyProfiler.stopZoneCapture();
@@ -55,11 +70,20 @@ class ProgramQueryProfilingTest {
         AcademyProfiler.startZoneCapture();
         try {
             assertTrue(StructureBlockSummaries.scan(BlockPos.ZERO, new BlockPos(4096, 0, 0), 4096,
-                    _ -> { fail("Over-budget query must not read"); return Optional.empty(); }).isEmpty());
+                    _ -> {
+                        fail("Over-budget query must not read");
+                        return Optional.empty();
+                    }).isEmpty());
             assertTrue(StructureBlockSummaries.scan(BlockPos.ZERO, new BlockPos(1, 0, 0), 2,
-                    _ -> { reads.incrementAndGet(); return Optional.empty(); }).isEmpty());
+                    _ -> {
+                        reads.incrementAndGet();
+                        return Optional.empty();
+                    }).isEmpty());
             assertEquals(0, StructureBlockSummaries.scan(new BlockPos(1, 0, 0), BlockPos.ZERO, 1,
-                    _ -> { fail("Empty bounds must not read"); return Optional.empty(); }).orElseThrow().scannedCells());
+                    _ -> {
+                        fail("Empty bounds must not read");
+                        return Optional.empty();
+                    }).orElseThrow().scannedCells());
         } finally {
             AcademyProfiler.stopZoneCapture();
         }
@@ -86,20 +110,5 @@ class ProgramQueryProfilingTest {
         assertNotNull(zones);
         assertEquals(2, zones.childrenOf("root").stream()
                 .filter(value -> value.name().startsWith("structure.query.")).count());
-    }
-
-    private static ZoneSlice slice(ProgramQueryProfiling.Zone zone) {
-        var thread = AcademyProfiler.snapshot().getZones().get(Thread.currentThread().getName());
-        assertNotNull(thread);
-        return thread.topSlices(64, true).stream().filter(value -> value.name().equals(zone.label()))
-                .findFirst().orElseThrow();
-    }
-
-    private static OrientationBackendAccess.Body body() {
-        return new OrientationBackendAccess.Body(new StructureRef(UUID.randomUUID(), Identifier.parse("minecraft:overworld"),
-                Identifier.parse("academy:native"), 1), UUID.randomUUID(), 1, 1,
-                new OrientationController.State(StructurePose.identity(Vec3.ZERO), Vec3.ZERO, Vec3.ZERO, 1),
-                Vec3.ZERO, Vec3.ZERO, List.of(new AABB(0, 0, 0, 1, 1, 1), new AABB(10, 0, 0, 11, 1, 1)),
-                new OrientationTargets.Baselines(Optional.empty(), Optional.empty()), true);
     }
 }

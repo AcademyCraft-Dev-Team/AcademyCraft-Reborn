@@ -31,9 +31,8 @@ import java.util.function.Predicate;
 import static org.academy.api.server.ability.accelerator.VectorSpaceEffects.TranslationReason.*;
 
 final class VectorTranslation {
-    private VectorTranslation() {}
-
-    enum Kind { SELF, HOSTILE, BLOCK }
+    private VectorTranslation() {
+    }
 
     static Translation landing(Kind kind, Vec3 start, @Nullable Vec3 offset, Predicate<Vec3> allowed) {
         if (offset == null || !Double.isFinite(offset.lengthSqr()) || offset.lengthSqr() == 0
@@ -127,7 +126,8 @@ final class VectorTranslation {
         if (!execute) return result;
         var velocity = target.getDeltaMovement();
         BooleanSupplier move = () -> SingleEntityTransfer.transferResident(actor, target, end, admission).transferred();
-        if (!(self ? move.getAsBoolean() : VectorTimeRuntime.translateMob(level, target, move))) return failure(BLOCKED);
+        if (!(self ? move.getAsBoolean() : VectorTimeRuntime.translateMob(level, target, move)))
+            return failure(BLOCKED);
 
         if (!target.getDeltaMovement().equals(velocity)) {
             EntityMotionGuard.runWithMotionSource(actor, () -> target.setDeltaMovement(velocity));
@@ -142,4 +142,6 @@ final class VectorTranslation {
     private static Translation failure(TranslationReason reason) {
         return new Translation(reason, Vec3.ZERO);
     }
+
+    enum Kind {SELF, HOSTILE, BLOCK}
 }

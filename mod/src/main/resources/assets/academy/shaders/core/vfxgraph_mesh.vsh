@@ -8,9 +8,9 @@ layout(std140) uniform GraphCamera {
 
 layout(location = 0) in vec3 Position;
 layout(location = 1) in vec3 InstancePos;
-layout(location = 2) in float InstanceSize;
-layout(location = 3) in vec4 InstanceColor;
-layout(location = 4) in float InstanceRot;
+layout(location = 3) in float InstanceSize;
+layout(location = 4) in vec4 InstanceColor;
+layout(location = 5) in float InstanceRot;
 
 layout(location = 1) out vec4 vertexColor;
 

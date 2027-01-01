@@ -5,6 +5,7 @@ import net.minecraft.util.Mth;
 public final class PrecisionEditorGeometry {
     public static final double MIN_ZOOM = 0.15;
     public static final double MAX_ZOOM = 1.6;
+
     private PrecisionEditorGeometry() {
     }
 

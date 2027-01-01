@@ -11,7 +11,9 @@ import java.util.List;
 
 public final class RestorationGrid {
     public static final int MAX_CLEARANCE_LIFT = 8;
-    private RestorationGrid() {}
+
+    private RestorationGrid() {
+    }
 
     public static Alignment align(StructurePose source, List<BlockPos> cells) {
         if (cells.isEmpty()) throw new IllegalArgumentException("Empty restoration grid");
@@ -21,7 +23,11 @@ public final class RestorationGrid {
         for (int candidate = 0; candidate < 4; candidate++) {
             var pose = OrientationTargets.axisAngle(new Vec3(0, 1, 0), -candidate * Math.PI / 2.0);
             double error = OrientationTargets.rotationError(source, pose).lengthSqr();
-            if (error < best - 1.0e-12) { best = error; quarter = candidate; rotation = pose; }
+            if (error < best - 1.0e-12) {
+                best = error;
+                quarter = candidate;
+                rotation = pose;
+            }
         }
         var center = Vec3.ZERO;
         for (var cell : cells) center = center.add(Vec3.atCenterOf(cell));
@@ -35,13 +41,16 @@ public final class RestorationGrid {
 
     public record Alignment(StructurePose pose, int quarterTurns) {
         public Alignment lifted(int blocks) {
-            if (blocks < 0 || blocks > MAX_CLEARANCE_LIFT) throw new IllegalArgumentException("Unbounded restoration lift");
+            if (blocks < 0 || blocks > MAX_CLEARANCE_LIFT)
+                throw new IllegalArgumentException("Unbounded restoration lift");
             return new Alignment(new StructurePose(pose.worldOrigin().add(0, blocks, 0), pose.rotation()), quarterTurns);
         }
+
         public BlockPos target(BlockPos cell) {
             var center = pose.localToWorldPoint(Vec3.atCenterOf(cell));
             return BlockPos.containing(center);
         }
+
         public Rotation rotation() {
             return BlockStructureGridAlignment.rotation(quarterTurns);
         }

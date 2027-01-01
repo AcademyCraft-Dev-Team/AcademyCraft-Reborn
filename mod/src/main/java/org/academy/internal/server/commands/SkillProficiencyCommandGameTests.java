@@ -24,9 +24,9 @@ import net.neoforged.neoforge.event.RegisterGameTestsEvent;
 import net.neoforged.neoforge.registries.RegisterEvent;
 import org.academy.AcademyCraft;
 import org.academy.api.common.ability.data.SkillData;
+import org.academy.api.common.gametest.GameTestData;
 import org.academy.internal.common.ability.AbilityCategories;
 import org.academy.internal.common.ability.Skills;
-import org.academy.api.common.gametest.GameTestData;
 import org.academy.internal.server.ability.AbilitySystemServer;
 
 import java.util.List;

@@ -1,7 +1,5 @@
 package org.academy.api.common.structure;
 
-import static org.academy.AcademyCraft.STRUCTURES;
-
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.server.level.ServerLevel;
@@ -16,6 +14,8 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.Optional;
 import java.util.function.Predicate;
+
+import static org.academy.AcademyCraft.STRUCTURES;
 
 public final class BlockStructureApi {
     private BlockStructureApi() {

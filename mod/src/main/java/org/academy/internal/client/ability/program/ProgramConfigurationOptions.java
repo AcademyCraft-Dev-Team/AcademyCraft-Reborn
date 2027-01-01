@@ -153,14 +153,17 @@ public final class ProgramConfigurationOptions {
         }
         if (field.equals("operator")) {
             var options = switch (entry.id().getPath()) {
-                case "program/core/spatial/factor_vector_operation" -> List.of("add", "subtract", "scale", "dot", "cross");
+                case "program/core/spatial/factor_vector_operation" ->
+                        List.of("add", "subtract", "scale", "dot", "cross");
                 case "program/core/logic/factor_arithmetic" -> List.of("add", "subtract", "multiply", "divide",
                         "modulo", "power", "root", "negate");
-                case "program/core/logic/factor_numeric_compare", "program/core/collection/factor_size_compare", "program/core/filter/factor_health",
+                case "program/core/logic/factor_numeric_compare", "program/core/collection/factor_size_compare",
+                     "program/core/filter/factor_health",
                      "program/core/filter/factor_max_health" -> List.of("greater", "equal", "less");
                 default -> List.<String>of();
             };
-            if (!options.isEmpty()) return stringOptions("screen.academy.program.factor_operator.", options.toArray(String[]::new));
+            if (!options.isEmpty())
+                return stringOptions("screen.academy.program.factor_operator.", options.toArray(String[]::new));
         }
         if (entry.id().getPath().equals("program/core/flow/resource_threshold") && field.equals("resource")) {
             return stringOptions("screen.academy.program.threshold_resource.", "hp", "cp", "sp", "mp");

@@ -56,8 +56,108 @@ public final class NativeStructureProjectionRenderer
         chestModel = new ChestModel(context.bakeLayer(ModelLayers.CHEST));
         sprites = context.getSprites();
         chestSprite = Sheets.chooseSprite(ChestRenderer.xmasTextures()
-                ? ChestRenderState.ChestMaterialType.CHRISTMAS : ChestRenderState.ChestMaterialType.REGULAR,
+                        ? ChestRenderState.ChestMaterialType.CHRISTMAS : ChestRenderState.ChestMaterialType.REGULAR,
                 ChestType.SINGLE);
+    }
+
+    static boolean usesBlockRenderer(NativeStructureProjectionRenderState state) {
+
+        return FORCE_BLOCK_RENDERER || state.outlineColor != 0;
+    }
+
+    private static void submitBatch(List<NativeStructureProjectionRenderState.BatchRenderData> cells,
+                                    PoseStack poseStack, SubmitNodeCollector collector,
+                                    RenderType renderType) {
+        if (cells.isEmpty()) return;
+        collector.submitCustomGeometry(poseStack, renderType,
+                (batchPose, buffer) -> emitBatchGeometry(cells, batchPose, buffer));
+    }
+
+    static void emitBatchGeometry(List<NativeStructureProjectionRenderState.BatchRenderData> cells,
+                                  PoseStack.Pose pose, VertexConsumer buffer) {
+        var instance = new QuadInstance();
+        for (var cell : cells)
+            for (int quadIndex = 0; quadIndex < cell.quads.size(); quadIndex++) {
+                var quad = cell.quads.get(quadIndex);
+                for (int vertex = 0; vertex < 4; vertex++) {
+                    instance.setColor(vertex, cell.vertexColor(quadIndex, vertex));
+                    instance.setLightCoords(vertex, cell.vertexLight(quadIndex, vertex));
+                }
+
+                buffer.putBakedQuad(pose, quad, instance);
+            }
+    }
+
+    private static void diagnoseMesh(NativeStructureProjectionRenderState state) {
+        int vertices = 0, black = 0, transparent = 0, unlitCells = 0;
+        int minColor = 255, maxColor = 0, minLight = Integer.MAX_VALUE, maxLight = 0;
+        var cells = new ArrayList<>(state.solidBatches);
+        cells.addAll(state.cutoutBatches);
+        cells.addAll(state.translucentBatches);
+        for (var cell : cells) {
+            minLight = Math.min(minLight, cell.lightCoords);
+            maxLight = Math.max(maxLight, cell.lightCoords);
+            if (cell.lightCoords == 0) unlitCells++;
+            for (int index = 0; index < cell.quads.size(); index++)
+                for (int vertex = 0; vertex < 4; vertex++) {
+                    int color = ARGB.multiply(cell.vertexColor(index, vertex), cell.quads.get(index).bakedColors().color(vertex));
+                    vertices++;
+                    if ((color & 0xFFFFFF) == 0) black++;
+                    if ((color >>> 24) == 0) transparent++;
+                    minColor = Math.min(minColor, Math.min(ARGB.red(color), Math.min(ARGB.green(color), ARGB.blue(color))));
+                    maxColor = Math.max(maxColor, Math.max(ARGB.red(color), Math.max(ARGB.green(color), ARGB.blue(color))));
+                }
+        }
+        AcademyCraft.LOGGER.info("PROJECTION_MESH_DIAGNOSTICS entity={} origin={} cells={} "
+                        + "vertices={} black_vertices={} transparent_vertices={} color_range={}:{} "
+                        + "unlit_cells={} light_range={}:{} force_block_renderer={}",
+                state.projectionEntityId, state.pose.worldOrigin(), cells.size(), vertices, black, transparent,
+                minColor, maxColor, unlitCells, minLight, maxLight, FORCE_BLOCK_RENDERER);
+    }
+
+    public static long submittedFrames(int entityId) {
+        var submission = SMOKE_SUBMISSIONS.get(entityId);
+        return submission == null ? 0 : submission.frames();
+    }
+
+    public static long lastSubmittedRevision(int entityId) {
+        var submission = SMOKE_SUBMISSIONS.get(entityId);
+        return submission == null ? -1 : submission.revision();
+    }
+
+    public static long submittedChestFrames(int entityId) {
+        var submission = SMOKE_SUBMISSIONS.get(entityId);
+        return submission == null ? 0 : submission.chestFrames();
+    }
+
+    public static float lastSubmittedChestOpenness(int entityId) {
+        var submission = SMOKE_SUBMISSIONS.get(entityId);
+        return submission == null ? 0 : submission.chestOpenness();
+    }
+
+    public static long submittedCrackFrames(int entityId) {
+        var submission = SMOKE_SUBMISSIONS.get(entityId);
+        return submission == null ? 0 : submission.crackFrames();
+    }
+
+    public static int lastSubmittedCrackStage(int entityId) {
+        var submission = SMOKE_SUBMISSIONS.get(entityId);
+        return submission == null ? -1 : submission.crackStage();
+    }
+
+    public static int lastSubmittedBatchCount(int entityId) {
+        var submission = SMOKE_SUBMISSIONS.get(entityId);
+        return submission == null ? 0 : submission.batches();
+    }
+
+    public static int lastSubmittedUnbatchedCells(int entityId) {
+        var submission = SMOKE_SUBMISSIONS.get(entityId);
+        return submission == null ? 0 : submission.unbatchedCells();
+    }
+
+    public static int lastSubmittedBatchedQuads(int entityId) {
+        var submission = SMOKE_SUBMISSIONS.get(entityId);
+        return submission == null ? 0 : submission.batchedQuads();
     }
 
     @Override
@@ -101,11 +201,11 @@ public final class NativeStructureProjectionRenderer
                 (float) pose.rotationZ(), (float) pose.rotationW()).normalize());
         boolean blockRenderer = usesBlockRenderer(state);
         if (!blockRenderer) {
-            submitBatch(state.solidBatches, state, poseStack, nodeCollector,
+            submitBatch(state.solidBatches, poseStack, nodeCollector,
                     RenderTypes.solidMovingBlock());
-            submitBatch(state.cutoutBatches, state, poseStack, nodeCollector,
+            submitBatch(state.cutoutBatches, poseStack, nodeCollector,
                     RenderTypes.cutoutMovingBlock());
-            submitBatch(state.translucentBatches, state, poseStack, nodeCollector,
+            submitBatch(state.translucentBatches, poseStack, nodeCollector,
                     RenderTypes.translucentMovingBlock());
         }
         for (var cell : blockRenderer ? state.blocks : state.unbatchedBlocks) {
@@ -163,108 +263,6 @@ public final class NativeStructureProjectionRenderer
                     batchCount, blockRenderer ? state.blocks.size() : state.unbatchedBlocks.size(),
                     blockRenderer ? 0 : quadCount));
         }
-    }
-
-    static boolean usesBlockRenderer(NativeStructureProjectionRenderState state) {
-
-        return FORCE_BLOCK_RENDERER || state.outlineColor != 0;
-    }
-
-    private static void submitBatch(List<NativeStructureProjectionRenderState.BatchRenderData> cells,
-                                    NativeStructureProjectionRenderState state, PoseStack poseStack,
-                                    SubmitNodeCollector collector,
-                                    RenderType renderType) {
-        if (cells.isEmpty()) return;
-        collector.submitCustomGeometry(poseStack, renderType,
-                (batchPose, buffer) -> emitBatchGeometry(cells, state, batchPose, buffer));
-    }
-
-    static void emitBatchGeometry(List<NativeStructureProjectionRenderState.BatchRenderData> cells,
-                                  NativeStructureProjectionRenderState state,
-                                  PoseStack.Pose pose, VertexConsumer buffer) {
-        var instance = new QuadInstance();
-        for (var cell : cells) for (int quadIndex = 0; quadIndex < cell.quads.size(); quadIndex++) {
-            var quad = cell.quads.get(quadIndex);
-            float shade = quad.materialInfo().ambientOcclusion()
-                    ? state.batchLighting.byFace(quad.direction()) : state.batchLighting.up();
-            instance.setColor(ARGB.multiply(cell.tint(quad.materialInfo().tintIndex()), ARGB.gray(shade)));
-            for (int vertex = 0; vertex < 4; vertex++) {
-                instance.setLightCoords(vertex, cell.vertexLight(quadIndex, vertex));
-            }
-
-            buffer.putBakedQuad(pose, quad, instance);
-        }
-    }
-
-    private static void diagnoseMesh(NativeStructureProjectionRenderState state) {
-        int vertices = 0, black = 0, transparent = 0, unlitCells = 0;
-        int minColor = 255, maxColor = 0, minLight = Integer.MAX_VALUE, maxLight = 0;
-        var cells = new ArrayList<>(state.solidBatches);
-        cells.addAll(state.cutoutBatches);
-        cells.addAll(state.translucentBatches);
-        for (var cell : cells) {
-            minLight = Math.min(minLight, cell.lightCoords);
-            maxLight = Math.max(maxLight, cell.lightCoords);
-            if (cell.lightCoords == 0) unlitCells++;
-            for (var quad : cell.quads) for (int vertex = 0; vertex < 4; vertex++) {
-                int color = ARGB.multiply(cell.tint(quad.materialInfo().tintIndex()), quad.bakedColors().color(vertex));
-                vertices++;
-                if ((color & 0xFFFFFF) == 0) black++;
-                if ((color >>> 24) == 0) transparent++;
-                minColor = Math.min(minColor, Math.min(ARGB.red(color), Math.min(ARGB.green(color), ARGB.blue(color))));
-                maxColor = Math.max(maxColor, Math.max(ARGB.red(color), Math.max(ARGB.green(color), ARGB.blue(color))));
-            }
-        }
-        AcademyCraft.LOGGER.info("PROJECTION_MESH_DIAGNOSTICS entity={} origin={} cells={} "
-                        + "vertices={} black_vertices={} transparent_vertices={} color_range={}:{} "
-                        + "unlit_cells={} light_range={}:{} directional={} force_block_renderer={}",
-                state.projectionEntityId, state.pose.worldOrigin(), cells.size(), vertices, black, transparent,
-                minColor, maxColor, unlitCells, minLight, maxLight, state.batchLighting, FORCE_BLOCK_RENDERER);
-    }
-
-    public static long submittedFrames(int entityId) {
-        var submission = SMOKE_SUBMISSIONS.get(entityId);
-        return submission == null ? 0 : submission.frames();
-    }
-
-    public static long lastSubmittedRevision(int entityId) {
-        var submission = SMOKE_SUBMISSIONS.get(entityId);
-        return submission == null ? -1 : submission.revision();
-    }
-
-    public static long submittedChestFrames(int entityId) {
-        var submission = SMOKE_SUBMISSIONS.get(entityId);
-        return submission == null ? 0 : submission.chestFrames();
-    }
-
-    public static float lastSubmittedChestOpenness(int entityId) {
-        var submission = SMOKE_SUBMISSIONS.get(entityId);
-        return submission == null ? 0 : submission.chestOpenness();
-    }
-
-    public static long submittedCrackFrames(int entityId) {
-        var submission = SMOKE_SUBMISSIONS.get(entityId);
-        return submission == null ? 0 : submission.crackFrames();
-    }
-
-    public static int lastSubmittedCrackStage(int entityId) {
-        var submission = SMOKE_SUBMISSIONS.get(entityId);
-        return submission == null ? -1 : submission.crackStage();
-    }
-
-    public static int lastSubmittedBatchCount(int entityId) {
-        var submission = SMOKE_SUBMISSIONS.get(entityId);
-        return submission == null ? 0 : submission.batches();
-    }
-
-    public static int lastSubmittedUnbatchedCells(int entityId) {
-        var submission = SMOKE_SUBMISSIONS.get(entityId);
-        return submission == null ? 0 : submission.unbatchedCells();
-    }
-
-    public static int lastSubmittedBatchedQuads(int entityId) {
-        var submission = SMOKE_SUBMISSIONS.get(entityId);
-        return submission == null ? 0 : submission.batchedQuads();
     }
 
     private record Submission(long frames, long revision, long chestFrames, float chestOpenness, long crackFrames,

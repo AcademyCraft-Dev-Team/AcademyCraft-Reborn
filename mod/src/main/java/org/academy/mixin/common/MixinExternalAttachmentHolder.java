@@ -34,7 +34,7 @@ abstract class MixinExternalAttachmentHolder {
 
     @WrapMethod(method = "serializeAttachments(Lnet/minecraft/world/level/storage/ValueOutput;Ljava/util/function/Predicate;)V")
     private void academy$bypassExternalFieldGuardDuringSerialize(ValueOutput output, Predicate<AttachmentType<?>> filter,
-                                                                Operation<Void> original) {
+                                                                 Operation<Void> original) {
         ExternalAttachmentFields.enterBypass(this);
         try {
             original.call(output, filter);
@@ -45,7 +45,7 @@ abstract class MixinExternalAttachmentHolder {
 
     @WrapMethod(method = "deserializeAttachments(Lnet/minecraft/world/level/storage/ValueInput;Ljava/util/function/Predicate;)V")
     private void academy$bypassExternalFieldGuardDuringDeserialize(ValueInput input, Predicate<AttachmentType<?>> filter,
-                                                                  Operation<Void> original) {
+                                                                   Operation<Void> original) {
         ExternalAttachmentFields.enterBypass(this);
         try {
             original.call(input, filter);

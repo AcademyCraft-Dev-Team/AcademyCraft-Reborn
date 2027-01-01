@@ -7,11 +7,15 @@ import org.junit.jupiter.api.Test;
 
 import java.util.UUID;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertNotEquals;
-import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.*;
 
 class StructureAnchorTest {
+    private static StructureRef reference(long generation) {
+        return new StructureRef(new UUID(0L, 1L),
+                Identifier.fromNamespaceAndPath("minecraft", "overworld"),
+                StructureRef.LEGACY_ENTITY_BACKEND, generation);
+    }
+
     @Test
     void localAddressCopiesMutablePositionsAndAllowsNegativeCells() {
         var position = new BlockPos.MutableBlockPos(-3, 4, -5);
@@ -57,11 +61,5 @@ class StructureAnchorTest {
         assertThrows(IllegalArgumentException.class,
                 () -> new StructureAnchor(block, Vec3.ZERO, new Vec3(0.0, 1.0, 0.0), -2L));
         assertThrows(IllegalArgumentException.class, () -> reference(-1L));
-    }
-
-    private static StructureRef reference(long generation) {
-        return new StructureRef(new UUID(0L, 1L),
-                Identifier.fromNamespaceAndPath("minecraft", "overworld"),
-                StructureRef.LEGACY_ENTITY_BACKEND, generation);
     }
 }

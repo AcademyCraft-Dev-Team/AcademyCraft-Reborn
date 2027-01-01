@@ -1,6 +1,5 @@
 package org.academy.addon.common.mentalout.control;
 
-import java.util.HashMap;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -26,10 +25,7 @@ import org.academy.AcademyCraft;
 import org.academy.api.common.entitycontrol.*;
 import org.jspecify.annotations.Nullable;
 
-import java.util.Comparator;
-import java.util.Objects;
-import java.util.Optional;
-import java.util.UUID;
+import java.util.*;
 
 import static org.academy.AcademyServices.COMBAT;
 
@@ -51,6 +47,28 @@ final class StandardMobControlBindings {
                     mob, context.controller(), guard
             );
         };
+    }
+
+    private static @Nullable ResolvedDestination resolve(Mob mob, ControlDestination destination) {
+        return switch (destination) {
+            case ControlDestination.Entity entity -> {
+                var target = MentalControlRuntime.findLivingEntity(
+                        Objects.requireNonNull(mob.level().getServer()), entity.uuid());
+                yield target == null || target.level() != mob.level() || !target.isAlive() || target.isRemoved()
+                        ? null
+                        : new ResolvedDestination(target.position(), target);
+            }
+            case ControlDestination.Position position ->
+                    mob.level().dimension().identifier().equals(position.dimension())
+                            ? new ResolvedDestination(position.value(), null)
+                            : null;
+        };
+    }
+
+    private enum NavigationResult {
+        MOVING,
+        ARRIVED,
+        FAILED
     }
 
     private static final class TakeoverBinding implements ControlBinding {
@@ -79,28 +97,6 @@ final class StandardMobControlBindings {
             mob.getBrain().eraseMemory(MemoryModuleType.WALK_TARGET);
             mob.getBrain().eraseMemory(MemoryModuleType.LOOK_TARGET);
         }
-    }
-
-    private static @Nullable ResolvedDestination resolve(Mob mob, ControlDestination destination) {
-        return switch (destination) {
-            case ControlDestination.Entity entity -> {
-                var target = MentalControlRuntime.findLivingEntity(
-                        Objects.requireNonNull(mob.level().getServer()), entity.uuid());
-                yield target == null || target.level() != mob.level() || !target.isAlive() || target.isRemoved()
-                        ? null
-                        : new ResolvedDestination(target.position(), target);
-            }
-            case ControlDestination.Position position ->
-                    mob.level().dimension().identifier().equals(position.dimension())
-                            ? new ResolvedDestination(position.value(), null)
-                            : null;
-        };
-    }
-
-    private enum NavigationResult {
-        MOVING,
-        ARRIVED,
-        FAILED
     }
 
     private static final class ForceTargetBinding implements ControlBinding {

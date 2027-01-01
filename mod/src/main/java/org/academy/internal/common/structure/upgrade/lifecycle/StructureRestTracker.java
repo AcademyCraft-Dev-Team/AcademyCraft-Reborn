@@ -16,12 +16,23 @@ public final class StructureRestTracker {
     private long since;
     private long previousTick;
 
-    public record Observation(UUID runtimeId, long contentRevision, StructurePose pose,
-                              Vec3 linearVelocity, Vec3 angularVelocity, boolean terrainReady,
-                              boolean controlled) {}
+    public static boolean eligible(@Nullable Observation observation) {
+        return observation != null && observation.terrainReady() && !observation.controlled()
+                && finite(observation.linearVelocity()) && finite(observation.angularVelocity())
+                && observation.linearVelocity().lengthSqr() < MAX_LINEAR_SPEED * MAX_LINEAR_SPEED
+                && observation.angularVelocity().lengthSqr() < MAX_ANGULAR_SPEED * MAX_ANGULAR_SPEED;
+    }
+
+    private static boolean finite(@Nullable Vec3 velocity) {
+        return velocity != null && Double.isFinite(velocity.x) && Double.isFinite(velocity.y)
+                && Double.isFinite(velocity.z);
+    }
 
     public boolean observe(Observation observation, long tick, int requiredTicks, int maximumGap) {
-        if (!eligible(observation)) { reset(); return false; }
+        if (!eligible(observation)) {
+            reset();
+            return false;
+        }
         if (baseline == null || tick < previousTick || tick - previousTick > maximumGap
                 || !baseline.runtimeId().equals(observation.runtimeId())
                 || baseline.contentRevision() != observation.contentRevision()
@@ -34,17 +45,12 @@ public final class StructureRestTracker {
         return tick - since >= requiredTicks;
     }
 
-    public void reset() { baseline = null; }
-
-    public static boolean eligible(@Nullable Observation observation) {
-        return observation != null && observation.terrainReady() && !observation.controlled()
-                && finite(observation.linearVelocity()) && finite(observation.angularVelocity())
-                && observation.linearVelocity().lengthSqr() < MAX_LINEAR_SPEED * MAX_LINEAR_SPEED
-                && observation.angularVelocity().lengthSqr() < MAX_ANGULAR_SPEED * MAX_ANGULAR_SPEED;
+    public void reset() {
+        baseline = null;
     }
 
-    private static boolean finite(@Nullable Vec3 velocity) {
-        return velocity != null && Double.isFinite(velocity.x) && Double.isFinite(velocity.y)
-                && Double.isFinite(velocity.z);
+    public record Observation(UUID runtimeId, long contentRevision, StructurePose pose,
+                              Vec3 linearVelocity, Vec3 angularVelocity, boolean terrainReady,
+                              boolean controlled) {
     }
 }

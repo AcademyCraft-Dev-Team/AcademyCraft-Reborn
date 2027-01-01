@@ -184,7 +184,7 @@ public final class DarkmatterProgramExecutionBridge {
     }
 
     private static <C> void put(
-            Map<Identifier, NodeHandler<?>> result,
+            Map<Identifier, ? super NodeHandler<C>> result,
             Identifier id,
             NodeHandler<C> executor
     ) {

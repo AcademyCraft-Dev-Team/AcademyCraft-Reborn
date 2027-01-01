@@ -16,54 +16,6 @@ import java.util.function.BiConsumer;
 import static org.academy.AcademyCraft.academy;
 
 final class ImaginaryDistrictLayout {
-    enum Module {
-        ENTRANCE("entrance", 15, 6, 13, 0, 0),
-        HALL("hall", 9, 6, 17, 0, 0),
-        FIELD("field", 19, 10, 19, 4, 0),
-        DORMITORY("dormitory", 21, 6, 11, 0, 0),
-        OBSERVATION("observation", 19, 6, 19, 0, 0),
-        MAINTENANCE("maintenance", 19, 6, 20, 0, 0),
-        RAMP("ramp", 13, 8, 17, 0, 2),
-        STAIR("stair", 9, 9, 13, 0, 3);
-
-        public final Identifier id;
-        public final int width;
-        public final int height;
-        public final int length;
-        final int floor;
-        public final int rise;
-
-        Module(String name, int width, int height, int length, int floor, int rise) {
-            id = academy("imaginary_district/" + name);
-            this.width = width;
-            this.height = height;
-            this.length = length;
-            this.floor = floor;
-            this.rise = rise;
-        }
-
-        int floorAt(int z) {
-            return switch (this) {
-                case RAMP -> (z >= 5 ? 1 : 0) + (z >= 11 ? 1 : 0);
-                case STAIR -> Math.min(3, z / 3);
-                default -> floor;
-            };
-        }
-    }
-
-    record Piece(Module module, BlockPos front, Rotation rotation) {
-        public BlockPos placementOrigin() {
-            return front.offset(new BlockPos(-module.width / 2, -module.floor, 0).rotate(rotation));
-        }
-
-        public BlockPos at(int x, int y, int z) {
-            return front.offset(new BlockPos(x, y, z).rotate(rotation));
-        }
-    }
-
-    record Plan(List<Piece> pieces, List<BlockPos> pods, Direction podFacing) {
-    }
-
     private ImaginaryDistrictLayout() {
     }
 
@@ -113,5 +65,53 @@ final class ImaginaryDistrictLayout {
         var pods = new ArrayList<BlockPos>(count);
         for (int index = 0; index < count; index++) pods.add(candidates.remove(random.nextInt(candidates.size())));
         return new Plan(List.copyOf(pieces), List.copyOf(pods), rotation.rotate(Direction.NORTH));
+    }
+
+    enum Module {
+        ENTRANCE("entrance", 15, 6, 13, 0, 0),
+        HALL("hall", 9, 6, 17, 0, 0),
+        FIELD("field", 19, 10, 19, 4, 0),
+        DORMITORY("dormitory", 21, 6, 11, 0, 0),
+        OBSERVATION("observation", 19, 6, 19, 0, 0),
+        MAINTENANCE("maintenance", 19, 6, 20, 0, 0),
+        RAMP("ramp", 13, 8, 17, 0, 2),
+        STAIR("stair", 9, 9, 13, 0, 3);
+
+        public final Identifier id;
+        public final int width;
+        public final int height;
+        public final int length;
+        public final int rise;
+        final int floor;
+
+        Module(String name, int width, int height, int length, int floor, int rise) {
+            id = academy("imaginary_district/" + name);
+            this.width = width;
+            this.height = height;
+            this.length = length;
+            this.floor = floor;
+            this.rise = rise;
+        }
+
+        int floorAt(int z) {
+            return switch (this) {
+                case RAMP -> (z >= 5 ? 1 : 0) + (z >= 11 ? 1 : 0);
+                case STAIR -> Math.min(3, z / 3);
+                default -> floor;
+            };
+        }
+    }
+
+    record Piece(Module module, BlockPos front, Rotation rotation) {
+        public BlockPos placementOrigin() {
+            return front.offset(new BlockPos(-module.width / 2, -module.floor, 0).rotate(rotation));
+        }
+
+        public BlockPos at(int x, int y, int z) {
+            return front.offset(new BlockPos(x, y, z).rotate(rotation));
+        }
+    }
+
+    record Plan(List<Piece> pieces, List<BlockPos> pods, Direction podFacing) {
     }
 }

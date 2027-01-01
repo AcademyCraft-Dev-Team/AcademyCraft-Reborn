@@ -6,7 +6,9 @@ import java.util.UUID;
 
 public interface EntityExecutionHandle extends AbilityExecutionHandle {
     UUID executionId();
+
     EntityExecutionState state();
+
     EntityExecutionReceipt receipt();
 
     void cancel();

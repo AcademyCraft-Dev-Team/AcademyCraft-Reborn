@@ -11,14 +11,6 @@ public final class MisakaDeviceOwnership {
 
     private static final double MAX_REACH_SQR = 64.0;
 
-    public enum Result {
-        TRANSFERRED,
-        NOT_OWNER,
-        NO_DEVICE,
-        TARGET_OFFLINE,
-        ALREADY_OWNER
-    }
-
     private MisakaDeviceOwnership() {
     }
 
@@ -67,5 +59,13 @@ public final class MisakaDeviceOwnership {
             case TARGET_OFFLINE -> "message.academy.device_transfer_target_offline";
             case ALREADY_OWNER -> "message.academy.device_transfer_already_owner";
         };
+    }
+
+    public enum Result {
+        TRANSFERRED,
+        NOT_OWNER,
+        NO_DEVICE,
+        TARGET_OFFLINE,
+        ALREADY_OWNER
     }
 }

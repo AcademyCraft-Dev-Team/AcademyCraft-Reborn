@@ -100,6 +100,13 @@ public final class SubLevelStructureHandle implements StructureHandle {
             Objects.requireNonNull(storage, "storage");
         }
 
+        private static boolean same(StructureBlockData left, StructureBlockData right) {
+            if (left.state() != right.state()) return false;
+            var leftTag = left.blockEntityData();
+            var rightTag = right.blockEntityData();
+            return Objects.equals(leftTag, rightTag);
+        }
+
         @Override
         public StructureBlockData read(BlockPos localPosition) {
             requireBounds(localPosition);
@@ -129,12 +136,14 @@ public final class SubLevelStructureHandle implements StructureHandle {
             var current = read(localPosition);
             var storageLevel = storage.level();
             if (storage.resident(subLevel.plot(), localPosition)
-                    && PayloadIsolation.denied(storageLevel, storage.worldPosition(subLevel.plot(), localPosition))) return StructureWriteResult.NOT_READY;
+                    && PayloadIsolation.denied(storageLevel, storage.worldPosition(subLevel.plot(), localPosition)))
+                return StructureWriteResult.NOT_READY;
             if (!same(current, expected)) return StructureWriteResult.CONFLICT;
             if (same(current, replacement)) return StructureWriteResult.APPLIED;
             var runtime = SubLevelServer.runtime(storageLevel.getServer(), subLevel.id()).orElse(null);
             if (runtime == null || runtime.get(subLevel.id()).filter(value -> value == subLevel).isEmpty()
-                    || !runtime.prepareEdit(subLevel.id(), localPosition, 0, replacement.state().isAir() ? 0 : 1)) return StructureWriteResult.REJECTED;
+                    || !runtime.prepareEdit(subLevel.id(), localPosition, 0, replacement.state().isAir() ? 0 : 1))
+                return StructureWriteResult.REJECTED;
             if (current.state() != replacement.state()
                     && !storage.setBlock(subLevel.plot(), localPosition, replacement.state(),
                     SubLevelCaptureService.TRANSACTION_FLAGS)) {
@@ -208,13 +217,6 @@ public final class SubLevelStructureHandle implements StructureHandle {
             } catch (RuntimeException failure) {
                 AcademyCraft.LOGGER.error("SubLevel CAS rollback could not restore BlockEntity at {}", localPosition, failure);
             }
-        }
-
-        private static boolean same(StructureBlockData left, StructureBlockData right) {
-            if (left.state() != right.state()) return false;
-            var leftTag = left.blockEntityData();
-            var rightTag = right.blockEntityData();
-            return Objects.equals(leftTag, rightTag);
         }
     }
 }

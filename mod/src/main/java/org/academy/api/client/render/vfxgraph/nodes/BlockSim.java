@@ -31,7 +31,7 @@ public final class BlockSim {
     }
 
     public static float portFloat(PortValueSource ports, String portId, int particleIndex,
-                           ParticleBuffer buffer, SimContext ctx, float fallback) {
+                                  ParticleBuffer buffer, SimContext ctx, float fallback) {
         var v = ports.eval(portId, particleIndex, buffer, ctx);
         if (v == null || v.type() != ValueType.FLOAT) return fallback;
         return v.asFloat();
@@ -50,9 +50,9 @@ public final class BlockSim {
     }
 
     public static void writeParticle(ParticleBuffer buf, int i,
-                              float px, float py, float pz,
-                              float vx, float vy, float vz,
-                              float size, float[] color, float lifetime, byte layer) {
+                                     float px, float py, float pz,
+                                     float vx, float vy, float vz,
+                                     float size, float[] color, float lifetime, byte layer) {
         buf.setPosition(i, px, py, pz);
         buf.setVelocity(i, vx, vy, vz);
         buf.setSize(i, size);

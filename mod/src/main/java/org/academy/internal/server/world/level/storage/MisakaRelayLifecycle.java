@@ -21,6 +21,39 @@ final class MisakaRelayLifecycle {
         this.registry = registry;
     }
 
+    static Vec3 resolveLaunchStart(
+            ServerLevel level,
+            MisakaRelayEntry entry,
+            double orbitY
+    ) {
+        if (entry.cabinDimension.equals(level.dimension())) {
+            var cabinChunkX = entry.cabinPos.getX() >> 4;
+            var cabinChunkZ = entry.cabinPos.getZ() >> 4;
+            if (level.hasChunk(cabinChunkX, cabinChunkZ)) {
+                return new Vec3(
+                        entry.cabinPos.getX() + 0.5,
+                        entry.cabinPos.getY() + 2.0,
+                        entry.cabinPos.getZ() + 0.5
+                );
+            }
+        }
+        double startY = Math.min(entry.laserPos.getY() + 2.0, orbitY - 32.0);
+        startY = Math.max(startY, level.dimensionType().minY() + 8.0);
+        return new Vec3(entry.laserPos.getX() + 0.5, startY, entry.laserPos.getZ() + 0.5);
+    }
+
+    static @Nullable RelaySatelliteEntity findEntity(@Nullable MinecraftServer server, MisakaRelayEntry entry) {
+        if (server == null || entry.entityUuid == null) {
+            return null;
+        }
+        var level = server.getLevel(entry.dimension);
+        if (level == null) {
+            return null;
+        }
+        var entity = level.getEntity(entry.entityUuid);
+        return entity instanceof RelaySatelliteEntity sat ? sat : null;
+    }
+
     boolean launch(
             @Nullable MinecraftServer server,
             @Nullable UUID networkId,
@@ -332,38 +365,5 @@ final class MisakaRelayLifecycle {
         entry.entityUuid = entity.getUUID();
         registry.markPersistentDirty();
         return entity;
-    }
-
-    static Vec3 resolveLaunchStart(
-            ServerLevel level,
-            MisakaRelayEntry entry,
-            double orbitY
-    ) {
-        if (entry.cabinDimension.equals(level.dimension())) {
-            var cabinChunkX = entry.cabinPos.getX() >> 4;
-            var cabinChunkZ = entry.cabinPos.getZ() >> 4;
-            if (level.hasChunk(cabinChunkX, cabinChunkZ)) {
-                return new Vec3(
-                        entry.cabinPos.getX() + 0.5,
-                        entry.cabinPos.getY() + 2.0,
-                        entry.cabinPos.getZ() + 0.5
-                );
-            }
-        }
-        double startY = Math.min(entry.laserPos.getY() + 2.0, orbitY - 32.0);
-        startY = Math.max(startY, level.dimensionType().minY() + 8.0);
-        return new Vec3(entry.laserPos.getX() + 0.5, startY, entry.laserPos.getZ() + 0.5);
-    }
-
-    static @Nullable RelaySatelliteEntity findEntity(@Nullable MinecraftServer server, MisakaRelayEntry entry) {
-        if (server == null || entry.entityUuid == null) {
-            return null;
-        }
-        var level = server.getLevel(entry.dimension);
-        if (level == null) {
-            return null;
-        }
-        var entity = level.getEntity(entry.entityUuid);
-        return entity instanceof RelaySatelliteEntity sat ? sat : null;
     }
 }

@@ -21,7 +21,7 @@ public abstract class MixinAddonHud {
 
     @Inject(method = "extractCrosshair", at = @At("HEAD"), cancellable = true)
     private void extractCrosshair(GuiGraphicsExtractor ignoredGraphics, DeltaTracker ignoredDeltaTracker, CallbackInfo ci) {
-                if (MentalIntrusionClientState.isActive() && !PlayerControlClientState.isController()
+        if (MentalIntrusionClientState.isActive() && !PlayerControlClientState.isController()
                 || PlayerControlClientState.isSubject()) ci.cancel();
     }
 

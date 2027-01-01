@@ -2,8 +2,8 @@ package org.academy.internal.common.ability.program;
 
 import org.academy.api.common.ability.program.ProgramActionFailure;
 import org.academy.api.common.ability.program.ProgramActionTransaction;
-import org.academy.api.common.ability.program.ProgramVmDiagnostic;
 import org.academy.api.common.ability.program.ProgramNodeStep;
+import org.academy.api.common.ability.program.ProgramVmDiagnostic;
 import org.academy.api.server.ability.spatial.SpatialTransferOperations;
 import org.jspecify.annotations.Nullable;
 
@@ -11,10 +11,11 @@ import java.util.function.BooleanSupplier;
 import java.util.function.Function;
 
 public final class ProgramSpatialTransferExecutors {
-    private ProgramSpatialTransferExecutors() {}
+    private ProgramSpatialTransferExecutors() {
+    }
 
     public static ProgramNodeStep run(ProgramVmContext context,
-            Function<BooleanSupplier, SpatialTransferOperations.@Nullable Handle> prepare) {
+                                      Function<BooleanSupplier, SpatialTransferOperations.@Nullable Handle> prepare) {
         var frame = context.attachment(ProgramExecutionFrame.class).orElseThrow();
         if (frame.transaction().settlementMode() != ProgramActionTransaction.SettlementMode.SEQUENTIAL) {
             throw new IllegalStateException("Spatial operations require sequential server execution");
@@ -35,11 +36,14 @@ public final class ProgramSpatialTransferExecutors {
                 context.setExecutorState(key, handle);
             }
             switch (handle.status()) {
-                case LOADING, CHARGING -> { return ProgramNodeStep.retry(1); }
+                case LOADING, CHARGING -> {
+                    return ProgramNodeStep.retry(1);
+                }
                 case READY -> {
                     if (!handle.commit()) throw failure(handle.detail());
                 }
-                case TRANSFERRED -> { }
+                case TRANSFERRED -> {
+                }
                 case SELECTING -> throw new ProgramActionFailure(ProgramVmDiagnostic.ACTION_INPUT_CONFLICT,
                         "entity", "select_target");
                 default -> throw failure(handle.detail());
@@ -55,7 +59,8 @@ public final class ProgramSpatialTransferExecutors {
 
     private static ProgramActionFailure failure(String detail) {
         return switch (detail) {
-            case "blocked" -> new ProgramActionFailure(ProgramVmDiagnostic.DESTINATION_BLOCKED, "target_position", detail);
+            case "blocked" ->
+                    new ProgramActionFailure(ProgramVmDiagnostic.DESTINATION_BLOCKED, "target_position", detail);
             case "insufficient_cp" -> new ProgramActionFailure(ProgramVmDiagnostic.INSUFFICIENT_CP, detail);
             case "target_left", "target_stale", "source_empty" ->
                     new ProgramActionFailure(ProgramVmDiagnostic.TARGET_INVALID, "source_position", detail);

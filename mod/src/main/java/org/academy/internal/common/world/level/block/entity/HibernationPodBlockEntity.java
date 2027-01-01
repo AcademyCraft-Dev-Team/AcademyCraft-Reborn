@@ -62,6 +62,68 @@ public final class HibernationPodBlockEntity extends MultiBlockEntity implements
         super(BlockEntityTypes.HIBERNATION_POD.get(), pos, state);
     }
 
+    public static void tick(Level level, BlockPos pos, BlockState state, HibernationPodBlockEntity be) {
+        if (!be.isMain()) {
+            return;
+        }
+        if (be.openPhase == OpenPhase.OPENING) {
+            be.openingProgress++;
+            if (!level.isClientSide() && level instanceof ServerLevel serverLevel) {
+                be.tickContainedSister(serverLevel);
+                HibernationPodVfx.openingTick(
+                        serverLevel, pos, be.doorFacing(), be.openingProgress);
+            }
+            if (be.openingProgress >= OPENING_TICKS) {
+                be.openPhase = OpenPhase.OPENED;
+                be.openingProgress = OPENING_TICKS;
+                if (!level.isClientSide() && level instanceof ServerLevel serverLevel) {
+                    HibernationPodVfx.opened(serverLevel, pos, be.doorFacing());
+                    be.releaseSister(serverLevel);
+                    be.setChanged();
+                    level.sendBlockUpdated(pos, state, state, Block.UPDATE_ALL);
+                }
+            }
+        } else if (be.openPhase == OpenPhase.OPENED
+                && !be.sisterReleased
+                && !level.isClientSide()
+                && level instanceof ServerLevel serverLevel) {
+
+            be.releaseSister(serverLevel);
+        }
+    }
+
+    private static void ensurePhasePerception(ServerLevel level, MisakaSisterEntity sister, BlockPos pos, Direction door) {
+        if (ImaginaryDistrictPhase.canPerceive(sister)) return;
+        var phased = ImaginaryDistrictPhase.isTemplateBlock(level, pos);
+        for (var step = 0; !phased && step <= EXIT_DISTANCE; step++) {
+            var floor = pos.relative(door, step).below();
+            phased = hasChunkAt(level, floor) && ImaginaryDistrictPhase.isPhased(level, floor, level.getBlockState(floor));
+        }
+        if (phased) sister.setData(AttachmentTypes.IMAGINARY_DISTRICT_PERCEPTION, true);
+    }
+
+    private static void placeSisterInCabin(MisakaSisterEntity sister, BlockPos pos, Direction door) {
+        faceDoor(sister, door);
+        sister.snapTo(
+                pos.getX() + 0.5,
+                pos.getY() + INTERIOR_Y_OFFSET,
+                pos.getZ() + 0.5,
+                sister.getYRot(),
+                0.0F
+        );
+        faceDoor(sister, door);
+    }
+
+    private static void faceDoor(MisakaSisterEntity sister, Direction door) {
+        float yaw = Mth.wrapDegrees(door.toYRot());
+        sister.setYRot(yaw);
+        sister.setYBodyRot(yaw);
+        sister.setYHeadRot(yaw);
+        sister.yRotO = yaw;
+        sister.yBodyRotO = yaw;
+        sister.yHeadRotO = yaw;
+    }
+
     public OpenPhase openPhase() {
         return openPhase;
     }
@@ -135,36 +197,6 @@ public final class HibernationPodBlockEntity extends MultiBlockEntity implements
         return true;
     }
 
-    public static void tick(Level level, BlockPos pos, BlockState state, HibernationPodBlockEntity be) {
-        if (!be.isMain()) {
-            return;
-        }
-        if (be.openPhase == OpenPhase.OPENING) {
-            be.openingProgress++;
-            if (!level.isClientSide() && level instanceof ServerLevel serverLevel) {
-                be.tickContainedSister(serverLevel);
-                HibernationPodVfx.openingTick(
-                        serverLevel, pos, be.doorFacing(), be.openingProgress);
-            }
-            if (be.openingProgress >= OPENING_TICKS) {
-                be.openPhase = OpenPhase.OPENED;
-                be.openingProgress = OPENING_TICKS;
-                if (!level.isClientSide() && level instanceof ServerLevel serverLevel) {
-                    HibernationPodVfx.opened(serverLevel, pos, be.doorFacing());
-                    be.releaseSister(serverLevel);
-                    be.setChanged();
-                    level.sendBlockUpdated(pos, state, state, Block.UPDATE_ALL);
-                }
-            }
-        } else if (be.openPhase == OpenPhase.OPENED
-                && !be.sisterReleased
-                && !level.isClientSide()
-                && level instanceof ServerLevel serverLevel) {
-
-            be.releaseSister(serverLevel);
-        }
-    }
-
     private void tickContainedSister(ServerLevel level) {
         MisakaSisterEntity sister = findContainedSister(level).orElse(null);
         if (sister == null) {
@@ -215,38 +247,6 @@ public final class HibernationPodBlockEntity extends MultiBlockEntity implements
                 EXIT_WALK_SPEED
         );
         setChanged();
-    }
-
-    private static void ensurePhasePerception(ServerLevel level, MisakaSisterEntity sister, BlockPos pos, Direction door) {
-        if (ImaginaryDistrictPhase.canPerceive(sister)) return;
-        var phased = ImaginaryDistrictPhase.isTemplateBlock(level, pos);
-        for (var step = 0; !phased && step <= EXIT_DISTANCE; step++) {
-            var floor = pos.relative(door, step).below();
-            phased = hasChunkAt(level, floor) && ImaginaryDistrictPhase.isPhased(level, floor, level.getBlockState(floor));
-        }
-        if (phased) sister.setData(AttachmentTypes.IMAGINARY_DISTRICT_PERCEPTION, true);
-    }
-
-    private static void placeSisterInCabin(MisakaSisterEntity sister, BlockPos pos, Direction door) {
-        faceDoor(sister, door);
-        sister.snapTo(
-                pos.getX() + 0.5,
-                pos.getY() + INTERIOR_Y_OFFSET,
-                pos.getZ() + 0.5,
-                sister.getYRot(),
-                0.0F
-        );
-        faceDoor(sister, door);
-    }
-
-    private static void faceDoor(MisakaSisterEntity sister, Direction door) {
-        float yaw = Mth.wrapDegrees(door.toYRot());
-        sister.setYRot(yaw);
-        sister.setYBodyRot(yaw);
-        sister.setYHeadRot(yaw);
-        sister.yRotO = yaw;
-        sister.yBodyRotO = yaw;
-        sister.yHeadRotO = yaw;
     }
 
     private Direction doorFacing() {

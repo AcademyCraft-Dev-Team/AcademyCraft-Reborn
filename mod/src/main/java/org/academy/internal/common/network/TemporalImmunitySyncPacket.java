@@ -1,7 +1,6 @@
 package org.academy.internal.common.network;
 
 import io.netty.buffer.ByteBuf;
-import net.minecraft.client.multiplayer.ClientPacketListener;
 import net.minecraft.core.UUIDUtil;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
@@ -15,20 +14,16 @@ import org.academy.internal.client.time.TemporalClientRuntime;
 import org.academy.internal.server.time.TemporalRuntime;
 import org.misaka.MisakaNetworkClient;
 import org.misaka.MisakaNetworkServer;
-import org.misaka.api.common.network.ThreadType;
-import org.misaka.api.common.network.annotation.PacketTarget;
 import org.misaka.api.common.network.annotation.SubscribePacket;
-import org.misaka.api.common.network.packet.Packet;
-import org.misaka.api.common.network.packet.PacketType;
+import org.misaka.api.common.network.packet.Clientbound;
 
 import java.util.HashMap;
 import java.util.Map;
 import java.util.UUID;
 import java.util.function.IntFunction;
 
-@PacketTarget(ThreadType.CLIENT)
 public final class TemporalImmunitySyncPacket
-        extends Packet<ClientPacketListener, TemporalImmunitySyncPacket> {
+        implements Clientbound {
     private static final StreamCodec<ByteBuf, Map<UUID, Integer>> MASKS_CODEC =
             ByteBufCodecs.map(
                     (IntFunction<Map<UUID, Integer>>) HashMap::new,
@@ -106,9 +101,7 @@ public final class TemporalImmunitySyncPacket
                 snapshot.masks(),
                 snapshot.playerScales()
         );
-        for (var player : server.getPlayerList().getPlayers()) {
-            MisakaNetworkServer.send(player, packet);
-        }
+        MisakaNetworkServer.broadcast(server.getPlayerList().getPlayers(), _ -> true, packet);
     }
 
     public UUID sessionId() {
@@ -129,11 +122,6 @@ public final class TemporalImmunitySyncPacket
 
     public Map<UUID, Float> playerScales() {
         return playerScales;
-    }
-
-    @Override
-    public PacketType<ClientPacketListener, TemporalImmunitySyncPacket> getPacketType() {
-        return PacketTypes.TEMPORAL_IMMUNITY_SYNC.get();
     }
 
     @EventBusSubscriber

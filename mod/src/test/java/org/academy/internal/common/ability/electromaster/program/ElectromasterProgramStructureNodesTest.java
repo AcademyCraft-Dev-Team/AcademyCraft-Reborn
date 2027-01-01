@@ -31,6 +31,99 @@ class ElectromasterProgramStructureNodesTest {
             Identifier.parse("academy:native"),
             0L);
 
+    private static double expectedLaunchSpeed(float power) {
+        return LegacyMotionUnits.velocityPerSecond(MagneticStructureService.LAUNCH_SPEED_PER_TICK)
+                * ProgramPowerScale.interpolate(ProgramPowerScale.require(power), 0.5, 1.0, 1.5);
+    }
+
+    private static ProgramVmResult executeToCompletion(
+            CompiledProgram program, long start,
+            ElectromasterProgramRuntime runtime, ProgramActionTransaction transaction) {
+        var session = new ProgramVm.Session(program);
+        var frame = new ProgramExecutionFrame(transaction, runtime);
+        var definition = DeclaredProgramDefinitionFixture.require(ElectromasterProgramNodeCatalog.ELECTROMASTER);
+        for (long tick = start; tick <= start + 2400; tick++) {
+            var result = session.run(tick, 10000, definition.executors(), frame);
+            if (result.status() != ProgramVmResult.Status.SUSPENDED) return result;
+        }
+        throw new AssertionError("Single-structure graph did not finish its force window");
+    }
+
+    private static JsonObject extractConfiguration(int budget, boolean forceMagnetize) {
+        var configuration = new JsonObject();
+        configuration.addProperty("budget", budget);
+        configuration.addProperty("force_magnetize", forceMagnetize);
+        return configuration;
+    }
+
+    private static JsonObject moveConfiguration() {
+        var configuration = new JsonObject();
+        configuration.addProperty("duration_seconds", 1.0f);
+        return configuration;
+    }
+
+    private static JsonObject powerConfiguration(float power) {
+        var configuration = new JsonObject();
+        configuration.addProperty("power", power);
+        return configuration;
+    }
+
+    private static ProgramGraph graph(
+            List<ProgramGraph.Node> nodes,
+            List<ProgramGraph.Edge> edges
+    ) {
+        return new ProgramGraph(nodes, edges);
+    }
+
+    private static ProgramGraph.Node node(
+            int id,
+            Identifier type,
+            JsonObject configuration
+    ) {
+        var nodeType = DeclaredProgramDefinitionFixture.require(
+                ElectromasterProgramNodeCatalog.ELECTROMASTER).nodeLookup().find(type);
+        assertNotNull(nodeType, type.toString());
+        return new ProgramGraph.Node(id, type, nodeType.schemaVersion(), configuration);
+    }
+
+    private static JsonObject worldPositionConfiguration() {
+        var configuration = new JsonObject();
+        configuration.addProperty("dimension", "minecraft:overworld");
+        configuration.addProperty("x", 12.5);
+        configuration.addProperty("y", 70.0);
+        configuration.addProperty("z", 10.5);
+        return configuration;
+    }
+
+    private static JsonObject blockPositionConfiguration() {
+        var configuration = new JsonObject();
+        configuration.addProperty("dimension", "minecraft:overworld");
+        configuration.addProperty("x", 10);
+        configuration.addProperty("y", 64);
+        configuration.addProperty("z", 10);
+        return configuration;
+    }
+
+    private static ProgramGraph.Node directionNode(int id) {
+        var configuration = new JsonObject();
+        configuration.addProperty("x", 0.0);
+        configuration.addProperty("y", 1.0);
+        configuration.addProperty("z", 0.0);
+        return node(id, CommonProgramNodeIds.DIRECTION_CONSTANT, configuration);
+    }
+
+    private static ProgramGraph.Edge edge(
+            int fromNode,
+            String fromPort,
+            int toNode,
+            String toPort
+    ) {
+        return new ProgramGraph.Edge(
+                new ProgramGraph.Endpoint(fromNode, fromPort),
+                new ProgramGraph.Endpoint(toNode, toPort)
+        );
+    }
+
     @Test
     void catalogExposesTheFullStructureFamilyWithExplicitAvailability() {
         var definition = DeclaredProgramDefinitionFixture.require(
@@ -243,11 +336,11 @@ class ElectromasterProgramStructureNodesTest {
         assertEquals(ProgramVmResult.Status.COMPLETED, terminated.status(),
                 () -> String.valueOf(terminated.diagnostic()));
         assertEquals(List.of(
-                "extract:BlockPos{x=10, y=64, z=10}:64:true",
-                "control:" + STRUCTURE,
-                "release:" + STRUCTURE + ":released",
-                "release:" + STRUCTURE + ":noop"
-        ), runtime.applied.subList(4, runtime.applied.size()),
+                        "extract:BlockPos{x=10, y=64, z=10}:64:true",
+                        "control:" + STRUCTURE,
+                        "release:" + STRUCTURE + ":released",
+                        "release:" + STRUCTURE + ":noop"
+                ), runtime.applied.subList(4, runtime.applied.size()),
                 "the failed rotate must not break the same session's idempotent terminate");
         assertTrue(runtime.structureRetained, "terminate must retain the structure");
         assertFalse(runtime.controlBroken, "terminate after a failed rotate must not see a stale token");
@@ -519,24 +612,6 @@ class ElectromasterProgramStructureNodesTest {
         assertTrue(runtime.publishedReference);
     }
 
-    private static double expectedLaunchSpeed(float power) {
-        return LegacyMotionUnits.velocityPerSecond(MagneticStructureService.LAUNCH_SPEED_PER_TICK)
-                * ProgramPowerScale.interpolate(ProgramPowerScale.require(power), 0.5, 1.0, 1.5);
-    }
-
-    private static ProgramVmResult executeToCompletion(
-            CompiledProgram program, long start,
-            ElectromasterProgramRuntime runtime, ProgramActionTransaction transaction) {
-        var session = new ProgramVm.Session(program);
-        var frame = new ProgramExecutionFrame(transaction, runtime);
-        var definition = DeclaredProgramDefinitionFixture.require(ElectromasterProgramNodeCatalog.ELECTROMASTER);
-        for (long tick = start; tick <= start + 2400; tick++) {
-            var result = session.run(tick, 10000, definition.executors(), frame);
-            if (result.status() != ProgramVmResult.Status.SUSPENDED) return result;
-        }
-        throw new AssertionError("Single-structure graph did not finish its force window");
-    }
-
     private static final class ScriptedRuntime implements ElectromasterProgramRuntime {
         private final List<String> applied = new ArrayList<>();
         private final ProgramStructureReference structure =
@@ -640,7 +715,8 @@ class ElectromasterProgramStructureNodesTest {
                 applied.add("extract-rejected:not_magnetic");
                 sourceRetained = true;
                 return StructureOperation.rejected("not_magnetic");
-            }            applied.add("extract:" + seed + ":" + budget + ":" + forceMagnetize);
+            }
+            applied.add("extract:" + seed + ":" + budget + ":" + forceMagnetize);
             publishedReference = true;
             return StructureOperation.structure(structure,
                     ProgramStructureOperationResult.completed("committed", STRUCTURE));
@@ -776,80 +852,5 @@ class ElectromasterProgramStructureNodesTest {
         ) {
             return Optional.empty();
         }
-    }
-
-    private static JsonObject extractConfiguration(int budget, boolean forceMagnetize) {
-        var configuration = new JsonObject();
-        configuration.addProperty("budget", budget);
-        configuration.addProperty("force_magnetize", forceMagnetize);
-        return configuration;
-    }
-
-    private static JsonObject moveConfiguration() {
-        var configuration = new JsonObject();
-        configuration.addProperty("duration_seconds", 1.0f);
-        return configuration;
-    }
-
-    private static JsonObject powerConfiguration(float power) {
-        var configuration = new JsonObject();
-        configuration.addProperty("power", power);
-        return configuration;
-    }
-
-    private static ProgramGraph graph(
-            List<ProgramGraph.Node> nodes,
-            List<ProgramGraph.Edge> edges
-    ) {
-        return new ProgramGraph(nodes, edges);
-    }
-
-    private static ProgramGraph.Node node(
-            int id,
-            Identifier type,
-            JsonObject configuration
-    ) {
-        var nodeType = DeclaredProgramDefinitionFixture.require(
-                ElectromasterProgramNodeCatalog.ELECTROMASTER).nodeLookup().find(type);
-        assertNotNull(nodeType, type.toString());
-        return new ProgramGraph.Node(id, type, nodeType.schemaVersion(), configuration);
-    }
-
-    private static JsonObject worldPositionConfiguration() {
-        var configuration = new JsonObject();
-        configuration.addProperty("dimension", "minecraft:overworld");
-        configuration.addProperty("x", 12.5);
-        configuration.addProperty("y", 70.0);
-        configuration.addProperty("z", 10.5);
-        return configuration;
-    }
-
-    private static JsonObject blockPositionConfiguration() {
-        var configuration = new JsonObject();
-        configuration.addProperty("dimension", "minecraft:overworld");
-        configuration.addProperty("x", 10);
-        configuration.addProperty("y", 64);
-        configuration.addProperty("z", 10);
-        return configuration;
-    }
-
-    private static ProgramGraph.Node directionNode(int id) {
-        var configuration = new JsonObject();
-        configuration.addProperty("x", 0.0);
-        configuration.addProperty("y", 1.0);
-        configuration.addProperty("z", 0.0);
-        return node(id, CommonProgramNodeIds.DIRECTION_CONSTANT, configuration);
-    }
-
-    private static ProgramGraph.Edge edge(
-            int fromNode,
-            String fromPort,
-            int toNode,
-            String toPort
-    ) {
-        return new ProgramGraph.Edge(
-                new ProgramGraph.Endpoint(fromNode, fromPort),
-                new ProgramGraph.Endpoint(toNode, toPort)
-        );
     }
 }

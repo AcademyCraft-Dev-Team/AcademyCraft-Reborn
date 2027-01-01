@@ -30,7 +30,8 @@ public final class ActionReplay {
     private static boolean using;
     private static int miss;
 
-    private ActionReplay() {}
+    private ActionReplay() {
+    }
 
     public static void begin(Minecraft mc) {
         armed = false;
@@ -63,8 +64,13 @@ public final class ActionReplay {
                 || NativeStructureMiningClient.isActive() || SubLevelClientInteraction.isMining();
     }
 
-    public static void markAttack() { if (armed) attacked = true; }
-    public static void markUse() { if (armed) used = true; }
+    public static void markAttack() {
+        if (armed) attacked = true;
+    }
+
+    public static void markUse() {
+        if (armed) used = true;
+    }
 
     static boolean missing(boolean down, boolean handled, boolean busy, int delay) {
         return down && !handled && !busy && delay <= 0;
@@ -80,7 +86,8 @@ public final class ActionReplay {
             if (hit == null || player == null || player.isUsingItem() || using) return;
             if (missing(attack, attacked, false, Math.max(miss, mc.missTime))) attack(mc, player, hit);
             if (mc.gameMode == null || mc.player == null || mc.level == null) return;
-            if (missing(use, used, mc.gameMode.isDestroying() || mc.player.isUsingItem(), mc.rightClickDelay)) use(mc, mc.player);
+            if (missing(use, used, mc.gameMode.isDestroying() || mc.player.isUsingItem(), mc.rightClickDelay))
+                use(mc, mc.player);
         } catch (RuntimeException | LinkageError failure) {
             ControlSovereignty.warn("action replay", failure);
         }
@@ -105,7 +112,8 @@ public final class ActionReplay {
         }
         if (hit instanceof EntityHitResult entity) {
             var range = stack.get(DataComponents.ATTACK_RANGE);
-            if (range == null || range.isInRange(player, hit.getLocation())) mc.gameMode.attack(player, entity.getEntity());
+            if (range == null || range.isInRange(player, hit.getLocation()))
+                mc.gameMode.attack(player, entity.getEntity());
         } else if (hit.getType() == HitResult.Type.BLOCK && hit instanceof BlockHitResult block
                 && !mc.level.getBlockState(block.getBlockPos()).isAir()) {
             if (pressed) mc.gameMode.startDestroyBlock(block.getBlockPos(), block.getDirection());

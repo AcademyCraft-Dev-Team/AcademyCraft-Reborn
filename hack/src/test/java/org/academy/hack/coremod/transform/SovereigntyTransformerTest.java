@@ -27,6 +27,26 @@ class SovereigntyTransformerTest {
         throw new ClassNotFoundException(name);
     });
 
+    private static ClassNode owner(String name) {
+        var node = new ClassNode();
+        node.visit(Opcodes.V17, Opcodes.ACC_PUBLIC, name, null, "java/lang/Object", null);
+        return node;
+    }
+
+    private static MethodNode merged(ClassNode owner, String source, String desc) {
+        var method = new MethodNode(Opcodes.ACC_PRIVATE, "handler$test", desc, null, null);
+        method.visitAnnotation("Lorg/spongepowered/asm/mixin/transformer/meta/MixinMerged;", true).visit("mixin", source);
+        owner.methods.add(method);
+        return method;
+    }
+
+    private static boolean calls(MethodNode method, String owner, String name) {
+        for (var node : method.instructions)
+            if (node instanceof MethodInsnNode call
+                    && call.owner.equals(owner) && call.name.equals(name)) return true;
+        return false;
+    }
+
     @Test
     void matchesPatchedMinecraft() throws IOException {
         var sites = SovereigntySettings.defaults().methods();
@@ -54,19 +74,6 @@ class SovereigntyTransformerTest {
         assertEquals(Set.of(ENTITY + ".tick()V"), settings.methods());
         assertTrue(settings.trusts("example/Allowed"));
         assertFalse(settings.trusts("examples/Other"));
-    }
-
-    private static ClassNode owner(String name) {
-        var node = new ClassNode();
-        node.visit(Opcodes.V17, Opcodes.ACC_PUBLIC, name, null, "java/lang/Object", null);
-        return node;
-    }
-
-    private static MethodNode merged(ClassNode owner, String source, String desc) {
-        var method = new MethodNode(Opcodes.ACC_PRIVATE, "handler$test", desc, null, null);
-        method.visitAnnotation("Lorg/spongepowered/asm/mixin/transformer/meta/MixinMerged;", true).visit("mixin", source);
-        owner.methods.add(method);
-        return method;
     }
 
     @Test
@@ -129,11 +136,5 @@ class SovereigntyTransformerTest {
         assertEquals(4, SovereigntyTransformer.apply(node, SovereigntySettings.defaults(), fields));
         for (var name : List.of("filterVelocity", "filterStop", "filterHurt"))
             assertTrue(calls(method, SovereigntyTransformer.MOTION, name));
-    }
-
-    private static boolean calls(MethodNode method, String owner, String name) {
-        for (var node : method.instructions) if (node instanceof MethodInsnNode call
-                && call.owner.equals(owner) && call.name.equals(name)) return true;
-        return false;
     }
 }

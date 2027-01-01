@@ -1,9 +1,8 @@
 package org.academy.internal.common.sublevel;
 
-import org.academy.api.common.structure.BlockStructureOrientedBox;
-
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
+import org.academy.api.common.structure.BlockStructureOrientedBox;
 import org.academy.api.common.structure.StructurePose;
 
 import java.util.Objects;
@@ -29,19 +28,53 @@ public final class SubLevel {
         this.carryPose = pose;
     }
 
-    public SubLevelId id() { return id; }
-    public PlotPos plot() { return plot; }
-    public AABB localBounds() { return localBounds; }
-    public StructurePose pose() { return pose; }
-    public StructurePose previousPose() { return previousPose; }
-    public StructurePose carryPose() { return carryPose; }
-    public SubLevelState state() { return state; }
-    public long revision() { return revision; }
-    public long geometryRevision() { return geometryRevision; }
-    public long teleportRevision() { return teleportRevision; }
+    public SubLevelId id() {
+        return id;
+    }
 
-    void setLocalBounds(AABB bounds) { localBounds = Objects.requireNonNull(bounds); }
-    void relocateStorage(PlotPos destination) { plot = Objects.requireNonNull(destination); }
+    public PlotPos plot() {
+        return plot;
+    }
+
+    public AABB localBounds() {
+        return localBounds;
+    }
+
+    public StructurePose pose() {
+        return pose;
+    }
+
+    public StructurePose previousPose() {
+        return previousPose;
+    }
+
+    public StructurePose carryPose() {
+        return carryPose;
+    }
+
+    public SubLevelState state() {
+        return state;
+    }
+
+    public long revision() {
+        return revision;
+    }
+
+    public long geometryRevision() {
+        return geometryRevision;
+    }
+
+    public long teleportRevision() {
+        return teleportRevision;
+    }
+
+    void setLocalBounds(AABB bounds) {
+        localBounds = Objects.requireNonNull(bounds);
+    }
+
+    void relocateStorage(PlotPos destination) {
+        plot = Objects.requireNonNull(destination);
+    }
 
     public void geometryChanged() {
         geometryRevision = Math.incrementExact(geometryRevision);

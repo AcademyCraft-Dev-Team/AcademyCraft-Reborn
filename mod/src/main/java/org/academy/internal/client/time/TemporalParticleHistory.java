@@ -9,14 +9,7 @@ import net.minecraft.world.entity.Entity;
 import org.academy.internal.client.time.TemporalReplayClient.Track;
 import org.jspecify.annotations.Nullable;
 
-import java.util.HashMap;
-import java.util.HashSet;
-import java.util.IdentityHashMap;
-import java.util.Map;
-import java.util.NavigableMap;
-import java.util.Set;
-import java.util.TreeMap;
-import java.util.UUID;
+import java.util.*;
 
 public final class TemporalParticleHistory {
     private static final Budget<Particle, Sample> BUDGET = new Budget<>(65_536);
@@ -24,17 +17,7 @@ public final class TemporalParticleHistory {
     private static @Nullable UUID emitter;
     private static boolean restoring;
 
-    private TemporalParticleHistory() {}
-
-    private static final class Playback {
-        final Frames<Particle, Sample> frames = new Frames<>(BUDGET);
-        long from, tick;
-        @Nullable Map<Particle, Sample> selected;
-
-        void begin(Track track) {
-            tick = track.tick();
-            frames.begin(tick, track.firstTick());
-        }
+    private TemporalParticleHistory() {
     }
 
     public static void emit(Entity entity, Runnable action) {
@@ -123,7 +106,8 @@ public final class TemporalParticleHistory {
         var track = ((Access) particle).academy$particleTrack();
         if (track == null || !track.playing()) return false;
         var playback = PLAYBACKS.get(track.id());
-        if (playback != null && playback.selected != null && !playback.selected.containsKey(particle)) particle.remove();
+        if (playback != null && playback.selected != null && !playback.selected.containsKey(particle))
+            particle.remove();
         return true;
     }
 
@@ -154,6 +138,35 @@ public final class TemporalParticleHistory {
         for (var playback : PLAYBACKS.values()) playback.frames.clear();
         PLAYBACKS.clear();
         emitter = null;
+    }
+
+    public interface Access {
+        @Nullable UUID academy$emitter();
+
+        void academy$emitter(@Nullable UUID source);
+
+        @Nullable Track academy$particleTrack();
+
+        Sample academy$captureParticle();
+
+        void academy$restoreParticle(Sample sample, boolean interpolate);
+    }
+
+    public interface QuadAccess {
+        Appearance academy$captureAppearance();
+
+        void academy$restoreAppearance(Appearance appearance, boolean interpolate);
+    }
+
+    private static final class Playback {
+        final Frames<Particle, Sample> frames = new Frames<>(BUDGET);
+        long from, tick;
+        @Nullable Map<Particle, Sample> selected;
+
+        void begin(Track track) {
+            tick = track.tick();
+            frames.begin(tick, track.firstTick());
+        }
     }
 
     static final class Budget<K, V> {
@@ -187,11 +200,9 @@ public final class TemporalParticleHistory {
     }
 
     static final class Frames<K, V> {
-        private record Frame<K, V>(long sequence, Map<K, V> samples) {}
         private final NavigableMap<Long, Frame<K, V>> frames = new TreeMap<>();
         private final Budget<K, V> budget;
         private @Nullable Map<K, V> current;
-
         Frames(int limit) {
             this(new Budget<>(limit));
         }
@@ -235,24 +246,16 @@ public final class TemporalParticleHistory {
             branch(-1);
             budget.histories.remove(this);
         }
+
+        private record Frame<K, V>(long sequence, Map<K, V> samples) {
+        }
     }
 
     public record Sample(double x, double y, double z, double dx, double dy, double dz, int age, int lifetime,
-                         boolean onGround, boolean stoppedByCollision, @Nullable Appearance appearance) {}
-
-    public record Appearance(TextureAtlasSprite sprite, float red, float green, float blue, float alpha,
-                             float roll, float size) {}
-
-    public interface Access {
-        @Nullable UUID academy$emitter();
-        void academy$emitter(@Nullable UUID source);
-        @Nullable Track academy$particleTrack();
-        Sample academy$captureParticle();
-        void academy$restoreParticle(Sample sample, boolean interpolate);
+                         boolean onGround, boolean stoppedByCollision, @Nullable Appearance appearance) {
     }
 
-    public interface QuadAccess {
-        Appearance academy$captureAppearance();
-        void academy$restoreAppearance(Appearance appearance, boolean interpolate);
+    public record Appearance(TextureAtlasSprite sprite, float red, float green, float blue, float alpha,
+                             float roll, float size) {
     }
 }

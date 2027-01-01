@@ -1,7 +1,8 @@
 package org.academy.nativebridge.physics;
 
 public final class PhysicsLimits {
-    private PhysicsLimits() {}
+    private PhysicsLimits() {
+    }
 
     public static void range(double value, double minimum, double maximum, String field) {
         if (!Double.isFinite(value) || value < minimum || value > maximum) {

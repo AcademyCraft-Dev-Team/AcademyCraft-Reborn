@@ -18,14 +18,51 @@ import org.junit.jupiter.api.Test;
 import java.util.UUID;
 import java.util.function.Consumer;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertThrows;
-import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.*;
 
 class NativeStructureUsePacketTest {
     private static final UUID STRUCTURE_ID = UUID.fromString("2248566d-8878-4f65-a955-a7e59b66b46e");
     private static final UUID RUNTIME_ID = UUID.fromString("3d59d251-7fa2-470d-b676-54be59a015a9");
     private static final BlockPos POSITION = new BlockPos(-12, 65, 7);
+
+    private static void assertRejected(Consumer<FriendlyByteBuf> payload) {
+        var buffer = new FriendlyByteBuf(Unpooled.buffer());
+        try {
+            payload.accept(buffer);
+            assertThrows(IllegalArgumentException.class, () -> NativeStructureUsePacket.CODEC.decode(buffer));
+        } finally {
+            buffer.release();
+        }
+    }
+
+    private static void writeObservation(FriendlyByteBuf buffer, long generation, long revision,
+                                         BlockPos position, int face, Vec3 origin,
+                                         Vec3 localPoint, Vec3 worldPoint) {
+        buffer.writeLong(1);
+        buffer.writeUUID(STRUCTURE_ID);
+        buffer.writeUtf("minecraft:overworld");
+        buffer.writeUtf("academy:native_level");
+        buffer.writeLong(generation);
+        buffer.writeUUID(RUNTIME_ID);
+        buffer.writeLong(revision);
+        writePoint(buffer, origin);
+        buffer.writeDouble(0.0);
+        buffer.writeDouble(0.0);
+        buffer.writeDouble(0.0);
+        buffer.writeDouble(1.0);
+        buffer.writeBlockPos(position);
+        buffer.writeByte(face);
+        writePoint(buffer, localPoint);
+        writePoint(buffer, worldPoint);
+        buffer.writeBoolean(false);
+        buffer.writeByte(0);
+    }
+
+    private static void writePoint(FriendlyByteBuf buffer, Vec3 point) {
+        buffer.writeDouble(point.x);
+        buffer.writeDouble(point.y);
+        buffer.writeDouble(point.z);
+    }
 
     @Test
     void rotatedNegativeCellObservationSurvivesTheWireWithoutLosingRuntimeIdentity() {
@@ -161,44 +198,5 @@ class NativeStructureUsePacketTest {
             writeObservation(buffer, 0, 1, POSITION, Direction.UP.ordinal(), Vec3.ZERO, Vec3.ZERO, Vec3.ZERO);
             buffer.writeByte(0);
         });
-    }
-
-    private static void assertRejected(Consumer<FriendlyByteBuf> payload) {
-        var buffer = new FriendlyByteBuf(Unpooled.buffer());
-        try {
-            payload.accept(buffer);
-            assertThrows(IllegalArgumentException.class, () -> NativeStructureUsePacket.CODEC.decode(buffer));
-        } finally {
-            buffer.release();
-        }
-    }
-
-    private static void writeObservation(FriendlyByteBuf buffer, long generation, long revision,
-                                         BlockPos position, int face, Vec3 origin,
-                                         Vec3 localPoint, Vec3 worldPoint) {
-        buffer.writeLong(1);
-        buffer.writeUUID(STRUCTURE_ID);
-        buffer.writeUtf("minecraft:overworld");
-        buffer.writeUtf("academy:native_level");
-        buffer.writeLong(generation);
-        buffer.writeUUID(RUNTIME_ID);
-        buffer.writeLong(revision);
-        writePoint(buffer, origin);
-        buffer.writeDouble(0.0);
-        buffer.writeDouble(0.0);
-        buffer.writeDouble(0.0);
-        buffer.writeDouble(1.0);
-        buffer.writeBlockPos(position);
-        buffer.writeByte(face);
-        writePoint(buffer, localPoint);
-        writePoint(buffer, worldPoint);
-        buffer.writeBoolean(false);
-        buffer.writeByte(0);
-    }
-
-    private static void writePoint(FriendlyByteBuf buffer, Vec3 point) {
-        buffer.writeDouble(point.x);
-        buffer.writeDouble(point.y);
-        buffer.writeDouble(point.z);
     }
 }

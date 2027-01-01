@@ -9,17 +9,21 @@ import net.minecraft.world.level.saveddata.SavedDataType;
 import org.academy.AcademyCraft;
 import org.academy.api.server.time.TemporalPauseSource;
 
-import java.util.ArrayList;
-import java.util.Comparator;
-import java.util.EnumSet;
-import java.util.HashMap;
-import java.util.List;
-import java.util.Locale;
-import java.util.Map;
-import java.util.Set;
-import java.util.UUID;
+import java.util.*;
 
 public final class TemporalSavedData extends SavedData {
+    public static final Codec<TemporalSavedData> CODEC = RecordCodecBuilder.create(instance ->
+            instance.group(
+                    ENTRY_CODEC.listOf()
+                            .optionalFieldOf("persistent_immunities", List.of())
+                            .forGetter(TemporalSavedData::entries)
+            ).apply(instance, TemporalSavedData::new)
+    );
+    public static final SavedDataType<TemporalSavedData> SAVED_DATA_TYPE = new SavedDataType<>(
+            AcademyCraft.academy("temporal_state"),
+            TemporalSavedData::new,
+            CODEC
+    );
     private static final Codec<UUID> UUID_CODEC = Codec.STRING.comapFlatMap(
             value -> {
                 try {
@@ -48,19 +52,6 @@ public final class TemporalSavedData extends SavedData {
                     SOURCE_CODEC.listOf().fieldOf("sources").forGetter(ImmunityEntry::sources)
             ).apply(instance, ImmunityEntry::new)
     );
-    public static final Codec<TemporalSavedData> CODEC = RecordCodecBuilder.create(instance ->
-            instance.group(
-                    ENTRY_CODEC.listOf()
-                            .optionalFieldOf("persistent_immunities", List.of())
-                            .forGetter(TemporalSavedData::entries)
-            ).apply(instance, TemporalSavedData::new)
-    );
-    public static final SavedDataType<TemporalSavedData> SAVED_DATA_TYPE = new SavedDataType<>(
-            AcademyCraft.academy("temporal_state"),
-            TemporalSavedData::new,
-            CODEC
-    );
-
     private final Map<UUID, EnumSet<TemporalPauseSource>> persistentImmunities;
 
     public TemporalSavedData() {

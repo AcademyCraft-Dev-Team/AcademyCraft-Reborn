@@ -26,6 +26,18 @@ import static org.academy.internal.common.ability.program.registry.DeclaredProgr
 import static org.junit.jupiter.api.Assertions.*;
 
 class ProgramTaskPreviewTest {
+    private static ProgramGraph.Edge edge(int from, String output, int to, String input) {
+        return new ProgramGraph.Edge(new ProgramGraph.Endpoint(from, output), new ProgramGraph.Endpoint(to, input));
+    }
+
+    private static ProgramTaskPreview.InputPreview input(ProgramTaskPreview.NodePreview node, String port) {
+        return node.inputs().stream().filter(input -> input.port().equals(port)).findFirst().orElseThrow();
+    }
+
+    private static AbilityProgram empty(Identifier category) {
+        return new AbilityProgram(1, UUID.randomUUID(), "preview", category, ProgramGraph.EMPTY, ProgramEditorLayout.EMPTY);
+    }
+
     @Test
     void readsCurrentConfigurationsAndKnownDefaultsWithoutEvaluatingTargetsOrPrices() {
         var kind = ProgramEditors.Kind.ACCELERATOR_GUIDE_STRUCTURE;
@@ -66,12 +78,16 @@ class ProgramTaskPreviewTest {
         var definition = AbilityProgramDefinitions.require(category);
         var nodes = new ArrayList<ProgramGraph.Node>();
         nodes.add(new ProgramGraph.Node(0, AcademyCraft.academy("does_not_exist"), 1, new JsonObject()));
-        var invalid = new JsonObject(); invalid.addProperty("type", "float"); invalid.addProperty("value", "not-a-number");
+        var invalid = new JsonObject();
+        invalid.addProperty("type", "float");
+        invalid.addProperty("value", "not-a-number");
         nodes.add(new ProgramGraph.Node(1, CommonProgramNodeIds.SCALAR_CONSTANT, 1, invalid));
 
-        var config = new JsonObject(); config.addProperty("value", "x".repeat(130) + "🙂".repeat(50));
+        var config = new JsonObject();
+        config.addProperty("value", "x".repeat(130) + "🙂".repeat(50));
         assertDoesNotThrow(() -> CommonProgramNodeCatalog.TextConfiguration.CODEC.parse(JsonOps.INSTANCE, config).getOrThrow());
-        for (int index = 2; index < 132; index++) nodes.add(new ProgramGraph.Node(index, CommonProgramNodeIds.TEXT_CONSTANT, 1, config));
+        for (int index = 2; index < 132; index++)
+            nodes.add(new ProgramGraph.Node(index, CommonProgramNodeIds.TEXT_CONSTANT, 1, config));
         var program = new AbilityProgram(1, UUID.randomUUID(), "broken", category,
                 new ProgramGraph(nodes, List.of(new ProgramGraph.Edge(new ProgramGraph.Endpoint(999, "nope"),
                         new ProgramGraph.Endpoint(2, "nope")))), ProgramEditorLayout.EMPTY);
@@ -130,8 +146,11 @@ class ProgramTaskPreviewTest {
     @Test
     void aConstantsConnectedConfigurationInputPreventsAFalseLiteralClaim() {
         var definition = AbilityProgramDefinitions.require(AcademyCraft.academy("accelerator"));
-        var scalar = new JsonObject(); scalar.addProperty("type", "big_integer"); scalar.addProperty("value", "3");
-        var target = new JsonObject(); target.addProperty("name", "observed");
+        var scalar = new JsonObject();
+        scalar.addProperty("type", "big_integer");
+        scalar.addProperty("value", "3");
+        var target = new JsonObject();
+        target.addProperty("name", "observed");
         target.addProperty("type", ProgramValueTypes.BIG_INTEGER.id().toString());
         var graph = new ProgramGraph(List.of(
                 new ProgramGraph.Node(1, BaseAbilityProgramDefinition.entryId(AcademyCraft.academy("accelerator")), 1, new JsonObject()),
@@ -151,16 +170,5 @@ class ProgramTaskPreviewTest {
         assertEquals(ProgramTaskPreview.Source.CONNECTED, input(consumer, "value").source());
         assertEquals("", input(consumer, "value").literal());
         assertEquals(List.of(new ProgramGraph.Endpoint(2, "value")), input(consumer, "value").from());
-    }
-
-    private static ProgramGraph.Edge edge(int from, String output, int to, String input) {
-        return new ProgramGraph.Edge(new ProgramGraph.Endpoint(from, output), new ProgramGraph.Endpoint(to, input));
-    }
-
-    private static ProgramTaskPreview.InputPreview input(ProgramTaskPreview.NodePreview node, String port) {
-        return node.inputs().stream().filter(input -> input.port().equals(port)).findFirst().orElseThrow();
-    }
-    private static AbilityProgram empty(Identifier category) {
-        return new AbilityProgram(1, UUID.randomUUID(), "preview", category, ProgramGraph.EMPTY, ProgramEditorLayout.EMPTY);
     }
 }

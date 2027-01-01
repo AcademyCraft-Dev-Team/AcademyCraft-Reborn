@@ -29,7 +29,8 @@ import org.academy.api.common.damage.SkillDamageSource;
 
 @EventBusSubscriber
 public final class DarkmatterMobWeapons {
-    private DarkmatterMobWeapons() {}
+    private DarkmatterMobWeapons() {
+    }
 
     private static ItemStack weapon(DamageSource source, LivingEntity attacker) {
         if (attacker instanceof Player || source instanceof SkillDamageSource

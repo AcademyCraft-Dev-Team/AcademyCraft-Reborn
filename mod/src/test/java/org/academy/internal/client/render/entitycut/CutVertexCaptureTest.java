@@ -14,12 +14,57 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicInteger;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertNotEquals;
-import static org.junit.jupiter.api.Assertions.assertThrows;
-import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.*;
 
 class CutVertexCaptureTest {
+    private static List<CutTriangle> captureTwoCubes(Matrix4f poseA, Matrix4f poseB) {
+        var triangles = new ArrayList<CutTriangle>();
+        var components = new AtomicInteger();
+        var capture = new CutVertexCapture(triangles, 0, PrimitiveTopology.QUADS, components::getAndIncrement);
+        emitCube(capture, poseA, 0, 0, 0, 1, 1, 1);
+        emitCube(capture, poseB, 0, 0, 0, 1, 1, 1);
+        capture.finish();
+        return triangles;
+    }
+
+    private static LinkedHashSet<Integer> distinctComponentIds(List<CutTriangle> triangles) {
+        var ids = new LinkedHashSet<Integer>();
+        for (var tri : triangles) ids.add(tri.componentId());
+        return ids;
+    }
+
+    private static void emitCube(CutVertexCapture capture, Matrix4f pose,
+                                 float x0, float y0, float z0, float x1, float y1, float z1) {
+        var v000 = new Vector3f(x0, y0, z0);
+        var v100 = new Vector3f(x1, y0, z0);
+        var v110 = new Vector3f(x1, y1, z0);
+        var v010 = new Vector3f(x0, y1, z0);
+        var v001 = new Vector3f(x0, y0, z1);
+        var v101 = new Vector3f(x1, y0, z1);
+        var v111 = new Vector3f(x1, y1, z1);
+        var v011 = new Vector3f(x0, y1, z1);
+        Vector3f[][] faces = {
+                {v001, v101, v111, v011},
+                {v100, v000, v010, v110},
+                {v101, v100, v110, v111},
+                {v000, v001, v011, v010},
+                {v011, v111, v110, v010},
+                {v000, v100, v101, v001}
+        };
+        for (var face : faces) {
+            emitQuad(capture, pose, face[0], face[1], face[2], face[3]);
+        }
+    }
+
+    private static void emitQuad(CutVertexCapture capture, Matrix4f pose,
+                                 Vector3f a, Vector3f b, Vector3f c, Vector3f d) {
+        for (var p : new Vector3f[]{a, b, c, d}) {
+            var transformed = pose.transformPosition(new Vector3f(p));
+            capture.addVertex(transformed.x, transformed.y, transformed.z)
+                    .setColor(-1).setUv(0, 0).setLight(0).setOverlay(0).setNormal(0, 1, 0);
+        }
+    }
+
     @Test
     void delayedVertexAttributesAndCubeBoundariesSurviveCapture() {
         var triangles = new ArrayList<CutTriangle>();
@@ -172,54 +217,6 @@ class CutVertexCaptureTest {
         }
         for (int i = 0; i < frameA.size(); i++) {
             assertEquals(frameA.get(i).componentId(), frameB.get(i).componentId());
-        }
-    }
-
-    private static List<CutTriangle> captureTwoCubes(Matrix4f poseA, Matrix4f poseB) {
-        var triangles = new ArrayList<CutTriangle>();
-        var components = new AtomicInteger();
-        var capture = new CutVertexCapture(triangles, 0, PrimitiveTopology.QUADS, components::getAndIncrement);
-        emitCube(capture, poseA, 0, 0, 0, 1, 1, 1);
-        emitCube(capture, poseB, 0, 0, 0, 1, 1, 1);
-        capture.finish();
-        return triangles;
-    }
-
-    private static LinkedHashSet<Integer> distinctComponentIds(List<CutTriangle> triangles) {
-        var ids = new LinkedHashSet<Integer>();
-        for (var tri : triangles) ids.add(tri.componentId());
-        return ids;
-    }
-
-    private static void emitCube(CutVertexCapture capture, Matrix4f pose,
-                                 float x0, float y0, float z0, float x1, float y1, float z1) {
-        var v000 = new Vector3f(x0, y0, z0);
-        var v100 = new Vector3f(x1, y0, z0);
-        var v110 = new Vector3f(x1, y1, z0);
-        var v010 = new Vector3f(x0, y1, z0);
-        var v001 = new Vector3f(x0, y0, z1);
-        var v101 = new Vector3f(x1, y0, z1);
-        var v111 = new Vector3f(x1, y1, z1);
-        var v011 = new Vector3f(x0, y1, z1);
-        Vector3f[][] faces = {
-                {v001, v101, v111, v011},
-                {v100, v000, v010, v110},
-                {v101, v100, v110, v111},
-                {v000, v001, v011, v010},
-                {v011, v111, v110, v010},
-                {v000, v100, v101, v001}
-        };
-        for (var face : faces) {
-            emitQuad(capture, pose, face[0], face[1], face[2], face[3]);
-        }
-    }
-
-    private static void emitQuad(CutVertexCapture capture, Matrix4f pose,
-                                 Vector3f a, Vector3f b, Vector3f c, Vector3f d) {
-        for (var p : new Vector3f[]{a, b, c, d}) {
-            var transformed = pose.transformPosition(new Vector3f(p));
-            capture.addVertex(transformed.x, transformed.y, transformed.z)
-                    .setColor(-1).setUv(0, 0).setLight(0).setOverlay(0).setNormal(0, 1, 0);
         }
     }
 }

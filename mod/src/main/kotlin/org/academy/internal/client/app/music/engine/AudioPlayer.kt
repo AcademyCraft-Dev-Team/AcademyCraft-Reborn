@@ -20,31 +20,36 @@ class AudioPlayer {
     val isFinished: Boolean get() = session?.isFinished ?: true
     val hasSession: Boolean get() = session != null
 
+    @Synchronized
     fun play(audioData: ByteBuffer, startFrame: Long) {
         stop()
-        desiredState.set(PlaybackState.PLAYING)
         createSession(audioData, startFrame)
+        desiredState.set(PlaybackState.PLAYING)
     }
 
     /**
      * 从曲内指定秒起播，共享播放同步用喵。
      */
+    @Synchronized
     fun playAtSeconds(audioData: ByteBuffer, startSeconds: Float) {
         stop()
-        desiredState.set(PlaybackState.PLAYING)
         session = StreamingPlaybackSession.createAtSeconds(audioData, startSeconds, desiredState, volume)
+        desiredState.set(PlaybackState.PLAYING)
     }
 
+    @Synchronized
     fun pause() {
         if (desiredState.get() == PlaybackState.PLAYING) desiredState.set(PlaybackState.PAUSED)
     }
 
+    @Synchronized
     fun resume() {
         if (desiredState.get() == PlaybackState.PAUSED || (desiredState.get() == PlaybackState.IDLE && hasSession)) {
             desiredState.set(PlaybackState.PLAYING)
         }
     }
 
+    @Synchronized
     fun togglePlayPause() {
         when (desiredState.get()) {
             PlaybackState.PLAYING -> pause()
@@ -53,29 +58,27 @@ class AudioPlayer {
         }
     }
 
+    @Synchronized
     fun stop() {
         desiredState.set(PlaybackState.IDLE)
-        session?.destroy()
+        val previous = session
         session = null
+        previous?.destroy()
     }
 
+    @Synchronized
     fun seek(audioData: ByteBuffer, timeRatio: Float) {
         val clampedRatio = timeRatio.coerceIn(0f, 1f)
-        val session = session
-        if (session != null) {
-            val totalSamples = session.totalSamples
-            val targetFrame = (clampedRatio * totalSamples).toLong()
-            session.seek(targetFrame)
-        } else {
-            stop()
-            desiredState.set(PlaybackState.IDLE)
-            val newSession = createSession(audioData, 0L)
-            val totalSamples = newSession.totalSamples
-            val targetFrame = (clampedRatio * totalSamples).toLong()
-            newSession.seek(targetFrame)
+        val current = session ?: createSession(audioData, 0L)
+        val target = (clampedRatio * current.totalSamples).toLong()
+        if (!current.seek(target)) {
+            session = null
+            current.destroy()
+            createSession(audioData, target)
         }
     }
 
+    @Synchronized
     fun update() {
         session?.let {
             it.update()

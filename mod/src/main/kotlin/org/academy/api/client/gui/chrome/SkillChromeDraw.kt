@@ -2,11 +2,11 @@ package org.academy.api.client.gui.chrome
 
 import net.minecraft.client.gui.GuiGraphicsExtractor
 import net.minecraft.util.ARGB
+import org.academy.api.client.ability.program.ProgramUiGraphics
 import org.academy.api.client.gui.command.FillRectDrawCommand
 import org.academy.api.client.gui.environment.UiEnvironment
 import org.academy.api.client.gui.render.Canvas
 import org.academy.api.client.gui.widget.AbstractWidget
-import org.academy.api.client.ability.program.ProgramUiGraphics
 import kotlin.math.round
 
 object SkillChromeDraw {
@@ -435,8 +435,7 @@ class TerminalFrameWidget @JvmOverloads constructor(
     var bracketLen: Int = SkillGuiTokens.CORNER_BRACKET_LEN
 ) : AbstractWidget() {
 
-    override fun render(context: Canvas) {
-        if (!isVisible()) return
+    override fun renderInternal(context: Canvas) {
         val w = width.toInt()
         val h = height.toInt()
         if (w <= 0 || h <= 0) return

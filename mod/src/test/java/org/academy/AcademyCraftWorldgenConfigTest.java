@@ -16,6 +16,11 @@ import java.util.concurrent.TimeUnit;
 import static org.junit.jupiter.api.Assertions.*;
 
 class AcademyCraftWorldgenConfigTest {
+    private static void writeConfig(Path directory, String json) throws Exception {
+        Files.createDirectories(directory.resolve("config"));
+        Files.writeString(directory.resolve("config/academy-server.json"), json);
+    }
+
     @Test
     void workersReadDisabledConfigBeforeGameplayRuntimeExists(@TempDir Path directory) throws Exception {
         writeConfig(directory, """
@@ -54,11 +59,6 @@ class AcademyCraftWorldgenConfigTest {
         assertFalse(AcademyCraftServer.isImagPhaseGenerationEnabledForServer(disabledContext));
         assertTrue(AcademyCraftServer.isImagPhaseGenerationEnabledForServer(defaultContext));
         assertFalse(AcademyCraftServer.isImagPhaseGenerationEnabledForServer(disabledContext));
-    }
-
-    private static void writeConfig(Path directory, String json) throws Exception {
-        Files.createDirectories(directory.resolve("config"));
-        Files.writeString(directory.resolve("config/academy-server.json"), json);
     }
 
     private record BeforeServerStarted(AcademyCraftConfig config) implements MinecraftServerContext {

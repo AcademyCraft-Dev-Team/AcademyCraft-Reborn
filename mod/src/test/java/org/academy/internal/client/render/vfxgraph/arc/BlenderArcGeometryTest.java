@@ -11,6 +11,20 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  */
 class BlenderArcGeometryTest {
 
+    private static float span(ArcCurve arc) {
+        var dx = arc.x(0) - arc.x(arc.size() - 1);
+        var dz = arc.z(0) - arc.z(arc.size() - 1);
+        return (float) Math.sqrt(dx * dx + dz * dz);
+    }
+
+    private static float maxY(ArcCurve arc) {
+        var m = -1e9f;
+        for (var i = 0; i < arc.size(); i++) {
+            m = Math.max(m, arc.y(i));
+        }
+        return m;
+    }
+
     /**
      * 弧平躺在表面：两端 y=0（平面法线 +Y），切平面（x/z）方向展开。
      */
@@ -162,19 +176,5 @@ class BlenderArcGeometryTest {
         assertTrue(apexOk, "apex should reach ~0.5×height for some seeds, range " + apexMin + "%~" + apexMax + "%");
         assertTrue(spanOk, "horizontal span within instance random scale [0.4,1.2]×height, observed [" + spanMin + "," + spanMax + "]");
         assertTrue(radiusOk, "tube radius end-thicker-than-middle (FloatCurve.002)");
-    }
-
-    private static float span(ArcCurve arc) {
-        var dx = arc.x(0) - arc.x(arc.size() - 1);
-        var dz = arc.z(0) - arc.z(arc.size() - 1);
-        return (float) Math.sqrt(dx * dx + dz * dz);
-    }
-
-    private static float maxY(ArcCurve arc) {
-        var m = -1e9f;
-        for (var i = 0; i < arc.size(); i++) {
-            m = Math.max(m, arc.y(i));
-        }
-        return m;
     }
 }

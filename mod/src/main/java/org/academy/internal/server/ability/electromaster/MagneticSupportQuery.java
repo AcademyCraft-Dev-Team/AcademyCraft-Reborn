@@ -69,27 +69,6 @@ public final class MagneticSupportQuery {
     }
 
     /**
-     * Any-direction support test: the mover has some collision surface within {@code radius}.
-     */
-    public boolean supported(ServerLevel level, AABB bounds, double radius) {
-        return nearest(level, bounds, radius) != null;
-    }
-
-    /**
-     * Closest collision surface in any direction, reusing the previous reference while it still qualifies.
-     */
-    public @Nullable SupportReference nearest(ServerLevel level, AABB bounds, double radius) {
-        if (invalidRadius(radius)) return null;
-        // A cheap six-face re-read of the remembered block usually still answers the question; only when the
-        // world changed under it does the full probe run. The face may legitimately differ as the mover
-        // rounds a corner, so distance alone decides here.
-        if (envelope != null) envelope = reference(level, bounds, envelope.pos(), null, radius);
-        // A stale reference means the world changed, not that support is gone, so rescan before reporting none.
-        if (envelope == null) envelope = probe(level, bounds, radius);
-        return envelope;
-    }
-
-    /**
      * Stateless probe for a speculative position, e.g. where the mover is about to be.
      *
      * <p>Deliberately does not touch the cache: boundary checks must ask "is there still any support
@@ -100,36 +79,6 @@ public final class MagneticSupportQuery {
                                                      int maxSamples) {
         if (invalidRadius(radius)) return null;
         return probe(level, bounds, radius, Math.max(16, maxSamples));
-    }
-
-    /**
-     * Closest upward-facing surface below the subject, or null when it floats over a drop.
-     *
-     * <p>Always probed afresh rather than cached: the surface underfoot is the height reference, and a
-     * stale lower one would read as extra clearance and let the solver sink the mover into ground that has
-     * since risen underneath it. The probe stops at the first layer holding support, so it stays cheap.</p>
-     */
-    public @Nullable SupportReference groundBelow(ServerLevel level, AABB bounds, double radius) {
-        if (invalidRadius(radius)) return null;
-        return searchGround(level, bounds, radius);
-    }
-
-    /**
-     * Drops the cached envelope reference, forcing a full probe on the next refresh.
-     */
-    public void invalidate() {
-        envelope = null;
-    }
-
-    /**
-     * Replaces the cached envelope reference with a freshly probed one.
-     *
-     * <p>Boundary checks probe the destination; adopting that result keeps admission and clamping judging
-     * the field by the same reference, instead of admission trusting a remembered block that a later probe
-     * cannot rediscover.</p>
-     */
-    public void adopt(SupportReference reference) {
-        envelope = reference;
     }
 
     /**
@@ -149,21 +98,6 @@ public final class MagneticSupportQuery {
 
     private static boolean invalidRadius(double radius) {
         return !Double.isFinite(radius) || radius <= 0 || radius > MAX_RADIUS;
-    }
-
-    /**
-     * Resolves the nearest surface in two stages: an exact scan of the blocks immediately around the
-     * subject, then the ray fan for the rest of the radius.
-     *
-     * <p>The near field is scanned exhaustively because that is where contact actually happens, so a wall,
-     * floor or lone block right next to the subject is always found no matter which direction it sits in.
-     * Beyond it the fan's angular resolution thins out with distance, which is the deliberate trade for
-     * keeping cost linear: continuous terrain — the real use case — is always covered, while a lone block
-     * drifting at the very edge of a large field may be missed. Missing an edge-case anchor is a far better
-     * failure than the unbounded scan that made the field feel unreliable to begin with.</p>
-     */
-    private @Nullable SupportReference probe(ServerLevel level, AABB bounds, double radius) {
-        return probe(level, bounds, radius, maxSamples);
     }
 
     private static @Nullable SupportReference probe(ServerLevel level, AABB bounds, double radius,
@@ -224,33 +158,6 @@ public final class MagneticSupportQuery {
             }
         }
         return best;
-    }
-
-    /**
-     * Column probe downwards from the feet. The first layer holding any upward-facing surface is the
-     * highest one under the footprint, which is what a subject would come to rest on.
-     */
-    private @Nullable SupportReference searchGround(ServerLevel level, AABB bounds, double radius) {
-        var feetY = bounds.minY;
-        var top = Mth.floor(feetY + GROUND_SURFACE_TOLERANCE);
-        var bottom = Mth.floor(feetY - radius);
-        var minX = Mth.floor(bounds.minX - GROUND_FOOTPRINT_TOLERANCE);
-        var maxX = Mth.floor(bounds.maxX + GROUND_FOOTPRINT_TOLERANCE);
-        var minZ = Mth.floor(bounds.minZ - GROUND_FOOTPRINT_TOLERANCE);
-        var maxZ = Mth.floor(bounds.maxZ + GROUND_FOOTPRINT_TOLERANCE);
-        var samples = 0;
-        var pos = new BlockPos.MutableBlockPos();
-        for (var y = top; y >= bottom; y--) {
-            SupportReference best = null;
-            for (var x = minX; x <= maxX; x++) {
-                for (var z = minZ; z <= maxZ; z++) {
-                    if (++samples > maxSamples) return best;
-                    best = closer(best, reference(level, bounds, pos.set(x, y, z), Direction.UP, radius));
-                }
-            }
-            if (best != null) return best;
-        }
-        return null;
     }
 
     private static double[][] probeDirections() {
@@ -330,5 +237,98 @@ public final class MagneticSupportQuery {
         var y = Math.max(0, Math.max(first.minY - second.maxY, second.minY - first.maxY));
         var z = Math.max(0, Math.max(first.minZ - second.maxZ, second.minZ - first.maxZ));
         return x * x + y * y + z * z;
+    }
+
+    /**
+     * Any-direction support test: the mover has some collision surface within {@code radius}.
+     */
+    public boolean supported(ServerLevel level, AABB bounds, double radius) {
+        return nearest(level, bounds, radius) != null;
+    }
+
+    /**
+     * Closest collision surface in any direction, reusing the previous reference while it still qualifies.
+     */
+    public @Nullable SupportReference nearest(ServerLevel level, AABB bounds, double radius) {
+        if (invalidRadius(radius)) return null;
+        // A cheap six-face re-read of the remembered block usually still answers the question; only when the
+        // world changed under it does the full probe run. The face may legitimately differ as the mover
+        // rounds a corner, so distance alone decides here.
+        if (envelope != null) envelope = reference(level, bounds, envelope.pos(), null, radius);
+        // A stale reference means the world changed, not that support is gone, so rescan before reporting none.
+        if (envelope == null) envelope = probe(level, bounds, radius);
+        return envelope;
+    }
+
+    /**
+     * Closest upward-facing surface below the subject, or null when it floats over a drop.
+     *
+     * <p>Always probed afresh rather than cached: the surface underfoot is the height reference, and a
+     * stale lower one would read as extra clearance and let the solver sink the mover into ground that has
+     * since risen underneath it. The probe stops at the first layer holding support, so it stays cheap.</p>
+     */
+    public @Nullable SupportReference groundBelow(ServerLevel level, AABB bounds, double radius) {
+        if (invalidRadius(radius)) return null;
+        return searchGround(level, bounds, radius);
+    }
+
+    /**
+     * Drops the cached envelope reference, forcing a full probe on the next refresh.
+     */
+    public void invalidate() {
+        envelope = null;
+    }
+
+    /**
+     * Replaces the cached envelope reference with a freshly probed one.
+     *
+     * <p>Boundary checks probe the destination; adopting that result keeps admission and clamping judging
+     * the field by the same reference, instead of admission trusting a remembered block that a later probe
+     * cannot rediscover.</p>
+     */
+    public void adopt(SupportReference reference) {
+        envelope = reference;
+    }
+
+    /**
+     * Resolves the nearest surface in two stages: an exact scan of the blocks immediately around the
+     * subject, then the ray fan for the rest of the radius.
+     *
+     * <p>The near field is scanned exhaustively because that is where contact actually happens, so a wall,
+     * floor or lone block right next to the subject is always found no matter which direction it sits in.
+     * Beyond it the fan's angular resolution thins out with distance, which is the deliberate trade for
+     * keeping cost linear: continuous terrain — the real use case — is always covered, while a lone block
+     * drifting at the very edge of a large field may be missed. Missing an edge-case anchor is a far better
+     * failure than the unbounded scan that made the field feel unreliable to begin with.</p>
+     */
+    private @Nullable SupportReference probe(ServerLevel level, AABB bounds, double radius) {
+        return probe(level, bounds, radius, maxSamples);
+    }
+
+    /**
+     * Column probe downwards from the feet. The first layer holding any upward-facing surface is the
+     * highest one under the footprint, which is what a subject would come to rest on.
+     */
+    private @Nullable SupportReference searchGround(ServerLevel level, AABB bounds, double radius) {
+        var feetY = bounds.minY;
+        var top = Mth.floor(feetY + GROUND_SURFACE_TOLERANCE);
+        var bottom = Mth.floor(feetY - radius);
+        var minX = Mth.floor(bounds.minX - GROUND_FOOTPRINT_TOLERANCE);
+        var maxX = Mth.floor(bounds.maxX + GROUND_FOOTPRINT_TOLERANCE);
+        var minZ = Mth.floor(bounds.minZ - GROUND_FOOTPRINT_TOLERANCE);
+        var maxZ = Mth.floor(bounds.maxZ + GROUND_FOOTPRINT_TOLERANCE);
+        var samples = 0;
+        var pos = new BlockPos.MutableBlockPos();
+        for (var y = top; y >= bottom; y--) {
+            SupportReference best = null;
+            for (var x = minX; x <= maxX; x++) {
+                for (var z = minZ; z <= maxZ; z++) {
+                    if (++samples > maxSamples) return best;
+                    best = closer(best, reference(level, bounds, pos.set(x, y, z), Direction.UP, radius));
+                }
+            }
+            if (best != null) return best;
+        }
+        return null;
     }
 }

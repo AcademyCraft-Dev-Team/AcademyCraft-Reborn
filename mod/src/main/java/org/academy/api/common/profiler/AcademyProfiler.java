@@ -114,6 +114,7 @@ public final class AcademyProfiler {
     }
 
     public static void unregisterThread(Thread thread) {
+        ZoneProfiler.unregisterThread(thread);
         ProfilerSampler.unregisterThread(thread.threadId());
     }
 

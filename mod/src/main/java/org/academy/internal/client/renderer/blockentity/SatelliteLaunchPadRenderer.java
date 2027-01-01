@@ -5,7 +5,6 @@ import com.geckolib.renderer.GeoBlockRenderer;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import net.minecraft.client.renderer.SubmitNodeCollector;
-import org.academy.internal.client.render.overlay.WorldLineOverlayPass;
 import net.minecraft.client.renderer.blockentity.BlockEntityRendererProvider;
 import net.minecraft.client.renderer.blockentity.state.BlockEntityRenderState;
 import net.minecraft.client.renderer.feature.ModelFeatureRenderer;
@@ -15,6 +14,7 @@ import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import org.academy.AcademyCraft;
 import org.academy.api.client.render.Render;
+import org.academy.internal.client.render.overlay.WorldLineOverlayPass;
 import org.academy.internal.client.renderer.RelayPlatformGeo;
 import org.academy.internal.common.world.level.block.entity.SatelliteLaunchPadBlockEntity;
 import org.joml.Matrix4f;
@@ -40,42 +40,8 @@ public final class SatelliteLaunchPadRenderer
         this.satelliteRenderer = new GeoBlockRenderer<>(
                 context,
                 RelayPlatformGeo.blockModel(AcademyCraft.academy("relay_satellite"))
-        ) {};
-    }
-
-    @Override
-    public void extractRenderState(
-            SatelliteLaunchPadBlockEntity blockEntity,
-            BlockEntityRenderState renderState,
-            float partialTick,
-            Vec3 cameraPos,
-            ModelFeatureRenderer.@Nullable CrumblingOverlay crumblingOverlay
-    ) {
-        super.extractRenderState(blockEntity, renderState, partialTick, cameraPos, crumblingOverlay);
-        renderState.addGeckolibData(HAS_SATELLITE, blockEntity.hasSeatedSatellite());
-        float fill = blockEntity.getWaterMb() / (float) SatelliteLaunchPadBlockEntity.WATER_CAPACITY_MB;
-        renderState.addGeckolibData(WATER_FILL, Mth.clamp(fill, 0.0f, 1.0f));
-        int color = 0x3F76E4;
-        var level = blockEntity.getLevel();
-        if (level != null) {
-            color = level.getBiome(blockEntity.getBlockPos()).value().getWaterColor();
-        }
-        renderState.addGeckolibData(WATER_COLOR, color);
-        satelliteRenderer.extractRenderState(blockEntity, renderState, partialTick, cameraPos, crumblingOverlay);
-    }
-
-    @Override
-    public void submit(
-            BlockEntityRenderState renderState,
-            PoseStack poseStack,
-            SubmitNodeCollector renderTasks,
-            CameraRenderState cameraRenderState
-    ) {
-        super.submit(renderState, poseStack, renderTasks, cameraRenderState);
-        submitWater(renderState, poseStack, renderTasks);
-        if (Boolean.TRUE.equals(renderState.getOrDefaultGeckolibData(HAS_SATELLITE, false))) {
-            satelliteRenderer.submit(renderState, poseStack, renderTasks, cameraRenderState);
-        }
+        ) {
+        };
     }
 
     private static void submitWater(
@@ -138,6 +104,41 @@ public final class SatelliteLaunchPadRenderer
             int b
     ) {
         consumer.addVertex(matrix, x, y, z).setColor(r, g, b, WATER_ALPHA);
+    }
+
+    @Override
+    public void extractRenderState(
+            SatelliteLaunchPadBlockEntity blockEntity,
+            BlockEntityRenderState renderState,
+            float partialTick,
+            Vec3 cameraPos,
+            ModelFeatureRenderer.@Nullable CrumblingOverlay crumblingOverlay
+    ) {
+        super.extractRenderState(blockEntity, renderState, partialTick, cameraPos, crumblingOverlay);
+        renderState.addGeckolibData(HAS_SATELLITE, blockEntity.hasSeatedSatellite());
+        float fill = blockEntity.getWaterMb() / (float) SatelliteLaunchPadBlockEntity.WATER_CAPACITY_MB;
+        renderState.addGeckolibData(WATER_FILL, Mth.clamp(fill, 0.0f, 1.0f));
+        int color = 0x3F76E4;
+        var level = blockEntity.getLevel();
+        if (level != null) {
+            color = level.getBiome(blockEntity.getBlockPos()).value().getWaterColor();
+        }
+        renderState.addGeckolibData(WATER_COLOR, color);
+        satelliteRenderer.extractRenderState(blockEntity, renderState, partialTick, cameraPos, crumblingOverlay);
+    }
+
+    @Override
+    public void submit(
+            BlockEntityRenderState renderState,
+            PoseStack poseStack,
+            SubmitNodeCollector renderTasks,
+            CameraRenderState cameraRenderState
+    ) {
+        super.submit(renderState, poseStack, renderTasks, cameraRenderState);
+        submitWater(renderState, poseStack, renderTasks);
+        if (Boolean.TRUE.equals(renderState.getOrDefaultGeckolibData(HAS_SATELLITE, false))) {
+            satelliteRenderer.submit(renderState, poseStack, renderTasks, cameraRenderState);
+        }
     }
 
     @Override

@@ -1,10 +1,11 @@
 package org.academy.addon.mixin.common;
 
 import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
-import net.minecraft.world.entity.*;
-import org.academy.api.common.entitycontrol.AttackDecision;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.LivingEntity;
 import org.academy.addon.common.mentalout.control.ImpressionRidingManager;
 import org.academy.addon.common.mentalout.control.MentalControlRuntime;
+import org.academy.api.common.entitycontrol.AttackDecision;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
@@ -40,7 +41,8 @@ public abstract class MixinAddonEntity {
             Entity other,
             CallbackInfoReturnable<Boolean> cir
     ) {
-        if (!(Entity.class.cast(this) instanceof LivingEntity source) || !(other instanceof LivingEntity target)) return;
+        if (!(Entity.class.cast(this) instanceof LivingEntity source) || !(other instanceof LivingEntity target))
+            return;
         var decision = MentalControlRuntime.allianceDecision(source, target);
         var reverseDecision = MentalControlRuntime.allianceDecision(target, source);
         if (decision == AttackDecision.ALLOW || reverseDecision == AttackDecision.ALLOW) {

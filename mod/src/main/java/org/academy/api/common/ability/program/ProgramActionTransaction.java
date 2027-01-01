@@ -1,7 +1,6 @@
 package org.academy.api.common.ability.program;
 
 import org.academy.AcademyCraft;
-import org.academy.api.common.ability.program.ProgramFactor;
 import org.jspecify.annotations.Nullable;
 
 import java.util.ArrayList;
@@ -172,6 +171,25 @@ public final class ProgramActionTransaction {
         }
     }
 
+    public enum State {
+        OPEN,
+        COMMITTED,
+        ROLLED_BACK,
+        RELEASED,
+        FAILED
+    }
+
+    public enum SettlementMode {
+        DEFERRED,
+        SEQUENTIAL
+    }
+
+    public enum Phase {
+        VALIDATE,
+        APPLY,
+        ROLLBACK
+    }
+
     @FunctionalInterface
     public interface ProgramAction {
         default void validate() throws Exception {
@@ -190,25 +208,6 @@ public final class ProgramActionTransaction {
 
         default void released() {
         }
-    }
-
-    public enum State {
-        OPEN,
-        COMMITTED,
-        ROLLED_BACK,
-        RELEASED,
-        FAILED
-    }
-
-    public enum SettlementMode {
-        DEFERRED,
-        SEQUENTIAL
-    }
-
-    public enum Phase {
-        VALIDATE,
-        APPLY,
-        ROLLBACK
     }
 
     public record Result(

@@ -6,7 +6,6 @@ import org.academy.internal.client.animation.SweepAnimationTimeline;
 import org.jspecify.annotations.Nullable;
 
 
-
 public final class ElectromasterWeaponVfx {
     public static final int SWEEP_DURATION_TICKS = 10;
     static final SweepAnimationTimeline<SweepMarker> IRON_SAND_SWEEPS =
@@ -31,20 +30,20 @@ public final class ElectromasterWeaponVfx {
     }
 
     public static void clientTick() {
-        var minecraft = Minecraft.getInstance();
-        if (minecraft.level == null) {
+        var level = Minecraft.getInstance().level;
+        if (level == null) {
             clearSweeps();
             return;
         }
-        if (animationLevel != minecraft.level) {
+        if (animationLevel != level) {
             clearSweeps();
-            animationLevel = minecraft.level;
+            animationLevel = level;
             return;
         }
         IRON_SAND_SWEEPS.prune(
-                minecraft.level.getGameTime(),
+                level.getGameTime(),
                 SWEEP_DURATION_TICKS,
-                entityId -> minecraft.level.getEntity(entityId) != null
+                entityId -> level.getEntity(entityId) != null
         );
     }
 

@@ -12,7 +12,8 @@ import net.minecraft.world.entity.vehicle.minecart.NewMinecartBehavior;
 import net.minecraft.world.phys.Vec3;
 
 public final class ProtectedView {
-    private ProtectedView() {}
+    private ProtectedView() {
+    }
 
     public static Vec3 eye(Entity entity, float phase, float height) {
         if (entity.getVehicle() instanceof Minecart cart && cart.getBehavior() instanceof NewMinecartBehavior behavior

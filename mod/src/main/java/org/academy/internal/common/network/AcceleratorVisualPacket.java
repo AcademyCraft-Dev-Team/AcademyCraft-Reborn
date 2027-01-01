@@ -1,24 +1,16 @@
 package org.academy.internal.common.network;
 
 import io.netty.buffer.ByteBuf;
-import net.minecraft.client.multiplayer.ClientPacketListener;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.phys.Vec3;
 import org.jspecify.annotations.Nullable;
-import org.misaka.api.common.network.ThreadType;
-import org.misaka.api.common.network.annotation.PacketTarget;
-import org.misaka.api.common.network.packet.Packet;
-import org.misaka.api.common.network.packet.PacketType;
+import org.misaka.api.common.network.packet.Clientbound;
 
 import java.util.Objects;
 
-@PacketTarget(ThreadType.CLIENT)
-public final class AcceleratorVisualPacket extends Packet<ClientPacketListener, AcceleratorVisualPacket> {
-    public enum Kind { VECTOR_ACCEL_BURST, KINETIC_THROW_LIFT, ABYSS_SEPARATE_LOCK, ABYSS_SEPARATE_FINISH }
-
-    private static final Kind[] KINDS = Kind.values();
+public final class AcceleratorVisualPacket implements Clientbound {
     public static final StreamCodec<ByteBuf, AcceleratorVisualPacket> CODEC = StreamCodec.of((buffer, packet) -> {
         Identifier.STREAM_CODEC.encode(buffer, packet.dimension);
         buffer.writeByte(packet.kind.ordinal());
@@ -36,7 +28,7 @@ public final class AcceleratorVisualPacket extends Packet<ClientPacketListener, 
                 ByteBufCodecs.VAR_INT.decode(buffer), Vec3.STREAM_CODEC.decode(buffer), Vec3.STREAM_CODEC.decode(buffer),
                 buffer.readFloat(), ByteBufCodecs.VAR_INT.decode(buffer));
     });
-
+    private static final Kind[] KINDS = Kind.values();
     public final Identifier dimension;
     public final Kind kind;
     public final int actorEntityId;
@@ -45,7 +37,6 @@ public final class AcceleratorVisualPacket extends Packet<ClientPacketListener, 
     public final Vec3 direction;
     public final float scale;
     public final int durationTicks;
-
     public AcceleratorVisualPacket(Identifier dimension, Kind kind, int actorEntityId, int targetEntityId,
                                    Vec3 origin, Vec3 direction, float scale, int durationTicks) {
         this.dimension = Objects.requireNonNull(dimension, "dimension");
@@ -74,8 +65,5 @@ public final class AcceleratorVisualPacket extends Packet<ClientPacketListener, 
         return vector != null && Double.isFinite(vector.x) && Double.isFinite(vector.y) && Double.isFinite(vector.z);
     }
 
-    @Override
-    public PacketType<ClientPacketListener, AcceleratorVisualPacket> getPacketType() {
-        return PacketTypes.ACCELERATOR_VISUAL.get();
-    }
+    public enum Kind {VECTOR_ACCEL_BURST, KINETIC_THROW_LIFT, ABYSS_SEPARATE_LOCK, ABYSS_SEPARATE_FINISH}
 }

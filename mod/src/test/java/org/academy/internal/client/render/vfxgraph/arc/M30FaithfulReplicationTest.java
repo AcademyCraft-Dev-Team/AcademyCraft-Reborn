@@ -26,15 +26,6 @@ class M30FaithfulReplicationTest {
     private VfxBlockRegistry blocks;
     private VfxOperatorRegistry ops;
 
-    @BeforeEach
-    void setUp() {
-        blocks = new VfxBlockRegistry();
-        ops = new VfxOperatorRegistry();
-        var metadata = new SimpleNodeRegistry();
-        VfxSeriesTestRegistration.registerAll(metadata, blocks);
-        VfxOperators.registerAll(metadata, ops);
-    }
-
     private static ArcCurve surfaceArc(long seed) {
         var arc = new ArcCurve();
         CurveGenerator.generateSurfaceArc(arc,
@@ -44,6 +35,15 @@ class M30FaithfulReplicationTest {
                 BlenderArcReference.ARC_COLOR_BLUE[2], 1f,
                 BlenderArcReference.ARC_LIFETIME, seed);
         return arc;
+    }
+
+    @BeforeEach
+    void setUp() {
+        blocks = new VfxBlockRegistry();
+        ops = new VfxOperatorRegistry();
+        var metadata = new SimpleNodeRegistry();
+        VfxSeriesTestRegistration.registerAll(metadata, blocks);
+        VfxOperators.registerAll(metadata, ops);
     }
 
     /**

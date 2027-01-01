@@ -25,6 +25,14 @@ class VfxContainerFullCatalogTest {
     private VfxOperatorRegistry ops;
     private SimpleNodeRegistry metadata;
 
+    private static VfxBlock block(String id, String type, Map<String, String> props) {
+        return new VfxBlock(id, type, props, List.of());
+    }
+
+    private static VfxContext ctx(String id, VfxContextType type, VfxBlock... blocks) {
+        return new VfxContext(id, type, "", List.of(blocks), 0f, 0f);
+    }
+
     @BeforeEach
     void setUp() {
         blocks = new VfxBlockRegistry();
@@ -32,14 +40,6 @@ class VfxContainerFullCatalogTest {
         metadata = new SimpleNodeRegistry();
         VfxSeriesTestRegistration.registerAll(metadata, blocks);
         VfxOperators.registerAll(metadata, ops);
-    }
-
-    private static VfxBlock block(String id, String type, Map<String, String> props) {
-        return new VfxBlock(id, type, props, List.of());
-    }
-
-    private static VfxContext ctx(String id, VfxContextType type, VfxBlock... blocks) {
-        return new VfxContext(id, type, "", List.of(blocks), 0f, 0f);
     }
 
     @Test

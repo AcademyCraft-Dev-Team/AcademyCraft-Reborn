@@ -12,7 +12,6 @@ import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.game.ClientboundSetEntityMotionPacket;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.server.network.ServerGamePacketListenerImpl;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
@@ -68,7 +67,6 @@ import org.academy.internal.common.ability.electromaster.skills.lv1.ArcGenerate;
 import org.academy.internal.common.attachment.AttachmentTypes;
 import org.academy.internal.common.entitycontrol.EntityMotionGuard;
 import org.academy.internal.common.network.MagneticSupportPacket;
-import org.academy.internal.common.network.PacketTypes;
 import org.academy.internal.common.sounds.SkillSounds;
 import org.academy.internal.common.world.damagesource.PvpSetting;
 import org.academy.internal.common.world.entity.structure.NativeStructureProjectionEntity;
@@ -76,11 +74,9 @@ import org.academy.internal.server.ability.AbilitySystemServer;
 import org.jspecify.annotations.Nullable;
 import org.misaka.MisakaNetworkClient;
 import org.misaka.MisakaNetworkServer;
-import org.misaka.api.common.network.ThreadType;
-import org.misaka.api.common.network.annotation.PacketTarget;
 import org.misaka.api.common.network.annotation.SubscribePacket;
-import org.misaka.api.common.network.packet.Packet;
-import org.misaka.api.common.network.packet.PacketType;
+import org.misaka.api.common.network.packet.Serverbound;
+import org.misaka.api.server.network.ServerReceiveContext;
 
 import java.util.*;
 
@@ -96,6 +92,7 @@ public class MagnetManipulation extends Skill {
     static final double HOLD_DISTANCE_STEP = 1.0;
     static final float MOVE_CP_COST = 10.0f;
     static final int MOVE_CP_INTERVAL_TICKS = 20;
+
     public MagnetManipulation() {
         super(Builder
                 .of(AbilityCategories.ELECTROMASTER.get())
@@ -144,12 +141,29 @@ public class MagnetManipulation extends Skill {
         );
     }
 
-    public static boolean isIronRelatedPath(String path) { return MagneticTargets.isIronRelatedPath(path); }
-    public static boolean hasMagneticKeyword(String path) { return MagneticTargets.hasMagneticKeyword(path); }
-    public static boolean isMagneticTagPath(String path) { return MagneticTargets.isMagneticTagPath(path); }
-    public static boolean isMagnetic(BlockState state) { return MagneticTargets.isMagnetic(state); }
-    public static boolean isMagnetic(ItemStack stack) { return MagneticTargets.isMagnetic(stack); }
-    public static boolean isMagnetic(Entity entity) { return MagneticTargets.isMagnetic(entity); }
+    public static boolean isIronRelatedPath(String path) {
+        return MagneticTargets.isIronRelatedPath(path);
+    }
+
+    public static boolean hasMagneticKeyword(String path) {
+        return MagneticTargets.hasMagneticKeyword(path);
+    }
+
+    public static boolean isMagneticTagPath(String path) {
+        return MagneticTargets.isMagneticTagPath(path);
+    }
+
+    public static boolean isMagnetic(BlockState state) {
+        return MagneticTargets.isMagnetic(state);
+    }
+
+    public static boolean isMagnetic(ItemStack stack) {
+        return MagneticTargets.isMagnetic(stack);
+    }
+
+    public static boolean isMagnetic(Entity entity) {
+        return MagneticTargets.isMagnetic(entity);
+    }
 
     @Override
     public void initClient() {
@@ -163,7 +177,8 @@ public class MagnetManipulation extends Skill {
             Client.CONFIG.setKeyBinding(Client.KEY_NAME_LEVITATION, InputSystem.withAction(oldSelf, InputConstants.PRESS));
         }
         for (var obsolete : List.of(Client.KEY_NAME_START, Client.KEY_NAME_STOP,
-                Client.OLD_KEY_NAME_MOVE_START, Client.OLD_KEY_NAME_MOVE_STOP, Client.KEY_NAME_TARGET_STOP)) Client.CONFIG.removeKeyBinding(obsolete);
+                Client.OLD_KEY_NAME_MOVE_START, Client.OLD_KEY_NAME_MOVE_STOP, Client.KEY_NAME_TARGET_STOP))
+            Client.CONFIG.removeKeyBinding(obsolete);
         InputSystem.addMaintainedKeyBinding(Client.KEY_NAME_TARGET_START,
                 Client.CONFIG.getKeyBindingMigratingDefaults(Client.KEY_NAME_TARGET_START,
                         InputSystem.combo(InputSystem.InputType.KEYBOARD, InputConstants.KEY_R, InputConstants.PRESS, 0),
@@ -172,13 +187,18 @@ public class MagnetManipulation extends Skill {
                 _ -> Client.onMoveStart(PullMode.TARGET_TO_PLAYER),
                 _ -> Client.onMoveStop(PullMode.TARGET_TO_PLAYER),
 
-                _ -> { if (Client.activeMode != null) MisakaNetworkClient.send(MoveStartPacket.TARGET_TO_PLAYER); },
+                _ -> {
+                    if (Client.activeMode != null) MisakaNetworkClient.send(MoveStartPacket.TARGET_TO_PLAYER);
+                },
                 () -> AbilitySystemClient.canUseSkill(this) && Minecraft.getInstance().player != null
                         && Minecraft.getInstance().player.isAlive() && Minecraft.getInstance().gui.screen() == null);
         InputSystem.addKeyBinding(Client.KEY_NAME_LEVITATION,
                 Client.CONFIG.getKeyBinding(Client.KEY_NAME_LEVITATION,
                         InputSystem.combo(InputSystem.InputType.KEYBOARD, InputConstants.KEY_R, InputConstants.PRESS, InputConstants.MOD_SHIFT)),
-                _ -> { if (AbilitySystemClient.canUseSkill(this)) MisakaNetworkClient.send(MoveStartPacket.PLAYER_TO_TARGET); });
+                _ -> {
+                    if (AbilitySystemClient.canUseSkill(this))
+                        MisakaNetworkClient.send(MoveStartPacket.PLAYER_TO_TARGET);
+                });
         ToggleStatusHud.Companion.registerStateProvider(this,
                 () -> Minecraft.getInstance().player != null && Minecraft.getInstance().player.getData(AttachmentTypes.MAGNETIC_LEVITATION_REQUESTED));
         ToggleStatusHud.Companion.registerDetailProvider(this, () -> {
@@ -205,6 +225,47 @@ public class MagnetManipulation extends Skill {
     }
 
     public static final class Client {
+        public static final AbilitySystemClient.SkillInfo SKILL_INFO = AbilitySystemClient.addSkillInfo(
+                AbilityCategories.ELECTROMASTER.get(),
+                new AbilitySystemClient.SkillInfo(
+                        Skills.MAGNET_MANIPULATION.get(),
+                        List.of(ArcGenerate.Client.SKILL_INFO),
+                        R.textures.magnet_manipulation_icon,
+                        64,
+                        46
+                )
+        );
+        public static final String KEY_NAME_LEVITATION = SkillNames.MAGNET_MANIPULATION + "_levitation";
+        public static final String KEY_NAME_START = SkillNames.MAGNET_MANIPULATION + "_start";
+        public static final String KEY_NAME_STOP = SkillNames.MAGNET_MANIPULATION + "_stop";
+        public static final String KEY_NAME_TARGET_START = SkillNames.MAGNET_MANIPULATION + "_target_start";
+        public static final String KEY_NAME_TARGET_STOP = SkillNames.MAGNET_MANIPULATION + "_target_stop";
+        private static final String OLD_KEY_NAME_MOVE_START = SkillNames.MAGNET_MANIPULATION + "_move_start";
+        private static final String OLD_KEY_NAME_MOVE_STOP = SkillNames.MAGNET_MANIPULATION + "_move_stop";
+        public static Config CONFIG = new Config();
+        private static @Nullable PullMode activeMode;
+        private static int activeTicks;
+
+        public static void onMoveStart(PullMode mode) {
+            if (!AbilitySystemClient.canUseSkill(Skills.MAGNET_MANIPULATION.get())) return;
+            var player = Minecraft.getInstance().player;
+            if (player == null || Minecraft.getInstance().gui.screen() != null) return;
+            if (activeMode != null && activeMode != mode) {
+                MisakaNetworkClient.send(MoveStopPacket.INSTANCE);
+            }
+            activeMode = mode;
+            activeTicks = 0;
+            MisakaNetworkClient.send(mode == PullMode.TARGET_TO_PLAYER
+                    ? MoveStartPacket.TARGET_TO_PLAYER
+                    : MoveStartPacket.PLAYER_TO_TARGET);
+        }
+
+        public static void onMoveStop(PullMode mode) {
+            if (activeMode != mode) return;
+            activeMode = null;
+            if (Minecraft.getInstance().player != null) MisakaNetworkClient.send(MoveStopPacket.INSTANCE);
+        }
+
         @EventBusSubscriber(Dist.CLIENT)
         public static final class MagneticLevitationVfxClient {
             private static final Map<Integer, SupportEffect> EFFECTS = new HashMap<>();
@@ -357,48 +418,6 @@ public class MagnetManipulation extends Skill {
             }
         }
 
-        public static final AbilitySystemClient.SkillInfo SKILL_INFO = AbilitySystemClient.addSkillInfo(
-                AbilityCategories.ELECTROMASTER.get(),
-                new AbilitySystemClient.SkillInfo(
-                        Skills.MAGNET_MANIPULATION.get(),
-                        List.of(ArcGenerate.Client.SKILL_INFO),
-                        R.textures.magnet_manipulation_icon,
-                        64,
-                        46
-                )
-        );
-        public static final String KEY_NAME_LEVITATION = SkillNames.MAGNET_MANIPULATION + "_levitation";
-        public static final String KEY_NAME_START = SkillNames.MAGNET_MANIPULATION + "_start";
-        public static final String KEY_NAME_STOP = SkillNames.MAGNET_MANIPULATION + "_stop";
-        public static final String KEY_NAME_TARGET_START = SkillNames.MAGNET_MANIPULATION + "_target_start";
-        public static final String KEY_NAME_TARGET_STOP = SkillNames.MAGNET_MANIPULATION + "_target_stop";
-        private static final String OLD_KEY_NAME_MOVE_START = SkillNames.MAGNET_MANIPULATION + "_move_start";
-        private static final String OLD_KEY_NAME_MOVE_STOP = SkillNames.MAGNET_MANIPULATION + "_move_stop";
-        public static Config CONFIG = new Config();
-        private static @Nullable PullMode activeMode;
-        private static int activeTicks;
-
-        public static void onMoveStart(PullMode mode) {
-            if (!AbilitySystemClient.canUseSkill(Skills.MAGNET_MANIPULATION.get())) return;
-            var player = Minecraft.getInstance().player;
-            if (player == null || Minecraft.getInstance().gui.screen() != null) return;
-            if (activeMode != null && activeMode != mode) {
-                MisakaNetworkClient.send(MoveStopPacket.INSTANCE);
-            }
-            activeMode = mode;
-            activeTicks = 0;
-            MisakaNetworkClient.send(mode == PullMode.TARGET_TO_PLAYER
-                    ? MoveStartPacket.TARGET_TO_PLAYER
-                    : MoveStartPacket.PLAYER_TO_TARGET);
-        }
-
-        public static void onMoveStop(PullMode mode) {
-            if (activeMode != mode) return;
-            activeMode = null;
-            if (Minecraft.getInstance().player != null) MisakaNetworkClient.send(MoveStopPacket.INSTANCE);
-        }
-
-
         public static class Config extends KeyBindingConfig {
             public static final class Action implements TypeHandler<Config> {
                 public static final TypeHandler<Config> INSTANCE = new Action();
@@ -426,9 +445,6 @@ public class MagnetManipulation extends Skill {
             return MagneticFieldRuntime.isHovering(player);
         }
 
-        public record Diagnostic(MagneticStructureService.Stage stage,
-                                 @Nullable StructureRef reference, int blockCount, boolean controlActive) {}
-
         public static Optional<Diagnostic> diagnostic(ServerPlayer player) {
             requireThread(player);
             var context = ACTIVE_MOVEMENT.get(player);
@@ -436,8 +452,8 @@ public class MagnetManipulation extends Skill {
         }
 
         @SubscribePacket
-        public static void handleMoveStart(MoveStartPacket packet) {
-            var player = packet.getPacketListener().getPlayer();
+        public static void handleMoveStart(MoveStartPacket packet, ServerReceiveContext received) {
+            var player = received.player();
             if (!Skills.MAGNET_MANIPULATION.get().isEnabled(player)) {
                 return;
             }
@@ -468,8 +484,8 @@ public class MagnetManipulation extends Skill {
         }
 
         @SubscribePacket
-        public static void handleMoveStop(MoveStopPacket packet) {
-            stopTargetPull(packet.getPacketListener().getPlayer());
+        public static void handleMoveStop(MoveStopPacket packet, ServerReceiveContext received) {
+            stopTargetPull(received.player());
         }
 
         public static boolean stopTargetPull(ServerPlayer player) {
@@ -481,8 +497,8 @@ public class MagnetManipulation extends Skill {
         }
 
         @SubscribePacket
-        public static void handleMoveDistance(MoveDistancePacket packet) {
-            var context = ACTIVE_MOVEMENT.get(packet.getPacketListener().getPlayer());
+        public static void handleMoveDistance(MoveDistancePacket packet, ServerReceiveContext received) {
+            var context = ACTIVE_MOVEMENT.get(received.player());
             if (context != null) context.adjustHoldDistance(packet.getScrollOffset());
         }
 
@@ -514,6 +530,10 @@ public class MagnetManipulation extends Skill {
                 throw new IllegalStateException("Magnetic manipulation requires the owning server thread");
             }
         }
+
+        public record Diagnostic(MagneticStructureService.Stage stage,
+                                 @Nullable StructureRef reference, int blockCount, boolean controlActive) {
+        }
     }
 
     public static final class MoveContext extends ServerContext {
@@ -534,7 +554,10 @@ public class MagnetManipulation extends Skill {
         @SubscribeEvent
         public void onTick(ServerTickEvent.Pre ignored) {
             if (ended) return;
-            if (player.level().getServer().getTickCount() - heartbeat > 40) { end(); return; }
+            if (player.level().getServer().getTickCount() - heartbeat > 40) {
+                end();
+                return;
+            }
             var skill = Skills.MAGNET_MANIPULATION.get();
             if (player.hasDisconnected()
                     || !player.isAlive()
@@ -590,13 +613,14 @@ public class MagnetManipulation extends Skill {
 
             var look = player.getLookAngle();
             var destination = player.getEyePosition().add(look.scale(holdDistance));
-            var targetOrigin = controlledTarget.getBoundingBox().getCenter();
+            var target = controlledTarget;
+            var targetOrigin = target.getBoundingBox().getCenter();
             var range = Skills.MAGNET_MANIPULATION.get().scaledRange(player,
                     MagneticFieldTuning.targetPullRange(skillMilestone()));
-            if (controlledTarget.level() != level() || player.distanceToSqr(controlledTarget) > range * range
-                    || !EntityMotionGuard.canApplyMotionFrom(player, controlledTarget)) return false;
+            if (target.level() != level() || player.distanceToSqr(target) > range * range
+                    || !EntityMotionGuard.canApplyMotionFrom(player, target)) return false;
             var velocity = calculatePullVelocity(
-                    controlledTarget.getDeltaMovement(),
+                    target.getDeltaMovement(),
                     targetOrigin,
                     destination,
                     look,
@@ -604,10 +628,10 @@ public class MagnetManipulation extends Skill {
                     TARGET_STOP_DISTANCE
             );
             EntityMotionGuard.runWithMotionSource(player,
-                    () -> controlledTarget.setDeltaMovement(velocity));
-            controlledTarget.syncVelocity = true;
-            controlledTarget.resetFallDistance();
-            if (controlledTarget instanceof ServerPlayer targetPlayer && targetPlayer.connection != null) {
+                    () -> target.setDeltaMovement(velocity));
+            target.syncVelocity = true;
+            target.resetFallDistance();
+            if (target instanceof ServerPlayer targetPlayer && targetPlayer.connection != null) {
                 targetPlayer.connection.send(new ClientboundSetEntityMotionPacket(targetPlayer));
             }
             return true;
@@ -778,8 +802,7 @@ public class MagnetManipulation extends Skill {
         }
     }
 
-    @PacketTarget(ThreadType.SERVER)
-    public static final class MoveStartPacket extends Packet<ServerGamePacketListenerImpl, MoveStartPacket> {
+    public static final class MoveStartPacket implements Serverbound {
         public static final MoveStartPacket PLAYER_TO_TARGET = new MoveStartPacket(PullMode.PLAYER_TO_TARGET);
         public static final MoveStartPacket TARGET_TO_PLAYER = new MoveStartPacket(PullMode.TARGET_TO_PLAYER);
         public static final StreamCodec<ByteBuf, MoveStartPacket> CODEC = StreamCodec.composite(
@@ -796,15 +819,9 @@ public class MagnetManipulation extends Skill {
         private PullMode getMode() {
             return mode;
         }
-
-        @Override
-        public PacketType<ServerGamePacketListenerImpl, MoveStartPacket> getPacketType() {
-            return PacketTypes.MAGNET_MANIPULATION_MOVE_START.get();
-        }
     }
 
-    @PacketTarget(ThreadType.SERVER)
-    public static final class MoveDistancePacket extends Packet<ServerGamePacketListenerImpl, MoveDistancePacket> {
+    public static final class MoveDistancePacket implements Serverbound {
         public static final StreamCodec<ByteBuf, MoveDistancePacket> CODEC = StreamCodec.composite(
                 ByteBufCodecs.DOUBLE, packet -> packet.scrollOffset, MoveDistancePacket::new);
         private final double scrollOffset;
@@ -816,24 +833,13 @@ public class MagnetManipulation extends Skill {
         public double getScrollOffset() {
             return scrollOffset;
         }
-
-        @Override
-        public PacketType<ServerGamePacketListenerImpl, MoveDistancePacket> getPacketType() {
-            return PacketTypes.MAGNET_MANIPULATION_MOVE_DISTANCE.get();
-        }
     }
 
-    @PacketTarget(ThreadType.SERVER)
-    public static final class MoveStopPacket extends Packet<ServerGamePacketListenerImpl, MoveStopPacket> {
+    public static final class MoveStopPacket implements Serverbound {
         public static final MoveStopPacket INSTANCE = new MoveStopPacket();
         public static final StreamCodec<ByteBuf, MoveStopPacket> CODEC = StreamCodec.unit(INSTANCE);
 
         private MoveStopPacket() {
-        }
-
-        @Override
-        public PacketType<ServerGamePacketListenerImpl, MoveStopPacket> getPacketType() {
-            return PacketTypes.MAGNET_MANIPULATION_MOVE_STOP.get();
         }
     }
 }

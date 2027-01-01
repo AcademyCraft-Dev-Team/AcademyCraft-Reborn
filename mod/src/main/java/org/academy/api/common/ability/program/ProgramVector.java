@@ -10,6 +10,30 @@ public record ProgramVector(double x, double y, double z, @Nullable Identifier d
         this(x, y, z, null);
     }
 
+    public ProgramVector {
+        requireFinite(x, "x");
+        requireFinite(y, "y");
+        requireFinite(z, "z");
+    }
+
+    public static ProgramVector of(ProgramDirection direction) {
+        return new ProgramVector(direction.x(), direction.y(), direction.z());
+    }
+
+    public static ProgramVector of(ProgramWorldPosition position) {
+        return new ProgramVector(position.x(), position.y(), position.z());
+    }
+
+    public static ProgramVector addressed(ProgramWorldPosition position) {
+        return new ProgramVector(position.x(), position.y(), position.z(), position.dimension());
+    }
+
+    private static void requireFinite(double value, String component) {
+        if (!Double.isFinite(value)) {
+            throw new IllegalArgumentException("Vector " + component + " must be finite");
+        }
+    }
+
     public ProgramWorldPosition position(Identifier local) {
         return new ProgramWorldPosition(dimension == null ? local : dimension, x, y, z);
     }
@@ -19,12 +43,6 @@ public record ProgramVector(double x, double y, double z, @Nullable Identifier d
             throw new IllegalArgumentException("Cannot combine coordinates from different dimensions");
         }
         return dimension == null ? other.dimension : dimension;
-    }
-
-    public ProgramVector {
-        requireFinite(x, "x");
-        requireFinite(y, "y");
-        requireFinite(z, "z");
     }
 
     public ProgramVector add(ProgramVector other) {
@@ -69,26 +87,9 @@ public record ProgramVector(double x, double y, double z, @Nullable Identifier d
         return new ProgramDirection(x, y, z);
     }
 
-    public static ProgramVector of(ProgramDirection direction) {
-        return new ProgramVector(direction.x(), direction.y(), direction.z());
-    }
-
-    public static ProgramVector of(ProgramWorldPosition position) {
-        return new ProgramVector(position.x(), position.y(), position.z());
-    }
-
-    public static ProgramVector addressed(ProgramWorldPosition position) {
-        return new ProgramVector(position.x(), position.y(), position.z(), position.dimension());
-    }
-
-    @Override public String toString() {
+    @Override
+    public String toString() {
         return "ProgramVector[x=" + x + ", y=" + y + ", z=" + z
                 + (dimension == null ? "" : ", dimension=" + dimension) + "]";
-    }
-
-    private static void requireFinite(double value, String component) {
-        if (!Double.isFinite(value)) {
-            throw new IllegalArgumentException("Vector " + component + " must be finite");
-        }
     }
 }

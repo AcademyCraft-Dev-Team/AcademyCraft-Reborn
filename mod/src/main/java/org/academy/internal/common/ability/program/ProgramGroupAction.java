@@ -24,13 +24,12 @@ public record ProgramGroupAction<C>(ProgramNodeType<C> original, List<String> ta
     private static final String DESTINATIONS = "group_destinations";
     private static final int MEMBERS_PER_TICK = 8;
 
-    public record Configuration<C>(C action, boolean enabled) {}
-
     public static ProgramNodeType<?> forNode(Identifier id, ProgramNodeType<?> original) {
         var path = ProgramFactorCatalog.source(id).getPath();
         if (path.equals(ProgramBindings.path("thrust"))) return scalar(original, "entity");
         if (path.equals(ProgramBindings.path("construct"))) return scalar(original, "position", "block", "entity");
-        if (path.equals(ProgramBindings.path("strike"))) return scalar(original, "target_position", "block", "direction");
+        if (path.equals(ProgramBindings.path("strike")))
+            return scalar(original, "target_position", "block", "direction");
         if (path.equals(ProgramBindings.path("dismantle"))) return collection(original, "targets");
         if (path.equals("program/" + ProgramBindings.CONTROL + "/action/path_to")) {
             return new ProgramGroupAction<>(original, List.of("subjects"), "destination", true);
@@ -53,8 +52,7 @@ public record ProgramGroupAction<C>(ProgramNodeType<C> original, List<String> ta
             case "program/aeromanip/action/laminar_cut" ->
                     new ProgramGroupAction<>(original, List.of("direction"), "origin", false);
             case "program/meltdowner/action/electron_beam", "program/meltdowner/action/mining_beam",
-                 "program/meltdowner/action/dimension_cut" ->
-                    scalar(original, "target_position", "block", "direction");
+                 "program/meltdowner/action/dimension_cut" -> scalar(original, "target_position", "block", "direction");
             case "program/teleport/action/entity_teleport" ->
                     new ProgramGroupAction<>(original, List.of("entity", "block", "structure"), "destination", false);
             case "program/meltdowner/action/block_transfer", "program/meltdowner/action/entity_transfer" ->
@@ -74,6 +72,42 @@ public record ProgramGroupAction<C>(ProgramNodeType<C> original, List<String> ta
         return new ProgramGroupAction<>(original, List.of(target), null, true);
     }
 
+    private static <T> Dynamic<T> setMode(Dynamic<T> encoded, boolean enabled) {
+        return encoded.set(MODE, encoded.createBoolean(enabled));
+    }
+
+    private static List<ProgramFactor> members(ProgramInputView inputs, String port, boolean allowScalar) {
+        if (!allowScalar) return ((ProgramFactor.Collection) inputs.require(port, FACTOR_COLLECTION).value()).values();
+        var value = inputs.requireCompatible(port, FACTOR);
+        var factor = (ProgramFactor) ProgramValueTypes.bindFactor(value, FACTOR).value();
+        return factor instanceof ProgramFactor.Collection(var members) ? members : List.of(factor);
+    }
+
+    private static boolean isAimedTarget(String port) {
+        return port.equals("direction") || port.equals("target_position");
+    }
+
+    private static ProgramFactor vectorFactor(Vec3 vector) {
+        return new ProgramFactor.Vector(new ProgramVector(vector.x, vector.y, vector.z));
+    }
+
+    private static ProgramValue<?> memberValue(ProgramVmContext context, ProgramPortDefinition port, ProgramFactor factor) {
+        if (port.type().equals(FACTOR)) return new ProgramValue<>(FACTOR, factor);
+        if (port.type().equals(FACTOR_COLLECTION)) {
+            return new ProgramValue<>(FACTOR_COLLECTION, new ProgramFactor.Collection(List.of(factor)));
+        }
+        if (port.type().equals(VECTOR) && factor instanceof ProgramFactor.Vector(var vector)) {
+            return new ProgramValue<>(VECTOR, vector);
+        }
+        if (port.type().equals(VECTOR) && factor instanceof ProgramFactor.Projection phase && phase.entity().isEmpty()) {
+            var actor = (ServerPlayer) context.targetResolver().orElseThrow().caster();
+            if (!ProgramProjection.resolve(context, phase).blockAvailable(actor, false))
+                throw ProgramProjection.unavailable();
+            return new ProgramValue<>(VECTOR, ProgramVector.addressed(phase.address()));
+        }
+        throw new ProgramActionFailure(ProgramVmDiagnostic.ACTION_INPUT_INVALID, port.name(), "group_member_type");
+    }
+
     @Override
     public Codec<Configuration<C>> configurationCodec() {
         return Codec.PASSTHROUGH.flatXmap(
@@ -88,14 +122,25 @@ public record ProgramGroupAction<C>(ProgramNodeType<C> original, List<String> ta
                                 : setMode(encoded, config.enabled())));
     }
 
-    private static <T> Dynamic<T> setMode(Dynamic<T> encoded, boolean enabled) {
-        return encoded.set(MODE, encoded.createBoolean(enabled));
+    @Override
+    public int schemaVersion() {
+        return original.schemaVersion();
     }
 
-    @Override public int schemaVersion() { return original.schemaVersion(); }
-    @Override public ProgramNodeRole role() { return original.role(); }
-    @Override public ProgramNodePurity purity() { return original.purity(); }
-    @Override public ProgramNodeScope scope() { return original.scope(); }
+    @Override
+    public ProgramNodeRole role() {
+        return original.role();
+    }
+
+    @Override
+    public ProgramNodePurity purity() {
+        return original.purity();
+    }
+
+    @Override
+    public ProgramNodeScope scope() {
+        return original.scope();
+    }
 
     @Override
     public List<ProgramConfigurationPort> configurationPorts(Configuration<C> configuration) {
@@ -221,13 +266,6 @@ public record ProgramGroupAction<C>(ProgramNodeType<C> original, List<String> ta
         return ProgramNodeStep.retry(1);
     }
 
-    private static List<ProgramFactor> members(ProgramInputView inputs, String port, boolean allowScalar) {
-        if (!allowScalar) return ((ProgramFactor.Collection) inputs.require(port, FACTOR_COLLECTION).value()).values();
-        var value = inputs.requireCompatible(port, FACTOR);
-        var factor = (ProgramFactor) ProgramValueTypes.bindFactor(value, FACTOR).value();
-        return factor instanceof ProgramFactor.Collection(var members) ? members : List.of(factor);
-    }
-
     private void bindTarget(ProgramVmContext context, ProgramPortDefinition port, ProgramFactor member,
                             Map<String, List<ProgramValue<?>>> arguments, ProgramInputView inputs) {
         if (original instanceof ProgramFactorCatalog.Adapter<?> adapted
@@ -266,27 +304,6 @@ public record ProgramGroupAction<C>(ProgramNodeType<C> original, List<String> ta
         arguments.put(port.name(), List.of(memberValue(context, port, member)));
     }
 
-    private static boolean isAimedTarget(String port) {
-        return port.equals("direction") || port.equals("target_position");
-    }
-
-    private static ProgramFactor vectorFactor(Vec3 vector) {
-        return new ProgramFactor.Vector(new ProgramVector(vector.x, vector.y, vector.z));
-    }
-
-    private static ProgramValue<?> memberValue(ProgramVmContext context, ProgramPortDefinition port, ProgramFactor factor) {
-        if (port.type().equals(FACTOR)) return new ProgramValue<>(FACTOR, factor);
-        if (port.type().equals(FACTOR_COLLECTION)) {
-            return new ProgramValue<>(FACTOR_COLLECTION, new ProgramFactor.Collection(List.of(factor)));
-        }
-        if (port.type().equals(VECTOR) && factor instanceof ProgramFactor.Vector(var vector)) {
-            return new ProgramValue<>(VECTOR, vector);
-        }
-        if (port.type().equals(VECTOR) && factor instanceof ProgramFactor.Projection phase && phase.entity().isEmpty()) {
-            var actor = (ServerPlayer) context.targetResolver().orElseThrow().caster();
-            if (!ProgramProjection.resolve(context, phase).blockAvailable(actor, false)) throw ProgramProjection.unavailable();
-            return new ProgramValue<>(VECTOR, ProgramVector.addressed(phase.address()));
-        }
-        throw new ProgramActionFailure(ProgramVmDiagnostic.ACTION_INPUT_INVALID, port.name(), "group_member_type");
+    public record Configuration<C>(C action, boolean enabled) {
     }
 }

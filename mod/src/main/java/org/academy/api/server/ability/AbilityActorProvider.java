@@ -7,9 +7,16 @@ import org.jspecify.annotations.Nullable;
 
 public interface AbilityActorProvider {
     @Nullable AbilityActorState state(LivingEntity actor);
+
     void setState(LivingEntity actor, AbilityActorState state);
-    default void changed(LivingEntity actor) {}
-    default boolean canAct(LivingEntity actor) { return actor.isAlive() && !actor.isSleeping(); }
+
+    default void changed(LivingEntity actor) {
+    }
+
+    default boolean canAct(LivingEntity actor) {
+        return actor.isAlive() && !actor.isSleeping();
+    }
+
     default boolean mayTarget(LivingEntity actor, LivingEntity target) {
         return AcademyServices.COMBAT.isHostileTarget(actor, target);
     }

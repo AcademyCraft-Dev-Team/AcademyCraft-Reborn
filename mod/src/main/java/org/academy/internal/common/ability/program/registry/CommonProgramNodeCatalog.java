@@ -17,13 +17,12 @@ import java.util.function.Function;
 import java.util.stream.IntStream;
 
 public final class CommonProgramNodeCatalog implements ProgramNodeLookup {
+    public static final CommonProgramNodeCatalog INSTANCE = new CommonProgramNodeCatalog();
     private static final Codec<Identifier> IDENTIFIER_CODEC = Codec.STRING.xmap(
             Identifier::parse,
             Identifier::toString
     );
     private static final Map<Identifier, ProgramValueType> VARIABLE_TYPES = variableTypes();
-    public static final CommonProgramNodeCatalog INSTANCE = new CommonProgramNodeCatalog();
-
     private final Map<Identifier, ProgramNodeType<?>> types;
 
     private CommonProgramNodeCatalog() {
@@ -45,15 +44,6 @@ public final class CommonProgramNodeCatalog implements ProgramNodeLookup {
         ProgramFactorSpatialNodes.registerTypes(result);
         ProgramFactorAlgebra.registerTypes(result);
         types = Map.copyOf(result);
-    }
-
-    @Override
-    public @Nullable ProgramNodeType<?> find(Identifier id) {
-        return types.get(id);
-    }
-
-    public Map<Identifier, ProgramNodeType<?>> types() {
-        return types;
     }
 
     public static ProgramValueType variableType(Identifier id) {
@@ -301,12 +291,13 @@ public final class CommonProgramNodeCatalog implements ProgramNodeLookup {
         for (var id : List.of(
                 CommonProgramNodeIds.BREAK_LOOP,
                 CommonProgramNodeIds.CONTINUE_LOOP
-        )) put(result, id, type(
-                unitCodec(),
-                _ -> new ProgramNodeSchema(List.of(flowInput()), List.of()),
-                ProgramNodeRole.CONTROL,
-                ProgramNodePurity.STATE
-        ));
+        ))
+            put(result, id, type(
+                    unitCodec(),
+                    _ -> new ProgramNodeSchema(List.of(flowInput()), List.of()),
+                    ProgramNodeRole.CONTROL,
+                    ProgramNodePurity.STATE
+            ));
         put(result, CommonProgramNodeIds.STOP, type(
                 unitCodec(),
                 _ -> new ProgramNodeSchema(List.of(flowInput()), List.of()),
@@ -1106,6 +1097,15 @@ public final class CommonProgramNodeCatalog implements ProgramNodeLookup {
         return Map.copyOf(result);
     }
 
+    @Override
+    public @Nullable ProgramNodeType<?> find(Identifier id) {
+        return types.get(id);
+    }
+
+    public Map<Identifier, ProgramNodeType<?>> types() {
+        return types;
+    }
+
     public enum CollectionDomain {
         ENTITY("entity", ProgramValueTypes.ENTITY_REFERENCE, ProgramValueTypes.ENTITY_SET),
         STRUCTURE("structure", ProgramValueTypes.STRUCTURE_REFERENCE, ProgramValueTypes.STRUCTURE_SET),
@@ -1146,6 +1146,498 @@ public final class CommonProgramNodeCatalog implements ProgramNodeLookup {
         public ProgramValueType collectionType() {
             return collectionType;
         }
+    }
+
+    public enum HealthThresholdMode {
+        ABOVE("above"),
+        BELOW("below");
+
+        private static final Codec<HealthThresholdMode> CODEC = Codec.STRING.xmap(
+                HealthThresholdMode::byName,
+                HealthThresholdMode::wireName
+        );
+        private final String wireName;
+
+        HealthThresholdMode(String wireName) {
+            this.wireName = wireName;
+        }
+
+        private static HealthThresholdMode byName(String value) {
+            for (var mode : values()) if (mode.wireName.equals(value)) return mode;
+            throw new IllegalArgumentException("Unknown health threshold mode " + value);
+        }
+
+        public String wireName() {
+            return wireName;
+        }
+    }
+
+    public enum BlockNormalMode {
+        VIEW("view"),
+        POSITION_DIRECTION("position_direction");
+
+        private final String wireName;
+
+        BlockNormalMode(String wireName) {
+            this.wireName = wireName;
+        }
+
+        private static BlockNormalMode byName(String name) {
+            for (var mode : values()) if (mode.wireName.equals(name)) return mode;
+            throw new IllegalArgumentException("Unknown block normal mode " + name);
+        }
+
+        public String wireName() {
+            return wireName;
+        }
+    }
+
+    public enum LookTargetType {
+        ENTITY("entity", "entity", ProgramValueTypes.ENTITY_REFERENCE),
+        BLOCK("block", "block", ProgramValueTypes.BLOCK_POSITION);
+
+        private final String wireName;
+        private final String port;
+        private final ProgramValueType valueType;
+
+        LookTargetType(String wireName, String port, ProgramValueType valueType) {
+            this.wireName = wireName;
+            this.port = port;
+            this.valueType = valueType;
+        }
+
+        private static LookTargetType byName(String name) {
+            for (var type : values()) if (type.wireName.equals(name)) return type;
+            throw new IllegalArgumentException("Unknown look target type " + name);
+        }
+
+        public String wireName() {
+            return wireName;
+        }
+
+        public String port() {
+            return port;
+        }
+
+        public ProgramValueType valueType() {
+            return valueType;
+        }
+    }
+
+    public enum ScalarKind {
+        BOOLEAN("boolean", ProgramValueTypes.BOOLEAN) {
+            @Override
+            Object parse(String value) {
+                if (!value.equalsIgnoreCase("true") && !value.equalsIgnoreCase("false")) {
+                    throw new IllegalArgumentException("Boolean value must be true or false");
+                }
+                return Boolean.parseBoolean(value);
+            }
+        },
+        INTEGER("integer", ProgramValueTypes.INTEGER) {
+            @Override
+            Object parse(String value) {
+                return Integer.parseInt(value);
+            }
+        },
+        BIG_INTEGER("big_integer", ProgramValueTypes.BIG_INTEGER) {
+            @Override
+            Object parse(String value) {
+                return new BigInteger(value);
+            }
+        },
+        FLOAT("float", ProgramValueTypes.FLOAT) {
+            @Override
+            Object parse(String value) {
+                var result = Double.parseDouble(value);
+                if (!Double.isFinite(result)) {
+                    throw new IllegalArgumentException("Float must be finite");
+                }
+                return result;
+            }
+        };
+
+        private static final Codec<ScalarKind> CODEC = Codec.STRING.xmap(
+                ScalarKind::byName,
+                ScalarKind::wireName
+        );
+        private final String wireName;
+        private final ProgramValueType type;
+
+        ScalarKind(String wireName, ProgramValueType type) {
+            this.wireName = wireName;
+            this.type = type;
+        }
+
+        private static ScalarKind byName(String name) {
+            for (var kind : values()) if (kind.wireName.equals(name)) return kind;
+            throw new IllegalArgumentException("Unknown scalar type " + name);
+        }
+
+        abstract Object parse(String value);
+
+        public String wireName() {
+            return wireName;
+        }
+
+        public ProgramValueType type() {
+            return type;
+        }
+    }
+
+    public enum NumericKind {
+        INTEGER("integer", ProgramValueTypes.INTEGER),
+        BIG_INTEGER("big_integer", ProgramValueTypes.BIG_INTEGER),
+        FLOAT("float", ProgramValueTypes.FLOAT);
+
+        private static final Codec<NumericKind> CODEC = Codec.STRING.xmap(
+                NumericKind::byName,
+                NumericKind::wireName
+        );
+        private final String wireName;
+        private final ProgramValueType type;
+
+        NumericKind(String wireName, ProgramValueType type) {
+            this.wireName = wireName;
+            this.type = type;
+        }
+
+        private static NumericKind byName(String name) {
+            for (var kind : values()) if (kind.wireName.equals(name)) return kind;
+            throw new IllegalArgumentException("Unknown numeric type " + name);
+        }
+
+        public String wireName() {
+            return wireName;
+        }
+
+        public ProgramValueType type() {
+            return type;
+        }
+    }
+
+    public enum ComparisonOperator {
+        EQUAL("equal"),
+        LESS("less"),
+        LESS_EQUAL("less_equal"),
+        GREATER("greater"),
+        GREATER_EQUAL("greater_equal");
+
+        private static final Codec<ComparisonOperator> CODEC = Codec.STRING.xmap(
+                ComparisonOperator::byName,
+                ComparisonOperator::wireName
+        );
+        private final String wireName;
+
+        ComparisonOperator(String wireName) {
+            this.wireName = wireName;
+        }
+
+        private static ComparisonOperator byName(String name) {
+            for (var operator : values()) if (operator.wireName.equals(name)) return operator;
+            throw new IllegalArgumentException("Unknown comparison operator " + name);
+        }
+
+        public String wireName() {
+            return wireName;
+        }
+
+        public boolean test(int comparison) {
+            return switch (this) {
+                case EQUAL -> comparison == 0;
+                case LESS -> comparison < 0;
+                case LESS_EQUAL -> comparison <= 0;
+                case GREATER -> comparison > 0;
+                case GREATER_EQUAL -> comparison >= 0;
+            };
+        }
+    }
+
+    public enum ArithmeticOperator {
+        ADD("add"),
+        SUBTRACT("subtract"),
+        MULTIPLY("multiply"),
+        DIVIDE("divide"),
+        INTEGER_DIVIDE("integer_divide"),
+        POWER("power"),
+        MODULO("modulo"),
+        ABSOLUTE("absolute");
+
+        private static final Codec<ArithmeticOperator> CODEC = Codec.STRING.xmap(
+                ArithmeticOperator::byName,
+                ArithmeticOperator::wireName
+        );
+        private final String wireName;
+
+        ArithmeticOperator(String wireName) {
+            this.wireName = wireName;
+        }
+
+        private static ArithmeticOperator byName(String name) {
+            for (var operator : values()) if (operator.wireName.equals(name)) return operator;
+            throw new IllegalArgumentException("Unknown arithmetic operator " + name);
+        }
+
+        public String wireName() {
+            return wireName;
+        }
+    }
+
+    public enum Vec3Kind {
+        VECTOR("vector", ProgramValueTypes.VECTOR),
+        DIRECTION("direction", ProgramValueTypes.DIRECTION),
+        WORLD_POSITION("world_position", ProgramValueTypes.WORLD_POSITION);
+
+        private static final Codec<Vec3Kind> CODEC = Codec.STRING.xmap(
+                Vec3Kind::byName, Vec3Kind::wireName);
+        private final String wireName;
+        private final ProgramValueType type;
+
+        Vec3Kind(String wireName, ProgramValueType type) {
+            this.wireName = wireName;
+            this.type = type;
+        }
+
+        private static Vec3Kind byName(String name) {
+            for (var value : values()) if (value.wireName.equals(name)) return value;
+            throw new IllegalArgumentException("Unknown vec3 type " + name);
+        }
+
+        public String wireName() {
+            return wireName;
+        }
+
+        public ProgramValueType type() {
+            return type;
+        }
+    }
+
+    public enum EntityDataKind {
+        HEALTH("health"), CP("cp"), SP("sp");
+
+        private static final Codec<EntityDataKind> CODEC = Codec.STRING.xmap(
+                EntityDataKind::byName, EntityDataKind::wireName);
+        private final String wireName;
+
+        EntityDataKind(String wireName) {
+            this.wireName = wireName;
+        }
+
+        private static EntityDataKind byName(String name) {
+            for (var value : values()) if (value.wireName.equals(name)) return value;
+            throw new IllegalArgumentException("Unknown entity data kind " + name);
+        }
+
+        public String wireName() {
+            return wireName;
+        }
+    }
+
+    public enum DebugAudience {
+        SELF("self"), ALL("all");
+
+        private static final Codec<DebugAudience> CODEC = Codec.STRING.xmap(
+                DebugAudience::byName, DebugAudience::wireName);
+        private final String wireName;
+
+        DebugAudience(String wireName) {
+            this.wireName = wireName;
+        }
+
+        private static DebugAudience byName(String name) {
+            for (var value : values()) if (value.wireName.equals(name)) return value;
+            throw new IllegalArgumentException("Unknown debug audience " + name);
+        }
+
+        public String wireName() {
+            return wireName;
+        }
+    }
+
+    public enum DebugValueType {
+        BOOLEAN("boolean", ProgramValueTypes.BOOLEAN),
+        INTEGER("integer", ProgramValueTypes.INTEGER),
+        BIG_INTEGER("big_integer", ProgramValueTypes.BIG_INTEGER),
+        FLOAT("float", ProgramValueTypes.FLOAT),
+        TEXT("text", ProgramValueTypes.TEXT),
+        TAG("tag", ProgramValueTypes.TAG),
+        IDENTIFIER("identifier", ProgramValueTypes.IDENTIFIER),
+        DURATION("duration", ProgramValueTypes.DURATION),
+        VECTOR("vector", ProgramValueTypes.VECTOR),
+        DIRECTION("direction", ProgramValueTypes.DIRECTION),
+        WORLD_POSITION("world_position", ProgramValueTypes.WORLD_POSITION),
+        BLOCK_POSITION("block_position", ProgramValueTypes.BLOCK_POSITION),
+        ENTITY("entity", ProgramValueTypes.ENTITY_REFERENCE),
+        STRUCTURE("structure", ProgramValueTypes.STRUCTURE_REFERENCE),
+        STRUCTURE_LIST("structure_list", ProgramValueTypes.STRUCTURE_SET),
+        DIRECTION_LIST("direction_list", ProgramValueTypes.DIRECTION_SET),
+        WORLD_POSITION_LIST("world_position_list", ProgramValueTypes.WORLD_POSITION_SET),
+        BLOCK_POSITION_LIST("block_position_list", ProgramValueTypes.BLOCK_POSITION_SET),
+        ENTITY_LIST("entity_list", ProgramValueTypes.ENTITY_SET);
+
+        private static final Codec<DebugValueType> CODEC = Codec.STRING.xmap(
+                DebugValueType::byName, DebugValueType::wireName);
+        private final String wireName;
+        private final ProgramValueType type;
+
+        DebugValueType(String wireName, ProgramValueType type) {
+            this.wireName = wireName;
+            this.type = type;
+        }
+
+        private static DebugValueType byName(String name) {
+            for (var value : values()) if (value.wireName.equals(name)) return value;
+            throw new IllegalArgumentException("Unknown debug value type " + name);
+        }
+
+        public String wireName() {
+            return wireName;
+        }
+
+        public ProgramValueType type() {
+            return type;
+        }
+    }
+
+    public enum Vec3Operator {
+        DOT("dot"), CROSS("cross"), ADD("add"), SUBTRACT("subtract"),
+        SCALE("scale"), LENGTH("length"), NORMALIZE("normalize");
+
+        private static final Codec<Vec3Operator> CODEC = Codec.STRING.xmap(
+                Vec3Operator::byName, Vec3Operator::wireName);
+        private final String wireName;
+
+        Vec3Operator(String wireName) {
+            this.wireName = wireName;
+        }
+
+        private static Vec3Operator byName(String name) {
+            for (var value : values()) if (value.wireName.equals(name)) return value;
+            throw new IllegalArgumentException("Unknown vec3 operator " + name);
+        }
+
+        public String wireName() {
+            return wireName;
+        }
+    }
+
+    public enum PointCollectionKind {
+        ENTITY("entity", ProgramValueTypes.ENTITY_SET),
+        WORLD_POSITION("world_position", ProgramValueTypes.WORLD_POSITION_SET),
+        BLOCK_POSITION("block_position", ProgramValueTypes.BLOCK_POSITION_SET);
+
+        private static final Codec<PointCollectionKind> CODEC = Codec.STRING.xmap(
+                PointCollectionKind::byName, PointCollectionKind::wireName);
+        private final String wireName;
+        private final ProgramValueType collectionType;
+
+        PointCollectionKind(String wireName, ProgramValueType collectionType) {
+            this.wireName = wireName;
+            this.collectionType = collectionType;
+        }
+
+        private static PointCollectionKind byName(String name) {
+            for (var value : values()) if (value.wireName.equals(name)) return value;
+            throw new IllegalArgumentException("Unknown point collection type " + name);
+        }
+
+        public String wireName() {
+            return wireName;
+        }
+
+        public ProgramValueType collectionType() {
+            return collectionType;
+        }
+    }
+
+    public enum SortOrder {
+        ASCENDING("ascending", false), DESCENDING("descending", true);
+
+        private static final Codec<SortOrder> CODEC = Codec.STRING.xmap(
+                SortOrder::byName, SortOrder::wireName);
+        private final String wireName;
+        private final boolean reversed;
+
+        SortOrder(String wireName, boolean reversed) {
+            this.wireName = wireName;
+            this.reversed = reversed;
+        }
+
+        private static SortOrder byName(String name) {
+            for (var value : values()) if (value.wireName.equals(name)) return value;
+            throw new IllegalArgumentException("Unknown sort order " + name);
+        }
+
+        public String wireName() {
+            return wireName;
+        }
+
+        public boolean reversed() {
+            return reversed;
+        }
+    }
+
+    public enum MovementCondition {
+        JUMP("jump"),
+        SNEAK("sneak"),
+        SPRINT("sprint"),
+        ELYTRA("elytra"),
+        SWIM("swim");
+
+        private static final Codec<MovementCondition> CODEC = Codec.STRING.xmap(
+                MovementCondition::byName,
+                MovementCondition::wireName
+        );
+        private final String wireName;
+
+        MovementCondition(String wireName) {
+            this.wireName = wireName;
+        }
+
+        public static MovementCondition byName(String name) {
+            for (var condition : values()) if (condition.wireName.equals(name)) return condition;
+            throw new IllegalArgumentException("Unknown movement condition " + name);
+        }
+
+        public String wireName() {
+            return wireName;
+        }
+    }
+
+    public enum EntityKind {
+        ANY("any"),
+        LIVING("living"),
+        PLAYER("player"),
+        MOB("mob"),
+        HOSTILE("hostile"),
+        ANIMAL("animal"),
+        FRIENDLY("friendly"),
+        PROJECTILE("projectile"),
+        ITEM("item");
+
+        public static final Codec<EntityKind> CODEC = Codec.STRING.xmap(
+                EntityKind::byName,
+                EntityKind::wireName
+        );
+        private final String wireName;
+
+        EntityKind(String wireName) {
+            this.wireName = wireName;
+        }
+
+        public static EntityKind byName(String name) {
+            if ("minecraft:player".equals(name)) return PLAYER;
+            for (var type : values()) if (type.wireName.equals(name)) return type;
+            throw new IllegalArgumentException("Unknown entity type " + name);
+        }
+
+        public String wireName() {
+            return wireName;
+        }
+    }
+
+    private enum Unit {
+        INSTANCE
     }
 
     public record BooleanConfiguration(boolean value) {
@@ -1270,10 +1762,6 @@ public final class CommonProgramNodeCatalog implements ProgramNodeLookup {
             }
         }
 
-        public List<String> values() {
-            return parsedSelectors(selectors);
-        }
-
         private static List<String> parsedSelectors(String value) {
             return Arrays.stream(value.split("[,;\\r\\n]+"))
                     .map(String::trim)
@@ -1281,6 +1769,10 @@ public final class CommonProgramNodeCatalog implements ProgramNodeLookup {
                     .distinct()
                     .limit(64)
                     .toList();
+        }
+
+        public List<String> values() {
+            return parsedSelectors(selectors);
         }
     }
 
@@ -1411,30 +1903,6 @@ public final class CommonProgramNodeCatalog implements ProgramNodeLookup {
         }
     }
 
-    public enum HealthThresholdMode {
-        ABOVE("above"),
-        BELOW("below");
-
-        private static final Codec<HealthThresholdMode> CODEC = Codec.STRING.xmap(
-                HealthThresholdMode::byName,
-                HealthThresholdMode::wireName
-        );
-        private final String wireName;
-
-        HealthThresholdMode(String wireName) {
-            this.wireName = wireName;
-        }
-
-        public String wireName() {
-            return wireName;
-        }
-
-        private static HealthThresholdMode byName(String value) {
-            for (var mode : values()) if (mode.wireName.equals(value)) return mode;
-            throw new IllegalArgumentException("Unknown health threshold mode " + value);
-        }
-    }
-
     public record LookTargetConfiguration(LookTargetType targetType) {
         public static final Codec<LookTargetConfiguration> CODEC = Codec.STRING
                 .optionalFieldOf("target_type", LookTargetType.ENTITY.wireName())
@@ -1460,438 +1928,6 @@ public final class CommonProgramNodeCatalog implements ProgramNodeLookup {
 
         public BlockNormalConfiguration {
             if (mode == null) throw new IllegalArgumentException("Block normal mode is required");
-        }
-    }
-
-    public enum BlockNormalMode {
-        VIEW("view"),
-        POSITION_DIRECTION("position_direction");
-
-        private final String wireName;
-
-        BlockNormalMode(String wireName) {
-            this.wireName = wireName;
-        }
-
-        public String wireName() {
-            return wireName;
-        }
-
-        private static BlockNormalMode byName(String name) {
-            for (var mode : values()) if (mode.wireName.equals(name)) return mode;
-            throw new IllegalArgumentException("Unknown block normal mode " + name);
-        }
-    }
-
-    public enum LookTargetType {
-        ENTITY("entity", "entity", ProgramValueTypes.ENTITY_REFERENCE),
-        BLOCK("block", "block", ProgramValueTypes.BLOCK_POSITION);
-
-        private final String wireName;
-        private final String port;
-        private final ProgramValueType valueType;
-
-        LookTargetType(String wireName, String port, ProgramValueType valueType) {
-            this.wireName = wireName;
-            this.port = port;
-            this.valueType = valueType;
-        }
-
-        public String wireName() {
-            return wireName;
-        }
-
-        public String port() {
-            return port;
-        }
-
-        public ProgramValueType valueType() {
-            return valueType;
-        }
-
-        private static LookTargetType byName(String name) {
-            for (var type : values()) if (type.wireName.equals(name)) return type;
-            throw new IllegalArgumentException("Unknown look target type " + name);
-        }
-    }
-
-    public enum ScalarKind {
-        BOOLEAN("boolean", ProgramValueTypes.BOOLEAN) {
-            @Override
-            Object parse(String value) {
-                if (!value.equalsIgnoreCase("true") && !value.equalsIgnoreCase("false")) {
-                    throw new IllegalArgumentException("Boolean value must be true or false");
-                }
-                return Boolean.parseBoolean(value);
-            }
-        },
-        INTEGER("integer", ProgramValueTypes.INTEGER) {
-            @Override
-            Object parse(String value) {
-                return Integer.parseInt(value);
-            }
-        },
-        BIG_INTEGER("big_integer", ProgramValueTypes.BIG_INTEGER) {
-            @Override
-            Object parse(String value) {
-                return new BigInteger(value);
-            }
-        },
-        FLOAT("float", ProgramValueTypes.FLOAT) {
-            @Override
-            Object parse(String value) {
-                var result = Double.parseDouble(value);
-                if (!Double.isFinite(result)) {
-                    throw new IllegalArgumentException("Float must be finite");
-                }
-                return result;
-            }
-        };
-
-        private static final Codec<ScalarKind> CODEC = Codec.STRING.xmap(
-                ScalarKind::byName,
-                ScalarKind::wireName
-        );
-        private final String wireName;
-        private final ProgramValueType type;
-
-        ScalarKind(String wireName, ProgramValueType type) {
-            this.wireName = wireName;
-            this.type = type;
-        }
-
-        abstract Object parse(String value);
-
-        public String wireName() {
-            return wireName;
-        }
-
-        public ProgramValueType type() {
-            return type;
-        }
-
-        private static ScalarKind byName(String name) {
-            for (var kind : values()) if (kind.wireName.equals(name)) return kind;
-            throw new IllegalArgumentException("Unknown scalar type " + name);
-        }
-    }
-
-    public enum NumericKind {
-        INTEGER("integer", ProgramValueTypes.INTEGER),
-        BIG_INTEGER("big_integer", ProgramValueTypes.BIG_INTEGER),
-        FLOAT("float", ProgramValueTypes.FLOAT);
-
-        private static final Codec<NumericKind> CODEC = Codec.STRING.xmap(
-                NumericKind::byName,
-                NumericKind::wireName
-        );
-        private final String wireName;
-        private final ProgramValueType type;
-
-        NumericKind(String wireName, ProgramValueType type) {
-            this.wireName = wireName;
-            this.type = type;
-        }
-
-        public String wireName() {
-            return wireName;
-        }
-
-        public ProgramValueType type() {
-            return type;
-        }
-
-        private static NumericKind byName(String name) {
-            for (var kind : values()) if (kind.wireName.equals(name)) return kind;
-            throw new IllegalArgumentException("Unknown numeric type " + name);
-        }
-    }
-
-    public enum ComparisonOperator {
-        EQUAL("equal"),
-        LESS("less"),
-        LESS_EQUAL("less_equal"),
-        GREATER("greater"),
-        GREATER_EQUAL("greater_equal");
-
-        private static final Codec<ComparisonOperator> CODEC = Codec.STRING.xmap(
-                ComparisonOperator::byName,
-                ComparisonOperator::wireName
-        );
-        private final String wireName;
-
-        ComparisonOperator(String wireName) {
-            this.wireName = wireName;
-        }
-
-        public String wireName() {
-            return wireName;
-        }
-
-        public boolean test(int comparison) {
-            return switch (this) {
-                case EQUAL -> comparison == 0;
-                case LESS -> comparison < 0;
-                case LESS_EQUAL -> comparison <= 0;
-                case GREATER -> comparison > 0;
-                case GREATER_EQUAL -> comparison >= 0;
-            };
-        }
-
-        private static ComparisonOperator byName(String name) {
-            for (var operator : values()) if (operator.wireName.equals(name)) return operator;
-            throw new IllegalArgumentException("Unknown comparison operator " + name);
-        }
-    }
-
-    public enum ArithmeticOperator {
-        ADD("add"),
-        SUBTRACT("subtract"),
-        MULTIPLY("multiply"),
-        DIVIDE("divide"),
-        INTEGER_DIVIDE("integer_divide"),
-        POWER("power"),
-        MODULO("modulo"),
-        ABSOLUTE("absolute");
-
-        private static final Codec<ArithmeticOperator> CODEC = Codec.STRING.xmap(
-                ArithmeticOperator::byName,
-                ArithmeticOperator::wireName
-        );
-        private final String wireName;
-
-        ArithmeticOperator(String wireName) {
-            this.wireName = wireName;
-        }
-
-        public String wireName() {
-            return wireName;
-        }
-
-        private static ArithmeticOperator byName(String name) {
-            for (var operator : values()) if (operator.wireName.equals(name)) return operator;
-            throw new IllegalArgumentException("Unknown arithmetic operator " + name);
-        }
-    }
-
-    public enum Vec3Kind {
-        VECTOR("vector", ProgramValueTypes.VECTOR),
-        DIRECTION("direction", ProgramValueTypes.DIRECTION),
-        WORLD_POSITION("world_position", ProgramValueTypes.WORLD_POSITION);
-
-        private static final Codec<Vec3Kind> CODEC = Codec.STRING.xmap(
-                Vec3Kind::byName, Vec3Kind::wireName);
-        private final String wireName;
-        private final ProgramValueType type;
-
-        Vec3Kind(String wireName, ProgramValueType type) {
-            this.wireName = wireName;
-            this.type = type;
-        }
-
-        public String wireName() {
-            return wireName;
-        }
-
-        public ProgramValueType type() {
-            return type;
-        }
-
-        private static Vec3Kind byName(String name) {
-            for (var value : values()) if (value.wireName.equals(name)) return value;
-            throw new IllegalArgumentException("Unknown vec3 type " + name);
-        }
-    }
-
-    public enum EntityDataKind {
-        HEALTH("health"), CP("cp"), SP("sp");
-
-        private static final Codec<EntityDataKind> CODEC = Codec.STRING.xmap(
-                EntityDataKind::byName, EntityDataKind::wireName);
-        private final String wireName;
-
-        EntityDataKind(String wireName) {
-            this.wireName = wireName;
-        }
-
-        public String wireName() {
-            return wireName;
-        }
-
-        private static EntityDataKind byName(String name) {
-            for (var value : values()) if (value.wireName.equals(name)) return value;
-            throw new IllegalArgumentException("Unknown entity data kind " + name);
-        }
-    }
-
-    public enum DebugAudience {
-        SELF("self"), ALL("all");
-
-        private static final Codec<DebugAudience> CODEC = Codec.STRING.xmap(
-                DebugAudience::byName, DebugAudience::wireName);
-        private final String wireName;
-
-        DebugAudience(String wireName) {
-            this.wireName = wireName;
-        }
-
-        public String wireName() {
-            return wireName;
-        }
-
-        private static DebugAudience byName(String name) {
-            for (var value : values()) if (value.wireName.equals(name)) return value;
-            throw new IllegalArgumentException("Unknown debug audience " + name);
-        }
-    }
-
-    public enum DebugValueType {
-        BOOLEAN("boolean", ProgramValueTypes.BOOLEAN),
-        INTEGER("integer", ProgramValueTypes.INTEGER),
-        BIG_INTEGER("big_integer", ProgramValueTypes.BIG_INTEGER),
-        FLOAT("float", ProgramValueTypes.FLOAT),
-        TEXT("text", ProgramValueTypes.TEXT),
-        TAG("tag", ProgramValueTypes.TAG),
-        IDENTIFIER("identifier", ProgramValueTypes.IDENTIFIER),
-        DURATION("duration", ProgramValueTypes.DURATION),
-        VECTOR("vector", ProgramValueTypes.VECTOR),
-        DIRECTION("direction", ProgramValueTypes.DIRECTION),
-        WORLD_POSITION("world_position", ProgramValueTypes.WORLD_POSITION),
-        BLOCK_POSITION("block_position", ProgramValueTypes.BLOCK_POSITION),
-        ENTITY("entity", ProgramValueTypes.ENTITY_REFERENCE),
-        STRUCTURE("structure", ProgramValueTypes.STRUCTURE_REFERENCE),
-        STRUCTURE_LIST("structure_list", ProgramValueTypes.STRUCTURE_SET),
-        DIRECTION_LIST("direction_list", ProgramValueTypes.DIRECTION_SET),
-        WORLD_POSITION_LIST("world_position_list", ProgramValueTypes.WORLD_POSITION_SET),
-        BLOCK_POSITION_LIST("block_position_list", ProgramValueTypes.BLOCK_POSITION_SET),
-        ENTITY_LIST("entity_list", ProgramValueTypes.ENTITY_SET);
-
-        private static final Codec<DebugValueType> CODEC = Codec.STRING.xmap(
-                DebugValueType::byName, DebugValueType::wireName);
-        private final String wireName;
-        private final ProgramValueType type;
-
-        DebugValueType(String wireName, ProgramValueType type) {
-            this.wireName = wireName;
-            this.type = type;
-        }
-
-        public String wireName() {
-            return wireName;
-        }
-
-        public ProgramValueType type() {
-            return type;
-        }
-
-        private static DebugValueType byName(String name) {
-            for (var value : values()) if (value.wireName.equals(name)) return value;
-            throw new IllegalArgumentException("Unknown debug value type " + name);
-        }
-    }
-
-    public enum Vec3Operator {
-        DOT("dot"), CROSS("cross"), ADD("add"), SUBTRACT("subtract"),
-        SCALE("scale"), LENGTH("length"), NORMALIZE("normalize");
-
-        private static final Codec<Vec3Operator> CODEC = Codec.STRING.xmap(
-                Vec3Operator::byName, Vec3Operator::wireName);
-        private final String wireName;
-
-        Vec3Operator(String wireName) {
-            this.wireName = wireName;
-        }
-
-        public String wireName() {
-            return wireName;
-        }
-
-        private static Vec3Operator byName(String name) {
-            for (var value : values()) if (value.wireName.equals(name)) return value;
-            throw new IllegalArgumentException("Unknown vec3 operator " + name);
-        }
-    }
-
-    public enum PointCollectionKind {
-        ENTITY("entity", ProgramValueTypes.ENTITY_SET),
-        WORLD_POSITION("world_position", ProgramValueTypes.WORLD_POSITION_SET),
-        BLOCK_POSITION("block_position", ProgramValueTypes.BLOCK_POSITION_SET);
-
-        private static final Codec<PointCollectionKind> CODEC = Codec.STRING.xmap(
-                PointCollectionKind::byName, PointCollectionKind::wireName);
-        private final String wireName;
-        private final ProgramValueType collectionType;
-
-        PointCollectionKind(String wireName, ProgramValueType collectionType) {
-            this.wireName = wireName;
-            this.collectionType = collectionType;
-        }
-
-        public String wireName() {
-            return wireName;
-        }
-
-        public ProgramValueType collectionType() {
-            return collectionType;
-        }
-
-        private static PointCollectionKind byName(String name) {
-            for (var value : values()) if (value.wireName.equals(name)) return value;
-            throw new IllegalArgumentException("Unknown point collection type " + name);
-        }
-    }
-
-    public enum SortOrder {
-        ASCENDING("ascending", false), DESCENDING("descending", true);
-
-        private static final Codec<SortOrder> CODEC = Codec.STRING.xmap(
-                SortOrder::byName, SortOrder::wireName);
-        private final String wireName;
-        private final boolean reversed;
-
-        SortOrder(String wireName, boolean reversed) {
-            this.wireName = wireName;
-            this.reversed = reversed;
-        }
-
-        public String wireName() {
-            return wireName;
-        }
-
-        public boolean reversed() {
-            return reversed;
-        }
-
-        private static SortOrder byName(String name) {
-            for (var value : values()) if (value.wireName.equals(name)) return value;
-            throw new IllegalArgumentException("Unknown sort order " + name);
-        }
-    }
-
-    public enum MovementCondition {
-        JUMP("jump"),
-        SNEAK("sneak"),
-        SPRINT("sprint"),
-        ELYTRA("elytra"),
-        SWIM("swim");
-
-        private static final Codec<MovementCondition> CODEC = Codec.STRING.xmap(
-                MovementCondition::byName,
-                MovementCondition::wireName
-        );
-        private final String wireName;
-
-        MovementCondition(String wireName) {
-            this.wireName = wireName;
-        }
-
-        public String wireName() {
-            return wireName;
-        }
-
-        public static MovementCondition byName(String name) {
-            for (var condition : values()) if (condition.wireName.equals(name)) return condition;
-            throw new IllegalArgumentException("Unknown movement condition " + name);
         }
     }
 
@@ -1954,14 +1990,14 @@ public final class CommonProgramNodeCatalog implements ProgramNodeLookup {
     }
 
     public record VectorConfiguration(double x, double y, double z) {
-        private static final Codec<Double> COMPONENT = Codec.DOUBLE.validate(value -> Double.isFinite(value)
-                ? DataResult.success(value) : DataResult.error(() -> "Vector components must be finite"));
         public static final Codec<VectorConfiguration> CODEC = RecordCodecBuilder.create(instance ->
                 instance.group(
                         COMPONENT.optionalFieldOf("x", 0.0).forGetter(VectorConfiguration::x),
                         COMPONENT.optionalFieldOf("y", 0.0).forGetter(VectorConfiguration::y),
                         COMPONENT.optionalFieldOf("z", 0.0).forGetter(VectorConfiguration::z)
                 ).apply(instance, VectorConfiguration::new));
+        private static final Codec<Double> COMPONENT = Codec.DOUBLE.validate(value -> Double.isFinite(value)
+                ? DataResult.success(value) : DataResult.error(() -> "Vector components must be finite"));
     }
 
     public record DirectionConfiguration(double x, double y, double z) {
@@ -2047,10 +2083,6 @@ public final class CommonProgramNodeCatalog implements ProgramNodeLookup {
     }
 
     public record ChatReadConfiguration(int distance, int start, int length, boolean coordinatesOnly) {
-        public ChatReadConfiguration(int distance, int start, int length) {
-            this(distance, start, length, false);
-        }
-
         public static final Codec<ChatReadConfiguration> CODEC = RecordCodecBuilder.create(instance ->
                 instance.group(
                         Codec.intRange(0, ProgramChatHistory.MAX_MESSAGES - 1)
@@ -2061,6 +2093,10 @@ public final class CommonProgramNodeCatalog implements ProgramNodeLookup {
                                 .fieldOf("length").forGetter(ChatReadConfiguration::length),
                         Codec.BOOL.optionalFieldOf("coordinates_only", false).forGetter(ChatReadConfiguration::coordinatesOnly)
                 ).apply(instance, ChatReadConfiguration::new));
+
+        public ChatReadConfiguration(int distance, int start, int length) {
+            this(distance, start, length, false);
+        }
     }
 
     public record ChatTriggerConfiguration(
@@ -2170,38 +2206,6 @@ public final class CommonProgramNodeCatalog implements ProgramNodeLookup {
         }
     }
 
-    public enum EntityKind {
-        ANY("any"),
-        LIVING("living"),
-        PLAYER("player"),
-        MOB("mob"),
-        HOSTILE("hostile"),
-        ANIMAL("animal"),
-        FRIENDLY("friendly"),
-        PROJECTILE("projectile"),
-        ITEM("item");
-
-        public static final Codec<EntityKind> CODEC = Codec.STRING.xmap(
-                EntityKind::byName,
-                EntityKind::wireName
-        );
-        private final String wireName;
-
-        EntityKind(String wireName) {
-            this.wireName = wireName;
-        }
-
-        public String wireName() {
-            return wireName;
-        }
-
-        public static EntityKind byName(String name) {
-            if ("minecraft:player".equals(name)) return PLAYER;
-            for (var type : values()) if (type.wireName.equals(name)) return type;
-            throw new IllegalArgumentException("Unknown entity type " + name);
-        }
-    }
-
     private record FixedNodeType<C>(
             Codec<C> configurationCodec,
             Function<C, ProgramNodeSchema> schemaFactory,
@@ -2235,9 +2239,5 @@ public final class CommonProgramNodeCatalog implements ProgramNodeLookup {
         public ProgramNodeScope scope() {
             return ProgramNodeScope.COMMON;
         }
-    }
-
-    private enum Unit {
-        INSTANCE
     }
 }

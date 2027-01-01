@@ -26,12 +26,12 @@ import org.jspecify.annotations.Nullable;
 import java.util.Objects;
 
 public final class SolarGenBlockEntity extends BlockEntity implements WirelessUser, Container {
-    private final EnergyUpdateThrottle energyUpdates = new EnergyUpdateThrottle();
-    public final EnergyRate generation = new EnergyRate();
     private static final int MAX_ENERGY_STORAGE = 100_000;
     private static final int OUTPUT_TRANSFER_RATE = 1_000;
+    public final EnergyRate generation = new EnergyRate();
     public final AnimationState foldingState = new AnimationState();
     public final AnimationState unfoldingState = new AnimationState();
+    private final EnergyUpdateThrottle energyUpdates = new EnergyUpdateThrottle();
     public int ticks;
     public int energyStored;
     @Nullable

@@ -10,14 +10,56 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicInteger;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertThrows;
-import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.*;
 
 class ExtractionPlannerTest {
     private static final AABB UNIT = new AABB(0, 0, 0, 1, 1, 1);
     private static final long TERRAIN_REVISION = 9;
+
+    private static ExtractionPlanner.Geometry geometry(List<AABB> boxes) {
+        return new ExtractionPlanner.Geometry(StructurePose.identity(Vec3.ZERO), StructurePose.identity(Vec3.ZERO),
+                new Vec3(0.5, 0.5, 0.5), boxes, 5, 6);
+    }
+
+    private static ExtractionPlanner.Limits limits(double retreat) {
+        return new ExtractionPlanner.Limits(10_000, 1_000, 100, 9, 10, retreat, 0.5);
+    }
+
+    private static ExtractionPlanner.Request request(ExtractionPlanner.Geometry geometry, ExtractionPlanner.Limits limits) {
+        return new ExtractionPlanner.Request(geometry, 3, 200, TERRAIN_REVISION, limits);
+    }
+
+    private static ExtractionPlanner.Obstacle hard(String id, AABB box) {
+        return new ExtractionPlanner.Obstacle(id, ExtractionPlanner.ObstacleKind.HARD, TranslationSweep.Box.axisAligned(box));
+    }
+
+    private static ExtractionPlanner.Obstacle soft(String id, AABB box) {
+        return new ExtractionPlanner.Obstacle(id, ExtractionPlanner.ObstacleKind.SOFT_REQUIRES_PERMISSION,
+                TranslationSweep.Box.axisAligned(box));
+    }
+
+    private static ExtractionPlanner.ObstacleSnapshot snapshot(List<ExtractionPlanner.Obstacle> obstacles) {
+        var immutable = List.copyOf(obstacles);
+        return (bounds, maximum) -> {
+            var matches = immutable.stream().filter(obstacle -> bounds.intersects(obstacle.box().bounds())).toList();
+            return new ExtractionPlanner.Query(TERRAIN_REVISION, ExtractionPlanner.Coverage.COMPLETE,
+                    matches.size() > maximum, matches.stream().limit(maximum).toList());
+        };
+    }
+
+    private static void assertPathClear(ExtractionPlanner.Geometry geometry, List<Vec3> path,
+                                        List<ExtractionPlanner.Obstacle> obstacles) {
+        for (int point = 1; point < path.size(); point++) {
+            var origin = path.get(point - 1);
+            var pose = new StructurePose(origin, geometry.currentPose().rotation());
+            for (var box : geometry.localBoxes()) {
+                for (var obstacle : obstacles) {
+                    assertTrue(TranslationSweep.firstHit(TranslationSweep.Box.of(box, pose),
+                            path.get(point).subtract(origin), obstacle.box()).isEmpty());
+                }
+            }
+        }
+    }
 
     @Test
     void threeFiveSevenUseOriginalComHeightAndDoNotConsumeHoverTime() {
@@ -176,50 +218,5 @@ class ExtractionPlannerTest {
         assertEquals(1, query.obstacles().size());
         assertThrows(IllegalArgumentException.class, () -> geometry(List.of()));
         assertThrows(IllegalArgumentException.class, () -> new ExtractionPlanner.Limits(1, 1, 1, 1, 10, 2.01, 0.5));
-    }
-
-    private static ExtractionPlanner.Geometry geometry(List<AABB> boxes) {
-        return new ExtractionPlanner.Geometry(StructurePose.identity(Vec3.ZERO), StructurePose.identity(Vec3.ZERO),
-                new Vec3(0.5, 0.5, 0.5), boxes, 5, 6);
-    }
-
-    private static ExtractionPlanner.Limits limits(double retreat) {
-        return new ExtractionPlanner.Limits(10_000, 1_000, 100, 9, 10, retreat, 0.5);
-    }
-
-    private static ExtractionPlanner.Request request(ExtractionPlanner.Geometry geometry, ExtractionPlanner.Limits limits) {
-        return new ExtractionPlanner.Request(geometry, 3, 200, TERRAIN_REVISION, limits);
-    }
-
-    private static ExtractionPlanner.Obstacle hard(String id, AABB box) {
-        return new ExtractionPlanner.Obstacle(id, ExtractionPlanner.ObstacleKind.HARD, TranslationSweep.Box.axisAligned(box));
-    }
-
-    private static ExtractionPlanner.Obstacle soft(String id, AABB box) {
-        return new ExtractionPlanner.Obstacle(id, ExtractionPlanner.ObstacleKind.SOFT_REQUIRES_PERMISSION,
-                TranslationSweep.Box.axisAligned(box));
-    }
-
-    private static ExtractionPlanner.ObstacleSnapshot snapshot(List<ExtractionPlanner.Obstacle> obstacles) {
-        var immutable = List.copyOf(obstacles);
-        return (bounds, maximum) -> {
-            var matches = immutable.stream().filter(obstacle -> bounds.intersects(obstacle.box().bounds())).toList();
-            return new ExtractionPlanner.Query(TERRAIN_REVISION, ExtractionPlanner.Coverage.COMPLETE,
-                    matches.size() > maximum, matches.stream().limit(maximum).toList());
-        };
-    }
-
-    private static void assertPathClear(ExtractionPlanner.Geometry geometry, List<Vec3> path,
-                                        List<ExtractionPlanner.Obstacle> obstacles) {
-        for (int point = 1; point < path.size(); point++) {
-            var origin = path.get(point - 1);
-            var pose = new StructurePose(origin, geometry.currentPose().rotation());
-            for (var box : geometry.localBoxes()) {
-                for (var obstacle : obstacles) {
-                    assertTrue(TranslationSweep.firstHit(TranslationSweep.Box.of(box, pose),
-                            path.get(point).subtract(origin), obstacle.box()).isEmpty());
-                }
-            }
-        }
     }
 }

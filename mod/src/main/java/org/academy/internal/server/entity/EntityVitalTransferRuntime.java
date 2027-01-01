@@ -22,20 +22,24 @@ public final class EntityVitalTransferRuntime {
     private static final Map<MinecraftServer, Map<UUID, Retained>> RETAINED = new HashMap<>();
     private static final int MAX_RETAINED = 8192;
 
-    private EntityVitalTransferRuntime() {}
+    private EntityVitalTransferRuntime() {
+    }
 
     public static EntityVitalTransfers.Scope begin(LivingEntity subject, ServerLevel destination) {
         if (!(subject.level() instanceof ServerLevel source) || source.getServer() != destination.getServer()
-                || !source.getServer().isSameThread()) throw new IllegalStateException("Transfer scope requires owning server thread");
+                || !source.getServer().isSameThread())
+            throw new IllegalStateException("Transfer scope requires owning server thread");
         var transfers = PENDING.get();
         if (transfers == null) transfers = new ArrayDeque<>();
         for (var pending : transfers) {
-            if (pending.subject.getUUID().equals(subject.getUUID())) throw new IllegalStateException("Entity transfer already in progress");
+            if (pending.subject.getUUID().equals(subject.getUUID()))
+                throw new IllegalStateException("Entity transfer already in progress");
         }
         var transfer = new Transfer(subject, source, destination);
         var retained = RETAINED.computeIfAbsent(source.getServer(), ignored -> new HashMap<>());
         if ((transfer.health != null || !transfer.shields.isEmpty()) && !retained.containsKey(subject.getUUID())
-                && retained.size() >= MAX_RETAINED) throw new IllegalStateException("Vital transfer retention budget exceeded");
+                && retained.size() >= MAX_RETAINED)
+            throw new IllegalStateException("Vital transfer retention budget exceeded");
         PENDING.set(transfers);
         transfers.push(transfer);
         return transfer;
@@ -59,7 +63,8 @@ public final class EntityVitalTransferRuntime {
         if (event.isCanceled() || !(event.getEntity() instanceof LivingEntity replacement)
                 || !(event.getLevel() instanceof ServerLevel level)) return;
         var pending = PENDING.get();
-        if (pending != null && pending.stream().anyMatch(transfer -> transfer.original.getUUID().equals(replacement.getUUID()))) return;
+        if (pending != null && pending.stream().anyMatch(transfer -> transfer.original.getUUID().equals(replacement.getUUID())))
+            return;
         var entries = RETAINED.get(level.getServer());
         var retained = entries == null ? null : entries.get(replacement.getUUID());
         if (retained == null || !retainedOnUnload(retained.subject) || retained.subject.level() != level) return;
@@ -67,7 +72,8 @@ public final class EntityVitalTransferRuntime {
         retained.bind(replacement);
     }
 
-    @SubscribeEvent public static void tick(ServerTickEvent.Post event) {
+    @SubscribeEvent
+    public static void tick(ServerTickEvent.Post event) {
         var entries = RETAINED.get(event.getServer());
         if (entries == null) return;
         for (var retained : List.copyOf(entries.values())) {
@@ -88,24 +94,9 @@ public final class EntityVitalTransferRuntime {
         }
     }
 
-    @SubscribeEvent public static void stopped(ServerStoppedEvent event) { RETAINED.remove(event.getServer()); }
-
-    private static final class Retained {
-        LivingEntity subject;
-        @Nullable LivingEntity previous;
-        final @Nullable VitalSuppressionState health;
-        final Map<Identifier, VitalSuppressionState> shields;
-        Retained(LivingEntity subject, @Nullable VitalSuppressionState health, Map<Identifier, VitalSuppressionState> shields) {
-            this.subject = subject;
-            this.health = health;
-            this.shields = shields;
-        }
-        void bind(LivingEntity replacement) {
-
-            VitalSuppressionRuntime.bindTransfer(subject, replacement, health, 0);
-            ShieldSuppressionRuntime.bindTransfer(subject, replacement, shields, 0);
-            subject = replacement;
-        }
+    @SubscribeEvent
+    public static void stopped(ServerStoppedEvent event) {
+        RETAINED.remove(event.getServer());
     }
 
     @SubscribeEvent(priority = EventPriority.HIGHEST)
@@ -121,12 +112,32 @@ public final class EntityVitalTransferRuntime {
         }
     }
 
+    private static final class Retained {
+        final @Nullable VitalSuppressionState health;
+        final Map<Identifier, VitalSuppressionState> shields;
+        LivingEntity subject;
+        @Nullable LivingEntity previous;
+
+        Retained(LivingEntity subject, @Nullable VitalSuppressionState health, Map<Identifier, VitalSuppressionState> shields) {
+            this.subject = subject;
+            this.health = health;
+            this.shields = shields;
+        }
+
+        void bind(LivingEntity replacement) {
+
+            VitalSuppressionRuntime.bindTransfer(subject, replacement, health, 0);
+            ShieldSuppressionRuntime.bindTransfer(subject, replacement, shields, 0);
+            subject = replacement;
+        }
+    }
+
     private static final class Transfer implements EntityVitalTransfers.Scope {
-        private LivingEntity subject;
         private final LivingEntity original;
         private final ServerLevel source, destination;
         private final @Nullable VitalSuppressionState health;
         private final Map<Identifier, VitalSuppressionState> shields;
+        private LivingEntity subject;
         private long clock;
         private boolean closed;
 
@@ -148,10 +159,12 @@ public final class EntityVitalTransferRuntime {
             subject = replacement;
         }
 
-        @Override public void close() {
+        @Override
+        public void close() {
             if (closed) return;
             var transfers = PENDING.get();
-            if (transfers == null || transfers.peek() != this) throw new IllegalStateException("Transfer scopes must close in order");
+            if (transfers == null || transfers.peek() != this)
+                throw new IllegalStateException("Transfer scopes must close in order");
             try {
                 if (source.getEntity(original.getUUID()) == original && !original.isRemoved()) bind(original);
                 if ((health != null || !shields.isEmpty()) && subject.isAddedToLevel() && !subject.isRemoved()) {

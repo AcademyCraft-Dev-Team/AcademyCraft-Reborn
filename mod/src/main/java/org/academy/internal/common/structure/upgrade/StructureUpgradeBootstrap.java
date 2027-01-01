@@ -19,7 +19,8 @@ public final class StructureUpgradeBootstrap {
     public static final StructureUpgradeServices LIVE = createLive();
     public static final PhysicsProviderCatalog PROVIDERS = PhysicsProviderCatalog.defaults();
 
-    private StructureUpgradeBootstrap() {}
+    private StructureUpgradeBootstrap() {
+    }
 
     private static StructureUpgradeServices createLive() {
         var entries = new EnumMap<>(DRAFT.capabilities().entries());

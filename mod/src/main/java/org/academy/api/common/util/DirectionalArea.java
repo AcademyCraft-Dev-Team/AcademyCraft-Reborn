@@ -1,7 +1,6 @@
 package org.academy.api.common.util;
 
 import net.minecraft.world.phys.Vec3;
-import org.academy.api.common.util.ViewTargetScanner;
 
 public record DirectionalArea(Vec3 origin, Vec3 direction, Cone first, Cone second) {
     public DirectionalArea {
@@ -10,17 +9,14 @@ public record DirectionalArea(Vec3 origin, Vec3 direction, Cone first, Cone seco
         direction = direction.normalize();
     }
 
-    public record Cone(double radius, double minimumDot) {
-        public Cone {
-            if (!Double.isFinite(radius) || radius < 0 || !Double.isFinite(minimumDot)
-                    || minimumDot < 0 || minimumDot > 1) throw new IllegalArgumentException("Invalid sector");
-        }
-        public ViewTargetScanner.Shape shape() { return ViewTargetScanner.cone(radius, minimumDot); }
-        public boolean contains(double distance, double dot) { return distance <= radius && dot >= minimumDot; }
+    public double radius() {
+        return Math.max(first.radius, second.radius);
     }
 
-    public double radius() { return Math.max(first.radius, second.radius); }
-    public ViewTargetScanner.Shape shape() { return ViewTargetScanner.union(first.shape(), second.shape()); }
+    public ViewTargetScanner.Shape shape() {
+        return ViewTargetScanner.union(first.shape(), second.shape());
+    }
+
     public boolean contains(Vec3 point) {
         var delta = point.subtract(origin);
         double distance = delta.length();
@@ -39,5 +35,20 @@ public record DirectionalArea(Vec3 origin, Vec3 direction, Cone first, Cone seco
         inside = inside * inside * (3 - 2 * inside);
         double apex = Math.clamp(1 - distance, 0, 1);
         return (float) (1 - 0.8 * Math.max(inside, apex * apex * (3 - 2 * apex)));
+    }
+
+    public record Cone(double radius, double minimumDot) {
+        public Cone {
+            if (!Double.isFinite(radius) || radius < 0 || !Double.isFinite(minimumDot)
+                    || minimumDot < 0 || minimumDot > 1) throw new IllegalArgumentException("Invalid sector");
+        }
+
+        public ViewTargetScanner.Shape shape() {
+            return ViewTargetScanner.cone(radius, minimumDot);
+        }
+
+        public boolean contains(double distance, double dot) {
+            return distance <= radius && dot >= minimumDot;
+        }
     }
 }

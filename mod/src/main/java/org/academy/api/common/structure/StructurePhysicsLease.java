@@ -6,13 +6,6 @@ import java.util.UUID;
 public interface StructurePhysicsLease extends AutoCloseable {
     int MAX_DURATION_TICKS = 200;
 
-    enum State {
-        ACTIVE,
-        RELEASED,
-        EXPIRED,
-        INVALIDATED
-    }
-
     StructureRef reference();
 
     UUID controllerId();
@@ -29,4 +22,11 @@ public interface StructurePhysicsLease extends AutoCloseable {
 
     @Override
     void close();
+
+    enum State {
+        ACTIVE,
+        RELEASED,
+        EXPIRED,
+        INVALIDATED
+    }
 }

@@ -10,17 +10,7 @@ import java.util.function.Function;
 import java.util.function.Supplier;
 
 public final class ProgramStructureMovementExecutors {
-    private ProgramStructureMovementExecutors() {}
-
-    public record Request(ProgramStructureControl control, @Nullable ProgramWorldPosition target,
-                          @Nullable ProgramStructureAnchor anchor, double seconds) {
-        public Request {
-            Objects.requireNonNull(control, "control");
-            if (!Double.isFinite(seconds) || seconds < .1 || seconds > 10) {
-                throw new IllegalArgumentException("Movement duration must be in [0.1, 10] seconds");
-            }
-        }
-        long ticks() { return (long) Math.ceil(seconds * 20); }
+    private ProgramStructureMovementExecutors() {
     }
 
     public static ProgramNodeStep run(ProgramVmContext context, ProgramStructureControlRuntime runtime,
@@ -39,7 +29,8 @@ public final class ProgramStructureMovementExecutors {
                 previous = new Pending(request, now, Math.addExact(now, request.ticks()));
                 context.setExecutorState(key, previous);
             }
-            if (now < previous.startedAt()) throw failure(ProgramStructureOperationResult.rejected("movement_clock_reversed"));
+            if (now < previous.startedAt())
+                throw failure(ProgramStructureOperationResult.rejected("movement_clock_reversed"));
             if (now < previous.completedAt()) return ProgramNodeStep.retry(1);
             var finished = runtime.finishStructureMovement(request.control());
             if (finished.status() != ProgramStructureOperationResult.Status.COMPLETED) throw failure(finished);
@@ -53,9 +44,26 @@ public final class ProgramStructureMovementExecutors {
             throw failure;
         }
     }
+
     private static ProgramActionFailure failure(ProgramStructureOperationResult result) {
         return new ProgramActionFailure(ProgramVmDiagnostic.structureFailure(result),
                 result.status().name().toLowerCase(Locale.ROOT) + ":" + result.detail());
     }
-    private record Pending(Request request, long startedAt, long completedAt) {}
+
+    public record Request(ProgramStructureControl control, @Nullable ProgramWorldPosition target,
+                          @Nullable ProgramStructureAnchor anchor, double seconds) {
+        public Request {
+            Objects.requireNonNull(control, "control");
+            if (!Double.isFinite(seconds) || seconds < .1 || seconds > 10) {
+                throw new IllegalArgumentException("Movement duration must be in [0.1, 10] seconds");
+            }
+        }
+
+        long ticks() {
+            return (long) Math.ceil(seconds * 20);
+        }
+    }
+
+    private record Pending(Request request, long startedAt, long completedAt) {
+    }
 }

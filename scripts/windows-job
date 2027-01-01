@@ -1,0 +1,59 @@
+import ctypes
+import os
+import subprocess
+import sys
+from ctypes import Structure, c_int64, c_size_t, c_uint32, c_uint64, c_void_p, c_wchar_p
+
+
+JOB_OBJECT_EXTENDED_LIMIT_INFORMATION = 9
+JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE = 0x2000
+
+
+class BasicLimits(Structure):
+    _fields_ = [
+        ("process_time", c_int64), ("job_time", c_int64), ("flags", c_uint32),
+        ("min_working_set", c_size_t), ("max_working_set", c_size_t),
+        ("active_processes", c_uint32), ("affinity", c_size_t),
+        ("priority", c_uint32), ("scheduling", c_uint32),
+    ]
+
+
+class ExtendedLimits(Structure):
+    _fields_ = [
+        ("basic", BasicLimits), ("io_counters", c_uint64 * 6),
+        ("process_memory", c_size_t), ("job_memory", c_size_t),
+        ("peak_process_memory", c_size_t), ("peak_job_memory", c_size_t),
+    ]
+
+
+def join_private_job():
+    kernel = ctypes.WinDLL("kernel32", use_last_error=True)
+    kernel.CreateJobObjectW.argtypes = (c_void_p, c_wchar_p)
+    kernel.CreateJobObjectW.restype = c_void_p
+    kernel.SetInformationJobObject.argtypes = (c_void_p, ctypes.c_int, c_void_p, c_uint32)
+    kernel.GetCurrentProcess.restype = c_void_p
+    kernel.AssignProcessToJobObject.argtypes = (c_void_p, c_void_p)
+    job = kernel.CreateJobObjectW(None, None)
+    if not job:
+        raise ctypes.WinError(ctypes.get_last_error())
+    limits = ExtendedLimits()
+    limits.basic.flags = JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE
+    if not kernel.SetInformationJobObject(job, JOB_OBJECT_EXTENDED_LIMIT_INFORMATION,
+                                         ctypes.byref(limits), ctypes.sizeof(limits)):
+        raise ctypes.WinError(ctypes.get_last_error())
+    if not kernel.AssignProcessToJobObject(job, kernel.GetCurrentProcess()):
+        raise ctypes.WinError(ctypes.get_last_error())
+
+
+def command_line(args):
+    if args[0] != r".\gradlew.bat":
+        return args
+    if any(c in arg for arg in args for c in '"%\r\n'):
+        raise ValueError('Windows Gradle 测试模式不能包含双引号、百分号或换行')
+    command = " ".join(f'"{arg}"' for arg in args)
+    return f'"{os.environ["COMSPEC"]}" /d /v:off /s /c "{command}"'
+
+
+if __name__ == "__main__":
+    join_private_job()
+    sys.exit(subprocess.call(command_line(sys.argv[1:])))

@@ -1,6 +1,5 @@
 package org.academy.internal.common.ability.accelerator.flight;
 
-import org.academy.api.common.ability.WingPose;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.neoforged.bus.api.SubscribeEvent;
@@ -8,6 +7,7 @@ import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.entity.player.PlayerEvent;
 import net.neoforged.neoforge.event.server.ServerStoppedEvent;
 import org.academy.api.common.ability.Skill;
+import org.academy.api.common.ability.WingPose;
 import org.academy.internal.common.ability.Skills;
 import org.academy.internal.common.entitycontrol.EntityMotionGuard;
 
@@ -22,20 +22,6 @@ public final class WingFlightRuntime {
     private static final Map<ServerPlayer, Session> SESSIONS = new WeakHashMap<>();
 
     private WingFlightRuntime() {
-    }
-
-    private static final class Session {
-        final Skill skill;
-        final ServerLevel level;
-        final WingControlIntent.Mailbox controls = new WingControlIntent.Mailbox();
-        long sequence;
-        int lastPlayerTick = Integer.MIN_VALUE;
-        int previousButtons;
-
-        Session(ServerPlayer player, Skill skill) {
-            this.skill = skill;
-            level = player.level();
-        }
     }
 
     private static Session session(ServerPlayer player, Skill skill) {
@@ -86,5 +72,19 @@ public final class WingFlightRuntime {
     @SubscribeEvent
     public static void onServerStopped(ServerStoppedEvent ignored) {
         SESSIONS.clear();
+    }
+
+    private static final class Session {
+        final Skill skill;
+        final ServerLevel level;
+        final WingControlIntent.Mailbox controls = new WingControlIntent.Mailbox();
+        long sequence;
+        int lastPlayerTick = Integer.MIN_VALUE;
+        int previousButtons;
+
+        Session(ServerPlayer player, Skill skill) {
+            this.skill = skill;
+            level = player.level();
+        }
     }
 }

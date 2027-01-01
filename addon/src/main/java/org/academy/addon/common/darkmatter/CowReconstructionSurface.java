@@ -6,7 +6,8 @@ import org.joml.Vector3f;
 final class CowReconstructionSurface {
     private static final float SURFACE_CLEARANCE = .006f;
 
-    private CowReconstructionSurface() { }
+    private CowReconstructionSurface() {
+    }
 
     static void prepare(boolean baby, boolean cold, float scale, float bodyYaw, float deathTime,
                         Vector3f min, Vector3f max, Matrix4f transform) {

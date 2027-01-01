@@ -77,7 +77,8 @@ public final class ProgramFactorCatalog {
             "core/state/factor_sample", "core/flow/jump", "core/value/float", "core/value/random_factor_number",
             "core/value/boolean", "core/value/text", "core/value/pi", "core/value/e", "core/value/empty_factor");
 
-    private ProgramFactorCatalog() {}
+    private ProgramFactorCatalog() {
+    }
 
     public static boolean retired(Identifier id, ProgramNodeType<?> type) {
         if (id.equals(CommonProgramNodeIds.DEBUG_OUTPUT)) return true;
@@ -133,12 +134,98 @@ public final class ProgramFactorCatalog {
         return underlying instanceof Adapter<?> adapter ? adapter : null;
     }
 
+    static ProgramValue<String> structureResult(ProgramValue<?> value) {
+        var result = (ProgramStructureOperationResult) value.value();
+        return new ProgramValue<>(TEXT, result.status().name().toLowerCase(Locale.ROOT));
+    }
+
+    private static ProgramValue<?> narrowNumber(ProgramValue<?> value) {
+        return new ProgramValue<>(INTEGER, new ProgramFactor.Numeric(((Number) value.value()).doubleValue())
+                .floorToInt(Integer.MIN_VALUE, Integer.MAX_VALUE));
+    }
+
+    private static ProgramValueType factorType(ProgramValueType type) {
+        if (collectionMember(type) != null) return FACTOR_COLLECTION;
+        if (type.equals(DIRECTION) || type.equals(WORLD_POSITION) || type.equals(BLOCK_POSITION)) return VECTOR;
+        if (type.equals(INTEGER) || type.equals(BIG_INTEGER)) return FLOAT;
+        if (type.equals(STRUCTURE_OPERATION_RESULT)) return TEXT;
+        if (type.equals(CONTROL_DESTINATION)) return FACTOR;
+        return bridge(type) == null ? type : FACTOR;
+    }
+
+    private static @Nullable BridgeKind collectionMember(ProgramValueType type) {
+        if (type.equals(ENTITY_SET)) return BridgeKind.ENTITY;
+        if (type.equals(LIVING_ENTITY_SET)) return BridgeKind.LIVING;
+        if (type.equals(BLOCK_POSITION_SET)) return BridgeKind.BLOCK;
+        if (type.equals(WORLD_POSITION_SET)) return BridgeKind.COORDINATE;
+        if (type.equals(DIRECTION_SET)) return BridgeKind.DIRECTION;
+        if (type.equals(STRUCTURE_SET)) return BridgeKind.STRUCTURE;
+        return null;
+    }
+
+    private static @Nullable BridgeKind bridge(ProgramValueType type) {
+        if (type.equals(DIRECTION)) return BridgeKind.DIRECTION;
+        if (type.equals(WORLD_POSITION)) return BridgeKind.COORDINATE;
+        if (type.equals(BLOCK_POSITION)) return BridgeKind.BLOCK;
+        if (type.equals(ENTITY_REFERENCE)) return BridgeKind.ENTITY;
+        if (type.equals(LIVING_ENTITY_REFERENCE)) return BridgeKind.LIVING;
+        if (type.equals(STRUCTURE_REFERENCE)) return BridgeKind.STRUCTURE;
+        return null;
+    }
+
     public record Adapter<C>(Identifier source, ProgramNodeType<C> original) implements ProgramNodeType<C> {
-        @Override public Codec<C> configurationCodec() { return original.configurationCodec(); }
-        @Override public int schemaVersion() { return 1; }
-        @Override public ProgramNodeRole role() { return original.role(); }
-        @Override public ProgramNodePurity purity() { return original.purity(); }
-        @Override public ProgramNodeScope scope() { return original.scope(); }
+        private static Entity mentalControlDestination(
+                ProgramVmContext context, String port, ProgramFactor factor
+        ) {
+            var actor = ProgramFactorNodes.player(context);
+            if (factor instanceof ProgramFactor.Projection phase && phase.entity().isPresent())
+                return ProgramProjection.resolve(context, phase).requireEntity(actor);
+            if (!(factor instanceof ProgramFactor.Entity(var entityId))) {
+                throw new ProgramActionFailure(ProgramVmDiagnostic.CONTROL_DESTINATION_INPUT_INVALID, port, null);
+            }
+            var level = BridgeKind.level(context);
+            var target = level.getEntity(entityId);
+            if (target != null && target.isAlive() && !target.isRemoved()) return target;
+            var canProject = ProgramSpacePolicy.canProject(actor);
+            for (var other : level.getServer().getAllLevels()) {
+                if (other == level) continue;
+                var moved = other.getEntity(entityId);
+                if (moved != null && moved.isAlive() && !moved.isRemoved()) {
+                    if (canProject) {
+                        var projected = ProgramProjection.targetAny(actor, other, moved.position(), moved);
+                        if (projected == null) throw ProgramProjection.unavailable();
+                        return moved;
+                    }
+                    throw new ProgramActionFailure(ProgramVmDiagnostic.CONTROL_DESTINATION_CROSS_DIMENSION, port, null);
+                }
+            }
+            throw new ProgramActionFailure(ProgramVmDiagnostic.CONTROL_DESTINATION_ENTITY_UNAVAILABLE, port, null);
+        }
+
+        @Override
+        public Codec<C> configurationCodec() {
+            return original.configurationCodec();
+        }
+
+        @Override
+        public int schemaVersion() {
+            return 1;
+        }
+
+        @Override
+        public ProgramNodeRole role() {
+            return original.role();
+        }
+
+        @Override
+        public ProgramNodePurity purity() {
+            return original.purity();
+        }
+
+        @Override
+        public ProgramNodeScope scope() {
+            return original.scope();
+        }
 
         public @Nullable ProgramValueType originalPortType(JsonElement configuration, String name) {
             return original.configurationCodec().parse(JsonOps.INSTANCE, configuration)
@@ -187,34 +274,6 @@ public final class ProgramFactorCatalog {
                     || source.equals(AcademyCraft.academy("program/" + ProgramBindings.CONTROL + "/action/guard_mode"));
         }
 
-        private static Entity mentalControlDestination(
-                ProgramVmContext context, String port, ProgramFactor factor
-        ) {
-            var actor = ProgramFactorNodes.player(context);
-            if (factor instanceof ProgramFactor.Projection phase && phase.entity().isPresent())
-                return ProgramProjection.resolve(context, phase).requireEntity(actor);
-            if (!(factor instanceof ProgramFactor.Entity(var entityId))) {
-                throw new ProgramActionFailure(ProgramVmDiagnostic.CONTROL_DESTINATION_INPUT_INVALID, port, null);
-            }
-            var level = BridgeKind.level(context);
-            var target = level.getEntity(entityId);
-            if (target != null && target.isAlive() && !target.isRemoved()) return target;
-            var canProject = ProgramSpacePolicy.canProject(actor);
-            for (var other : level.getServer().getAllLevels()) {
-                if (other == level) continue;
-                var moved = other.getEntity(entityId);
-                if (moved != null && moved.isAlive() && !moved.isRemoved()) {
-                    if (canProject) {
-                        var projected = ProgramProjection.targetAny(actor, other, moved.position(), moved);
-                        if (projected == null) throw ProgramProjection.unavailable();
-                        return moved;
-                    }
-                    throw new ProgramActionFailure(ProgramVmDiagnostic.CONTROL_DESTINATION_CROSS_DIMENSION, port, null);
-                }
-            }
-            throw new ProgramActionFailure(ProgramVmDiagnostic.CONTROL_DESTINATION_ENTITY_UNAVAILABLE, port, null);
-        }
-
         private ProgramNodeStep execute(ProgramNodeExecutor<C> executor, ProgramVmContext context, C config,
                                         ProgramInputView inputs) {
             var schema = original.resolvedSchema(config);
@@ -254,7 +313,8 @@ public final class ProgramFactorCatalog {
                         } else if (isMentalControlDestination() && factor instanceof ProgramFactor.Projection phase
                                 && phase.entity().isEmpty()) {
                             var handle = ProgramProjection.resolve(context, phase);
-                            if (!handle.blockAvailable(ProgramFactorNodes.player(context), false)) throw ProgramProjection.unavailable();
+                            if (!handle.blockAvailable(ProgramFactorNodes.player(context), false))
+                                throw ProgramProjection.unavailable();
                             values.add(new ProgramValue<>(WORLD_POSITION, phase.address()));
                         } else if (factor instanceof ProgramFactor.Vector) {
                             values.add(new ProgramValue<>(WORLD_POSITION, BridgeKind.COORDINATE.unpack(context, factor)));
@@ -290,8 +350,8 @@ public final class ProgramFactorCatalog {
                     values.add(new ProgramValue<>(FLOAT,
                             caster instanceof ServerPlayer player
                                     ? (ProgramSpacePolicy.canProject(player)
-                                            ? Double.MAX_VALUE
-                                            : ProgramFactorSpatialNodes.queryLimit(player))
+                                    ? Double.MAX_VALUE
+                                    : ProgramFactorSpatialNodes.queryLimit(player))
                                     : ServerAeromanipProgramRuntime.MAX_QUERY_RANGE));
                 }
                 converted.put(port.name(), values);
@@ -396,44 +456,6 @@ public final class ProgramFactorCatalog {
         }
     }
 
-    static ProgramValue<String> structureResult(ProgramValue<?> value) {
-        var result = (ProgramStructureOperationResult) value.value();
-        return new ProgramValue<>(TEXT, result.status().name().toLowerCase(Locale.ROOT));
+    private record Member(ProgramFactor factor, Object resolved) {
     }
-
-    private static ProgramValue<?> narrowNumber(ProgramValue<?> value) {
-        return new ProgramValue<>(INTEGER, new ProgramFactor.Numeric(((Number) value.value()).doubleValue())
-                .floorToInt(Integer.MIN_VALUE, Integer.MAX_VALUE));
-    }
-
-    private static ProgramValueType factorType(ProgramValueType type) {
-        if (collectionMember(type) != null) return FACTOR_COLLECTION;
-        if (type.equals(DIRECTION) || type.equals(WORLD_POSITION) || type.equals(BLOCK_POSITION)) return VECTOR;
-        if (type.equals(INTEGER) || type.equals(BIG_INTEGER)) return FLOAT;
-        if (type.equals(STRUCTURE_OPERATION_RESULT)) return TEXT;
-        if (type.equals(CONTROL_DESTINATION)) return FACTOR;
-        return bridge(type) == null ? type : FACTOR;
-    }
-
-    private static @Nullable BridgeKind collectionMember(ProgramValueType type) {
-        if (type.equals(ENTITY_SET)) return BridgeKind.ENTITY;
-        if (type.equals(LIVING_ENTITY_SET)) return BridgeKind.LIVING;
-        if (type.equals(BLOCK_POSITION_SET)) return BridgeKind.BLOCK;
-        if (type.equals(WORLD_POSITION_SET)) return BridgeKind.COORDINATE;
-        if (type.equals(DIRECTION_SET)) return BridgeKind.DIRECTION;
-        if (type.equals(STRUCTURE_SET)) return BridgeKind.STRUCTURE;
-        return null;
-    }
-
-    private static @Nullable BridgeKind bridge(ProgramValueType type) {
-        if (type.equals(DIRECTION)) return BridgeKind.DIRECTION;
-        if (type.equals(WORLD_POSITION)) return BridgeKind.COORDINATE;
-        if (type.equals(BLOCK_POSITION)) return BridgeKind.BLOCK;
-        if (type.equals(ENTITY_REFERENCE)) return BridgeKind.ENTITY;
-        if (type.equals(LIVING_ENTITY_REFERENCE)) return BridgeKind.LIVING;
-        if (type.equals(STRUCTURE_REFERENCE)) return BridgeKind.STRUCTURE;
-        return null;
-    }
-
-    private record Member(ProgramFactor factor, Object resolved) {}
 }

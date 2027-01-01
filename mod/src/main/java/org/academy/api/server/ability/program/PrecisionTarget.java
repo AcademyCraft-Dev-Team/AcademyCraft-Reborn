@@ -10,16 +10,21 @@ import org.jspecify.annotations.Nullable;
 import java.util.function.Supplier;
 
 public interface PrecisionTarget {
-    ServerPlayer caster();
-    ServerLevel level();
-    @Nullable Entity entity();
-    Vec3 origin();
-    boolean valid();
-    boolean permits(Vec3 point);
-
-    <T extends @Nullable Object> T within(Supplier<T> operation);
-
     static @Nullable PrecisionTarget current(Entity actor) {
         return AcademySpatialServices.target(actor);
     }
+
+    ServerPlayer caster();
+
+    ServerLevel level();
+
+    @Nullable Entity entity();
+
+    Vec3 origin();
+
+    boolean valid();
+
+    boolean permits(Vec3 point);
+
+    <T extends @Nullable Object> T within(Supplier<T> operation);
 }

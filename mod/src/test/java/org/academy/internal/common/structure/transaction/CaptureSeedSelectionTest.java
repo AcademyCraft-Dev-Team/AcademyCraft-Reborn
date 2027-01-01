@@ -8,7 +8,8 @@ import java.util.List;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
 class CaptureSeedSelectionTest {
-    @Test void choosesSupportAfterDecorationWithoutDroppingOrReorderingTheSelection() {
+    @Test
+    void choosesSupportAfterDecorationWithoutDroppingOrReorderingTheSelection() {
         var source = List.of("grass", "wheat", "farmland", "stone");
         var checked = new ArrayList<Integer>();
         int seed = StructureCaptureCoordinator.firstSeedIndex(source.size(), index -> {
@@ -20,7 +21,8 @@ class CaptureSeedSelectionTest {
         assertEquals(List.of("grass", "wheat", "farmland", "stone"), source);
     }
 
-    @Test void noSustainableSeedRefusesInsteadOfFallingBackToTheFirstDecorativeCell() {
+    @Test
+    void noSustainableSeedRefusesInsteadOfFallingBackToTheFirstDecorativeCell() {
         assertEquals(-1, StructureCaptureCoordinator.firstSeedIndex(3, index -> false));
         assertEquals(-1, StructureCaptureCoordinator.firstSeedIndex(0, index -> true));
         assertEquals(0, StructureCaptureCoordinator.firstSeedIndex(3, index -> true));

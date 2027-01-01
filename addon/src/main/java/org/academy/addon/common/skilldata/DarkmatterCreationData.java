@@ -1,10 +1,10 @@
 package org.academy.addon.common.skilldata;
 
-import org.academy.api.common.ability.data.SkillData;
 import com.google.gson.annotations.SerializedName;
 import net.minecraft.resources.Identifier;
 import org.academy.AcademyCraft;
 import org.academy.addon.common.darkmatter.creature.DarkmatterCreatureBlueprint;
+import org.academy.api.common.ability.data.SkillData;
 import org.jspecify.annotations.Nullable;
 
 import java.util.ArrayList;
@@ -28,6 +28,14 @@ public final class DarkmatterCreationData extends SkillData {
     private @Nullable List<DarkmatterCreatureBlueprint> blueprints = new ArrayList<>();
     @SerializedName("summons")
     private @Nullable List<SummonRecord> summons = new ArrayList<>();
+
+    private static double finite(double value) {
+        return Double.isFinite(value) ? value : 0.0;
+    }
+
+    private static float finiteNonNegative(float value) {
+        return Float.isFinite(value) ? Math.max(0.0f, value) : 0.0f;
+    }
 
     @Override
     public Identifier getType() {
@@ -192,14 +200,6 @@ public final class DarkmatterCreationData extends SkillData {
             blueprints = new ArrayList<>(blueprints.subList(0, BLUEPRINT_SLOTS));
         }
         return blueprints;
-    }
-
-    private static double finite(double value) {
-        return Double.isFinite(value) ? value : 0.0;
-    }
-
-    private static float finiteNonNegative(float value) {
-        return Float.isFinite(value) ? Math.max(0.0f, value) : 0.0f;
     }
 
     public static final class SummonRecord {

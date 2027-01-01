@@ -2,21 +2,18 @@ package org.academy.internal.common.network;
 
 import io.netty.buffer.ByteBuf;
 import io.netty.handler.codec.DecoderException;
-import net.minecraft.client.multiplayer.ClientPacketListener;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
-import net.minecraft.server.network.ServerGamePacketListenerImpl;
 import org.academy.internal.common.music.SharedTrackEntry;
 import org.academy.internal.server.music.PresetPlaylistStore;
 import org.academy.internal.server.music.ResolveService;
 import org.academy.internal.server.music.SharedAccountService;
 import org.jspecify.annotations.Nullable;
 import org.misaka.MisakaNetworkServer;
-import org.misaka.api.common.network.ThreadType;
-import org.misaka.api.common.network.annotation.PacketTarget;
 import org.misaka.api.common.network.annotation.SubscribePacket;
-import org.misaka.api.common.network.packet.Packet;
-import org.misaka.api.common.network.packet.PacketType;
+import org.misaka.api.common.network.packet.Clientbound;
+import org.misaka.api.common.network.packet.Serverbound;
+import org.misaka.api.server.network.ServerReceiveContext;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -37,8 +34,19 @@ public final class MusicAccountPackets {
         MisakaNetworkServer.NETWORK_MANAGER.register(Server.class);
     }
 
-    @PacketTarget(ThreadType.SERVER)
-    public static final class ResolveRequestPacket extends Packet<ServerGamePacketListenerImpl, ResolveRequestPacket> {
+    public enum AccountAction {
+        UPLOAD,
+        CLEAR,
+        STATUS;
+
+        public static final StreamCodec<ByteBuf, AccountAction> CODEC = ByteBufCodecs.idMapper(index -> {
+            if (index < 0 || index >= VALUES.length) throw new DecoderException("Invalid account action: " + index);
+            return VALUES[index];
+        }, AccountAction::ordinal);
+        private static final AccountAction[] VALUES = values();
+    }
+
+    public static final class ResolveRequestPacket implements Serverbound {
         public static final StreamCodec<ByteBuf, ResolveRequestPacket> CODEC = StreamCodec.of(
                 (buf, packet) -> {
                     ByteBufCodecs.STRING_UTF8.encode(buf, packet.provider);
@@ -65,15 +73,9 @@ public final class MusicAccountPackets {
         public String trackId() {
             return trackId;
         }
-
-        @Override
-        public PacketType<ServerGamePacketListenerImpl, ResolveRequestPacket> getPacketType() {
-            return PacketTypes.MUSIC_RESOLVE_REQUEST.get();
-        }
     }
 
-    @PacketTarget(ThreadType.CLIENT)
-    public static final class ResolveResponsePacket extends Packet<ClientPacketListener, ResolveResponsePacket> {
+    public static final class ResolveResponsePacket implements Clientbound {
         public static final StreamCodec<ByteBuf, ResolveResponsePacket> CODEC = StreamCodec.of(
                 (buf, packet) -> {
                     ByteBufCodecs.STRING_UTF8.encode(buf, packet.provider);
@@ -124,28 +126,9 @@ public final class MusicAccountPackets {
         public List<String> urls() {
             return urls;
         }
-
-        @Override
-        public PacketType<ClientPacketListener, ResolveResponsePacket> getPacketType() {
-            return PacketTypes.MUSIC_RESOLVE_RESPONSE.get();
-        }
     }
 
-    public enum AccountAction {
-        UPLOAD,
-        CLEAR,
-        STATUS;
-
-        private static final AccountAction[] VALUES = values();
-
-        public static final StreamCodec<ByteBuf, AccountAction> CODEC = ByteBufCodecs.idMapper(index -> {
-            if (index < 0 || index >= VALUES.length) throw new DecoderException("Invalid account action: " + index);
-            return VALUES[index];
-        }, AccountAction::ordinal);
-    }
-
-    @PacketTarget(ThreadType.SERVER)
-    public static final class AccountActionPacket extends Packet<ServerGamePacketListenerImpl, AccountActionPacket> {
+    public static final class AccountActionPacket implements Serverbound {
         public static final StreamCodec<ByteBuf, AccountActionPacket> CODEC = StreamCodec.of(
                 (buf, packet) -> {
                     AccountAction.CODEC.encode(buf, packet.action);
@@ -180,15 +163,9 @@ public final class MusicAccountPackets {
         public String payload() {
             return payload;
         }
-
-        @Override
-        public PacketType<ServerGamePacketListenerImpl, AccountActionPacket> getPacketType() {
-            return PacketTypes.MUSIC_ACCOUNT_ACTION.get();
-        }
     }
 
-    @PacketTarget(ThreadType.CLIENT)
-    public static final class AccountStatusPacket extends Packet<ClientPacketListener, AccountStatusPacket> {
+    public static final class AccountStatusPacket implements Clientbound {
         public static final StreamCodec<ByteBuf, AccountStatusPacket> CODEC = StreamCodec.of(
                 (buf, packet) -> {
                     ByteBufCodecs.BOOL.encode(buf, packet.sharedEnabled);
@@ -263,15 +240,9 @@ public final class MusicAccountPackets {
         public String messageKey() {
             return messageKey;
         }
-
-        @Override
-        public PacketType<ClientPacketListener, AccountStatusPacket> getPacketType() {
-            return PacketTypes.MUSIC_ACCOUNT_STATUS.get();
-        }
     }
 
-    @PacketTarget(ThreadType.CLIENT)
-    public static final class ServerPlaylistPacket extends Packet<ClientPacketListener, ServerPlaylistPacket> {
+    public static final class ServerPlaylistPacket implements Clientbound {
         public static final StreamCodec<ByteBuf, ServerPlaylistPacket> CODEC = StreamCodec.of(
                 (buf, packet) -> {
                     ByteBufCodecs.BOOL.encode(buf, packet.enabled);
@@ -314,25 +285,14 @@ public final class MusicAccountPackets {
         public List<SharedTrackEntry> tracks() {
             return tracks;
         }
-
-        @Override
-        public PacketType<ClientPacketListener, ServerPlaylistPacket> getPacketType() {
-            return PacketTypes.MUSIC_SERVER_PLAYLIST.get();
-        }
     }
 
-    @PacketTarget(ThreadType.SERVER)
-    public static final class PlaylistRequestPacket extends Packet<ServerGamePacketListenerImpl, PlaylistRequestPacket> {
+    public static final class PlaylistRequestPacket implements Serverbound {
         public static final StreamCodec<ByteBuf, PlaylistRequestPacket> CODEC = StreamCodec.of(
                 (buf, packet) -> {
                 },
                 buf -> new PlaylistRequestPacket()
         );
-
-        @Override
-        public PacketType<ServerGamePacketListenerImpl, PlaylistRequestPacket> getPacketType() {
-            return PacketTypes.MUSIC_PLAYLIST_REQUEST.get();
-        }
     }
 
     public static final class Server {
@@ -340,20 +300,20 @@ public final class MusicAccountPackets {
         }
 
         @SubscribePacket
-        public static void onResolveRequest(ResolveRequestPacket packet) {
-            ResolveService.handleRequest(packet, packet.getPacketListener().getPlayer());
+        public static void onResolveRequest(ResolveRequestPacket packet, ServerReceiveContext received) {
+            ResolveService.handleRequest(packet, received.player());
         }
 
         @SubscribePacket
-        public static void onAccountAction(AccountActionPacket packet) {
-            SharedAccountService.handleAction(packet, packet.getPacketListener().getPlayer());
+        public static void onAccountAction(AccountActionPacket packet, ServerReceiveContext received) {
+            SharedAccountService.handleAction(packet, received.player());
         }
 
         @SubscribePacket
-        public static void onPlaylistRequest(PlaylistRequestPacket packet) {
+        public static void onPlaylistRequest(PlaylistRequestPacket packet, ServerReceiveContext received) {
             var store = PresetPlaylistStore.getInstance();
             MisakaNetworkServer.send(
-                    packet.getPacketListener().getPlayer(),
+                    received.player(),
                     new ServerPlaylistPacket(store.isEnabled(), store.mode().name(), store.tracks())
             );
         }

@@ -435,7 +435,7 @@ public final class ElectromasterProgramExecutionBridge {
     }
 
     private static <C> void put(
-            Map<Identifier, ProgramNodeExecutor<?>> result,
+            Map<Identifier, ? super ProgramNodeExecutor<C>> result,
             Identifier id,
             ProgramNodeExecutor<C> executor
     ) {

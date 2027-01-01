@@ -16,9 +16,6 @@ import java.util.Optional;
 import java.util.stream.Stream;
 
 public final class VfxBlocks {
-    private VfxBlocks() {
-    }
-
     private static final List<PropertySpec> PARTICLE_BASIC = List.of(
             prop("lifetime", ValueType.FLOAT, Value.of(1f)),
             prop("size", ValueType.FLOAT, Value.of(0.1f)),
@@ -28,7 +25,6 @@ public final class VfxBlocks {
             prop("vz", ValueType.FLOAT, Value.of(0f)),
             prop("layer", ValueType.STRING, Value.string("fire"))
     );
-
     private static final List<PropertySpec> SHAPE_PROPS = List.of(
             prop("shape", ValueType.STRING, Value.string("point")),
             prop("position_param", ValueType.STRING, Value.string("")),
@@ -43,10 +39,8 @@ public final class VfxBlocks {
             prop("mesh", ValueType.STRING, Value.string("")),
             prop("mesh_scale", ValueType.FLOAT, Value.of(1f))
     );
-
     private static final List<PropertySpec> SPAWN_TAIL = Stream.concat(
             PARTICLE_BASIC.stream(), SHAPE_PROPS.stream()).toList();
-
     private static final List<PropertySpec> OUTPUT_PROPERTIES = List.of(
             prop("vertex", ValueType.STRING, Value.string("")),
             prop("shader", ValueType.STRING, Value.string("")),
@@ -54,14 +48,12 @@ public final class VfxBlocks {
             prop("blend", ValueType.STRING, Value.string("")),
             prop("layer", ValueType.STRING, Value.string(""))
     );
-
     private static final List<PropertySpec> DISTORTION_OUTPUT_PROPERTIES = List.of(
             prop("layer", ValueType.STRING, Value.string("")),
             prop("distortion_strength", ValueType.FLOAT, Value.of(0.025f)),
             prop("distortion_ring_width", ValueType.FLOAT, Value.of(0.5f)),
             prop("distortion_edge_blur", ValueType.FLOAT, Value.of(0.05f))
     );
-
     private static final List<PropertySpec> SCREEN_FLASH_OUTPUT_PROPERTIES = List.of(
             prop("vertex", ValueType.STRING, Value.string("")),
             prop("shader", ValueType.STRING, Value.string("")),
@@ -69,28 +61,27 @@ public final class VfxBlocks {
             prop("layer", ValueType.STRING, Value.string("")),
             prop("cap", ValueType.FLOAT, Value.of(1f))
     );
-
     private static final List<PropertySpec> INSTANCED_TEX_OUTPUT_PROPERTIES = List.of(
             prop("topology", ValueType.STRING, Value.string("quads")),
             prop("texture1", ValueType.STRING, Value.string("")),
             prop("scale", ValueType.STRING, Value.string("")),
             prop("color", ValueType.COLOR, Value.color(1f, 1f, 1f, 1f))
     );
-
     private static final List<PropertySpec> CURVE_LAYER = List.of(
             prop("curve", ValueType.STRING, Value.string("")),
             prop("layer", ValueType.STRING, Value.string(""))
     );
-
     private static final List<PropertySpec> NOISE = List.of(
             prop("amplitude", ValueType.FLOAT, Value.of(1f)),
             prop("frequency", ValueType.FLOAT, Value.of(1f))
     );
-
     private static final List<PropertySpec> BOUNCE_KILL = List.of(
             prop("bounce", ValueType.FLOAT, Value.of(0.5f)),
             prop("kill", ValueType.BOOL, Value.of(false))
     );
+
+    private VfxBlocks() {
+    }
 
     public static void registerAll(NodeRegistry metadata, VfxBlockRegistry blocks) {
         registerCore(metadata, blocks);

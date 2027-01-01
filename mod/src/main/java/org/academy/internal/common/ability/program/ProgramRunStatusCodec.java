@@ -16,14 +16,17 @@ public final class ProgramRunStatusCodec {
     public static final StreamCodec<ByteBuf, ProgramRunStatus> CODEC = StreamCodec.of(
             ProgramRunStatusCodec::write, ProgramRunStatusCodec::read);
 
-    private ProgramRunStatusCodec() {}
+    private ProgramRunStatusCodec() {
+    }
 
     public static void writeUuid(ByteBuf buffer, UUID value) {
         buffer.writeLong(value.getMostSignificantBits());
         buffer.writeLong(value.getLeastSignificantBits());
     }
 
-    public static UUID readUuid(ByteBuf buffer) { return new UUID(buffer.readLong(), buffer.readLong()); }
+    public static UUID readUuid(ByteBuf buffer) {
+        return new UUID(buffer.readLong(), buffer.readLong());
+    }
 
     public static void writeTarget(ByteBuf buffer, ProgramRunStatus.Target value) {
         writeText(buffer, value.dimension().toString(), 128);
@@ -37,22 +40,31 @@ public final class ProgramRunStatusCodec {
         try {
             return new ProgramRunStatus.Target(identifier(buffer), identifier(buffer), buffer.readUnsignedByte(),
                     readUuid(buffer), buffer.readLong());
-        } catch (IllegalArgumentException invalid) { throw new DecoderException("Invalid program observation target", invalid); }
+        } catch (IllegalArgumentException invalid) {
+            throw new DecoderException("Invalid program observation target", invalid);
+        }
     }
 
     private static void write(ByteBuf buffer, ProgramRunStatus value) {
         int start = buffer.writerIndex();
         writeUuid(buffer, value.token());
         writeTarget(buffer, value.target());
-        buffer.writeLong(value.runSequence()); buffer.writeLong(value.updateSequence());
-        buffer.writeByte(value.phase().ordinal()); buffer.writeByte(value.waitKind().ordinal());
-        buffer.writeInt(value.nodeId()); buffer.writeInt(value.sourceNodeId());
+        buffer.writeLong(value.runSequence());
+        buffer.writeLong(value.updateSequence());
+        buffer.writeByte(value.phase().ordinal());
+        buffer.writeByte(value.waitKind().ordinal());
+        buffer.writeInt(value.nodeId());
+        buffer.writeInt(value.sourceNodeId());
         buffer.writeBoolean(value.nodeType() != null);
         if (value.nodeType() != null) writeText(buffer, value.nodeType().toString(), 128);
-        buffer.writeLong(value.logicalTick()); buffer.writeLong(value.wakeAtLogicalTick());
-        buffer.writeLong(value.worldGameTick()); buffer.writeLong(value.observedServerTick());
-        writeText(buffer, value.diagnosticCode(), 64); writeText(buffer, value.port(), 64);
-        writeText(buffer, value.reasonCode(), 96); buffer.writeBoolean(value.rollbackIncomplete());
+        buffer.writeLong(value.logicalTick());
+        buffer.writeLong(value.wakeAtLogicalTick());
+        buffer.writeLong(value.worldGameTick());
+        buffer.writeLong(value.observedServerTick());
+        writeText(buffer, value.diagnosticCode(), 64);
+        writeText(buffer, value.port(), 64);
+        writeText(buffer, value.reasonCode(), 96);
+        buffer.writeBoolean(value.rollbackIncomplete());
         if (buffer.writerIndex() - start > MAX_BYTES) throw new EncoderException("Program status exceeds wire budget");
     }
 
@@ -65,9 +77,12 @@ public final class ProgramRunStatusCodec {
                     buffer.readInt(), buffer.readInt(), buffer.readBoolean() ? identifier(buffer) : null,
                     buffer.readLong(), buffer.readLong(), buffer.readLong(), buffer.readLong(),
                     readText(buffer, 64), readText(buffer, 64), readText(buffer, 96), buffer.readBoolean());
-            if (buffer.readerIndex() - start > MAX_BYTES) throw new DecoderException("Program status exceeds wire budget");
+            if (buffer.readerIndex() - start > MAX_BYTES)
+                throw new DecoderException("Program status exceeds wire budget");
             return result;
-        } catch (IllegalArgumentException invalid) { throw new DecoderException("Invalid program status", invalid); }
+        } catch (IllegalArgumentException invalid) {
+            throw new DecoderException("Invalid program status", invalid);
+        }
     }
 
     private static Identifier identifier(ByteBuf buffer) {
@@ -84,7 +99,8 @@ public final class ProgramRunStatusCodec {
     private static void writeText(ByteBuf buffer, String value, int maximum) {
         var bytes = value.getBytes(StandardCharsets.UTF_8);
         if (bytes.length > maximum) throw new EncoderException("Program status text exceeds limit");
-        ByteBufCodecs.VAR_INT.encode(buffer, bytes.length); buffer.writeBytes(bytes);
+        ByteBufCodecs.VAR_INT.encode(buffer, bytes.length);
+        buffer.writeBytes(bytes);
     }
 
     private static String readText(ByteBuf buffer, int maximum) {

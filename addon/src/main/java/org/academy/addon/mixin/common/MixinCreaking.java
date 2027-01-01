@@ -1,8 +1,8 @@
 package org.academy.addon.mixin.common;
 
 import net.minecraft.world.entity.monster.creaking.Creaking;
-import org.academy.api.common.entitycontrol.ControlCapability;
 import org.academy.addon.common.mentalout.control.MentalControlRuntime;
+import org.academy.api.common.entitycontrol.ControlCapability;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;

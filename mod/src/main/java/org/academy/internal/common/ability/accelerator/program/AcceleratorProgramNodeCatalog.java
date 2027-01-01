@@ -119,15 +119,6 @@ public final class AcceleratorProgramNodeCatalog implements ProgramNodeLookup {
         types = Map.copyOf(result);
     }
 
-    @Override
-    public @Nullable ProgramNodeType<?> find(Identifier id) {
-        return types.get(id);
-    }
-
-    public Map<Identifier, ProgramNodeType<?>> types() {
-        return types;
-    }
-
     private static ProgramNodeSchema querySchema() {
         return new ProgramNodeSchema(
                 List.of(),
@@ -156,7 +147,8 @@ public final class AcceleratorProgramNodeCatalog implements ProgramNodeLookup {
     private static ProgramNodeSchema whiteWingSchema(boolean requiresTargets) {
         var inputs = new ArrayList<ProgramPortDefinition>();
         inputs.add(ProgramPortDefinition.requiredInput("flow", ProgramValueTypes.FLOW));
-        if (requiresTargets) inputs.add(ProgramPortDefinition.requiredInput("entities", ProgramValueTypes.FACTOR_COLLECTION));
+        if (requiresTargets)
+            inputs.add(ProgramPortDefinition.requiredInput("entities", ProgramValueTypes.FACTOR_COLLECTION));
         return new ProgramNodeSchema(inputs, List.of(ProgramPortDefinition.output("flow", ProgramValueTypes.FLOW)));
     }
 
@@ -430,6 +422,19 @@ public final class AcceleratorProgramNodeCatalog implements ProgramNodeLookup {
         }
     }
 
+    @Override
+    public @Nullable ProgramNodeType<?> find(Identifier id) {
+        return types.get(id);
+    }
+
+    public Map<Identifier, ProgramNodeType<?>> types() {
+        return types;
+    }
+
+    private enum EmptyConfiguration {
+        INSTANCE
+    }
+
     public record StrengthConfiguration(int strength) {
         public static final Codec<StrengthConfiguration> CODEC = Codec.intRange(0, 2)
                 .fieldOf("strength")
@@ -486,10 +491,6 @@ public final class AcceleratorProgramNodeCatalog implements ProgramNodeLookup {
             int radius,
             boolean directed
     ) {
-        public ShockwaveConfiguration(float power, boolean destroyBlocks, int radius) {
-            this(power, destroyBlocks, radius, false);
-        }
-
         private static final Codec<ShockwaveConfiguration> CURRENT_CODEC =
                 RecordCodecBuilder.create(instance ->
                         instance.group(
@@ -504,7 +505,6 @@ public final class AcceleratorProgramNodeCatalog implements ProgramNodeLookup {
                                         .forGetter(ShockwaveConfiguration::radius),
                                 Codec.BOOL.optionalFieldOf("directed", false).forGetter(ShockwaveConfiguration::directed)
                         ).apply(instance, ShockwaveConfiguration::new));
-
         public static final Codec<ShockwaveConfiguration> CODEC = Codec.either(
                 CURRENT_CODEC,
                 LegacyShockwaveConfiguration.CODEC
@@ -513,6 +513,10 @@ public final class AcceleratorProgramNodeCatalog implements ProgramNodeLookup {
                         LegacyShockwaveConfiguration::migrate),
                 Either::left
         );
+
+        public ShockwaveConfiguration(float power, boolean destroyBlocks, int radius) {
+            this(power, destroyBlocks, radius, false);
+        }
     }
 
     private record LegacyShockwaveConfiguration(
@@ -546,10 +550,6 @@ public final class AcceleratorProgramNodeCatalog implements ProgramNodeLookup {
         }
     }
 
-    private enum EmptyConfiguration {
-        INSTANCE
-    }
-
     private record DynamicNodeType<C>(
             Codec<C> configurationCodec,
             Function<C, ProgramNodeSchema> schemas,
@@ -557,8 +557,15 @@ public final class AcceleratorProgramNodeCatalog implements ProgramNodeLookup {
             ProgramNodePurity purity,
             ProgramNodeScope scope
     ) implements ProgramNodeType<C> {
-        @Override public int schemaVersion() { return 1; }
-        @Override public ProgramNodeSchema schema(C configuration) { return schemas.apply(configuration); }
+        @Override
+        public int schemaVersion() {
+            return 1;
+        }
+
+        @Override
+        public ProgramNodeSchema schema(C configuration) {
+            return schemas.apply(configuration);
+        }
     }
 
     private record FixedNodeType<C>(

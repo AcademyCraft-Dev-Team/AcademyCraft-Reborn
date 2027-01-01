@@ -17,11 +17,12 @@ import java.util.function.BiPredicate;
 import static org.academy.api.common.structure.StructureTraction.Status.*;
 
 public final class NativeStructureTraction {
-    private NativeStructureTraction() {}
+    private NativeStructureTraction() {
+    }
 
     public static StructureTraction.Acquisition acquire(Entity actor, UUID controllerId, StructureHit proposed,
-                                                         StructureTraction.Settings settings,
-                                                         BiPredicate<Entity, StructureHandle> permission) {
+                                                        StructureTraction.Settings settings,
+                                                        BiPredicate<Entity, StructureHandle> permission) {
         Objects.requireNonNull(actor, "actor");
         Objects.requireNonNull(controllerId, "controllerId");
         Objects.requireNonNull(proposed, "hit");
@@ -33,8 +34,11 @@ public final class NativeStructureTraction {
         var runtime = NativeStructureRuntime.existing(server).orElse(null);
         if (runtime == null) return failure(NOT_AVAILABLE);
         NativeStructureControlActor guard;
-        try { guard = new NativeStructureControlActor(actor, host, server); }
-        catch (NativeStructureControlActor.UnavailableActor unavailable) { return failure(NOT_AVAILABLE); }
+        try {
+            guard = new NativeStructureControlActor(actor, host, server);
+        } catch (NativeStructureControlActor.UnavailableActor unavailable) {
+            return failure(NOT_AVAILABLE);
+        }
         var reference = proposed.block().structure();
         var region = runtime.activePhysicsRegion(host, reference).orElse(null);
         if (!(region instanceof NativeStructurePhysics.Region nativeRegion)) return failure(NOT_AVAILABLE);
@@ -61,8 +65,9 @@ public final class NativeStructureTraction {
         if (rejectsTarget(host, nativeRegion, body, point, point, Vec3.ZERO)) return failure(OUT_OF_BOUNDS);
         var control = anchor(hit.localPoint(), point, Vec3.ZERO, settings);
         Optional<StructurePhysicsLease> acquired;
-        try { acquired = region.acquireEntityControl(reference, actor, controllerId, control, settings.leaseTicks()); }
-        catch (IllegalStateException | IllegalArgumentException rejection) {
+        try {
+            acquired = region.acquireEntityControl(reference, actor, controllerId, control, settings.leaseTicks());
+        } catch (IllegalStateException | IllegalArgumentException rejection) {
             if (!unavailable(runtime, host, nativeRegion, handle, guard)
                     && nativeRegion.tractionAvailable(reference)) {
                 throw rejection;
@@ -76,10 +81,73 @@ public final class NativeStructureTraction {
                     lease, hit.localPoint(), point, settings, permission);
             return new StructureTraction.Acquisition(ACTIVE, Optional.of(session));
         } catch (RuntimeException | Error failure) {
-            try { release(nativeRegion, lease); }
-            catch (RuntimeException | Error cleanup) { failure.addSuppressed(cleanup); }
+            try {
+                release(nativeRegion, lease);
+            } catch (RuntimeException | Error cleanup) {
+                failure.addSuppressed(cleanup);
+            }
             throw failure;
         }
+    }
+
+    private static void release(NativeStructurePhysics.Region region, StructurePhysicsLease lease) {
+        try {
+            lease.close();
+        } catch (IllegalStateException reentrant) {
+
+            region.invalidateTractionLease(lease);
+            if (lease.state() == StructurePhysicsLease.State.ACTIVE) throw reentrant;
+        }
+    }
+
+    private static boolean unavailable(NativeStructureRuntime runtime, ServerLevel host,
+                                       NativeStructurePhysics.Region region, StructureHandle handle,
+                                       NativeStructureControlActor guard) {
+        return NativeStructureRuntime.existing(host.getServer()).orElse(null) != runtime || !guard.available()
+                || runtime.resolve(handle.reference()).orElse(null) != handle
+                || runtime.activePhysicsRegion(host, handle.reference()).filter(current -> current == region).isEmpty();
+    }
+
+    private static Optional<AABB> bodyBounds(NativeStructurePhysics.Region region, StructureHandle handle) {
+        return region.localControlBounds(handle.reference())
+                .map(local -> BlockStructureOrientedBox.transform(local, handle.pose()).bounds());
+    }
+
+    private static boolean rejectsTarget(ServerLevel host, NativeStructurePhysics.Region region,
+                                         AABB body, Vec3 point, Vec3 target, Vec3 velocity) {
+        if (!NativeStructureTractionBounds.accepts(region.bounds(), body, point, target, velocity)) return true;
+        var moved = body.move(target.subtract(point));
+        var predicted = moved.move(velocity.scale(0.05));
+        return outsideHost(host, body) || outsideHost(host, moved) || outsideHost(host, predicted);
+    }
+
+    private static boolean outsideHost(ServerLevel host, AABB bounds) {
+        return !(bounds.minY >= host.getMinY() && bounds.maxY <= host.getMaxY()
+                && host.getWorldBorder().isWithinBounds(bounds));
+    }
+
+    private static StructurePhysicsControl.Anchor anchor(Vec3 point, Vec3 target, Vec3 velocity,
+                                                         StructureTraction.Settings settings) {
+        return new StructurePhysicsControl.Anchor(point, target, velocity,
+                settings.stiffness(), settings.damping(), settings.maxForce());
+    }
+
+    private static StructureTraction.Acquisition failure(StructureTraction.Status status) {
+        return new StructureTraction.Acquisition(status, Optional.empty());
+    }
+
+    private static boolean isInvalidVector(@Nullable Vec3 value) {
+        return value == null || !Double.isFinite(value.x) || !Double.isFinite(value.y) || !Double.isFinite(value.z);
+    }
+
+    private static boolean containsPoint(AABB bounds, Vec3 point) {
+        return point.x >= bounds.minX && point.x <= bounds.maxX
+                && point.y >= bounds.minY && point.y <= bounds.maxY
+                && point.z >= bounds.minZ && point.z <= bounds.maxZ;
+    }
+
+    private static void requireThread(MinecraftServer server) {
+        if (!server.isSameThread()) throw new IllegalStateException("Structure traction requires its server thread");
     }
 
     private static final class Session implements StructureTractionSession {
@@ -105,37 +173,72 @@ public final class NativeStructureTraction {
                         NativeStructureControlActor guard, StructurePhysicsLease lease, Vec3 localPoint,
                         Vec3 point, StructureTraction.Settings settings,
                         BiPredicate<Entity, StructureHandle> permission) {
-            this.server = server; this.host = host; this.runtime = runtime; this.region = region;
-            this.handle = handle; this.actor = actor; this.guard = guard; this.lease = lease;
-            this.localPoint = localPoint; this.settings = settings; this.permission = permission;
-            reference = handle.reference(); runtimeId = handle.runtimeId(); observedPoint = point; target = point;
+            this.server = server;
+            this.host = host;
+            this.runtime = runtime;
+            this.region = region;
+            this.handle = handle;
+            this.actor = actor;
+            this.guard = guard;
+            this.lease = lease;
+            this.localPoint = localPoint;
+            this.settings = settings;
+            this.permission = permission;
+            reference = handle.reference();
+            runtimeId = handle.runtimeId();
+            observedPoint = point;
+            target = point;
         }
 
-        @Override public StructureRef reference() { requireThread(server); return reference; }
-        @Override public UUID runtimeId() { requireThread(server); return runtimeId; }
-        @Override public Vec3 localPoint() { requireThread(server); return localPoint; }
-        @Override public Vec3 targetPosition() { requireThread(server); return target; }
+        @Override
+        public StructureRef reference() {
+            requireThread(server);
+            return reference;
+        }
 
-        @Override public Vec3 worldPoint() {
+        @Override
+        public UUID runtimeId() {
+            requireThread(server);
+            return runtimeId;
+        }
+
+        @Override
+        public Vec3 localPoint() {
+            requireThread(server);
+            return localPoint;
+        }
+
+        @Override
+        public Vec3 targetPosition() {
+            requireThread(server);
+            return target;
+        }
+
+        @Override
+        public Vec3 worldPoint() {
             requireThread(server);
             try {
                 if (state == ACTIVE && handle.lifecycle() == StructureLifecycle.ACTIVE
                         && handle.runtimeId().equals(runtimeId)) return handle.pose().localToWorldPoint(localPoint);
-            } catch (IllegalStateException unavailable) { }
+            } catch (IllegalStateException unavailable) {
+            }
             return observedPoint;
         }
 
-        @Override public StructureTraction.Status status() {
+        @Override
+        public StructureTraction.Status status() {
             requireThread(server);
             return state == ACTIVE && lease.state() != StructurePhysicsLease.State.ACTIVE ? NOT_AVAILABLE : state;
         }
 
-        @Override public StructureTraction.Status update(Vec3 targetPosition, Vec3 targetVelocity) {
+        @Override
+        public StructureTraction.Status update(Vec3 targetPosition, Vec3 targetVelocity) {
             requireThread(server);
             if (updating) throw new IllegalStateException("Cannot reenter a traction update");
             if (status() != ACTIVE) return finish(status());
             if (isInvalidVector(targetPosition) || isInvalidVector(targetVelocity)
-                    || targetVelocity.length() > StructurePhysicsControl.MAX_TARGET_SPEED) return finish(INVALID_TARGET);
+                    || targetVelocity.length() > StructurePhysicsControl.MAX_TARGET_SPEED)
+                return finish(INVALID_TARGET);
             updating = true;
             try {
                 if (unavailable(runtime, host, region, handle, guard)) return finish(NOT_AVAILABLE);
@@ -188,13 +291,19 @@ public final class NativeStructureTraction {
                             || !region.tractionAvailable(reference)) return finish(NOT_AVAILABLE);
                     throw rejection;
                 }
-                observedPoint = point; target = targetPosition;
+                observedPoint = point;
+                target = targetPosition;
                 return ACTIVE;
             } catch (RuntimeException | Error failure) {
-                try { finish(NOT_AVAILABLE); }
-                catch (RuntimeException | Error cleanup) { failure.addSuppressed(cleanup); }
+                try {
+                    finish(NOT_AVAILABLE);
+                } catch (RuntimeException | Error cleanup) {
+                    failure.addSuppressed(cleanup);
+                }
                 throw failure;
-            } finally { updating = false; }
+            } finally {
+                updating = false;
+            }
         }
 
         private StructureTraction.Status finish(StructureTraction.Status reason) {
@@ -205,68 +314,10 @@ public final class NativeStructureTraction {
             return state;
         }
 
-        @Override public void close() {
+        @Override
+        public void close() {
             requireThread(server);
             finish(CLOSED);
         }
-    }
-
-    private static void release(NativeStructurePhysics.Region region, StructurePhysicsLease lease) {
-        try { lease.close(); }
-        catch (IllegalStateException reentrant) {
-
-            region.invalidateTractionLease(lease);
-            if (lease.state() == StructurePhysicsLease.State.ACTIVE) throw reentrant;
-        }
-    }
-
-    private static boolean unavailable(NativeStructureRuntime runtime, ServerLevel host,
-                                     NativeStructurePhysics.Region region, StructureHandle handle,
-                                     NativeStructureControlActor guard) {
-        return NativeStructureRuntime.existing(host.getServer()).orElse(null) != runtime || !guard.available()
-                || runtime.resolve(handle.reference()).orElse(null) != handle
-                || runtime.activePhysicsRegion(host, handle.reference()).filter(current -> current == region).isEmpty();
-    }
-
-    private static Optional<AABB> bodyBounds(NativeStructurePhysics.Region region, StructureHandle handle) {
-        return region.localControlBounds(handle.reference())
-                .map(local -> BlockStructureOrientedBox.transform(local, handle.pose()).bounds());
-    }
-
-    private static boolean rejectsTarget(ServerLevel host, NativeStructurePhysics.Region region,
-                                         AABB body, Vec3 point, Vec3 target, Vec3 velocity) {
-        if (!NativeStructureTractionBounds.accepts(region.bounds(), body, point, target, velocity)) return true;
-        var moved = body.move(target.subtract(point));
-        var predicted = moved.move(velocity.scale(0.05));
-        return outsideHost(host, body) || outsideHost(host, moved) || outsideHost(host, predicted);
-    }
-
-    private static boolean outsideHost(ServerLevel host, AABB bounds) {
-        return !(bounds.minY >= host.getMinY() && bounds.maxY <= host.getMaxY()
-                && host.getWorldBorder().isWithinBounds(bounds));
-    }
-
-    private static StructurePhysicsControl.Anchor anchor(Vec3 point, Vec3 target, Vec3 velocity,
-                                                         StructureTraction.Settings settings) {
-        return new StructurePhysicsControl.Anchor(point, target, velocity,
-                settings.stiffness(), settings.damping(), settings.maxForce());
-    }
-
-    private static StructureTraction.Acquisition failure(StructureTraction.Status status) {
-        return new StructureTraction.Acquisition(status, Optional.empty());
-    }
-
-    private static boolean isInvalidVector(@Nullable Vec3 value) {
-        return value == null || !Double.isFinite(value.x) || !Double.isFinite(value.y) || !Double.isFinite(value.z);
-    }
-
-    private static boolean containsPoint(AABB bounds, Vec3 point) {
-        return point.x >= bounds.minX && point.x <= bounds.maxX
-                && point.y >= bounds.minY && point.y <= bounds.maxY
-                && point.z >= bounds.minZ && point.z <= bounds.maxZ;
-    }
-
-    private static void requireThread(MinecraftServer server) {
-        if (!server.isSameThread()) throw new IllegalStateException("Structure traction requires its server thread");
     }
 }

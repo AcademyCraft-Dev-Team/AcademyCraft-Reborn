@@ -15,6 +15,18 @@ public enum MisakaNetworkPermission {
     ADMIN,
     OWNER;
 
+    public static boolean anyImplies(@Nullable Iterable<@Nullable MisakaNetworkPermission> held, @Nullable MisakaNetworkPermission required) {
+        if (held == null || required == null) {
+            return false;
+        }
+        for (var perm : held) {
+            if (perm != null && perm.implies(required)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     public boolean implies(@Nullable MisakaNetworkPermission required) {
         if (required == null || this == required) {
             return true;
@@ -24,18 +36,6 @@ public enum MisakaNetworkPermission {
         }
         if (this == ADMIN) {
             return required != OWNER;
-        }
-        return false;
-    }
-
-    public static boolean anyImplies(@Nullable Iterable<@Nullable MisakaNetworkPermission> held, @Nullable MisakaNetworkPermission required) {
-        if (held == null || required == null) {
-            return false;
-        }
-        for (var perm : held) {
-            if (perm != null && perm.implies(required)) {
-                return true;
-            }
         }
         return false;
     }

@@ -12,15 +12,14 @@ import org.academy.AcademyCraft;
 import org.slf4j.Logger;
 
 import java.util.LinkedHashMap;
-import java.util.Map;
+import java.util.Objects;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.Executor;
 
 @EventBusSubscriber(Dist.CLIENT)
 public final class VfxGraphAssetLoader implements PreparableReloadListener {
-    private static final Logger LOGGER = AcademyCraft.getLogger();
     public static final VfxGraphAssetLoader INSTANCE = new VfxGraphAssetLoader();
-
+    private static final Logger LOGGER = AcademyCraft.getLogger();
     private static final String DIRECTORY = "vfxgraph";
     private static final Gson GSON = new Gson();
 
@@ -39,34 +38,22 @@ public final class VfxGraphAssetLoader implements PreparableReloadListener {
             PreparationBarrier preparationBarrier,
             Executor reloadExecutor
     ) {
+        var manager = VfxGraphManager.INSTANCE;
         var resources = currentReload.resourceManager().listResources(DIRECTORY,
                 path -> path.getPath().endsWith(".json") && !path.getPath().endsWith(".editor.json"));
         return CompletableFuture.supplyAsync(() -> {
-                    var parsed = new LinkedHashMap<Identifier, JsonObject>();
+                    var prepared = new LinkedHashMap<Identifier, VfxGraphManager.Definition>();
                     for (var entry : resources.entrySet()) {
                         try (var reader = entry.getValue().openAsReader()) {
-                            parsed.put(entry.getKey(), GSON.fromJson(reader, JsonObject.class));
+                            var json = Objects.requireNonNull(GSON.fromJson(reader, JsonObject.class));
+                            prepared.put(entry.getKey(), manager.decode(json));
                         } catch (Exception exception) {
-                            LOGGER.error("Unable to parse vfx graph asset: {}", entry.getKey(), exception);
+                            LOGGER.error("Unable to prepare vfx graph asset: {}", entry.getKey(), exception);
                         }
                     }
-                    return parsed;
+                    return prepared;
                 }, taskExecutor)
                 .thenCompose(preparationBarrier::wait)
-                .thenAccept(VfxGraphAssetLoader::applyOnMainThread);
-    }
-
-    private static void applyOnMainThread(Map<Identifier, JsonObject> parsed) {
-        if (parsed.isEmpty()) return;
-
-        var manager = VfxGraphManager.INSTANCE;
-        manager.invalidateAll();
-        for (var entry : parsed.entrySet()) {
-            var id = entry.getKey();
-            if (id.getPath().endsWith(".json")) {
-                id = Identifier.fromNamespaceAndPath(id.getNamespace(), id.getPath().substring(0, id.getPath().length() - 5));
-            }
-            manager.registerAsset(id, entry.getValue());
-        }
+                .thenAcceptAsync(prepared -> manager.replacePack(resources.keySet(), prepared), reloadExecutor);
     }
 }

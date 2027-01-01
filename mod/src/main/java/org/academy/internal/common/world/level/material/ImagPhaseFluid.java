@@ -23,6 +23,32 @@ import org.academy.internal.common.world.level.block.Blocks;
 public abstract class ImagPhaseFluid extends FlowingFluid {
     private static final double SURFACE_INSET = 0.025;
 
+    private static void spawnSurfaceParticle(
+            Level level,
+            BlockPos pos,
+            Direction direction,
+            double height,
+            RandomSource random
+    ) {
+        var x = pos.getX() + SURFACE_INSET + random.nextDouble() * (1.0 - SURFACE_INSET * 2.0);
+        var y = pos.getY() + SURFACE_INSET
+                + random.nextDouble() * Math.max(0.01, height - SURFACE_INSET * 2.0);
+        var z = pos.getZ() + SURFACE_INSET + random.nextDouble() * (1.0 - SURFACE_INSET * 2.0);
+        switch (direction) {
+            case UP -> y = pos.getY() + height - SURFACE_INSET;
+            case DOWN -> y = pos.getY() + SURFACE_INSET;
+            case NORTH -> z = pos.getZ() + SURFACE_INSET;
+            case SOUTH -> z = pos.getZ() + 1.0 - SURFACE_INSET;
+            case WEST -> x = pos.getX() + SURFACE_INSET;
+            case EAST -> x = pos.getX() + 1.0 - SURFACE_INSET;
+        }
+        spawnParticle(level, x, y, z);
+    }
+
+    private static void spawnParticle(Level level, double x, double y, double z) {
+        level.addParticle(ParticleTypes.IMAG_PHASE_FLUID.get(), x, y, z, 0.0, 0.0, 0.0);
+    }
+
     @Override
     public FluidType getFluidType() {
         return Fluids.IMAG_PHASE_TYPE.get();
@@ -51,32 +77,6 @@ public abstract class ImagPhaseFluid extends FlowingFluid {
             }
             spawnSurfaceParticle(level, pos, direction, height, random);
         }
-    }
-
-    private static void spawnSurfaceParticle(
-            Level level,
-            BlockPos pos,
-            Direction direction,
-            double height,
-            RandomSource random
-    ) {
-        var x = pos.getX() + SURFACE_INSET + random.nextDouble() * (1.0 - SURFACE_INSET * 2.0);
-        var y = pos.getY() + SURFACE_INSET
-                + random.nextDouble() * Math.max(0.01, height - SURFACE_INSET * 2.0);
-        var z = pos.getZ() + SURFACE_INSET + random.nextDouble() * (1.0 - SURFACE_INSET * 2.0);
-        switch (direction) {
-            case UP -> y = pos.getY() + height - SURFACE_INSET;
-            case DOWN -> y = pos.getY() + SURFACE_INSET;
-            case NORTH -> z = pos.getZ() + SURFACE_INSET;
-            case SOUTH -> z = pos.getZ() + 1.0 - SURFACE_INSET;
-            case WEST -> x = pos.getX() + SURFACE_INSET;
-            case EAST -> x = pos.getX() + 1.0 - SURFACE_INSET;
-        }
-        spawnParticle(level, x, y, z);
-    }
-
-    private static void spawnParticle(Level level, double x, double y, double z) {
-        level.addParticle(ParticleTypes.IMAG_PHASE_FLUID.get(), x, y, z, 0.0, 0.0, 0.0);
     }
 
     @Override

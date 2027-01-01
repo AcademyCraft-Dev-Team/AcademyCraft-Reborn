@@ -11,8 +11,8 @@ import org.academy.AcademyCraft;
 import org.academy.api.common.structure.*;
 import org.academy.internal.common.structure.NativeStructureRuntime;
 import org.academy.internal.common.structure.StructureCapturePhysics;
-import org.academy.nativebridge.physics.NativePhysicsWorld;
 import org.academy.internal.common.structure.physics.NativeStructurePhysicsGeometry;
+import org.academy.nativebridge.physics.NativePhysicsWorld;
 import org.jspecify.annotations.Nullable;
 
 import java.util.List;
@@ -20,17 +20,16 @@ import java.util.Objects;
 import java.util.Optional;
 
 public final class NativeCaptureTarget implements CaptureTarget {
+    public static final Identifier ID = NativeStructureRuntime.ID;
+    private final MinecraftServer server;
+    private @Nullable NativeStructureRuntime runtime;
+    public NativeCaptureTarget(MinecraftServer server) {
+        this.server = Objects.requireNonNull(server, "server");
+    }
+
     @Override
     public String allocationFailureDetail() {
         return "no_free_native_slot";
-    }
-    public static final Identifier ID = NativeStructureRuntime.ID;
-
-    private final MinecraftServer server;
-    private @Nullable NativeStructureRuntime runtime;
-
-    public NativeCaptureTarget(MinecraftServer server) {
-        this.server = Objects.requireNonNull(server, "server");
     }
 
     @Override
@@ -127,8 +126,11 @@ public final class NativeCaptureTarget implements CaptureTarget {
             return true;
         } catch (RuntimeException | LinkageError failure) {
             AcademyCraft.LOGGER.error("Cannot attach the captured structure {}", target, failure);
-            try { region.close(); }
-            catch (RuntimeException | LinkageError cleanup) { failure.addSuppressed(cleanup); }
+            try {
+                region.close();
+            } catch (RuntimeException | LinkageError cleanup) {
+                failure.addSuppressed(cleanup);
+            }
             return false;
         }
     }

@@ -16,14 +16,14 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class VfxSimulatorTest {
     private VfxNodeRegistry vfxRegistry;
 
+    private static GraphNode node(String id, String type, Map<String, String> props) {
+        return new GraphNode(id, type, props, List.of(), 0f, 0f);
+    }
+
     @BeforeEach
     void setUp() {
         vfxRegistry = new VfxNodeRegistry();
         VfxNodes.registerAll(new SimpleNodeRegistry(), vfxRegistry);
-    }
-
-    private static GraphNode node(String id, String type, Map<String, String> props) {
-        return new GraphNode(id, type, props, List.of(), 0f, 0f);
     }
 
     private VfxSimulator simulator(List<GraphNode> nodes) {

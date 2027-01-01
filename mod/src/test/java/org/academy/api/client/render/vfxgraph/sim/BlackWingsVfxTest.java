@@ -7,6 +7,7 @@ import org.academy.api.client.render.graph.type.Value;
 import org.academy.api.client.render.vfxgraph.curve.TubeCurve;
 import org.academy.api.client.render.vfxgraph.nodes.VfxBlockRegistry;
 import org.academy.api.client.render.vfxgraph.serialize.JsonVfxGraphCodec;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
 import java.io.InputStreamReader;
@@ -14,6 +15,7 @@ import java.nio.charset.StandardCharsets;
 
 import static org.junit.jupiter.api.Assertions.*;
 
+@Tag("slow")
 class BlackWingsVfxTest {
     private VfxSystemSimulator simulator() throws Exception {
         var metadata = new SimpleNodeRegistry();

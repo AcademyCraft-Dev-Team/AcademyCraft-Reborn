@@ -9,6 +9,7 @@ public record AbilityCastRequest(Identifier skill, @Nullable LivingEntity target
     public AbilityCastRequest {
         if (skill == null) throw new IllegalArgumentException("skill");
     }
+
     public static AbilityCastRequest autonomous(Identifier skill, @Nullable LivingEntity target) {
         return new AbilityCastRequest(skill, target, null);
     }

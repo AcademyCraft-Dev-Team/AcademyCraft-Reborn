@@ -12,35 +12,35 @@ displayName = "${displayName}"
 authors = "${authors}"
 description = "${description}"
 
-[[dependencies.${modId}]]
+[[dependencies.${ modId }]]
 modId = "neoforge"
 type = "required"
 versionRange = "[${neoVersion},)"
 ordering = "NONE"
 side = "BOTH"
 
-[[dependencies.${modId}]]
+[[dependencies.${ modId }]]
 modId = "minecraft"
 type = "required"
 versionRange = "${minecraftVersion}"
 ordering = "NONE"
 side = "BOTH"
 
-[[dependencies.${modId}]]
+[[dependencies.${ modId }]]
 modId = "kotlinforforge"
 type = "required"
 versionRange = "${loaderVersion}"
 ordering = "NONE"
 side = "BOTH"
 
-[[dependencies.${modId}]]
+[[dependencies.${ modId }]]
 modId = "${academyModId}"
 type = "required"
 versionRange = "[${academyVersion},)"
 ordering = "AFTER"
 side = "BOTH"
 
-[[dependencies.${modId}]]
+[[dependencies.${ modId }]]
 modId = "misaka_network"
 type = "required"
 versionRange = "${misakaVersion}"

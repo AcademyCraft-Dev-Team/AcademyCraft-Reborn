@@ -2,19 +2,19 @@ package org.academy.api.client.gui.widget
 
 import net.minecraft.util.ARGB
 import org.academy.AcademyCraft
+import org.academy.api.client.gui.UiFailures
 import org.academy.api.client.gui.command.FillRectDrawCommand
-import org.academy.api.client.gui.command.SubmittedCommand
 import org.academy.api.client.gui.event.EventType
 import org.academy.api.client.gui.event.InputEvent
 import org.academy.api.client.gui.event.MouseEvent
+import org.academy.api.client.gui.frame.UiSampleWindow
 import org.academy.api.client.gui.layout.Gravity
 import org.academy.api.client.gui.layout.MeasureSpec
 import org.academy.api.client.gui.layout.SizeMode
 import org.academy.api.client.gui.render.Canvas
-import org.academy.api.client.gui.render.SubtreeCache
 import org.academy.api.client.gui.text.model.TextShapingOptions
 import org.academy.api.client.gui.text.record.TextPainter
-import org.joml.Matrix4f
+import java.util.*
 import kotlin.math.max
 
 abstract class AbstractWidgetContainer : AbstractWidget(), WidgetContainer {
@@ -24,14 +24,76 @@ abstract class AbstractWidgetContainer : AbstractWidget(), WidgetContainer {
     protected val dirtyChildrenSet: MutableSet<Widget> = linkedSetOf()
     override val dirtyChildren: Set<Widget> get() = dirtyChildrenSet
 
-    private var ownRenderCache: SubtreeCache? = null
+    private var rootRowCache: RowCacheBudget? = null
+    val rowCacheBudget: RowCacheBudget
+        get() = (parent as? AbstractWidgetContainer)?.rowCacheBudget
+            ?: rootRowCache ?: RowCacheBudget().also { rootRowCache = it }
+
+    internal override fun discardDrawing() {
+        super.discardDrawing()
+        for (child in children.values) (child as? AbstractWidget)?.discardDrawing()
+    }
 
     private val debugTextPainter = TextPainter()
 
     override var isLayoutDirty: Boolean = true
+        get() = field || fontMetricsChanged
         protected set
 
+    internal open val supportsChildLayout get() = false
+    private var pendingLayout: MutableSet<AbstractWidget>? = null
+    internal val hasPendingChildLayout get() = pendingLayout != null
+    internal var partialLayout: List<AbstractWidget>? = null
+        private set
+
+    internal fun requestChildLayout(child: AbstractWidget) {
+        if (isMeasureForced) {
+            pendingLayout?.add(child)
+            return
+        }
+        if (supportsChildLayout && !isLayoutDirty) {
+            pendingLayout = Collections.newSetFromMap(IdentityHashMap<AbstractWidget, Boolean>(1)).apply { add(child) }
+        }
+        requestLayout()
+    }
+
+    internal override fun performMeasure(width: MeasureSpec, height: MeasureSpec, reuseLayout: Boolean) {
+        val pending = pendingLayout
+        pendingLayout = null
+        partialLayout = when {
+            !reuseLayout || pending == null || pending.size == children.size -> null
+            pending.size == 1 -> listOf(pending.first())
+            else -> pending.sortedBy { it.layoutOrder }
+        }
+        super.performMeasure(width, height, reuseLayout)
+    }
+
+    internal fun requireFullLayout() {
+        partialLayout = null
+    }
+
+    internal inline fun forEachVisibleLayoutChild(place: (Widget, Int) -> Unit) {
+        val changed = partialLayout
+        if (changed == null) {
+            var index = 0
+            for (child in children.values) {
+                if (!child.isVisible()) continue
+                if (child is AbstractWidget) child.layoutOrder = index
+                place(child, index++)
+            }
+        } else {
+            for (child in changed) {
+                if (child.parent === this && child.isVisible()) place(child, child.layoutOrder)
+            }
+        }
+    }
+
     override var clipChildren: Boolean = true
+        set(value) {
+            if (field == value) return
+            field = value
+            notifyPlacementChanged()
+        }
 
     override var isFocused: Boolean
         get() = super.isFocused
@@ -76,34 +138,39 @@ abstract class AbstractWidgetContainer : AbstractWidget(), WidgetContainer {
     override var hoveredWidget: Widget? = null
         protected set
     protected var gestureTarget: Widget? = null
+    private var gestureButton = -1
+    private var cancelledButton = -1
+    private var pointerGeneration = 0L
 
-    protected fun clearPointerCapture() {
-        val hovered = hoveredWidget
-        if (hovered != null) {
-            var current: Widget? = hovered
-            while (current != null && current !== this) {
-                current.isHovered = false
-                current = current.parent
-            }
-            hoveredWidget = null
-        }
+    private fun dropCapture() {
+        if (gestureTarget != null) cancelledButton = gestureButton
         gestureTarget = null
-        for (child in children.values) {
-            if (child is AbstractWidgetContainer) {
-                child.clearPointerCapture()
-            }
+        gestureButton = -1
+    }
+
+    override fun cancelPointerCapture() = cancelPointer()
+
+    internal override fun cancelPointer() {
+        clearPointerCapture()
+        super.cancelPointer()
+    }
+
+    protected fun clearHoveredPath() {
+        var current = hoveredWidget
+        hoveredWidget = null
+        while (current != null && current !== this) {
+            current.isHovered = false
+            if (current is AbstractWidgetContainer) current.hoveredWidget = null
+            current = current.parent
         }
     }
 
-    override var visibility: Widget.Visibility
-        get() = super.visibility
-        set(value) {
-            val wasInteractive = super.visibility == Widget.Visibility.VISIBLE
-            super.visibility = value
-            if (wasInteractive && value != Widget.Visibility.VISIBLE) {
-                clearPointerCapture()
-            }
-        }
+    protected fun clearPointerCapture() {
+        clearHoveredPath()
+        pointerGeneration++
+        dropCapture()
+        for (child in children.values) (child as? AbstractWidget)?.cancelPointer()
+    }
 
     private fun renderDebugLayoutBounds(widget: Widget, context: Canvas) {
         var outlineColor = -0x10000
@@ -178,9 +245,8 @@ abstract class AbstractWidgetContainer : AbstractWidget(), WidgetContainer {
         context.pose().popPose()
     }
 
-    private fun findTopWidgetAt(mouseX: Double, mouseY: Double): Widget? {
-        val childrenList = ArrayList(children.values)
-        childrenList.reverse()
+    protected open fun findTopWidgetAt(mouseX: Double, mouseY: Double): Widget? {
+        val childrenList = pointerCandidates(mouseX, mouseY) ?: ArrayList(children.values).also { it.reverse() }
 
         for (child in childrenList) {
             if (!child.isVisible() || !child.isAbsoluteEnabled()) {
@@ -203,83 +269,59 @@ abstract class AbstractWidgetContainer : AbstractWidget(), WidgetContainer {
         return null
     }
 
+    protected open fun pointerCandidates(mouseX: Double, mouseY: Double): List<Widget>? = null
+
+    protected open fun eventChildren(event: InputEvent): List<Widget>? = null
+
     override fun requestLayout() {
+        if (isMeasureForced) pendingLayout = null
+        partialLayout = null
         isLayoutDirty = true
         super.requestLayout()
     }
 
-    override fun invalidate() {
-        isRenderDirty = true
-        parent?.onChildInvalidated(this)
+    internal fun markPlacementChanged() {
+        renderGeneration++
+        (parent as? AbstractWidgetContainer)?.markPlacementChanged()
     }
+
+    internal open fun onChildPlacementChanged() = Unit
 
     override fun onChildInvalidated(child: Widget) {
-        dirtyChildrenSet.add(child)
-        parent?.onChildInvalidated(this)
+        renderGeneration++
+        if (dirtyChildrenSet.add(child)) parent?.onChildInvalidated(this)
     }
 
-    override fun render(context: Canvas) {
-        if (visibility != Widget.Visibility.VISIBLE) {
-            return
-        }
-
-        context.pose().pushPose()
-        run {
-            applyTransform(context)
-            context.alpha().push(alpha)
-            run {
-                if (AcademyCraft.DEBUG_UI) {
-                    renderDebugLayoutBounds(this, context)
-                }
-                renderOwnCached(context)
-                if (clipChildren) {
-                    context.clipRect(0f, 0f, width, height)
-                    run { renderChildren(context) }
-                    context.disableScissor()
-                } else {
-                    renderChildren(context)
-                }
-            }
-            context.alpha().pop()
-        }
-        context.pose().popPose()
-    }
-
-    private fun renderOwnCached(context: Canvas) {
-        if (AcademyCraft.DEBUG_UI || bypassRenderCache) {
-            renderInternal(context)
-            isRenderDirty = false
-            return
-        }
-        val cache = ownRenderCache
-        if (!isRenderDirty && cache != null) {
-            if (context.addCached(cache, context.pose().last().pose())) return
-        }
-        val start = context.commands.size
-        val blurStart = context.blurRegionCount()
-        val origin = Matrix4f(context.pose().last().pose())
+    override fun renderPlaced(context: Canvas) {
+        if (dirtyChildrenSet.isNotEmpty()) dirtyChildrenSet.clear()
+        if (AcademyCraft.DEBUG_UI) renderDebugLayoutBounds(this, context)
         renderInternal(context)
-        val built = buildCache(context, start, blurStart, origin)
-        ownRenderCache = if (context.accumulatedAlpha > ALPHA_CACHE_EPSILON) {
-            built
+        if (clipChildren && !hasRevealClip) {
+            context.clipRect(0f, 0f, width, height)
+            try {
+                renderChildren(context)
+            } finally {
+                context.disableScissor()
+            }
         } else {
-            null
+            renderChildren(context)
         }
-        isRenderDirty = false
+    }
+
+    protected fun renderChild(context: Canvas, child: Widget) {
+        if (!child.isVisible()) return
+        context.pose().pushPose()
+        try {
+            context.pose().translate(child.x, child.y)
+            context.pose().translate(child.translationX, child.translationY)
+            context.drawWidget(child)
+        } finally {
+            context.pose().popPose()
+        }
     }
 
     protected open fun renderChildren(context: Canvas) {
-        for (child in children.values) {
-            if (child.isVisible()) {
-                context.pose().pushPose()
-                run {
-                    context.pose().translate(child.x, child.y)
-                    context.pose().translate(child.translationX, child.translationY)
-                    child.render(context)
-                }
-                context.pose().popPose()
-            }
-        }
+        for (child in children.values) renderChild(context, child)
 
         if (AcademyCraft.DEBUG_UI) {
             for (child in children.values) {
@@ -293,22 +335,6 @@ abstract class AbstractWidgetContainer : AbstractWidget(), WidgetContainer {
                 }
             }
         }
-    }
-
-    private fun buildCache(
-        context: Canvas,
-        start: Int,
-        blurStart: Int,
-        origin: Matrix4f
-    ): SubtreeCache {
-        val recordScissor = context.currentScissor()
-        val localized = ArrayList<SubmittedCommand>(context.commands.size - start)
-        for (i in start until context.commands.size) {
-            val c = context.commands[i]
-            val localScissor = if (c.scissorRect == recordScissor) null else c.scissorRect
-            localized.add(SubmittedCommand(c.command, c.pose, localScissor, c.commandIndex))
-        }
-        return SubtreeCache(localized, context.blurRegionsSince(blurStart), origin, context.accumulatedAlpha)
     }
 
     override fun onMeasure(widthMeasureSpec: MeasureSpec, heightMeasureSpec: MeasureSpec) {
@@ -334,11 +360,14 @@ abstract class AbstractWidgetContainer : AbstractWidget(), WidgetContainer {
     }
 
     override fun layout(left: Float, top: Float, right: Float, bottom: Float) {
+        if (width != right - left || height != bottom - top) requireFullLayout()
         super.layout(left, top, right, bottom)
         if (needsOnLayout) {
+            UiSampleWindow.count("containerLayouts", 1)
             onLayout()
         }
-        isLayoutDirty = false
+        partialLayout = null
+        isLayoutDirty = isMeasureForced
     }
 
     protected open fun onLayout() {
@@ -381,6 +410,10 @@ abstract class AbstractWidgetContainer : AbstractWidget(), WidgetContainer {
 
     protected fun measureChild(child: Widget, parentWidthSpec: MeasureSpec, parentHeightSpec: MeasureSpec) {
         val lp = child.layoutParams
+        if (child is AbstractWidget && lp.widthMode == SizeMode.FIXED && lp.heightMode == SizeMode.FIXED) {
+            child.measureFixed(lp.width, lp.height)
+            return
+        }
         val childWidthSpec = getChildMeasureSpec(
             parentWidthSpec,
             layoutParams.paddingLeft + layoutParams.paddingRight + lp.marginLeft + lp.marginRight,
@@ -406,6 +439,18 @@ abstract class AbstractWidgetContainer : AbstractWidget(), WidgetContainer {
             return
         }
 
+        if (event is MouseEvent && cancelledButton >= 0 && cancelledButton == event.button) {
+            when (event.type) {
+                EventType.MOUSE_PRESSED -> cancelledButton = -1
+                EventType.MOUSE_DRAGGED, EventType.MOUSE_RELEASED -> {
+                    if (event.type == EventType.MOUSE_RELEASED) cancelledButton = -1
+                    event.consume()
+                    return
+                }
+
+                else -> Unit
+            }
+        }
         val intercepted = onInterceptEvent(event)
         if (!intercepted) {
             if (event.type == EventType.MOUSE_MOVED) {
@@ -428,21 +473,29 @@ abstract class AbstractWidgetContainer : AbstractWidget(), WidgetContainer {
                 }
             }
 
-            if (gestureTarget != null) {
-                gestureTarget!!.dispatchEvent(event)
-                if (event.type == EventType.MOUSE_RELEASED) {
-                    if (AcademyCraft.DEBUG_UI) LOGGER.debug("[UI Event] gestureTarget released.")
+            val target = gestureTarget
+            if (target != null) {
+                if (event.type == EventType.MOUSE_RELEASED && (event as MouseEvent).button == gestureButton) {
                     gestureTarget = null
+                    gestureButton = -1
+                }
+                if (target.parent === this && target.isVisible() && target.isAbsoluteEnabled()) {
+                    target.dispatchEvent(event)
+                } else {
+                    dropCapture()
+                    (target as? AbstractWidget)?.cancelPointer()
                 }
                 return
             }
 
-            val childrenList = ArrayList(children.values)
-            childrenList.reverse()
+            val childrenList = eventChildren(event) ?: ArrayList(children.values).also { it.reverse() }
 
             for (child in childrenList) {
                 if (!child.isVisible() || !child.isAbsoluteEnabled()) continue
 
+                if (child.parent !== this) continue
+                val pointer = pointerGeneration
+                val generation = (child as? AbstractWidget)?.mountGeneration
                 child.dispatchEvent(event)
 
                 if (event.isConsumed) {
@@ -454,7 +507,15 @@ abstract class AbstractWidgetContainer : AbstractWidget(), WidgetContainer {
                         )
                     }
                     if (event.type == EventType.MOUSE_PRESSED) {
+                        val button = (event as MouseEvent).button
+                        if (pointer != pointerGeneration || child.parent !== this || !child.isVisible() ||
+                            !child.isAbsoluteEnabled() || generation != (child as? AbstractWidget)?.mountGeneration
+                        ) {
+                            cancelledButton = button
+                            return
+                        }
                         gestureTarget = child
+                        gestureButton = button
                         focusedChild = if (child.canFocus()) child else this
                     }
                     return
@@ -488,62 +549,85 @@ abstract class AbstractWidgetContainer : AbstractWidget(), WidgetContainer {
     }
 
     override fun addChild(name: String, child: Widget) {
-        val cp = child.parent
-        cp?.removeChild(name)
-        installChild(name, child)
-    }
-
-    override fun removeChild(name: String) {
-        val widget = children[name]
-        if (widget != null) {
-            detachChild(widget)
-            protectedChildren.remove(name)
-            requestLayout()
-            invalidate()
+        require(!isAncestor(child, this)) { "Cannot add an ancestor as a child" }
+        val replaced = protectedChildren[name]
+        if (replaced === child) return
+        val oldParent = child.parent
+        val oldKey = oldParent?.let { parent ->
+            checkNotNull(parent.children.entries.firstOrNull { it.value === child }?.key)
         }
-    }
-
-    override fun replaceChild(name: String, child: Widget) {
-        protectedChildren[name]?.let { detachChild(it) }
-        installChild(name, child)
-    }
-
-    private fun detachChild(widget: Widget) {
-        if (widget.isAttached()) {
-            widget.dispatchDetached()
+        val params = child.layoutParams
+        val converted = when {
+            params === WidgetContainer.LayoutParams.NONE -> generateDefaultLayoutParams()
+            checkLayoutParams(params) -> params
+            else -> generateLayoutParams(params)
         }
-        widget.parent = null
-        if (focusedChild === widget) focusedChild = null
-        if (hoveredWidget === widget) hoveredWidget = null
-        if (gestureTarget === widget) gestureTarget = null
-        dirtyChildrenSet.remove(widget)
-    }
-
-    private fun installChild(name: String, child: Widget) {
-        var lp = child.layoutParams
-        if (lp === WidgetContainer.LayoutParams.NONE) {
-            lp = generateDefaultLayoutParams()
+        check(checkLayoutParams(converted)) { "Invalid child layout parameters" }
+        if (oldParent != null && oldKey != null) oldParent.removeChild(oldKey)
+        if (replaced != null) {
+            try {
+                detachChild(replaced)
+            } catch (failure: Throwable) {
+                protectedChildren.remove(name, replaced)
+                requestLayout()
+                throw failure
+            }
         }
-        if (!checkLayoutParams(lp)) {
-            lp = generateLayoutParams(lp)
+        if (converted !== params || child !is AbstractWidget || child.mountGeneration != 0L) {
+            child.layoutParams = converted
         }
-        child.layoutParams = lp
-
         child.parent = this
         child.name = name
         protectedChildren[name] = child
-
-        if (isAttached()) {
-            child.dispatchAttached()
-        }
-
+        if (isAttached()) child.dispatchAttached()
         requestLayout()
-        invalidate()
+    }
+
+    override fun removeChild(name: String) {
+        val widget = protectedChildren.remove(name) ?: return
+        try {
+            detachChild(widget)
+        } finally {
+            requestLayout()
+        }
+    }
+
+    override fun replaceChild(name: String, child: Widget) = addChild(name, child)
+
+    internal fun releaseChildInput(widget: Widget) {
+        var ancestor: AbstractWidgetContainer? = this
+        var captured: Widget? = widget
+        while (ancestor != null) {
+            if (isAncestor(widget, ancestor.hoveredWidget)) {
+                ancestor.hoveredWidget = null
+                ancestor.isHovered = false
+            }
+            if (captured != null && ancestor.gestureTarget === captured) {
+                ancestor.dropCapture()
+                captured = ancestor
+            } else {
+                captured = null
+            }
+            ancestor = ancestor.parent as? AbstractWidgetContainer
+        }
+        if (focusedChild === widget) focusedChild = null
+    }
+
+    private fun detachChild(widget: Widget) {
+        val failures = UiFailures()
+        failures.attempt { releaseChildInput(widget) }
+        failures.attempt { (widget as? AbstractWidget)?.cancelPointer() }
+        if (widget.isAttached()) failures.attempt(widget::dispatchDetached)
+        widget.parent = null
+        dirtyChildrenSet.remove(widget)
+        failures.throwIfAny()
     }
 
     override fun clearChildren() {
-        children.keys.toList().forEach { removeChild(it) }
+        val failures = UiFailures()
+        for (name in children.keys.toList()) failures.attempt { removeChild(name) }
         requestLayout()
+        failures.throwIfAny()
     }
 
     override fun canFocus(): Boolean {
@@ -552,22 +636,24 @@ abstract class AbstractWidgetContainer : AbstractWidget(), WidgetContainer {
 
     override fun dispatchAttached() {
         super.dispatchAttached()
-        for (child in children.values) {
-            child.dispatchAttached()
+        for (child in children.values.toList()) {
+            if (child.parent === this) child.dispatchAttached()
         }
     }
 
     override fun dispatchDetached() {
-        for (child in children.values) {
-            child.dispatchDetached()
+        val failures = UiFailures()
+        failures.attempt { clearPointerCapture() }
+        failures.attempt { focusedChild = null }
+        for (child in children.values.toList()) {
+            if (child.parent === this) failures.attempt(child::dispatchDetached)
         }
-        super.dispatchDetached()
+        failures.attempt { super.dispatchDetached() }
+        failures.throwIfAny()
     }
 
     companion object {
         private val LOGGER = AcademyCraft.getLogger()
-
-        private const val ALPHA_CACHE_EPSILON = 1e-3f
 
         fun getChildMeasureSpec(
             spec: MeasureSpec,

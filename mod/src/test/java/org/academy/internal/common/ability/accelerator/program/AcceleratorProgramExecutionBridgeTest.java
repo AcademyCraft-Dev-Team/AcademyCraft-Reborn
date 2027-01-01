@@ -1,16 +1,16 @@
 package org.academy.internal.common.ability.accelerator.program;
 
-import org.academy.api.common.ability.accelerator.program.AcceleratorProgramNodeIds;
 import com.google.gson.JsonObject;
 import com.mojang.serialization.JsonOps;
 import net.minecraft.resources.Identifier;
+import org.academy.api.common.ability.accelerator.program.AcceleratorProgramNodeIds;
 import org.academy.api.common.ability.program.*;
+import org.academy.api.common.ability.program.registry.CommonProgramNodeIds;
 import org.academy.api.common.structure.StructureRef;
 import org.academy.internal.common.ability.program.editor.ProgramEditorDocument;
 import org.academy.internal.common.ability.program.registry.AbilityProgramDefinitions;
-import org.academy.internal.common.ability.program.registry.DeclaredProgramDefinitionFixture;
 import org.academy.internal.common.ability.program.registry.BaseAbilityProgramDefinition;
-import org.academy.api.common.ability.program.registry.CommonProgramNodeIds;
+import org.academy.internal.common.ability.program.registry.DeclaredProgramDefinitionFixture;
 import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.Test;
 
@@ -22,6 +22,74 @@ import static org.academy.internal.common.ability.program.registry.DeclaredProgr
 import static org.junit.jupiter.api.Assertions.*;
 
 class AcceleratorProgramExecutionBridgeTest {
+    private static ProgramGraph.Node node(
+            int id,
+            Identifier type,
+            JsonObject configuration
+    ) {
+        var nodeType = DeclaredProgramDefinitionFixture.require(
+                AcceleratorProgramNodeCatalog.ACCELERATOR).nodeLookup().find(type);
+        assertNotNull(nodeType, type.toString());
+        return new ProgramGraph.Node(id, type, nodeType.schemaVersion(), configuration);
+    }
+
+    private static ProgramGraph.Node strengthNode(
+            int id,
+            Identifier type,
+            int strength
+    ) {
+        var configuration = new JsonObject();
+        configuration.addProperty("strength", strength);
+        return node(id, type, configuration);
+    }
+
+    private static JsonObject shockwaveConfiguration() {
+        var configuration = new JsonObject();
+        configuration.addProperty("power", 1.5f);
+        configuration.addProperty("destroy_blocks", true);
+        configuration.addProperty("radius", 4);
+        return configuration;
+    }
+
+    private static ProgramGraph.Node directionNode(
+            int id,
+            double y,
+            double z
+    ) {
+        var configuration = new JsonObject();
+        configuration.addProperty("x", 0.0);
+        configuration.addProperty("y", y);
+        configuration.addProperty("z", z);
+        return node(id, CommonProgramNodeIds.DIRECTION_CONSTANT, configuration);
+    }
+
+    private static ProgramGraph.Node floatNode(int id, double value) {
+        var configuration = new JsonObject();
+        configuration.addProperty("value", value);
+        return node(id, CommonProgramNodeIds.FLOAT_CONSTANT, configuration);
+    }
+
+    private static JsonObject worldPositionConfiguration() {
+        var configuration = new JsonObject();
+        configuration.addProperty("dimension", "minecraft:overworld");
+        configuration.addProperty("x", 4.5);
+        configuration.addProperty("y", 65.0);
+        configuration.addProperty("z", -2.5);
+        return configuration;
+    }
+
+    private static ProgramGraph.Edge edge(
+            int fromNode,
+            String fromPort,
+            int toNode,
+            String toPort
+    ) {
+        return new ProgramGraph.Edge(
+                new ProgramGraph.Endpoint(fromNode, fromPort),
+                new ProgramGraph.Endpoint(toNode, toPort)
+        );
+    }
+
     @Test
     void factorStructureImpulseUsesTheActiveReferenceAndPreservesSignedSpeed() {
         var category = AcceleratorProgramNodeCatalog.ACCELERATOR;
@@ -359,74 +427,6 @@ class AcceleratorProgramExecutionBridgeTest {
         assertEquals(5, compiledProgram.entryNodeId());
     }
 
-    private static ProgramGraph.Node node(
-            int id,
-            Identifier type,
-            JsonObject configuration
-    ) {
-        var nodeType = DeclaredProgramDefinitionFixture.require(
-                AcceleratorProgramNodeCatalog.ACCELERATOR).nodeLookup().find(type);
-        assertNotNull(nodeType, type.toString());
-        return new ProgramGraph.Node(id, type, nodeType.schemaVersion(), configuration);
-    }
-
-    private static ProgramGraph.Node strengthNode(
-            int id,
-            Identifier type,
-            int strength
-    ) {
-        var configuration = new JsonObject();
-        configuration.addProperty("strength", strength);
-        return node(id, type, configuration);
-    }
-
-    private static JsonObject shockwaveConfiguration() {
-        var configuration = new JsonObject();
-        configuration.addProperty("power", 1.5f);
-        configuration.addProperty("destroy_blocks", true);
-        configuration.addProperty("radius", 4);
-        return configuration;
-    }
-
-    private static ProgramGraph.Node directionNode(
-            int id,
-            double y,
-            double z
-    ) {
-        var configuration = new JsonObject();
-        configuration.addProperty("x", 0.0);
-        configuration.addProperty("y", y);
-        configuration.addProperty("z", z);
-        return node(id, CommonProgramNodeIds.DIRECTION_CONSTANT, configuration);
-    }
-
-    private static ProgramGraph.Node floatNode(int id, double value) {
-        var configuration = new JsonObject();
-        configuration.addProperty("value", value);
-        return node(id, CommonProgramNodeIds.FLOAT_CONSTANT, configuration);
-    }
-
-    private static JsonObject worldPositionConfiguration() {
-        var configuration = new JsonObject();
-        configuration.addProperty("dimension", "minecraft:overworld");
-        configuration.addProperty("x", 4.5);
-        configuration.addProperty("y", 65.0);
-        configuration.addProperty("z", -2.5);
-        return configuration;
-    }
-
-    private static ProgramGraph.Edge edge(
-            int fromNode,
-            String fromPort,
-            int toNode,
-            String toPort
-    ) {
-        return new ProgramGraph.Edge(
-                new ProgramGraph.Endpoint(fromNode, fromPort),
-                new ProgramGraph.Endpoint(toNode, toPort)
-        );
-    }
-
     private static final class FakeRuntime implements AcceleratorProgramRuntime {
         private final List<?> projectiles;
         private final List<String> applied = new ArrayList<>();
@@ -434,6 +434,14 @@ class AcceleratorProgramExecutionBridgeTest {
 
         private FakeRuntime(List<?> projectiles) {
             this.projectiles = projectiles;
+        }
+
+        private static String directionKey(ProgramDirection direction) {
+            return direction.x() + "," + direction.y() + "," + direction.z();
+        }
+
+        private static String positionKey(ProgramWorldPosition position) {
+            return position.x() + "," + position.y() + "," + position.z();
         }
 
         @Override
@@ -615,14 +623,6 @@ class AcceleratorProgramExecutionBridgeTest {
                 applied.add(description);
                 return () -> applied.remove(description);
             };
-        }
-
-        private static String directionKey(ProgramDirection direction) {
-            return direction.x() + "," + direction.y() + "," + direction.z();
-        }
-
-        private static String positionKey(ProgramWorldPosition position) {
-            return position.x() + "," + position.y() + "," + position.z();
         }
 
     }

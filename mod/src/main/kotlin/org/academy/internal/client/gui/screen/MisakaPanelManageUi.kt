@@ -6,22 +6,18 @@ import net.minecraft.util.Mth
 import org.academy.api.client.gui.command.FillRectDrawCommand
 import org.academy.api.client.gui.drawable.ColorDrawable
 import org.academy.api.client.gui.drawable.StateListDrawable
+import org.academy.api.client.gui.dsl.*
 import org.academy.api.client.gui.event.OnClickListener
 import org.academy.api.client.gui.layout.Gravity
 import org.academy.api.client.gui.layout.Orientation
 import org.academy.api.client.gui.layout.SizeMode
 import org.academy.api.client.gui.render.Canvas
 import org.academy.api.client.gui.widget.*
-import org.academy.internal.common.network.misaka.DisconnectMisakaFromNetworkPacket
-import org.academy.internal.common.network.misaka.MisakaNetManageDataPacket
-import org.academy.internal.common.network.misaka.RequestMisakaNetManagePacket
-import org.academy.internal.common.network.misaka.SetMisakaNetworkAllocationPacket
-import org.academy.internal.common.network.misaka.SetMisakaNetworkPermissionPacket
+import org.academy.internal.common.network.misaka.*
 import org.academy.internal.server.misaka.WirelessForwardingMisakaNAT
 import org.academy.internal.server.world.level.storage.MisakaNetworkAllocations
 import org.misaka.MisakaNetworkClient
-import java.util.Locale
-import java.util.UUID
+import java.util.*
 import kotlin.math.max
 import kotlin.math.roundToInt
 
@@ -40,6 +36,7 @@ internal object MisakaPanelManageUi {
         "DESTROY",
         "ADMIN"
     )
+
     class AllocSeekBar : SeekBarWidget() {
         override fun canFocus(): Boolean = true
 
@@ -50,7 +47,11 @@ internal object MisakaPanelManageUi {
                 return
             }
             val ratio = Mth.clamp((progress - min) / range, 0f, 1f)
-            val markerX = Mth.clamp(width * ratio - MisakaNetworkPanelScreen.MARKER_WIDTH * 0.5f, 0f, width - MisakaNetworkPanelScreen.MARKER_WIDTH)
+            val markerX = Mth.clamp(
+                width * ratio - MisakaNetworkPanelScreen.MARKER_WIDTH * 0.5f,
+                0f,
+                width - MisakaNetworkPanelScreen.MARKER_WIDTH
+            )
             context.pose().pushPose()
             context.pose().translate(markerX, -2f)
             context.submit(
@@ -67,163 +68,196 @@ internal object MisakaPanelManageUi {
         }
     }
 
-    fun buildManagePage(host: MisakaPanelHost): LinearLayoutWidget {
-        val page = LinearLayoutWidget().apply {
-            orientation = Orientation.VERTICAL
-            spacing = MisakaNetworkPanelScreen.SPACING_MINOR
-            layoutParams = FrameLayoutWidget.LayoutParams().sizeMode(SizeMode.MATCH_PARENT)
-            visibility = Widget.Visibility.GONE
-            isEnabled = false
+    fun buildManagePage(
+        host: MisakaPanelHost,
+        bindTitle: (TextWidget) -> Unit
+    ): LinearLayoutWidget = standaloneColumn(MisakaNetworkPanelScreen.SPACING_MINOR) {
+        lp {
+            matchParent()
         }
 
-        page.addChild("top_bar", host.createSubmenuTopBar(
-            Component.translatable("screen.academy.misaka_net_manage").string
-        ))
-        page.addChild("top_rule", FillWidget(MisakaNetworkPanelScreen.PRIMARY_FOREGROUND).apply {
+        visibility = Widget.Visibility.GONE
+        isEnabled = false
+
+        add(
+            "bar_top", host.createSubmenuTopBar(
+                Component.translatable("screen.academy.misaka_net_manage").string,
+                bindTitle
+            )
+        )
+
+        fill(MisakaNetworkPanelScreen.PRIMARY_FOREGROUND, "rule_top") {
+            lp {
+                widthMode(SizeMode.MATCH_PARENT)
+                height(1f)
+                marginBottom(1f)
+            }
+
             alpha = 0.8f
-            layoutParams = LinearLayoutWidget.LayoutParams()
-                .widthMode(SizeMode.MATCH_PARENT)
-                .height(1f)
-                .marginBottom(1f)
-        })
-
-        val tabs = LinearLayoutWidget().apply {
-            orientation = Orientation.HORIZONTAL
-            spacing = MisakaNetworkPanelScreen.SPACING_MINOR
-            layoutParams = LinearLayoutWidget.LayoutParams()
-                .widthMode(SizeMode.MATCH_PARENT)
-                .height(MisakaNetworkPanelScreen.LIST_ITEM_HEIGHT)
         }
-        page.addChild("tabs", tabs)
-        host.sistersTabButton = tabButton(host,
-            Component.translatable("screen.academy.misaka_net_tab_sisters").string,
-            MisakaPanelManageTab.SISTERS
-        )
-        host.allocTabButton = tabButton(host,
-            Component.translatable("screen.academy.misaka_net_tab_alloc").string,
-            MisakaPanelManageTab.ALLOC
-        )
-        host.membersTabButton = tabButton(
-            host,
-            Component.translatable("screen.academy.misaka_net_tab_members").string,
-            MisakaPanelManageTab.MEMBERS
-        )
-        tabs.addChild("sisters", host.sistersTabButton)
-        tabs.addChild("alloc", host.allocTabButton)
-        tabs.addChild("members", host.membersTabButton)
 
-        val tabHost = FrameLayoutWidget().apply {
-            layoutParams = LinearLayoutWidget.LayoutParams()
-                .weight(1f)
-                .widthMode(SizeMode.MATCH_PARENT)
-                .height(0f)
+        row("tabs", spacing = MisakaNetworkPanelScreen.SPACING_MINOR) {
+            lp {
+                widthMode(SizeMode.MATCH_PARENT)
+                height(MisakaNetworkPanelScreen.LIST_ITEM_HEIGHT)
+            }
+
+            host.sistersTabButton = add(
+                "sisters", tabButton(
+                    host,
+                    Component.translatable("screen.academy.misaka_net_tab_sisters").string,
+                    MisakaPanelManageTab.SISTERS
+                )
+            )
+
+            host.allocTabButton = add(
+                "alloc", tabButton(
+                    host,
+                    Component.translatable("screen.academy.misaka_net_tab_alloc").string,
+                    MisakaPanelManageTab.ALLOC
+                )
+            )
+
+            host.membersTabButton = add(
+                "members", tabButton(
+                    host,
+                    Component.translatable("screen.academy.misaka_net_tab_members").string,
+                    MisakaPanelManageTab.MEMBERS
+                )
+            )
         }
-        page.addChild("tab_host", tabHost)
 
-        host.sistersTabContent = buildSistersTab(host)
-        host.allocTabContent = buildAllocTab(host)
-        host.membersTabContent = buildMembersTab(host)
-        tabHost.addChild("sisters_tab", host.sistersTabContent)
-        tabHost.addChild("alloc_tab", host.allocTabContent)
-        tabHost.addChild("members_tab", host.membersTabContent)
+        frame("tab_host") {
+            lp {
+                weight(1f)
+                widthMode(SizeMode.MATCH_PARENT)
+                height(0f)
+            }
+
+            host.sistersTabContent = add("tab_sisters", buildSistersTab(host))
+
+            host.allocTabContent = add("tab_alloc", buildAllocTab(host))
+
+            host.membersTabContent = add("tab_members", buildMembersTab(host))
+        }
+
         host.showManageTab(MisakaPanelManageTab.SISTERS)
-        return page
     }
 
     fun buildMembersTab(host: MisakaPanelHost): FrameLayoutWidget {
 
         return MisakaPanelLayouts.tabColumn {
             host.membersAccessLabel = TextWidget(formatMembersAccess(host)).apply {
+                lp {
+                    widthMode(SizeMode.MATCH_PARENT)
+                    height(10f)
+                }
+
                 textSize = 8f * (0.72f)
                 alpha = 0.78f
-                layoutParams = LinearLayoutWidget.LayoutParams()
-                    .widthMode(SizeMode.MATCH_PARENT)
-                    .height(10f)
             }
-            addChild("access", host.membersAccessLabel)
-            addChild(
+            add("access", host.membersAccessLabel)
+            add(
                 "list_title",
                 host.sectionLabel(Component.translatable("screen.academy.misaka_net_members_list_title").string)
             )
-            addChild("header", memberColumnsRow(
-                Component.translatable("screen.academy.misaka_net_col_name").string,
-                Component.translatable("screen.academy.misaka_net_col_role").string,
-                Component.translatable("screen.academy.misaka_net_col_perms").string,
-                header = true
-            ))
+            add(
+                "header", memberColumnsRow(
+                    Component.translatable("screen.academy.misaka_net_col_name").string,
+                    Component.translatable("screen.academy.misaka_net_col_role").string,
+                    Component.translatable("screen.academy.misaka_net_col_perms").string,
+                    header = true
+                )
+            )
 
-            addChild(
+            add(
                 "list_scroll",
                 MisakaPanelLayouts.scrollBody {
                     host.membersListLabel = TextWidget(formatMembersEmptyHint(host)).apply {
+                        lp {
+                            widthMode(SizeMode.MATCH_PARENT)
+                            heightMode(SizeMode.WRAP_CONTENT)
+                        }
+
                         textSize = 8f * (0.72f)
                         alpha = 0.7f
-                        layoutParams = LinearLayoutWidget.LayoutParams()
-                            .widthMode(SizeMode.MATCH_PARENT)
-                            .heightMode(SizeMode.WRAP_CONTENT)
                     }
-                    addChild("members_empty", host.membersListLabel)
+                    add("members_empty", host.membersListLabel)
                     host.membersListHost = LinearLayoutWidget().apply {
+                        lp {
+                            widthMode(SizeMode.MATCH_PARENT)
+                            heightMode(SizeMode.WRAP_CONTENT)
+                        }
+
                         orientation = Orientation.VERTICAL
                         spacing = MisakaNetworkPanelScreen.SPACING_MICRO
                         isClickable = false
-                        layoutParams = LinearLayoutWidget.LayoutParams()
-                            .widthMode(SizeMode.MATCH_PARENT)
-                            .heightMode(SizeMode.WRAP_CONTENT)
                     }
-                    addChild("members_rows", host.membersListHost)
+                    add("members_rows", host.membersListHost)
                 }
             )
 
-            addChild("editor_rule", host.sectionRule())
+            add("editor_rule", host.sectionRule())
             host.membersEditorHost = LinearLayoutWidget().apply {
+                lp {
+                    widthMode(SizeMode.MATCH_PARENT)
+                    heightMode(SizeMode.WRAP_CONTENT)
+                }
+
                 orientation = Orientation.VERTICAL
                 spacing = MisakaNetworkPanelScreen.SPACING_MICRO
-                layoutParams = LinearLayoutWidget.LayoutParams()
-                    .widthMode(SizeMode.MATCH_PARENT)
-                    .heightMode(SizeMode.WRAP_CONTENT)
             }
-            addChild("editor", host.membersEditorHost)
+            add("editor", host.membersEditorHost)
 
-            host.membersEditorHost.addChild(
+            host.membersEditorHost.add(
                 "edit_title",
                 host.sectionLabel(Component.translatable("screen.academy.misaka_net_perm_edit_title").string)
             )
             host.memberTargetLabel = TextWidget(formatMemberTarget(host)).apply {
+                lp {
+                    widthMode(SizeMode.MATCH_PARENT)
+                    height(10f)
+                }
+
                 textSize = 8f * (0.7f)
                 alpha = 0.8f
-                layoutParams = LinearLayoutWidget.LayoutParams()
-                    .widthMode(SizeMode.MATCH_PARENT)
-                    .height(10f)
             }
-            host.membersEditorHost.addChild("target", host.memberTargetLabel)
+            host.membersEditorHost.add("target", host.memberTargetLabel)
 
             host.memberNameInput = TextInputWidget(16).apply {
-                layoutParams = LinearLayoutWidget.LayoutParams()
-                    .widthMode(SizeMode.MATCH_PARENT)
-                    .height(14f)
+                lp {
+                    widthMode(SizeMode.MATCH_PARENT)
+                    height(14f)
+                }
             }
-            host.membersEditorHost.addChild("name_input", host.memberNameInput)
+            host.membersEditorHost.add("name_input", host.memberNameInput)
 
             host.membersPermHintLabel = TextWidget(formatSelectedPermission(host)).apply {
+                lp {
+                    widthMode(SizeMode.MATCH_PARENT)
+                    height(10f)
+                }
+
                 textSize = 8f * (0.68f)
                 alpha = 0.72f
-                layoutParams = LinearLayoutWidget.LayoutParams()
-                    .widthMode(SizeMode.MATCH_PARENT)
-                    .height(10f)
             }
-            host.membersEditorHost.addChild("perm_hint", host.membersPermHintLabel)
+            host.membersEditorHost.add("perm_hint", host.membersPermHintLabel)
 
             val actions = LinearLayoutWidget().apply {
+                lp {
+                    widthMode(SizeMode.MATCH_PARENT)
+                    height(MisakaNetworkPanelScreen.LIST_ITEM_HEIGHT)
+                }
+
                 orientation = Orientation.HORIZONTAL
                 spacing = MisakaNetworkPanelScreen.SPACING_MINOR
-                layoutParams = LinearLayoutWidget.LayoutParams()
-                    .widthMode(SizeMode.MATCH_PARENT)
-                    .height(MisakaNetworkPanelScreen.LIST_ITEM_HEIGHT)
             }
-            host.membersEditorHost.addChild("actions", actions)
+            host.membersEditorHost.add("actions", actions)
 
-            host.memberCycleButton = host.textActionButton(currentPermissionLabel(host)) {
+            host.memberCycleButton = host.textActionButton(
+                currentPermissionLabel(host),
+                bindLabel = { host.labelCyclePermission = it }
+            ) {
                 if (!host.manageCanEditMembers) {
                     return@textActionButton
                 }
@@ -231,34 +265,37 @@ internal object MisakaPanelManageUi {
                     (host.memberPermIndex + 1) % EDITABLE_PERMISSIONS.size
                 refreshMembersTab(host)
             }.apply {
-                layoutParams = LinearLayoutWidget.LayoutParams()
-                    .weight(1.4f)
-                    .width(0f)
-                    .heightMode(SizeMode.MATCH_PARENT)
+                lp {
+                    weight(1.4f)
+                    width(0f)
+                    heightMode(SizeMode.MATCH_PARENT)
+                }
             }
             host.memberGrantButton = host.textActionButton(
                 Component.translatable("screen.academy.misaka_net_perm_grant").string
             ) {
                 sendPermissionEdit(host, grant = true)
             }.apply {
-                layoutParams = LinearLayoutWidget.LayoutParams()
-                    .weight(1f)
-                    .width(0f)
-                    .heightMode(SizeMode.MATCH_PARENT)
+                lp {
+                    weight(1f)
+                    width(0f)
+                    heightMode(SizeMode.MATCH_PARENT)
+                }
             }
             host.memberRevokeButton = host.textActionButton(
                 Component.translatable("screen.academy.misaka_net_perm_revoke").string
             ) {
                 sendPermissionEdit(host, grant = false)
             }.apply {
-                layoutParams = LinearLayoutWidget.LayoutParams()
-                    .weight(1f)
-                    .width(0f)
-                    .heightMode(SizeMode.MATCH_PARENT)
+                lp {
+                    weight(1f)
+                    width(0f)
+                    heightMode(SizeMode.MATCH_PARENT)
+                }
             }
-            actions.addChild("cycle_perm", host.memberCycleButton)
-            actions.addChild("grant", host.memberGrantButton)
-            actions.addChild("revoke", host.memberRevokeButton)
+            actions.add("cycle_perm", host.memberCycleButton)
+            actions.add("grant", host.memberGrantButton)
+            actions.add("revoke", host.memberRevokeButton)
             refreshMembersTab(host)
         }
     }
@@ -285,7 +322,7 @@ internal object MisakaPanelManageUi {
             host.membersPermHintLabel.text = formatSelectedPermission(host)
         }
         if (host.memberEditButtonsInitialized) {
-            setButtonLabel(host.memberCycleButton, currentPermissionLabel(host))
+            host.labelCyclePermission.text = currentPermissionLabel(host)
         }
         refreshMemberEditControls(host)
     }
@@ -331,10 +368,12 @@ internal object MisakaPanelManageUi {
                 row.permissions().joinToString(",")
             }
             val button = ButtonWidget().apply {
+                lp {
+                    widthMode(SizeMode.MATCH_PARENT)
+                    height(MisakaNetworkPanelScreen.LIST_ITEM_HEIGHT)
+                }
+
                 background = sisterRowBackground(selected)
-                layoutParams = LinearLayoutWidget.LayoutParams()
-                    .widthMode(SizeMode.MATCH_PARENT)
-                    .height(MisakaNetworkPanelScreen.LIST_ITEM_HEIGHT)
                 onClickListener = OnClickListener {
                     host.selectedMemberName = row.name()
                     if (memberNameInputReady(host)) {
@@ -342,17 +381,18 @@ internal object MisakaPanelManageUi {
                     }
                     refreshMembersTab(host)
                 }
-                addChild(
+                add(
                     "cols",
                     memberColumnsRow(row.name(), role, perms, header = false, selected = selected).apply {
-                        layoutParams = FrameLayoutWidget.LayoutParams()
-                            .sizeMode(SizeMode.MATCH_PARENT)
-                            .paddingHorizontal(2f)
-                            .gravity(Gravity.CENTER_VERTICAL)
+                        lp {
+                            matchParent()
+                            paddingHorizontal(2f)
+                            gravity(Gravity.CENTER_VERTICAL)
+                        }
                     }
                 )
             }
-            host.membersListHost.addChild("member_${row.name()}", button)
+            host.membersListHost.add("member_${row.name()}", button)
         }
     }
 
@@ -397,13 +437,6 @@ internal object MisakaPanelManageUi {
             }
             addState(Widget.DISABLED, ColorDrawable(0x18000000))
         }
-    }
-
-    private fun setButtonLabel(button: ButtonWidget, text: String) {
-        if (!button.children.containsKey("label")) {
-            return
-        }
-        (button.children["label"] as? TextWidget)?.text = text
     }
 
     private fun memberTargetName(host: MisakaPanelHost): String {
@@ -451,10 +484,13 @@ internal object MisakaPanelManageUi {
         return when {
             !host.manageCanEditMembers ->
                 Component.translatable("screen.academy.misaka_net_perm_edit_locked").string
+
             target.isEmpty() ->
                 Component.translatable("screen.academy.misaka_net_perm_need_name").string
+
             isLocalPlayerName(target) ->
                 Component.translatable("screen.academy.misaka_net_perm_self_locked").string
+
             else ->
                 Component.translatable("screen.academy.misaka_net_perm_action_hint").string
         }
@@ -493,28 +529,32 @@ internal object MisakaPanelManageUi {
             else -> 0.88f
         }
         return LinearLayoutWidget().apply {
+            lp {
+                widthMode(SizeMode.MATCH_PARENT)
+                height(MisakaNetworkPanelScreen.LIST_ITEM_HEIGHT)
+            }
+
             orientation = Orientation.HORIZONTAL
             spacing = MisakaNetworkPanelScreen.SPACING_MICRO
             isClickable = false
-            layoutParams = LinearLayoutWidget.LayoutParams()
-                .widthMode(SizeMode.MATCH_PARENT)
-                .height(MisakaNetworkPanelScreen.LIST_ITEM_HEIGHT)
-            addChild("name", memberCell(name, 0.42f, alpha, header))
-            addChild("role", memberCell(role, 0.22f, alpha, header))
-            addChild("perms", memberCell(perms, 0.36f, alpha, header))
+            add("name", memberCell(name, 0.42f, alpha, header))
+            add("role", memberCell(role, 0.22f, alpha, header))
+            add("perms", memberCell(perms, 0.36f, alpha, header))
         }
     }
 
-    private fun memberCell(text: String, weight: Float, alpha: Float, header: Boolean): TextWidget {
+    private fun memberCell(text: String, cellWeight: Float, alpha: Float, header: Boolean): TextWidget {
         return TextWidget(text).apply {
+            lp {
+                weight(cellWeight)
+                width(0f)
+                heightMode(SizeMode.MATCH_PARENT)
+                gravity(Gravity.CENTER_VERTICAL)
+            }
+
             gravity = Gravity.CENTER_VERTICAL
             textSize = 8f * (if (header) 0.65f else 0.7f)
             this.alpha = alpha
-            layoutParams = LinearLayoutWidget.LayoutParams()
-                .weight(weight)
-                .width(0f)
-                .heightMode(SizeMode.MATCH_PARENT)
-                .gravity(Gravity.CENTER_VERTICAL)
         }
     }
 
@@ -522,136 +562,161 @@ internal object MisakaPanelManageUi {
 
         return MisakaPanelLayouts.tabColumn {
             host.networkTotalMskLabel = TextWidget(formatSupply(host)).apply {
+                lp {
+                    widthMode(SizeMode.MATCH_PARENT)
+                    height(10f)
+                }
+
                 textSize = 8f * (0.75f)
                 alpha = 0.82f
-                layoutParams = LinearLayoutWidget.LayoutParams()
-                    .widthMode(SizeMode.MATCH_PARENT)
-                    .height(10f)
             }
-            addChild("total_msk", host.networkTotalMskLabel)
+            add("total_msk", host.networkTotalMskLabel)
             host.networkDemandLabel = TextWidget(formatDemand(host)).apply {
+                lp {
+                    widthMode(SizeMode.MATCH_PARENT)
+                    height(10f)
+                }
+
                 textSize = 8f * (0.75f)
                 alpha = 0.82f
-                layoutParams = LinearLayoutWidget.LayoutParams()
-                    .widthMode(SizeMode.MATCH_PARENT)
-                    .height(10f)
             }
-            addChild("demand_msk", host.networkDemandLabel)
+            add("demand_msk", host.networkDemandLabel)
             host.networkSatisfactionLabel = TextWidget(formatSatisfaction(host)).apply {
+                lp {
+                    widthMode(SizeMode.MATCH_PARENT)
+                    height(10f)
+                }
+
                 textSize = 8f * (0.75f)
                 alpha = 0.82f
-                layoutParams = LinearLayoutWidget.LayoutParams()
-                    .widthMode(SizeMode.MATCH_PARENT)
-                    .height(10f)
             }
-            addChild("satisfaction", host.networkSatisfactionLabel)
-            addChild("header", sisterColumnsRow(
-                Component.translatable("screen.academy.misaka_net_col_serial").string,
-                Component.translatable("screen.academy.misaka_net_col_perception").string,
-                Component.translatable("screen.academy.misaka_net_col_msk").string,
-                Component.translatable("screen.academy.misaka_net_col_node").string,
-                Component.translatable("screen.academy.misaka_net_col_coverage").string,
-                Component.translatable("screen.academy.misaka_net_col_status").string,
-                header = true
-            ).also { it.isClickable = false })
-            addChild("header_rule", FillWidget(MisakaNetworkPanelScreen.PRIMARY_FOREGROUND).apply {
+            add("satisfaction", host.networkSatisfactionLabel)
+            add(
+                "header", sisterColumnsRow(
+                    Component.translatable("screen.academy.misaka_net_col_serial").string,
+                    Component.translatable("screen.academy.misaka_net_col_perception").string,
+                    Component.translatable("screen.academy.misaka_net_col_msk").string,
+                    Component.translatable("screen.academy.misaka_net_col_node").string,
+                    Component.translatable("screen.academy.misaka_net_col_coverage").string,
+                    Component.translatable("screen.academy.misaka_net_col_status").string,
+                    header = true
+                ).also { it.isClickable = false })
+            fill(MisakaNetworkPanelScreen.PRIMARY_FOREGROUND, "header_rule") {
+                lp {
+                    widthMode(SizeMode.MATCH_PARENT)
+                    height(1f)
+                }
+
                 alpha = 0.35f
                 isClickable = false
-                layoutParams = LinearLayoutWidget.LayoutParams()
-                    .widthMode(SizeMode.MATCH_PARENT)
-                    .height(1f)
-            })
+            }
 
             host.emptySistersLabel = TextWidget(
                 Component.translatable("screen.academy.misaka_net_empty").string
             ).apply {
+                lp {
+                    widthMode(SizeMode.MATCH_PARENT)
+                    height(MisakaNetworkPanelScreen.LIST_ITEM_HEIGHT)
+                }
+
                 textSize = 8f * (0.75f)
                 alpha = 0.7f
                 visibility = Widget.Visibility.GONE
-                layoutParams = LinearLayoutWidget.LayoutParams()
-                    .widthMode(SizeMode.MATCH_PARENT)
-                    .height(MisakaNetworkPanelScreen.LIST_ITEM_HEIGHT)
             }
-            addChild("empty", host.emptySistersLabel)
+            add("empty", host.emptySistersLabel)
 
             host.sistersRows = LinearLayoutWidget().apply {
+                lp {
+                    widthMode(SizeMode.MATCH_PARENT)
+                    heightMode(SizeMode.WRAP_CONTENT)
+                }
+
                 orientation = Orientation.VERTICAL
                 spacing = MisakaNetworkPanelScreen.SPACING_MICRO
                 isClickable = false
-                layoutParams = FrameLayoutWidget.LayoutParams()
-                    .widthMode(SizeMode.MATCH_PARENT)
-                    .heightMode(SizeMode.WRAP_CONTENT)
             }
-            addChild(
+            add(
                 "rows_scroll",
                 MisakaPanelLayouts.scrollBody {
-                    addChild("rows", host.sistersRows)
+                    add("rows", host.sistersRows)
                 }
             )
             refreshSisterRows(host)
 
             val selectionRow = LinearLayoutWidget().apply {
+                lp {
+                    widthMode(SizeMode.MATCH_PARENT)
+                    height(MisakaNetworkPanelScreen.INFO_ROW_HEIGHT)
+                    marginTop(MisakaNetworkPanelScreen.SPACING_MINOR)
+                }
+
                 orientation = Orientation.HORIZONTAL
                 spacing = MisakaNetworkPanelScreen.SPACING_MINOR
-                layoutParams = LinearLayoutWidget.LayoutParams()
-                    .widthMode(SizeMode.MATCH_PARENT)
-                    .height(MisakaNetworkPanelScreen.INFO_ROW_HEIGHT)
-                    .marginTop(MisakaNetworkPanelScreen.SPACING_MINOR)
             }
             val selectionLabel = TextWidget(selectionText(host)).apply {
+                lp {
+                    weight(1f)
+                    height(10f)
+                    gravity(Gravity.CENTER_VERTICAL)
+                }
+
                 gravity = Gravity.CENTER_VERTICAL
                 textSize = 8f * (0.7f)
                 alpha = 0.78f
-                layoutParams = LinearLayoutWidget.LayoutParams()
-                    .weight(1f)
-                    .height(10f)
-                    .gravity(Gravity.CENTER_VERTICAL)
             }
             host.sisterSelectionLabel = selectionLabel
-            selectionRow.addChild("selection", selectionLabel)
+            selectionRow.add("selection", selectionLabel)
             val disconnectButton = host.textActionButton(
                 Component.translatable("screen.academy.misaka_net_disconnect").string
             ) {
                 sendDisconnect(host)
             }.apply {
-                layoutParams = LinearLayoutWidget.LayoutParams()
-                    .width(DISCONNECT_BUTTON_WIDTH)
-                    .height(MisakaNetworkPanelScreen.INFO_ROW_HEIGHT)
+                lp {
+                    width(DISCONNECT_BUTTON_WIDTH)
+                    height(MisakaNetworkPanelScreen.INFO_ROW_HEIGHT)
+                }
             }
             host.sisterDisconnectButton = disconnectButton
-            selectionRow.addChild("disconnect", disconnectButton)
-            addChild("selection_row", selectionRow)
+            selectionRow.add("disconnect", disconnectButton)
+            add("selection_row", selectionRow)
             refreshSisterSelection(host)
 
             val pager = LinearLayoutWidget().apply {
+                lp {
+                    widthMode(SizeMode.MATCH_PARENT)
+                    height(MisakaNetworkPanelScreen.LIST_ITEM_HEIGHT)
+                }
+
                 orientation = Orientation.HORIZONTAL
                 spacing = MisakaNetworkPanelScreen.SPACING_MINOR
-                layoutParams = LinearLayoutWidget.LayoutParams()
-                    .widthMode(SizeMode.MATCH_PARENT)
-                    .height(MisakaNetworkPanelScreen.LIST_ITEM_HEIGHT)
             }
-            addChild("pager", pager)
-            pager.addChild("prev", host.textActionButton(
+            add("pager", pager)
+            pager.add(
+                "prev", host.textActionButton(
                 Component.translatable("screen.academy.misaka_net_prev").string
             ) {
                 if (host.managePageIndex > 0) {
                     requestManagePage(host, host.managePageIndex - 1)
                 }
             }.apply {
-                layoutParams = LinearLayoutWidget.LayoutParams()
-                    .weight(1f)
-                    .heightMode(SizeMode.MATCH_PARENT)
+                lp {
+                    weight(1f)
+                    heightMode(SizeMode.MATCH_PARENT)
+                }
             })
             host.pageLabel = TextWidget("1/1").apply {
+                lp {
+                    weight(1f)
+                    height(10f)
+                    gravity(Gravity.CENTER)
+                }
+
                 gravity = Gravity.CENTER
                 textSize = 8f * (0.75f)
-                layoutParams = LinearLayoutWidget.LayoutParams()
-                    .weight(1f)
-                    .height(10f)
-                    .gravity(Gravity.CENTER)
             }
-            pager.addChild("page", host.pageLabel)
-            pager.addChild("next", host.textActionButton(
+            pager.add("page", host.pageLabel)
+            pager.add(
+                "next", host.textActionButton(
                 Component.translatable("screen.academy.misaka_net_next").string
             ) {
                 val maxPage = if (host.manageTotalCount <= 0) {
@@ -663,9 +728,10 @@ internal object MisakaPanelManageUi {
                     requestManagePage(host, host.managePageIndex + 1)
                 }
             }.apply {
-                layoutParams = LinearLayoutWidget.LayoutParams()
-                    .weight(1f)
-                    .heightMode(SizeMode.MATCH_PARENT)
+                lp {
+                    weight(1f)
+                    heightMode(SizeMode.MATCH_PARENT)
+                }
             })
         }
     }
@@ -676,7 +742,7 @@ internal object MisakaPanelManageUi {
         }
         host.sistersRows.clearChildren()
         for (item in host.manageSisters) {
-            host.sistersRows.addChild("sister_${item.misakaUuid()}", sisterRow(host, item))
+            host.sistersRows.add("sister_${item.misakaUuid()}", sisterRow(host, item))
         }
     }
 
@@ -688,8 +754,10 @@ internal object MisakaPanelManageUi {
         val status = when {
             item.incapacitated() ->
                 Component.translatable("screen.academy.misaka_net_incapacitated").string
+
             item.starving() ->
                 Component.translatable("screen.academy.misaka_net_starving").string
+
             else ->
                 Component.translatable("screen.academy.misaka_net_status_ok").string
         }
@@ -700,16 +768,18 @@ internal object MisakaPanelManageUi {
         }
 
         return ButtonWidget().apply {
+            lp {
+                widthMode(SizeMode.MATCH_PARENT)
+                height(MisakaNetworkPanelScreen.LIST_ITEM_HEIGHT)
+            }
+
             background = sisterRowBackground(selected)
-            layoutParams = LinearLayoutWidget.LayoutParams()
-                .widthMode(SizeMode.MATCH_PARENT)
-                .height(MisakaNetworkPanelScreen.LIST_ITEM_HEIGHT)
             onClickListener = OnClickListener {
                 host.selectedSisterUuid =
                     if (item.misakaUuid() == host.selectedSisterUuid) null else item.misakaUuid()
                 refreshSisterSelection(host, rebuildRows = true)
             }
-            addChild(
+            add(
                 "cols",
                 sisterColumnsRow(
                     Component.translatable("screen.academy.misaka_serial_value", item.serial()).string,
@@ -722,10 +792,11 @@ internal object MisakaPanelManageUi {
                     coverageAccent = !item.inCoverage(),
                     statusAccent = item.incapacitated() || item.starving()
                 ).apply {
-                    layoutParams = FrameLayoutWidget.LayoutParams()
-                        .sizeMode(SizeMode.MATCH_PARENT)
-                        .paddingHorizontal(2f)
-                        .gravity(Gravity.CENTER_VERTICAL)
+                    lp {
+                        matchParent()
+                        paddingHorizontal(2f)
+                        gravity(Gravity.CENTER_VERTICAL)
+                    }
                 }
             )
         }
@@ -809,38 +880,49 @@ internal object MisakaPanelManageUi {
         statusAccent: Boolean = false
     ): LinearLayoutWidget {
         val row = LinearLayoutWidget().apply {
+            lp {
+                widthMode(SizeMode.MATCH_PARENT)
+                height(if (header) 10f else MisakaNetworkPanelScreen.LIST_ITEM_HEIGHT)
+            }
+
             orientation = Orientation.HORIZONTAL
             spacing = MisakaNetworkPanelScreen.SPACING_MINOR
-            layoutParams = LinearLayoutWidget.LayoutParams()
-                .widthMode(SizeMode.MATCH_PARENT)
-                .height(if (header) 10f else MisakaNetworkPanelScreen.LIST_ITEM_HEIGHT)
         }
-        fun cell(text: String, width: Float, accent: Boolean = false): TextWidget = TextWidget(text).apply {
+
+        fun cell(text: String, cellWidth: Float, accent: Boolean = false): TextWidget = TextWidget(text).apply {
+            lp {
+                width(cellWidth)
+                height(10f)
+                gravity(Gravity.CENTER_VERTICAL)
+            }
+
             gravity = Gravity.CENTER_VERTICAL
             textSize = 8f * (0.7f)
             alpha = if (header) 0.62f else if (accent) 1f else 0.9f
             if (accent) {
-                rgb(((MisakaNetworkPanelScreen.ACCENT_WARNING shr 16) and 0xFF) / 255f, ((MisakaNetworkPanelScreen.ACCENT_WARNING shr 8) and 0xFF) / 255f, (MisakaNetworkPanelScreen.ACCENT_WARNING and 0xFF) / 255f)
+                rgb(
+                    ((MisakaNetworkPanelScreen.ACCENT_WARNING shr 16) and 0xFF) / 255f,
+                    ((MisakaNetworkPanelScreen.ACCENT_WARNING shr 8) and 0xFF) / 255f,
+                    (MisakaNetworkPanelScreen.ACCENT_WARNING and 0xFF) / 255f
+                )
             }
-            layoutParams = LinearLayoutWidget.LayoutParams()
-                .width(width)
-                .height(10f)
-                .gravity(Gravity.CENTER_VERTICAL)
         }
-        row.addChild("serial", cell(serial, MisakaNetworkPanelScreen.COL_SERIAL))
-        row.addChild("perception", cell(perception, MisakaNetworkPanelScreen.COL_PERCEPTION))
-        row.addChild("msk", cell(msk, MisakaNetworkPanelScreen.COL_MSK))
-        row.addChild("node", TextWidget(node).apply {
+        row.add("serial", cell(serial, MisakaNetworkPanelScreen.COL_SERIAL))
+        row.add("perception", cell(perception, MisakaNetworkPanelScreen.COL_PERCEPTION))
+        row.add("msk", cell(msk, MisakaNetworkPanelScreen.COL_MSK))
+        row.text(node, "node") {
+            lp {
+                weight(1f)
+                height(10f)
+                gravity(Gravity.CENTER_VERTICAL)
+            }
+
             gravity = Gravity.CENTER_VERTICAL
             textSize = 8f * (0.7f)
             alpha = if (header) 0.62f else 0.9f
-            layoutParams = LinearLayoutWidget.LayoutParams()
-                .weight(1f)
-                .height(10f)
-                .gravity(Gravity.CENTER_VERTICAL)
-        })
-        row.addChild("coverage", cell(coverage, MisakaNetworkPanelScreen.COL_COVERAGE, coverageAccent))
-        row.addChild("status", cell(status, MisakaNetworkPanelScreen.COL_STATUS, statusAccent))
+        }
+        row.add("coverage", cell(coverage, MisakaNetworkPanelScreen.COL_COVERAGE, coverageAccent))
+        row.add("status", cell(status, MisakaNetworkPanelScreen.COL_STATUS, statusAccent))
         return row
     }
 
@@ -849,25 +931,29 @@ internal object MisakaPanelManageUi {
             host.allocatedLabel = TextWidget(
                 Component.translatable("screen.academy.misaka_net_allocated", 0).string
             ).apply {
+                lp {
+                    widthMode(SizeMode.MATCH_PARENT)
+                    height(10f)
+                }
+
                 textSize = 8f * (0.75f)
                 alpha = 0.82f
-                layoutParams = LinearLayoutWidget.LayoutParams()
-                    .widthMode(SizeMode.MATCH_PARENT)
-                    .height(10f)
             }
-            addChild("allocated", host.allocatedLabel)
-            addChild(
+            add("allocated", host.allocatedLabel)
+            add(
                 "rows_scroll",
                 MisakaPanelLayouts.scrollBody {
                     host.allocRowsHost = LinearLayoutWidget().apply {
+                        lp {
+                            widthMode(SizeMode.MATCH_PARENT)
+                            heightMode(SizeMode.WRAP_CONTENT)
+                        }
+
                         orientation = Orientation.VERTICAL
                         spacing = MisakaNetworkPanelScreen.SPACING_MINOR
                         isClickable = false
-                        layoutParams = LinearLayoutWidget.LayoutParams()
-                            .widthMode(SizeMode.MATCH_PARENT)
-                            .heightMode(SizeMode.WRAP_CONTENT)
                     }
-                    addChild("alloc_rows", host.allocRowsHost)
+                    add("alloc_rows", host.allocRowsHost)
                 }
             )
         }
@@ -882,15 +968,18 @@ internal object MisakaPanelManageUi {
         host.allocRowsHost.clearChildren()
 
         if (!host.manageIntegrated) {
-            host.allocRowsHost.addChild("locked", TextWidget(
-                Component.translatable("screen.academy.misaka_net_alloc_locked_unintegrated").string
-            ).apply {
+            host.allocRowsHost.text(
+                Component.translatable("screen.academy.misaka_net_alloc_locked_unintegrated").string,
+                "locked"
+            ) {
+                lp {
+                    widthMode(SizeMode.MATCH_PARENT)
+                    heightMode(SizeMode.WRAP_CONTENT)
+                }
+
                 textSize = 8f * (0.72f)
                 alpha = 0.78f
-                layoutParams = LinearLayoutWidget.LayoutParams()
-                    .widthMode(SizeMode.MATCH_PARENT)
-                    .heightMode(SizeMode.WRAP_CONTENT)
-            })
+            }
             if (host.allocatedLabelInitialized) {
                 host.allocatedLabel.text = Component.translatable(
                     "screen.academy.misaka_net_allocated",
@@ -906,14 +995,14 @@ internal object MisakaPanelManageUi {
             }
         }
         for (member in host.manageMembers) {
-            host.allocRowsHost.addChild(
+            host.allocRowsHost.add(
                 "player_${member.playerUuid()}",
                 allocPlayerRow(host, member.playerUuid(), member.name())
             )
         }
         for ((uuid, _) in host.localPlayerPercents.toList()) {
             if (host.manageMembers.none { it.playerUuid() == uuid }) {
-                host.allocRowsHost.addChild(
+                host.allocRowsHost.add(
                     "player_$uuid",
                     allocPlayerRow(host, uuid, uuid.toString().take(8))
                 )
@@ -929,79 +1018,93 @@ internal object MisakaPanelManageUi {
 
     fun allocPlayerRow(host: MisakaPanelHost, playerUuid: UUID, displayName: String): FrameLayoutWidget {
         val row = FrameLayoutWidget().apply {
+            lp {
+                widthMode(SizeMode.MATCH_PARENT)
+                height(MisakaNetworkPanelScreen.ALLOC_ROW_HEIGHT)
+            }
+
             background = ColorDrawable(MisakaNetworkPanelScreen.ROW_PLANE)
-            layoutParams = LinearLayoutWidget.LayoutParams()
-                .widthMode(SizeMode.MATCH_PARENT)
-                .height(MisakaNetworkPanelScreen.ALLOC_ROW_HEIGHT)
         }
         val column = LinearLayoutWidget().apply {
+            lp {
+                matchParent()
+                padding(4f, 3f)
+                gravity(Gravity.CENTER_VERTICAL)
+            }
+
             orientation = Orientation.VERTICAL
             spacing = MisakaNetworkPanelScreen.SPACING_MICRO
-            layoutParams = FrameLayoutWidget.LayoutParams()
-                .sizeMode(SizeMode.MATCH_PARENT)
-                .padding(4f, 3f)
-                .gravity(Gravity.CENTER_VERTICAL)
         }
-        row.addChild("column", column)
+        row.add("column", column)
 
         val heading = LinearLayoutWidget().apply {
+            lp {
+                widthMode(SizeMode.MATCH_PARENT)
+                height(MisakaNetworkPanelScreen.INPUT_HEIGHT)
+            }
+
             orientation = Orientation.HORIZONTAL
             spacing = MisakaNetworkPanelScreen.SPACING_MINOR
-            layoutParams = LinearLayoutWidget.LayoutParams()
-                .widthMode(SizeMode.MATCH_PARENT)
-                .height(MisakaNetworkPanelScreen.INPUT_HEIGHT)
         }
-        column.addChild("heading", heading)
-        heading.addChild("label", TextWidget(displayName).apply {
+        column.add("heading", heading)
+        heading.text(displayName, "label") {
+            lp {
+                weight(1f)
+                height(MisakaNetworkPanelScreen.INPUT_HEIGHT)
+                gravity(Gravity.CENTER_VERTICAL)
+            }
+
             gravity = Gravity.CENTER_VERTICAL
             textSize = 8f * (0.7f)
-            layoutParams = LinearLayoutWidget.LayoutParams()
-                .weight(1f)
-                .height(MisakaNetworkPanelScreen.INPUT_HEIGHT)
-                .gravity(Gravity.CENTER_VERTICAL)
-        })
+        }
 
         val valueGroup = LinearLayoutWidget().apply {
+            lp {
+                height(MisakaNetworkPanelScreen.INPUT_HEIGHT)
+                gravity(Gravity.CENTER_VERTICAL)
+            }
+
             orientation = Orientation.HORIZONTAL
             spacing = 1f
-            layoutParams = LinearLayoutWidget.LayoutParams()
-                .height(MisakaNetworkPanelScreen.INPUT_HEIGHT)
-                .gravity(Gravity.CENTER_VERTICAL)
         }
-        heading.addChild("value", valueGroup)
+        heading.add("value", valueGroup)
 
         val input = TextInputWidget(3).apply {
+            lp {
+                size(MisakaNetworkPanelScreen.INPUT_WIDTH, MisakaNetworkPanelScreen.INPUT_HEIGHT)
+                gravity(Gravity.CENTER)
+            }
+
             setInputValidator { text -> text.isEmpty() || text.all { it.isDigit() } }
             text = (host.localPlayerPercents[playerUuid] ?: 0).toString()
-            layoutParams = LinearLayoutWidget.LayoutParams()
-                .size(MisakaNetworkPanelScreen.INPUT_WIDTH, MisakaNetworkPanelScreen.INPUT_HEIGHT)
-                .gravity(Gravity.CENTER)
         }
         host.allocInputs[playerUuid] = input
-        valueGroup.addChild("input", input)
-        valueGroup.addChild("pct", TextWidget(
-            Component.translatable("screen.academy.misaka_net_pct").string
-        ).apply {
+        valueGroup.add("input", input)
+        valueGroup.text(Component.translatable("screen.academy.misaka_net_pct").string, "pct") {
+            lp {
+                size(MisakaNetworkPanelScreen.PCT_WIDTH, MisakaNetworkPanelScreen.INPUT_HEIGHT)
+                gravity(Gravity.CENTER)
+            }
+
             textSize = 8f * (0.7f)
             alpha = 0.82f
-            layoutParams = LinearLayoutWidget.LayoutParams()
-                .size(MisakaNetworkPanelScreen.PCT_WIDTH, MisakaNetworkPanelScreen.INPUT_HEIGHT)
-                .gravity(Gravity.CENTER)
-        })
+        }
 
         val seek = AllocSeekBar().apply {
+            lp {
+                widthMode(SizeMode.MATCH_PARENT)
+                height(MisakaNetworkPanelScreen.SLIDER_HEIGHT)
+            }
+
             setMin(0f)
             setMax(100f)
             setProgress((host.localPlayerPercents[playerUuid] ?: 0).toFloat())
             setKeyProgressIncrement(1)
             setBackgroundColor(MisakaNetworkPanelScreen.SLIDER_TRACK)
             setProgressColor(MisakaNetworkPanelScreen.PRIMARY_FOREGROUND)
-            layoutParams = LinearLayoutWidget.LayoutParams()
-                .widthMode(SizeMode.MATCH_PARENT)
-                .height(MisakaNetworkPanelScreen.SLIDER_HEIGHT)
         }
         host.allocSeekBars[playerUuid] = seek
-        column.addChild("seek", seek)
+        column.add("seek", seek)
 
         seek.setOnSeekBarChangeListener(object : SeekBarWidget.OnSeekBarChangeListener {
             override fun onProgressChanged(seekBar: SeekBarWidget, progress: Float, fromUser: Boolean) {
@@ -1040,7 +1143,7 @@ internal object MisakaPanelManageUi {
 
     fun setLocalPlayerPercent(host: MisakaPanelHost, playerUuid: UUID, requested: Int) {
         val others = MisakaNetworkAllocations.sum(host.localPlayerPercents) -
-            (host.localPlayerPercents[playerUuid] ?: 0)
+                (host.localPlayerPercents[playerUuid] ?: 0)
         host.localPlayerPercents[playerUuid] = max(0, minOf(100 - others, requested))
         if (host.allocatedLabelInitialized) {
             host.allocatedLabel.text = Component.translatable(
@@ -1134,20 +1237,25 @@ internal object MisakaPanelManageUi {
 
     fun tabButton(host: MisakaPanelHost, text: String, tab: MisakaPanelManageTab): ButtonWidget {
         val button = ButtonWidget().apply {
+            lp {
+                weight(1f)
+                heightMode(SizeMode.MATCH_PARENT)
+            }
+
             background = host.actionBackground(host.manageTab == tab)
-            layoutParams = LinearLayoutWidget.LayoutParams()
-                .weight(1f)
-                .heightMode(SizeMode.MATCH_PARENT)
             onClickListener = { host.showManageTab(tab) }
         }
-        button.addChild("label", TextWidget(text).apply {
+
+        button.text(text, "label") {
+            lp {
+                matchParent()
+                gravity(Gravity.CENTER)
+            }
+
             gravity = Gravity.CENTER
             textSize = 8f * (0.75f)
             alpha = 0.82f
-            layoutParams = FrameLayoutWidget.LayoutParams()
-                .sizeMode(SizeMode.MATCH_PARENT)
-                .gravity(Gravity.CENTER)
-        })
+        }
         return button
     }
 }

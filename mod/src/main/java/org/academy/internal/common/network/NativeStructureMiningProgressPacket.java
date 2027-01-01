@@ -1,7 +1,6 @@
 package org.academy.internal.common.network;
 
 import io.netty.buffer.ByteBuf;
-import net.minecraft.client.multiplayer.ClientPacketListener;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.network.codec.StreamCodec;
@@ -12,21 +11,17 @@ import org.academy.internal.client.structure.NativeStructureMiningClient;
 import org.academy.internal.common.structure.space.NativeStructureDimensions;
 import org.misaka.MisakaNetworkClient;
 import org.misaka.MisakaNetworkServer;
-import org.misaka.api.common.network.ThreadType;
-import org.misaka.api.common.network.annotation.PacketTarget;
+import org.misaka.api.client.network.ClientReceiveContext;
 import org.misaka.api.common.network.annotation.SubscribePacket;
-import org.misaka.api.common.network.packet.Packet;
-import org.misaka.api.common.network.packet.PacketType;
+import org.misaka.api.common.network.packet.Clientbound;
 
 import java.util.Objects;
 import java.util.UUID;
 
-@PacketTarget(ThreadType.CLIENT)
-public final class NativeStructureMiningProgressPacket extends Packet<ClientPacketListener, NativeStructureMiningProgressPacket> {
-    public enum Status { STARTED, PROGRESS, READY, COMPLETED, ABORTED, REJECTED }
-
+public final class NativeStructureMiningProgressPacket implements Clientbound {
     public static final StreamCodec<ByteBuf, NativeStructureMiningProgressPacket> CODEC = new StreamCodec<>() {
-        @Override public NativeStructureMiningProgressPacket decode(ByteBuf input) {
+        @Override
+        public NativeStructureMiningProgressPacket decode(ByteBuf input) {
             var buffer = new FriendlyByteBuf(input);
             long requestId = buffer.readLong();
             long updateSequence = buffer.readLong();
@@ -38,12 +33,14 @@ public final class NativeStructureMiningProgressPacket extends Packet<ClientPack
             int stateId = buffer.readInt();
             int stage = buffer.readByte();
             int status = buffer.readUnsignedByte();
-            if (status >= Status.values().length || buffer.isReadable()) throw new IllegalArgumentException("Invalid mining update payload");
+            if (status >= Status.values().length || buffer.isReadable())
+                throw new IllegalArgumentException("Invalid mining update payload");
             return new NativeStructureMiningProgressPacket(requestId, updateSequence, breaker, reference,
                     runtimeId, position, stateId, stage, Status.values()[status]);
         }
 
-        @Override public void encode(ByteBuf output, NativeStructureMiningProgressPacket packet) {
+        @Override
+        public void encode(ByteBuf output, NativeStructureMiningProgressPacket packet) {
             var buffer = new FriendlyByteBuf(output);
             buffer.writeLong(packet.requestId);
             buffer.writeLong(packet.updateSequence);
@@ -66,7 +63,6 @@ public final class NativeStructureMiningProgressPacket extends Packet<ClientPack
     private final UUID runtimeId;
     private final BlockPos localPosition;
     private final Status status;
-
     public NativeStructureMiningProgressPacket(long requestId, long updateSequence, int breakerEntityId,
                                                StructureRef reference, UUID runtimeId, BlockPos localPosition,
                                                int stateId, int stage, Status status) {
@@ -86,16 +82,6 @@ public final class NativeStructureMiningProgressPacket extends Packet<ClientPack
         this.stage = stage;
     }
 
-    public long requestId() { return requestId; }
-    public long updateSequence() { return updateSequence; }
-    public int breakerEntityId() { return breakerEntityId; }
-    public StructureRef reference() { return reference; }
-    public UUID runtimeId() { return runtimeId; }
-    public BlockPos localPosition() { return localPosition; }
-    public int stateId() { return stateId; }
-    public int stage() { return stage; }
-    public Status status() { return status; }
-
     public static void send(ServerPlayer recipient, long requestId, long updateSequence, int breakerEntityId,
                             StructureRef reference, UUID runtimeId, BlockPos localPosition,
                             int stateId, int stage, Status status) {
@@ -109,13 +95,48 @@ public final class NativeStructureMiningProgressPacket extends Packet<ClientPack
         MisakaNetworkClient.NETWORK_MANAGER.register(Client.class);
     }
 
-    @Override public PacketType<ClientPacketListener, NativeStructureMiningProgressPacket> getPacketType() {
-        return PacketTypes.NATIVE_STRUCTURE_MINING_PROGRESS.get();
+    public long requestId() {
+        return requestId;
     }
 
+    public long updateSequence() {
+        return updateSequence;
+    }
+
+    public int breakerEntityId() {
+        return breakerEntityId;
+    }
+
+    public StructureRef reference() {
+        return reference;
+    }
+
+    public UUID runtimeId() {
+        return runtimeId;
+    }
+
+    public BlockPos localPosition() {
+        return localPosition;
+    }
+
+    public int stateId() {
+        return stateId;
+    }
+
+    public int stage() {
+        return stage;
+    }
+
+    public Status status() {
+        return status;
+    }
+
+    public enum Status {STARTED, PROGRESS, READY, COMPLETED, ABORTED, REJECTED}
+
     public static final class Client {
-        @SubscribePacket public static void handle(NativeStructureMiningProgressPacket packet) {
-            NativeStructureMiningClient.accept(packet);
+        @SubscribePacket
+        public static void handle(NativeStructureMiningProgressPacket packet, ClientReceiveContext received) {
+            NativeStructureMiningClient.accept(packet, received);
         }
     }
 }

@@ -1,16 +1,16 @@
 package org.academy.internal.common.ability.program;
 
-import org.academy.api.common.ability.program.registry.CommonProgramNodeIds;
 import com.google.gson.JsonObject;
 import com.mojang.serialization.JsonOps;
 import net.minecraft.resources.Identifier;
 import org.academy.api.common.ability.program.*;
+import org.academy.api.common.ability.program.compile.ProgramBookCodec;
+import org.academy.api.common.ability.program.registry.CommonProgramNodeIds;
 import org.academy.api.common.structure.StructureRef;
 import org.academy.api.common.structure.upgrade.StructureOrientation;
 import org.academy.internal.common.ability.accelerator.program.AcceleratorProgramCapabilities;
 import org.academy.internal.common.ability.aeromanip.program.AeromanipProgramCapabilities;
 import org.academy.internal.common.ability.electromaster.program.ElectromasterProgramCapabilities;
-import org.academy.api.common.ability.program.compile.ProgramBookCodec;
 import org.academy.internal.common.ability.program.registry.*;
 import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.Test;
@@ -27,6 +27,84 @@ class ProgramStructureOrientationNodesTest {
     private static final ProgramStructureControl CONTROL = new ProgramStructureControl(new StructureRef(
             UUID.randomUUID(), Identifier.parse("minecraft:overworld"), Identifier.parse("academy:test"), 1),
             UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID());
+
+    private static ProgramGraph graph(String category, boolean extended) {
+        var host = new JsonObject();
+        host.addProperty("dimension", "minecraft:overworld");
+        host.addProperty("x", 10);
+        host.addProperty("y", 64);
+        host.addProperty("z", 10);
+        var nodes = new ArrayList<>(List.of(
+                new ProgramGraph.Node(0, BaseAbilityProgramDefinition.entryId(Identifier.parse("academy:" + category)), 1, new JsonObject()),
+                new ProgramGraph.Node(1, CommonProgramNodeIds.BLOCK_POSITION_CONSTANT, 1, host),
+                new ProgramGraph.Node(2, id(category, "extract"), 1, new JsonObject()),
+                new ProgramGraph.Node(3, id(category, "control"), 1, new JsonObject()),
+                new ProgramGraph.Node(4, id(category, "rotate"), 1, new JsonObject())));
+        var edges = new ArrayList<>(List.of(edge(0, "flow", 2, "flow"), edge(2, "flow", 3, "flow"),
+                edge(3, "flow", 4, "flow"), edge(1, "position", 2, "host"),
+                edge(2, "structure", 3, "structure"), edge(3, "control", 4, "control")));
+        if (extended) {
+            var axis = new JsonObject();
+            axis.addProperty("x", 0);
+            axis.addProperty("y", 1);
+            axis.addProperty("z", 0);
+            nodes.add(new ProgramGraph.Node(5, id(category, "reset_orientation"), 1, ProgramStructureOrientationNodes.resetDefaults()));
+            nodes.add(new ProgramGraph.Node(6, CommonProgramNodeIds.DIRECTION_CONSTANT, 1, axis));
+            nodes.add(new ProgramGraph.Node(7, id(category, "spin"), 1, ProgramStructureOrientationNodes.spinDefaults()));
+            edges.addAll(List.of(edge(4, "flow", 5, "flow"), edge(5, "flow", 7, "flow"),
+                    edge(3, "control", 5, "control"), edge(3, "control", 7, "control"), edge(6, "direction", 7, "axis")));
+        }
+        return new ProgramGraph(nodes, edges);
+    }
+
+    private static ProgramGraph.Edge edge(int from, String output, int to, String input) {
+        return new ProgramGraph.Edge(new ProgramGraph.Endpoint(from, output), new ProgramGraph.Endpoint(to, input));
+    }
+
+    private static ProgramInputView inputs(ProgramStructureControl control) {
+        return new ProgramInputView(Map.of("control", List.of(new ProgramValue<>(ProgramValueTypes.STRUCTURE_CONTROL, control)),
+                "axis", List.of(new ProgramValue<>(ProgramValueTypes.DIRECTION, new ProgramDirection(0, 1, 0)))));
+    }
+
+    private static ProgramVmContext context(ProgramStructureOrientationRuntime runtime, Map<String, Object> state) {
+        return new ProgramVmContext(10, new HashMap<>(), state, new ProgramExecutionFrame(new ProgramActionTransaction(), runtime));
+    }
+
+    private static ProgramValue<?> result() {
+        return new ProgramValue<>(ProgramValueTypes.STRUCTURE_OPERATION_RESULT, ProgramStructureOperationResult.completed("fixture"));
+    }
+
+    private static Identifier id(String category, String action) {
+        return Identifier.parse("academy:program/" + category + "/action/structure/" + action);
+    }
+
+    private static Identifier capability(String category) {
+        return switch (category) {
+            case "accelerator" -> AcceleratorProgramCapabilities.STRUCTURE;
+            case "electromaster" -> ElectromasterProgramCapabilities.STRUCTURE;
+            default -> AeromanipProgramCapabilities.STRUCTURE;
+        };
+    }
+
+    private static AbilityProgramDefinition definition(String category) {
+        return DeclaredProgramDefinitionFixture.require(Identifier.parse("academy:" + category));
+    }
+
+    private static Object configuration(String category, Identifier nodeId) {
+        var definition = definition(category);
+        return type(definition, nodeId).configurationCodec().parse(JsonOps.INSTANCE,
+                assertEntry(definition.editorCatalog(), nodeId).defaultConfiguration()).getOrThrow();
+    }
+
+    @SuppressWarnings("unchecked")
+    private static ProgramNodeType<Object> type(AbilityProgramDefinition definition, Identifier nodeId) {
+        return (ProgramNodeType<Object>) assertNode(definition.nodeLookup(), nodeId);
+    }
+
+    @SuppressWarnings("unchecked")
+    private static ProgramNodeExecutor<Object> executor(AbilityProgramDefinition definition, Identifier nodeId) {
+        return (ProgramNodeExecutor<Object>) Objects.requireNonNull(definition.executors().find(nodeId));
+    }
 
     @Test
     void allCategoriesKeepLegacyRotateAndExposeBoundedNewNodeSchemas() {
@@ -193,7 +271,8 @@ class ProgramStructureOrientationNodesTest {
         var nodeId = id("accelerator", "reset_orientation");
         var configuration = configuration("accelerator", nodeId);
         var executor = executor(definition("accelerator"), nodeId);
-        var unsupportedContext = context(new ProgramStructureOrientationRuntime() { }, new HashMap<>());
+        var unsupportedContext = context(new ProgramStructureOrientationRuntime() {
+        }, new HashMap<>());
         unsupportedContext.enterNode(7, nodeId);
         var unavailable = assertThrows(ProgramActionFailure.class,
                 () -> executor.execute(unsupportedContext, configuration, inputs(CONTROL)));
@@ -257,79 +336,6 @@ class ProgramStructureOrientationNodesTest {
         }
     }
 
-    private static ProgramGraph graph(String category, boolean extended) {
-        var host = new JsonObject();
-        host.addProperty("dimension", "minecraft:overworld");
-        host.addProperty("x", 10); host.addProperty("y", 64); host.addProperty("z", 10);
-        var nodes = new ArrayList<>(List.of(
-                new ProgramGraph.Node(0, BaseAbilityProgramDefinition.entryId(Identifier.parse("academy:" + category)), 1, new JsonObject()),
-                new ProgramGraph.Node(1, CommonProgramNodeIds.BLOCK_POSITION_CONSTANT, 1, host),
-                new ProgramGraph.Node(2, id(category, "extract"), 1, new JsonObject()),
-                new ProgramGraph.Node(3, id(category, "control"), 1, new JsonObject()),
-                new ProgramGraph.Node(4, id(category, "rotate"), 1, new JsonObject())));
-        var edges = new ArrayList<>(List.of(edge(0, "flow", 2, "flow"), edge(2, "flow", 3, "flow"),
-                edge(3, "flow", 4, "flow"), edge(1, "position", 2, "host"),
-                edge(2, "structure", 3, "structure"), edge(3, "control", 4, "control")));
-        if (extended) {
-            var axis = new JsonObject(); axis.addProperty("x", 0); axis.addProperty("y", 1); axis.addProperty("z", 0);
-            nodes.add(new ProgramGraph.Node(5, id(category, "reset_orientation"), 1, ProgramStructureOrientationNodes.resetDefaults()));
-            nodes.add(new ProgramGraph.Node(6, CommonProgramNodeIds.DIRECTION_CONSTANT, 1, axis));
-            nodes.add(new ProgramGraph.Node(7, id(category, "spin"), 1, ProgramStructureOrientationNodes.spinDefaults()));
-            edges.addAll(List.of(edge(4, "flow", 5, "flow"), edge(5, "flow", 7, "flow"),
-                    edge(3, "control", 5, "control"), edge(3, "control", 7, "control"), edge(6, "direction", 7, "axis")));
-        }
-        return new ProgramGraph(nodes, edges);
-    }
-
-    private static ProgramGraph.Edge edge(int from, String output, int to, String input) {
-        return new ProgramGraph.Edge(new ProgramGraph.Endpoint(from, output), new ProgramGraph.Endpoint(to, input));
-    }
-
-    private static ProgramInputView inputs(ProgramStructureControl control) {
-        return new ProgramInputView(Map.of("control", List.of(new ProgramValue<>(ProgramValueTypes.STRUCTURE_CONTROL, control)),
-                "axis", List.of(new ProgramValue<>(ProgramValueTypes.DIRECTION, new ProgramDirection(0, 1, 0)))));
-    }
-
-    private static ProgramVmContext context(ProgramStructureOrientationRuntime runtime, Map<String, Object> state) {
-        return new ProgramVmContext(10, new HashMap<>(), state, new ProgramExecutionFrame(new ProgramActionTransaction(), runtime));
-    }
-
-    private static ProgramValue<?> result() {
-        return new ProgramValue<>(ProgramValueTypes.STRUCTURE_OPERATION_RESULT, ProgramStructureOperationResult.completed("fixture"));
-    }
-
-    private static Identifier id(String category, String action) {
-        return Identifier.parse("academy:program/" + category + "/action/structure/" + action);
-    }
-
-    private static Identifier capability(String category) {
-        return switch (category) {
-            case "accelerator" -> AcceleratorProgramCapabilities.STRUCTURE;
-            case "electromaster" -> ElectromasterProgramCapabilities.STRUCTURE;
-            default -> AeromanipProgramCapabilities.STRUCTURE;
-        };
-    }
-
-    private static AbilityProgramDefinition definition(String category) {
-        return DeclaredProgramDefinitionFixture.require(Identifier.parse("academy:" + category));
-    }
-
-    private static Object configuration(String category, Identifier nodeId) {
-        var definition = definition(category);
-        return type(definition, nodeId).configurationCodec().parse(JsonOps.INSTANCE,
-                assertEntry(definition.editorCatalog(), nodeId).defaultConfiguration()).getOrThrow();
-    }
-
-    @SuppressWarnings("unchecked")
-    private static ProgramNodeType<Object> type(AbilityProgramDefinition definition, Identifier nodeId) {
-        return (ProgramNodeType<Object>) assertNode(definition.nodeLookup(), nodeId);
-    }
-
-    @SuppressWarnings("unchecked")
-    private static ProgramNodeExecutor<Object> executor(AbilityProgramDefinition definition, Identifier nodeId) {
-        return (ProgramNodeExecutor<Object>) Objects.requireNonNull(definition.executors().find(nodeId));
-    }
-
     private static final class ScriptedRuntime implements ProgramStructureOrientationRuntime {
         private @Nullable UUID operationId;
         private int submissions;
@@ -341,12 +347,21 @@ class ProgramStructureOrientationNodesTest {
         private boolean throwsFailure;
         private @Nullable ProgramStructurePose pose;
 
-        @Override public Operation rotateOrientation(ProgramStructureControl control, @Nullable ProgramStructurePose pose) {
+        @Override
+        public Operation rotateOrientation(ProgramStructureControl control, @Nullable ProgramStructurePose pose) {
             this.pose = pose;
             return begin(control);
         }
-        @Override public Operation resetOrientation(ProgramStructureControl control, ResetRequest request) { return begin(control); }
-        @Override public Operation spinStructure(ProgramStructureControl control, SpinRequest request) { return begin(control); }
+
+        @Override
+        public Operation resetOrientation(ProgramStructureControl control, ResetRequest request) {
+            return begin(control);
+        }
+
+        @Override
+        public Operation spinStructure(ProgramStructureControl control, SpinRequest request) {
+            return begin(control);
+        }
 
         private Operation begin(ProgramStructureControl control) {
             assertEquals(CONTROL, control);
@@ -356,7 +371,8 @@ class ProgramStructureOrientationNodesTest {
             return Operation.pending(operationId, "controlling");
         }
 
-        @Override public Operation orientationStatus(ProgramStructureControl control, UUID receipt) {
+        @Override
+        public Operation orientationStatus(ProgramStructureControl control, UUID receipt) {
             assertEquals(CONTROL, control);
             assertNotNull(operationId);
             assertEquals(operationId, receipt);

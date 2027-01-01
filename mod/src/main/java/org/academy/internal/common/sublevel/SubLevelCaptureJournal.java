@@ -26,12 +26,9 @@ public final class SubLevelCaptureJournal {
     private SubLevelCaptureJournal() {
     }
 
-    public record Source(BlockPos position, BlockState state, @Nullable CompoundTag tag) {
-    }
-
     public static StructureTransactionJournal.Record begin(StructureTransactionJournal journal,
-                                                            ServerLevel host, BlockPos origin,
-                                                            SubLevelId id, List<Source> sources)
+                                                           ServerLevel host, BlockPos origin,
+                                                           SubLevelId id, List<Source> sources)
             throws IOException {
         int[] xs = new int[sources.size()];
         int[] ys = new int[sources.size()];
@@ -142,5 +139,8 @@ public final class SubLevelCaptureJournal {
                 throw new IllegalStateException("Malformed captured block entity index");
             }
         }
+    }
+
+    public record Source(BlockPos position, BlockState state, @Nullable CompoundTag tag) {
     }
 }

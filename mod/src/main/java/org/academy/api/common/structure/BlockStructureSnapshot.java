@@ -16,11 +16,7 @@ import net.minecraft.world.level.storage.ValueOutput;
 import net.minecraft.world.phys.AABB;
 import org.jspecify.annotations.Nullable;
 
-import java.util.ArrayList;
-import java.util.Comparator;
-import java.util.HashSet;
-import java.util.List;
-import java.util.Optional;
+import java.util.*;
 
 public final class BlockStructureSnapshot {
     public static final int MAX_BLOCKS = 4_096;
@@ -78,72 +74,6 @@ public final class BlockStructureSnapshot {
         width = copy.isEmpty() ? 1 : maximumX + 1;
         height = copy.isEmpty() ? 1 : maximumY + 1;
         depth = copy.isEmpty() ? 1 : maximumZ + 1;
-    }
-
-    public List<BlockData> blocks() {
-        return blocks;
-    }
-
-    public int blockCount() {
-        return blocks.size();
-    }
-
-    public boolean isEmpty() {
-        return blocks.isEmpty();
-    }
-
-    public int width() {
-        return width;
-    }
-
-    public int height() {
-        return height;
-    }
-
-    public int depth() {
-        return depth;
-    }
-
-    public double pivotX() {
-        return width * 0.5;
-    }
-
-    public double pivotY() {
-        return height * 0.5;
-    }
-
-    public double pivotZ() {
-        return depth * 0.5;
-    }
-
-    public void save(ValueOutput output) {
-        var list = output.childrenList("blocks");
-        for (var block : blocks) {
-            var child = list.addChild();
-            var position = block.relativePosition();
-            child.putInt("x", position.getX());
-            child.putInt("y", position.getY());
-            child.putInt("z", position.getZ());
-            child.store("state", BlockState.CODEC, block.state());
-            if (block.blockEntityData != null) {
-                child.store("block_entity", CompoundTag.CODEC, block.blockEntityData);
-            }
-            child.putBoolean(
-                    "falls_during_settlement",
-                    block.settlementMode == BlockStructureSettlementMode.FALLING
-            );
-            child.putBoolean("has_collision_snapshot", true);
-            var collision = child.childrenList("collision");
-            for (var box : block.collisionBoxes) {
-                var boxOutput = collision.addChild();
-                boxOutput.putDouble("min_x", box.minX);
-                boxOutput.putDouble("min_y", box.minY);
-                boxOutput.putDouble("min_z", box.minZ);
-                boxOutput.putDouble("max_x", box.maxX);
-                boxOutput.putDouble("max_y", box.maxY);
-                boxOutput.putDouble("max_z", box.maxZ);
-            }
-        }
     }
 
     public static BlockStructureSnapshot load(ValueInput input) {
@@ -267,6 +197,104 @@ public final class BlockStructureSnapshot {
         }
     }
 
+    private static @Nullable List<AABB> readCollisionBoxes(ValueInput input) {
+        if (!input.getBooleanOr("has_collision_snapshot", false)) return null;
+        var collisionInput = input.childrenList("collision");
+        if (collisionInput.isEmpty()) return List.of();
+        var boxes = new ArrayList<AABB>();
+        for (var child : collisionInput.get()) {
+            if (boxes.size() >= MAX_COLLISION_BOXES_PER_BLOCK) return null;
+            boxes.add(new AABB(
+                    child.getDoubleOr("min_x", 0.0),
+                    child.getDoubleOr("min_y", 0.0),
+                    child.getDoubleOr("min_z", 0.0),
+                    child.getDoubleOr("max_x", 0.0),
+                    child.getDoubleOr("max_y", 0.0),
+                    child.getDoubleOr("max_z", 0.0)
+            ));
+        }
+        return boxes;
+    }
+
+    private static boolean validCollisionBox(AABB box) {
+        return !box.hasNaN()
+                && Double.isFinite(box.minX)
+                && Double.isFinite(box.minY)
+                && Double.isFinite(box.minZ)
+                && Double.isFinite(box.maxX)
+                && Double.isFinite(box.maxY)
+                && Double.isFinite(box.maxZ)
+                && box.maxX > box.minX
+                && box.maxY > box.minY
+                && box.maxZ > box.minZ;
+    }
+
+    public List<BlockData> blocks() {
+        return blocks;
+    }
+
+    public int blockCount() {
+        return blocks.size();
+    }
+
+    public boolean isEmpty() {
+        return blocks.isEmpty();
+    }
+
+    public int width() {
+        return width;
+    }
+
+    public int height() {
+        return height;
+    }
+
+    public int depth() {
+        return depth;
+    }
+
+    public double pivotX() {
+        return width * 0.5;
+    }
+
+    public double pivotY() {
+        return height * 0.5;
+    }
+
+    public double pivotZ() {
+        return depth * 0.5;
+    }
+
+    public void save(ValueOutput output) {
+        var list = output.childrenList("blocks");
+        for (var block : blocks) {
+            var child = list.addChild();
+            var position = block.relativePosition();
+            child.putInt("x", position.getX());
+            child.putInt("y", position.getY());
+            child.putInt("z", position.getZ());
+            child.store("state", BlockState.CODEC, block.state());
+            if (block.blockEntityData != null) {
+                child.store("block_entity", CompoundTag.CODEC, block.blockEntityData);
+            }
+            child.putBoolean(
+                    "falls_during_settlement",
+                    block.settlementMode == BlockStructureSettlementMode.FALLING
+            );
+            child.putBoolean("has_collision_snapshot", true);
+            var collision = child.childrenList("collision");
+            for (var box : block.collisionBoxes) {
+                var boxOutput = collision.addChild();
+                boxOutput.putDouble("min_x", box.minX);
+                boxOutput.putDouble("min_y", box.minY);
+                boxOutput.putDouble("min_z", box.minZ);
+                boxOutput.putDouble("max_x", box.maxX);
+                boxOutput.putDouble("max_y", box.maxY);
+                boxOutput.putDouble("max_z", box.maxZ);
+            }
+        }
+    }
+
     public static final class BlockData {
         private final BlockPos relativePosition;
         private final BlockState state;
@@ -354,6 +382,10 @@ public final class BlockStructureSnapshot {
             this.settlementMode = settlementMode;
         }
 
+        private static List<AABB> defaultCollisionBoxes(BlockState state) {
+            return state.getCollisionShape(EmptyBlockGetter.INSTANCE, BlockPos.ZERO).toAabbs();
+        }
+
         public BlockPos relativePosition() {
             return relativePosition;
         }
@@ -383,41 +415,5 @@ public final class BlockStructureSnapshot {
                     settlementMode
             );
         }
-
-        private static List<AABB> defaultCollisionBoxes(BlockState state) {
-            return state.getCollisionShape(EmptyBlockGetter.INSTANCE, BlockPos.ZERO).toAabbs();
-        }
-    }
-
-    private static @Nullable List<AABB> readCollisionBoxes(ValueInput input) {
-        if (!input.getBooleanOr("has_collision_snapshot", false)) return null;
-        var collisionInput = input.childrenList("collision");
-        if (collisionInput.isEmpty()) return List.of();
-        var boxes = new ArrayList<AABB>();
-        for (var child : collisionInput.get()) {
-            if (boxes.size() >= MAX_COLLISION_BOXES_PER_BLOCK) return null;
-            boxes.add(new AABB(
-                    child.getDoubleOr("min_x", 0.0),
-                    child.getDoubleOr("min_y", 0.0),
-                    child.getDoubleOr("min_z", 0.0),
-                    child.getDoubleOr("max_x", 0.0),
-                    child.getDoubleOr("max_y", 0.0),
-                    child.getDoubleOr("max_z", 0.0)
-            ));
-        }
-        return boxes;
-    }
-
-    private static boolean validCollisionBox(AABB box) {
-        return !box.hasNaN()
-                && Double.isFinite(box.minX)
-                && Double.isFinite(box.minY)
-                && Double.isFinite(box.minZ)
-                && Double.isFinite(box.maxX)
-                && Double.isFinite(box.maxY)
-                && Double.isFinite(box.maxZ)
-                && box.maxX > box.minX
-                && box.maxY > box.minY
-                && box.maxZ > box.minZ;
     }
 }

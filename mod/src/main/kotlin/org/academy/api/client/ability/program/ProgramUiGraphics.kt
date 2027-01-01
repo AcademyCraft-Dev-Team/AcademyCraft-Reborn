@@ -8,7 +8,7 @@ import org.academy.api.client.gui.text.record.TextPainter
 import org.academy.api.client.gui.text.shape.TextMeasurer
 import org.academy.api.client.gui.widget.TextWidget
 import java.text.BreakIterator
-import java.util.Locale
+import java.util.*
 import kotlin.math.max
 import kotlin.math.roundToInt
 

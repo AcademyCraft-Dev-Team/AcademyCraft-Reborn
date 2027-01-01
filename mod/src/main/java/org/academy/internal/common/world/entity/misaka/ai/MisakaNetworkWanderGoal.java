@@ -26,6 +26,27 @@ public final class MisakaNetworkWanderGoal extends Goal {
         setFlags(EnumSet.of(Flag.MOVE));
     }
 
+    private static List<ChunkPos> findBedChunks(ServerLevel level, ChunkPos core) {
+        var beds = new ArrayList<ChunkPos>();
+        for (int dx = -INNER_RADIUS_CHUNKS; dx <= INNER_RADIUS_CHUNKS; dx++) {
+            for (int dz = -INNER_RADIUS_CHUNKS; dz <= INNER_RADIUS_CHUNKS; dz++) {
+                var chunk = level.getChunkSource().getChunkNow(core.x() + dx, core.z() + dz);
+                if (chunk == null) continue;
+                for (var entity : chunk.getBlockEntities().values()) {
+                    if (entity.getBlockState().is(BlockTags.BEDS) && level.isPositionEntityTicking(entity.getBlockPos())) {
+                        beds.add(chunk.getPos());
+                        break;
+                    }
+                }
+            }
+        }
+        return beds;
+    }
+
+    private static int chebyshevDistance(ChunkPos a, ChunkPos b) {
+        return Math.max(Math.abs(a.x() - b.x()), Math.abs(a.z() - b.z()));
+    }
+
     public void setEnabled(boolean enabled) {
         this.enabled = enabled;
     }
@@ -109,26 +130,5 @@ public final class MisakaNetworkWanderGoal extends Goal {
             return sister.getNavigation().moveTo(x + 0.5, y, z + 0.5, 0.6);
         }
         return false;
-    }
-
-    private static List<ChunkPos> findBedChunks(ServerLevel level, ChunkPos core) {
-        var beds = new ArrayList<ChunkPos>();
-        for (int dx = -INNER_RADIUS_CHUNKS; dx <= INNER_RADIUS_CHUNKS; dx++) {
-            for (int dz = -INNER_RADIUS_CHUNKS; dz <= INNER_RADIUS_CHUNKS; dz++) {
-                var chunk = level.getChunkSource().getChunkNow(core.x() + dx, core.z() + dz);
-                if (chunk == null) continue;
-                for (var entity : chunk.getBlockEntities().values()) {
-                    if (entity.getBlockState().is(BlockTags.BEDS) && level.isPositionEntityTicking(entity.getBlockPos())) {
-                        beds.add(chunk.getPos());
-                        break;
-                    }
-                }
-            }
-        }
-        return beds;
-    }
-
-    private static int chebyshevDistance(ChunkPos a, ChunkPos b) {
-        return Math.max(Math.abs(a.x() - b.x()), Math.abs(a.z() - b.z()));
     }
 }

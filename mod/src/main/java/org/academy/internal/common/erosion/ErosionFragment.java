@@ -29,47 +29,14 @@ import org.jspecify.annotations.Nullable;
 import java.util.*;
 
 public final class ErosionFragment extends Entity {
-    public record Source(UUID entity, Identifier type) {
-        static final Codec<Source> CODEC = RecordCodecBuilder.create(i -> i.group(
-                UUIDUtil.CODEC.fieldOf("entity").forGetter(Source::entity),
-                Identifier.CODEC.fieldOf("type").forGetter(Source::type)).apply(i, Source::new));
-    }
-    public record Piece(Vec3 offset, Vec3 size, Quaternionfc rotation, BlockState material, int bodyPart, MaterialGrid grid,
-                        Optional<Source> source) {
-        public static final Codec<Piece> CODEC = RecordCodecBuilder.create(i -> i.group(
-                Vec3.CODEC.fieldOf("offset").forGetter(Piece::offset), Vec3.CODEC.fieldOf("size").forGetter(Piece::size),
-                ExtraCodecs.QUATERNIONF.fieldOf("rotation").forGetter(Piece::rotation),
-                SavedBlockState.CODEC.fieldOf("material").forGetter(Piece::material),
-                Codec.INT.fieldOf("part").forGetter(Piece::bodyPart), MaterialGrid.CODEC.fieldOf("grid").forGetter(Piece::grid),
-                Source.CODEC.optionalFieldOf("source").forGetter(Piece::source)
-        ).apply(i, Piece::new));
-
-        public Piece(Vec3 offset, Vec3 size, Quaternionfc rotation, BlockState material, int bodyPart, MaterialGrid grid) {
-            this(offset, size, rotation, material, bodyPart, grid, Optional.empty());
-        }
-        Piece relativeTo(Vec3 center) { return new Piece(offset.subtract(center), size, rotation, material, bodyPart, grid, source); }
-        public Vec3 point(Vec3 unit) {
-            return offset.add(new Vec3(rotation.transform(unit.multiply(size).toVector3f())));
-        }
-        AABB bounds() {
-            var box = grid.shape().bounds();
-            AABB bounds = null;
-            for (int i = 0; i < 8; i++) {
-                var p = point(new Vec3((i & 1) == 0 ? box.minX : box.maxX, (i & 2) == 0 ? box.minY : box.maxY,
-                        (i & 4) == 0 ? box.minZ : box.maxZ));
-                var corner = new AABB(p, p);
-                bounds = bounds == null ? corner : bounds.minmax(corner);
-            }
-            return bounds;
-        }
-    }
-
     public static final int LIFETIME_TICKS = 200;
     private static final int MAX_NEARBY = 64;
     private boolean loadedFromSave;
     private @Nullable AABB localBounds;
     private @Nullable List<Piece> cached;
-    public ErosionFragment(EntityType<?> type, Level level) { super(type, level); }
+    public ErosionFragment(EntityType<?> type, Level level) {
+        super(type, level);
+    }
 
     public static boolean spawn(ServerLevel level, Vec3 origin, List<Piece> pieces, Vec3 velocity, float yaw) {
         if (pieces.isEmpty()) return false;
@@ -90,8 +57,12 @@ public final class ErosionFragment extends Entity {
         return level.addFreshEntity(entity);
     }
 
-    public List<Piece> pieces() { return getData(AttachmentTypes.FRAGMENT_PIECES); }
-    @Override protected AABB makeBoundingBox(Vec3 position) {
+    public List<Piece> pieces() {
+        return getData(AttachmentTypes.FRAGMENT_PIECES);
+    }
+
+    @Override
+    protected AABB makeBoundingBox(Vec3 position) {
         if (!hasData(AttachmentTypes.FRAGMENT_PIECES)) return super.makeBoundingBox(position);
         var pieces = pieces();
         if (cached != pieces) {
@@ -100,7 +71,9 @@ public final class ErosionFragment extends Entity {
         }
         return localBounds == null ? super.makeBoundingBox(position) : localBounds.move(position);
     }
-    @Override public void onAddedToLevel() {
+
+    @Override
+    public void onAddedToLevel() {
         super.onAddedToLevel();
         if (!(level() instanceof ServerLevel level)) return;
         if (loadedFromSave && isBodyFragment()) {
@@ -110,7 +83,8 @@ public final class ErosionFragment extends Entity {
         ErosionRecovery.trackFragment(level, this);
     }
 
-    @Override public void tick() {
+    @Override
+    public void tick() {
         if (level() instanceof ServerLevel server && !isBodyFragment()) {
             for (var piece : pieces()) {
                 if (!piece.material.isAir() && piece.grid.sameOccupancy(BeamErosion.original(piece.material))) {
@@ -121,7 +95,10 @@ public final class ErosionFragment extends Entity {
             return;
         }
         super.tick();
-        if (level().isClientSide()) { setBoundingBox(makeBoundingBox(position())); return; }
+        if (level().isClientSide()) {
+            setBoundingBox(makeBoundingBox(position()));
+            return;
+        }
         if (tickCount >= LIFETIME_TICKS) {
             discard();
             return;
@@ -131,16 +108,89 @@ public final class ErosionFragment extends Entity {
         move(MoverType.SELF, motion);
         setDeltaMovement(onGround() ? new Vec3(motion.x * .5, 0, motion.z * .5) : motion.scale(.98));
     }
+
     private boolean isBodyFragment() {
         return hasData(AttachmentTypes.FRAGMENT_PIECES)
                 && !pieces().isEmpty() && (pieces().getFirst().bodyPart() >= 0 || pieces().getFirst().source().isPresent());
     }
-    @Override public boolean isPickable() { return false; }
-    @Override public boolean isAttackable() { return false; }
-    @Override public boolean shouldBeSaved() { return false; }
-    @Override public boolean canBeCollidedWith(@Nullable Entity other) { return false; }
-    @Override public boolean hurtServer(ServerLevel level, DamageSource damage, float amount) { return false; }
-    @Override protected void defineSynchedData(SynchedEntityData.Builder builder) {}
-    @Override protected void readAdditionalSaveData(ValueInput input) { loadedFromSave = true; }
-    @Override protected void addAdditionalSaveData(ValueOutput output) {}
+
+    @Override
+    public boolean isPickable() {
+        return false;
+    }
+
+    @Override
+    public boolean isAttackable() {
+        return false;
+    }
+
+    @Override
+    public boolean shouldBeSaved() {
+        return false;
+    }
+
+    @Override
+    public boolean canBeCollidedWith(@Nullable Entity other) {
+        return false;
+    }
+
+    @Override
+    public boolean hurtServer(ServerLevel level, DamageSource damage, float amount) {
+        return false;
+    }
+
+    @Override
+    protected void defineSynchedData(SynchedEntityData.Builder builder) {
+    }
+
+    @Override
+    protected void readAdditionalSaveData(ValueInput input) {
+        loadedFromSave = true;
+    }
+
+    @Override
+    protected void addAdditionalSaveData(ValueOutput output) {
+    }
+
+    public record Source(UUID entity, Identifier type) {
+        static final Codec<Source> CODEC = RecordCodecBuilder.create(i -> i.group(
+                UUIDUtil.CODEC.fieldOf("entity").forGetter(Source::entity),
+                Identifier.CODEC.fieldOf("type").forGetter(Source::type)).apply(i, Source::new));
+    }
+
+    public record Piece(Vec3 offset, Vec3 size, Quaternionfc rotation, BlockState material, int bodyPart,
+                        MaterialGrid grid,
+                        Optional<Source> source) {
+        public static final Codec<Piece> CODEC = RecordCodecBuilder.create(i -> i.group(
+                Vec3.CODEC.fieldOf("offset").forGetter(Piece::offset), Vec3.CODEC.fieldOf("size").forGetter(Piece::size),
+                ExtraCodecs.QUATERNIONF.fieldOf("rotation").forGetter(Piece::rotation),
+                SavedBlockState.CODEC.fieldOf("material").forGetter(Piece::material),
+                Codec.INT.fieldOf("part").forGetter(Piece::bodyPart), MaterialGrid.CODEC.fieldOf("grid").forGetter(Piece::grid),
+                Source.CODEC.optionalFieldOf("source").forGetter(Piece::source)
+        ).apply(i, Piece::new));
+
+        public Piece(Vec3 offset, Vec3 size, Quaternionfc rotation, BlockState material, int bodyPart, MaterialGrid grid) {
+            this(offset, size, rotation, material, bodyPart, grid, Optional.empty());
+        }
+
+        Piece relativeTo(Vec3 center) {
+            return new Piece(offset.subtract(center), size, rotation, material, bodyPart, grid, source);
+        }
+
+        public Vec3 point(Vec3 unit) {
+            return offset.add(new Vec3(rotation.transform(unit.multiply(size).toVector3f())));
+        }
+
+        AABB bounds() {
+            var box = grid.shape().bounds();
+            AABB bounds = null;
+            for (int i = 0; i < 8; i++) {
+                var p = point(new Vec3((i & 1) == 0 ? box.minX : box.maxX, (i & 2) == 0 ? box.minY : box.maxY,
+                        (i & 4) == 0 ? box.minZ : box.maxZ));
+                var corner = new AABB(p, p);
+                bounds = bounds == null ? corner : bounds.minmax(corner);
+            }
+            return bounds;
+        }
+    }
 }

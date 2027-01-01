@@ -3,32 +3,12 @@ package org.academy.internal.common.ability.spatial;
 import java.io.IOException;
 import java.nio.ByteBuffer;
 import java.nio.channels.FileChannel;
-import java.nio.file.AtomicMoveNotSupportedException;
-import java.nio.file.FileSystemException;
-import java.nio.file.Files;
-import java.nio.file.LinkOption;
-import java.nio.file.Path;
-import java.nio.file.StandardCopyOption;
-import java.nio.file.StandardOpenOption;
+import java.nio.file.*;
 
 public final class DurableFile {
     private static final int REPLACE_ATTEMPTS = 5;
     private static final long REPLACE_BACKOFF_MILLIS = 10;
     private static final long REPLACE_BACKOFF_LIMIT_MILLIS = 250;
-
-    public interface FileOperations {
-        FileOperations DEFAULT = (source, target, atomic) -> {
-            if (atomic) {
-                Files.move(source, target, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
-                return;
-            }
-
-            Files.deleteIfExists(target);
-            Files.move(source, target, StandardCopyOption.REPLACE_EXISTING);
-        };
-
-        void move(Path source, Path target, boolean atomic) throws IOException;
-    }
 
     private DurableFile() {
     }
@@ -98,5 +78,19 @@ public final class DurableFile {
             if (last != fallbackFailure) fallbackFailure.addSuppressed(last);
             throw fallbackFailure;
         }
+    }
+
+    public interface FileOperations {
+        FileOperations DEFAULT = (source, target, atomic) -> {
+            if (atomic) {
+                Files.move(source, target, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
+                return;
+            }
+
+            Files.deleteIfExists(target);
+            Files.move(source, target, StandardCopyOption.REPLACE_EXISTING);
+        };
+
+        void move(Path source, Path target, boolean atomic) throws IOException;
     }
 }

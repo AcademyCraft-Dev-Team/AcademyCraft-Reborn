@@ -2,7 +2,6 @@ package org.academy.internal.common.network;
 
 import io.netty.buffer.ByteBuf;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.multiplayer.ClientPacketListener;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.server.level.ServerPlayer;
@@ -13,21 +12,17 @@ import org.academy.internal.common.sublevel.SubLevelStructureRefs;
 import org.jspecify.annotations.Nullable;
 import org.misaka.MisakaNetworkClient;
 import org.misaka.MisakaNetworkServer;
-import org.misaka.api.common.network.ThreadType;
-import org.misaka.api.common.network.annotation.PacketTarget;
+import org.misaka.api.client.network.ClientReceiveContext;
 import org.misaka.api.common.network.annotation.SubscribePacket;
-import org.misaka.api.common.network.packet.Packet;
-import org.misaka.api.common.network.packet.PacketType;
+import org.misaka.api.common.network.packet.Clientbound;
 
 import java.util.Objects;
 import java.util.UUID;
 
-@PacketTarget(ThreadType.CLIENT)
-public final class SubLevelMiningProgressPacket extends Packet<ClientPacketListener, SubLevelMiningProgressPacket> {
-    public enum Status { STARTED, PROGRESS, READY, COMPLETED, ABORTED, REJECTED }
-
+public final class SubLevelMiningProgressPacket implements Clientbound {
     public static final StreamCodec<ByteBuf, SubLevelMiningProgressPacket> CODEC = new StreamCodec<>() {
-        @Override public SubLevelMiningProgressPacket decode(ByteBuf input) {
+        @Override
+        public SubLevelMiningProgressPacket decode(ByteBuf input) {
             int status = input.readUnsignedByte();
             long requestId = input.readLong();
             long sequence = input.readLong();
@@ -47,7 +42,8 @@ public final class SubLevelMiningProgressPacket extends Packet<ClientPacketListe
             return new SubLevelMiningProgressPacket(Status.values()[status], requestId, sequence, actor, id, local, stage);
         }
 
-        @Override public void encode(ByteBuf output, SubLevelMiningProgressPacket packet) {
+        @Override
+        public void encode(ByteBuf output, SubLevelMiningProgressPacket packet) {
             output.writeByte(packet.status.ordinal());
             output.writeLong(packet.requestId);
             output.writeLong(packet.sequence);
@@ -63,7 +59,6 @@ public final class SubLevelMiningProgressPacket extends Packet<ClientPacketListe
             output.writeByte(packet.stage);
         }
     };
-
     private static boolean initialized;
     private final Status status;
     private final long requestId;
@@ -72,7 +67,6 @@ public final class SubLevelMiningProgressPacket extends Packet<ClientPacketListe
     private final @Nullable SubLevelId id;
     private final BlockPos local;
     private final int stage;
-
     public SubLevelMiningProgressPacket(Status status, long requestId, long sequence, int actorEntityId,
                                         @Nullable SubLevelId id, BlockPos local, int stage) {
         this.status = Objects.requireNonNull(status, "status");
@@ -83,14 +77,6 @@ public final class SubLevelMiningProgressPacket extends Packet<ClientPacketListe
         this.actorEntityId = actorEntityId;
         this.stage = stage;
     }
-
-    public Status status() { return status; }
-    public long requestId() { return requestId; }
-    public long sequence() { return sequence; }
-    public int actorEntityId() { return actorEntityId; }
-    public @Nullable SubLevelId id() { return id; }
-    public BlockPos local() { return local; }
-    public int stage() { return stage; }
 
     public static void send(ServerPlayer recipient, StructureInteractionController.MiningReceipt receipt,
                             int actorEntityId) {
@@ -114,14 +100,41 @@ public final class SubLevelMiningProgressPacket extends Packet<ClientPacketListe
         MisakaNetworkClient.NETWORK_MANAGER.register(Client.class);
     }
 
-    @Override public PacketType<ClientPacketListener, SubLevelMiningProgressPacket> getPacketType() {
-        return PacketTypes.SUBLEVEL_MINING_PROGRESS.get();
+    public Status status() {
+        return status;
     }
 
+    public long requestId() {
+        return requestId;
+    }
+
+    public long sequence() {
+        return sequence;
+    }
+
+    public int actorEntityId() {
+        return actorEntityId;
+    }
+
+    public @Nullable SubLevelId id() {
+        return id;
+    }
+
+    public BlockPos local() {
+        return local;
+    }
+
+    public int stage() {
+        return stage;
+    }
+
+    public enum Status {STARTED, PROGRESS, READY, COMPLETED, ABORTED, REJECTED}
+
     public static final class Client {
-        @SubscribePacket public static void handle(SubLevelMiningProgressPacket packet) {
+        @SubscribePacket
+        public static void handle(SubLevelMiningProgressPacket packet, ClientReceiveContext received) {
             Minecraft.getInstance().execute(
-                    () -> SubLevelMiningClient.accept(packet));
+                    () -> SubLevelMiningClient.accept(packet, received));
         }
     }
 }

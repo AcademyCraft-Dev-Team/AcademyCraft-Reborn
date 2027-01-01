@@ -54,10 +54,7 @@ public final class BlockStructureRenderer
     ) {
         super.extractRenderState(entity, state, partialTick);
         state.yawDegrees = entity.getYRot(partialTick);
-        var snapshot = entity.snapshot();
-        state.pivotX = snapshot.pivotX();
-        state.pivotZ = snapshot.pivotZ();
         if (!(entity.level() instanceof ClientLevel level)) return;
-        state.updateBlocks(snapshot, level, entity.blockPosition());
+        state.updateBlocks(entity.snapshot(), level);
     }
 }

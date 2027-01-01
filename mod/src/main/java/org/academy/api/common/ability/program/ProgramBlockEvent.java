@@ -9,11 +9,18 @@ import java.util.UUID;
 
 public interface ProgramBlockEvent {
     Identifier dimension();
+
     BlockPos position();
+
     int range();
+
     Enum<?> trigger();
+
     @Nullable UUID actor();
+
     @Nullable UUID hit();
+
     @Nullable UUID endpoint();
+
     boolean contains(Entity entity);
 }

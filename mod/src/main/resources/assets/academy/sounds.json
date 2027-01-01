@@ -1,1935 +1,1935 @@
 {
-    "airflow_domain": {
-        "subtitle": "academy.airflow_domain_sound",
-        "sounds": [
-            "academy:ability/aeromanip/skill/vacuum_domain/open"
-        ]
-    },
-    "airflow_field": {
-        "subtitle": "academy.airflow_field_sound",
-        "sounds": [
-            "academy:ability/aeromanip/skill/tailwind_field/line"
-        ]
-    },
-    "airflow_impact": {
-        "subtitle": "academy.airflow_impact_sound",
-        "sounds": [
-            "academy:ability/aeromanip/skill/laminar_cutter/narrow"
-        ]
-    },
-    "airflow_jet": {
-        "subtitle": "academy.airflow_jet_sound",
-        "sounds": [
-            "academy:ability/aeromanip/skill/airflow_jet/palm"
-        ]
-    },
-    "arc_weak": {
-        "subtitle": "academy.arc_weak",
-        "sounds": [
-            "academy:ability/electromaster/skill/arc_weak"
-        ]
-    },
-    "bloodflow_reverse": {
-        "subtitle": "academy.bloodflow_reverse",
-        "sounds": [
-            "academy:ability/accelerator/skill/bloodflow_reverse"
-        ]
-    },
-    "coin": {
-        "subtitle": "academy.coin",
-        "sounds": [
-            "academy:item/coin"
-        ]
-    },
-    "crossing_the_abyss": {
-        "subtitle": "academy.crossing_the_abyss",
-        "sounds": [
-            "academy:ability/accelerator/skill/crossing_the_abyss"
-        ]
-    },
-    "dir_strike": {
-        "subtitle": "academy.dir_strike",
-        "sounds": [
-            "academy:ability/accelerator/skill/dir_strike"
-        ]
-    },
-    "flashing": {
-        "subtitle": "academy.flashing",
-        "sounds": [
-            "academy:ability/teleport/skill/flashing"
-        ]
-    },
-    "flesh_ripping": {
-        "subtitle": "academy.flesh_ripping",
-        "sounds": [
-            "academy:ability/teleport/skill/flesh_ripping"
-        ]
-    },
-    "kinetic_shockwave": {
-        "subtitle": "academy.kinetic_shockwave",
-        "sounds": [
-            "academy:ability/accelerator/skill/kinetic_shockwave"
-        ]
-    },
-    "light_shield_loop": {
-        "subtitle": "academy.light_shield_loop",
-        "sounds": [
-            "academy:ability/meltdowner/skill/light_shield_loop"
-        ]
-    },
-    "light_shield_startup": {
-        "subtitle": "academy.light_shield_startup",
-        "sounds": [
-            "academy:ability/meltdowner/skill/light_shield_startup"
-        ]
-    },
-    "magnet_move_loop": {
-        "subtitle": "academy.magnet_move_loop",
-        "sounds": [
-            "academy:ability/electromaster/skill/move_loop"
-        ]
-    },
-    "penetrate_teleport": {
-        "subtitle": "academy.penetrate_teleport",
-        "sounds": [
-            "academy:ability/teleport/skill/penetrate_teleport"
-        ]
-    },
-    "plasma_generation": {
-        "subtitle": "academy.plasma_generation",
-        "sounds": [
-            "academy:ability/accelerator/skill/plasma_generation"
-        ]
-    },
-    "plasma_generation_boom": {
-        "subtitle": "academy.plasma_generation_boom",
-        "sounds": [
-            "academy:ability/accelerator/skill/plasma_generation_boom"
-        ]
-    },
-    "railgun": {
-        "subtitle": "academy.railgun",
-        "sounds": [
-            "academy:ability/electromaster/skill/railgun"
-        ]
-    },
-    "scatter_bomb_charge": {
-        "subtitle": "academy.scatter_bomb_charge",
-        "sounds": [
-            "academy:ability/meltdowner/skill/scatter_bomb_charge"
-        ]
-    },
-    "select": {
-        "subtitle": "academy.select",
-        "sounds": [
-            "academy:gui/select"
-        ]
-    },
-    "self_teleport": {
-        "subtitle": "academy.self_teleport",
-        "sounds": [
-            "academy:ability/teleport/skill/self_teleport"
-        ]
-    },
-    "single_high_speed_electron_beam": {
-        "subtitle": "academy.single_high_speed_electron_beam",
-        "sounds": [
-            "academy:ability/meltdowner/skill/single_high_speed_electron_beam"
-        ]
-    },
-    "threatening_teleport": {
-        "subtitle": "academy.threatening_teleport",
-        "sounds": [
-            "academy:ability/teleport/skill/threatening_teleport"
-        ]
-    },
-    "vector_accel": {
-        "subtitle": "academy.vector_accel",
-        "sounds": [
-            "academy:ability/accelerator/skill/vector_accel"
-        ]
-    },
-    "vector_blast": {
-        "subtitle": "academy.vector_blast",
-        "sounds": [
-            "academy:ability/accelerator/skill/vector_blast"
-        ]
-    },
-    "vector_reflection": {
-        "subtitle": "academy.vector_reflection",
-        "sounds": [
-            "academy:ability/accelerator/skill/vector_reflection"
-        ]
-    },
-    "wing_slash": {
-        "subtitle": "academy.wing_slash",
-        "sounds": [
-            "academy:ability/accelerator/skill/wing_slash"
-        ]
-    },
-    "vector_deviation": {
-        "subtitle": "academy.vector_deviation",
-        "sounds": [
-            "academy:ability/accelerator/skill/vector_deviation"
-        ]
-    },
-    "kinetic_throw_lift": {
-        "subtitle": "academy.kinetic_throw_lift",
-        "sounds": [
-            "academy:ability/accelerator/skill/kinetic_throw_lift"
-        ]
-    },
-    "railgun_fast": {
-        "subtitle": "skill.academy.railgun",
-        "sounds": [
-            "academy:ability/electromaster/skill/railgun/fast"
-        ]
-    },
-    "railgun_charge": {
-        "subtitle": "skill.academy.railgun",
-        "sounds": [
-            "academy:ability/electromaster/skill/railgun/charge"
-        ]
-    },
-    "railgun_ready": {
-        "subtitle": "skill.academy.railgun",
-        "sounds": [
-            "academy:ability/electromaster/skill/railgun/ready"
-        ]
-    },
-    "railgun_hold": {
-        "subtitle": "skill.academy.railgun",
-        "sounds": [
-            "academy:ability/electromaster/skill/railgun/hold"
-        ]
-    },
-    "railgun_heavy": {
-        "subtitle": "skill.academy.railgun",
-        "sounds": [
-            {
-                "name": "academy:railgun",
-                "type": "event"
-            }
-        ]
-    },
-    "railgun_impact": {
-        "subtitle": "skill.academy.railgun",
-        "sounds": [
-            "academy:ability/electromaster/skill/railgun/impact"
-        ]
-    },
-    "railgun_cancel": {
-        "subtitle": "skill.academy.railgun",
-        "sounds": [
-            "academy:ability/electromaster/skill/railgun/cancel"
-        ]
-    },
-    "arc_generate_chain": {
-        "subtitle": "skill.academy.arc_generate",
-        "sounds": [
-            "academy:ability/electromaster/skill/arc_generate/chain"
-        ]
-    },
-    "arc_generate_overload": {
-        "subtitle": "skill.academy.arc_generate",
-        "sounds": [
-            "academy:ability/electromaster/skill/arc_generate/overload"
-        ]
-    },
-    "electrical_contact_on": {
-        "subtitle": "skill.academy.electrical_contact",
-        "sounds": [
-            "academy:ability/electromaster/skill/electrical_contact/on"
-        ]
-    },
-    "electrical_contact_touch": {
-        "subtitle": "skill.academy.electrical_contact",
-        "sounds": [
-            "academy:ability/electromaster/skill/electrical_contact/touch"
-        ]
-    },
-    "electrical_contact_counter": {
-        "subtitle": "skill.academy.electrical_contact",
-        "sounds": [
-            "academy:ability/electromaster/skill/electrical_contact/counter"
-        ]
-    },
-    "electrical_contact_off": {
-        "subtitle": "skill.academy.electrical_contact",
-        "sounds": [
-            "academy:ability/electromaster/skill/electrical_contact/off"
-        ]
-    },
-    "thunder_lance_bolt": {
-        "subtitle": "skill.academy.thunder_lance",
-        "sounds": [
-            {
-                "name": "academy:arc_weak",
-                "type": "event"
-            }
-        ]
-    },
-    "thunder_lance_branch": {
-        "subtitle": "skill.academy.thunder_lance",
-        "sounds": [
-            "academy:ability/electromaster/skill/thunder_lance/branch"
-        ]
-    },
-    "lightning_nova_out": {
-        "subtitle": "skill.academy.lightning_nova",
-        "sounds": [
-            "academy:ability/electromaster/skill/lightning_nova/out"
-        ]
-    },
-    "lightning_nova_field": {
-        "subtitle": "skill.academy.lightning_nova",
-        "sounds": [
-            "academy:ability/electromaster/skill/lightning_nova/field"
-        ]
-    },
-    "lightning_nova_hit": {
-        "subtitle": "skill.academy.lightning_nova",
-        "sounds": [
-            "academy:ability/electromaster/skill/lightning_nova/hit"
-        ]
-    },
-    "lightning_nova_echo": {
-        "subtitle": "skill.academy.lightning_nova",
-        "sounds": [
-            "academy:ability/electromaster/skill/lightning_nova/echo"
-        ]
-    },
-    "magnet_manipulation_start": {
-        "subtitle": "skill.academy.magnet_manipulation",
-        "sounds": [
-            "academy:ability/electromaster/skill/magnet_manipulation/start"
-        ]
-    },
-    "magnet_manipulation_pull": {
-        "subtitle": "skill.academy.magnet_manipulation",
-        "sounds": [
-            "academy:ability/electromaster/skill/magnet_manipulation/pull"
-        ]
-    },
-    "magnet_manipulation_lock": {
-        "subtitle": "skill.academy.magnet_manipulation",
-        "sounds": [
-            {
-                "name": "academy:magnet_move_loop",
-                "type": "event"
-            }
-        ]
-    },
-    "magnet_manipulation_release": {
-        "subtitle": "skill.academy.magnet_manipulation",
-        "sounds": [
-            "academy:ability/electromaster/skill/magnet_manipulation/release"
-        ]
-    },
-    "magnetic_weapon_draw": {
-        "subtitle": "skill.academy.magnetic_weapon",
-        "sounds": [
-            "academy:ability/electromaster/skill/magnetic_weapon/draw"
-        ]
-    },
-    "magnetic_weapon_throw": {
-        "subtitle": "skill.academy.magnetic_weapon",
-        "sounds": [
-            {
-                "name": "academy:arc_weak",
-                "type": "event",
-                "pitch": 1.3,
-                "volume": 0.5
-            }
-        ]
-    },
-    "magnetic_weapon_hit": {
-        "subtitle": "skill.academy.magnetic_weapon",
-        "sounds": [
-            {
-                "name": "academy:arc_weak",
-                "type": "event",
-                "pitch": 0.95,
-                "volume": 0.75
-            }
-        ]
-    },
-    "magnetic_weapon_return": {
-        "subtitle": "skill.academy.magnetic_weapon",
-        "sounds": [
-            "academy:ability/electromaster/skill/magnetic_weapon/return"
-        ]
-    },
-    "iron_sand_arsenal_wall": {
-        "subtitle": "skill.academy.iron_sand_arsenal",
-        "sounds": [
-            "academy:ability/electromaster/skill/iron_sand_arsenal/wall"
-        ]
-    },
-    "iron_sand_arsenal_guard": {
-        "subtitle": "skill.academy.iron_sand_arsenal",
-        "sounds": [
-            "academy:ability/electromaster/skill/iron_sand_arsenal/guard"
-        ]
-    },
-    "iron_sand_arsenal_whip": {
-        "subtitle": "skill.academy.iron_sand_arsenal",
-        "sounds": [
-            "academy:ability/electromaster/skill/iron_sand_arsenal/whip"
-        ]
-    },
-    "iron_sand_arsenal_form": {
-        "subtitle": "skill.academy.iron_sand_arsenal",
-        "sounds": [
-            "academy:ability/electromaster/skill/iron_sand_arsenal/form"
-        ]
-    },
-    "iron_sand_arsenal_storm": {
-        "subtitle": "skill.academy.iron_sand_arsenal",
-        "sounds": [
-            "academy:ability/electromaster/skill/iron_sand_arsenal/storm"
-        ]
-    },
-    "iron_sand_arsenal_cut": {
-        "subtitle": "skill.academy.iron_sand_arsenal",
-        "sounds": [
-            "academy:ability/electromaster/skill/iron_sand_arsenal/cut"
-        ]
-    },
-    "iron_sand_arsenal_end": {
-        "subtitle": "skill.academy.iron_sand_arsenal",
-        "sounds": [
-            "academy:ability/electromaster/skill/iron_sand_arsenal/end"
-        ]
-    },
-    "current_recharge_link": {
-        "subtitle": "skill.academy.current_recharge",
-        "sounds": [
-            "academy:ability/electromaster/skill/current_recharge/link"
-        ]
-    },
-    "current_recharge_power": {
-        "subtitle": "skill.academy.current_recharge",
-        "sounds": [
-            "academy:ability/electromaster/skill/current_recharge/power"
-        ]
-    },
-    "current_recharge_end": {
-        "subtitle": "skill.academy.current_recharge",
-        "sounds": [
-            "academy:ability/electromaster/skill/current_recharge/end"
-        ]
-    },
-    "current_symbiosis_on": {
-        "subtitle": "skill.academy.current_symbiosis",
-        "sounds": [
-            "academy:ability/electromaster/skill/current_symbiosis/on"
-        ]
-    },
-    "current_symbiosis_off": {
-        "subtitle": "skill.academy.current_symbiosis",
-        "sounds": [
-            "academy:ability/electromaster/skill/current_symbiosis/off"
-        ]
-    },
-    "bioelectric_operation_on": {
-        "subtitle": "skill.academy.bioelectric_operation",
-        "sounds": [
-            "academy:ability/electromaster/skill/bioelectric_operation/on"
-        ]
-    },
-    "bioelectric_operation_off": {
-        "subtitle": "skill.academy.bioelectric_operation",
-        "sounds": [
-            "academy:ability/electromaster/skill/bioelectric_operation/off"
-        ]
-    },
-    "mine_detect_scan": {
-        "subtitle": "skill.academy.mine_detect",
-        "sounds": [
-            "academy:ability/electromaster/skill/mine_detect/scan"
-        ]
-    },
-    "mine_detect_ore": {
-        "subtitle": "skill.academy.mine_detect",
-        "sounds": [
-            "academy:ability/electromaster/skill/mine_detect/ore"
-        ]
-    },
-    "mine_detect_off": {
-        "subtitle": "skill.academy.mine_detect",
-        "sounds": [
-            "academy:ability/electromaster/skill/mine_detect/off"
-        ]
-    },
-    "electromagnetic_shield_start": {
-        "subtitle": "skill.academy.electromagnetic_shield",
-        "sounds": [
-            "academy:ability/electromaster/skill/electromagnetic_shield/start"
-        ]
-    },
-    "electromagnetic_shield_absorb": {
-        "subtitle": "skill.academy.electromagnetic_shield",
-        "sounds": [
-            "academy:ability/electromaster/skill/electromagnetic_shield/absorb"
-        ]
-    },
-    "electromagnetic_shield_break": {
-        "subtitle": "skill.academy.electromagnetic_shield",
-        "sounds": [
-            "academy:ability/electromaster/skill/electromagnetic_shield/break"
-        ]
-    },
-    "electromagnetic_shield_off": {
-        "subtitle": "skill.academy.electromagnetic_shield",
-        "sounds": [
-            "academy:ability/electromaster/skill/electromagnetic_shield/off"
-        ]
-    },
-    "ball_lightning_spawn": {
-        "subtitle": "skill.academy.ball_lightning",
-        "sounds": [
-            "academy:ability/electromaster/skill/ball_lightning/spawn"
-        ]
-    },
-    "ball_lightning_seek": {
-        "subtitle": "skill.academy.ball_lightning",
-        "sounds": [
-            "academy:ability/electromaster/skill/ball_lightning/seek"
-        ]
-    },
-    "ball_lightning_blast": {
-        "subtitle": "skill.academy.ball_lightning",
-        "sounds": [
-            "academy:ability/electromaster/skill/ball_lightning/blast"
-        ]
-    },
-    "ball_lightning_split": {
-        "subtitle": "skill.academy.ball_lightning",
-        "sounds": [
-            "academy:ability/electromaster/skill/ball_lightning/split"
-        ]
-    },
-    "ball_lightning_small": {
-        "subtitle": "skill.academy.ball_lightning",
-        "sounds": [
-            "academy:ability/electromaster/skill/ball_lightning/small"
-        ]
-    },
-    "thunderclap_bolt": {
-        "subtitle": "skill.academy.thunderclap",
-        "sounds": [
-            {
-                "name": "minecraft:entity.lightning_bolt.thunder",
-                "type": "event"
-            }
-        ]
-    },
-    "thunderclap_ring": {
-        "subtitle": "skill.academy.thunderclap",
-        "sounds": [
-            {
-                "name": "minecraft:entity.lightning_bolt.impact",
-                "type": "event"
-            }
-        ]
-    },
-    "lightning_storm_front": {
-        "subtitle": "skill.academy.lightning_storm",
-        "sounds": [
-            "academy:ability/electromaster/skill/lightning_storm/front"
-        ]
-    },
-    "lightning_storm_strike1": {
-        "subtitle": "skill.academy.lightning_storm",
-        "sounds": [
-            {
-                "name": "minecraft:entity.lightning_bolt.thunder",
-                "type": "event"
-            }
-        ]
-    },
-    "lightning_storm_strike2": {
-        "subtitle": "skill.academy.lightning_storm",
-        "sounds": [
-            {
-                "name": "minecraft:entity.lightning_bolt.thunder",
-                "type": "event"
-            }
-        ]
-    },
-    "lightning_storm_strike3": {
-        "subtitle": "skill.academy.lightning_storm",
-        "sounds": [
-            {
-                "name": "minecraft:entity.lightning_bolt.thunder",
-                "type": "event"
-            }
-        ]
-    },
-    "lightning_storm_tail": {
-        "subtitle": "skill.academy.lightning_storm",
-        "sounds": [
-            "academy:ability/electromaster/skill/lightning_storm/tail"
-        ]
-    },
-    "vector_blast_hit": {
-        "subtitle": "skill.academy.vector_blast",
-        "sounds": [
-            "academy:ability/accelerator/skill/vector_blast/hit"
-        ]
-    },
-    "vector_accel_charge": {
-        "subtitle": "skill.academy.vector_accel",
-        "sounds": [
-            "academy:ability/accelerator/skill/vector_accel/charge"
-        ]
-    },
-    "vector_accel_max": {
-        "subtitle": "skill.academy.vector_accel",
-        "sounds": [
-            {
-                "name": "academy:vector_accel",
-                "type": "event"
-            }
-        ]
-    },
-    "kinetic_energy_applied_on": {
-        "subtitle": "skill.academy.kinetic_energy_applied",
-        "sounds": [
-            "academy:ability/accelerator/skill/kinetic_energy_applied/on"
-        ]
-    },
-    "kinetic_energy_applied_wave2": {
-        "subtitle": "skill.academy.kinetic_energy_applied",
-        "sounds": [
-            {
-                "name": "academy:kinetic_shockwave",
-                "type": "event"
-            }
-        ]
-    },
-    "kinetic_energy_applied_wave3": {
-        "subtitle": "skill.academy.kinetic_energy_applied",
-        "sounds": [
-            {
-                "name": "academy:kinetic_shockwave",
-                "type": "event"
-            }
-        ]
-    },
-    "kinetic_energy_applied_off": {
-        "subtitle": "skill.academy.kinetic_energy_applied",
-        "sounds": [
-            "academy:ability/accelerator/skill/kinetic_energy_applied/off"
-        ]
-    },
-    "dir_strike_air": {
-        "subtitle": "skill.academy.dir_strike",
-        "sounds": [
-            {
-                "name": "academy:dir_strike",
-                "type": "event"
-            }
-        ]
-    },
-    "dir_strike_spread": {
-        "subtitle": "skill.academy.dir_strike",
-        "sounds": [
-            "academy:ability/accelerator/skill/dir_strike/spread"
-        ]
-    },
-    "kinetic_throw_charge": {
-        "subtitle": "skill.academy.kinetic_throw",
-        "sounds": [
-            "academy:ability/accelerator/skill/kinetic_throw/charge"
-        ]
-    },
-    "kinetic_throw_tier": {
-        "subtitle": "skill.academy.kinetic_throw",
-        "sounds": [
-            "academy:ability/accelerator/skill/kinetic_throw/tier"
-        ]
-    },
-    "kinetic_throw_hover": {
-        "subtitle": "skill.academy.kinetic_throw",
-        "sounds": [
-            "academy:ability/accelerator/skill/kinetic_throw/hover"
-        ]
-    },
-    "kinetic_throw_throw": {
-        "subtitle": "skill.academy.kinetic_throw",
-        "sounds": [
-            {
-                "name": "academy:kinetic_throw_lift",
-                "type": "event"
-            }
-        ]
-    },
-    "kinetic_throw_travel": {
-        "subtitle": "skill.academy.kinetic_throw",
-        "sounds": [
-            "academy:ability/accelerator/skill/kinetic_throw/travel"
-        ]
-    },
-    "kinetic_throw_smash": {
-        "subtitle": "skill.academy.kinetic_throw",
-        "sounds": [
-            {
-                "name": "minecraft:entity.generic.explode",
-                "type": "event"
-            }
-        ]
-    },
-    "reflection_filter_mode": {
-        "subtitle": "skill.academy.reflection_filter",
-        "sounds": [
-            "academy:ability/accelerator/skill/reflection_filter/mode"
-        ]
-    },
-    "reflection_filter_apply": {
-        "subtitle": "skill.academy.reflection_filter",
-        "sounds": [
-            "academy:ability/accelerator/skill/reflection_filter/apply"
-        ]
-    },
-    "bloodflow_reverse_touch": {
-        "subtitle": "skill.academy.bloodflow_reverse",
-        "sounds": [
-            "academy:ability/accelerator/skill/bloodflow_reverse/touch"
-        ]
-    },
-    "storm_wing_open": {
-        "subtitle": "skill.academy.storm_wing",
-        "sounds": [
-            "academy:ability/accelerator/skill/storm_wing/open"
-        ]
-    },
-    "storm_wing_fly": {
-        "subtitle": "skill.academy.storm_wing",
-        "sounds": [
-            "academy:ability/accelerator/skill/storm_wing/fly"
-        ]
-    },
-    "storm_wing_boost": {
-        "subtitle": "skill.academy.storm_wing",
-        "sounds": [
-            "academy:ability/accelerator/skill/storm_wing/boost"
-        ]
-    },
-    "storm_wing_fold": {
-        "subtitle": "skill.academy.storm_wing",
-        "sounds": [
-            "academy:ability/accelerator/skill/storm_wing/fold"
-        ]
-    },
-    "plasma_generation_gather": {
-        "subtitle": "skill.academy.plasma_generation",
-        "sounds": [
-            "academy:ability/accelerator/skill/plasma_generation/gather"
-        ]
-    },
-    "plasma_generation_gather_fast": {
-        "subtitle": "skill.academy.plasma_generation",
-        "sounds": [
-            "academy:ability/accelerator/skill/plasma_generation/gather_fast"
-        ]
-    },
-    "plasma_generation_build": {
-        "subtitle": "skill.academy.plasma_generation",
-        "sounds": [
-            "academy:ability/accelerator/skill/plasma_generation/build"
-        ]
-    },
-    "plasma_generation_tier1": {
-        "subtitle": "skill.academy.plasma_generation",
-        "sounds": [
-            "academy:ability/accelerator/skill/plasma_generation/tier1"
-        ]
-    },
-    "plasma_generation_tier2": {
-        "subtitle": "skill.academy.plasma_generation",
-        "sounds": [
-            "academy:ability/accelerator/skill/plasma_generation/tier2"
-        ]
-    },
-    "plasma_generation_tier3": {
-        "subtitle": "skill.academy.plasma_generation",
-        "sounds": [
-            "academy:ability/accelerator/skill/plasma_generation/tier3"
-        ]
-    },
-    "plasma_generation_tier4": {
-        "subtitle": "skill.academy.plasma_generation",
-        "sounds": [
-            "academy:ability/accelerator/skill/plasma_generation/tier4"
-        ]
-    },
-    "plasma_generation_tier5": {
-        "subtitle": "skill.academy.plasma_generation",
-        "sounds": [
-            "academy:ability/accelerator/skill/plasma_generation/tier5"
-        ]
-    },
-    "plasma_generation_tier6": {
-        "subtitle": "skill.academy.plasma_generation",
-        "sounds": [
-            "academy:ability/accelerator/skill/plasma_generation/tier6"
-        ]
-    },
-    "plasma_generation_launch": {
-        "subtitle": "skill.academy.plasma_generation",
-        "sounds": [
-            "academy:ability/accelerator/skill/plasma_generation/launch"
-        ]
-    },
-    "plasma_generation_abort": {
-        "subtitle": "skill.academy.plasma_generation",
-        "sounds": [
-            "academy:ability/accelerator/skill/plasma_generation/abort"
-        ]
-    },
-    "black_wing_open": {
-        "subtitle": "skill.academy.black_wing",
-        "sounds": [
-            {
-                "name": "academy:wing_slash",
-                "type": "event",
-                "pitch": 0.85
-            }
-        ]
-    },
-    "black_wing_fly": {
-        "subtitle": "skill.academy.black_wing",
-        "sounds": [
-            "academy:ability/accelerator/skill/black_wing/fly"
-        ]
-    },
-    "black_wing_end": {
-        "subtitle": "skill.academy.black_wing",
-        "sounds": [
-            "academy:ability/accelerator/skill/black_wing/end"
-        ]
-    },
-    "white_wing_open": {
-        "subtitle": "skill.academy.white_wing",
-        "sounds": [
-            {
-                "name": "academy:wing_slash",
-                "type": "event",
-                "pitch": 0.85
-            }
-        ]
-    },
-    "white_wing_fly": {
-        "subtitle": "skill.academy.white_wing",
-        "sounds": [
-            "academy:ability/accelerator/skill/white_wing/fly"
-        ]
-    },
-    "white_wing_dash": {
-        "subtitle": "skill.academy.white_wing",
-        "sounds": [
-            {
-                "name": "academy:wing_slash",
-                "type": "event"
-            }
-        ]
-    },
-    "white_wing_blades": {
-        "subtitle": "skill.academy.white_wing",
-        "sounds": [
-            {
-                "name": "academy:wing_slash",
-                "type": "event"
-            }
-        ]
-    },
-    "white_wing_guard": {
-        "subtitle": "skill.academy.white_wing",
-        "sounds": [
-            {
-                "name": "academy:wing_slash",
-                "type": "event",
-                "pitch": 1.2
-            }
-        ]
-    },
-    "white_wing_expire": {
-        "subtitle": "skill.academy.white_wing",
-        "sounds": [
-            "academy:ability/accelerator/skill/white_wing/expire"
-        ]
-    },
-    "platinum_wing_open": {
-        "subtitle": "skill.academy.platinum_wing",
-        "sounds": [
-            {
-                "name": "academy:wing_slash",
-                "type": "event",
-                "pitch": 0.85
-            }
-        ]
-    },
-    "platinum_wing_swing": {
-        "subtitle": "skill.academy.platinum_wing",
-        "sounds": [
-            {
-                "name": "academy:wing_slash",
-                "type": "event"
-            }
-        ]
-    },
-    "platinum_wing_execute": {
-        "subtitle": "skill.academy.platinum_wing",
-        "sounds": [
-            {
-                "name": "academy:wing_slash",
-                "type": "event",
-                "pitch": 0.65,
-                "volume": 1.15
-            }
-        ]
-    },
-    "platinum_wing_end": {
-        "subtitle": "skill.academy.platinum_wing",
-        "sounds": [
-            "academy:ability/accelerator/skill/platinum_wing/end"
-        ]
-    },
-    "crossing_the_abyss_lock": {
-        "subtitle": "skill.academy.crossing_the_abyss",
-        "sounds": [
-            {
-                "name": "academy:crossing_the_abyss",
-                "type": "event",
-                "pitch": 0.95
-            }
-        ]
-    },
-    "crossing_the_abyss_finish": {
-        "subtitle": "skill.academy.crossing_the_abyss",
-        "sounds": [
-            "academy:ability/accelerator/skill/crossing_the_abyss/finish"
-        ]
-    },
-    "crossing_the_abyss_end": {
-        "subtitle": "skill.academy.crossing_the_abyss",
-        "sounds": [
-            "academy:ability/accelerator/skill/crossing_the_abyss/end"
-        ]
-    },
-    "single_high_speed_electron_beam_form": {
-        "subtitle": "skill.academy.single_high_speed_electron_beam",
-        "sounds": [
-            "academy:ability/meltdowner/skill/single_high_speed_electron_beam/form"
-        ]
-    },
-    "single_high_speed_electron_beam_hit": {
-        "subtitle": "skill.academy.single_high_speed_electron_beam",
-        "sounds": [
-            "academy:ability/meltdowner/skill/single_high_speed_electron_beam/hit"
-        ]
-    },
-    "scatter_bomb_node": {
-        "subtitle": "skill.academy.scatter_bomb",
-        "sounds": [
-            "academy:ability/meltdowner/skill/scatter_bomb/node"
-        ]
-    },
-    "scatter_bomb_hold": {
-        "subtitle": "skill.academy.scatter_bomb",
-        "sounds": [
-            "academy:ability/meltdowner/skill/scatter_bomb/hold"
-        ]
-    },
-    "scatter_bomb_shoot": {
-        "subtitle": "skill.academy.scatter_bomb",
-        "sounds": [
-            {
-                "name": "academy:single_high_speed_electron_beam",
-                "type": "event"
-            }
-        ]
-    },
-    "scatter_bomb_hit": {
-        "subtitle": "skill.academy.scatter_bomb",
-        "sounds": [
-            "academy:ability/meltdowner/skill/scatter_bomb/hit"
-        ]
-    },
-    "scatter_bomb_cancel": {
-        "subtitle": "skill.academy.scatter_bomb",
-        "sounds": [
-            "academy:ability/meltdowner/skill/scatter_bomb/cancel"
-        ]
-    },
-    "mining_beam_on": {
-        "subtitle": "skill.academy.mining_beam",
-        "sounds": [
-            "academy:ability/meltdowner/skill/mining_beam/on"
-        ]
-    },
-    "mining_beam_loop": {
-        "subtitle": "skill.academy.mining_beam",
-        "sounds": [
-            "academy:ability/meltdowner/skill/mining_beam/loop"
-        ]
-    },
-    "mining_beam_chip": {
-        "subtitle": "skill.academy.mining_beam",
-        "sounds": [
-            "academy:ability/meltdowner/skill/mining_beam/chip"
-        ]
-    },
-    "mining_beam_stop": {
-        "subtitle": "skill.academy.mining_beam",
-        "sounds": [
-            "academy:ability/meltdowner/skill/mining_beam/stop"
-        ]
-    },
-    "radiation_intensify_mark": {
-        "subtitle": "skill.academy.radiation_intensify",
-        "sounds": [
-            "academy:ability/meltdowner/skill/radiation_intensify/mark"
-        ]
-    },
-    "radiation_intensify_boost": {
-        "subtitle": "skill.academy.radiation_intensify",
-        "sounds": [
-            "academy:ability/meltdowner/skill/radiation_intensify/boost"
-        ]
-    },
-    "light_shield_repel": {
-        "subtitle": "skill.academy.light_shield",
-        "sounds": [
-            "academy:ability/meltdowner/skill/light_shield/repel"
-        ]
-    },
-    "light_shield_deflect": {
-        "subtitle": "skill.academy.light_shield",
-        "sounds": [
-            "academy:ability/meltdowner/skill/light_shield/deflect"
-        ]
-    },
-    "light_shield_close": {
-        "subtitle": "skill.academy.light_shield",
-        "sounds": [
-            "academy:ability/meltdowner/skill/light_shield/close"
-        ]
-    },
-    "cloudroom_open": {
-        "subtitle": "skill.academy.cloudroom",
-        "sounds": [
-            "academy:ability/meltdowner/skill/cloudroom/open"
-        ]
-    },
-    "cloudroom_reveal": {
-        "subtitle": "skill.academy.cloudroom",
-        "sounds": [
-            "academy:ability/meltdowner/skill/cloudroom/reveal"
-        ]
-    },
-    "cloudroom_close": {
-        "subtitle": "skill.academy.cloudroom",
-        "sounds": [
-            "academy:ability/meltdowner/skill/cloudroom/close"
-        ]
-    },
-    "jet_strike_boost": {
-        "subtitle": "skill.academy.jet_strike",
-        "sounds": [
-            {
-                "name": "academy:single_high_speed_electron_beam",
-                "type": "event"
-            }
-        ]
-    },
-    "jet_strike_land": {
-        "subtitle": "skill.academy.jet_strike",
-        "sounds": [
-            "academy:ability/meltdowner/skill/jet_strike/land"
-        ]
-    },
-    "particle_wave_cannon_charge": {
-        "subtitle": "skill.academy.particle_wave_cannon",
-        "sounds": [
-            "academy:ability/meltdowner/skill/particle_wave_cannon/charge"
-        ]
-    },
-    "particle_wave_cannon_fire": {
-        "subtitle": "skill.academy.particle_wave_cannon",
-        "sounds": [
-            "academy:ability/meltdowner/skill/particle_wave_cannon/fire"
-        ]
-    },
-    "particle_wave_cannon_stream": {
-        "subtitle": "skill.academy.particle_wave_cannon",
-        "sounds": [
-            "academy:ability/meltdowner/skill/particle_wave_cannon/stream"
-        ]
-    },
-    "particle_wave_cannon_burn": {
-        "subtitle": "skill.academy.particle_wave_cannon",
-        "sounds": [
-            "academy:ability/meltdowner/skill/particle_wave_cannon/burn"
-        ]
-    },
-    "particle_wave_cannon_stop": {
-        "subtitle": "skill.academy.particle_wave_cannon",
-        "sounds": [
-            "academy:ability/meltdowner/skill/particle_wave_cannon/stop"
-        ]
-    },
-    "particle_wave_cannon_cancel": {
-        "subtitle": "skill.academy.particle_wave_cannon",
-        "sounds": [
-            "academy:ability/meltdowner/skill/particle_wave_cannon/cancel"
-        ]
-    },
-    "auto_cruise_beam_cannon_deploy": {
-        "subtitle": "skill.academy.auto_cruise_beam_cannon",
-        "sounds": [
-            "academy:ability/meltdowner/skill/auto_cruise_beam_cannon/deploy"
-        ]
-    },
-    "auto_cruise_beam_cannon_lock": {
-        "subtitle": "skill.academy.auto_cruise_beam_cannon",
-        "sounds": [
-            "academy:ability/meltdowner/skill/auto_cruise_beam_cannon/lock"
-        ]
-    },
-    "auto_cruise_beam_cannon_fire": {
-        "subtitle": "skill.academy.auto_cruise_beam_cannon",
-        "sounds": [
-            {
-                "name": "academy:single_high_speed_electron_beam",
-                "type": "event"
-            }
-        ]
-    },
-    "auto_cruise_beam_cannon_stop": {
-        "subtitle": "skill.academy.auto_cruise_beam_cannon",
-        "sounds": [
-            "academy:ability/meltdowner/skill/auto_cruise_beam_cannon/stop"
-        ]
-    },
-    "disintegrate_fire": {
-        "subtitle": "skill.academy.disintegrate",
-        "sounds": [
-            "academy:ability/meltdowner/skill/disintegrate/fire"
-        ]
-    },
-    "disintegrate_split": {
-        "subtitle": "skill.academy.disintegrate",
-        "sounds": [
-            "academy:ability/meltdowner/skill/disintegrate/split"
-        ]
-    },
-    "disintegrate_chain": {
-        "subtitle": "skill.academy.disintegrate",
-        "sounds": [
-            "academy:ability/meltdowner/skill/disintegrate/chain"
-        ]
-    },
-    "zero_dimension_point_slice": {
-        "subtitle": "skill.academy.zero_dimension_point",
-        "sounds": [
-            "academy:ability/meltdowner/skill/zero_dimension_point/slice"
-        ]
-    },
-    "zero_dimension_point_sever": {
-        "subtitle": "skill.academy.zero_dimension_point",
-        "sounds": [
-            "academy:ability/meltdowner/skill/zero_dimension_point/sever"
-        ]
-    },
-    "zero_dimension_point_move": {
-        "subtitle": "skill.academy.zero_dimension_point",
-        "sounds": [
-            "academy:ability/meltdowner/skill/zero_dimension_point/move"
-        ]
-    },
-    "threatening_teleport_aim": {
-        "subtitle": "skill.academy.threatening_teleport",
-        "sounds": [
-            "academy:ability/teleport/skill/threatening_teleport/aim"
-        ]
-    },
-    "threatening_teleport_cancel": {
-        "subtitle": "skill.academy.threatening_teleport",
-        "sounds": [
-            "academy:ability/teleport/skill/threatening_teleport/cancel"
-        ]
-    },
-    "threatening_teleport_nail": {
-        "subtitle": "skill.academy.threatening_teleport",
-        "sounds": [
-            {
-                "name": "academy:threatening_teleport",
-                "type": "event"
-            }
-        ]
-    },
-    "threatening_teleport_miss": {
-        "subtitle": "skill.academy.threatening_teleport",
-        "sounds": [
-            {
-                "name": "academy:threatening_teleport",
-                "type": "event"
-            }
-        ]
-    },
-    "disarm_cast": {
-        "subtitle": "skill.academy.disarm",
-        "sounds": [
-            "academy:ability/teleport/skill/disarm/cast"
-        ]
-    },
-    "disarm_drop": {
-        "subtitle": "skill.academy.disarm",
-        "sounds": [
-            "academy:ability/teleport/skill/disarm/drop"
-        ]
-    },
-    "spatial_synergy_on": {
-        "subtitle": "skill.academy.spatial_synergy",
-        "sounds": [
-            "academy:ability/teleport/skill/spatial_synergy/on"
-        ]
-    },
-    "spatial_synergy_carry": {
-        "subtitle": "skill.academy.spatial_synergy",
-        "sounds": [
-            "academy:ability/teleport/skill/spatial_synergy/carry"
-        ]
-    },
-    "spatial_synergy_off": {
-        "subtitle": "skill.academy.spatial_synergy",
-        "sounds": [
-            "academy:ability/teleport/skill/spatial_synergy/off"
-        ]
-    },
-    "shackle_aim": {
-        "subtitle": "skill.academy.shackle",
-        "sounds": [
-            "academy:ability/teleport/skill/shackle/aim"
-        ]
-    },
-    "shackle_cancel": {
-        "subtitle": "skill.academy.shackle",
-        "sounds": [
-            "academy:ability/teleport/skill/shackle/cancel"
-        ]
-    },
-    "shackle_bind": {
-        "subtitle": "skill.academy.shackle",
-        "sounds": [
-            "academy:ability/teleport/skill/shackle/bind"
-        ]
-    },
-    "shackle_hold": {
-        "subtitle": "skill.academy.shackle",
-        "sounds": [
-            "academy:ability/teleport/skill/shackle/hold"
-        ]
-    },
-    "shackle_release": {
-        "subtitle": "skill.academy.shackle",
-        "sounds": [
-            "academy:ability/teleport/skill/shackle/release"
-        ]
-    },
-    "flesh_ripping_aim": {
-        "subtitle": "skill.academy.flesh_ripping",
-        "sounds": [
-            "academy:ability/teleport/skill/flesh_ripping/aim"
-        ]
-    },
-    "flesh_ripping_cancel": {
-        "subtitle": "skill.academy.flesh_ripping",
-        "sounds": [
-            "academy:ability/teleport/skill/flesh_ripping/cancel"
-        ]
-    },
-    "flesh_ripping_sever": {
-        "subtitle": "skill.academy.flesh_ripping",
-        "sounds": [
-            "academy:ability/teleport/skill/flesh_ripping/sever"
-        ]
-    },
-    "location_teleport_save": {
-        "subtitle": "skill.academy.location_teleport",
-        "sounds": [
-            "academy:ability/teleport/skill/location_teleport/save"
-        ]
-    },
-    "location_teleport_jump": {
-        "subtitle": "skill.academy.location_teleport",
-        "sounds": [
-            "academy:ability/teleport/skill/location_teleport/jump"
-        ]
-    },
-    "location_teleport_arrive": {
-        "subtitle": "skill.academy.location_teleport",
-        "sounds": [
-            "academy:ability/teleport/skill/location_teleport/arrive"
-        ]
-    },
-    "quick_location_teleport_quick": {
-        "subtitle": "skill.academy.quick_location_teleport",
-        "sounds": [
-            "academy:ability/teleport/skill/quick_location_teleport/quick"
-        ]
-    },
-    "quick_location_teleport_mass": {
-        "subtitle": "skill.academy.quick_location_teleport",
-        "sounds": [
-            "academy:ability/teleport/skill/quick_location_teleport/mass"
-        ]
-    },
-    "area_teleport_select_first": {
-        "subtitle": "skill.academy.area_teleport_select",
-        "sounds": [
-            "academy:ability/teleport/skill/area_teleport_select/first"
-        ]
-    },
-    "area_teleport_select_second": {
-        "subtitle": "skill.academy.area_teleport_select",
-        "sounds": [
-            "academy:ability/teleport/skill/area_teleport_select/second"
-        ]
-    },
-    "area_teleport_select_anchor": {
-        "subtitle": "skill.academy.area_teleport_select",
-        "sounds": [
-            "academy:ability/teleport/skill/area_teleport_select/anchor"
-        ]
-    },
-    "area_teleport_select_move": {
-        "subtitle": "skill.academy.area_teleport_select",
-        "sounds": [
-            "academy:ability/teleport/skill/area_teleport_select/move"
-        ]
-    },
-    "area_teleport_select_swap": {
-        "subtitle": "skill.academy.area_teleport_select",
-        "sounds": [
-            "academy:ability/teleport/skill/area_teleport_select/swap"
-        ]
-    },
-    "defensive_teleport_frame": {
-        "subtitle": "skill.academy.defensive_teleport",
-        "sounds": [
-            "academy:ability/teleport/skill/defensive_teleport/frame"
-        ]
-    },
-    "defensive_teleport_sweep": {
-        "subtitle": "skill.academy.defensive_teleport",
-        "sounds": [
-            "academy:ability/teleport/skill/defensive_teleport/sweep"
-        ]
-    },
-    "chunk_leap_map": {
-        "subtitle": "skill.academy.chunk_leap",
-        "sounds": [
-            "academy:ability/teleport/skill/chunk_leap/map"
-        ]
-    },
-    "chunk_leap_select": {
-        "subtitle": "skill.academy.chunk_leap",
-        "sounds": [
-            "academy:ability/teleport/skill/chunk_leap/select"
-        ]
-    },
-    "chunk_leap_swap": {
-        "subtitle": "skill.academy.chunk_leap",
-        "sounds": [
-            "academy:ability/teleport/skill/chunk_leap/swap"
-        ]
-    },
-    "chunk_leap_unit": {
-        "subtitle": "skill.academy.chunk_leap",
-        "sounds": [
-            {
-                "name": "academy:self_teleport",
-                "type": "event"
-            }
-        ]
-    },
-    "spacial_excision_on": {
-        "subtitle": "skill.academy.spacial_excision",
-        "sounds": [
-            "academy:ability/teleport/skill/spacial_excision/on"
-        ]
-    },
-    "spacial_excision_tear": {
-        "subtitle": "skill.academy.spacial_excision",
-        "sounds": [
-            "academy:ability/teleport/skill/spacial_excision/tear"
-        ]
-    },
-    "spacial_excision_rift": {
-        "subtitle": "skill.academy.spacial_excision",
-        "sounds": [
-            "academy:ability/teleport/skill/spacial_excision/rift"
-        ]
-    },
-    "spacial_excision_pulse": {
-        "subtitle": "skill.academy.spacial_excision",
-        "sounds": [
-            "academy:ability/teleport/skill/spacial_excision/pulse"
-        ]
-    },
-    "spacial_excision_close": {
-        "subtitle": "skill.academy.spacial_excision",
-        "sounds": [
-            "academy:ability/teleport/skill/spacial_excision/close"
-        ]
-    },
-    "space_folding_theorem_learn": {
-        "subtitle": "skill.academy.space_folding_theorem",
-        "sounds": [
-            "academy:ability/teleport/skill/space_folding_theorem/learn"
-        ]
-    },
-    "airflow_jet_charge": {
-        "subtitle": "skill.academy.airflow_jet",
-        "sounds": [
-            "academy:ability/aeromanip/skill/airflow_jet/charge"
-        ]
-    },
-    "airflow_jet_half": {
-        "subtitle": "skill.academy.airflow_jet",
-        "sounds": [
-            "academy:ability/aeromanip/skill/airflow_jet/half"
-        ]
-    },
-    "airflow_jet_full": {
-        "subtitle": "skill.academy.airflow_jet",
-        "sounds": [
-            "academy:ability/aeromanip/skill/airflow_jet/full"
-        ]
-    },
-    "airflow_jet_jump": {
-        "subtitle": "skill.academy.airflow_jet",
-        "sounds": [
-            "academy:ability/aeromanip/skill/airflow_jet/jump"
-        ]
-    },
-    "airflow_jet_repel": {
-        "subtitle": "skill.academy.airflow_jet",
-        "sounds": [
-            "academy:ability/aeromanip/skill/airflow_jet/repel"
-        ]
-    },
-    "airflow_jet_thrust": {
-        "subtitle": "skill.academy.airflow_jet",
-        "sounds": [
-            "academy:ability/aeromanip/skill/airflow_jet/thrust"
-        ]
-    },
-    "airflow_jet_stop": {
-        "subtitle": "skill.academy.airflow_jet",
-        "sounds": [
-            "academy:ability/aeromanip/skill/airflow_jet/stop"
-        ]
-    },
-    "laminar_buffer_charge": {
-        "subtitle": "skill.academy.laminar_buffer",
-        "sounds": [
-            "academy:ability/aeromanip/skill/laminar_buffer/charge"
-        ]
-    },
-    "laminar_buffer_half": {
-        "subtitle": "skill.academy.laminar_buffer",
-        "sounds": [
-            "academy:ability/aeromanip/skill/laminar_buffer/half"
-        ]
-    },
-    "laminar_buffer_full": {
-        "subtitle": "skill.academy.laminar_buffer",
-        "sounds": [
-            "academy:ability/aeromanip/skill/laminar_buffer/full"
-        ]
-    },
-    "laminar_buffer_field": {
-        "subtitle": "skill.academy.laminar_buffer",
-        "sounds": [
-            "academy:ability/aeromanip/skill/laminar_buffer/field"
-        ]
-    },
-    "laminar_buffer_hover": {
-        "subtitle": "skill.academy.laminar_buffer",
-        "sounds": [
-            "academy:ability/aeromanip/skill/laminar_buffer/hover"
-        ]
-    },
-    "laminar_buffer_stand": {
-        "subtitle": "skill.academy.laminar_buffer",
-        "sounds": [
-            "academy:ability/aeromanip/skill/laminar_buffer/stand"
-        ]
-    },
-    "laminar_buffer_expire": {
-        "subtitle": "skill.academy.laminar_buffer",
-        "sounds": [
-            "academy:ability/aeromanip/skill/laminar_buffer/expire"
-        ]
-    },
-    "laminar_cutter_charge": {
-        "subtitle": "skill.academy.laminar_cutter",
-        "sounds": [
-            "academy:ability/aeromanip/skill/laminar_cutter/charge"
-        ]
-    },
-    "laminar_cutter_half": {
-        "subtitle": "skill.academy.laminar_cutter",
-        "sounds": [
-            "academy:ability/aeromanip/skill/laminar_cutter/half"
-        ]
-    },
-    "laminar_cutter_full": {
-        "subtitle": "skill.academy.laminar_cutter",
-        "sounds": [
-            "academy:ability/aeromanip/skill/laminar_cutter/full"
-        ]
-    },
-    "laminar_cutter_wide": {
-        "subtitle": "skill.academy.laminar_cutter",
-        "sounds": [
-            "academy:ability/aeromanip/skill/laminar_cutter/wide"
-        ]
-    },
-    "laminar_cutter_shear": {
-        "subtitle": "skill.academy.laminar_cutter",
-        "sounds": [
-            "academy:ability/aeromanip/skill/laminar_cutter/shear"
-        ]
-    },
-    "laminar_cutter_fracture": {
-        "subtitle": "skill.academy.laminar_cutter",
-        "sounds": [
-            "academy:ability/aeromanip/skill/laminar_cutter/fracture"
-        ]
-    },
-    "rejecting_wind_charge": {
-        "subtitle": "skill.academy.rejecting_wind",
-        "sounds": [
-            "academy:ability/aeromanip/skill/rejecting_wind/charge"
-        ]
-    },
-    "rejecting_wind_half": {
-        "subtitle": "skill.academy.rejecting_wind",
-        "sounds": [
-            "academy:ability/aeromanip/skill/rejecting_wind/half"
-        ]
-    },
-    "rejecting_wind_full": {
-        "subtitle": "skill.academy.rejecting_wind",
-        "sounds": [
-            "academy:ability/aeromanip/skill/rejecting_wind/full"
-        ]
-    },
-    "rejecting_wind_pulse": {
-        "subtitle": "skill.academy.rejecting_wind",
-        "sounds": [
-            "academy:ability/aeromanip/skill/rejecting_wind/pulse"
-        ]
-    },
-    "rejecting_wind_lift": {
-        "subtitle": "skill.academy.rejecting_wind",
-        "sounds": [
-            "academy:ability/aeromanip/skill/rejecting_wind/lift"
-        ]
-    },
-    "rejecting_wind_wave": {
-        "subtitle": "skill.academy.rejecting_wind",
-        "sounds": [
-            "academy:ability/aeromanip/skill/rejecting_wind/wave"
-        ]
-    },
-    "tailwind_field_charge": {
-        "subtitle": "skill.academy.tailwind_field",
-        "sounds": [
-            "academy:ability/aeromanip/skill/tailwind_field/charge"
-        ]
-    },
-    "tailwind_field_half": {
-        "subtitle": "skill.academy.tailwind_field",
-        "sounds": [
-            "academy:ability/aeromanip/skill/tailwind_field/half"
-        ]
-    },
-    "tailwind_field_full": {
-        "subtitle": "skill.academy.tailwind_field",
-        "sounds": [
-            "academy:ability/aeromanip/skill/tailwind_field/full"
-        ]
-    },
-    "tailwind_field_follow": {
-        "subtitle": "skill.academy.tailwind_field",
-        "sounds": [
-            "academy:ability/aeromanip/skill/tailwind_field/follow"
-        ]
-    },
-    "tailwind_field_radial": {
-        "subtitle": "skill.academy.tailwind_field",
-        "sounds": [
-            "academy:ability/aeromanip/skill/tailwind_field/radial"
-        ]
-    },
-    "tailwind_field_carry": {
-        "subtitle": "skill.academy.tailwind_field",
-        "sounds": [
-            "academy:ability/aeromanip/skill/tailwind_field/carry"
-        ]
-    },
-    "tailwind_field_end": {
-        "subtitle": "skill.academy.tailwind_field",
-        "sounds": [
-            "academy:ability/aeromanip/skill/tailwind_field/end"
-        ]
-    },
-    "vortex_pull_charge": {
-        "subtitle": "skill.academy.vortex_pull",
-        "sounds": [
-            "academy:ability/aeromanip/skill/vortex_pull/charge"
-        ]
-    },
-    "vortex_pull_half": {
-        "subtitle": "skill.academy.vortex_pull",
-        "sounds": [
-            "academy:ability/aeromanip/skill/vortex_pull/half"
-        ]
-    },
-    "vortex_pull_full": {
-        "subtitle": "skill.academy.vortex_pull",
-        "sounds": [
-            "academy:ability/aeromanip/skill/vortex_pull/full"
-        ]
-    },
-    "vortex_pull_pull": {
-        "subtitle": "skill.academy.vortex_pull",
-        "sounds": [
-            "academy:ability/aeromanip/skill/vortex_pull/pull"
-        ]
-    },
-    "vortex_pull_funnel": {
-        "subtitle": "skill.academy.vortex_pull",
-        "sounds": [
-            "academy:ability/aeromanip/skill/vortex_pull/funnel"
-        ]
-    },
-    "vortex_pull_storm": {
-        "subtitle": "skill.academy.vortex_pull",
-        "sounds": [
-            "academy:ability/aeromanip/skill/vortex_pull/storm"
-        ]
-    },
-    "vortex_pull_swirl": {
-        "subtitle": "skill.academy.vortex_pull",
-        "sounds": [
-            "academy:ability/aeromanip/skill/vortex_pull/swirl"
-        ]
-    },
-    "vortex_pull_close": {
-        "subtitle": "skill.academy.vortex_pull",
-        "sounds": [
-            "academy:ability/aeromanip/skill/vortex_pull/close"
-        ]
-    },
-    "high_speed_jet_aim": {
-        "subtitle": "skill.academy.high_speed_jet",
-        "sounds": [
-            "academy:ability/aeromanip/skill/high_speed_jet/aim"
-        ]
-    },
-    "high_speed_jet_attach": {
-        "subtitle": "skill.academy.high_speed_jet",
-        "sounds": [
-            "academy:ability/aeromanip/skill/high_speed_jet/attach"
-        ]
-    },
-    "high_speed_jet_remove": {
-        "subtitle": "skill.academy.high_speed_jet",
-        "sounds": [
-            "academy:ability/aeromanip/skill/high_speed_jet/remove"
-        ]
-    },
-    "high_speed_jet_ignite": {
-        "subtitle": "skill.academy.high_speed_jet",
-        "sounds": [
-            "academy:ability/aeromanip/skill/high_speed_jet/ignite"
-        ]
-    },
-    "high_speed_jet_launch": {
-        "subtitle": "skill.academy.high_speed_jet",
-        "sounds": [
-            "academy:ability/aeromanip/skill/high_speed_jet/launch"
-        ]
-    },
-    "flow_sense_open": {
-        "subtitle": "skill.academy.flow_sense",
-        "sounds": [
-            "academy:ability/aeromanip/skill/flow_sense/open"
-        ]
-    },
-    "flow_sense_sense": {
-        "subtitle": "skill.academy.flow_sense",
-        "sounds": [
-            "academy:ability/aeromanip/skill/flow_sense/sense"
-        ]
-    },
-    "flow_sense_off": {
-        "subtitle": "skill.academy.flow_sense",
-        "sounds": [
-            "academy:ability/aeromanip/skill/flow_sense/off"
-        ]
-    },
-    "breathing_bubble_open": {
-        "subtitle": "skill.academy.breathing_bubble",
-        "sounds": [
-            "academy:ability/aeromanip/skill/breathing_bubble/open"
-        ]
-    },
-    "breathing_bubble_air": {
-        "subtitle": "skill.academy.breathing_bubble",
-        "sounds": [
-            "academy:ability/aeromanip/skill/breathing_bubble/air"
-        ]
-    },
-    "breathing_bubble_close": {
-        "subtitle": "skill.academy.breathing_bubble",
-        "sounds": [
-            "academy:ability/aeromanip/skill/breathing_bubble/close"
-        ]
-    },
-    "pneumatic_grasp_grab": {
-        "subtitle": "skill.academy.pneumatic_grasp",
-        "sounds": [
-            "academy:ability/aeromanip/skill/pneumatic_grasp/grab"
-        ]
-    },
-    "pneumatic_grasp_hold": {
-        "subtitle": "skill.academy.pneumatic_grasp",
-        "sounds": [
-            "academy:ability/aeromanip/skill/pneumatic_grasp/hold"
-        ]
-    },
-    "pneumatic_grasp_push": {
-        "subtitle": "skill.academy.pneumatic_grasp",
-        "sounds": [
-            "academy:ability/aeromanip/skill/pneumatic_grasp/push"
-        ]
-    },
-    "pneumatic_grasp_letgo": {
-        "subtitle": "skill.academy.pneumatic_grasp",
-        "sounds": [
-            "academy:ability/aeromanip/skill/pneumatic_grasp/letgo"
-        ]
-    },
-    "turbulent_cavitation_on": {
-        "subtitle": "skill.academy.turbulent_cavitation",
-        "sounds": [
-            "academy:ability/aeromanip/skill/turbulent_cavitation/on"
-        ]
-    },
-    "turbulent_cavitation_pop": {
-        "subtitle": "skill.academy.turbulent_cavitation",
-        "sounds": [
-            {
-                "name": "minecraft:block.bubble_column.bubble_pop",
-                "type": "event",
-                "pitch": 1.15,
-                "volume": 0.85
-            }
-        ]
-    },
-    "turbulent_cavitation_wear": {
-        "subtitle": "skill.academy.turbulent_cavitation",
-        "sounds": [
-            {
-                "name": "minecraft:block.bubble_column.bubble_pop",
-                "type": "event",
-                "pitch": 1.15,
-                "volume": 0.85
-            }
-        ]
-    },
-    "turbulent_cavitation_bash": {
-        "subtitle": "skill.academy.turbulent_cavitation",
-        "sounds": [
-            {
-                "name": "minecraft:block.bubble_column.bubble_pop",
-                "type": "event",
-                "pitch": 0.65
-            }
-        ]
-    },
-    "atmosphere_shield_on": {
-        "subtitle": "skill.academy.atmosphere_shield",
-        "sounds": [
-            "academy:ability/aeromanip/skill/atmosphere_shield/on"
-        ]
-    },
-    "atmosphere_shield_soft": {
-        "subtitle": "skill.academy.atmosphere_shield",
-        "sounds": [
-            {
-                "name": "minecraft:item.shield.block",
-                "type": "event"
-            }
-        ]
-    },
-    "atmosphere_shield_stop": {
-        "subtitle": "skill.academy.atmosphere_shield",
-        "sounds": [
-            "academy:ability/aeromanip/skill/atmosphere_shield/stop"
-        ]
-    },
-    "atmosphere_shield_drop": {
-        "subtitle": "skill.academy.atmosphere_shield",
-        "sounds": [
-            "academy:ability/aeromanip/skill/atmosphere_shield/drop"
-        ]
-    },
-    "atmosphere_shield_off": {
-        "subtitle": "skill.academy.atmosphere_shield",
-        "sounds": [
-            "academy:ability/aeromanip/skill/atmosphere_shield/off"
-        ]
-    },
-    "flight_launch": {
-        "subtitle": "skill.academy.flight",
-        "sounds": [
-            "academy:ability/aeromanip/skill/flight/launch"
-        ]
-    },
-    "flight_fly": {
-        "subtitle": "skill.academy.flight",
-        "sounds": [
-            "academy:ability/aeromanip/skill/flight/fly"
-        ]
-    },
-    "flight_stop": {
-        "subtitle": "skill.academy.flight",
-        "sounds": [
-            "academy:ability/aeromanip/skill/flight/stop"
-        ]
-    },
-    "vacuum_domain_vacuum": {
-        "subtitle": "skill.academy.vacuum_domain",
-        "sounds": [
-            "academy:ability/aeromanip/skill/vacuum_domain/vacuum"
-        ]
-    },
-    "vacuum_domain_return": {
-        "subtitle": "skill.academy.vacuum_domain",
-        "sounds": [
-            "academy:ability/aeromanip/skill/vacuum_domain/return"
-        ]
-    },
-    "adiabatic_compression_start": {
-        "subtitle": "skill.academy.adiabatic_compression",
-        "sounds": [
-            "academy:ability/aeromanip/skill/adiabatic_compression/start"
-        ]
-    },
-    "adiabatic_compression_heat": {
-        "subtitle": "skill.academy.adiabatic_compression",
-        "sounds": [
-            "academy:ability/aeromanip/skill/adiabatic_compression/heat"
-        ]
-    },
-    "adiabatic_compression_low": {
-        "subtitle": "skill.academy.adiabatic_compression",
-        "sounds": [
-            "academy:ability/aeromanip/skill/adiabatic_compression/low"
-        ]
-    },
-    "adiabatic_compression_mid": {
-        "subtitle": "skill.academy.adiabatic_compression",
-        "sounds": [
-            "academy:ability/aeromanip/skill/adiabatic_compression/mid"
-        ]
-    },
-    "adiabatic_compression_high": {
-        "subtitle": "skill.academy.adiabatic_compression",
-        "sounds": [
-            "academy:ability/aeromanip/skill/adiabatic_compression/high"
-        ]
-    },
-    "adiabatic_compression_end": {
-        "subtitle": "skill.academy.adiabatic_compression",
-        "sounds": [
-            "academy:ability/aeromanip/skill/adiabatic_compression/end"
-        ]
-    },
-    "output_control_open": {
-        "subtitle": "skill.academy.output_control",
-        "sounds": [
-            "academy:ability/level0/skill/output_control/open"
-        ]
-    },
-    "output_control_up": {
-        "subtitle": "skill.academy.output_control",
-        "sounds": [
-            "academy:ability/level0/skill/output_control/up"
-        ]
-    },
-    "output_control_down": {
-        "subtitle": "skill.academy.output_control",
-        "sounds": [
-            "academy:ability/level0/skill/output_control/down"
-        ]
-    },
-    "output_control_reset": {
-        "subtitle": "skill.academy.output_control",
-        "sounds": [
-            "academy:ability/level0/skill/output_control/reset"
-        ]
-    },
-    "brain_domain_development_learn": {
-        "subtitle": "skill.academy.brain_domain_development",
-        "sounds": [
-            "academy:ability/level0/skill/brain_domain_development/learn"
-        ]
-    },
-    "multiple_brain_domain_segmentation_learn": {
-        "subtitle": "skill.academy.multiple_brain_domain_segmentation",
-        "sounds": [
-            "academy:ability/level0/skill/multiple_brain_domain_segmentation/learn"
-        ]
-    },
-    "parallel_thought_computation_learn": {
-        "subtitle": "skill.academy.parallel_thought_computation",
-        "sounds": [
-            "academy:ability/level0/skill/parallel_thought_computation/learn"
-        ]
-    },
-    "complete_consciousness_analysis_learn": {
-        "subtitle": "skill.academy.complete_consciousness_analysis",
-        "sounds": [
-            "academy:ability/level0/skill/complete_consciousness_analysis/learn"
-        ]
-    },
-    "absolute_self_control_learn": {
-        "subtitle": "skill.academy.absolute_self_control",
-        "sounds": [
-            "academy:ability/level0/skill/absolute_self_control/learn"
-        ]
-    },
-    "endurance_training_learn": {
-        "subtitle": "skill.academy.endurance_training",
-        "sounds": [
-            "academy:ability/level0/skill/endurance_training/learn"
-        ]
-    },
-    "physical_training_learn": {
-        "subtitle": "skill.academy.physical_training",
-        "sounds": [
-            "academy:ability/level0/skill/physical_training/learn"
-        ]
-    }
+  "airflow_domain": {
+    "subtitle": "academy.airflow_domain_sound",
+    "sounds": [
+      "academy:ability/aeromanip/skill/vacuum_domain/open"
+    ]
+  },
+  "airflow_field": {
+    "subtitle": "academy.airflow_field_sound",
+    "sounds": [
+      "academy:ability/aeromanip/skill/tailwind_field/line"
+    ]
+  },
+  "airflow_impact": {
+    "subtitle": "academy.airflow_impact_sound",
+    "sounds": [
+      "academy:ability/aeromanip/skill/laminar_cutter/narrow"
+    ]
+  },
+  "airflow_jet": {
+    "subtitle": "academy.airflow_jet_sound",
+    "sounds": [
+      "academy:ability/aeromanip/skill/airflow_jet/palm"
+    ]
+  },
+  "arc_weak": {
+    "subtitle": "academy.arc_weak",
+    "sounds": [
+      "academy:ability/electromaster/skill/arc_weak"
+    ]
+  },
+  "bloodflow_reverse": {
+    "subtitle": "academy.bloodflow_reverse",
+    "sounds": [
+      "academy:ability/accelerator/skill/bloodflow_reverse"
+    ]
+  },
+  "coin": {
+    "subtitle": "academy.coin",
+    "sounds": [
+      "academy:item/coin"
+    ]
+  },
+  "crossing_the_abyss": {
+    "subtitle": "academy.crossing_the_abyss",
+    "sounds": [
+      "academy:ability/accelerator/skill/crossing_the_abyss"
+    ]
+  },
+  "dir_strike": {
+    "subtitle": "academy.dir_strike",
+    "sounds": [
+      "academy:ability/accelerator/skill/dir_strike"
+    ]
+  },
+  "flashing": {
+    "subtitle": "academy.flashing",
+    "sounds": [
+      "academy:ability/teleport/skill/flashing"
+    ]
+  },
+  "flesh_ripping": {
+    "subtitle": "academy.flesh_ripping",
+    "sounds": [
+      "academy:ability/teleport/skill/flesh_ripping"
+    ]
+  },
+  "kinetic_shockwave": {
+    "subtitle": "academy.kinetic_shockwave",
+    "sounds": [
+      "academy:ability/accelerator/skill/kinetic_shockwave"
+    ]
+  },
+  "light_shield_loop": {
+    "subtitle": "academy.light_shield_loop",
+    "sounds": [
+      "academy:ability/meltdowner/skill/light_shield_loop"
+    ]
+  },
+  "light_shield_startup": {
+    "subtitle": "academy.light_shield_startup",
+    "sounds": [
+      "academy:ability/meltdowner/skill/light_shield_startup"
+    ]
+  },
+  "magnet_move_loop": {
+    "subtitle": "academy.magnet_move_loop",
+    "sounds": [
+      "academy:ability/electromaster/skill/move_loop"
+    ]
+  },
+  "penetrate_teleport": {
+    "subtitle": "academy.penetrate_teleport",
+    "sounds": [
+      "academy:ability/teleport/skill/penetrate_teleport"
+    ]
+  },
+  "plasma_generation": {
+    "subtitle": "academy.plasma_generation",
+    "sounds": [
+      "academy:ability/accelerator/skill/plasma_generation"
+    ]
+  },
+  "plasma_generation_boom": {
+    "subtitle": "academy.plasma_generation_boom",
+    "sounds": [
+      "academy:ability/accelerator/skill/plasma_generation_boom"
+    ]
+  },
+  "railgun": {
+    "subtitle": "academy.railgun",
+    "sounds": [
+      "academy:ability/electromaster/skill/railgun"
+    ]
+  },
+  "scatter_bomb_charge": {
+    "subtitle": "academy.scatter_bomb_charge",
+    "sounds": [
+      "academy:ability/meltdowner/skill/scatter_bomb_charge"
+    ]
+  },
+  "select": {
+    "subtitle": "academy.select",
+    "sounds": [
+      "academy:gui/select"
+    ]
+  },
+  "self_teleport": {
+    "subtitle": "academy.self_teleport",
+    "sounds": [
+      "academy:ability/teleport/skill/self_teleport"
+    ]
+  },
+  "single_high_speed_electron_beam": {
+    "subtitle": "academy.single_high_speed_electron_beam",
+    "sounds": [
+      "academy:ability/meltdowner/skill/single_high_speed_electron_beam"
+    ]
+  },
+  "threatening_teleport": {
+    "subtitle": "academy.threatening_teleport",
+    "sounds": [
+      "academy:ability/teleport/skill/threatening_teleport"
+    ]
+  },
+  "vector_accel": {
+    "subtitle": "academy.vector_accel",
+    "sounds": [
+      "academy:ability/accelerator/skill/vector_accel"
+    ]
+  },
+  "vector_blast": {
+    "subtitle": "academy.vector_blast",
+    "sounds": [
+      "academy:ability/accelerator/skill/vector_blast"
+    ]
+  },
+  "vector_reflection": {
+    "subtitle": "academy.vector_reflection",
+    "sounds": [
+      "academy:ability/accelerator/skill/vector_reflection"
+    ]
+  },
+  "wing_slash": {
+    "subtitle": "academy.wing_slash",
+    "sounds": [
+      "academy:ability/accelerator/skill/wing_slash"
+    ]
+  },
+  "vector_deviation": {
+    "subtitle": "academy.vector_deviation",
+    "sounds": [
+      "academy:ability/accelerator/skill/vector_deviation"
+    ]
+  },
+  "kinetic_throw_lift": {
+    "subtitle": "academy.kinetic_throw_lift",
+    "sounds": [
+      "academy:ability/accelerator/skill/kinetic_throw_lift"
+    ]
+  },
+  "railgun_fast": {
+    "subtitle": "skill.academy.railgun",
+    "sounds": [
+      "academy:ability/electromaster/skill/railgun/fast"
+    ]
+  },
+  "railgun_charge": {
+    "subtitle": "skill.academy.railgun",
+    "sounds": [
+      "academy:ability/electromaster/skill/railgun/charge"
+    ]
+  },
+  "railgun_ready": {
+    "subtitle": "skill.academy.railgun",
+    "sounds": [
+      "academy:ability/electromaster/skill/railgun/ready"
+    ]
+  },
+  "railgun_hold": {
+    "subtitle": "skill.academy.railgun",
+    "sounds": [
+      "academy:ability/electromaster/skill/railgun/hold"
+    ]
+  },
+  "railgun_heavy": {
+    "subtitle": "skill.academy.railgun",
+    "sounds": [
+      {
+        "name": "academy:railgun",
+        "type": "event"
+      }
+    ]
+  },
+  "railgun_impact": {
+    "subtitle": "skill.academy.railgun",
+    "sounds": [
+      "academy:ability/electromaster/skill/railgun/impact"
+    ]
+  },
+  "railgun_cancel": {
+    "subtitle": "skill.academy.railgun",
+    "sounds": [
+      "academy:ability/electromaster/skill/railgun/cancel"
+    ]
+  },
+  "arc_generate_chain": {
+    "subtitle": "skill.academy.arc_generate",
+    "sounds": [
+      "academy:ability/electromaster/skill/arc_generate/chain"
+    ]
+  },
+  "arc_generate_overload": {
+    "subtitle": "skill.academy.arc_generate",
+    "sounds": [
+      "academy:ability/electromaster/skill/arc_generate/overload"
+    ]
+  },
+  "electrical_contact_on": {
+    "subtitle": "skill.academy.electrical_contact",
+    "sounds": [
+      "academy:ability/electromaster/skill/electrical_contact/on"
+    ]
+  },
+  "electrical_contact_touch": {
+    "subtitle": "skill.academy.electrical_contact",
+    "sounds": [
+      "academy:ability/electromaster/skill/electrical_contact/touch"
+    ]
+  },
+  "electrical_contact_counter": {
+    "subtitle": "skill.academy.electrical_contact",
+    "sounds": [
+      "academy:ability/electromaster/skill/electrical_contact/counter"
+    ]
+  },
+  "electrical_contact_off": {
+    "subtitle": "skill.academy.electrical_contact",
+    "sounds": [
+      "academy:ability/electromaster/skill/electrical_contact/off"
+    ]
+  },
+  "thunder_lance_bolt": {
+    "subtitle": "skill.academy.thunder_lance",
+    "sounds": [
+      {
+        "name": "academy:arc_weak",
+        "type": "event"
+      }
+    ]
+  },
+  "thunder_lance_branch": {
+    "subtitle": "skill.academy.thunder_lance",
+    "sounds": [
+      "academy:ability/electromaster/skill/thunder_lance/branch"
+    ]
+  },
+  "lightning_nova_out": {
+    "subtitle": "skill.academy.lightning_nova",
+    "sounds": [
+      "academy:ability/electromaster/skill/lightning_nova/out"
+    ]
+  },
+  "lightning_nova_field": {
+    "subtitle": "skill.academy.lightning_nova",
+    "sounds": [
+      "academy:ability/electromaster/skill/lightning_nova/field"
+    ]
+  },
+  "lightning_nova_hit": {
+    "subtitle": "skill.academy.lightning_nova",
+    "sounds": [
+      "academy:ability/electromaster/skill/lightning_nova/hit"
+    ]
+  },
+  "lightning_nova_echo": {
+    "subtitle": "skill.academy.lightning_nova",
+    "sounds": [
+      "academy:ability/electromaster/skill/lightning_nova/echo"
+    ]
+  },
+  "magnet_manipulation_start": {
+    "subtitle": "skill.academy.magnet_manipulation",
+    "sounds": [
+      "academy:ability/electromaster/skill/magnet_manipulation/start"
+    ]
+  },
+  "magnet_manipulation_pull": {
+    "subtitle": "skill.academy.magnet_manipulation",
+    "sounds": [
+      "academy:ability/electromaster/skill/magnet_manipulation/pull"
+    ]
+  },
+  "magnet_manipulation_lock": {
+    "subtitle": "skill.academy.magnet_manipulation",
+    "sounds": [
+      {
+        "name": "academy:magnet_move_loop",
+        "type": "event"
+      }
+    ]
+  },
+  "magnet_manipulation_release": {
+    "subtitle": "skill.academy.magnet_manipulation",
+    "sounds": [
+      "academy:ability/electromaster/skill/magnet_manipulation/release"
+    ]
+  },
+  "magnetic_weapon_draw": {
+    "subtitle": "skill.academy.magnetic_weapon",
+    "sounds": [
+      "academy:ability/electromaster/skill/magnetic_weapon/draw"
+    ]
+  },
+  "magnetic_weapon_throw": {
+    "subtitle": "skill.academy.magnetic_weapon",
+    "sounds": [
+      {
+        "name": "academy:arc_weak",
+        "type": "event",
+        "pitch": 1.3,
+        "volume": 0.5
+      }
+    ]
+  },
+  "magnetic_weapon_hit": {
+    "subtitle": "skill.academy.magnetic_weapon",
+    "sounds": [
+      {
+        "name": "academy:arc_weak",
+        "type": "event",
+        "pitch": 0.95,
+        "volume": 0.75
+      }
+    ]
+  },
+  "magnetic_weapon_return": {
+    "subtitle": "skill.academy.magnetic_weapon",
+    "sounds": [
+      "academy:ability/electromaster/skill/magnetic_weapon/return"
+    ]
+  },
+  "iron_sand_arsenal_wall": {
+    "subtitle": "skill.academy.iron_sand_arsenal",
+    "sounds": [
+      "academy:ability/electromaster/skill/iron_sand_arsenal/wall"
+    ]
+  },
+  "iron_sand_arsenal_guard": {
+    "subtitle": "skill.academy.iron_sand_arsenal",
+    "sounds": [
+      "academy:ability/electromaster/skill/iron_sand_arsenal/guard"
+    ]
+  },
+  "iron_sand_arsenal_whip": {
+    "subtitle": "skill.academy.iron_sand_arsenal",
+    "sounds": [
+      "academy:ability/electromaster/skill/iron_sand_arsenal/whip"
+    ]
+  },
+  "iron_sand_arsenal_form": {
+    "subtitle": "skill.academy.iron_sand_arsenal",
+    "sounds": [
+      "academy:ability/electromaster/skill/iron_sand_arsenal/form"
+    ]
+  },
+  "iron_sand_arsenal_storm": {
+    "subtitle": "skill.academy.iron_sand_arsenal",
+    "sounds": [
+      "academy:ability/electromaster/skill/iron_sand_arsenal/storm"
+    ]
+  },
+  "iron_sand_arsenal_cut": {
+    "subtitle": "skill.academy.iron_sand_arsenal",
+    "sounds": [
+      "academy:ability/electromaster/skill/iron_sand_arsenal/cut"
+    ]
+  },
+  "iron_sand_arsenal_end": {
+    "subtitle": "skill.academy.iron_sand_arsenal",
+    "sounds": [
+      "academy:ability/electromaster/skill/iron_sand_arsenal/end"
+    ]
+  },
+  "current_recharge_link": {
+    "subtitle": "skill.academy.current_recharge",
+    "sounds": [
+      "academy:ability/electromaster/skill/current_recharge/link"
+    ]
+  },
+  "current_recharge_power": {
+    "subtitle": "skill.academy.current_recharge",
+    "sounds": [
+      "academy:ability/electromaster/skill/current_recharge/power"
+    ]
+  },
+  "current_recharge_end": {
+    "subtitle": "skill.academy.current_recharge",
+    "sounds": [
+      "academy:ability/electromaster/skill/current_recharge/end"
+    ]
+  },
+  "current_symbiosis_on": {
+    "subtitle": "skill.academy.current_symbiosis",
+    "sounds": [
+      "academy:ability/electromaster/skill/current_symbiosis/on"
+    ]
+  },
+  "current_symbiosis_off": {
+    "subtitle": "skill.academy.current_symbiosis",
+    "sounds": [
+      "academy:ability/electromaster/skill/current_symbiosis/off"
+    ]
+  },
+  "bioelectric_operation_on": {
+    "subtitle": "skill.academy.bioelectric_operation",
+    "sounds": [
+      "academy:ability/electromaster/skill/bioelectric_operation/on"
+    ]
+  },
+  "bioelectric_operation_off": {
+    "subtitle": "skill.academy.bioelectric_operation",
+    "sounds": [
+      "academy:ability/electromaster/skill/bioelectric_operation/off"
+    ]
+  },
+  "mine_detect_scan": {
+    "subtitle": "skill.academy.mine_detect",
+    "sounds": [
+      "academy:ability/electromaster/skill/mine_detect/scan"
+    ]
+  },
+  "mine_detect_ore": {
+    "subtitle": "skill.academy.mine_detect",
+    "sounds": [
+      "academy:ability/electromaster/skill/mine_detect/ore"
+    ]
+  },
+  "mine_detect_off": {
+    "subtitle": "skill.academy.mine_detect",
+    "sounds": [
+      "academy:ability/electromaster/skill/mine_detect/off"
+    ]
+  },
+  "electromagnetic_shield_start": {
+    "subtitle": "skill.academy.electromagnetic_shield",
+    "sounds": [
+      "academy:ability/electromaster/skill/electromagnetic_shield/start"
+    ]
+  },
+  "electromagnetic_shield_absorb": {
+    "subtitle": "skill.academy.electromagnetic_shield",
+    "sounds": [
+      "academy:ability/electromaster/skill/electromagnetic_shield/absorb"
+    ]
+  },
+  "electromagnetic_shield_break": {
+    "subtitle": "skill.academy.electromagnetic_shield",
+    "sounds": [
+      "academy:ability/electromaster/skill/electromagnetic_shield/break"
+    ]
+  },
+  "electromagnetic_shield_off": {
+    "subtitle": "skill.academy.electromagnetic_shield",
+    "sounds": [
+      "academy:ability/electromaster/skill/electromagnetic_shield/off"
+    ]
+  },
+  "ball_lightning_spawn": {
+    "subtitle": "skill.academy.ball_lightning",
+    "sounds": [
+      "academy:ability/electromaster/skill/ball_lightning/spawn"
+    ]
+  },
+  "ball_lightning_seek": {
+    "subtitle": "skill.academy.ball_lightning",
+    "sounds": [
+      "academy:ability/electromaster/skill/ball_lightning/seek"
+    ]
+  },
+  "ball_lightning_blast": {
+    "subtitle": "skill.academy.ball_lightning",
+    "sounds": [
+      "academy:ability/electromaster/skill/ball_lightning/blast"
+    ]
+  },
+  "ball_lightning_split": {
+    "subtitle": "skill.academy.ball_lightning",
+    "sounds": [
+      "academy:ability/electromaster/skill/ball_lightning/split"
+    ]
+  },
+  "ball_lightning_small": {
+    "subtitle": "skill.academy.ball_lightning",
+    "sounds": [
+      "academy:ability/electromaster/skill/ball_lightning/small"
+    ]
+  },
+  "thunderclap_bolt": {
+    "subtitle": "skill.academy.thunderclap",
+    "sounds": [
+      {
+        "name": "minecraft:entity.lightning_bolt.thunder",
+        "type": "event"
+      }
+    ]
+  },
+  "thunderclap_ring": {
+    "subtitle": "skill.academy.thunderclap",
+    "sounds": [
+      {
+        "name": "minecraft:entity.lightning_bolt.impact",
+        "type": "event"
+      }
+    ]
+  },
+  "lightning_storm_front": {
+    "subtitle": "skill.academy.lightning_storm",
+    "sounds": [
+      "academy:ability/electromaster/skill/lightning_storm/front"
+    ]
+  },
+  "lightning_storm_strike1": {
+    "subtitle": "skill.academy.lightning_storm",
+    "sounds": [
+      {
+        "name": "minecraft:entity.lightning_bolt.thunder",
+        "type": "event"
+      }
+    ]
+  },
+  "lightning_storm_strike2": {
+    "subtitle": "skill.academy.lightning_storm",
+    "sounds": [
+      {
+        "name": "minecraft:entity.lightning_bolt.thunder",
+        "type": "event"
+      }
+    ]
+  },
+  "lightning_storm_strike3": {
+    "subtitle": "skill.academy.lightning_storm",
+    "sounds": [
+      {
+        "name": "minecraft:entity.lightning_bolt.thunder",
+        "type": "event"
+      }
+    ]
+  },
+  "lightning_storm_tail": {
+    "subtitle": "skill.academy.lightning_storm",
+    "sounds": [
+      "academy:ability/electromaster/skill/lightning_storm/tail"
+    ]
+  },
+  "vector_blast_hit": {
+    "subtitle": "skill.academy.vector_blast",
+    "sounds": [
+      "academy:ability/accelerator/skill/vector_blast/hit"
+    ]
+  },
+  "vector_accel_charge": {
+    "subtitle": "skill.academy.vector_accel",
+    "sounds": [
+      "academy:ability/accelerator/skill/vector_accel/charge"
+    ]
+  },
+  "vector_accel_max": {
+    "subtitle": "skill.academy.vector_accel",
+    "sounds": [
+      {
+        "name": "academy:vector_accel",
+        "type": "event"
+      }
+    ]
+  },
+  "kinetic_energy_applied_on": {
+    "subtitle": "skill.academy.kinetic_energy_applied",
+    "sounds": [
+      "academy:ability/accelerator/skill/kinetic_energy_applied/on"
+    ]
+  },
+  "kinetic_energy_applied_wave2": {
+    "subtitle": "skill.academy.kinetic_energy_applied",
+    "sounds": [
+      {
+        "name": "academy:kinetic_shockwave",
+        "type": "event"
+      }
+    ]
+  },
+  "kinetic_energy_applied_wave3": {
+    "subtitle": "skill.academy.kinetic_energy_applied",
+    "sounds": [
+      {
+        "name": "academy:kinetic_shockwave",
+        "type": "event"
+      }
+    ]
+  },
+  "kinetic_energy_applied_off": {
+    "subtitle": "skill.academy.kinetic_energy_applied",
+    "sounds": [
+      "academy:ability/accelerator/skill/kinetic_energy_applied/off"
+    ]
+  },
+  "dir_strike_air": {
+    "subtitle": "skill.academy.dir_strike",
+    "sounds": [
+      {
+        "name": "academy:dir_strike",
+        "type": "event"
+      }
+    ]
+  },
+  "dir_strike_spread": {
+    "subtitle": "skill.academy.dir_strike",
+    "sounds": [
+      "academy:ability/accelerator/skill/dir_strike/spread"
+    ]
+  },
+  "kinetic_throw_charge": {
+    "subtitle": "skill.academy.kinetic_throw",
+    "sounds": [
+      "academy:ability/accelerator/skill/kinetic_throw/charge"
+    ]
+  },
+  "kinetic_throw_tier": {
+    "subtitle": "skill.academy.kinetic_throw",
+    "sounds": [
+      "academy:ability/accelerator/skill/kinetic_throw/tier"
+    ]
+  },
+  "kinetic_throw_hover": {
+    "subtitle": "skill.academy.kinetic_throw",
+    "sounds": [
+      "academy:ability/accelerator/skill/kinetic_throw/hover"
+    ]
+  },
+  "kinetic_throw_throw": {
+    "subtitle": "skill.academy.kinetic_throw",
+    "sounds": [
+      {
+        "name": "academy:kinetic_throw_lift",
+        "type": "event"
+      }
+    ]
+  },
+  "kinetic_throw_travel": {
+    "subtitle": "skill.academy.kinetic_throw",
+    "sounds": [
+      "academy:ability/accelerator/skill/kinetic_throw/travel"
+    ]
+  },
+  "kinetic_throw_smash": {
+    "subtitle": "skill.academy.kinetic_throw",
+    "sounds": [
+      {
+        "name": "minecraft:entity.generic.explode",
+        "type": "event"
+      }
+    ]
+  },
+  "reflection_filter_mode": {
+    "subtitle": "skill.academy.reflection_filter",
+    "sounds": [
+      "academy:ability/accelerator/skill/reflection_filter/mode"
+    ]
+  },
+  "reflection_filter_apply": {
+    "subtitle": "skill.academy.reflection_filter",
+    "sounds": [
+      "academy:ability/accelerator/skill/reflection_filter/apply"
+    ]
+  },
+  "bloodflow_reverse_touch": {
+    "subtitle": "skill.academy.bloodflow_reverse",
+    "sounds": [
+      "academy:ability/accelerator/skill/bloodflow_reverse/touch"
+    ]
+  },
+  "storm_wing_open": {
+    "subtitle": "skill.academy.storm_wing",
+    "sounds": [
+      "academy:ability/accelerator/skill/storm_wing/open"
+    ]
+  },
+  "storm_wing_fly": {
+    "subtitle": "skill.academy.storm_wing",
+    "sounds": [
+      "academy:ability/accelerator/skill/storm_wing/fly"
+    ]
+  },
+  "storm_wing_boost": {
+    "subtitle": "skill.academy.storm_wing",
+    "sounds": [
+      "academy:ability/accelerator/skill/storm_wing/boost"
+    ]
+  },
+  "storm_wing_fold": {
+    "subtitle": "skill.academy.storm_wing",
+    "sounds": [
+      "academy:ability/accelerator/skill/storm_wing/fold"
+    ]
+  },
+  "plasma_generation_gather": {
+    "subtitle": "skill.academy.plasma_generation",
+    "sounds": [
+      "academy:ability/accelerator/skill/plasma_generation/gather"
+    ]
+  },
+  "plasma_generation_gather_fast": {
+    "subtitle": "skill.academy.plasma_generation",
+    "sounds": [
+      "academy:ability/accelerator/skill/plasma_generation/gather_fast"
+    ]
+  },
+  "plasma_generation_build": {
+    "subtitle": "skill.academy.plasma_generation",
+    "sounds": [
+      "academy:ability/accelerator/skill/plasma_generation/build"
+    ]
+  },
+  "plasma_generation_tier1": {
+    "subtitle": "skill.academy.plasma_generation",
+    "sounds": [
+      "academy:ability/accelerator/skill/plasma_generation/tier1"
+    ]
+  },
+  "plasma_generation_tier2": {
+    "subtitle": "skill.academy.plasma_generation",
+    "sounds": [
+      "academy:ability/accelerator/skill/plasma_generation/tier2"
+    ]
+  },
+  "plasma_generation_tier3": {
+    "subtitle": "skill.academy.plasma_generation",
+    "sounds": [
+      "academy:ability/accelerator/skill/plasma_generation/tier3"
+    ]
+  },
+  "plasma_generation_tier4": {
+    "subtitle": "skill.academy.plasma_generation",
+    "sounds": [
+      "academy:ability/accelerator/skill/plasma_generation/tier4"
+    ]
+  },
+  "plasma_generation_tier5": {
+    "subtitle": "skill.academy.plasma_generation",
+    "sounds": [
+      "academy:ability/accelerator/skill/plasma_generation/tier5"
+    ]
+  },
+  "plasma_generation_tier6": {
+    "subtitle": "skill.academy.plasma_generation",
+    "sounds": [
+      "academy:ability/accelerator/skill/plasma_generation/tier6"
+    ]
+  },
+  "plasma_generation_launch": {
+    "subtitle": "skill.academy.plasma_generation",
+    "sounds": [
+      "academy:ability/accelerator/skill/plasma_generation/launch"
+    ]
+  },
+  "plasma_generation_abort": {
+    "subtitle": "skill.academy.plasma_generation",
+    "sounds": [
+      "academy:ability/accelerator/skill/plasma_generation/abort"
+    ]
+  },
+  "black_wing_open": {
+    "subtitle": "skill.academy.black_wing",
+    "sounds": [
+      {
+        "name": "academy:wing_slash",
+        "type": "event",
+        "pitch": 0.85
+      }
+    ]
+  },
+  "black_wing_fly": {
+    "subtitle": "skill.academy.black_wing",
+    "sounds": [
+      "academy:ability/accelerator/skill/black_wing/fly"
+    ]
+  },
+  "black_wing_end": {
+    "subtitle": "skill.academy.black_wing",
+    "sounds": [
+      "academy:ability/accelerator/skill/black_wing/end"
+    ]
+  },
+  "white_wing_open": {
+    "subtitle": "skill.academy.white_wing",
+    "sounds": [
+      {
+        "name": "academy:wing_slash",
+        "type": "event",
+        "pitch": 0.85
+      }
+    ]
+  },
+  "white_wing_fly": {
+    "subtitle": "skill.academy.white_wing",
+    "sounds": [
+      "academy:ability/accelerator/skill/white_wing/fly"
+    ]
+  },
+  "white_wing_dash": {
+    "subtitle": "skill.academy.white_wing",
+    "sounds": [
+      {
+        "name": "academy:wing_slash",
+        "type": "event"
+      }
+    ]
+  },
+  "white_wing_blades": {
+    "subtitle": "skill.academy.white_wing",
+    "sounds": [
+      {
+        "name": "academy:wing_slash",
+        "type": "event"
+      }
+    ]
+  },
+  "white_wing_guard": {
+    "subtitle": "skill.academy.white_wing",
+    "sounds": [
+      {
+        "name": "academy:wing_slash",
+        "type": "event",
+        "pitch": 1.2
+      }
+    ]
+  },
+  "white_wing_expire": {
+    "subtitle": "skill.academy.white_wing",
+    "sounds": [
+      "academy:ability/accelerator/skill/white_wing/expire"
+    ]
+  },
+  "platinum_wing_open": {
+    "subtitle": "skill.academy.platinum_wing",
+    "sounds": [
+      {
+        "name": "academy:wing_slash",
+        "type": "event",
+        "pitch": 0.85
+      }
+    ]
+  },
+  "platinum_wing_swing": {
+    "subtitle": "skill.academy.platinum_wing",
+    "sounds": [
+      {
+        "name": "academy:wing_slash",
+        "type": "event"
+      }
+    ]
+  },
+  "platinum_wing_execute": {
+    "subtitle": "skill.academy.platinum_wing",
+    "sounds": [
+      {
+        "name": "academy:wing_slash",
+        "type": "event",
+        "pitch": 0.65,
+        "volume": 1.15
+      }
+    ]
+  },
+  "platinum_wing_end": {
+    "subtitle": "skill.academy.platinum_wing",
+    "sounds": [
+      "academy:ability/accelerator/skill/platinum_wing/end"
+    ]
+  },
+  "crossing_the_abyss_lock": {
+    "subtitle": "skill.academy.crossing_the_abyss",
+    "sounds": [
+      {
+        "name": "academy:crossing_the_abyss",
+        "type": "event",
+        "pitch": 0.95
+      }
+    ]
+  },
+  "crossing_the_abyss_finish": {
+    "subtitle": "skill.academy.crossing_the_abyss",
+    "sounds": [
+      "academy:ability/accelerator/skill/crossing_the_abyss/finish"
+    ]
+  },
+  "crossing_the_abyss_end": {
+    "subtitle": "skill.academy.crossing_the_abyss",
+    "sounds": [
+      "academy:ability/accelerator/skill/crossing_the_abyss/end"
+    ]
+  },
+  "single_high_speed_electron_beam_form": {
+    "subtitle": "skill.academy.single_high_speed_electron_beam",
+    "sounds": [
+      "academy:ability/meltdowner/skill/single_high_speed_electron_beam/form"
+    ]
+  },
+  "single_high_speed_electron_beam_hit": {
+    "subtitle": "skill.academy.single_high_speed_electron_beam",
+    "sounds": [
+      "academy:ability/meltdowner/skill/single_high_speed_electron_beam/hit"
+    ]
+  },
+  "scatter_bomb_node": {
+    "subtitle": "skill.academy.scatter_bomb",
+    "sounds": [
+      "academy:ability/meltdowner/skill/scatter_bomb/node"
+    ]
+  },
+  "scatter_bomb_hold": {
+    "subtitle": "skill.academy.scatter_bomb",
+    "sounds": [
+      "academy:ability/meltdowner/skill/scatter_bomb/hold"
+    ]
+  },
+  "scatter_bomb_shoot": {
+    "subtitle": "skill.academy.scatter_bomb",
+    "sounds": [
+      {
+        "name": "academy:single_high_speed_electron_beam",
+        "type": "event"
+      }
+    ]
+  },
+  "scatter_bomb_hit": {
+    "subtitle": "skill.academy.scatter_bomb",
+    "sounds": [
+      "academy:ability/meltdowner/skill/scatter_bomb/hit"
+    ]
+  },
+  "scatter_bomb_cancel": {
+    "subtitle": "skill.academy.scatter_bomb",
+    "sounds": [
+      "academy:ability/meltdowner/skill/scatter_bomb/cancel"
+    ]
+  },
+  "mining_beam_on": {
+    "subtitle": "skill.academy.mining_beam",
+    "sounds": [
+      "academy:ability/meltdowner/skill/mining_beam/on"
+    ]
+  },
+  "mining_beam_loop": {
+    "subtitle": "skill.academy.mining_beam",
+    "sounds": [
+      "academy:ability/meltdowner/skill/mining_beam/loop"
+    ]
+  },
+  "mining_beam_chip": {
+    "subtitle": "skill.academy.mining_beam",
+    "sounds": [
+      "academy:ability/meltdowner/skill/mining_beam/chip"
+    ]
+  },
+  "mining_beam_stop": {
+    "subtitle": "skill.academy.mining_beam",
+    "sounds": [
+      "academy:ability/meltdowner/skill/mining_beam/stop"
+    ]
+  },
+  "radiation_intensify_mark": {
+    "subtitle": "skill.academy.radiation_intensify",
+    "sounds": [
+      "academy:ability/meltdowner/skill/radiation_intensify/mark"
+    ]
+  },
+  "radiation_intensify_boost": {
+    "subtitle": "skill.academy.radiation_intensify",
+    "sounds": [
+      "academy:ability/meltdowner/skill/radiation_intensify/boost"
+    ]
+  },
+  "light_shield_repel": {
+    "subtitle": "skill.academy.light_shield",
+    "sounds": [
+      "academy:ability/meltdowner/skill/light_shield/repel"
+    ]
+  },
+  "light_shield_deflect": {
+    "subtitle": "skill.academy.light_shield",
+    "sounds": [
+      "academy:ability/meltdowner/skill/light_shield/deflect"
+    ]
+  },
+  "light_shield_close": {
+    "subtitle": "skill.academy.light_shield",
+    "sounds": [
+      "academy:ability/meltdowner/skill/light_shield/close"
+    ]
+  },
+  "cloudroom_open": {
+    "subtitle": "skill.academy.cloudroom",
+    "sounds": [
+      "academy:ability/meltdowner/skill/cloudroom/open"
+    ]
+  },
+  "cloudroom_reveal": {
+    "subtitle": "skill.academy.cloudroom",
+    "sounds": [
+      "academy:ability/meltdowner/skill/cloudroom/reveal"
+    ]
+  },
+  "cloudroom_close": {
+    "subtitle": "skill.academy.cloudroom",
+    "sounds": [
+      "academy:ability/meltdowner/skill/cloudroom/close"
+    ]
+  },
+  "jet_strike_boost": {
+    "subtitle": "skill.academy.jet_strike",
+    "sounds": [
+      {
+        "name": "academy:single_high_speed_electron_beam",
+        "type": "event"
+      }
+    ]
+  },
+  "jet_strike_land": {
+    "subtitle": "skill.academy.jet_strike",
+    "sounds": [
+      "academy:ability/meltdowner/skill/jet_strike/land"
+    ]
+  },
+  "particle_wave_cannon_charge": {
+    "subtitle": "skill.academy.particle_wave_cannon",
+    "sounds": [
+      "academy:ability/meltdowner/skill/particle_wave_cannon/charge"
+    ]
+  },
+  "particle_wave_cannon_fire": {
+    "subtitle": "skill.academy.particle_wave_cannon",
+    "sounds": [
+      "academy:ability/meltdowner/skill/particle_wave_cannon/fire"
+    ]
+  },
+  "particle_wave_cannon_stream": {
+    "subtitle": "skill.academy.particle_wave_cannon",
+    "sounds": [
+      "academy:ability/meltdowner/skill/particle_wave_cannon/stream"
+    ]
+  },
+  "particle_wave_cannon_burn": {
+    "subtitle": "skill.academy.particle_wave_cannon",
+    "sounds": [
+      "academy:ability/meltdowner/skill/particle_wave_cannon/burn"
+    ]
+  },
+  "particle_wave_cannon_stop": {
+    "subtitle": "skill.academy.particle_wave_cannon",
+    "sounds": [
+      "academy:ability/meltdowner/skill/particle_wave_cannon/stop"
+    ]
+  },
+  "particle_wave_cannon_cancel": {
+    "subtitle": "skill.academy.particle_wave_cannon",
+    "sounds": [
+      "academy:ability/meltdowner/skill/particle_wave_cannon/cancel"
+    ]
+  },
+  "auto_cruise_beam_cannon_deploy": {
+    "subtitle": "skill.academy.auto_cruise_beam_cannon",
+    "sounds": [
+      "academy:ability/meltdowner/skill/auto_cruise_beam_cannon/deploy"
+    ]
+  },
+  "auto_cruise_beam_cannon_lock": {
+    "subtitle": "skill.academy.auto_cruise_beam_cannon",
+    "sounds": [
+      "academy:ability/meltdowner/skill/auto_cruise_beam_cannon/lock"
+    ]
+  },
+  "auto_cruise_beam_cannon_fire": {
+    "subtitle": "skill.academy.auto_cruise_beam_cannon",
+    "sounds": [
+      {
+        "name": "academy:single_high_speed_electron_beam",
+        "type": "event"
+      }
+    ]
+  },
+  "auto_cruise_beam_cannon_stop": {
+    "subtitle": "skill.academy.auto_cruise_beam_cannon",
+    "sounds": [
+      "academy:ability/meltdowner/skill/auto_cruise_beam_cannon/stop"
+    ]
+  },
+  "disintegrate_fire": {
+    "subtitle": "skill.academy.disintegrate",
+    "sounds": [
+      "academy:ability/meltdowner/skill/disintegrate/fire"
+    ]
+  },
+  "disintegrate_split": {
+    "subtitle": "skill.academy.disintegrate",
+    "sounds": [
+      "academy:ability/meltdowner/skill/disintegrate/split"
+    ]
+  },
+  "disintegrate_chain": {
+    "subtitle": "skill.academy.disintegrate",
+    "sounds": [
+      "academy:ability/meltdowner/skill/disintegrate/chain"
+    ]
+  },
+  "zero_dimension_point_slice": {
+    "subtitle": "skill.academy.zero_dimension_point",
+    "sounds": [
+      "academy:ability/meltdowner/skill/zero_dimension_point/slice"
+    ]
+  },
+  "zero_dimension_point_sever": {
+    "subtitle": "skill.academy.zero_dimension_point",
+    "sounds": [
+      "academy:ability/meltdowner/skill/zero_dimension_point/sever"
+    ]
+  },
+  "zero_dimension_point_move": {
+    "subtitle": "skill.academy.zero_dimension_point",
+    "sounds": [
+      "academy:ability/meltdowner/skill/zero_dimension_point/move"
+    ]
+  },
+  "threatening_teleport_aim": {
+    "subtitle": "skill.academy.threatening_teleport",
+    "sounds": [
+      "academy:ability/teleport/skill/threatening_teleport/aim"
+    ]
+  },
+  "threatening_teleport_cancel": {
+    "subtitle": "skill.academy.threatening_teleport",
+    "sounds": [
+      "academy:ability/teleport/skill/threatening_teleport/cancel"
+    ]
+  },
+  "threatening_teleport_nail": {
+    "subtitle": "skill.academy.threatening_teleport",
+    "sounds": [
+      {
+        "name": "academy:threatening_teleport",
+        "type": "event"
+      }
+    ]
+  },
+  "threatening_teleport_miss": {
+    "subtitle": "skill.academy.threatening_teleport",
+    "sounds": [
+      {
+        "name": "academy:threatening_teleport",
+        "type": "event"
+      }
+    ]
+  },
+  "disarm_cast": {
+    "subtitle": "skill.academy.disarm",
+    "sounds": [
+      "academy:ability/teleport/skill/disarm/cast"
+    ]
+  },
+  "disarm_drop": {
+    "subtitle": "skill.academy.disarm",
+    "sounds": [
+      "academy:ability/teleport/skill/disarm/drop"
+    ]
+  },
+  "spatial_synergy_on": {
+    "subtitle": "skill.academy.spatial_synergy",
+    "sounds": [
+      "academy:ability/teleport/skill/spatial_synergy/on"
+    ]
+  },
+  "spatial_synergy_carry": {
+    "subtitle": "skill.academy.spatial_synergy",
+    "sounds": [
+      "academy:ability/teleport/skill/spatial_synergy/carry"
+    ]
+  },
+  "spatial_synergy_off": {
+    "subtitle": "skill.academy.spatial_synergy",
+    "sounds": [
+      "academy:ability/teleport/skill/spatial_synergy/off"
+    ]
+  },
+  "shackle_aim": {
+    "subtitle": "skill.academy.shackle",
+    "sounds": [
+      "academy:ability/teleport/skill/shackle/aim"
+    ]
+  },
+  "shackle_cancel": {
+    "subtitle": "skill.academy.shackle",
+    "sounds": [
+      "academy:ability/teleport/skill/shackle/cancel"
+    ]
+  },
+  "shackle_bind": {
+    "subtitle": "skill.academy.shackle",
+    "sounds": [
+      "academy:ability/teleport/skill/shackle/bind"
+    ]
+  },
+  "shackle_hold": {
+    "subtitle": "skill.academy.shackle",
+    "sounds": [
+      "academy:ability/teleport/skill/shackle/hold"
+    ]
+  },
+  "shackle_release": {
+    "subtitle": "skill.academy.shackle",
+    "sounds": [
+      "academy:ability/teleport/skill/shackle/release"
+    ]
+  },
+  "flesh_ripping_aim": {
+    "subtitle": "skill.academy.flesh_ripping",
+    "sounds": [
+      "academy:ability/teleport/skill/flesh_ripping/aim"
+    ]
+  },
+  "flesh_ripping_cancel": {
+    "subtitle": "skill.academy.flesh_ripping",
+    "sounds": [
+      "academy:ability/teleport/skill/flesh_ripping/cancel"
+    ]
+  },
+  "flesh_ripping_sever": {
+    "subtitle": "skill.academy.flesh_ripping",
+    "sounds": [
+      "academy:ability/teleport/skill/flesh_ripping/sever"
+    ]
+  },
+  "location_teleport_save": {
+    "subtitle": "skill.academy.location_teleport",
+    "sounds": [
+      "academy:ability/teleport/skill/location_teleport/save"
+    ]
+  },
+  "location_teleport_jump": {
+    "subtitle": "skill.academy.location_teleport",
+    "sounds": [
+      "academy:ability/teleport/skill/location_teleport/jump"
+    ]
+  },
+  "location_teleport_arrive": {
+    "subtitle": "skill.academy.location_teleport",
+    "sounds": [
+      "academy:ability/teleport/skill/location_teleport/arrive"
+    ]
+  },
+  "quick_location_teleport_quick": {
+    "subtitle": "skill.academy.quick_location_teleport",
+    "sounds": [
+      "academy:ability/teleport/skill/quick_location_teleport/quick"
+    ]
+  },
+  "quick_location_teleport_mass": {
+    "subtitle": "skill.academy.quick_location_teleport",
+    "sounds": [
+      "academy:ability/teleport/skill/quick_location_teleport/mass"
+    ]
+  },
+  "area_teleport_select_first": {
+    "subtitle": "skill.academy.area_teleport_select",
+    "sounds": [
+      "academy:ability/teleport/skill/area_teleport_select/first"
+    ]
+  },
+  "area_teleport_select_second": {
+    "subtitle": "skill.academy.area_teleport_select",
+    "sounds": [
+      "academy:ability/teleport/skill/area_teleport_select/second"
+    ]
+  },
+  "area_teleport_select_anchor": {
+    "subtitle": "skill.academy.area_teleport_select",
+    "sounds": [
+      "academy:ability/teleport/skill/area_teleport_select/anchor"
+    ]
+  },
+  "area_teleport_select_move": {
+    "subtitle": "skill.academy.area_teleport_select",
+    "sounds": [
+      "academy:ability/teleport/skill/area_teleport_select/move"
+    ]
+  },
+  "area_teleport_select_swap": {
+    "subtitle": "skill.academy.area_teleport_select",
+    "sounds": [
+      "academy:ability/teleport/skill/area_teleport_select/swap"
+    ]
+  },
+  "defensive_teleport_frame": {
+    "subtitle": "skill.academy.defensive_teleport",
+    "sounds": [
+      "academy:ability/teleport/skill/defensive_teleport/frame"
+    ]
+  },
+  "defensive_teleport_sweep": {
+    "subtitle": "skill.academy.defensive_teleport",
+    "sounds": [
+      "academy:ability/teleport/skill/defensive_teleport/sweep"
+    ]
+  },
+  "chunk_leap_map": {
+    "subtitle": "skill.academy.chunk_leap",
+    "sounds": [
+      "academy:ability/teleport/skill/chunk_leap/map"
+    ]
+  },
+  "chunk_leap_select": {
+    "subtitle": "skill.academy.chunk_leap",
+    "sounds": [
+      "academy:ability/teleport/skill/chunk_leap/select"
+    ]
+  },
+  "chunk_leap_swap": {
+    "subtitle": "skill.academy.chunk_leap",
+    "sounds": [
+      "academy:ability/teleport/skill/chunk_leap/swap"
+    ]
+  },
+  "chunk_leap_unit": {
+    "subtitle": "skill.academy.chunk_leap",
+    "sounds": [
+      {
+        "name": "academy:self_teleport",
+        "type": "event"
+      }
+    ]
+  },
+  "spacial_excision_on": {
+    "subtitle": "skill.academy.spacial_excision",
+    "sounds": [
+      "academy:ability/teleport/skill/spacial_excision/on"
+    ]
+  },
+  "spacial_excision_tear": {
+    "subtitle": "skill.academy.spacial_excision",
+    "sounds": [
+      "academy:ability/teleport/skill/spacial_excision/tear"
+    ]
+  },
+  "spacial_excision_rift": {
+    "subtitle": "skill.academy.spacial_excision",
+    "sounds": [
+      "academy:ability/teleport/skill/spacial_excision/rift"
+    ]
+  },
+  "spacial_excision_pulse": {
+    "subtitle": "skill.academy.spacial_excision",
+    "sounds": [
+      "academy:ability/teleport/skill/spacial_excision/pulse"
+    ]
+  },
+  "spacial_excision_close": {
+    "subtitle": "skill.academy.spacial_excision",
+    "sounds": [
+      "academy:ability/teleport/skill/spacial_excision/close"
+    ]
+  },
+  "space_folding_theorem_learn": {
+    "subtitle": "skill.academy.space_folding_theorem",
+    "sounds": [
+      "academy:ability/teleport/skill/space_folding_theorem/learn"
+    ]
+  },
+  "airflow_jet_charge": {
+    "subtitle": "skill.academy.airflow_jet",
+    "sounds": [
+      "academy:ability/aeromanip/skill/airflow_jet/charge"
+    ]
+  },
+  "airflow_jet_half": {
+    "subtitle": "skill.academy.airflow_jet",
+    "sounds": [
+      "academy:ability/aeromanip/skill/airflow_jet/half"
+    ]
+  },
+  "airflow_jet_full": {
+    "subtitle": "skill.academy.airflow_jet",
+    "sounds": [
+      "academy:ability/aeromanip/skill/airflow_jet/full"
+    ]
+  },
+  "airflow_jet_jump": {
+    "subtitle": "skill.academy.airflow_jet",
+    "sounds": [
+      "academy:ability/aeromanip/skill/airflow_jet/jump"
+    ]
+  },
+  "airflow_jet_repel": {
+    "subtitle": "skill.academy.airflow_jet",
+    "sounds": [
+      "academy:ability/aeromanip/skill/airflow_jet/repel"
+    ]
+  },
+  "airflow_jet_thrust": {
+    "subtitle": "skill.academy.airflow_jet",
+    "sounds": [
+      "academy:ability/aeromanip/skill/airflow_jet/thrust"
+    ]
+  },
+  "airflow_jet_stop": {
+    "subtitle": "skill.academy.airflow_jet",
+    "sounds": [
+      "academy:ability/aeromanip/skill/airflow_jet/stop"
+    ]
+  },
+  "laminar_buffer_charge": {
+    "subtitle": "skill.academy.laminar_buffer",
+    "sounds": [
+      "academy:ability/aeromanip/skill/laminar_buffer/charge"
+    ]
+  },
+  "laminar_buffer_half": {
+    "subtitle": "skill.academy.laminar_buffer",
+    "sounds": [
+      "academy:ability/aeromanip/skill/laminar_buffer/half"
+    ]
+  },
+  "laminar_buffer_full": {
+    "subtitle": "skill.academy.laminar_buffer",
+    "sounds": [
+      "academy:ability/aeromanip/skill/laminar_buffer/full"
+    ]
+  },
+  "laminar_buffer_field": {
+    "subtitle": "skill.academy.laminar_buffer",
+    "sounds": [
+      "academy:ability/aeromanip/skill/laminar_buffer/field"
+    ]
+  },
+  "laminar_buffer_hover": {
+    "subtitle": "skill.academy.laminar_buffer",
+    "sounds": [
+      "academy:ability/aeromanip/skill/laminar_buffer/hover"
+    ]
+  },
+  "laminar_buffer_stand": {
+    "subtitle": "skill.academy.laminar_buffer",
+    "sounds": [
+      "academy:ability/aeromanip/skill/laminar_buffer/stand"
+    ]
+  },
+  "laminar_buffer_expire": {
+    "subtitle": "skill.academy.laminar_buffer",
+    "sounds": [
+      "academy:ability/aeromanip/skill/laminar_buffer/expire"
+    ]
+  },
+  "laminar_cutter_charge": {
+    "subtitle": "skill.academy.laminar_cutter",
+    "sounds": [
+      "academy:ability/aeromanip/skill/laminar_cutter/charge"
+    ]
+  },
+  "laminar_cutter_half": {
+    "subtitle": "skill.academy.laminar_cutter",
+    "sounds": [
+      "academy:ability/aeromanip/skill/laminar_cutter/half"
+    ]
+  },
+  "laminar_cutter_full": {
+    "subtitle": "skill.academy.laminar_cutter",
+    "sounds": [
+      "academy:ability/aeromanip/skill/laminar_cutter/full"
+    ]
+  },
+  "laminar_cutter_wide": {
+    "subtitle": "skill.academy.laminar_cutter",
+    "sounds": [
+      "academy:ability/aeromanip/skill/laminar_cutter/wide"
+    ]
+  },
+  "laminar_cutter_shear": {
+    "subtitle": "skill.academy.laminar_cutter",
+    "sounds": [
+      "academy:ability/aeromanip/skill/laminar_cutter/shear"
+    ]
+  },
+  "laminar_cutter_fracture": {
+    "subtitle": "skill.academy.laminar_cutter",
+    "sounds": [
+      "academy:ability/aeromanip/skill/laminar_cutter/fracture"
+    ]
+  },
+  "rejecting_wind_charge": {
+    "subtitle": "skill.academy.rejecting_wind",
+    "sounds": [
+      "academy:ability/aeromanip/skill/rejecting_wind/charge"
+    ]
+  },
+  "rejecting_wind_half": {
+    "subtitle": "skill.academy.rejecting_wind",
+    "sounds": [
+      "academy:ability/aeromanip/skill/rejecting_wind/half"
+    ]
+  },
+  "rejecting_wind_full": {
+    "subtitle": "skill.academy.rejecting_wind",
+    "sounds": [
+      "academy:ability/aeromanip/skill/rejecting_wind/full"
+    ]
+  },
+  "rejecting_wind_pulse": {
+    "subtitle": "skill.academy.rejecting_wind",
+    "sounds": [
+      "academy:ability/aeromanip/skill/rejecting_wind/pulse"
+    ]
+  },
+  "rejecting_wind_lift": {
+    "subtitle": "skill.academy.rejecting_wind",
+    "sounds": [
+      "academy:ability/aeromanip/skill/rejecting_wind/lift"
+    ]
+  },
+  "rejecting_wind_wave": {
+    "subtitle": "skill.academy.rejecting_wind",
+    "sounds": [
+      "academy:ability/aeromanip/skill/rejecting_wind/wave"
+    ]
+  },
+  "tailwind_field_charge": {
+    "subtitle": "skill.academy.tailwind_field",
+    "sounds": [
+      "academy:ability/aeromanip/skill/tailwind_field/charge"
+    ]
+  },
+  "tailwind_field_half": {
+    "subtitle": "skill.academy.tailwind_field",
+    "sounds": [
+      "academy:ability/aeromanip/skill/tailwind_field/half"
+    ]
+  },
+  "tailwind_field_full": {
+    "subtitle": "skill.academy.tailwind_field",
+    "sounds": [
+      "academy:ability/aeromanip/skill/tailwind_field/full"
+    ]
+  },
+  "tailwind_field_follow": {
+    "subtitle": "skill.academy.tailwind_field",
+    "sounds": [
+      "academy:ability/aeromanip/skill/tailwind_field/follow"
+    ]
+  },
+  "tailwind_field_radial": {
+    "subtitle": "skill.academy.tailwind_field",
+    "sounds": [
+      "academy:ability/aeromanip/skill/tailwind_field/radial"
+    ]
+  },
+  "tailwind_field_carry": {
+    "subtitle": "skill.academy.tailwind_field",
+    "sounds": [
+      "academy:ability/aeromanip/skill/tailwind_field/carry"
+    ]
+  },
+  "tailwind_field_end": {
+    "subtitle": "skill.academy.tailwind_field",
+    "sounds": [
+      "academy:ability/aeromanip/skill/tailwind_field/end"
+    ]
+  },
+  "vortex_pull_charge": {
+    "subtitle": "skill.academy.vortex_pull",
+    "sounds": [
+      "academy:ability/aeromanip/skill/vortex_pull/charge"
+    ]
+  },
+  "vortex_pull_half": {
+    "subtitle": "skill.academy.vortex_pull",
+    "sounds": [
+      "academy:ability/aeromanip/skill/vortex_pull/half"
+    ]
+  },
+  "vortex_pull_full": {
+    "subtitle": "skill.academy.vortex_pull",
+    "sounds": [
+      "academy:ability/aeromanip/skill/vortex_pull/full"
+    ]
+  },
+  "vortex_pull_pull": {
+    "subtitle": "skill.academy.vortex_pull",
+    "sounds": [
+      "academy:ability/aeromanip/skill/vortex_pull/pull"
+    ]
+  },
+  "vortex_pull_funnel": {
+    "subtitle": "skill.academy.vortex_pull",
+    "sounds": [
+      "academy:ability/aeromanip/skill/vortex_pull/funnel"
+    ]
+  },
+  "vortex_pull_storm": {
+    "subtitle": "skill.academy.vortex_pull",
+    "sounds": [
+      "academy:ability/aeromanip/skill/vortex_pull/storm"
+    ]
+  },
+  "vortex_pull_swirl": {
+    "subtitle": "skill.academy.vortex_pull",
+    "sounds": [
+      "academy:ability/aeromanip/skill/vortex_pull/swirl"
+    ]
+  },
+  "vortex_pull_close": {
+    "subtitle": "skill.academy.vortex_pull",
+    "sounds": [
+      "academy:ability/aeromanip/skill/vortex_pull/close"
+    ]
+  },
+  "high_speed_jet_aim": {
+    "subtitle": "skill.academy.high_speed_jet",
+    "sounds": [
+      "academy:ability/aeromanip/skill/high_speed_jet/aim"
+    ]
+  },
+  "high_speed_jet_attach": {
+    "subtitle": "skill.academy.high_speed_jet",
+    "sounds": [
+      "academy:ability/aeromanip/skill/high_speed_jet/attach"
+    ]
+  },
+  "high_speed_jet_remove": {
+    "subtitle": "skill.academy.high_speed_jet",
+    "sounds": [
+      "academy:ability/aeromanip/skill/high_speed_jet/remove"
+    ]
+  },
+  "high_speed_jet_ignite": {
+    "subtitle": "skill.academy.high_speed_jet",
+    "sounds": [
+      "academy:ability/aeromanip/skill/high_speed_jet/ignite"
+    ]
+  },
+  "high_speed_jet_launch": {
+    "subtitle": "skill.academy.high_speed_jet",
+    "sounds": [
+      "academy:ability/aeromanip/skill/high_speed_jet/launch"
+    ]
+  },
+  "flow_sense_open": {
+    "subtitle": "skill.academy.flow_sense",
+    "sounds": [
+      "academy:ability/aeromanip/skill/flow_sense/open"
+    ]
+  },
+  "flow_sense_sense": {
+    "subtitle": "skill.academy.flow_sense",
+    "sounds": [
+      "academy:ability/aeromanip/skill/flow_sense/sense"
+    ]
+  },
+  "flow_sense_off": {
+    "subtitle": "skill.academy.flow_sense",
+    "sounds": [
+      "academy:ability/aeromanip/skill/flow_sense/off"
+    ]
+  },
+  "breathing_bubble_open": {
+    "subtitle": "skill.academy.breathing_bubble",
+    "sounds": [
+      "academy:ability/aeromanip/skill/breathing_bubble/open"
+    ]
+  },
+  "breathing_bubble_air": {
+    "subtitle": "skill.academy.breathing_bubble",
+    "sounds": [
+      "academy:ability/aeromanip/skill/breathing_bubble/air"
+    ]
+  },
+  "breathing_bubble_close": {
+    "subtitle": "skill.academy.breathing_bubble",
+    "sounds": [
+      "academy:ability/aeromanip/skill/breathing_bubble/close"
+    ]
+  },
+  "pneumatic_grasp_grab": {
+    "subtitle": "skill.academy.pneumatic_grasp",
+    "sounds": [
+      "academy:ability/aeromanip/skill/pneumatic_grasp/grab"
+    ]
+  },
+  "pneumatic_grasp_hold": {
+    "subtitle": "skill.academy.pneumatic_grasp",
+    "sounds": [
+      "academy:ability/aeromanip/skill/pneumatic_grasp/hold"
+    ]
+  },
+  "pneumatic_grasp_push": {
+    "subtitle": "skill.academy.pneumatic_grasp",
+    "sounds": [
+      "academy:ability/aeromanip/skill/pneumatic_grasp/push"
+    ]
+  },
+  "pneumatic_grasp_letgo": {
+    "subtitle": "skill.academy.pneumatic_grasp",
+    "sounds": [
+      "academy:ability/aeromanip/skill/pneumatic_grasp/letgo"
+    ]
+  },
+  "turbulent_cavitation_on": {
+    "subtitle": "skill.academy.turbulent_cavitation",
+    "sounds": [
+      "academy:ability/aeromanip/skill/turbulent_cavitation/on"
+    ]
+  },
+  "turbulent_cavitation_pop": {
+    "subtitle": "skill.academy.turbulent_cavitation",
+    "sounds": [
+      {
+        "name": "minecraft:block.bubble_column.bubble_pop",
+        "type": "event",
+        "pitch": 1.15,
+        "volume": 0.85
+      }
+    ]
+  },
+  "turbulent_cavitation_wear": {
+    "subtitle": "skill.academy.turbulent_cavitation",
+    "sounds": [
+      {
+        "name": "minecraft:block.bubble_column.bubble_pop",
+        "type": "event",
+        "pitch": 1.15,
+        "volume": 0.85
+      }
+    ]
+  },
+  "turbulent_cavitation_bash": {
+    "subtitle": "skill.academy.turbulent_cavitation",
+    "sounds": [
+      {
+        "name": "minecraft:block.bubble_column.bubble_pop",
+        "type": "event",
+        "pitch": 0.65
+      }
+    ]
+  },
+  "atmosphere_shield_on": {
+    "subtitle": "skill.academy.atmosphere_shield",
+    "sounds": [
+      "academy:ability/aeromanip/skill/atmosphere_shield/on"
+    ]
+  },
+  "atmosphere_shield_soft": {
+    "subtitle": "skill.academy.atmosphere_shield",
+    "sounds": [
+      {
+        "name": "minecraft:item.shield.block",
+        "type": "event"
+      }
+    ]
+  },
+  "atmosphere_shield_stop": {
+    "subtitle": "skill.academy.atmosphere_shield",
+    "sounds": [
+      "academy:ability/aeromanip/skill/atmosphere_shield/stop"
+    ]
+  },
+  "atmosphere_shield_drop": {
+    "subtitle": "skill.academy.atmosphere_shield",
+    "sounds": [
+      "academy:ability/aeromanip/skill/atmosphere_shield/drop"
+    ]
+  },
+  "atmosphere_shield_off": {
+    "subtitle": "skill.academy.atmosphere_shield",
+    "sounds": [
+      "academy:ability/aeromanip/skill/atmosphere_shield/off"
+    ]
+  },
+  "flight_launch": {
+    "subtitle": "skill.academy.flight",
+    "sounds": [
+      "academy:ability/aeromanip/skill/flight/launch"
+    ]
+  },
+  "flight_fly": {
+    "subtitle": "skill.academy.flight",
+    "sounds": [
+      "academy:ability/aeromanip/skill/flight/fly"
+    ]
+  },
+  "flight_stop": {
+    "subtitle": "skill.academy.flight",
+    "sounds": [
+      "academy:ability/aeromanip/skill/flight/stop"
+    ]
+  },
+  "vacuum_domain_vacuum": {
+    "subtitle": "skill.academy.vacuum_domain",
+    "sounds": [
+      "academy:ability/aeromanip/skill/vacuum_domain/vacuum"
+    ]
+  },
+  "vacuum_domain_return": {
+    "subtitle": "skill.academy.vacuum_domain",
+    "sounds": [
+      "academy:ability/aeromanip/skill/vacuum_domain/return"
+    ]
+  },
+  "adiabatic_compression_start": {
+    "subtitle": "skill.academy.adiabatic_compression",
+    "sounds": [
+      "academy:ability/aeromanip/skill/adiabatic_compression/start"
+    ]
+  },
+  "adiabatic_compression_heat": {
+    "subtitle": "skill.academy.adiabatic_compression",
+    "sounds": [
+      "academy:ability/aeromanip/skill/adiabatic_compression/heat"
+    ]
+  },
+  "adiabatic_compression_low": {
+    "subtitle": "skill.academy.adiabatic_compression",
+    "sounds": [
+      "academy:ability/aeromanip/skill/adiabatic_compression/low"
+    ]
+  },
+  "adiabatic_compression_mid": {
+    "subtitle": "skill.academy.adiabatic_compression",
+    "sounds": [
+      "academy:ability/aeromanip/skill/adiabatic_compression/mid"
+    ]
+  },
+  "adiabatic_compression_high": {
+    "subtitle": "skill.academy.adiabatic_compression",
+    "sounds": [
+      "academy:ability/aeromanip/skill/adiabatic_compression/high"
+    ]
+  },
+  "adiabatic_compression_end": {
+    "subtitle": "skill.academy.adiabatic_compression",
+    "sounds": [
+      "academy:ability/aeromanip/skill/adiabatic_compression/end"
+    ]
+  },
+  "output_control_open": {
+    "subtitle": "skill.academy.output_control",
+    "sounds": [
+      "academy:ability/level0/skill/output_control/open"
+    ]
+  },
+  "output_control_up": {
+    "subtitle": "skill.academy.output_control",
+    "sounds": [
+      "academy:ability/level0/skill/output_control/up"
+    ]
+  },
+  "output_control_down": {
+    "subtitle": "skill.academy.output_control",
+    "sounds": [
+      "academy:ability/level0/skill/output_control/down"
+    ]
+  },
+  "output_control_reset": {
+    "subtitle": "skill.academy.output_control",
+    "sounds": [
+      "academy:ability/level0/skill/output_control/reset"
+    ]
+  },
+  "brain_domain_development_learn": {
+    "subtitle": "skill.academy.brain_domain_development",
+    "sounds": [
+      "academy:ability/level0/skill/brain_domain_development/learn"
+    ]
+  },
+  "multiple_brain_domain_segmentation_learn": {
+    "subtitle": "skill.academy.multiple_brain_domain_segmentation",
+    "sounds": [
+      "academy:ability/level0/skill/multiple_brain_domain_segmentation/learn"
+    ]
+  },
+  "parallel_thought_computation_learn": {
+    "subtitle": "skill.academy.parallel_thought_computation",
+    "sounds": [
+      "academy:ability/level0/skill/parallel_thought_computation/learn"
+    ]
+  },
+  "complete_consciousness_analysis_learn": {
+    "subtitle": "skill.academy.complete_consciousness_analysis",
+    "sounds": [
+      "academy:ability/level0/skill/complete_consciousness_analysis/learn"
+    ]
+  },
+  "absolute_self_control_learn": {
+    "subtitle": "skill.academy.absolute_self_control",
+    "sounds": [
+      "academy:ability/level0/skill/absolute_self_control/learn"
+    ]
+  },
+  "endurance_training_learn": {
+    "subtitle": "skill.academy.endurance_training",
+    "sounds": [
+      "academy:ability/level0/skill/endurance_training/learn"
+    ]
+  },
+  "physical_training_learn": {
+    "subtitle": "skill.academy.physical_training",
+    "sounds": [
+      "academy:ability/level0/skill/physical_training/learn"
+    ]
+  }
 }

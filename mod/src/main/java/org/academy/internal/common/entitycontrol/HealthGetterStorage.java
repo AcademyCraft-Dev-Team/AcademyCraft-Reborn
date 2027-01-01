@@ -7,29 +7,12 @@ import org.academy.api.server.entity.VitalSuppressionService;
 import org.jspecify.annotations.Nullable;
 import org.objectweb.asm.ClassReader;
 import org.objectweb.asm.Opcodes;
-import org.objectweb.asm.tree.AbstractInsnNode;
-import org.objectweb.asm.tree.ClassNode;
-import org.objectweb.asm.tree.FieldInsnNode;
-import org.objectweb.asm.tree.LdcInsnNode;
-import org.objectweb.asm.tree.MethodInsnNode;
-import org.objectweb.asm.tree.MethodNode;
-import org.objectweb.asm.tree.TypeInsnNode;
-import org.objectweb.asm.tree.VarInsnNode;
+import org.objectweb.asm.tree.*;
 
 import java.io.IOException;
 import java.lang.reflect.Field;
 import java.lang.reflect.Modifier;
-import java.util.ArrayDeque;
-import java.util.ArrayList;
-import java.util.Arrays;
-import java.util.Collections;
-import java.util.HashMap;
-import java.util.HashSet;
-import java.util.LinkedHashMap;
-import java.util.List;
-import java.util.Map;
-import java.util.Set;
-import java.util.WeakHashMap;
+import java.util.*;
 import java.util.function.Supplier;
 
 /**
@@ -67,7 +50,8 @@ final class HealthGetterStorage {
         }
     };
 
-    private HealthGetterStorage() {}
+    private HealthGetterStorage() {
+    }
 
     static Shape resolve(Class<?> type) {
         return SHAPE_CACHE.get(type);
@@ -102,7 +86,9 @@ final class HealthGetterStorage {
                 () -> writeCalibratedInternal(entity, shape.candidates(), entity::getHealth, targetHealth));
     }
 
-    /** Package-private test entry point for pure-JVM unit tests without a live Minecraft server. */
+    /**
+     * Package-private test entry point for pure-JVM unit tests without a live Minecraft server.
+     */
     static boolean writeCalibratedForTest(Object entity, Class<?> ownerClass,
                                           Supplier<Float> healthReader, float targetHealth) {
         if (entity == null || ownerClass == null || healthReader == null
@@ -293,7 +279,8 @@ final class HealthGetterStorage {
                                                          Map<String, ClassNode> classNodes) {
         Map<String, CandidateSlot> found = new LinkedHashMap<>();
         Set<String> visitedMethods = new HashSet<>();
-        record WorkItem(Class<?> hostClass, ClassNode node, String methodName, String methodDesc, int depth) {}
+        record WorkItem(Class<?> hostClass, ClassNode node, String methodName, String methodDesc, int depth) {
+        }
         ArrayDeque<WorkItem> queue = new ArrayDeque<>();
         queue.add(new WorkItem(owner, rootNode, "getHealth", "()F", 0));
 
@@ -344,7 +331,8 @@ final class HealthGetterStorage {
         if (IGNORED_VANILLA_FIELDS.contains(fieldInsn.name)) return;
         try {
             Field field = resolveField(hostClass, fieldInsn.owner, fieldInsn.name);
-            if (field == null || Modifier.isStatic(field.getModifiers()) || Modifier.isFinal(field.getModifiers())) return;
+            if (field == null || Modifier.isStatic(field.getModifiers()) || Modifier.isFinal(field.getModifiers()))
+                return;
             if (!isNumericClass(field.getType()) || !field.trySetAccessible()) return;
             String key = "field:" + field.getDeclaringClass().getName() + "#" + field.getName();
             found.putIfAbsent(key, new NumericFieldSlot(field));
@@ -356,7 +344,8 @@ final class HealthGetterStorage {
                                                 Map<String, CandidateSlot> found) {
         try {
             Field field = resolveField(hostClass, fieldInsn.owner, fieldInsn.name);
-            if (field == null || Modifier.isStatic(field.getModifiers()) || Modifier.isFinal(field.getModifiers())) return;
+            if (field == null || Modifier.isStatic(field.getModifiers()) || Modifier.isFinal(field.getModifiers()))
+                return;
             if (field.getType() != String.class || !field.trySetAccessible()) return;
             String key = "str:" + field.getDeclaringClass().getName() + "#" + field.getName();
             found.putIfAbsent(key, new StringCandidate(new StringSlot(field, null)));
@@ -368,7 +357,8 @@ final class HealthGetterStorage {
                                            AbstractInsnNode[] insns, int index,
                                            Map<String, CandidateSlot> found) {
         Field outerField = resolveField(hostClass, outerFieldInsn.owner, outerFieldInsn.name);
-        if (outerField == null || Modifier.isStatic(outerField.getModifiers()) || !outerField.trySetAccessible()) return;
+        if (outerField == null || Modifier.isStatic(outerField.getModifiers()) || !outerField.trySetAccessible())
+            return;
         Class<?> holderType = outerField.getType();
         if (holderType.isPrimitive() || holderType.getName().startsWith("java.")
                 || holderType.getName().startsWith("net.minecraft.")) return;
@@ -566,19 +556,23 @@ final class HealthGetterStorage {
                 && call.name.equals(name) && call.desc.equals(type);
     }
 
+    interface CandidateSlot {
+        double readDouble(Object entity);
+
+        boolean writeDouble(Object entity, double value);
+
+        boolean isIntegral();
+
+        String description();
+    }
+
     record Shape(boolean constant, @Nullable StringSlot slot, List<CandidateSlot> candidates) {
         boolean hasCandidates() {
             return !candidates.isEmpty();
         }
     }
 
-    private record CalibratedSlot(CandidateSlot slot, double slope) {}
-
-    interface CandidateSlot {
-        double readDouble(Object entity);
-        boolean writeDouble(Object entity, double value);
-        boolean isIntegral();
-        String description();
+    private record CalibratedSlot(CandidateSlot slot, double slope) {
     }
 
     private record NumericFieldSlot(Field field) implements CandidateSlot {

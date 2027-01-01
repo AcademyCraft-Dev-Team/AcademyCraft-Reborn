@@ -46,10 +46,8 @@ public final class MagneticLevitation {
         groundQuery = new MagneticSupportQuery(limits.maxSupportSamples());
     }
 
-    /**
-     * One tick of solved motion: field presence, ground presence, velocity, clearance and clamp state.
-     */
-    public record Step(boolean supported, boolean hasGround, Vec3 velocity, double clearance, boolean clamped) {
+    private static double reachableClearance(double radius) {
+        return Math.max(MagneticMovement.MIN_CLEARANCE, radius - CLEARANCE_REACH_MARGIN);
     }
 
     public boolean supported(LivingEntity subject, double radius) {
@@ -151,10 +149,6 @@ public final class MagneticLevitation {
         envelope = null;
     }
 
-    private static double reachableClearance(double radius) {
-        return Math.max(MagneticMovement.MIN_CLEARANCE, radius - CLEARANCE_REACH_MARGIN);
-    }
-
     /**
      * Resolves membership and the height reference. The column probe is cheap and is asked every tick,
      * because it alone answers both questions over any terrain; the any-direction envelope is only needed
@@ -219,5 +213,11 @@ public final class MagneticLevitation {
         envelope = probed;
         envelopeQuery.adopt(probed);
         return true;
+    }
+
+    /**
+     * One tick of solved motion: field presence, ground presence, velocity, clearance and clamp state.
+     */
+    public record Step(boolean supported, boolean hasGround, Vec3 velocity, double clearance, boolean clamped) {
     }
 }

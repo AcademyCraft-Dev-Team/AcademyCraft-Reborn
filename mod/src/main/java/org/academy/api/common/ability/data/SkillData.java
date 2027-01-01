@@ -56,6 +56,40 @@ public abstract class SkillData {
         return Math.max(0, getProficiencyTier(proficiency) - 1);
     }
 
+    private static boolean isStateMutationCallerAllowed(String entryMethod, Class<?> owner) {
+        var caller = STATE_STACK_WALKER.walk(frames -> frames
+                .dropWhile(frame -> frame.getDeclaringClass() != SkillData.class
+                        || !frame.getMethodName().equals(entryMethod))
+                .skip(1)
+                .map(StackWalker.StackFrame::getDeclaringClass)
+                .findFirst()).orElse(null);
+        return sameStateCodeSource(caller, AcademyCraft.class)
+                || sameStateCodeSource(caller, owner);
+    }
+
+    private static boolean sameStateCodeSource(@Nullable Class<?> left, @Nullable Class<?> right) {
+        if (left == null || right == null) return false;
+        var leftDomain = stateProtectionDomain(left);
+        var rightDomain = stateProtectionDomain(right);
+        if (leftDomain != null && leftDomain == rightDomain) return true;
+        var leftLocation = stateCodeSourceLocation(leftDomain);
+        var rightLocation = stateCodeSourceLocation(rightDomain);
+        return leftLocation != null && leftLocation.equals(rightLocation);
+    }
+
+    private static @Nullable ProtectionDomain stateProtectionDomain(Class<?> type) {
+        try {
+            return type.getProtectionDomain();
+        } catch (SecurityException ignored) {
+            return null;
+        }
+    }
+
+    private static @Nullable URL stateCodeSourceLocation(@Nullable ProtectionDomain domain) {
+        return domain == null || domain.getCodeSource() == null
+                ? null : domain.getCodeSource().getLocation();
+    }
+
     /**
      * @deprecated Use {@link #isMaxProficiency()}.
      */
@@ -174,40 +208,6 @@ public abstract class SkillData {
         if (this.enabled == enabled) return;
         this.enabled = enabled;
         if (activationStateListener != null) activationStateListener.accept(enabled);
-    }
-
-    private static boolean isStateMutationCallerAllowed(String entryMethod, Class<?> owner) {
-        var caller = STATE_STACK_WALKER.walk(frames -> frames
-                .dropWhile(frame -> frame.getDeclaringClass() != SkillData.class
-                        || !frame.getMethodName().equals(entryMethod))
-                .skip(1)
-                .map(StackWalker.StackFrame::getDeclaringClass)
-                .findFirst()).orElse(null);
-        return sameStateCodeSource(caller, AcademyCraft.class)
-                || sameStateCodeSource(caller, owner);
-    }
-
-    private static boolean sameStateCodeSource(@Nullable Class<?> left, @Nullable Class<?> right) {
-        if (left == null || right == null) return false;
-        var leftDomain = stateProtectionDomain(left);
-        var rightDomain = stateProtectionDomain(right);
-        if (leftDomain != null && leftDomain == rightDomain) return true;
-        var leftLocation = stateCodeSourceLocation(leftDomain);
-        var rightLocation = stateCodeSourceLocation(rightDomain);
-        return leftLocation != null && leftLocation.equals(rightLocation);
-    }
-
-    private static @Nullable ProtectionDomain stateProtectionDomain(Class<?> type) {
-        try {
-            return type.getProtectionDomain();
-        } catch (SecurityException ignored) {
-            return null;
-        }
-    }
-
-    private static @Nullable URL stateCodeSourceLocation(@Nullable ProtectionDomain domain) {
-        return domain == null || domain.getCodeSource() == null
-                ? null : domain.getCodeSource().getLocation();
     }
 
     /**

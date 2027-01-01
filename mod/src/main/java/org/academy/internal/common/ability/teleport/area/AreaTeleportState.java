@@ -128,6 +128,34 @@ public final class AreaTeleportState {
         clear(event.getEntity().getUUID());
     }
 
+    public enum Transform {
+        IDENTITY,
+        ROTATE_90,
+        ROTATE_180,
+        ROTATE_270,
+        MIRROR_X,
+        MIRROR_Z;
+
+        public Transform next(boolean allowMirror) {
+            return switch (this) {
+                case IDENTITY -> ROTATE_90;
+                case ROTATE_90 -> ROTATE_180;
+                case ROTATE_180 -> ROTATE_270;
+                case ROTATE_270 -> allowMirror ? MIRROR_X : IDENTITY;
+                case MIRROR_X -> MIRROR_Z;
+                case MIRROR_Z -> IDENTITY;
+            };
+        }
+
+        public Transform inverse() {
+            return switch (this) {
+                case ROTATE_90 -> ROTATE_270;
+                case ROTATE_270 -> ROTATE_90;
+                default -> this;
+            };
+        }
+    }
+
     public record Region(ResourceKey<Level> dimension, BlockPos min, BlockPos max) {
         public int sizeX() {
             return max.getX() - min.getX() + 1;
@@ -162,34 +190,6 @@ public final class AreaTeleportState {
 
     public record Snapshot(@Nullable ResourceKey<Level> dimension, @Nullable BlockPos pending,
                            @Nullable Region selected, @Nullable Region destination) {
-    }
-
-    public enum Transform {
-        IDENTITY,
-        ROTATE_90,
-        ROTATE_180,
-        ROTATE_270,
-        MIRROR_X,
-        MIRROR_Z;
-
-        public Transform next(boolean allowMirror) {
-            return switch (this) {
-                case IDENTITY -> ROTATE_90;
-                case ROTATE_90 -> ROTATE_180;
-                case ROTATE_180 -> ROTATE_270;
-                case ROTATE_270 -> allowMirror ? MIRROR_X : IDENTITY;
-                case MIRROR_X -> MIRROR_Z;
-                case MIRROR_Z -> IDENTITY;
-            };
-        }
-
-        public Transform inverse() {
-            return switch (this) {
-                case ROTATE_90 -> ROTATE_270;
-                case ROTATE_270 -> ROTATE_90;
-                default -> this;
-            };
-        }
     }
 
     private static final class State {

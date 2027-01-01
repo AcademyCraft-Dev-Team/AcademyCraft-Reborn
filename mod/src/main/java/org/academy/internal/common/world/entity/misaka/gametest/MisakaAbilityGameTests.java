@@ -47,10 +47,12 @@ import java.util.function.Consumer;
 @EventBusSubscriber
 public final class MisakaAbilityGameTests {
     private static final Identifier TYPE = AcademyCraft.academy("misaka_ability_function");
+
     @SubscribeEvent
     private static void type(RegisterEvent event) {
         event.register(Registries.TEST_INSTANCE_TYPE, TYPE, () -> AbilityTest.CODEC);
     }
+
     @SubscribeEvent
     private static void tests(RegisterGameTestsEvent event) {
         var environment = event.registerEnvironment(AcademyCraft.academy("misaka/abilities"),
@@ -66,12 +68,16 @@ public final class MisakaAbilityGameTests {
         try {
             EntityAbilityService.assign(actor, EntityAbilityRuntime.sisterProfile());
             var arc = Skills.ARC_GENERATE.get().getKey();
-            Consumer<EntityAbilityCastEvent> cancel = event -> { if (event.actor() == actor) event.setCanceled(true); };
+            Consumer<EntityAbilityCastEvent> cancel = event -> {
+                if (event.actor() == actor) event.setCanceled(true);
+            };
             NeoForge.EVENT_BUS.addListener(cancel);
             try {
                 require(EntityAbilityService.tryCast(actor, AbilityCastRequest.autonomous(arc, target)) == AbilityCastResult.CANCELED, "Cast hook cancels");
                 require(EntityAbilityService.snapshot(actor).availableCp() == 100, "Canceled casts cost no CP");
-            } finally { NeoForge.EVENT_BUS.unregister(cancel); }
+            } finally {
+                NeoForge.EVENT_BUS.unregister(cancel);
+            }
             float health = target.getHealth();
             require(EntityAbilityService.tryCast(actor, AbilityCastRequest.autonomous(arc, target)) == AbilityCastResult.ACCEPTED, "Other living entity casts arc");
             require(target.getHealth() < health, "Arc deals damage");
@@ -116,8 +122,11 @@ public final class MisakaAbilityGameTests {
             try {
                 require(!EntityAbilityService.mayTarget(sister, sister), "Self protection");
                 var other = sister(level, position.add(7, 0, 0), MisakaPersonality.COLD);
-                try { require(!EntityAbilityService.mayTarget(sister, other), "Sisters are protected"); }
-                finally { parkUntilWorldUnload(other); }
+                try {
+                    require(!EntityAbilityService.mayTarget(sister, other), "Sisters are protected");
+                } finally {
+                    parkUntilWorldUnload(other);
+                }
                 var record = sister.rosterRecord().orElseThrow();
                 sister.damageCooldownTime = 0;
                 require(sister.hurtServer(level, sister.damageSources().generic(), 100.0f), "Fixture receives real damage");
@@ -128,27 +137,33 @@ public final class MisakaAbilityGameTests {
                 record.awakened = false;
                 MisakaSisterRosterSync.syncFromRecord(sister, record);
                 require(EntityAbilityService.tryCast(sister, AbilityCastRequest.autonomous(arc, target)) == AbilityCastResult.INACTIVE, "Unawakened actors cannot cast");
-            } finally { parkUntilWorldUnload(sister); }
-        } finally { actor.discard(); target.discard(); }
+            } finally {
+                parkUntilWorldUnload(sister);
+            }
+        } finally {
+            actor.discard();
+            target.discard();
+        }
     }
 
-    public record Scenario(MisakaSisterEntity sister, Mob aggressor, float health, List<ChunkPos> forcedChunks) {}
     public static List<Scenario> spawnRetaliation(ServerLevel level, Vec3 origin) {
         var scenarios = new ArrayList<Scenario>();
         var base = BlockPos.containing(origin);
-        for (int x = -12; x <= 36; x++) for (int z = -12; z <= 12; z++) {
-            level.setBlockAndUpdate(base.offset(x, -1, z), Blocks.STONE.defaultBlockState());
-        }
+        for (int x = -12; x <= 36; x++)
+            for (int z = -12; z <= 12; z++) {
+                level.setBlockAndUpdate(base.offset(x, -1, z), Blocks.STONE.defaultBlockState());
+            }
         for (var personality : MisakaPersonality.values()) {
             var position = origin.add((personality.ordinal() % 2) * 9 - 6, 0, Math.floorDiv(personality.ordinal(), 2) * 10 - 5);
             var center = new ChunkPos((int) Math.floor(position.x) >> 4, (int) Math.floor(position.z) >> 4);
             var forced = new ArrayList<ChunkPos>();
-            for (int x = -1; x <= 1; x++) for (int z = -1; z <= 1; z++) {
-                var chunk = new ChunkPos(center.x() + x, center.z() + z);
-                if (GameTestData.forceTickingChunk(level, chunk)) {
-                    forced.add(chunk);
+            for (int x = -1; x <= 1; x++)
+                for (int z = -1; z <= 1; z++) {
+                    var chunk = new ChunkPos(center.x() + x, center.z() + z);
+                    if (GameTestData.forceTickingChunk(level, chunk)) {
+                        forced.add(chunk);
+                    }
                 }
-            }
             var sister = sister(level, position, personality);
             var target = golem(level, position.add(3, 0, 0));
             target.setTarget(sister);
@@ -156,23 +171,29 @@ public final class MisakaAbilityGameTests {
         }
         return scenarios;
     }
+
     public static void finishRetaliation(List<Scenario> scenarios) {
         try {
-            for (var scenario : scenarios) AcademyCraft.LOGGER.info("Retaliation probe {} ticks={} active={} cp={} health={} sister={} target={} aggro={}",
-                    scenario.sister().getPersonality(), scenario.sister().tickCount, EntityAbilityService.canAct(scenario.sister()),
-                    EntityAbilityService.snapshot(scenario.sister()), scenario.aggressor().getHealth(), scenario.sister().position(),
-                    scenario.aggressor().position(), scenario.aggressor().getTarget() == scenario.sister());
+            for (var scenario : scenarios)
+                AcademyCraft.LOGGER.info("Retaliation probe {} ticks={} active={} cp={} health={} sister={} target={} aggro={}",
+                        scenario.sister().getPersonality(), scenario.sister().tickCount, EntityAbilityService.canAct(scenario.sister()),
+                        EntityAbilityService.snapshot(scenario.sister()), scenario.aggressor().getHealth(), scenario.sister().position(),
+                        scenario.aggressor().position(), scenario.aggressor().getTarget() == scenario.sister());
             for (var scenario : scenarios) {
                 require(scenario.aggressor().getHealth() < scenario.health(), scenario.sister().getPersonality() + " retaliates when targeted");
                 require(EntityAbilityService.inspect(scenario.sister()).orElseThrow().cp().current() < 90,
                         scenario.sister().getPersonality() + " uses an active skill, not just contact");
             }
-        } finally { for (var scenario : scenarios) {
-            var level = (ServerLevel) scenario.sister().level();
-            parkUntilWorldUnload(scenario.sister()); scenario.aggressor().discard();
-            for (var chunk : scenario.forcedChunks()) level.setChunkForced(chunk.x(), chunk.z(), false);
-        } }
+        } finally {
+            for (var scenario : scenarios) {
+                var level = (ServerLevel) scenario.sister().level();
+                parkUntilWorldUnload(scenario.sister());
+                scenario.aggressor().discard();
+                for (var chunk : scenario.forcedChunks()) level.setChunkForced(chunk.x(), chunk.z(), false);
+            }
+        }
     }
+
     public static MisakaSisterEntity sister(ServerLevel level, Vec3 position, MisakaPersonality personality) {
         var sister = Objects.requireNonNull(EntityTypes.MISAKA_SISTER.get().create(level, EntitySpawnReason.COMMAND));
         sister.snapTo(position.x, position.y, position.z, 0, 0);
@@ -185,6 +206,7 @@ public final class MisakaAbilityGameTests {
         MisakaSisterRosterSync.syncFromRecord(sister, record);
         return sister;
     }
+
     private static IronGolem golem(ServerLevel level, Vec3 position) {
         var golem = Objects.requireNonNull(net.minecraft.world.entity.EntityTypes.IRON_GOLEM.create(level, EntitySpawnReason.COMMAND));
         golem.snapTo(position.x, position.y, position.z, 0, 0);
@@ -192,23 +214,44 @@ public final class MisakaAbilityGameTests {
         level.addFreshEntity(golem);
         return golem;
     }
+
     public static void parkUntilWorldUnload(MisakaSisterEntity sister) {
         EntityAbilityService.stopAll(sister);
         sister.setNoAi(true);
         sister.setTarget(null);
         sister.getNavigation().stop();
     }
-    private static void require(boolean condition, String message) { if (!condition) throw new IllegalStateException(message); }
+
+    private static void require(boolean condition, String message) {
+        if (!condition) throw new IllegalStateException(message);
+    }
+
+    public record Scenario(MisakaSisterEntity sister, Mob aggressor, float health, List<ChunkPos> forcedChunks) {
+    }
+
     private static final class AbilityTest extends GameTestInstance {
         private static final MapCodec<AbilityTest> CODEC = TestData.CODEC.xmap(AbilityTest::new, AbilityTest::info);
-        private AbilityTest(TestData<Holder<TestEnvironmentDefinition<?>>> data) { super(data); }
+
+        private AbilityTest(TestData<Holder<TestEnvironmentDefinition<?>>> data) {
+            super(data);
+        }
+
         public void run(GameTestHelper helper) {
             var origin = helper.absoluteVec(new Vec3(2, 2, 2));
             verifyApi(helper.getLevel(), origin);
             var scenarios = spawnRetaliation(helper.getLevel(), origin);
-            helper.runAfterDelay(70, () -> { finishRetaliation(scenarios); helper.succeed(); });
+            helper.runAfterDelay(70, () -> {
+                finishRetaliation(scenarios);
+                helper.succeed();
+            });
         }
-        public MapCodec<? extends GameTestInstance> codec() { return CODEC; }
-        protected MutableComponent typeDescription() { return Component.literal("Living actor abilities and sister retaliation"); }
+
+        public MapCodec<? extends GameTestInstance> codec() {
+            return CODEC;
+        }
+
+        protected MutableComponent typeDescription() {
+            return Component.literal("Living actor abilities and sister retaliation");
+        }
     }
 }

@@ -23,9 +23,9 @@ import org.academy.internal.common.ability.teleport.chunk.ChunkLeapCost;
 import org.academy.internal.common.ability.teleport.chunk.ChunkLeapPackets;
 import org.academy.internal.common.ability.teleport.map.ChunkMapClientState;
 import org.academy.internal.common.ability.teleport.skills.lv4.area.AreaTeleportSelect;
+import org.academy.internal.common.sounds.SkillSounds;
 
 import java.util.List;
-import org.academy.internal.common.sounds.SkillSounds;
 
 public final class ChunkLeap extends Skill {
     public ChunkLeap() {

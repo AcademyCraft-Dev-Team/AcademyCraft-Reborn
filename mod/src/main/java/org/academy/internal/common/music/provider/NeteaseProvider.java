@@ -16,48 +16,6 @@ public final class NeteaseProvider implements MusicProviderApi {
     private static final String USER_AGENT =
             "Mozilla/5.0 (Windows NT 10.0; WOW64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/91.0.4472.164 NeteaseMusicDesktop/3.1.6";
 
-    @Override
-    public String name() {
-        return NAME;
-    }
-
-    @Override
-    public String userAgent() {
-        return USER_AGENT;
-    }
-
-    @Override
-    public String referer() {
-        return "https://music.163.com";
-    }
-
-    private Map<String, String> headers(ProviderCredential credential) {
-        Map<String, String> headers = new HashMap<>();
-        headers.put("User-Agent", USER_AGENT);
-        headers.put("Referer", BASE_URL);
-        headers.put("Accept", "application/json, text/plain, */*");
-        headers.put("Content-Type", "application/x-www-form-urlencoded");
-        if (credential.hasCookie()) {
-            headers.put("Cookie", credential.cookie());
-        }
-        return headers;
-    }
-
-    @Override
-    public List<ProviderSearchResult> search(@Nullable String query, ProviderCredential credential) throws IOException {
-        if (query == null || query.isBlank()) {
-            return Collections.emptyList();
-        }
-        Map<String, Object> params = new HashMap<>();
-        params.put("s", query.trim());
-        params.put("type", 1);
-        params.put("offset", 0);
-        params.put("limit", 20);
-        params.put("total", true);
-        var root = HttpUtil.postJson(BASE_URL + "/api/cloudsearch/pc/", HttpUtil.formBody(params), headers(credential)).json();
-        return parseSearchResponse(root);
-    }
-
     static List<ProviderSearchResult> parseSearchResponse(JsonObject root) throws IOException {
         if (root == null || !root.has("code")) {
             throw new IOException("网易云音乐搜索响应不完整");
@@ -99,6 +57,54 @@ public final class NeteaseProvider implements MusicProviderApi {
             ));
         }
         return results;
+    }
+
+    private static String getString(@Nullable JsonObject object, String key) {
+        return object != null && object.has(key) && !object.get(key).isJsonNull()
+                ? object.get(key).getAsString()
+                : "";
+    }
+
+    @Override
+    public String name() {
+        return NAME;
+    }
+
+    @Override
+    public String userAgent() {
+        return USER_AGENT;
+    }
+
+    @Override
+    public String referer() {
+        return "https://music.163.com";
+    }
+
+    private Map<String, String> headers(ProviderCredential credential) {
+        Map<String, String> headers = new HashMap<>();
+        headers.put("User-Agent", USER_AGENT);
+        headers.put("Referer", BASE_URL);
+        headers.put("Accept", "application/json, text/plain, */*");
+        headers.put("Content-Type", "application/x-www-form-urlencoded");
+        if (credential.hasCookie()) {
+            headers.put("Cookie", credential.cookie());
+        }
+        return headers;
+    }
+
+    @Override
+    public List<ProviderSearchResult> search(@Nullable String query, ProviderCredential credential) throws IOException {
+        if (query == null || query.isBlank()) {
+            return Collections.emptyList();
+        }
+        Map<String, Object> params = new HashMap<>();
+        params.put("s", query.trim());
+        params.put("type", 1);
+        params.put("offset", 0);
+        params.put("limit", 20);
+        params.put("total", true);
+        var root = HttpUtil.postJson(BASE_URL + "/api/cloudsearch/pc/", HttpUtil.formBody(params), headers(credential)).json();
+        return parseSearchResponse(root);
     }
 
     @Override
@@ -183,11 +189,5 @@ public final class NeteaseProvider implements MusicProviderApi {
             }
         }
         return entries;
-    }
-
-    private static String getString(@Nullable JsonObject object, String key) {
-        return object != null && object.has(key) && !object.get(key).isJsonNull()
-                ? object.get(key).getAsString()
-                : "";
     }
 }

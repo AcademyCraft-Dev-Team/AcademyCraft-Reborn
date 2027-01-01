@@ -8,18 +8,6 @@ import java.util.List;
 public final class VortexRenderBudget {
     public static final int MAX_VERTICES = 120_000;
     public static final long MAX_UPLOAD_BYTES = 8L * 1024 * 1024;
-
-    public record Detail(int filaments, int segments, int rings, int flecks) {
-        public int maxVertices(boolean fourfold) {
-            var points = 2 * (filaments + 1) * (segments + 1) + 24 * 13 + 2 * flecks * 3;
-            return points * rings * (fourfold ? 2 : 1);
-        }
-
-        public long maxBytes(boolean fourfold) {
-            return (long) maxVertices(fourfold) * 72;
-        }
-    }
-
     public static final List<Detail> DETAILS = List.of(
             new Detail(18, 100, 8, 24), new Detail(12, 64, 6, 12), new Detail(8, 40, 4, 6),
             new Detail(4, 24, 3, 0), new Detail(3, 24, 3, 0)
@@ -27,6 +15,15 @@ public final class VortexRenderBudget {
     private int vertices;
     private int remainingReservations;
     private long bytes;
+
+    public static int preferred(double distance, int previous) {
+        var requested = distance < 16 ? 1 : distance < 40 ? 2 : 3;
+        if (previous >= 1 && previous <= 3) {
+            if (requested > previous && distance < (previous == 1 ? 16 : 40) * 1.15) return previous;
+            if (requested < previous && distance > (requested == 1 ? 16 : 40) * 0.85) return previous;
+        }
+        return requested;
+    }
 
     public void beginFrame() {
         beginFrame(0);
@@ -63,12 +60,14 @@ public final class VortexRenderBudget {
         return bytes;
     }
 
-    public static int preferred(double distance, int previous) {
-        var requested = distance < 16 ? 1 : distance < 40 ? 2 : 3;
-        if (previous >= 1 && previous <= 3) {
-            if (requested > previous && distance < (previous == 1 ? 16 : 40) * 1.15) return previous;
-            if (requested < previous && distance > (requested == 1 ? 16 : 40) * 0.85) return previous;
+    public record Detail(int filaments, int segments, int rings, int flecks) {
+        public int maxVertices(boolean fourfold) {
+            var points = 2 * (filaments + 1) * (segments + 1) + 24 * 13 + 2 * flecks * 3;
+            return points * rings * (fourfold ? 2 : 1);
         }
-        return requested;
+
+        public long maxBytes(boolean fourfold) {
+            return (long) maxVertices(fourfold) * 72;
+        }
     }
 }

@@ -53,12 +53,7 @@ public final class MentaloutEmpowermentRuntime {
     private static final Map<UUID, Session> BY_CONTROLLER = new HashMap<>();
     private static final Map<UUID, UUID> COORDINATED_TARGET_TO_CONTROLLER = new HashMap<>();
     private static boolean hooksInstalled;
-
-    public enum Mode {
-        NONE,
-        COORDINATED,
-        WIDE_AREA
-    }
+    private static volatile @Nullable MinecraftServer currentServer;
 
     private MentaloutEmpowermentRuntime() {
     }
@@ -250,8 +245,6 @@ public final class MentaloutEmpowermentRuntime {
         return system.tryTimedOccupation(controllerId, shortfall, AddonSkills.WIDE_AREA_INTERFERENCE.get(), 20);
     }
 
-    private static volatile @Nullable MinecraftServer currentServer;
-
     private static void applyCoordinatedToTarget(ServerPlayer controller, LivingEntity target, Session session) {
         var abilityPower = ABILITIES.system(controller)
                 .getPlayerAbilityPowerMultiplier(controller.getUUID());
@@ -359,25 +352,6 @@ public final class MentaloutEmpowermentRuntime {
         if (instance != null) instance.removeModifier(id);
     }
 
-    private record Modifiers(double attack, double muscle, double resistance) {
-        static Modifiers capture(LivingEntity target) {
-            return new Modifiers(amount(target.getAttribute(Attributes.ATTACK_DAMAGE), ATTACK_MOD_ID),
-                    amount(target.getAttribute(PlayerAttributes.MUSCLE_STRENGTH), MUSCLE_MOD_ID),
-                    amount(target.getAttribute(PlayerAttributes.TRUE_RESISTANCE), RESISTANCE_MOD_ID));
-        }
-
-        private static double amount(@Nullable AttributeInstance attribute, Identifier id) {
-            var modifier = attribute == null ? null : attribute.getModifier(id);
-            return modifier == null ? 0 : modifier.amount();
-        }
-
-        void restore(LivingEntity target) {
-            syncAddModifier(target.getAttribute(Attributes.ATTACK_DAMAGE), ATTACK_MOD_ID, attack);
-            syncAddModifier(target.getAttribute(PlayerAttributes.MUSCLE_STRENGTH), MUSCLE_MOD_ID, muscle);
-            syncAddModifier(target.getAttribute(PlayerAttributes.TRUE_RESISTANCE), RESISTANCE_MOD_ID, resistance);
-        }
-    }
-
     private static void removeModifiers(LivingEntity entity) {
         removeModifier(entity.getAttribute(Attributes.ATTACK_DAMAGE), ATTACK_MOD_ID);
         removeModifier(entity.getAttribute(PlayerAttributes.MUSCLE_STRENGTH), MUSCLE_MOD_ID);
@@ -443,13 +417,38 @@ public final class MentaloutEmpowermentRuntime {
         currentServer = null;
     }
 
+    public enum Mode {
+        NONE,
+        COORDINATED,
+        WIDE_AREA
+    }
+
+    private record Modifiers(double attack, double muscle, double resistance) {
+        static Modifiers capture(LivingEntity target) {
+            return new Modifiers(amount(target.getAttribute(Attributes.ATTACK_DAMAGE), ATTACK_MOD_ID),
+                    amount(target.getAttribute(PlayerAttributes.MUSCLE_STRENGTH), MUSCLE_MOD_ID),
+                    amount(target.getAttribute(PlayerAttributes.TRUE_RESISTANCE), RESISTANCE_MOD_ID));
+        }
+
+        private static double amount(@Nullable AttributeInstance attribute, Identifier id) {
+            var modifier = attribute == null ? null : attribute.getModifier(id);
+            return modifier == null ? 0 : modifier.amount();
+        }
+
+        void restore(LivingEntity target) {
+            syncAddModifier(target.getAttribute(Attributes.ATTACK_DAMAGE), ATTACK_MOD_ID, attack);
+            syncAddModifier(target.getAttribute(PlayerAttributes.MUSCLE_STRENGTH), MUSCLE_MOD_ID, muscle);
+            syncAddModifier(target.getAttribute(PlayerAttributes.TRUE_RESISTANCE), RESISTANCE_MOD_ID, resistance);
+        }
+    }
+
     private static final class Session {
         private final UUID controllerId;
         private final Mode mode;
         private final @Nullable UUID coordinatedTarget;
         private final @Nullable Set<UUID> explicitWideTargets;
-        private boolean published;
         private final Set<UUID> appliedTargets = new HashSet<>();
+        private boolean published;
 
         private Session(UUID controllerId, Mode mode, @Nullable UUID coordinatedTarget,
                         @Nullable Set<UUID> explicitWideTargets) {

@@ -6,6 +6,18 @@ import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.*;
 
 class PiercingTeleportationTest {
+    private static PiercingTeleportation.TeleportPacket roundTrip(
+            PiercingTeleportation.TeleportPacket packet
+    ) {
+        var buffer = Unpooled.buffer();
+        try {
+            PiercingTeleportation.TeleportPacket.CODEC.encode(buffer, packet);
+            return PiercingTeleportation.TeleportPacket.CODEC.decode(buffer);
+        } finally {
+            buffer.release();
+        }
+    }
+
     @Test
     void firstScrollStartsFromDisplayedDefaultDestination() {
         assertEquals(7.0, PiercingTeleportation.resolveScrolledDistance(
@@ -33,17 +45,5 @@ class PiercingTeleportationTest {
         var manual = roundTrip(new PiercingTeleportation.TeleportPacket(12.5, false));
         assertEquals(12.5, manual.getDistance());
         assertFalse(manual.useDefaultTarget());
-    }
-
-    private static PiercingTeleportation.TeleportPacket roundTrip(
-            PiercingTeleportation.TeleportPacket packet
-    ) {
-        var buffer = Unpooled.buffer();
-        try {
-            PiercingTeleportation.TeleportPacket.CODEC.encode(buffer, packet);
-            return PiercingTeleportation.TeleportPacket.CODEC.decode(buffer);
-        } finally {
-            buffer.release();
-        }
     }
 }

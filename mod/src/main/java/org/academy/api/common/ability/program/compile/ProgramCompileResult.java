@@ -13,7 +13,11 @@ public record ProgramCompileResult(
         diagnostics = diagnostics == null ? List.of() : List.copyOf(diagnostics);
     }
 
+    public @Nullable CompiledProgram programIfValid() {
+        return diagnostics.isEmpty() ? program : null;
+    }
+
     public boolean valid() {
-        return program != null && diagnostics.isEmpty();
+        return programIfValid() != null;
     }
 }

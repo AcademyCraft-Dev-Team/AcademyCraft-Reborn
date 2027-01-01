@@ -20,6 +20,13 @@ import java.util.function.BooleanSupplier;
 @SuppressWarnings("AddedMixinMembersNamePattern")
 @Mixin(value = MinecraftServer.class, priority = 2000)
 public abstract class MixinMinecraftServer implements MinecraftServerContext {
+    @Unique
+    @Nullable
+    private AcademyCraftServer academyCraftServer;
+    @Unique
+    @Nullable
+    private volatile AcademyCraftConfig academyCraftServerConfig;
+
     @Redirect(method = "forceGameTimeSynchronization", at = @At(value = "INVOKE",
             target = "Lnet/minecraft/server/level/ServerLevel;getGameTime()J"))
     private long academy$syncGlobalClockCursor(ServerLevel overworld) {
@@ -27,14 +34,6 @@ public abstract class MixinMinecraftServer implements MinecraftServerContext {
         long fallback = overworld.getGameTime();
         return runtime == null ? fallback : runtime.serverClockTime(fallback);
     }
-
-    @Unique
-    @Nullable
-    private AcademyCraftServer academyCraftServer;
-
-    @Unique
-    @Nullable
-    private volatile AcademyCraftConfig academyCraftServerConfig;
 
     @Override
     public AcademyCraftConfig getAcademyCraftServerConfig() {
@@ -48,7 +47,7 @@ public abstract class MixinMinecraftServer implements MinecraftServerContext {
 
     @Inject(method = "halt", at = @At("HEAD"))
     private void halt(boolean ignoredWait, CallbackInfo ignoredCi) {
-        getAcademyCraftServer().getAbilitySystemServer().halt();
+        if (academyCraftServer != null) academyCraftServer.getAbilitySystemServer().halt();
     }
 
     @Inject(method = "tickServer", at = @At("HEAD"))

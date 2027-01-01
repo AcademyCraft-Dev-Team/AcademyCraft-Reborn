@@ -29,18 +29,12 @@ import java.util.UUID;
 public final class TeleportedItems {
     public static final int MAX_STACKS = 128;
 
-    private TeleportedItems() {}
-
-    public record Deposit(UUID caster, ItemStack stack, boolean recall) {
-        public static final Codec<Deposit> CODEC = RecordCodecBuilder.create(i -> i.group(
-                UUIDUtil.CODEC.fieldOf("caster").forGetter(Deposit::caster),
-                ItemStack.CODEC.fieldOf("stack").forGetter(Deposit::stack),
-                Codec.BOOL.fieldOf("recall").forGetter(Deposit::recall)
-        ).apply(i, Deposit::new));
+    private TeleportedItems() {
     }
 
     public static Runnable embed(LivingEntity target, ServerPlayer caster, ItemStack item, boolean recall) {
-        if (item.isEmpty()) return () -> {};
+        if (item.isEmpty()) return () -> {
+        };
         var previous = target.getData(AttachmentTypes.TELEPORTED_ITEMS);
         var stacks = new ArrayList<>(previous);
         var merged = false;
@@ -58,7 +52,8 @@ public final class TeleportedItems {
             if (stacks.size() >= MAX_STACKS) {
 
                 drop(caster.level(), caster, target.position(), item, recall);
-                return () -> {};
+                return () -> {
+                };
             }
             stacks.add(new Deposit(caster.getUUID(), item.copy(), recall));
         }
@@ -134,5 +129,13 @@ public final class TeleportedItems {
         if (player.drop(stack, false, Prediction.SERVER_ONLY) == null && !stack.isEmpty()) {
             player.getInventory().placeItemBackInInventory(stack, Prediction.SERVER_ONLY);
         }
+    }
+
+    public record Deposit(UUID caster, ItemStack stack, boolean recall) {
+        public static final Codec<Deposit> CODEC = RecordCodecBuilder.create(i -> i.group(
+                UUIDUtil.CODEC.fieldOf("caster").forGetter(Deposit::caster),
+                ItemStack.CODEC.fieldOf("stack").forGetter(Deposit::stack),
+                Codec.BOOL.fieldOf("recall").forGetter(Deposit::recall)
+        ).apply(i, Deposit::new));
     }
 }

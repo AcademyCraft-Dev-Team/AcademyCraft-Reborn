@@ -62,6 +62,14 @@ public final class PaperAirplane extends AbstractArrow implements ItemSupplier {
         setNoGravity(true);
     }
 
+    private static @Nullable UUID parseUuid(String value) {
+        try {
+            return UUID.fromString(value);
+        } catch (IllegalArgumentException ignored) {
+            return null;
+        }
+    }
+
     @Override
     protected void defineSynchedData(SynchedEntityData.Builder builder) {
         super.defineSynchedData(builder);
@@ -210,13 +218,5 @@ public final class PaperAirplane extends AbstractArrow implements ItemSupplier {
         output.putInt("academy_attachment_z_milli", (int) Math.round(offset.z * 1_000.0));
         output.putBoolean("academy_boosted", isBoosted());
         output.putInt("academy_attached_ticks", attachedTicks);
-    }
-
-    private static @Nullable UUID parseUuid(String value) {
-        try {
-            return UUID.fromString(value);
-        } catch (IllegalArgumentException ignored) {
-            return null;
-        }
     }
 }

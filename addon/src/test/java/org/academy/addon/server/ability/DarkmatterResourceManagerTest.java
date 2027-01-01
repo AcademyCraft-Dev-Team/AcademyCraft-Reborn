@@ -3,9 +3,7 @@ package org.academy.addon.server.ability;
 import org.academy.api.common.ability.AbilityResourceSpec;
 import org.junit.jupiter.api.Test;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertNotNull;
-import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.*;
 
 class DarkmatterResourceManagerTest {
     private static final AbilityResourceSpec RESOURCE = new AbilityResourceSpec(0.20f, 2.0f);

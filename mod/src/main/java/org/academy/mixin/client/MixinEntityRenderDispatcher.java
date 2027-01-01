@@ -38,14 +38,6 @@ public abstract class MixinEntityRenderDispatcher {
     @Unique
     private static final ContextKey<VanillaEntitySnapshot.Damage> academy$wounds =
             new ContextKey<>(AcademyCraft.academy("material_surface"));
-    @WrapOperation(method = "extractEntity", at = @At(value = "INVOKE",
-            target = "Lnet/minecraft/client/renderer/entity/EntityRenderer;createRenderState(Lnet/minecraft/world/entity/Entity;F)Lnet/minecraft/client/renderer/entity/state/EntityRenderState;"))
-    private EntityRenderState academy$sampleTemporalPose(EntityRenderer<?, ?> renderer, Entity entity,
-            float partialTick, Operation<EntityRenderState> original) {
-        if (TemporalClientRuntime.protectsLocalRender(entity)) return academy$renderLocal(renderer, entity);
-        var state = original.call(renderer, entity, TemporalEntityPresentation.samplePhase(entity, partialTick));
-        return academy$finishPose(entity, state, partialTick);
-    }
 
     @Unique
     @SuppressWarnings("unchecked")
@@ -65,20 +57,30 @@ public abstract class MixinEntityRenderDispatcher {
             var grid = entity.getExistingDataOrNull(AttachmentTypes.LIVING_EROSION.get());
             state.setRenderData(academy$wounds, grid == null ? null : new VanillaEntitySnapshot.Damage(
                     LivingErosion.Frame.of(living, partialTick), grid,
-                    EntityMaterialProfiles.original(living),entity.getId(),partialTick));
+                    EntityMaterialProfiles.original(living), entity.getId(), partialTick));
         }
         return state;
     }
 
+    @WrapOperation(method = "extractEntity", at = @At(value = "INVOKE",
+            target = "Lnet/minecraft/client/renderer/entity/EntityRenderer;createRenderState(Lnet/minecraft/world/entity/Entity;F)Lnet/minecraft/client/renderer/entity/state/EntityRenderState;"))
+    private EntityRenderState academy$sampleTemporalPose(EntityRenderer<?, ?> renderer, Entity entity,
+                                                         float partialTick, Operation<EntityRenderState> original) {
+        if (TemporalClientRuntime.protectsLocalRender(entity)) return academy$renderLocal(renderer, entity);
+        var state = original.call(renderer, entity, TemporalEntityPresentation.samplePhase(entity, partialTick));
+        return academy$finishPose(entity, state, partialTick);
+    }
+
     @WrapOperation(method = "submit", at = @At(value = "INVOKE",
             target = "Lnet/minecraft/client/renderer/entity/EntityRenderer;submit(Lnet/minecraft/client/renderer/entity/state/EntityRenderState;Lcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/SubmitNodeCollector;Lnet/minecraft/client/renderer/state/level/CameraRenderState;)V"))
-    private void academy$submitMaterial(EntityRenderer<?,?> renderer, EntityRenderState state,
-            PoseStack pose, SubmitNodeCollector output,
-            CameraRenderState camera, Operation<Void> original) {
+    private void academy$submitMaterial(EntityRenderer<?, ?> renderer, EntityRenderState state,
+                                        PoseStack pose, SubmitNodeCollector output,
+                                        CameraRenderState camera, Operation<Void> original) {
         var damage = state.getRenderData(academy$wounds);
         if (damage != null && !state.isInvisible && VanillaEntitySnapshot.submitDamaged(
-                damage, pose, output, collector -> original.call(renderer,state,new PoseStack(),collector,camera))) return;
-        original.call(renderer,state,pose,output,camera);
+                damage, state, pose, output, collector -> original.call(renderer, state, new PoseStack(), collector, camera)))
+            return;
+        original.call(renderer, state, pose, output, camera);
     }
 
     @Inject(method = "submit", at = @At("HEAD"))

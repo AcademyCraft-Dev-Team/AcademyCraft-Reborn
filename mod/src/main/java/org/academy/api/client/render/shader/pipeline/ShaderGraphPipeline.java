@@ -25,22 +25,6 @@ public final class ShaderGraphPipeline {
         this.generators = generators;
     }
 
-    public ShaderGraphResult compile(Graph graph, CompiledGraph compiled) {
-        var program = new GlslGenerator(generators).generate(graph, compiled);
-        var vertexId = shaderSource.register(program.vertexSource());
-        var fragmentId = shaderSource.register(program.fragmentSource());
-        var samplers = GlslGenerator.samplePlan(graph);
-        var layout = new UniformLayout(graph.parameters(), samplers);
-        return new ShaderGraphResult(buildPipeline(fragmentId, vertexId, samplers.size()), layout);
-    }
-
-    /**
-     * 预编译到 GPU 管线缓存；仅在有 GpuDevice 的环境（游戏/桌面编辑器）调用。
-     */
-    public @Nullable CompiledRenderPipeline precompile(GpuDevice device, ShaderGraphResult result) {
-        return device.compilePipeline(result.pipeline(), shaderSource, Util.backgroundExecutor()).join().finishCompile();
-    }
-
     private static RenderPipeline buildPipeline(Identifier fragment, Identifier vertex, int samplerCount) {
         var builder = RenderPipeline.builder()
                 .withLocation(Identifier.fromNamespaceAndPath(fragment.getNamespace(), "pipeline/" + fragment.getPath()))
@@ -62,5 +46,21 @@ public final class ShaderGraphPipeline {
                 .withPrimitiveTopology(PrimitiveTopology.QUADS)
                 .withVertexBinding(0, DefaultVertexFormat.POSITION)
                 .build();
+    }
+
+    public ShaderGraphResult compile(Graph graph, CompiledGraph compiled) {
+        var program = new GlslGenerator(generators).generate(graph, compiled);
+        var vertexId = shaderSource.register(program.vertexSource());
+        var fragmentId = shaderSource.register(program.fragmentSource());
+        var samplers = GlslGenerator.samplePlan(graph);
+        var layout = new UniformLayout(graph.parameters(), samplers);
+        return new ShaderGraphResult(buildPipeline(fragmentId, vertexId, samplers.size()), layout);
+    }
+
+    /**
+     * 预编译到 GPU 管线缓存；仅在有 GpuDevice 的环境（游戏/桌面编辑器）调用。
+     */
+    public @Nullable CompiledRenderPipeline precompile(GpuDevice device, ShaderGraphResult result) {
+        return device.compilePipeline(result.pipeline(), shaderSource, Util.backgroundExecutor()).join().finishCompile();
     }
 }

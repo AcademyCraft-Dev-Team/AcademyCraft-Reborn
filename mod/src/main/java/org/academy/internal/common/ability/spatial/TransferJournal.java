@@ -1,13 +1,8 @@
 package org.academy.internal.common.ability.spatial;
 
 import net.minecraft.core.BlockPos;
-import net.minecraft.nbt.CompoundTag;
-import net.minecraft.nbt.ListTag;
-import net.minecraft.nbt.NbtAccounter;
-import net.minecraft.nbt.NbtIo;
-import net.minecraft.nbt.Tag;
+import net.minecraft.nbt.*;
 import net.minecraft.resources.Identifier;
-import org.academy.internal.common.ability.spatial.DurableFile;
 import org.jspecify.annotations.Nullable;
 
 import java.io.ByteArrayInputStream;
@@ -18,15 +13,7 @@ import java.nio.file.Files;
 import java.nio.file.LinkOption;
 import java.nio.file.Path;
 import java.nio.file.attribute.BasicFileAttributes;
-import java.util.ArrayList;
-import java.util.Comparator;
-import java.util.LinkedHashMap;
-import java.util.LinkedHashSet;
-import java.util.List;
-import java.util.Map;
-import java.util.Objects;
-import java.util.Optional;
-import java.util.UUID;
+import java.util.*;
 import java.util.zip.GZIPOutputStream;
 
 public final class TransferJournal {
@@ -35,113 +22,19 @@ public final class TransferJournal {
     public static final int MAX_CELLS = 256;
     private static final int VERSION = 2;
     private static final String SUFFIX = ".dat";
-
-    public enum Stage {
-        PREPARED(1),
-        TARGET_ALLOCATED(2),
-        COPIED(3),
-        COMMIT_DECIDED(4),
-        PUBLISHED(5);
-
-        private final int value;
-
-        Stage(int value) {
-            this.value = value;
-        }
-
-        public int value() {
-            return value;
-        }
-
-        public static Stage fromValue(int value) {
-            for (var stage : values()) {
-                if (stage.value == value) return stage;
-            }
-            throw new IllegalArgumentException("Unknown structure transaction stage: " + value);
-        }
-    }
-
-    public record Cell(BlockPos position, CompoundTag payload) {
-        public Cell {
-            position = Objects.requireNonNull(position, "position").immutable();
-            payload = Objects.requireNonNull(payload, "payload").copy();
-        }
-
-        @Override
-        public CompoundTag payload() {
-            return payload.copy();
-        }
-    }
-
-    public record Record(
-            UUID transactionId,
-            Identifier backend,
-            Identifier hostDimension,
-            BlockPos origin,
-            Stage stage,
-            @Nullable UUID targetStructure,
-            List<Cell> cells,
-        @Nullable CompoundTag failureEvidence
-    ) {
-
-        public Record {
-            Objects.requireNonNull(transactionId, "transactionId");
-            Objects.requireNonNull(backend, "backend");
-            Objects.requireNonNull(hostDimension, "hostDimension");
-            origin = Objects.requireNonNull(origin, "origin").immutable();
-            Objects.requireNonNull(stage, "stage");
-            Objects.requireNonNull(cells, "cells");
-            if (cells.isEmpty() || cells.size() > MAX_CELLS) {
-                throw new IllegalArgumentException("A structure transaction journal requires 1 to "
-                        + MAX_CELLS + " cells");
-            }
-            if (stage == Stage.PREPARED && targetStructure != null) {
-                throw new IllegalArgumentException("A prepared transaction has no target identity yet");
-            }
-            if (stage != Stage.PREPARED && targetStructure == null) {
-                throw new IllegalArgumentException("An allocated transaction requires its target identity");
-            }
-            var positions = new LinkedHashSet<BlockPos>();
-            for (var cell : cells) {
-                Objects.requireNonNull(cell, "cell");
-                if (!positions.add(cell.position())) {
-                    throw new IllegalArgumentException("Duplicate journal cell " + cell.position());
-                }
-            }
-            cells = List.copyOf(cells);
-            failureEvidence = failureEvidence == null ? null : failureEvidence.copy();
-        }
-
-        public Record withStage(Stage replacement) {
-            Objects.requireNonNull(replacement, "replacement");
-            if (replacement.compareTo(stage) < 0) {
-                throw new IllegalArgumentException("Journal stages cannot move backwards");
-            }
-            return new Record(transactionId, backend, hostDimension, origin, replacement,
-                    targetStructure, cells, failureEvidence);
-        }
-
-        public Record withTarget(UUID replacement) {
-            Objects.requireNonNull(replacement, "replacement");
-            var nextStage = stage == Stage.PREPARED ? Stage.TARGET_ALLOCATED : stage;
-            return new Record(transactionId, backend, hostDimension, origin, nextStage,
-                    replacement, cells, failureEvidence);
-        }
-
-        public Record withEvidence(CompoundTag evidence) {
-            return new Record(transactionId, backend, hostDimension, origin, stage,
-                    targetStructure, cells, Objects.requireNonNull(evidence, "evidence"));
-        }
-    }
-
     private final Path directory;
     private final DurableFile.FileOperations fileOperations;
     private final Map<UUID, Record> records = new LinkedHashMap<>();
     private final List<String> corrupt = new ArrayList<>();
     private boolean healthy;
-
     public TransferJournal(Path directory) throws IOException {
         this(directory, DurableFile.FileOperations.DEFAULT);
+    }
+    TransferJournal(Path directory, DurableFile.FileOperations fileOperations) throws IOException {
+        this.directory = Objects.requireNonNull(directory, "directory").toAbsolutePath().normalize();
+        this.fileOperations = Objects.requireNonNull(fileOperations, "fileOperations");
+        Files.createDirectories(this.directory);
+        healthy = scan();
     }
 
     public static TransferJournal atomicOnly(Path directory) throws IOException {
@@ -150,105 +43,6 @@ public final class TransferJournal {
             if (!atomic) throw new IOException("Atomic transaction replacement is required");
             operations.move(source, target, true);
         });
-    }
-
-    TransferJournal(Path directory, DurableFile.FileOperations fileOperations) throws IOException {
-        this.directory = Objects.requireNonNull(directory, "directory").toAbsolutePath().normalize();
-        this.fileOperations = Objects.requireNonNull(fileOperations, "fileOperations");
-        Files.createDirectories(this.directory);
-        healthy = scan();
-    }
-
-    private boolean scan() {
-        records.clear();
-        corrupt.clear();
-        try (var files = Files.list(directory)) {
-            for (var file : files.sorted(Comparator.comparing(Path::toString)).toList()) {
-                if (!Files.isRegularFile(file) || !file.getFileName().toString().endsWith(SUFFIX)) continue;
-                try {
-                    var decoded = decodeFile(file);
-                    var previous = records.putIfAbsent(decoded.transactionId(), decoded);
-                    if (previous != null) {
-
-                        records.remove(decoded.transactionId());
-                        corrupt.add(file.getFileName().toString());
-                    }
-                } catch (IOException | RuntimeException malformed) {
-
-                    corrupt.add(file.getFileName().toString());
-                }
-            }
-            return true;
-        } catch (IOException | RuntimeException unavailable) {
-            return false;
-        }
-    }
-
-    public boolean healthy() {
-        return healthy;
-    }
-
-    public List<Record> records() {
-        if (healthy) scan();
-        return List.copyOf(records.values());
-    }
-
-    public Snapshot readSnapshot() {
-
-        healthy = scan();
-        return new Snapshot(healthy, List.copyOf(records.values()), List.copyOf(corrupt));
-    }
-
-    public record Snapshot(boolean readable, List<Record> records, List<String> corruptFiles) {
-        public Snapshot { records = List.copyOf(records); corruptFiles = List.copyOf(corruptFiles); }
-    }
-
-    public Optional<Record> find(UUID transactionId) {
-        return Optional.ofNullable(records.get(Objects.requireNonNull(transactionId, "transactionId")));
-    }
-
-    public boolean exists(UUID transactionId) {
-        return records.containsKey(Objects.requireNonNull(transactionId, "transactionId"));
-    }
-
-    public List<String> corruptFiles() {
-        return List.copyOf(corrupt);
-    }
-
-    public void persist(Record record) throws IOException {
-        Objects.requireNonNull(record, "record");
-        if (!healthy) throw new IOException("Structure transaction journal is unavailable");
-        var existing = records.get(record.transactionId());
-        if (existing != null && record.stage().compareTo(existing.stage()) < 0) {
-            throw new IOException("Refusing to move a persisted transaction stage backwards");
-        }
-        writeAtomically(file(record.transactionId()), encode(record));
-        records.put(record.transactionId(), record);
-    }
-
-    public void delete(UUID transactionId) throws IOException {
-        Objects.requireNonNull(transactionId, "transactionId");
-        if (!healthy) throw new IOException("Structure transaction journal is unavailable");
-        Files.deleteIfExists(file(transactionId));
-        records.remove(transactionId);
-    }
-
-    private Path file(UUID transactionId) {
-        return directory.resolve(transactionId + SUFFIX);
-    }
-
-    private Record decodeFile(Path file) throws IOException {
-        var attributes = Files.readAttributes(file, BasicFileAttributes.class, LinkOption.NOFOLLOW_LINKS);
-        if (!attributes.isRegularFile() || attributes.size() > MAX_PAYLOAD_BYTES) {
-            throw new IOException("Structure transaction record is not a bounded regular file");
-        }
-        var root = NbtIo.readCompressed(file, NbtAccounter.create(MAX_PAYLOAD_BYTES));
-        var record = decode(root);
-        var expected = record.transactionId() + SUFFIX;
-        if (!file.getFileName().toString().equals(expected)) {
-            throw new IOException("Structure transaction record name does not match its identity");
-        }
-        return record;
     }
 
     private static CompoundTag encode(Record record) {
@@ -340,6 +134,94 @@ public final class TransferJournal {
         }
     }
 
+    private boolean scan() {
+        records.clear();
+        corrupt.clear();
+        try (var files = Files.list(directory)) {
+            for (var file : files.sorted(Comparator.comparing(Path::toString)).toList()) {
+                if (!Files.isRegularFile(file) || !file.getFileName().toString().endsWith(SUFFIX)) continue;
+                try {
+                    var decoded = decodeFile(file);
+                    var previous = records.putIfAbsent(decoded.transactionId(), decoded);
+                    if (previous != null) {
+
+                        records.remove(decoded.transactionId());
+                        corrupt.add(file.getFileName().toString());
+                    }
+                } catch (IOException | RuntimeException malformed) {
+
+                    corrupt.add(file.getFileName().toString());
+                }
+            }
+            return true;
+        } catch (IOException | RuntimeException unavailable) {
+            return false;
+        }
+    }
+
+    public boolean healthy() {
+        return healthy;
+    }
+
+    public List<Record> records() {
+        if (healthy) scan();
+        return List.copyOf(records.values());
+    }
+
+    public Snapshot readSnapshot() {
+
+        healthy = scan();
+        return new Snapshot(healthy, List.copyOf(records.values()), List.copyOf(corrupt));
+    }
+
+    public Optional<Record> find(UUID transactionId) {
+        return Optional.ofNullable(records.get(Objects.requireNonNull(transactionId, "transactionId")));
+    }
+
+    public boolean exists(UUID transactionId) {
+        return records.containsKey(Objects.requireNonNull(transactionId, "transactionId"));
+    }
+
+    public List<String> corruptFiles() {
+        return List.copyOf(corrupt);
+    }
+
+    public void persist(Record record) throws IOException {
+        Objects.requireNonNull(record, "record");
+        if (!healthy) throw new IOException("Structure transaction journal is unavailable");
+        var existing = records.get(record.transactionId());
+        if (existing != null && record.stage().compareTo(existing.stage()) < 0) {
+            throw new IOException("Refusing to move a persisted transaction stage backwards");
+        }
+        writeAtomically(file(record.transactionId()), encode(record));
+        records.put(record.transactionId(), record);
+    }
+
+    public void delete(UUID transactionId) throws IOException {
+        Objects.requireNonNull(transactionId, "transactionId");
+        if (!healthy) throw new IOException("Structure transaction journal is unavailable");
+        Files.deleteIfExists(file(transactionId));
+        records.remove(transactionId);
+    }
+
+    private Path file(UUID transactionId) {
+        return directory.resolve(transactionId + SUFFIX);
+    }
+
+    private Record decodeFile(Path file) throws IOException {
+        var attributes = Files.readAttributes(file, BasicFileAttributes.class, LinkOption.NOFOLLOW_LINKS);
+        if (!attributes.isRegularFile() || attributes.size() > MAX_PAYLOAD_BYTES) {
+            throw new IOException("Structure transaction record is not a bounded regular file");
+        }
+        var root = NbtIo.readCompressed(file, NbtAccounter.create(MAX_PAYLOAD_BYTES));
+        var record = decode(root);
+        var expected = record.transactionId() + SUFFIX;
+        if (!file.getFileName().toString().equals(expected)) {
+            throw new IOException("Structure transaction record name does not match its identity");
+        }
+        return record;
+    }
+
     private void writeAtomically(Path target, CompoundTag payload) throws IOException {
         var size = payload.sizeInBytes();
         if (size < 0 || size > MAX_PAYLOAD_BYTES) {
@@ -363,5 +245,110 @@ public final class TransferJournal {
             throw new IOException("Structure transaction payload exceeds decoding limits", invalid);
         }
         DurableFile.writeAtomically(target, data, fileOperations);
+    }
+
+    public enum Stage {
+        PREPARED(1),
+        TARGET_ALLOCATED(2),
+        COPIED(3),
+        COMMIT_DECIDED(4),
+        PUBLISHED(5);
+
+        private final int value;
+
+        Stage(int value) {
+            this.value = value;
+        }
+
+        public static Stage fromValue(int value) {
+            for (var stage : values()) {
+                if (stage.value == value) return stage;
+            }
+            throw new IllegalArgumentException("Unknown structure transaction stage: " + value);
+        }
+
+        public int value() {
+            return value;
+        }
+    }
+
+    public record Cell(BlockPos position, CompoundTag payload) {
+        public Cell {
+            position = Objects.requireNonNull(position, "position").immutable();
+            payload = Objects.requireNonNull(payload, "payload").copy();
+        }
+
+        @Override
+        public CompoundTag payload() {
+            return payload.copy();
+        }
+    }
+
+    public record Record(
+            UUID transactionId,
+            Identifier backend,
+            Identifier hostDimension,
+            BlockPos origin,
+            Stage stage,
+            @Nullable UUID targetStructure,
+            List<Cell> cells,
+            @Nullable CompoundTag failureEvidence
+    ) {
+
+        public Record {
+            Objects.requireNonNull(transactionId, "transactionId");
+            Objects.requireNonNull(backend, "backend");
+            Objects.requireNonNull(hostDimension, "hostDimension");
+            origin = Objects.requireNonNull(origin, "origin").immutable();
+            Objects.requireNonNull(stage, "stage");
+            Objects.requireNonNull(cells, "cells");
+            if (cells.isEmpty() || cells.size() > MAX_CELLS) {
+                throw new IllegalArgumentException("A structure transaction journal requires 1 to "
+                        + MAX_CELLS + " cells");
+            }
+            if (stage == Stage.PREPARED && targetStructure != null) {
+                throw new IllegalArgumentException("A prepared transaction has no target identity yet");
+            }
+            if (stage != Stage.PREPARED && targetStructure == null) {
+                throw new IllegalArgumentException("An allocated transaction requires its target identity");
+            }
+            var positions = new LinkedHashSet<BlockPos>();
+            for (var cell : cells) {
+                Objects.requireNonNull(cell, "cell");
+                if (!positions.add(cell.position())) {
+                    throw new IllegalArgumentException("Duplicate journal cell " + cell.position());
+                }
+            }
+            cells = List.copyOf(cells);
+            failureEvidence = failureEvidence == null ? null : failureEvidence.copy();
+        }
+
+        public Record withStage(Stage replacement) {
+            Objects.requireNonNull(replacement, "replacement");
+            if (replacement.compareTo(stage) < 0) {
+                throw new IllegalArgumentException("Journal stages cannot move backwards");
+            }
+            return new Record(transactionId, backend, hostDimension, origin, replacement,
+                    targetStructure, cells, failureEvidence);
+        }
+
+        public Record withTarget(UUID replacement) {
+            Objects.requireNonNull(replacement, "replacement");
+            var nextStage = stage == Stage.PREPARED ? Stage.TARGET_ALLOCATED : stage;
+            return new Record(transactionId, backend, hostDimension, origin, nextStage,
+                    replacement, cells, failureEvidence);
+        }
+
+        public Record withEvidence(CompoundTag evidence) {
+            return new Record(transactionId, backend, hostDimension, origin, stage,
+                    targetStructure, cells, Objects.requireNonNull(evidence, "evidence"));
+        }
+    }
+
+    public record Snapshot(boolean readable, List<Record> records, List<String> corruptFiles) {
+        public Snapshot {
+            records = List.copyOf(records);
+            corruptFiles = List.copyOf(corruptFiles);
+        }
     }
 }

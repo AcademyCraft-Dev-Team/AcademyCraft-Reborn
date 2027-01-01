@@ -24,6 +24,12 @@ public final class SkillSound {
         this.sound = sound;
     }
 
+    private static void send(ServerPlayer player, SkillSoundPacket packet) {
+        if (player.connection != null && player.connection.isAcceptingMessages()) {
+            MisakaNetworkServer.send(player, packet);
+        }
+    }
+
     public SoundEvent event() {
         return sound.get();
     }
@@ -70,11 +76,5 @@ public final class SkillSound {
             if (observer != actor && observer.distanceToSqr(actor) <= 32 * 32) send(observer, packet);
         }
         if (actor instanceof ServerPlayer player) send(player, packet);
-    }
-
-    private static void send(ServerPlayer player, SkillSoundPacket packet) {
-        if (player.connection != null && player.connection.isAcceptingMessages()) {
-            MisakaNetworkServer.send(player, packet);
-        }
     }
 }

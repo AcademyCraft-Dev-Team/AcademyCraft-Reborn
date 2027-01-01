@@ -17,17 +17,6 @@ import java.util.List;
 import java.util.UUID;
 
 public final class MisakaRosterWorldReconcile {
-    public record Report(
-            int loadedMatched,
-            int rebound,
-            int rematerialized,
-            int notCurrentlyLoaded,
-            int pendingMaterialize,
-            int prunedAbsent,
-            int entitiesWithoutRosterFixed
-    ) {
-    }
-
     private MisakaRosterWorldReconcile() {
     }
 
@@ -218,5 +207,16 @@ public final class MisakaRosterWorldReconcile {
             }
         }
         return byUuid != null ? byUuid : bySerial;
+    }
+
+    public record Report(
+            int loadedMatched,
+            int rebound,
+            int rematerialized,
+            int notCurrentlyLoaded,
+            int pendingMaterialize,
+            int prunedAbsent,
+            int entitiesWithoutRosterFixed
+    ) {
     }
 }

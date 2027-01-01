@@ -6,9 +6,9 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.chunk.storage.RegionStorageInfo;
 import org.jspecify.annotations.Nullable;
 
+import java.util.HashSet;
 import java.util.IdentityHashMap;
 import java.util.Map;
-import java.util.HashSet;
 import java.util.Set;
 
 public final class NativeStructureStorageErrors {

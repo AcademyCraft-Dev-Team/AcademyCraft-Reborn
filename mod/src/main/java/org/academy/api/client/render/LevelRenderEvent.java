@@ -13,39 +13,16 @@ import java.util.function.BiConsumer;
 
 public class LevelRenderEvent extends Event {
 
-    public interface GeometryRouter {
-        boolean accepts(RenderType renderType);
-
-        void submitCustomGeometry(
-                LevelRenderEvent event,
-                RenderType renderType,
-                BiConsumer<MatrixStack, VertexConsumer> renderer
-        );
-
-        void submitPoseGeometry(
-                LevelRenderEvent event,
-                RenderType renderType,
-                SubmitNodeCollector.CustomGeometryRenderer renderer
-        );
-    }
-
     private static volatile @Nullable GeometryRouter geometryRouter;
-
-    public static void registerGeometryRouter(GeometryRouter router) {
-        geometryRouter = Objects.requireNonNull(router);
-    }
-
     private final MatrixStack matrixStack;
     private final float partialTick;
     private final PoseStack poseStack;
     private final SubmitNodeCollector submitNodeCollector;
     private final Vec3 cameraPosition;
-
     public LevelRenderEvent(float partialTick, MatrixStack matrixStack, PoseStack poseStack,
                             SubmitNodeCollector submitNodeCollector) {
         this(partialTick, matrixStack, poseStack, submitNodeCollector, Vec3.ZERO);
     }
-
     public LevelRenderEvent(float partialTick, MatrixStack matrixStack, PoseStack poseStack,
                             SubmitNodeCollector submitNodeCollector, Vec3 cameraPosition) {
         this.matrixStack = matrixStack;
@@ -53,6 +30,10 @@ public class LevelRenderEvent extends Event {
         this.poseStack = poseStack;
         this.submitNodeCollector = submitNodeCollector;
         this.cameraPosition = cameraPosition;
+    }
+
+    public static void registerGeometryRouter(GeometryRouter router) {
+        geometryRouter = Objects.requireNonNull(router);
     }
 
     public MatrixStack getMatrixStack() {
@@ -105,5 +86,21 @@ public class LevelRenderEvent extends Event {
 
     public SubmitNodeCollector submitNodeCollector() {
         return submitNodeCollector;
+    }
+
+    public interface GeometryRouter {
+        boolean accepts(RenderType renderType);
+
+        void submitCustomGeometry(
+                LevelRenderEvent event,
+                RenderType renderType,
+                BiConsumer<MatrixStack, VertexConsumer> renderer
+        );
+
+        void submitPoseGeometry(
+                LevelRenderEvent event,
+                RenderType renderType,
+                SubmitNodeCollector.CustomGeometryRenderer renderer
+        );
     }
 }

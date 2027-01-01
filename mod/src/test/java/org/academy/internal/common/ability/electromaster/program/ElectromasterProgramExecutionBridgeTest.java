@@ -2,19 +2,9 @@ package org.academy.internal.common.ability.electromaster.program;
 
 import com.google.gson.JsonObject;
 import net.minecraft.resources.Identifier;
-import org.academy.api.common.ability.program.ProgramBlockPosition;
-import org.academy.api.common.ability.program.ProgramDirection;
-import org.academy.api.common.ability.program.ProgramGraph;
-import org.academy.api.common.ability.program.ProgramPortDefinition;
-import org.academy.api.common.ability.program.ProgramStructureAnchor;
-import org.academy.api.common.ability.program.ProgramStructureControl;
-import org.academy.api.common.ability.program.ProgramStructurePose;
-import org.academy.api.common.ability.program.ProgramStructureReference;
-import org.academy.api.common.ability.program.ProgramWorldPosition;
-import org.academy.internal.common.ability.program.registry.DeclaredProgramDefinitionFixture;
+import org.academy.api.common.ability.program.*;
 import org.academy.api.common.ability.program.registry.CommonProgramNodeIds;
-import org.academy.api.common.ability.program.ProgramActionTransaction;
-import org.academy.api.common.ability.program.ProgramVmResult;
+import org.academy.internal.common.ability.program.registry.DeclaredProgramDefinitionFixture;
 import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.Test;
 
@@ -25,6 +15,55 @@ import static org.academy.internal.common.ability.program.registry.DeclaredProgr
 import static org.junit.jupiter.api.Assertions.*;
 
 class ElectromasterProgramExecutionBridgeTest {
+    private static ProgramGraph.Node node(
+            int id,
+            Identifier type,
+            JsonObject configuration
+    ) {
+        var nodeType = DeclaredProgramDefinitionFixture.require(
+                ElectromasterProgramNodeCatalog.ELECTROMASTER).nodeLookup().find(type);
+        assertNotNull(nodeType, type.toString());
+        return new ProgramGraph.Node(id, type, nodeType.schemaVersion(), configuration);
+    }
+
+    private static JsonObject powerConfiguration() {
+        var configuration = new JsonObject();
+        configuration.addProperty("power", 2);
+        return configuration;
+    }
+
+    private static ProgramGraph.Node worldPositionNode(
+            int id,
+            double x,
+            double y,
+            double z
+    ) {
+        var configuration = new JsonObject();
+        configuration.addProperty("dimension", "minecraft:overworld");
+        configuration.addProperty("x", x);
+        configuration.addProperty("y", y);
+        configuration.addProperty("z", z);
+        return node(id, CommonProgramNodeIds.WORLD_POSITION_CONSTANT, configuration);
+    }
+
+    private static JsonObject floatConfiguration() {
+        var configuration = new JsonObject();
+        configuration.addProperty("value", 12.0);
+        return configuration;
+    }
+
+    private static ProgramGraph.Edge edge(
+            int fromNode,
+            String fromPort,
+            int toNode,
+            String toPort
+    ) {
+        return new ProgramGraph.Edge(
+                new ProgramGraph.Endpoint(fromNode, fromPort),
+                new ProgramGraph.Endpoint(toNode, toPort)
+        );
+    }
+
     @Test
     void definitionExposesCategoryNodesAndCapabilityBounds() {
         var definition = DeclaredProgramDefinitionFixture.require(
@@ -170,55 +209,6 @@ class ElectromasterProgramExecutionBridgeTest {
         assertEquals(List.of("chain:caster->iron_item:2.0", "chain:iron_item->armored_target:1.7"),
                 runtime.applied);
         transaction.release();
-    }
-
-    private static ProgramGraph.Node node(
-            int id,
-            Identifier type,
-            JsonObject configuration
-    ) {
-        var nodeType = DeclaredProgramDefinitionFixture.require(
-                ElectromasterProgramNodeCatalog.ELECTROMASTER).nodeLookup().find(type);
-        assertNotNull(nodeType, type.toString());
-        return new ProgramGraph.Node(id, type, nodeType.schemaVersion(), configuration);
-    }
-
-    private static JsonObject powerConfiguration() {
-        var configuration = new JsonObject();
-        configuration.addProperty("power", 2);
-        return configuration;
-    }
-
-    private static ProgramGraph.Node worldPositionNode(
-            int id,
-            double x,
-            double y,
-            double z
-    ) {
-        var configuration = new JsonObject();
-        configuration.addProperty("dimension", "minecraft:overworld");
-        configuration.addProperty("x", x);
-        configuration.addProperty("y", y);
-        configuration.addProperty("z", z);
-        return node(id, CommonProgramNodeIds.WORLD_POSITION_CONSTANT, configuration);
-    }
-
-    private static JsonObject floatConfiguration() {
-        var configuration = new JsonObject();
-        configuration.addProperty("value", 12.0);
-        return configuration;
-    }
-
-    private static ProgramGraph.Edge edge(
-            int fromNode,
-            String fromPort,
-            int toNode,
-            String toPort
-    ) {
-        return new ProgramGraph.Edge(
-                new ProgramGraph.Endpoint(fromNode, fromPort),
-                new ProgramGraph.Endpoint(toNode, toPort)
-        );
     }
 
     private static final class FakeRuntime implements ElectromasterProgramRuntime {

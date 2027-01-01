@@ -11,96 +11,62 @@ public final class OreScanCache {
     private static final int REFRESH_TICKS = 100;
     private static final List<Offset> NEAR = offsets(8, true);
     private static final List<Offset> OUTER = offsets(11, false);
-
-    public static void prepare() { }
-
-    public interface Source {
-        boolean loaded(CellPos cell);
-        boolean empty(CellPos cell);
-        @Nullable OreGeometry read(int x, int y, int z);
-    }
-
-    public record CellPos(int x, int y, int z) {
-        public static CellPos at(int x, int y, int z) {
-            return new CellPos(x & -8, y & -8, z & -8);
-        }
-
-        public long distanceSquared(int px, int py, int pz) {
-            long dx = Math.max(Math.max((long) x - px, 0), (long) px - (x + 7));
-            long dy = Math.max(Math.max((long) y - py, 0), (long) py - (y + 7));
-            long dz = Math.max(Math.max((long) z - pz, 0), (long) pz - (z + 7));
-            return dx * dx + dy * dy + dz * dz;
-        }
-
-        public boolean fullyInside(int px, int py, int pz, int radius) {
-            long dx = Math.max(Math.abs((long) x - px), Math.abs((long) x + 7 - px));
-            long dy = Math.max(Math.abs((long) y - py), Math.abs((long) y + 7 - py));
-            long dz = Math.max(Math.abs((long) z - pz), Math.abs((long) z + 7 - pz));
-            return dx * dx + dy * dy + dz * dz <= (long) radius * radius;
-        }
-    }
-
-    public static final class Cell {
-        public final CellPos pos;
-        private @Nullable OreGeometry @Nullable [] ores;
-        private final BitSet known = new BitSet(CELL_VOLUME);
-        private int cursor;
-        private long scannedAt = Long.MIN_VALUE / 2;
-        public long revision;
-        public @Nullable OreMesh mesh;
-        public long meshRevision;
-
-        private Cell(CellPos pos) { this.pos = pos; }
-
-        public @Nullable OreGeometry[] snapshot() {
-            return ores == null ? new OreGeometry[CELL_VOLUME] : ores.clone();
-        }
-
-        public int count() {
-            if (ores == null) return 0;
-            int count = 0;
-            for (var ore : ores) if (ore != null) count++;
-            return count;
-        }
-
-        private void put(int index, @Nullable OreGeometry ore) {
-            known.set(index);
-            if (ores == null && ore == null) return;
-            if (ores == null) ores = new OreGeometry[CELL_VOLUME];
-            if (Objects.equals(ores[index], ore)) return;
-            ores[index] = ore;
-            revision++;
-        }
-
-        public boolean accept(long version, OreMesh result) {
-            if (revision != version) return false;
-            mesh = result;
-            meshRevision = version;
-            return true;
-        }
-    }
-
-    private record Offset(int x, int y, int z) {
-        int distance() { return x * x + y * y + z * z; }
-    }
-
     private final Map<CellPos, Cell> cells = new HashMap<>();
+    private final List<CellPos> maintenance = new ArrayList<>();
+    private final Set<CellPos> maintenanceKeys = new HashSet<>();
     private int x, y, z, radius, nearCursor, outerCursor;
     private @Nullable CellPos anchor;
     private @Nullable Cell current;
     private int currentFlip;
     private long sweepAfter;
     private int maintenanceCursor;
-    private final List<CellPos> maintenance = new ArrayList<>();
-    private final Set<CellPos> maintenanceKeys = new HashSet<>();
 
-    public Collection<Cell> cells() { return cells.values(); }
-    public boolean contains(Cell cell) { return cells.get(cell.pos) == cell; }
-    public int x() { return x; }
-    public int y() { return y; }
-    public int z() { return z; }
-    public int radius() { return radius; }
-    int radiusSquared() { return radius * radius; }
+    public static void prepare() {
+    }
+
+    public static int index(int x, int y, int z) {
+        return (x & 7) | (y & 7) << 3 | (z & 7) << 6;
+    }
+
+    private static List<Offset> offsets(int radius, boolean sphere) {
+        var offsets = new ArrayList<Offset>();
+        for (int x = -radius; x <= radius; x++)
+            for (int y = -radius; y <= radius; y++)
+                for (int z = -radius; z <= radius; z++) {
+                    var offset = new Offset(x, y, z);
+                    if (!sphere || offset.distance() <= radius * radius) offsets.add(offset);
+                }
+        offsets.sort(Comparator.comparingInt(Offset::distance));
+        return List.copyOf(offsets);
+    }
+
+    public Collection<Cell> cells() {
+        return cells.values();
+    }
+
+    public boolean contains(Cell cell) {
+        return cells.get(cell.pos) == cell;
+    }
+
+    public int x() {
+        return x;
+    }
+
+    public int y() {
+        return y;
+    }
+
+    public int z() {
+        return z;
+    }
+
+    public int radius() {
+        return radius;
+    }
+
+    int radiusSquared() {
+        return radius * radius;
+    }
 
     public @Nullable OreGeometry oreAt(int bx, int by, int bz) {
         var cell = cells.get(CellPos.at(bx, by, bz));
@@ -110,7 +76,10 @@ public final class OreScanCache {
     public void moveTo(int px, int py, int pz, int range) {
         boolean rangeChanged = radius != range;
         if (anchor == null || x != px || y != py || z != pz || radius != range) nearCursor = 0;
-        x = px; y = py; z = pz; radius = range;
+        x = px;
+        y = py;
+        z = pz;
+        radius = range;
         var nextAnchor = CellPos.at(x, y, z);
         if (!nextAnchor.equals(anchor) || rangeChanged) {
             anchor = nextAnchor;
@@ -207,16 +176,79 @@ public final class OreScanCache {
         sweepAfter = 0;
     }
 
-    public static int index(int x, int y, int z) { return (x & 7) | (y & 7) << 3 | (z & 7) << 6; }
+    public interface Source {
+        boolean loaded(CellPos cell);
 
-    private static List<Offset> offsets(int radius, boolean sphere) {
-        var offsets = new ArrayList<Offset>();
-        for (int x = -radius; x <= radius; x++) for (int y = -radius; y <= radius; y++)
-            for (int z = -radius; z <= radius; z++) {
-                var offset = new Offset(x, y, z);
-                if (!sphere || offset.distance() <= radius * radius) offsets.add(offset);
-            }
-        offsets.sort(Comparator.comparingInt(Offset::distance));
-        return List.copyOf(offsets);
+        boolean empty(CellPos cell);
+
+        @Nullable OreGeometry read(int x, int y, int z);
+    }
+
+    public record CellPos(int x, int y, int z) {
+        public static CellPos at(int x, int y, int z) {
+            return new CellPos(x & -8, y & -8, z & -8);
+        }
+
+        public long distanceSquared(int px, int py, int pz) {
+            long dx = Math.max(Math.max((long) x - px, 0), (long) px - (x + 7));
+            long dy = Math.max(Math.max((long) y - py, 0), (long) py - (y + 7));
+            long dz = Math.max(Math.max((long) z - pz, 0), (long) pz - (z + 7));
+            return dx * dx + dy * dy + dz * dz;
+        }
+
+        public boolean fullyInside(int px, int py, int pz, int radius) {
+            long dx = Math.max(Math.abs((long) x - px), Math.abs((long) x + 7 - px));
+            long dy = Math.max(Math.abs((long) y - py), Math.abs((long) y + 7 - py));
+            long dz = Math.max(Math.abs((long) z - pz), Math.abs((long) z + 7 - pz));
+            return dx * dx + dy * dy + dz * dz <= (long) radius * radius;
+        }
+    }
+
+    public static final class Cell {
+        public final CellPos pos;
+        private final BitSet known = new BitSet(CELL_VOLUME);
+        public long revision;
+        public @Nullable OreMesh mesh;
+        public long meshRevision;
+        private @Nullable OreGeometry @Nullable [] ores;
+        private int cursor;
+        private long scannedAt = Long.MIN_VALUE / 2;
+
+        private Cell(CellPos pos) {
+            this.pos = pos;
+        }
+
+        public @Nullable OreGeometry[] snapshot() {
+            return ores == null ? new OreGeometry[CELL_VOLUME] : ores.clone();
+        }
+
+        public int count() {
+            if (ores == null) return 0;
+            int count = 0;
+            for (var ore : ores) if (ore != null) count++;
+            return count;
+        }
+
+        private void put(int index, @Nullable OreGeometry ore) {
+            known.set(index);
+            if (ores == null && ore == null) return;
+            if (ores == null) ores = new OreGeometry[CELL_VOLUME];
+            if (Objects.equals(ores[index], ore)) return;
+            ores[index] = ore;
+            revision++;
+        }
+
+        public boolean accept(long version, OreMesh result) {
+            if (revision != version) return false;
+            mesh = result;
+            meshRevision = version;
+            return true;
+        }
+    }
+
+    private record Offset(int x, int y, int z) {
+        int distance() {
+            return x * x + y * y + z * z;
+        }
     }
 }

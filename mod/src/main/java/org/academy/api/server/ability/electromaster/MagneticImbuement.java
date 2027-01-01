@@ -1,7 +1,5 @@
 package org.academy.api.server.ability.electromaster;
 
-import static org.academy.AcademyCraft.STRUCTURES;
-
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.Entity;
 import org.academy.api.common.structure.StructureRef;
@@ -10,12 +8,15 @@ import org.academy.api.common.structure.StructureSpaces;
 import java.util.Map;
 import java.util.WeakHashMap;
 
+import static org.academy.AcademyCraft.STRUCTURES;
+
 public final class MagneticImbuement {
     public static final int DURATION_TICKS = 200;
     public static final double IRON_SAND_COST = 10;
     private static final Map<Entity, Long> ENTITIES = new WeakHashMap<>();
 
-    private MagneticImbuement() {}
+    private MagneticImbuement() {
+    }
 
     public static boolean active(Entity entity) {
         return entity.level() instanceof ServerLevel level && level.getServer().isSameThread()

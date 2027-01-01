@@ -24,14 +24,6 @@ public record StructureCaptureResult(
         affectedBlocks = Math.max(0, affectedBlocks);
     }
 
-    public boolean succeeded() {
-        return status == Status.SUCCESS;
-    }
-
-    public boolean pending() {
-        return status == Status.PENDING;
-    }
-
     public static StructureCaptureResult pending(UUID transactionId, StructureRef structure, String detail) {
         return new StructureCaptureResult(transactionId, Status.PENDING, Optional.of(structure),
                 Optional.empty(), 0, detail);
@@ -57,6 +49,14 @@ public record StructureCaptureResult(
         }
         return new StructureCaptureResult(transactionId, status, Optional.empty(),
                 Optional.ofNullable(problemPosition), 0, detail);
+    }
+
+    public boolean succeeded() {
+        return status == Status.SUCCESS;
+    }
+
+    public boolean pending() {
+        return status == Status.PENDING;
     }
 
     public enum Status {

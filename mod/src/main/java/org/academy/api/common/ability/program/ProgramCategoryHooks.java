@@ -20,7 +20,8 @@ public final class ProgramCategoryHooks {
     private static volatile Predicate<Entity> generatedEntity = _ -> false;
     private static volatile Predicate<Block> generatedBlock = _ -> false;
 
-    private ProgramCategoryHooks() {}
+    private ProgramCategoryHooks() {
+    }
 
     public static void registerInputAliases(Identifier type, Map<String, String> aliases) {
         INPUT_ALIASES.put(type, Map.copyOf(aliases));

@@ -10,12 +10,12 @@ import java.util.Set;
 import static org.objectweb.asm.Opcodes.*;
 
 final class DeathCallbackDispatcherTransformer {
+    static final String NOTIFICATIONS = "org/academy/internal/server/entity/CommittedDeathNotifications";
     private static final String ENTITY = "Lnet/minecraft/world/entity/Entity;";
     private static final String LIVING_ENTITY = "Lnet/minecraft/world/entity/LivingEntity;";
     private static final String DAMAGE_SOURCE = "Lnet/minecraft/world/damagesource/DamageSource;";
     private static final String CALLBACK_METHOD = "Ljava/lang/reflect/Method;";
     private static final String ARGUMENTS = "[Ljava/lang/Object;";
-    static final String NOTIFICATIONS = "org/academy/internal/server/entity/CommittedDeathNotifications";
 
     private DeathCallbackDispatcherTransformer() {
     }
@@ -36,7 +36,8 @@ final class DeathCallbackDispatcherTransformer {
                 for (var instruction : method.instructions) {
                     if (instruction.getOpcode() != RETURN) continue;
                     if (previousCode(instruction) instanceof MethodInsnNode call
-                            && call.owner.equals(NOTIFICATIONS) && call.name.equals("registerEnhancedDispatcher")) return 0;
+                            && call.owner.equals(NOTIFICATIONS) && call.name.equals("registerEnhancedDispatcher"))
+                        return 0;
                     method.instructions.insertBefore(instruction, new MethodInsnNode(INVOKESTATIC, NOTIFICATIONS,
                             "registerEnhancedDispatcher", "()V", false));
                     return 1;
@@ -107,13 +108,14 @@ final class DeathCallbackDispatcherTransformer {
     }
 
     private static boolean hasExhaustionExit(MethodNode method, JumpInsnNode backEdge, MethodInsnNode callback,
-                                              int listener, String decisionType, int stopValue) {
+                                             int listener, String decisionType, int stopValue) {
         int loopIterator = -1;
         for (AbstractInsnNode instruction = backEdge.label; instruction != null && instruction != callback;
              instruction = instruction.getNext()) {
             if (!(instruction instanceof MethodInsnNode iterator) || iterator.getOpcode() != INVOKEINTERFACE
                     || !iterator.owner.equals("java/util/Iterator")
-                    || !(previousCode(iterator) instanceof VarInsnNode receiver) || receiver.getOpcode() != ALOAD) continue;
+                    || !(previousCode(iterator) instanceof VarInsnNode receiver) || receiver.getOpcode() != ALOAD)
+                continue;
             if (receiver.var == loopIterator && iterator.name.equals("next") && iterator.desc.equals("()Ljava/lang/Object;")) {
                 var element = nextCode(iterator);
                 if (opcode(element) == CHECKCAST) element = nextCode(element);
@@ -180,13 +182,23 @@ final class DeathCallbackDispatcherTransformer {
                     case DAMAGE_SOURCE -> source = slot;
                     case CALLBACK_METHOD -> callback = slot;
                     case ARGUMENTS -> arguments = slot;
-                    default -> { }
+                    default -> {
+                    }
                 }
                 slot += type.getSize();
             }
             if (entity >= 0 && source >= 0) return new Payload(entity, source, false);
             if (callback >= 0 && arguments >= 0) return new Payload(callback, arguments, true);
             return null;
+        }
+
+        private static boolean isEntity(String descriptor) {
+            return descriptor.equals(ENTITY) || descriptor.equals(LIVING_ENTITY);
+        }
+
+        private static void invert(InsnList instructions) {
+            instructions.add(new InsnNode(ICONST_1));
+            instructions.add(new InsnNode(IXOR));
         }
 
         int listenerSlot(MethodInsnNode call, String decisionType) {
@@ -210,10 +222,6 @@ final class DeathCallbackDispatcherTransformer {
             return -1;
         }
 
-        private static boolean isEntity(String descriptor) {
-            return descriptor.equals(ENTITY) || descriptor.equals(LIVING_ENTITY);
-        }
-
         InsnList guard(boolean stopOnTrue) {
             var instructions = new InsnList();
             if (!stopOnTrue) invert(instructions);
@@ -223,11 +231,6 @@ final class DeathCallbackDispatcherTransformer {
                     reflective ? "(Z" + ARGUMENTS + ")Z" : "(Z" + ENTITY + DAMAGE_SOURCE + ")Z", false));
             if (!stopOnTrue) invert(instructions);
             return instructions;
-        }
-
-        private static void invert(InsnList instructions) {
-            instructions.add(new InsnNode(ICONST_1));
-            instructions.add(new InsnNode(IXOR));
         }
     }
 }

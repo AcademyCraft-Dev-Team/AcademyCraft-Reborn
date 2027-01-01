@@ -1,14 +1,12 @@
 package org.academy.internal.common.ability.electromaster.skills.lv5;
 
-import net.minecraft.network.codec.ByteBufCodecs;
-
 import com.mojang.blaze3d.platform.InputConstants;
 import io.netty.buffer.ByteBuf;
 import net.minecraft.client.Minecraft;
 import net.minecraft.core.BlockPos;
+import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.server.network.ServerGamePacketListenerImpl;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.level.levelgen.Heightmap;
@@ -38,7 +36,6 @@ import org.academy.internal.common.ability.Skills;
 import org.academy.internal.common.ability.electromaster.arc.ElectromasterArcEffects;
 import org.academy.internal.common.ability.electromaster.arc.VanillaLightningEffects;
 import org.academy.internal.common.ability.electromaster.skystrike.SkyStrikeProfile;
-import org.academy.internal.common.network.PacketTypes;
 import org.academy.internal.common.sounds.SkillSounds;
 import org.academy.internal.common.world.damagesource.DamageTypes;
 import org.academy.internal.common.world.damagesource.PvpSetting;
@@ -47,11 +44,9 @@ import org.academy.internal.server.damage.AbilityDamageService;
 import org.academy.internal.server.team.TeamRelations;
 import org.misaka.MisakaNetworkClient;
 import org.misaka.MisakaNetworkServer;
-import org.misaka.api.common.network.ThreadType;
-import org.misaka.api.common.network.annotation.PacketTarget;
 import org.misaka.api.common.network.annotation.SubscribePacket;
-import org.misaka.api.common.network.packet.Packet;
-import org.misaka.api.common.network.packet.PacketType;
+import org.misaka.api.common.network.packet.Serverbound;
+import org.misaka.api.server.network.ServerReceiveContext;
 
 import java.util.*;
 
@@ -110,9 +105,9 @@ public class LightningStorm extends Skill {
                                     new SkillSettingsRegistry.Toggle("ignite",
                                             "app.academy.skill_settings.advanced.sky_strike_ignite",
                                             () -> CONFIG.ignite, enabled -> {
-                                                CONFIG.ignite = enabled;
-                                                persistVisualSettings();
-                                            }),
+                                        CONFIG.ignite = enabled;
+                                        persistVisualSettings();
+                                    }),
                                     new SkillSettingsRegistry.FloatRange(
                                             "flash_intensity",
                                             "app.academy.skill_settings.advanced.sky_strike_flash",
@@ -201,8 +196,8 @@ public class LightningStorm extends Skill {
         }
 
         @SubscribePacket
-        public static void handle(ActivatePacket packet) {
-            var player = packet.getPacketListener().getPlayer();
+        public static void handle(ActivatePacket packet, ServerReceiveContext received) {
+            var player = received.player();
             var skill = Skills.LIGHTNING_STORM.get();
             var milestone = skill.getEffectiveProficiencyMilestone(player);
             var center = WorldBlockTargets.aimedPoint(player, milestone >= 2 ? 60.0 : 50.0);
@@ -220,11 +215,10 @@ public class LightningStorm extends Skill {
         private final Vec3 center;
         private final int milestone;
         private final Set<UUID> struckTargets = new HashSet<>();
+        private final boolean ignite;
         private int strikesLeft = STRIKE_COUNT;
         private int cooldown;
         private boolean ended;
-
-        private final boolean ignite;
 
         private Context(ServerPlayer player, Vec3 center, int milestone, boolean ignite) {
             super(player);
@@ -303,19 +297,13 @@ public class LightningStorm extends Skill {
         }
     }
 
-    @PacketTarget(ThreadType.SERVER)
-    public static final class ActivatePacket extends Packet<ServerGamePacketListenerImpl, ActivatePacket> {
+    public static final class ActivatePacket implements Serverbound {
         public static final ActivatePacket INSTANCE = new ActivatePacket(true);
         public static final StreamCodec<ByteBuf, ActivatePacket> CODEC = ByteBufCodecs.BOOL.map(ActivatePacket::new, p -> p.ignite);
         private final boolean ignite;
 
         private ActivatePacket(boolean ignite) {
             this.ignite = ignite;
-        }
-
-        @Override
-        public PacketType<ServerGamePacketListenerImpl, ActivatePacket> getPacketType() {
-            return PacketTypes.LIGHTNING_STORM_ACTIVATE.get();
         }
     }
 }

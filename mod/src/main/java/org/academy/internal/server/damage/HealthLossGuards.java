@@ -22,25 +22,18 @@ public final class HealthLossGuards {
     private static final ThreadLocal<Map<LivingEntity, List<DeathProtection>>> DEATH_PROTECTIONS =
             ThreadLocal.withInitial(IdentityHashMap::new);
 
-    private HealthLossGuards() {}
+    private HealthLossGuards() {
+    }
 
     public static boolean hasProtection(LivingEntity subject) {
         var protections = PROTECTIONS.get(subject);
-        if (subject.level().isClientSide() || EntityExecutionService.isTerminal(subject) || protections == null) return false;
+        if (subject.level().isClientSide() || EntityExecutionService.isTerminal(subject) || protections == null)
+            return false;
         for (var protection : protections.values()) {
             if (protection.active.getAsBoolean()) return true;
         }
         return false;
     }
-
-    public record Resolution(double health, double absorbed, double cost, boolean fullyAbsorbed) {}
-
-    @FunctionalInterface
-    public interface LossPolicy {
-        Resolution resolve(double current, double requested, double available);
-    }
-
-    public record ProtectedResult<T>(T value, boolean preventedDeath) {}
 
     public static <T> ProtectedResult<T> protectDeath(LivingEntity subject, float remainingHealth, Supplier<T> action) {
         if (!Float.isFinite(remainingHealth) || remainingHealth <= 0) {
@@ -71,7 +64,8 @@ public final class HealthLossGuards {
 
     public static void set(LivingEntity subject, Identifier source, AbilityResourceAccount account,
                            double costPerHealth, boolean enabled) {
-        set(subject, source, account, costPerHealth, enabled, _ -> {});
+        set(subject, source, account, costPerHealth, enabled, _ -> {
+        });
     }
 
     public static void set(LivingEntity subject, Identifier source, AbilityResourceAccount account,
@@ -86,7 +80,8 @@ public final class HealthLossGuards {
             remove(subject, source);
             return;
         }
-        if (!Double.isFinite(costPerHealth) || costPerHealth <= 0) throw new IllegalArgumentException("Invalid health cost");
+        if (!Double.isFinite(costPerHealth) || costPerHealth <= 0)
+            throw new IllegalArgumentException("Invalid health cost");
         set(subject, source, account, (current, requested, available) ->
                 resolve(current, requested, available, costPerHealth), onAbsorbed, active);
     }
@@ -166,8 +161,9 @@ public final class HealthLossGuards {
 
     public static <T extends @Nullable Object> T maintenance(LivingEntity subject, Supplier<T> action) {
         var added = WRITING.get().add(subject);
-        try { return action.get(); }
-        finally {
+        try {
+            return action.get();
+        } finally {
             if (added) WRITING.get().remove(subject);
             if (WRITING.get().isEmpty()) WRITING.remove();
         }
@@ -188,15 +184,31 @@ public final class HealthLossGuards {
         return Math.min(current, remaining);
     }
 
+    @FunctionalInterface
+    public interface LossPolicy {
+        Resolution resolve(double current, double requested, double available);
+    }
+
+    public record Resolution(double health, double absorbed, double cost, boolean fullyAbsorbed) {
+    }
+
+    public record ProtectedResult<T>(T value, boolean preventedDeath) {
+    }
+
     private static final class DeathProtection {
         private final float remainingHealth;
         private boolean prevented;
 
-        private DeathProtection(float remainingHealth) { this.remainingHealth = remainingHealth; }
+        private DeathProtection(float remainingHealth) {
+            this.remainingHealth = remainingHealth;
+        }
     }
 
     private record Protection(AbilityResourceAccount account, LossPolicy policy, Consumer<Resolution> onAbsorbed,
-                              BooleanSupplier active) {}
+                              BooleanSupplier active) {
+    }
+
     private record Payment(Protection protection, Resolution resolution,
-                           AbilityResourceAccount.@Nullable Debit debit) {}
+                           AbilityResourceAccount.@Nullable Debit debit) {
+    }
 }

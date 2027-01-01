@@ -9,14 +9,8 @@ import java.util.List;
 public final class TargetSelectionModel {
     public static final double LOOP_SECONDS = 2.0;
     public static final double SCAN_SECONDS = 0.7;
-    private TargetSelectionModel() { }
 
-    public record Layout(AABB bounds, List<Vec3> footprint, double lineWidth,
-                         double cornerLength, double verticalLength, boolean region) { }
-
-    @FunctionalInterface
-    public interface SurfaceConsumer {
-        void quad(Vec3 a, Vec3 b, Vec3 c, Vec3 d, float opacity);
+    private TargetSelectionModel() {
     }
 
     public static @Nullable Layout layout(@Nullable AABB target, boolean region, double seconds) {
@@ -40,8 +34,9 @@ public final class TargetSelectionModel {
                 new Vec3(center.x + x, 0, center.z), new Vec3(center.x, 0, center.z + z),
                 new Vec3(center.x - x, 0, center.z), new Vec3(center.x, 0, center.z - z));
         var shortestEdge = Double.POSITIVE_INFINITY;
-        for (int i = 0; i < 4; i++) shortestEdge = Math.min(shortestEdge,
-                footprint.get(i).distanceTo(footprint.get((i + 1) % 4)));
+        for (int i = 0; i < 4; i++)
+            shortestEdge = Math.min(shortestEdge,
+                    footprint.get(i).distanceTo(footprint.get((i + 1) % 4)));
         var width = Math.min(shortestEdge * 0.10,
                 Math.clamp(Math.min(target.getXsize(), target.getZsize()) * 0.06, 0.016, 0.13));
         var corner = Math.min(shortestEdge * 0.20, 0.65);
@@ -108,12 +103,25 @@ public final class TargetSelectionModel {
         }
     }
 
-    private static Vec3 atY(Vec3 point, double y) { return new Vec3(point.x, y, point.z); }
+    private static Vec3 atY(Vec3 point, double y) {
+        return new Vec3(point.x, y, point.z);
+    }
+
     private static double phase(double seconds) {
         return Double.isFinite(seconds) ? (seconds % LOOP_SECONDS + LOOP_SECONDS) % LOOP_SECONDS : 0;
     }
+
     private static boolean finite(AABB b) {
         return Double.isFinite(b.minX) && Double.isFinite(b.minY) && Double.isFinite(b.minZ)
                 && Double.isFinite(b.maxX) && Double.isFinite(b.maxY) && Double.isFinite(b.maxZ);
+    }
+
+    @FunctionalInterface
+    public interface SurfaceConsumer {
+        void quad(Vec3 a, Vec3 b, Vec3 c, Vec3 d, float opacity);
+    }
+
+    public record Layout(AABB bounds, List<Vec3> footprint, double lineWidth,
+                         double cornerLength, double verticalLength, boolean region) {
     }
 }

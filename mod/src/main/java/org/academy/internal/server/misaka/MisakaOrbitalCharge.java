@@ -26,11 +26,11 @@ public final class MisakaOrbitalCharge {
     private static final Identifier DESIGNATOR_ID = AcademyCraft.academy("laser_designator");
     private static final float GRANT_EPS = 1.0e-4f;
 
-    public static void clearRuntime() {
-        SESSIONS.clear();
+    private MisakaOrbitalCharge() {
     }
 
-    private MisakaOrbitalCharge() {
+    public static void clearRuntime() {
+        SESSIONS.clear();
     }
 
     public static float chargeNeed(@Nullable MinecraftServer server) {
@@ -219,6 +219,18 @@ public final class MisakaOrbitalCharge {
         return SESSIONS.computeIfAbsent(player.getUUID(), ignored -> new Session());
     }
 
+    public static @Nullable StrikeTarget clipTarget(ServerPlayer player, double range) {
+        var eye = player.getEyePosition();
+        var look = player.getViewVector(1.0f);
+        var end = eye.add(look.scale(range));
+        var target = WorldBlockTargets.clip(
+                player, eye, end, ClipContext.Block.OUTLINE);
+        if (!target.hit()) return null;
+        boolean structure = target.source() == WorldBlockTargets.Source.STRUCTURE;
+
+        return new StrikeTarget(BlockPos.containing(target.position().add(look.scale(1.0E-4))), !structure);
+    }
+
     @FunctionalInterface
     public interface InteractionContext {
         @Nullable StrikeTarget resolveTarget(ServerPlayer player);
@@ -233,17 +245,6 @@ public final class MisakaOrbitalCharge {
         }
     }
 
-    public record StrikeTarget(BlockPos impact, boolean terrain) {}
-
-    public static @Nullable StrikeTarget clipTarget(ServerPlayer player, double range) {
-        var eye = player.getEyePosition();
-        var look = player.getViewVector(1.0f);
-        var end = eye.add(look.scale(range));
-        var target = WorldBlockTargets.clip(
-                player, eye, end, ClipContext.Block.OUTLINE);
-        if (!target.hit()) return null;
-        boolean structure = target.source() == WorldBlockTargets.Source.STRUCTURE;
-
-        return new StrikeTarget(BlockPos.containing(target.position().add(look.scale(1.0E-4))), !structure);
+    public record StrikeTarget(BlockPos impact, boolean terrain) {
     }
 }

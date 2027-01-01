@@ -1,7 +1,6 @@
 package org.academy.internal.client.render.vfxgraph.arc;
 
 import net.minecraft.util.Mth;
-import org.academy.internal.client.render.vfxgraph.arc.CurveGenerator;
 import org.academy.api.client.render.vfxgraph.model.VfxBlock;
 import org.academy.api.client.render.vfxgraph.nodes.BlockProps;
 import org.academy.api.client.render.vfxgraph.nodes.BlockSim;

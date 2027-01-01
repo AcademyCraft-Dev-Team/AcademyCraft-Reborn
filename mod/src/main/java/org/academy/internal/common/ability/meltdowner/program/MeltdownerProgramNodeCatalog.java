@@ -6,8 +6,8 @@ import com.mojang.serialization.codecs.RecordCodecBuilder;
 import net.minecraft.resources.Identifier;
 import net.minecraft.util.StringRepresentable;
 import org.academy.AcademyCraft;
-import org.academy.api.common.ability.program.*;
 import org.academy.api.common.ability.AbilityCategoryNames;
+import org.academy.api.common.ability.program.*;
 import org.academy.api.common.ability.program.registry.ProgramNodeLookup;
 import org.jspecify.annotations.Nullable;
 
@@ -26,9 +26,9 @@ public final class MeltdownerProgramNodeCatalog implements ProgramNodeLookup {
         var result = new HashMap<Identifier, ProgramNodeType<?>>();
         put(result, MeltdownerProgramNodeIds.SPATIAL_ADDRESS, new FixedNodeType<>(
                 AddressSource.CODEC, source -> new ProgramNodeSchema(
-                        source == AddressSource.BOOKMARK ? List.of(ProgramPortDefinition.optionalInput("index", ProgramValueTypes.INTEGER)) : List.of(),
-                        List.of(ProgramPortDefinition.output("position", ProgramValueTypes.WORLD_POSITION),
-                                ProgramPortDefinition.output("available", ProgramValueTypes.BOOLEAN))),
+                source == AddressSource.BOOKMARK ? List.of(ProgramPortDefinition.optionalInput("index", ProgramValueTypes.INTEGER)) : List.of(),
+                List.of(ProgramPortDefinition.output("position", ProgramValueTypes.WORLD_POSITION),
+                        ProgramPortDefinition.output("available", ProgramValueTypes.BOOLEAN))),
                 ProgramNodeRole.QUERY, ProgramNodePurity.WORLD_QUERY, capabilityScope(MeltdownerProgramCapabilities.SPATIAL_TRANSFER)));
         put(result, MeltdownerProgramNodeIds.CASTER, unitType(
                 querySchema()));
@@ -60,24 +60,6 @@ public final class MeltdownerProgramNodeCatalog implements ProgramNodeLookup {
         types = Map.copyOf(result);
     }
 
-    @Override
-    public @Nullable ProgramNodeType<?> find(Identifier id) {
-        return types.get(id);
-    }
-
-    public Map<Identifier, ProgramNodeType<?>> types() {
-        return types;
-    }
-
-    public enum AddressSource implements StringRepresentable {
-        REMOTE, LANDING, BOOKMARK, FIRST_CORNER, SECOND_CORNER;
-
-        static final Codec<AddressSource> CODEC = StringRepresentable.fromEnum(AddressSource::values)
-                .optionalFieldOf("address_source", REMOTE).codec();
-
-        @Override public String getSerializedName() { return name().toLowerCase(Locale.ROOT); }
-    }
-
     private static ProgramNodeSchema querySchema() {
         return new ProgramNodeSchema(
                 List.of(),
@@ -94,18 +76,6 @@ public final class MeltdownerProgramNodeCatalog implements ProgramNodeLookup {
         if (entity) inputs.add(ProgramPortDefinition.optionalInput("entity", ProgramValueTypes.ENTITY_REFERENCE));
         else inputs.add(ProgramPortDefinition.optionalInput("second_corner", ProgramValueTypes.WORLD_POSITION));
         return new ProgramNodeSchema(inputs, List.of(ProgramPortDefinition.output("flow", ProgramValueTypes.FLOW)));
-    }
-
-    public record TransferConfiguration(boolean fetch, int width, int height, int depth, int rotation) {
-        public static final Codec<TransferConfiguration> ENTITY_CODEC = Codec.BOOL.optionalFieldOf("fetch", false)
-                .xmap(fetch -> new TransferConfiguration(fetch, 1, 1, 1, 0), TransferConfiguration::fetch).codec();
-        public static final Codec<TransferConfiguration> CODEC = RecordCodecBuilder.create(instance -> instance.group(
-                Codec.BOOL.optionalFieldOf("fetch", false).forGetter(TransferConfiguration::fetch),
-                Codec.intRange(1, 4).optionalFieldOf("width", 1).forGetter(TransferConfiguration::width),
-                Codec.intRange(1, 4).optionalFieldOf("height", 1).forGetter(TransferConfiguration::height),
-                Codec.intRange(1, 4).optionalFieldOf("depth", 1).forGetter(TransferConfiguration::depth),
-                Codec.intRange(0, 3).optionalFieldOf("rotation", 0).forGetter(TransferConfiguration::rotation)
-        ).apply(instance, TransferConfiguration::new));
     }
 
     private static ProgramNodeSchema electronBeamSchema(BeamConfiguration configuration) {
@@ -210,6 +180,65 @@ public final class MeltdownerProgramNodeCatalog implements ProgramNodeLookup {
         }
     }
 
+    @Override
+    public @Nullable ProgramNodeType<?> find(Identifier id) {
+        return types.get(id);
+    }
+
+    public Map<Identifier, ProgramNodeType<?>> types() {
+        return types;
+    }
+
+    public enum AddressSource implements StringRepresentable {
+        REMOTE, LANDING, BOOKMARK, FIRST_CORNER, SECOND_CORNER;
+
+        static final Codec<AddressSource> CODEC = StringRepresentable.fromEnum(AddressSource::values)
+                .optionalFieldOf("address_source", REMOTE).codec();
+
+        @Override
+        public String getSerializedName() {
+            return name().toLowerCase(Locale.ROOT);
+        }
+    }
+
+    public enum AimMode {
+        DIRECTION("direction"),
+        TARGET("target");
+
+        private static final Codec<AimMode> CODEC = Codec.STRING.xmap(
+                AimMode::byName, AimMode::wireName);
+        private final String wireName;
+
+        AimMode(String wireName) {
+            this.wireName = wireName;
+        }
+
+        private static AimMode byName(String value) {
+            for (var mode : values()) if (mode.wireName.equals(value)) return mode;
+            throw new IllegalArgumentException("Unknown beam aim mode " + value);
+        }
+
+        public String wireName() {
+            return wireName;
+        }
+    }
+
+    private enum EmptyConfiguration {
+        INSTANCE
+    }
+
+    public record TransferConfiguration(boolean fetch, int width, int height, int depth, int rotation) {
+        public static final Codec<TransferConfiguration> ENTITY_CODEC = Codec.BOOL.optionalFieldOf("fetch", false)
+                .xmap(fetch -> new TransferConfiguration(fetch, 1, 1, 1, 0), TransferConfiguration::fetch).codec();
+        public static final Codec<TransferConfiguration> CODEC = RecordCodecBuilder.create(instance -> instance.group(
+                Codec.BOOL.optionalFieldOf("fetch", false).forGetter(TransferConfiguration::fetch),
+                Codec.intRange(1, 4).optionalFieldOf("width", 1).forGetter(TransferConfiguration::width),
+                Codec.intRange(1, 4).optionalFieldOf("height", 1).forGetter(TransferConfiguration::height),
+                Codec.intRange(1, 4).optionalFieldOf("depth", 1).forGetter(TransferConfiguration::depth),
+                Codec.intRange(0, 3).optionalFieldOf("rotation", 0).forGetter(TransferConfiguration::rotation)
+        ).apply(instance, TransferConfiguration::new));
+    }
+
     public record PowerConfiguration(float power) {
         public static final Codec<PowerConfiguration> CODEC = Codec.floatRange(0.0f, 2.0f)
                 .fieldOf("power")
@@ -273,32 +302,6 @@ public final class MeltdownerProgramNodeCatalog implements ProgramNodeLookup {
                         Codec.BOOL.optionalFieldOf("destroy_blocks", true)
                                 .forGetter(AtomicJetConfiguration::destroyBlocks)
                 ).apply(instance, AtomicJetConfiguration::new));
-    }
-
-    public enum AimMode {
-        DIRECTION("direction"),
-        TARGET("target");
-
-        private static final Codec<AimMode> CODEC = Codec.STRING.xmap(
-                AimMode::byName, AimMode::wireName);
-        private final String wireName;
-
-        AimMode(String wireName) {
-            this.wireName = wireName;
-        }
-
-        public String wireName() {
-            return wireName;
-        }
-
-        private static AimMode byName(String value) {
-            for (var mode : values()) if (mode.wireName.equals(value)) return mode;
-            throw new IllegalArgumentException("Unknown beam aim mode " + value);
-        }
-    }
-
-    private enum EmptyConfiguration {
-        INSTANCE
     }
 
     private record FixedNodeType<C>(

@@ -11,5 +11,7 @@ public record VectorOperationPreparation(VectorOperationResult.Status status, St
         Objects.requireNonNull(plan);
     }
 
-    public boolean prepared() { return status == VectorOperationResult.Status.PREPARED; }
+    public boolean prepared() {
+        return status == VectorOperationResult.Status.PREPARED;
+    }
 }

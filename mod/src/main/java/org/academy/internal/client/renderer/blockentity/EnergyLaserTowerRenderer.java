@@ -5,7 +5,6 @@ import com.geckolib.renderer.GeoBlockRenderer;
 import com.mojang.blaze3d.vertex.PoseStack;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.SubmitNodeCollector;
-import org.academy.internal.client.render.overlay.WorldLineOverlayPass;
 import net.minecraft.client.renderer.blockentity.BlockEntityRendererProvider;
 import net.minecraft.client.renderer.feature.ModelFeatureRenderer;
 import net.minecraft.client.renderer.state.level.CameraRenderState;
@@ -13,6 +12,7 @@ import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import org.academy.AcademyCraft;
 import org.academy.api.client.renderer.OrientedCylinderBeam;
+import org.academy.internal.client.render.overlay.WorldLineOverlayPass;
 import org.academy.internal.client.renderer.blockentity.state.EnergyLaserTowerRenderState;
 import org.academy.internal.common.world.entity.misaka.RelaySatelliteEntity;
 import org.academy.internal.common.world.level.block.EnergyLaserTowerBlock;
@@ -34,6 +34,43 @@ public final class EnergyLaserTowerRenderer
 
     public EnergyLaserTowerRenderer(BlockEntityRendererProvider.Context context) {
         super(context, new DefaultedBlockGeoModel<>(AcademyCraft.academy("energy_laser_tower")));
+    }
+
+    private static Vec3 clampBeamEnd(Vec3 relativeEnd) {
+        var delta = relativeEnd.subtract(BEAM_START);
+        double length = delta.length();
+        double max = MisakaRelayOrbits.MAX_BEAM_TRACK_RANGE;
+        if (!(length > max) || !Double.isFinite(length)) {
+            return relativeEnd;
+        }
+        return BEAM_START.add(delta.scale(max / length));
+    }
+
+    private static void submitBeam(
+            EnergyLaserTowerRenderState renderState,
+            PoseStack poseStack,
+            SubmitNodeCollector nodeCollector
+    ) {
+        var end = renderState.beamEndRelative;
+        if (end.y < BEAM_START.y) {
+            return;
+        }
+        var delta = end.subtract(BEAM_START);
+        double length = delta.length();
+        if (!(length > 0.05) || !Double.isFinite(length)) {
+            return;
+        }
+        if (OrientedCylinderBeam.preparePose(poseStack, BEAM_START, delta, (float) length)) {
+            OrientedCylinderBeam.submitLayer(
+                    nodeCollector, poseStack, (float) length, 0.12f,
+                    POS_COLOR_QUADS_NO_DEPTH_WRITE, 0.35f, 0.85f, 1.0f, 0.55f
+            );
+            OrientedCylinderBeam.submitLayer(
+                    nodeCollector, poseStack, (float) length, 0.045f,
+                    POS_COLOR_QUADS_GLOW_ADDITIVE, 0.85f, 0.95f, 1.0f, 0.9f
+            );
+            poseStack.popPose();
+        }
     }
 
     @Override
@@ -104,43 +141,6 @@ public final class EnergyLaserTowerRenderer
         }
         if (renderState.beamActive) {
             submitBeam(renderState, poseStack, WorldLineOverlayPass.blockEffects(nodeCollector));
-        }
-    }
-
-    private static Vec3 clampBeamEnd(Vec3 relativeEnd) {
-        var delta = relativeEnd.subtract(BEAM_START);
-        double length = delta.length();
-        double max = MisakaRelayOrbits.MAX_BEAM_TRACK_RANGE;
-        if (!(length > max) || !Double.isFinite(length)) {
-            return relativeEnd;
-        }
-        return BEAM_START.add(delta.scale(max / length));
-    }
-
-    private static void submitBeam(
-            EnergyLaserTowerRenderState renderState,
-            PoseStack poseStack,
-            SubmitNodeCollector nodeCollector
-    ) {
-        var end = renderState.beamEndRelative;
-        if (end.y < BEAM_START.y) {
-            return;
-        }
-        var delta = end.subtract(BEAM_START);
-        double length = delta.length();
-        if (!(length > 0.05) || !Double.isFinite(length)) {
-            return;
-        }
-        if (OrientedCylinderBeam.preparePose(poseStack, BEAM_START, delta, (float) length)) {
-            OrientedCylinderBeam.submitLayer(
-                    nodeCollector, poseStack, (float) length, 0.12f,
-                    POS_COLOR_QUADS_NO_DEPTH_WRITE, 0.35f, 0.85f, 1.0f, 0.55f
-            );
-            OrientedCylinderBeam.submitLayer(
-                    nodeCollector, poseStack, (float) length, 0.045f,
-                    POS_COLOR_QUADS_GLOW_ADDITIVE, 0.85f, 0.95f, 1.0f, 0.9f
-            );
-            poseStack.popPose();
         }
     }
 

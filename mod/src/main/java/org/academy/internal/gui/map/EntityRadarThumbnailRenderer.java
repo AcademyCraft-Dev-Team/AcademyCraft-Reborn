@@ -54,6 +54,34 @@ public final class EntityRadarThumbnailRenderer {
         event.register(ThumbnailState.class, ThumbnailPictureInPictureRenderer::new);
     }
 
+    /**
+     * Fits the head region inside the square icon; very broad entities remain centered and intentionally cropped.
+     */
+    static int fitScale(double width, double height, int diameter) {
+        var headExtent = Math.min(width, height * 0.45);
+        var extent = Math.max(0.5, headExtent);
+        var contentDiameter = Math.max(1, diameter - CONTENT_INSET);
+        return Math.clamp((int) Math.floor(contentDiameter / extent), 1, MAX_SCALE);
+    }
+
+    static boolean canRenderThumbnail(boolean alreadyAdmitted, boolean priority, int admittedThisFrame) {
+        return alreadyAdmitted || priority || admittedThisFrame < MAX_NEW_THUMBNAILS_PER_FRAME;
+    }
+
+    static float focusHeight(double height, double eyeHeight) {
+        if (!Double.isFinite(height) || height <= 0.0) return 0.0f;
+        if (!Double.isFinite(eyeHeight) || eyeHeight <= 0.0) return (float) (height * 0.5);
+        return (float) Math.clamp(eyeHeight, 0.0, height);
+    }
+
+    /**
+     * Moves the model one logical pixel upward after centering it on the eyes.
+     */
+    static float adjustedFocusHeight(double height, double eyeHeight, int scale) {
+        return Math.max(0.0f, focusHeight(height, eyeHeight)
+                - VERTICAL_NUDGE_PIXELS / Math.max(1, scale));
+    }
+
     void beginFrame() {
         visibleMarkers.clear();
         newThumbnailsThisFrame = 0;
@@ -131,34 +159,6 @@ public final class EntityRadarThumbnailRenderer {
         }
         unavailableTypes.add(marker.typeId());
         return null;
-    }
-
-    /**
-     * Fits the head region inside the square icon; very broad entities remain centered and intentionally cropped.
-     */
-    static int fitScale(double width, double height, int diameter) {
-        var headExtent = Math.min(width, height * 0.45);
-        var extent = Math.max(0.5, headExtent);
-        var contentDiameter = Math.max(1, diameter - CONTENT_INSET);
-        return Math.clamp((int) Math.floor(contentDiameter / extent), 1, MAX_SCALE);
-    }
-
-    static boolean canRenderThumbnail(boolean alreadyAdmitted, boolean priority, int admittedThisFrame) {
-        return alreadyAdmitted || priority || admittedThisFrame < MAX_NEW_THUMBNAILS_PER_FRAME;
-    }
-
-    static float focusHeight(double height, double eyeHeight) {
-        if (!Double.isFinite(height) || height <= 0.0) return 0.0f;
-        if (!Double.isFinite(eyeHeight) || eyeHeight <= 0.0) return (float) (height * 0.5);
-        return (float) Math.clamp(eyeHeight, 0.0, height);
-    }
-
-    /**
-     * Moves the model one logical pixel upward after centering it on the eyes.
-     */
-    static float adjustedFocusHeight(double height, double eyeHeight, int scale) {
-        return Math.max(0.0f, focusHeight(height, eyeHeight)
-                - VERTICAL_NUDGE_PIXELS / Math.max(1, scale));
     }
 
     private record MarkerKey(int entityId, int typeId) {

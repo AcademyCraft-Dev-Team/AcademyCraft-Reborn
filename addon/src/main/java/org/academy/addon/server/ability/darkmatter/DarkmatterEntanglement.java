@@ -95,7 +95,8 @@ public final class DarkmatterEntanglement {
     public static void onBlockPlaced(ServerLevel level, DarkmatterBlockEntity block) {
         var owner = block.owner();
         var id = block.ensureEndpoint();
-        if (owner == null || id == null || block.profile().behavior().effect() != DarkmatterBlockBehavior.Effect.FRACTAL) return;
+        if (owner == null || id == null || block.profile().behavior().effect() != DarkmatterBlockBehavior.Effect.FRACTAL)
+            return;
         var data = DarkmatterEntanglementData.get(level.getServer());
         var address = new DarkmatterEntanglementData.Location(level.dimension().identifier(), block.getBlockPos());
         if (data.connected(owner, id)) data.move(owner, id, address);

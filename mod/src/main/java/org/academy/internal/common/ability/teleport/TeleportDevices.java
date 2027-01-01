@@ -17,18 +17,13 @@ import java.util.Map;
 import java.util.Objects;
 
 public final class TeleportDevices {
-    private record Address(ServerLevel level, BlockPos pos) {}
-    private record Part(MultiBlockEntity entity, @Nullable Address target, BlockState targetState) {}
-
-    public static final class Refusal extends IllegalArgumentException {
-        private Refusal(String key) {
-            super(key);
-        }
-    }
-
     private final Map<Address, Part> parts = new HashMap<>();
     private final Map<Address, BlockPos> newRoots = new HashMap<>();
     private final WirelessRelocation wireless = new WirelessRelocation();
+
+    public static Refusal incomplete() {
+        return new Refusal("teleport.reason.incomplete_device");
+    }
 
     public void include(ServerLevel from, BlockEntity entity, ServerLevel to, @Nullable BlockPos destination,
                         BlockState targetState) {
@@ -75,10 +70,6 @@ public final class TeleportDevices {
         if (!wireless.validate()) throw new Refusal("teleport.reason.wireless_conflict");
     }
 
-    public static Refusal incomplete() {
-        return new Refusal("teleport.reason.incomplete_device");
-    }
-
     public void restore(ServerLevel level, BlockEntity entity) {
         if (entity instanceof MultiBlockEntity part && !part.isMain()) {
             var main = newRoots.get(new Address(level, part.getBlockPos()));
@@ -93,5 +84,17 @@ public final class TeleportDevices {
 
     public void rollback() {
         wireless.rollback();
+    }
+
+    private record Address(ServerLevel level, BlockPos pos) {
+    }
+
+    private record Part(MultiBlockEntity entity, @Nullable Address target, BlockState targetState) {
+    }
+
+    public static final class Refusal extends IllegalArgumentException {
+        private Refusal(String key) {
+            super(key);
+        }
     }
 }

@@ -4,7 +4,8 @@ public final class NativeStructureRequestSequence {
     private long highest;
     private long acknowledged;
 
-    public NativeStructureRequestSequence() {}
+    public NativeStructureRequestSequence() {
+    }
 
     NativeStructureRequestSequence(long highest) {
         if (highest < 0) throw new IllegalArgumentException("Invalid request watermark");
@@ -22,7 +23,9 @@ public final class NativeStructureRequestSequence {
         return true;
     }
 
-    public long highest() { return highest; }
+    public long highest() {
+        return highest;
+    }
 
     public boolean acknowledge(long requestId) {
         if (requestId <= acknowledged || requestId > highest) return false;

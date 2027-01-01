@@ -83,13 +83,44 @@ public final class NativeStructureGameTests {
                         Rotation.NONE, false, 1, 1, false, 16)));
     }
 
+    private static StructureBlockData chestData(ServerLevel level, Item item, int count) {
+        var state = Blocks.CHEST.defaultBlockState();
+        var chest = new ChestBlockEntity(CHEST, state);
+        chest.setItem(0, new ItemStack(item, count));
+        return new StructureBlockData(state, chest.saveWithFullMetadata(level.registryAccess()));
+    }
+
+    private static int count(Container container, Item item) {
+        if (container == null) throw new AssertionError("Expected a real container");
+        var count = 0;
+        for (var slot = 0; slot < container.getContainerSize(); slot++) {
+            var stack = container.getItem(slot);
+            if (stack.is(item)) count += stack.getCount();
+        }
+        return count;
+    }
+
+    private static void clearFixtureCell(ServerLevel level, BlockPos position) {
+        level.removeBlockEntity(position);
+        level.setBlock(position, Blocks.AIR.defaultBlockState(), QUIET_FLAGS);
+    }
+
+    private static void expectIllegalState(Runnable action) {
+        try {
+            action.run();
+        } catch (IllegalStateException expected) {
+            return;
+        }
+        throw new AssertionError("Expected immediate IllegalStateException");
+    }
+
     private static final class Scenario {
         private final GameTestHelper helper;
         private final ServerLevel host;
         private final StructureBackend backend;
         private final BlockPos hostDecoy;
+        private final StructureHandle b;
         private StructureHandle a;
-        private StructureHandle b;
         private boolean finished;
 
         private Scenario(GameTestHelper helper) {
@@ -97,17 +128,22 @@ public final class NativeStructureGameTests {
             host = helper.getLevel();
             backend = StructureSpaces.backend(host.getServer());
             hostDecoy = helper.absolutePos(new BlockPos(3, 2, 3));
+            var fixtures = host.getServer().overworld().getDataStorage().computeIfAbsent(FixtureIndex.TYPE);
+            var pose = StructurePose.identity(Vec3.atLowerCornerOf(hostDecoy.subtract(CHEST)));
+            a = fixture(fixtures, 0, pose);
+            try {
+                b = fixture(fixtures, 1, pose);
+            } catch (RuntimeException | Error failure) {
+                unloadFixture(a);
+                throw failure;
+            }
         }
 
         private void start() {
-            helper.runAtTickTime(5990, () -> guarded(() -> {
-                throw new AssertionError("Native structure scenario did not finish before its deadline");
-            }));
             guarded(() -> {
-                var fixtures = host.getServer().overworld().getDataStorage().computeIfAbsent(FixtureIndex.TYPE);
-                var pose = StructurePose.identity(Vec3.atLowerCornerOf(hostDecoy.subtract(CHEST)));
-                a = fixture(fixtures, 0, pose);
-                b = fixture(fixtures, 1, pose);
+                helper.runAtTickTime(5990, () -> guarded(() -> {
+                    throw new AssertionError("Native structure scenario did not finish before its deadline");
+                }));
                 await(() -> a.lifecycle() == StructureLifecycle.ACTIVE
                         && b.lifecycle() == StructureLifecycle.ACTIVE, 150, this::prepare);
             });
@@ -153,7 +189,8 @@ public final class NativeStructureGameTests {
             var replacement = new StructureBlockData(Blocks.CHEST.defaultBlockState(), originalTag);
             var expectedTag = originalTag.copy();
             originalTag.putString("id", "minecraft:furnace");
-            check(expectedTag.equals(replacement.blockEntityData()),
+            var detached = replacement.blockEntityData();
+            check(detached != null && expectedTag.equals(detached),
                     "StructureBlockData must detach the constructor's mutable NBT");
             put(a, CHEST, replacement);
             put(b, CHEST, chestData(levelB, Items.GOLD_INGOT, 13));
@@ -368,8 +405,8 @@ public final class NativeStructureGameTests {
             check(count((Container) Objects.requireNonNull(level.getBlockEntity(OUTPUT)), Items.IRON_INGOT) == 2,
                     "The second iron ingot must be processed after 300 playerless ticks");
             check(level.getBlockEntity(FURNACE) instanceof Container cooked
-                    && cooked.getItem(0).isEmpty() && cooked.getItem(2).isEmpty()
-                    && level.getBlockEntity(HOPPER) instanceof Container hopper && hopper.isEmpty(),
+                            && cooked.getItem(0).isEmpty() && cooked.getItem(2).isEmpty()
+                            && level.getBlockEntity(HOPPER) instanceof Container hopper && hopper.isEmpty(),
                     "Two ores must become exactly two iron ingots without duplication in transit");
             check(!level.getBlockState(LAMP).getValue(RedstoneLampBlock.LIT),
                     "Redstone scheduled ticks must still switch off the lamp after the idle threshold");
@@ -558,51 +595,22 @@ public final class NativeStructureGameTests {
         }
 
         private void cleanup() {
-            for (var handle : new StructureHandle[]{a, b}) {
-                if (handle == null) continue;
-                try {
-                    backend.unload(handle.reference());
-                } catch (RuntimeException failure) {
-                    AcademyCraft.LOGGER.error("Cannot unload native GameTest fixture {}", handle.reference(), failure);
-                }
-            }
+            unloadFixture(a);
+            unloadFixture(b);
             clearFixtureCell(host, hostDecoy);
+        }
+
+        private void unloadFixture(StructureHandle handle) {
+            try {
+                backend.unload(handle.reference());
+            } catch (RuntimeException failure) {
+                AcademyCraft.LOGGER.error("Cannot unload native GameTest fixture {}", handle.reference(), failure);
+            }
         }
 
         private void check(boolean condition, String message) {
             helper.assertTrue(condition, message);
         }
-    }
-
-    private static StructureBlockData chestData(ServerLevel level, Item item, int count) {
-        var state = Blocks.CHEST.defaultBlockState();
-        var chest = new ChestBlockEntity(CHEST, state);
-        chest.setItem(0, new ItemStack(item, count));
-        return new StructureBlockData(state, chest.saveWithFullMetadata(level.registryAccess()));
-    }
-
-    private static int count(Container container, Item item) {
-        if (container == null) throw new AssertionError("Expected a real container");
-        var count = 0;
-        for (var slot = 0; slot < container.getContainerSize(); slot++) {
-            var stack = container.getItem(slot);
-            if (stack.is(item)) count += stack.getCount();
-        }
-        return count;
-    }
-
-    private static void clearFixtureCell(ServerLevel level, BlockPos position) {
-        level.removeBlockEntity(position);
-        level.setBlock(position, Blocks.AIR.defaultBlockState(), QUIET_FLAGS);
-    }
-
-    private static void expectIllegalState(Runnable action) {
-        try {
-            action.run();
-        } catch (IllegalStateException expected) {
-            return;
-        }
-        throw new AssertionError("Expected immediate IllegalStateException");
     }
 
     private static final class FixtureIndex extends SavedData {

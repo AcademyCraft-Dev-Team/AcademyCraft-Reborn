@@ -76,6 +76,7 @@ public abstract class MixinAddonCamera implements CameraSmoothingBridge, ClientA
                 WideAreaInterferenceClientState.cameraPitch()
         );
     }
+
     @Inject(method = "getMaxZoom", at = @At("HEAD"), cancellable = true)
     private void academy$ignoreInterferenceViewCollision(
             float cameraDist,

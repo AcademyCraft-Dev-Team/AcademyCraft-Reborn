@@ -1,8 +1,5 @@
 package org.academy.internal.common.ability.accelerator.skills.lv5;
 
-import org.academy.api.common.ability.SkillCastPoseId;
-import org.academy.api.server.ability.AbilityCastPresentation;
-
 import com.mojang.blaze3d.platform.InputConstants;
 import io.netty.buffer.ByteBuf;
 import net.minecraft.client.Minecraft;
@@ -11,7 +8,6 @@ import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.server.network.ServerGamePacketListenerImpl;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.projectile.ProjectileUtil;
@@ -39,7 +35,9 @@ import org.academy.api.client.resources.R;
 import org.academy.api.common.ability.AbilityLevel;
 import org.academy.api.common.ability.DevCondition;
 import org.academy.api.common.ability.Skill;
+import org.academy.api.common.ability.SkillCastPoseId;
 import org.academy.api.common.gson.TypeHandler;
+import org.academy.api.server.ability.AbilityCastPresentation;
 import org.academy.api.server.ability.WorldBlockTargets;
 import org.academy.api.server.time.TemporalApi;
 import org.academy.api.server.time.TemporalChannel;
@@ -49,7 +47,6 @@ import org.academy.internal.common.ability.AbilityCategories;
 import org.academy.internal.common.ability.SkillNames;
 import org.academy.internal.common.ability.Skills;
 import org.academy.internal.common.ability.accelerator.PlasmaChargeVisuals;
-import org.academy.internal.common.network.PacketTypes;
 import org.academy.internal.common.network.SkillVfxState;
 import org.academy.internal.common.sounds.SkillSounds;
 import org.academy.internal.common.util.ServerHost;
@@ -62,11 +59,9 @@ import org.joml.Vector3f;
 import org.jspecify.annotations.Nullable;
 import org.misaka.MisakaNetworkClient;
 import org.misaka.MisakaNetworkServer;
-import org.misaka.api.common.network.ThreadType;
-import org.misaka.api.common.network.annotation.PacketTarget;
 import org.misaka.api.common.network.annotation.SubscribePacket;
-import org.misaka.api.common.network.packet.Packet;
-import org.misaka.api.common.network.packet.PacketType;
+import org.misaka.api.common.network.packet.Serverbound;
+import org.misaka.api.server.network.ServerReceiveContext;
 import org.slf4j.Logger;
 
 import java.util.*;
@@ -146,13 +141,12 @@ public class PlasmaGeneration extends Skill {
         );
         public static final String KEY_NAME_CHARGE = SkillNames.PLASMA_GENERATION + "_charge";
         public static final String KEY_NAME_RELEASE = SkillNames.PLASMA_GENERATION + "_release";
+        private static final Map<Long, PlasmaReplica> PLASMA_REPLICAS = new HashMap<>();
         public static Config CONFIG = new Config();
         private static boolean charging;
 
         private Client() {
         }
-
-        private static final Map<Long, PlasmaReplica> PLASMA_REPLICAS = new HashMap<>();
 
         private static void registerPlasmaSession() {
             SkillVfxStates.registerSession(new SkillVfxStates.Session() {
@@ -202,6 +196,19 @@ public class PlasmaGeneration extends Skill {
             }
             existing.snapshot = existing.snapshot.update(state, tick);
             existing.apply(tick);
+        }
+
+        public static void onChargeStart() {
+            if (charging || Minecraft.getInstance().gui.screen() != null
+                    || !AbilitySystemClient.canUseSkill(Skills.PLASMA_GENERATION.get())) return;
+            charging = true;
+            MisakaNetworkClient.send(StartPacket.INSTANCE);
+        }
+
+        public static void onFire() {
+            if (!charging) return;
+            charging = false;
+            MisakaNetworkClient.send(ReleasePacket.INSTANCE);
         }
 
         private static final class PlasmaReplica {
@@ -473,14 +480,14 @@ public class PlasmaGeneration extends Skill {
             }
 
             private static final class PlasmaEffects {
-                private @Nullable ActiveEffect gather;
-                private @Nullable ActiveEffect focus;
-                private @Nullable ActiveEffect projectile;
                 private final Vector3f projectileOrigin = new Vector3f();
                 private final Vector3f projectilePosition = new Vector3f();
                 private final Vector3f projectileDirection = new Vector3f(0f, 0f, 1f);
                 private final Vector3f lastPosition;
                 private final Vector3f fixedFocus;
+                private @Nullable ActiveEffect gather;
+                private @Nullable ActiveEffect focus;
+                private @Nullable ActiveEffect projectile;
                 private boolean launched;
 
                 private PlasmaEffects(@Nullable ActiveEffect gather, Vector3f initialPosition) {
@@ -517,19 +524,6 @@ public class PlasmaGeneration extends Skill {
             }
         }
 
-        public static void onChargeStart() {
-            if (charging || Minecraft.getInstance().gui.screen() != null
-                    || !AbilitySystemClient.canUseSkill(Skills.PLASMA_GENERATION.get())) return;
-            charging = true;
-            MisakaNetworkClient.send(StartPacket.INSTANCE);
-        }
-
-        public static void onFire() {
-            if (!charging) return;
-            charging = false;
-            MisakaNetworkClient.send(ReleasePacket.INSTANCE);
-        }
-
         public static class Config extends KeyBindingConfig {
             public static final class Action implements TypeHandler<Config> {
                 public static final TypeHandler<Config> INSTANCE = new Action();
@@ -558,8 +552,8 @@ public class PlasmaGeneration extends Skill {
         }
 
         @SubscribePacket
-        public static void handleStart(StartPacket packet) {
-            startCharge(packet.getPacketListener().getPlayer());
+        public static void handleStart(StartPacket packet, ServerReceiveContext received) {
+            startCharge(received.player());
         }
 
         public static boolean startCharge(ServerPlayer player) {
@@ -585,8 +579,8 @@ public class PlasmaGeneration extends Skill {
         }
 
         @SubscribePacket
-        public static void handleRelease(ReleasePacket packet) {
-            releaseCharge(packet.getPacketListener().getPlayer());
+        public static void handleRelease(ReleasePacket packet, ServerReceiveContext received) {
+            releaseCharge(received.player());
         }
 
         public static void releaseCharge(ServerPlayer player) {
@@ -793,31 +787,19 @@ public class PlasmaGeneration extends Skill {
         }
     }
 
-    @PacketTarget(ThreadType.SERVER)
-    public static final class StartPacket extends Packet<ServerGamePacketListenerImpl, StartPacket> {
+    public static final class StartPacket implements Serverbound {
         public static final StartPacket INSTANCE = new StartPacket();
         public static final StreamCodec<ByteBuf, StartPacket> CODEC = StreamCodec.unit(INSTANCE);
 
         private StartPacket() {
         }
-
-        @Override
-        public PacketType<ServerGamePacketListenerImpl, StartPacket> getPacketType() {
-            return PacketTypes.PLASMA_GENERATION_START.get();
-        }
     }
 
-    @PacketTarget(ThreadType.SERVER)
-    public static final class ReleasePacket extends Packet<ServerGamePacketListenerImpl, ReleasePacket> {
+    public static final class ReleasePacket implements Serverbound {
         public static final ReleasePacket INSTANCE = new ReleasePacket();
         public static final StreamCodec<ByteBuf, ReleasePacket> CODEC = StreamCodec.unit(INSTANCE);
 
         private ReleasePacket() {
-        }
-
-        @Override
-        public PacketType<ServerGamePacketListenerImpl, ReleasePacket> getPacketType() {
-            return PacketTypes.PLASMA_GENERATION_RELEASE.get();
         }
     }
 }

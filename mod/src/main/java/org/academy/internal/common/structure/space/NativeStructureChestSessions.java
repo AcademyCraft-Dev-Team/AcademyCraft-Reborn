@@ -27,13 +27,7 @@ import org.academy.api.common.structure.StructureRef;
 import org.academy.internal.common.structure.NativeStructureRuntime;
 import org.jspecify.annotations.Nullable;
 
-import java.util.ArrayList;
-import java.util.HashSet;
-import java.util.IdentityHashMap;
-import java.util.List;
-import java.util.Map;
-import java.util.Set;
-import java.util.UUID;
+import java.util.*;
 import java.util.function.Supplier;
 
 import static org.academy.api.server.ability.WorldBlockTargets.hasChunkAt;
@@ -182,7 +176,9 @@ public final class NativeStructureChestSessions {
     @SubscribeEvent
     private static void onServerStopped(ServerStoppedEvent event) {
         Set<Session> sessions;
-        synchronized (SESSIONS) { sessions = SESSIONS.remove(event.getServer()); }
+        synchronized (SESSIONS) {
+            sessions = SESSIONS.remove(event.getServer());
+        }
         if (sessions != null) for (var session : sessions) session.closed = true;
     }
 
@@ -237,7 +233,8 @@ public final class NativeStructureChestSessions {
                 if (!state.is(Blocks.CHEST) || state.getValue(ChestBlock.TYPE) != ChestType.SINGLE
                         || state.getValue(ChestBlock.WATERLOGGED) || chest.getLootTable() != null) return false;
                 lastPose = handle.pose();
-                if (!withinReach(lastPose, position, player.getEyePosition(), player.blockInteractionRange())) return false;
+                if (!withinReach(lastPose, position, player.getEyePosition(), player.blockInteractionRange()))
+                    return false;
                 var worldPosition = BlockPos.containing(lastPose.localToWorldPoint(Vec3.atCenterOf(position)));
                 return hasChunkAt(player.level(), worldPosition)
                         && player.level().mayInteract(player, worldPosition)

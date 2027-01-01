@@ -15,12 +15,12 @@ import net.minecraft.world.entity.Entity;
 import org.academy.AcademyCraft;
 import org.academy.AcademyVisualServices;
 import org.academy.api.client.compatibility.IrisIntegration;
-import org.academy.api.client.render.graph.assets.GraphAssets;
 import org.academy.api.client.render.graph.model.Graph;
 import org.academy.api.client.render.graph.registry.SimpleNodeRegistry;
 import org.academy.api.client.render.graph.serialize.JsonGraphCodec;
+import org.academy.api.client.render.vfxgraph.GraphEffect;
 import org.academy.api.client.render.vfxgraph.block.BlockGeometryFrame;
-import org.academy.api.client.render.vfxgraph.model.VfxSystem;
+import org.academy.api.client.render.vfxgraph.model.VfxContextType;
 import org.academy.api.client.render.vfxgraph.nodes.VfxBlockRegistry;
 import org.academy.api.client.render.vfxgraph.nodes.VfxBlocks;
 import org.academy.api.client.render.vfxgraph.nodes.VfxNodeRegistry;
@@ -43,267 +43,48 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.*;
+import java.util.function.Supplier;
 
 public final class VfxGraphManager {
+    public static final VfxGraphManager INSTANCE = new VfxGraphManager();
     private static final Logger LOGGER = AcademyCraft.getLogger();
     private static final int BLOCK_VERTEX_STRIDE = (3 + 2 + 4) * Float.BYTES + 2 * Short.BYTES + 4 * Byte.BYTES;
-    public static final VfxGraphManager INSTANCE = new VfxGraphManager();
-
     private final SimpleNodeRegistry metadata = new SimpleNodeRegistry();
     private final VfxNodeRegistry vfxRegistry = new VfxNodeRegistry();
     private final VfxBlockRegistry blockRegistry = new VfxBlockRegistry();
     private final VfxOperatorRegistry operatorRegistry = new VfxOperatorRegistry();
-    private final GraphAssets assets;
-    private final Map<String, VfxSystem> containerAssets = new LinkedHashMap<>();
+    private final Set<String> deleted = new HashSet<>();
     private final EffectBudget budget = new EffectBudget();
     private final Set<ActiveEffect> effects = new LinkedHashSet<>();
-    private final Map<List<RenderSpec>, VfxGraphRenderer> rendererPool = new LinkedHashMap<>();
+    private final Map<Float, GraphCamera> frameCameras = new HashMap<>();
+    private final List<TemporalGraphFrame> replayFrames = new ArrayList<>();
+    private Map<String, Definition> definitions = Map.of();
+    private boolean packLoaded;
+    private @Nullable VfxGraphRenderer worldRenderer;
     private @Nullable GraphFileWatcher fileWatcher;
     private boolean initialized;
     private long lastRenderNanos = -1;
     private @Nullable GraphCamera lastCamera;
+    private FrameStatistics frameStatistics = new FrameStatistics(0, 0, 0, 0);
 
     private VfxGraphManager() {
         VfxNodes.registerAll(metadata, vfxRegistry);
         VfxBlocks.registerAll(metadata, blockRegistry);
         VfxOperators.registerAll(metadata, operatorRegistry);
-        assets = new GraphAssets(new JsonGraphCodec(metadata));
     }
 
-    public GraphAssets assets() {
-        return assets;
+    static float frameDelta(long previous, long now, boolean paused) {
+        if (paused) return 0;
+        return previous <= 0 ? 1f / 60f : Math.clamp((now - previous) / 1e9f, 0, 0.1f);
     }
 
-    public VfxNodeRegistry vfxRegistry() {
-        return vfxRegistry;
-    }
-
-    public EffectBudget budget() {
-        return budget;
-    }
-
-    public boolean isInitialized() {
-        return initialized;
-    }
-
-    public void init() {
-        initialized = true;
-    }
-
-    public void close() {
-        stopFileWatcher();
-        effects.clear();
-        replayFrames.clear();
-        AcademyVisualServices.clearGraphs();
-        for (var renderer : rendererPool.values()) {
-            renderer.close();
-        }
-        rendererPool.clear();
-        initialized = false;
-    }
-
-    public void startFileWatcher(Path root) {
-        if (fileWatcher != null) {
-            return;
-        }
-        try {
-            var watcher = new GraphFileWatcher(root);
-            watcher.registerTree();
-            watcher.startLoop();
-            fileWatcher = watcher;
-        } catch (IOException exception) {
-            LOGGER.warn("Unable to start vfx graph file watcher at {}", root, exception);
-        }
-    }
-
-    public void stopFileWatcher() {
-        if (fileWatcher != null) {
-            fileWatcher.close();
-            fileWatcher = null;
-        }
-    }
-
-    public void tick(float dt) {
-        if (!initialized) return;
-        var iterator = effects.iterator();
-        while (iterator.hasNext()) {
-            var effect = iterator.next();
-            if (effect.updateFrame(dt, lastCamera, 0)) {
-                iterator.remove();
-                continue;
-            }
-            if (budget.canSpawnMore(effect.effect().buffer().count())) effect.simulate(dt);
-        }
-    }
-
-    public record FrameStatistics(int active, int visible, int culled, int simulated) {
-    }
-
-    private FrameStatistics frameStatistics = new FrameStatistics(0, 0, 0, 0);
-    private final Map<Float, GraphCamera> frameCameras = new HashMap<>();
-    private final List<TemporalGraphFrame> replayFrames = new ArrayList<>();
-
-    public FrameStatistics frameStatistics() {
-        return frameStatistics;
-    }
-
-    public void renderFrame(GpuTextureView target, @Nullable GpuTextureView depth, GraphCamera camera) {
-        if (!initialized) return;
-        lastCamera = camera;
-        frameCameras.clear();
-        replayFrames.clear();
-        boolean temporal = AcademyVisualServices.beginGraphs();
-        var paused = Minecraft.getInstance().isPaused();
-        var now = System.nanoTime();
-        var elapsed = paused ? 0f : lastRenderNanos <= 0 ? 1f / 60f
-                : (now - lastRenderNanos) / 1e9f;
-        var dt = Math.min(elapsed, 0.1f);
-        lastRenderNanos = now;
-        var partialTick = Minecraft.getInstance().getDeltaTracker().getGameTimeDeltaPartialTick(false);
-        int visible = 0, culled = 0, simulated = 0;
-        var iterator = effects.iterator();
-        while (iterator.hasNext()) {
-            var effect = iterator.next();
-            effect.setRenderVisible(false);
-            var track = temporal ? AcademyVisualServices.replay(effect) : null;
-            if (track != null && track.playing()) continue;
-            float rate = AcademyVisualServices.rate(effect);
-            if (effect.updateFrame(elapsed * rate, camera, partialTick)) {
-                iterator.remove();
-                continue;
-            }
-            if (temporal) {
-                track = AcademyVisualServices.replay(effect);
-                if (track != null && track.playing()) continue;
-            }
-            var effectCamera = frameCameras.computeIfAbsent(effect.minimumFarPlane(),
-                    camera::withMinimumFarPlane);
-            var radius = effect.cullingRadius(budget.effectRadius());
-            var draw = effect.frameVisible() && (effect.alwaysVisible()
-                    || (budget.shouldRender(effectCamera.position(), effect.cullingCenter(), radius,
-                    effect.renderDistance(budget.maxRenderDistance()))
-                    && budget.sphereInFrustum(effectCamera.projection(), effectCamera.viewRotation(),
-                    effectCamera.position(), effect.cullingCenter(), radius)));
-            effect.setRenderVisible(draw);
-
-            if (!paused && rate > 0 && effect.frameVisible() && budget.canSpawnMore(effect.effect().buffer().count())) {
-                var step = effect.simulationStep(dt * rate, draw);
-                if (step > 0f) {
-                    effect.simulate(step);
-                    simulated++;
-                }
-            }
-            if (track != null && effect.frameVisible()) {
-                track.capture(effect, budget);
-            }
-            if (!draw) {
-                culled++;
-                continue;
-            }
-            visible++;
-            var renderer = rendererPool.computeIfAbsent(effect.specs(), _ -> new VfxGraphRenderer());
-            effect.render(target, depth, effectCamera, renderer, false, false);
-        }
-        if (temporal) {
-            AcademyVisualServices.replayGraphs(partialTick, frame -> {
-                var view = frameCameras.computeIfAbsent(frame.farPlane(), camera::withMinimumFarPlane);
-                if (!frame.visible(view, budget)) return;
-                var renderer = rendererPool.computeIfAbsent(frame.specs(), _ -> new VfxGraphRenderer());
-                frame.draw(target, depth, view, renderer, false);
-                replayFrames.add(frame);
-            });
-        }
-        frameStatistics = new FrameStatistics(effects.size(), visible, culled, simulated);
-    }
-
-    public void renderGlowFrame(GpuTextureView color, @Nullable GpuTextureView depth) {
-        if (!initialized || lastCamera == null) return;
-        for (var effect : effects) {
-            if (!effect.renderVisible() || effect.isExpired() || !feedsBloom(effect)) continue;
-            var camera = frameCameras.get(effect.minimumFarPlane());
-            if (camera == null) continue;
-            var renderer = rendererPool.computeIfAbsent(effect.specs(), _ -> new VfxGraphRenderer());
-            effect.render(color, depth, camera, renderer, false, true);
-        }
-        for (var frame : replayFrames) {
-            if (!frame.feedsBloom()) continue;
-            frame.draw(color, depth, frameCameras.get(frame.farPlane()), rendererPool.get(frame.specs()), true);
-        }
-    }
-
-    public void renderDistortionFrame(GpuTextureView target) {
-        if (!initialized || lastCamera == null) return;
-        for (var effect : effects) {
-            if (!effect.renderVisible() || effect.isExpired()) continue;
-            var camera = frameCameras.get(effect.minimumFarPlane());
-            if (camera == null) continue;
-            var specs = effect.specs();
-            if (specs.stream().noneMatch(s -> s.geometry() == RenderSpec.Geometry.DISTORTION_RING)) continue;
-            var renderer = rendererPool.computeIfAbsent(specs, _ -> new VfxGraphRenderer());
-            var buffer = effect.effect().buffer();
-            var transform = effect.worldTransform();
-            for (var spec : specs) {
-                if (spec.geometry() == RenderSpec.Geometry.DISTORTION_RING) {
-                    renderer.renderDistortionRings(target, buffer, spec, effect.distortionRing(spec), transform, camera);
-                }
-            }
-        }
-        for (var frame : replayFrames) {
-            for (var ring : frame.rings()) {
-                rendererPool.get(frame.specs()).renderDistortionRings(target, frame.particles(), ring.spec(),
-                        ring.settings(), frame.transform(), frameCameras.get(frame.farPlane()));
-            }
-        }
-    }
-
-    public void renderScreenFlashFrame(GpuTextureView target) {
-        if (!initialized) return;
-        var sources = new ArrayList<VfxGraphRenderer.ScreenFlashSource>();
-        VfxGraphRenderer renderer = null;
-        for (var effect : effects) {
-            if (!effect.renderVisible() || effect.isExpired()) continue;
-            var specs = effect.specs();
-            if (specs.stream().noneMatch(s -> s.geometry() == RenderSpec.Geometry.SCREEN_FLASH)) continue;
-            if (renderer == null) {
-                renderer = rendererPool.computeIfAbsent(specs, _ -> new VfxGraphRenderer());
-            }
-            sources.add(new VfxGraphRenderer.ScreenFlashSource(
-                    effect.effect().buffer(), specs, effect.flashCap()));
-        }
-        for (var frame : replayFrames) {
-            var flash = frame.flash();
-            if (flash == null) continue;
-            if (renderer == null) renderer = rendererPool.get(frame.specs());
-            sources.add(flash);
-        }
-        if (renderer != null) {
-            renderer.renderScreenFlash(target, sources);
-        }
+    static float scaledDelta(float elapsed, float rate) {
+        return Float.isFinite(rate) && rate > 0 ? Math.min(elapsed * rate, 2f) : 0;
     }
 
     private static boolean feedsBloom(ActiveEffect effect) {
         for (var spec : effect.specs()) if (spec.feedsBloom()) return true;
         return false;
-    }
-
-    public boolean hasGlowData() {
-        for (var frame : replayFrames) if (frame.feedsBloom()) return true;
-        if (!initialized) return false;
-        for (var effect : effects) {
-            if (effect.renderVisible() && !effect.isExpired() && feedsBloom(effect)) return true;
-        }
-        return false;
-    }
-
-    public void submitWorldGeometry(PoseStack poseStack, SubmitNodeCollector output, Vector3f cameraPos) {
-        if (!initialized || !IrisIntegration.isShaderPackInUse()) return;
-        for (var effect : effects) {
-            if (effect.isExpired()) continue;
-            if (effect.specs().stream().noneMatch(s -> s.geometry() == RenderSpec.Geometry.BLOCK_QUADS)) continue;
-            var frame = effect.blockGeometryFrame();
-            if (frame == null || frame.isEmpty()) continue;
-            submitBlockGeometry(poseStack, output, cameraPos, frame);
-        }
     }
 
     private static void submitBlockGeometry(PoseStack poseStack, SubmitNodeCollector output,
@@ -370,6 +151,276 @@ public final class VfxGraphManager {
         return Math.max(-1.0f, component / 127.0f);
     }
 
+    private static String normalizedKey(Identifier assetId) {
+        var s = assetId.toString();
+        return s.endsWith(".json") ? s.substring(0, s.length() - 5) : s;
+    }
+
+    private VfxGraphRenderer renderer() {
+        if (worldRenderer == null) {
+            worldRenderer = new VfxGraphRenderer();
+            worldRenderer.beginFrame();
+        }
+        return worldRenderer;
+    }
+
+    public Optional<Graph> flatAsset(Identifier assetId) {
+        var definition = definitions.get(normalizedKey(assetId));
+        return definition == null ? Optional.empty() : definition.flat();
+    }
+
+    public VfxNodeRegistry vfxRegistry() {
+        return vfxRegistry;
+    }
+
+    public EffectBudget budget() {
+        return budget;
+    }
+
+    public boolean isInitialized() {
+        return initialized;
+    }
+
+    public void init() {
+        initialized = true;
+    }
+
+    public void close() {
+        initialized = false;
+        var failures = new VfxCleanup();
+        failures.attempt(this::stopFileWatcher);
+        failures.attempt(this::clearEffects);
+        invalidateAll();
+        var renderer = worldRenderer;
+        worldRenderer = null;
+        if (renderer != null) failures.attempt(renderer::close);
+        failures.finish();
+    }
+
+    public void startFileWatcher(Path root) {
+        if (fileWatcher != null) {
+            return;
+        }
+        try {
+            var watcher = new GraphFileWatcher(root);
+            watcher.registerTree();
+            watcher.startLoop();
+            fileWatcher = watcher;
+        } catch (IOException exception) {
+            LOGGER.warn("Unable to start vfx graph file watcher at {}", root, exception);
+        }
+    }
+
+    public void stopFileWatcher() {
+        if (fileWatcher != null) {
+            fileWatcher.close();
+            fileWatcher = null;
+        }
+    }
+
+    public void tick(float dt) {
+        if (!initialized) return;
+        for (var effect : activeEffects()) {
+            try {
+                effect.effect().setSpawnLimit(budget.maxParticlesPerEffect());
+                if (effect.updateFrame(dt, lastCamera, 0)) effects.remove(effect);
+                else effect.simulate(dt);
+            } catch (RuntimeException failure) {
+                discard(effect, "tick", failure);
+            }
+        }
+    }
+
+    private void discard(ActiveEffect effect, String stage, RuntimeException failure) {
+        effects.remove(effect);
+        try {
+            effect.stop();
+        } catch (RuntimeException cleanup) {
+            if (failure != cleanup) failure.addSuppressed(cleanup);
+        }
+        LOGGER.error("VFX {} [{}] failed during {}", effect.assetKey(), effect.refreshKey(), stage, failure);
+    }
+
+    public FrameStatistics frameStatistics() {
+        return frameStatistics;
+    }
+
+    public void renderFrame(GpuTextureView target, @Nullable GpuTextureView depth, GraphCamera camera) {
+        if (!initialized) return;
+        if (worldRenderer != null) worldRenderer.beginFrame();
+        try (var batch = new VfxGraphRenderer.Batch(this::renderer)) {
+            renderFrame(target, depth, camera, batch);
+        }
+    }
+
+    private void renderFrame(GpuTextureView target, @Nullable GpuTextureView depth, GraphCamera camera,
+                             VfxGraphRenderer.Batch batch) {
+        lastCamera = camera;
+        frameCameras.clear();
+        replayFrames.clear();
+        boolean temporal = AcademyVisualServices.beginGraphs();
+        var now = AcademyVisualServices.frameNanos();
+        var dt = frameDelta(lastRenderNanos, now, Minecraft.getInstance().isPaused());
+        lastRenderNanos = now;
+        var partialTick = Minecraft.getInstance().getDeltaTracker().getGameTimeDeltaPartialTick(false);
+        int visible = 0, culled = 0, simulated = 0;
+        for (var effect : activeEffects()) {
+            effect.setRenderVisible(false);
+            GraphCamera effectCamera;
+            try {
+                if (effect.isExpired()) {
+                    effects.remove(effect);
+                    effect.stop();
+                    continue;
+                }
+                var independentBlocks = effect.hasIndependentBlockTimeline();
+                var managedReplay = temporal && !independentBlocks;
+                var track = managedReplay ? AcademyVisualServices.replay(effect) : null;
+                if (track != null && track.playing()) continue;
+                float rate = AcademyVisualServices.rate(effect);
+                float elapsed = scaledDelta(dt, rate);
+                effect.effect().setSpawnLimit(budget.maxParticlesPerEffect());
+                if (effect.updateFrame(elapsed, camera, partialTick)) {
+                    effects.remove(effect);
+                    continue;
+                }
+                if (managedReplay) {
+                    track = AcademyVisualServices.replay(effect);
+                    if (track != null && track.playing()) continue;
+                }
+                effectCamera = frameCameras.computeIfAbsent(effect.minimumFarPlane(), camera::withMinimumFarPlane);
+                var radius = effect.cullingRadius(budget.effectRadius());
+                var draw = effect.frameVisible() && (effect.alwaysVisible()
+                        || (budget.shouldRender(effectCamera.position(), effect.cullingCenter(), radius,
+                        effect.renderDistance(budget.maxRenderDistance()))
+                        && budget.sphereInFrustum(effectCamera.projection(), effectCamera.viewRotation(),
+                        effectCamera.position(), effect.cullingCenter(), radius)));
+                if (elapsed > 0 && effect.frameVisible()) {
+                    var step = effect.simulationStep(elapsed, draw);
+                    if (step > 0) {
+                        effect.effect().tick(step, now);
+                        simulated++;
+                    }
+                }
+                if (effect.isStopped()) continue;
+                if (independentBlocks && effect.frameVisible()) effect.effect().sampleBlockGeometry(now);
+                if (track != null && effect.frameVisible()) track.capture(effect, budget);
+                if (!draw) {
+                    culled++;
+                    continue;
+                }
+            } catch (RuntimeException failure) {
+                discard(effect, "frame preparation", failure);
+                continue;
+            }
+            visible++;
+            effect.setRenderVisible(true);
+            effect.render(target, depth, effectCamera, batch.renderer(), false, false);
+        }
+        if (temporal) {
+            AcademyVisualServices.replayGraphs(partialTick, frame -> {
+                var view = frameCameras.computeIfAbsent(frame.farPlane(), camera::withMinimumFarPlane);
+                if (!frame.visible(view, budget)) return;
+                frame.draw(target, depth, view, batch.renderer(), false);
+                replayFrames.add(frame);
+            });
+        }
+        frameStatistics = new FrameStatistics(effects.size(), visible, culled, simulated);
+    }
+
+    public void renderGlowFrame(GpuTextureView color, @Nullable GpuTextureView depth) {
+        if (!initialized || lastCamera == null) return;
+        try (var batch = new VfxGraphRenderer.Batch(this::renderer)) {
+            for (var effect : effects) {
+                if (!effect.renderVisible() || effect.isExpired() || !feedsBloom(effect)) continue;
+                var camera = frameCameras.get(effect.minimumFarPlane());
+                if (camera == null) continue;
+                effect.render(color, depth, camera, batch.renderer(), false, true);
+            }
+            for (var frame : replayFrames) {
+                if (!frame.feedsBloom()) continue;
+                frame.draw(color, depth, frameCameras.get(frame.farPlane()), batch.renderer(), true);
+            }
+        }
+    }
+
+    public void renderDistortionFrame(GpuTextureView target) {
+        if (!initialized || lastCamera == null) return;
+        for (var effect : effects) {
+            if (!effect.renderVisible() || effect.isExpired()) continue;
+            var camera = frameCameras.get(effect.minimumFarPlane());
+            if (camera == null) continue;
+            var specs = effect.specs();
+            if (specs.stream().noneMatch(s -> s.geometry() == RenderSpec.Geometry.DISTORTION_RING)) continue;
+            var renderer = renderer();
+            var buffer = effect.effect().buffer();
+            var transform = effect.worldTransform();
+            for (var spec : specs) {
+                if (spec.geometry() == RenderSpec.Geometry.DISTORTION_RING) {
+                    renderer.renderDistortionRings(target, buffer, spec, effect.distortionRing(spec), transform, camera);
+                }
+            }
+        }
+        for (var frame : replayFrames) {
+            for (var ring : frame.rings()) {
+                renderer().renderDistortionRings(target, frame.particles(), ring.spec(),
+                        ring.settings(), frame.transform(), frameCameras.get(frame.farPlane()));
+            }
+        }
+    }
+
+    public void renderScreenFlashFrame(GpuTextureView target) {
+        if (!initialized) return;
+        var sources = new ArrayList<VfxGraphRenderer.ScreenFlashSource>();
+        VfxGraphRenderer renderer = null;
+        for (var effect : effects) {
+            if (!effect.renderVisible() || effect.isExpired()) continue;
+            var specs = effect.specs();
+            if (specs.stream().noneMatch(s -> s.geometry() == RenderSpec.Geometry.SCREEN_FLASH)) continue;
+            if (renderer == null) {
+                renderer = renderer();
+            }
+            sources.add(new VfxGraphRenderer.ScreenFlashSource(
+                    effect.effect().buffer(), specs, effect.flashCap()));
+        }
+        for (var frame : replayFrames) {
+            var flash = frame.flash();
+            if (flash == null) continue;
+            if (renderer == null) renderer = renderer();
+            sources.add(flash);
+        }
+        if (renderer != null) {
+            renderer.renderScreenFlash(target, sources);
+        }
+    }
+
+    public boolean hasGlowData() {
+        for (var frame : replayFrames) if (frame.feedsBloom()) return true;
+        if (!initialized) return false;
+        for (var effect : effects) {
+            if (effect.renderVisible() && !effect.isExpired() && feedsBloom(effect)) return true;
+        }
+        return false;
+    }
+
+    public void submitWorldGeometry(PoseStack poseStack, SubmitNodeCollector output, Vector3f cameraPos) {
+        if (!initialized || !IrisIntegration.isShaderPackInUse()) return;
+        long frameId = AcademyVisualServices.frameNanos();
+        for (var effect : activeEffects()) {
+            if (effect.isExpired() || !effect.frameVisible()) continue;
+            if (effect.specs().stream().noneMatch(s -> s.geometry() == RenderSpec.Geometry.BLOCK_QUADS)) continue;
+            try {
+                effect.effect().sampleBlockGeometry(frameId);
+            } catch (RuntimeException failure) {
+                discard(effect, "block extraction", failure);
+                continue;
+            }
+            var frame = effect.blockGeometryFrame();
+            if (frame == null || frame.isEmpty()) continue;
+            submitBlockGeometry(poseStack, output, cameraPos, frame);
+        }
+    }
+
     public ActiveEffect spawnOrRefresh(Identifier assetId, Vector3f position, String refreshKey) {
         if (refreshKey == null || refreshKey.isEmpty()) throw new IllegalArgumentException("Empty refresh key");
         var key = normalizedKey(assetId);
@@ -379,6 +430,7 @@ public final class VfxGraphManager {
             if (effect.assetKey().equals(key) && effect.refreshKey().equals(refreshKey)) {
                 if (effect.isExpired()) {
                     iterator.remove();
+                    effect.stop();
                     break;
                 }
                 effect.refresh(refreshKey);
@@ -399,76 +451,40 @@ public final class VfxGraphManager {
 
     public ActiveEffect createDetached(Identifier assetId, Vector3f position) {
         var key = normalizedKey(assetId);
-        var container = containerAssets.get(key);
-        if (container == null) {
+        var definition = definitions.get(key);
+        if (definition == null && !packLoaded && !deleted.contains(key)) {
             loadFromResourceManager(assetId);
-            container = containerAssets.get(key);
+            definition = definitions.get(key);
         }
-        if (container != null) {
-            return new ActiveEffect(key, container, vfxRegistry, blockRegistry, operatorRegistry, position);
-        }
-        var graph = assets.get(key);
-        if (graph == null) {
-            loadFromResourceManager(assetId);
-            graph = assets.get(key);
-        }
-        if (graph == null) {
-            throw new IllegalArgumentException("no vfx graph asset: " + assetId);
-        }
-        return new ActiveEffect(key, graph, vfxRegistry, position);
-    }
-
-    private static String normalizedKey(Identifier assetId) {
-        var s = assetId.toString();
-        return s.endsWith(".json") ? s.substring(0, s.length() - 5) : s;
+        if (definition == null) throw new IllegalArgumentException("no vfx graph asset: " + assetId);
+        var graph = definition.factory().get();
+        graph.setSpawnLimit(budget.maxParticlesPerEffect());
+        return new ActiveEffect(key, graph, vfxRegistry, blockRegistry, operatorRegistry, position);
     }
 
     private void loadFromResourceManager(Identifier assetId) {
-        var key = normalizedKey(assetId);
         var path = assetId.getPath().endsWith(".json") ? assetId.getPath() : assetId.getPath() + ".json";
         var fullId = Identifier.fromNamespaceAndPath(assetId.getNamespace(), path);
+        var client = Minecraft.getInstance();
         try {
-            var resourceManager = Minecraft.getInstance().getResourceManager();
-            var resource = resourceManager.getResource(fullId).orElse(null);
-            if (resource != null) {
-                try (var reader = resource.openAsReader()) {
-                    decodeAsset(key, new Gson().fromJson(reader, JsonObject.class));
-                    return;
+            if (client != null) {
+                var resource = client.getResourceManager().getResource(fullId);
+                if (resource.isPresent()) {
+                    try (var reader = resource.get().openAsReader()) {
+                        registerAsset(assetId, new Gson().fromJson(reader, JsonObject.class));
+                        return;
+                    }
                 }
             }
-        } catch (Exception ignored) {
-
-        }
-        var classpathPath = "/assets/" + fullId.getNamespace() + "/" + fullId.getPath();
-        try (var stream = VfxGraphManager.class.getResourceAsStream(classpathPath)) {
-            if (stream == null) return;
-            try (var reader = new InputStreamReader(stream, StandardCharsets.UTF_8)) {
-                decodeAsset(key, new Gson().fromJson(reader, JsonObject.class));
+            var classpath = "/assets/" + fullId.getNamespace() + "/" + fullId.getPath();
+            try (var stream = VfxGraphManager.class.getResourceAsStream(classpath)) {
+                if (stream == null) return;
+                try (var reader = new InputStreamReader(stream, StandardCharsets.UTF_8)) {
+                    registerAsset(assetId, new Gson().fromJson(reader, JsonObject.class));
+                }
             }
-        } catch (Exception exception) {
-            LOGGER.debug("Unable to lazily load vfx graph asset {}", assetId, exception);
-        }
-    }
-
-    private void decodeAsset(String key, JsonObject json) {
-        if (isContainerJson(json)) {
-            try {
-                var system = new JsonVfxGraphCodec(metadata).decode(json);
-                containerAssets.put(key, system);
-            } catch (Exception exception) {
-                LOGGER.error("Unable to decode container vfx graph asset: {}", key, exception);
-            }
-            return;
-        }
-        assets.load(key, json);
-    }
-
-    private static boolean isContainerJson(JsonObject json) {
-        try {
-            return json.has(VfxGraphSchemaVersion.KIND_FIELD)
-                    && "vfx".equals(json.get(VfxGraphSchemaVersion.KIND_FIELD).getAsString());
-        } catch (Exception e) {
-            return false;
+        } catch (IOException exception) {
+            throw new IllegalArgumentException("Cannot read VFX graph " + assetId, exception);
         }
     }
 
@@ -483,9 +499,18 @@ public final class VfxGraphManager {
     }
 
     public void clearEffects() {
+        var removed = activeEffects();
         effects.clear();
         replayFrames.clear();
-        AcademyVisualServices.clearGraphs();
+        frameCameras.clear();
+        if (worldRenderer != null) worldRenderer.beginFrame();
+        lastCamera = null;
+        lastRenderNanos = -1;
+        frameStatistics = new FrameStatistics(0, 0, 0, 0);
+        var failures = new VfxCleanup();
+        for (var effect : removed) failures.attempt(effect::stop);
+        failures.attempt(AcademyVisualServices::clearGraphs);
+        failures.finish();
     }
 
     public int effectCount() {
@@ -501,56 +526,114 @@ public final class VfxGraphManager {
     }
 
     public void reloadFromContent(Identifier assetId, String jsonText) {
-        var key = assetId.toString();
-        var json = new Gson().fromJson(jsonText, JsonObject.class);
-        if (isContainerJson(json)) {
+        registerAsset(assetId, new Gson().fromJson(jsonText, JsonObject.class));
+    }
+
+    Definition decode(JsonObject json) {
+        if (json.has(VfxGraphSchemaVersion.KIND_FIELD)
+                && "vfx".equals(json.get(VfxGraphSchemaVersion.KIND_FIELD).getAsString())) {
+            if (json.has("version") && json.get("version").getAsInt() != VfxGraphSchemaVersion.CURRENT) {
+                throw new IllegalArgumentException("Unsupported VFX version " + json.get("version"));
+            }
             var system = new JsonVfxGraphCodec(metadata).decode(json);
-            containerAssets.put(key, system);
-            reloadEffects(key, system);
-            return;
+            var outputs = new LinkedHashSet<String>();
+            for (var context : system.contexts()) {
+                for (var block : context.blocks()) {
+                    boolean output = block.type().startsWith("vfx.block.output_");
+                    if (output != (context.type() == VfxContextType.OUTPUT)) {
+                        throw new IllegalArgumentException("Invalid output context for " + block.id());
+                    }
+                    if (output) outputs.add(block.id());
+                }
+            }
+            if (outputs.isEmpty() || outputs.size() != system.outputs().size() || !outputs.equals(new HashSet<>(system.outputs()))) {
+                throw new IllegalArgumentException("Invalid output list for " + system.id());
+            }
+            return new Definition(Optional.empty(),
+                    () -> GraphEffect.container(system, blockRegistry, operatorRegistry, system.parameters()));
         }
-        var graph = assets.load(key, json);
-        if (graph != null) {
-            reloadEffects(key, graph);
-        }
+        var graph = new JsonGraphCodec(metadata).decode(json);
+        return new Definition(Optional.of(graph), () -> new GraphEffect(graph, vfxRegistry));
     }
 
     public void registerAsset(Identifier assetId, JsonObject json) {
-        var key = assetId.toString();
-        if (isContainerJson(json)) {
+        var key = normalizedKey(assetId);
+        var next = new LinkedHashMap<>(definitions);
+        var replacements = new LinkedHashMap<ActiveEffect, GraphEffect>();
+        try {
+            stage(key, decode(json), next, replacements);
+        } catch (RuntimeException failure) {
+            throw new IllegalArgumentException("Invalid VFX graph " + key + ": " + failure.getMessage(), failure);
+        }
+        deleted.remove(key);
+        publish(next, replacements);
+    }
+
+    void replacePack(Set<Identifier> present, Map<Identifier, Definition> prepared) {
+        var next = new LinkedHashMap<String, Definition>();
+        var replacements = new LinkedHashMap<ActiveEffect, GraphEffect>();
+        for (var id : present) {
+            var key = normalizedKey(id);
+            var previous = definitions.get(key);
+            if (previous != null) next.put(key, previous);
+            var definition = prepared.get(id);
+            if (definition == null) continue;
             try {
-                var system = new JsonVfxGraphCodec(metadata).decode(json);
-                containerAssets.put(key, system);
-                reloadEffects(key, system);
-            } catch (Exception exception) {
-                LOGGER.error("Unable to decode container vfx graph asset: {}", key, exception);
+                stage(key, definition, next, replacements);
+            } catch (RuntimeException failure) {
+                LOGGER.error("Cannot publish VFX graph {}", key, failure);
             }
-            return;
         }
-        var graph = assets.load(key, json);
-        if (graph != null) {
-            reloadEffects(key, graph);
+        packLoaded = true;
+        deleted.clear();
+        publish(next, replacements);
+    }
+
+    private void stage(String key, Definition definition, Map<String, Definition> next,
+                       Map<ActiveEffect, GraphEffect> replacements) {
+        var staged = new LinkedHashMap<ActiveEffect, GraphEffect>();
+        for (var active : effects) {
+            if (active.isStopped() || !active.assetKey().equals(key)) continue;
+            var graph = definition.factory().get();
+            graph.setSpawnLimit(budget.maxParticlesPerEffect());
+            staged.put(active, active.prepare(graph));
         }
+        if (staged.isEmpty()) definition.factory().get().close();
+        next.put(key, definition);
+        replacements.putAll(staged);
+    }
+
+    private void publish(Map<String, Definition> next, Map<ActiveEffect, GraphEffect> replacements) {
+        var retired = new ArrayList<GraphEffect>();
+        definitions = Map.copyOf(next);
+        replacements.forEach((effect, graph) -> retired.add(effect.replace(graph)));
+        var failures = new VfxCleanup();
+        for (var effect : activeEffects()) {
+            if (definitions.containsKey(effect.assetKey())) continue;
+            effects.remove(effect);
+            failures.attempt(effect::stop);
+        }
+        for (var graph : retired) failures.attempt(graph::close);
+        failures.finish();
+    }
+
+    void removeAsset(Identifier assetId) {
+        var key = normalizedKey(assetId);
+        var next = new LinkedHashMap<>(definitions);
+        next.remove(key);
+        deleted.add(key);
+        publish(next, Map.of());
     }
 
     public void invalidateAll() {
-        assets.invalidateAll();
-        containerAssets.clear();
+        definitions = Map.of();
+        packLoaded = false;
+        deleted.clear();
     }
 
-    private void reloadEffects(String key, Graph graph) {
-        for (var effect : effects) {
-            if (effect.assetKey().equals(key)) {
-                effect.reload(graph);
-            }
-        }
+    record Definition(Optional<Graph> flat, Supplier<GraphEffect> factory) {
     }
 
-    private void reloadEffects(String key, VfxSystem system) {
-        for (var effect : effects) {
-            if (effect.assetKey().equals(key)) {
-                effect.reload(system);
-            }
-        }
+    public record FrameStatistics(int active, int visible, int culled, int simulated) {
     }
 }

@@ -2,11 +2,7 @@ package org.academy.hack.coremod.transform;
 
 import org.objectweb.asm.Type;
 import org.objectweb.asm.tree.*;
-import org.objectweb.asm.tree.analysis.Analyzer;
-import org.objectweb.asm.tree.analysis.AnalyzerException;
-import org.objectweb.asm.tree.analysis.BasicVerifier;
-import org.objectweb.asm.tree.analysis.SourceInterpreter;
-import org.objectweb.asm.tree.analysis.SourceValue;
+import org.objectweb.asm.tree.analysis.*;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -21,7 +17,8 @@ final class ExternalVitalRestrictionTransformer {
     private static final String CLIENT = "org/academy/internal/client/ability/VectorReflectionClientRuntime";
     private static final String GRAPHICS = "(Lnet/minecraft/client/gui/GuiGraphicsExtractor;";
 
-    private ExternalVitalRestrictionTransformer() {}
+    private ExternalVitalRestrictionTransformer() {
+    }
 
     static int apply(ClassNode owner, ExternalVitalFlowIndex index) {
         if (!index.target(owner.name)) return 0;
@@ -43,7 +40,7 @@ final class ExternalVitalRestrictionTransformer {
             }
         }
         int changed = 0;
-        for (var it = owner.methods.listIterator(); it.hasNext();) {
+        for (var it = owner.methods.listIterator(); it.hasNext(); ) {
             var method = it.next();
             if (shouldSkip(method)) continue;
             try {
@@ -71,7 +68,8 @@ final class ExternalVitalRestrictionTransformer {
                 || !method.tryCatchBlocks.isEmpty() || method.instructions.size() > 2048
                 || ((long) method.maxStack + method.maxLocals) * method.instructions.size() > 131072) return true;
         for (var node : method.instructions) {
-            if (node instanceof MethodInsnNode call && (call.owner.equals(SCOPE) || call.owner.equals(CLIENT))) return true;
+            if (node instanceof MethodInsnNode call && (call.owner.equals(SCOPE) || call.owner.equals(CLIENT)))
+                return true;
         }
         return false;
     }
@@ -105,15 +103,21 @@ final class ExternalVitalRestrictionTransformer {
                                             Set<String> fields) throws AnalyzerException {
         String payload = Type.getArgumentTypes(method.desc)[1].getInternalName();
         var frames = new Analyzer<>(new SourceInterpreter(ASM9) {
-            @Override public SourceValue copyOperation(AbstractInsnNode instruction, SourceValue value) { return value; }
-            @Override public SourceValue unaryOperation(AbstractInsnNode instruction, SourceValue value) {
+            @Override
+            public SourceValue copyOperation(AbstractInsnNode instruction, SourceValue value) {
+                return value;
+            }
+
+            @Override
+            public SourceValue unaryOperation(AbstractInsnNode instruction, SourceValue value) {
                 return instruction.getOpcode() == D2I ? new SourceValue(1, value.insns) : super.unaryOperation(instruction, value);
             }
         }).analyze(owner, method);
         var amounts = new HashSet<String>();
         var limits = new HashSet<String>();
         for (var node : method.instructions) {
-            if (!(node instanceof FieldInsnNode field) || !field.owner.equals(owner) || !field.desc.equals("I")) continue;
+            if (!(node instanceof FieldInsnNode field) || !field.owner.equals(owner) || !field.desc.equals("I"))
+                continue;
             if (node.getOpcode() == PUTSTATIC) {
                 var frame = frames[method.instructions.indexOf(node)];
                 if (frame == null) continue;

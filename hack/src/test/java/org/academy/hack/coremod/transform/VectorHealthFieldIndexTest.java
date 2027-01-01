@@ -12,6 +12,33 @@ import org.objectweb.asm.tree.FieldInsnNode;
 import static org.junit.jupiter.api.Assertions.*;
 
 class VectorHealthFieldIndexTest {
+    private static VectorHealthFieldIndex index(Class<?>... fixtures) throws Exception {
+        var index = new VectorHealthFieldIndex();
+        for (var fixture : fixtures) {
+            try (var input = fixture.getResourceAsStream("/" + Type.getInternalName(fixture) + ".class")) {
+                assertNotNull(input);
+                index.inspect(input.readAllBytes());
+            }
+        }
+        index.finish();
+        return index;
+    }
+
+    private static byte[] emptyClass(Class<?> original) {
+        var writer = new ClassWriter(0);
+        writer.visit(Opcodes.V25, Opcodes.ACC_PUBLIC, Type.getInternalName(original), null, "java/lang/Object", null);
+        writer.visitEnd();
+        return writer.toByteArray();
+    }
+
+    private static boolean selected(VectorHealthFieldIndex index, String field, String descriptor) {
+        return index.protects(field(field, descriptor));
+    }
+
+    private static FieldInsnNode field(String field, String descriptor) {
+        return new FieldInsnNode(Opcodes.PUTFIELD, Type.getInternalName(Pools.class), field, descriptor);
+    }
+
     @Test
     void selectsAnArbitrarilyNamedPoolThroughInterfaceAccessAndDepletionDeath() throws Exception {
         var index = index(Pools.class, Pool.class, Attacks.class);
@@ -212,36 +239,14 @@ class VectorHealthFieldIndexTest {
         assertFalse(selected(index, "reserve", "D"));
     }
 
-    private static VectorHealthFieldIndex index(Class<?>... fixtures) throws Exception {
-        var index = new VectorHealthFieldIndex();
-        for (var fixture : fixtures) {
-            try (var input = fixture.getResourceAsStream("/" + Type.getInternalName(fixture) + ".class")) {
-                assertNotNull(input);
-                index.inspect(input.readAllBytes());
-            }
-        }
-        index.finish();
-        return index;
-    }
-
-    private static byte[] emptyClass(Class<?> original) {
-        var writer = new ClassWriter(0);
-        writer.visit(Opcodes.V25, Opcodes.ACC_PUBLIC, Type.getInternalName(original), null, "java/lang/Object", null);
-        writer.visitEnd();
-        return writer.toByteArray();
-    }
-
-    private static boolean selected(VectorHealthFieldIndex index, String field, String descriptor) {
-        return index.protects(field(field, descriptor));
-    }
-
-    private static FieldInsnNode field(String field, String descriptor) {
-        return new FieldInsnNode(Opcodes.PUTFIELD, Type.getInternalName(Pools.class), field, descriptor);
-    }
-
     interface Pool {
         double read();
+
         void write(double value);
+    }
+
+    interface Balance {
+        double remaining();
     }
 
     static class Pools implements Pool {
@@ -255,9 +260,19 @@ class VectorHealthFieldIndexTest {
         int increasing = 0, switchValue, castState;
         double negative = 10, arithmetic;
         long exact;
-        public double read() { return reserve; }
-        public void write(double value) { reserve = value; }
-        boolean expired() { return increasing >= 100 || negative <= -100; }
+
+        public double read() {
+            return reserve;
+        }
+
+        public void write(double value) {
+            reserve = value;
+        }
+
+        boolean expired() {
+            return increasing >= 100 || negative <= -100;
+        }
+
         void update(double amount) {
             maxHealth -= amount;
             lastHealth -= amount;
@@ -268,8 +283,14 @@ class VectorHealthFieldIndexTest {
 
     static class OtherPool implements Pool {
         double energy;
-        public double read() { return energy; }
-        public void write(double value) { energy = value; }
+
+        public double read() {
+            return energy;
+        }
+
+        public void write(double value) {
+            energy = value;
+        }
     }
 
     static class Attacks {
@@ -277,18 +298,22 @@ class VectorHealthFieldIndexTest {
             pool.write(Math.max(0, pool.read() - amount));
             if (pool.read() <= 0) victim.die(victim.damageSources().generic());
         }
+
         static void applyInt(Pools pool, LivingEntity victim, int amount) {
             pool.integerPool -= amount;
             if (pool.integerPool <= 0) victim.die(victim.damageSources().generic());
         }
+
         static void applyLong(Pools pool, LivingEntity victim, long amount) {
             pool.longPool -= amount;
             if (pool.longPool <= 0) victim.die(victim.damageSources().generic());
         }
+
         static void applyFloat(Pools pool, LivingEntity victim, float amount) {
             pool.floatPool -= amount;
             if (pool.floatPool <= 0) victim.die(victim.damageSources().generic());
         }
+
         static void narrow(Pools pool, LivingEntity victim) {
             if (pool.bytePool >= 100 || pool.shortPool <= -100 || pool.charPool == 500)
                 victim.die(victim.damageSources().generic());
@@ -306,9 +331,11 @@ class VectorHealthFieldIndexTest {
         static void increasing(Pools pool, LivingEntity victim) {
             if (pool.increasing >= 100) victim.die(victim.damageSources().generic());
         }
+
         static void negative(Pools pool, LivingEntity victim) {
             if (pool.negative < -100) victim.die(victim.damageSources().generic());
         }
+
         static void exact(Pools pool, LivingEntity victim) {
             if (pool.exact == 37) victim.die(victim.damageSources().generic());
         }
@@ -329,15 +356,17 @@ class VectorHealthFieldIndexTest {
     }
 
     static class ParameterizedDeath {
-        static boolean high(int state, int threshold) { return ++state >= threshold; }
-        static boolean low(double state, double threshold) { return state <= threshold; }
+        static boolean high(int state, int threshold) {
+            return ++state >= threshold;
+        }
+
+        static boolean low(double state, double threshold) {
+            return state <= threshold;
+        }
+
         static void apply(Pools pool, LivingEntity victim) {
             if (high(pool.increasing, 100) || low(pool.negative, -100)) victim.die(victim.damageSources().generic());
         }
-    }
-
-    interface Balance {
-        double remaining();
     }
 
     static class CombinedPool implements Balance {
@@ -364,9 +393,11 @@ class VectorHealthFieldIndexTest {
                 default -> pool.energy = 9;
             }
         }
+
         static void arithmetic(Pools pool, LivingEntity victim) {
             if (Math.abs(pool.arithmetic * -3 + 17) >= 999) victim.die(victim.damageSources().generic());
         }
+
         static void narrowed(Pools pool, LivingEntity victim) {
             if ((byte) (pool.castState >>> 2) >= 100) victim.die(victim.damageSources().generic());
         }

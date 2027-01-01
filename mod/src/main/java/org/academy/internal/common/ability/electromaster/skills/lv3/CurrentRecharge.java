@@ -8,7 +8,6 @@ import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.server.network.ServerGamePacketListenerImpl;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.entity.projectile.ProjectileUtil;
@@ -41,7 +40,6 @@ import org.academy.internal.common.ability.AbilityCategories;
 import org.academy.internal.common.ability.SkillNames;
 import org.academy.internal.common.ability.Skills;
 import org.academy.internal.common.ability.program.ProgramProjection;
-import org.academy.internal.common.network.PacketTypes;
 import org.academy.internal.common.sounds.SkillSounds;
 import org.academy.internal.common.util.EnergyChargeHelper;
 import org.academy.internal.common.world.damagesource.PvpSetting;
@@ -49,11 +47,9 @@ import org.academy.internal.server.ability.AbilitySystemServer;
 import org.jspecify.annotations.Nullable;
 import org.misaka.MisakaNetworkClient;
 import org.misaka.MisakaNetworkServer;
-import org.misaka.api.common.network.ThreadType;
-import org.misaka.api.common.network.annotation.PacketTarget;
 import org.misaka.api.common.network.annotation.SubscribePacket;
-import org.misaka.api.common.network.packet.Packet;
-import org.misaka.api.common.network.packet.PacketType;
+import org.misaka.api.common.network.packet.Serverbound;
+import org.misaka.api.server.network.ServerReceiveContext;
 
 import java.util.*;
 
@@ -102,6 +98,9 @@ public final class CurrentRecharge extends Skill {
     @Override
     public void initServer(MinecraftServerContext context) {
         MisakaNetworkServer.NETWORK_MANAGER.register(Server.class);
+    }
+
+    private sealed interface ChargeTarget {
     }
 
     public static final class Client {
@@ -165,8 +164,8 @@ public final class CurrentRecharge extends Skill {
         }
 
         @SubscribePacket
-        public static void handle(StartPacket packet) {
-            var player = packet.getPacketListener().getPlayer();
+        public static void handle(StartPacket packet, ServerReceiveContext received) {
+            var player = received.player();
             migrateLegacySkill(player);
             if (ACTIVE.containsKey(player)) return;
 
@@ -179,8 +178,8 @@ public final class CurrentRecharge extends Skill {
         }
 
         @SubscribePacket
-        public static void handle(StopPacket packet) {
-            var context = ACTIVE.get(packet.getPacketListener().getPlayer());
+        public static void handle(StopPacket packet, ServerReceiveContext received) {
+            var context = ACTIVE.get(received.player());
             if (context != null) context.end();
         }
 
@@ -193,7 +192,7 @@ public final class CurrentRecharge extends Skill {
         }
 
         public static ServerContext startProgramCharge(ServerPlayer player, @Nullable LivingEntity entity,
-                @Nullable BlockPos block, @Nullable ProgramProjection projection) {
+                                                       @Nullable BlockPos block, @Nullable ProgramProjection projection) {
             var context = new ProgramChargeContext(player, entity, block, projection);
             AbilitySystemServer.registerContext(context);
             context.setChanneling(true);
@@ -218,7 +217,7 @@ public final class CurrentRecharge extends Skill {
         }
 
         public static ServerContext startProjectedSignal(ServerPlayer player, List<ProgramProjection> targets,
-                                                          int duration) {
+                                                         int duration) {
             var level = targets.getFirst().level();
             var blocks = targets.stream().map(target -> {
                 var pos = target.requireBlock(player);
@@ -557,9 +556,8 @@ public final class CurrentRecharge extends Skill {
         }
     }
 
-    private sealed interface ChargeTarget {}
-
-    private record EntityCharge(LivingEntity entity) implements ChargeTarget {}
+    private record EntityCharge(LivingEntity entity) implements ChargeTarget {
+    }
 
     private record BlockCharge(BlockPos pos, @Nullable Direction side) implements ChargeTarget {
         private BlockCharge {
@@ -580,31 +578,19 @@ public final class CurrentRecharge extends Skill {
         }
     }
 
-    @PacketTarget(ThreadType.SERVER)
-    public static final class StartPacket extends Packet<ServerGamePacketListenerImpl, StartPacket> {
+    public static final class StartPacket implements Serverbound {
         public static final StartPacket INSTANCE = new StartPacket();
         public static final StreamCodec<ByteBuf, StartPacket> CODEC = StreamCodec.unit(INSTANCE);
 
         private StartPacket() {
         }
-
-        @Override
-        public PacketType<ServerGamePacketListenerImpl, StartPacket> getPacketType() {
-            return PacketTypes.CURRENT_RECHARGE_START.get();
-        }
     }
 
-    @PacketTarget(ThreadType.SERVER)
-    public static final class StopPacket extends Packet<ServerGamePacketListenerImpl, StopPacket> {
+    public static final class StopPacket implements Serverbound {
         public static final StopPacket INSTANCE = new StopPacket();
         public static final StreamCodec<ByteBuf, StopPacket> CODEC = StreamCodec.unit(INSTANCE);
 
         private StopPacket() {
-        }
-
-        @Override
-        public PacketType<ServerGamePacketListenerImpl, StopPacket> getPacketType() {
-            return PacketTypes.CURRENT_RECHARGE_STOP.get();
         }
     }
 }

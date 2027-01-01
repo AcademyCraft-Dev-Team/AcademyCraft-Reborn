@@ -12,15 +12,6 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 
 class RuntimeHookActivationTest {
-    @Test
-    void processorsSignalTheirRuntimeOnlyOnceInTheGameLayer() throws IOException {
-        check(TemporalInputTransformer.RUNTIME, "markInputHookActive", TemporalInputTransformer::apply);
-        check("org/academy/internal/server/time/TemporalBoundaryProtection", "markBoundaryHookActive",
-                TemporalBoundaryTransformer::apply);
-        check(ExternalAttachmentFieldTransformer.GUARD, "markBytecodeHookActive",
-                node -> ExternalAttachmentFieldTransformer.apply(node, new ExternalAttachmentFieldIndex()));
-    }
-
     private static void check(String name, String marker, Consumer<ClassNode> apply) throws IOException {
         var node = new ClassNode();
         try (var stream = RuntimeHookActivationTest.class.getResourceAsStream("/" + name + ".class")) {
@@ -39,5 +30,14 @@ class RuntimeHookActivationTest {
             }
         }
         assertEquals(1, calls, name);
+    }
+
+    @Test
+    void processorsSignalTheirRuntimeOnlyOnceInTheGameLayer() throws IOException {
+        check(TemporalInputTransformer.RUNTIME, "markInputHookActive", TemporalInputTransformer::apply);
+        check("org/academy/internal/server/time/TemporalBoundaryProtection", "markBoundaryHookActive",
+                TemporalBoundaryTransformer::apply);
+        check(ExternalAttachmentFieldTransformer.GUARD, "markBytecodeHookActive",
+                node -> ExternalAttachmentFieldTransformer.apply(node, new ExternalAttachmentFieldIndex()));
     }
 }

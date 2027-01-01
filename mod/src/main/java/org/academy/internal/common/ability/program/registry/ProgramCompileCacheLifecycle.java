@@ -10,21 +10,31 @@ import org.jspecify.annotations.Nullable;
 
 @EventBusSubscriber
 final class ProgramCompileCacheLifecycle {
-    private ProgramCompileCacheLifecycle() {}
+    private ProgramCompileCacheLifecycle() {
+    }
 
-    static void clearAll() { AbilityProgramDefinitions.all().forEach(AbilityProgramDefinition::clearCompilationCache); }
+    static void clearAll() {
+        AbilityProgramDefinitions.all().forEach(AbilityProgramDefinition::clearCompilationCache);
+    }
 
     @SubscribeEvent
-    static void serverStopped(@Nullable ServerStoppedEvent ignored) { clearAll(); }
+    static void serverStopped(@Nullable ServerStoppedEvent ignored) {
+        clearAll();
+    }
 
     @EventBusSubscriber(value = Dist.CLIENT)
     static final class Client {
-        private Client() {}
+        private Client() {
+        }
 
         @SubscribeEvent
-        static void loggedOut(ClientPlayerNetworkEvent.@Nullable LoggingOut ignored) { clearAll(); }
+        static void loggedOut(ClientPlayerNetworkEvent.@Nullable LoggingOut ignored) {
+            clearAll();
+        }
 
         @SubscribeEvent
-        static void stopped(@Nullable ClientStoppedEvent ignored) { clearAll(); }
+        static void stopped(@Nullable ClientStoppedEvent ignored) {
+            clearAll();
+        }
     }
 }

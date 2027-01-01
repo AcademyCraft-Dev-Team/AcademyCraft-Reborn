@@ -1,15 +1,16 @@
 package org.academy.api.common.structure;
 
-import static org.academy.AcademyCraft.STRUCTURES;
-
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 
 import java.util.Optional;
 import java.util.UUID;
 
+import static org.academy.AcademyCraft.STRUCTURES;
+
 public final class StructureTransactions {
-    private StructureTransactions() {}
+    private StructureTransactions() {
+    }
 
     public static StructureCaptureResult capture(ServerLevel host, StructureCaptureRequest request) {
         return STRUCTURES.world().capture(host, request);

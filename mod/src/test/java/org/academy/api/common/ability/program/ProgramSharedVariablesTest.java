@@ -1,8 +1,6 @@
 package org.academy.api.common.ability.program;
 
 import com.google.gson.Gson;
-import org.academy.api.common.ability.program.ProgramValue;
-import org.academy.api.common.ability.program.ProgramValueTypes;
 import org.academy.internal.server.world.level.storage.PlayerData;
 import org.junit.jupiter.api.Test;
 

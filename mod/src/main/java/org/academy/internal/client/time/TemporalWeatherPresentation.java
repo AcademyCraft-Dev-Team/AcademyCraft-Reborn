@@ -16,13 +16,14 @@ import java.util.function.LongConsumer;
 
 @EventBusSubscriber(Dist.CLIENT)
 public final class TemporalWeatherPresentation {
+    private static final TemporalAccumulator EFFECT_TICKS = new TemporalAccumulator();
     private static @Nullable ClientLevel level;
     private static double time;
     private static double rate = 1.0D;
     private static long effectsTime;
-    private static final TemporalAccumulator EFFECT_TICKS = new TemporalAccumulator();
 
-    private TemporalWeatherPresentation() {}
+    private TemporalWeatherPresentation() {
+    }
 
     public static double sample(ClientLevel current, float partialTick) {
         return current == level ? time + partialTick * rate : current.getGameTime() + (double) partialTick;

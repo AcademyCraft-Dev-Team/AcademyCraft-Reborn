@@ -11,7 +11,8 @@ import java.util.PriorityQueue;
 import java.util.function.Predicate;
 
 public final class DamagePathRegion {
-    private DamagePathRegion() {}
+    private DamagePathRegion() {
+    }
 
     public static AABB bounds(Vec3 start, Vec3 end, double radius) {
         return new AABB(start, end).inflate(radius + 1.0e-6);
@@ -39,8 +40,11 @@ public final class DamagePathRegion {
         return lo;
     }
 
-    public record Cell(BlockPos position, double entry) {}
-    private record Node(int x0, int y0, int z0, int x1, int y1, int z1, double entry) {}
+    public record Cell(BlockPos position, double entry) {
+    }
+
+    private record Node(int x0, int y0, int z0, int x1, int y1, int z1, double entry) {
+    }
 
     public static final class Cursor {
         private final Vec3 start, end;
@@ -55,7 +59,9 @@ public final class DamagePathRegion {
 
         public Cursor(Vec3 start, Vec3 end, double radius, AABB envelope, Predicate<AABB> intersects) {
             this.intersects = intersects;
-            this.start = start; this.end = end; this.radius = radius;
+            this.start = start;
+            this.end = end;
+            this.radius = radius;
             var region = bounds(start, end, radius);
             if (!region.intersects(envelope)) return;
             var area = region.intersect(envelope);
@@ -65,8 +71,13 @@ public final class DamagePathRegion {
                     Math.min(Mth.floor(area.maxZ), Mth.ceil(envelope.maxZ) - 1));
         }
 
-        public boolean hasNext() { return !pending.isEmpty(); }
-        public double frontier() { return pending.isEmpty() ? Double.POSITIVE_INFINITY : pending.peek().entry; }
+        public boolean hasNext() {
+            return !pending.isEmpty();
+        }
+
+        public double frontier() {
+            return pending.isEmpty() ? Double.POSITIVE_INFINITY : pending.peek().entry;
+        }
 
         public @Nullable Cell step() {
             var n = pending.remove();
@@ -74,13 +85,16 @@ public final class DamagePathRegion {
             if (dx == 0 && dy == 0 && dz == 0) return new Cell(new BlockPos(n.x0, n.y0, n.z0), n.entry);
             if (dx >= dy && dx >= dz) {
                 int m = n.x0 + dx / 2;
-                offer(n.x0, n.y0, n.z0, m, n.y1, n.z1); offer(m + 1, n.y0, n.z0, n.x1, n.y1, n.z1);
+                offer(n.x0, n.y0, n.z0, m, n.y1, n.z1);
+                offer(m + 1, n.y0, n.z0, n.x1, n.y1, n.z1);
             } else if (dy >= dz) {
                 int m = n.y0 + dy / 2;
-                offer(n.x0, n.y0, n.z0, n.x1, m, n.z1); offer(n.x0, m + 1, n.z0, n.x1, n.y1, n.z1);
+                offer(n.x0, n.y0, n.z0, n.x1, m, n.z1);
+                offer(n.x0, m + 1, n.z0, n.x1, n.y1, n.z1);
             } else {
                 int m = n.z0 + dz / 2;
-                offer(n.x0, n.y0, n.z0, n.x1, n.y1, m); offer(n.x0, n.y0, m + 1, n.x1, n.y1, n.z1);
+                offer(n.x0, n.y0, n.z0, n.x1, n.y1, m);
+                offer(n.x0, n.y0, m + 1, n.x1, n.y1, n.z1);
             }
             return null;
         }

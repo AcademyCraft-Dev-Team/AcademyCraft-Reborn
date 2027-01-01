@@ -23,8 +23,10 @@ final class RepairVisualTimeline {
         int patches = 0;
         if ((parts & (RepairVisualParts.BODY | RepairVisualParts.CHEST)) != 0) patches |= 1;
         if ((parts & RepairVisualParts.HEAD) != 0) patches |= 1 << 1;
-        if ((parts & (RepairVisualParts.BODY | (rightMainArm ? RepairVisualParts.MAIN_HAND : RepairVisualParts.OFF_HAND))) != 0) patches |= 1 << 2;
-        if ((parts & (RepairVisualParts.BODY | (rightMainArm ? RepairVisualParts.OFF_HAND : RepairVisualParts.MAIN_HAND))) != 0) patches |= 1 << 3;
+        if ((parts & (RepairVisualParts.BODY | (rightMainArm ? RepairVisualParts.MAIN_HAND : RepairVisualParts.OFF_HAND))) != 0)
+            patches |= 1 << 2;
+        if ((parts & (RepairVisualParts.BODY | (rightMainArm ? RepairVisualParts.OFF_HAND : RepairVisualParts.MAIN_HAND))) != 0)
+            patches |= 1 << 3;
         if ((parts & (RepairVisualParts.LEGS | RepairVisualParts.FEET)) != 0) patches |= (1 << 4) | (1 << 5);
         return patches;
     }

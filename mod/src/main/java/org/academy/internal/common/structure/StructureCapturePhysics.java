@@ -12,16 +12,20 @@ import java.util.List;
 public final class StructureCapturePhysics {
     public static final double DEFAULT_MARGIN = 6.0;
 
-    private StructureCapturePhysics() {}
+    private StructureCapturePhysics() {
+    }
 
     public static @Nullable AABB regionBounds(ServerLevel level, @Nullable List<BlockPos> positions) {
         if (positions == null || positions.isEmpty()) return null;
         int minX = Integer.MAX_VALUE, minY = Integer.MAX_VALUE, minZ = Integer.MAX_VALUE;
         int maxX = Integer.MIN_VALUE, maxY = Integer.MIN_VALUE, maxZ = Integer.MIN_VALUE;
         for (var position : positions) {
-            minX = Math.min(minX, position.getX()); maxX = Math.max(maxX, position.getX());
-            minY = Math.min(minY, position.getY()); maxY = Math.max(maxY, position.getY());
-            minZ = Math.min(minZ, position.getZ()); maxZ = Math.max(maxZ, position.getZ());
+            minX = Math.min(minX, position.getX());
+            maxX = Math.max(maxX, position.getX());
+            minY = Math.min(minY, position.getY());
+            maxY = Math.max(maxY, position.getY());
+            minZ = Math.min(minZ, position.getZ());
+            maxZ = Math.max(maxZ, position.getZ());
         }
         var required = new AABB(minX, minY, minZ, maxX + 1.0, maxY + 1.0, maxZ + 1.0);
         double marginX = Math.min(DEFAULT_MARGIN, (StructurePhysics.MAX_REGION_AXIS - required.getXsize()) / 2.0);

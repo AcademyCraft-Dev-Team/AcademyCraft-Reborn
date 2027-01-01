@@ -19,9 +19,7 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.concurrent.atomic.AtomicInteger;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertNotNull;
-import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.junit.jupiter.api.Assertions.*;
 
 class MixinEntityGetterTest {
     @Test
@@ -54,7 +52,8 @@ class MixinEntityGetterTest {
             }
         };
 
-        var result = handler.invoke(new MixinEntityGetter() {}, builder, originalShape, original,
+        var result = handler.invoke(new MixinEntityGetter() {
+                                    }, builder, originalShape, original,
                 null, new AABB(0, 0, 0, 4, 4, 4), null, query);
 
         assertSame(builder, result);

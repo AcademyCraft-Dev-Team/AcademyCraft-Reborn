@@ -80,7 +80,8 @@ public final class ProgramFactorAlgebra {
                             case "modulo" -> left % right;
                             case "power" -> Math.pow(left, right);
                             case "root" -> root(left, right);
-                            default -> throw new ProgramActionFailure(ProgramVmDiagnostic.NUMERIC_OPERATOR_UNKNOWN, "operator", null);
+                            default ->
+                                    throw new ProgramActionFailure(ProgramVmDiagnostic.NUMERIC_OPERATOR_UNKNOWN, "operator", null);
                         });
                     }),
             value("logic/factor_numeric_compare", OPERATOR, "equal",
@@ -101,7 +102,8 @@ public final class ProgramFactorAlgebra {
                     (context, config, inputs) -> {
                         double lower = number(inputs, "lower", config.lower());
                         double upper = number(inputs, "upper", config.upper());
-                        if (lower > upper) throw new ProgramActionFailure(ProgramVmDiagnostic.RANDOM_BOUNDS_REVERSED, "upper", null);
+                        if (lower > upper)
+                            throw new ProgramActionFailure(ProgramVmDiagnostic.RANDOM_BOUNDS_REVERSED, "upper", null);
                         double weight = lower == upper ? 0 : ThreadLocalRandom.current().nextDouble();
                         double value = lower * (1 - weight) + upper * weight;
                         return number("value", config.roundDown() ? Math.floor(value) : value);
@@ -142,7 +144,8 @@ public final class ProgramFactorAlgebra {
                     })
     );
 
-    private ProgramFactorAlgebra() {}
+    private ProgramFactorAlgebra() {
+    }
 
     public static void registerTypes(Map<Identifier, ProgramNodeType<?>> types) {
         ENTRIES.forEach(entry -> types.put(entry.id(), entry));
@@ -217,7 +220,7 @@ public final class ProgramFactorAlgebra {
     }
 
     private static <C> ProgramFactorNodes.Entry<C> filter(String path, Codec<C> codec, C defaults,
-            List<ProgramPortDefinition> options, BiFunction<C, ProgramInputView, Predicate<Entity>> predicate) {
+                                                          List<ProgramPortDefinition> options, BiFunction<C, ProgramInputView, Predicate<Entity>> predicate) {
         var ports = new ArrayList<>(options);
         ports.addFirst(requiredInput("collection", FACTOR_COLLECTION));
         return new ProgramFactorNodes.Entry<>(path, codec, defaults,
@@ -243,7 +246,7 @@ public final class ProgramFactorAlgebra {
     }
 
     private static <C> ProgramFactorNodes.Entry<C> value(String path, Codec<C> codec, C defaults,
-            Function<C, ProgramNodeSchema> schemas, ProgramNodeExecutor<C> executor) {
+                                                         Function<C, ProgramNodeSchema> schemas, ProgramNodeExecutor<C> executor) {
         return new ProgramFactorNodes.Entry<>(path, codec, defaults, schemas, ProgramNodeRole.VALUE,
                 ProgramNodePurity.PURE, executor);
     }

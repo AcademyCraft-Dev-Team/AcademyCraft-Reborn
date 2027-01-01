@@ -1,8 +1,5 @@
 package org.academy.addon.common.mentalout.control;
 
-import org.academy.addon.common.mentalout.control.MentalIntrusionManager;
-import org.academy.addon.common.mentalout.control.PlayerControlSessionManager;
-
 import io.netty.buffer.Unpooled;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.world.InteractionHand;
@@ -11,6 +8,7 @@ import org.academy.api.common.entitycontrol.*;
 import org.junit.jupiter.api.Test;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Stream;
@@ -18,6 +16,21 @@ import java.util.stream.Stream;
 import static org.junit.jupiter.api.Assertions.*;
 
 class PlayerControlProtocolTest {
+    private static PlayerControlSessionManager.TargetViewState view(int slot, float health, int remaining) {
+        return new PlayerControlSessionManager.TargetViewState(Collections.nCopies(9, ItemStack.EMPTY),
+                slot, ItemStack.EMPTY, health, 20, 0, 0, 20, 1, 100, 200, 0, 1, 1,
+                true, InteractionHand.MAIN_HAND, remaining);
+    }
+
+    @Test
+    void repeatedViewIgnoresObjectIdentityAndIncludesHudAndHandChanges() {
+        var baseline = view(1, 10f, 3);
+        assertTrue(baseline.sameContent(view(1, 10f, 3)));
+        assertFalse(baseline.sameContent(view(2, 10f, 3)));
+        assertFalse(baseline.sameContent(view(1, 9.5f, 3)));
+        assertFalse(baseline.sameContent(view(1, 10f, 2)));
+    }
+
     @Test
     void serverFallbackStartsWithoutSubjectHandshakeOrAfterAppliedFramesStall() {
         assertFalse(PlayerControlSessionManager.shouldUseServerFallback(false, 2L, 1L));

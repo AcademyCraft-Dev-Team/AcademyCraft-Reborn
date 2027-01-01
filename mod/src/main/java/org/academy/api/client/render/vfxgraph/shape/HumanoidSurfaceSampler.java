@@ -45,6 +45,54 @@ public final class HumanoidSurfaceSampler implements SurfaceSampler {
                 && player.getSkin().model() == PlayerModelType.SLIM;
     }
 
+    static void nearestOnBox(Vector3f point, Vector3f min, Vector3f max, Vector3f out) {
+        var x = Math.clamp(point.x, min.x, max.x);
+        var y = Math.clamp(point.y, min.y, max.y);
+        var z = Math.clamp(point.z, min.z, max.z);
+        if (x != point.x || y != point.y || z != point.z) {
+            out.set(x, y, z);
+            return;
+        }
+        out.set(min.x, y, z);
+        var best = point.x - min.x;
+        var distance = max.x - point.x;
+        if (distance < best) {
+            best = distance;
+            out.set(max.x, y, z);
+        }
+        distance = point.y - min.y;
+        if (distance < best) {
+            best = distance;
+            out.set(x, min.y, z);
+        }
+        distance = max.y - point.y;
+        if (distance < best) {
+            best = distance;
+            out.set(x, max.y, z);
+        }
+        distance = point.z - min.z;
+        if (distance < best) {
+            best = distance;
+            out.set(x, y, min.z);
+        }
+        distance = max.z - point.z;
+        if (distance < best) {
+            out.set(x, y, max.z);
+        }
+    }
+
+    static void armBounds(boolean right, boolean slim, Vector3f min, Vector3f max) {
+        var sourceMin = slim ? SLIM_MIN : WIDE_MIN;
+        var sourceMax = slim ? SLIM_MAX : WIDE_MAX;
+        var part = right ? HumanoidSurfacePose.RIGHT_ARM : HumanoidSurfacePose.LEFT_ARM;
+        min.set(sourceMin[part]);
+        max.set(sourceMax[part]);
+    }
+
+    private static Vector3f vector(float x, float y, float z) {
+        return new Vector3f(x, y, z).div(16f);
+    }
+
     @Override
     public int slotCount() {
         var items = itemTriangleCount();
@@ -153,53 +201,5 @@ public final class HumanoidSurfaceSampler implements SurfaceSampler {
         adjustedRoot.m31(adjustedRoot.m31() + (float) (camera.y - position.y));
         adjustedRoot.m32(adjustedRoot.m32() + (float) (camera.z - position.z));
         return true;
-    }
-
-    static void nearestOnBox(Vector3f point, Vector3f min, Vector3f max, Vector3f out) {
-        var x = Math.clamp(point.x, min.x, max.x);
-        var y = Math.clamp(point.y, min.y, max.y);
-        var z = Math.clamp(point.z, min.z, max.z);
-        if (x != point.x || y != point.y || z != point.z) {
-            out.set(x, y, z);
-            return;
-        }
-        out.set(min.x, y, z);
-        var best = point.x - min.x;
-        var distance = max.x - point.x;
-        if (distance < best) {
-            best = distance;
-            out.set(max.x, y, z);
-        }
-        distance = point.y - min.y;
-        if (distance < best) {
-            best = distance;
-            out.set(x, min.y, z);
-        }
-        distance = max.y - point.y;
-        if (distance < best) {
-            best = distance;
-            out.set(x, max.y, z);
-        }
-        distance = point.z - min.z;
-        if (distance < best) {
-            best = distance;
-            out.set(x, y, min.z);
-        }
-        distance = max.z - point.z;
-        if (distance < best) {
-            out.set(x, y, max.z);
-        }
-    }
-
-    static void armBounds(boolean right, boolean slim, Vector3f min, Vector3f max) {
-        var sourceMin = slim ? SLIM_MIN : WIDE_MIN;
-        var sourceMax = slim ? SLIM_MAX : WIDE_MAX;
-        var part = right ? HumanoidSurfacePose.RIGHT_ARM : HumanoidSurfacePose.LEFT_ARM;
-        min.set(sourceMin[part]);
-        max.set(sourceMax[part]);
-    }
-
-    private static Vector3f vector(float x, float y, float z) {
-        return new Vector3f(x, y, z).div(16f);
     }
 }

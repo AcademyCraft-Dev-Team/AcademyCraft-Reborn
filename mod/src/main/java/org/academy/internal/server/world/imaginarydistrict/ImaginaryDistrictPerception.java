@@ -111,7 +111,8 @@ public final class ImaginaryDistrictPerception {
         }
         try {
             blocks.removeIf(excluded::contains);
-        } catch (UnsupportedOperationException ignored) { }
+        } catch (UnsupportedOperationException ignored) {
+        }
     }
 
     @SubscribeEvent(priority = EventPriority.HIGHEST)

@@ -28,6 +28,30 @@ class InputSystemModifierCanonicalTest {
     private static final int LEFT_ALT = SDLKeycode.SDL_KMOD_LALT;
     private static final int RIGHT_ALT = SDLKeycode.SDL_KMOD_RALT;
 
+    private static void pressKey(int key) {
+        keyboardState().put(key, InputConstants.PRESS);
+    }
+
+    private static void releaseNKey() {
+        keyboardState().put(InputConstants.KEY_N, InputConstants.RELEASE);
+    }
+
+    @SuppressWarnings("unchecked")
+    private static Map<Integer, Integer> keyboardState() {
+        try {
+            var field = InputSystem.class.getDeclaredField("KEYBOARD_STATE");
+            field.setAccessible(true);
+            return (Map<Integer, Integer>) field.get(null);
+        } catch (ReflectiveOperationException e) {
+            throw new RuntimeException(e);
+        }
+    }
+
+    private static void clearState() {
+        keyboardState().clear();
+        InputSystem.clearModifierSnapshotsForTesting();
+    }
+
     @Test
     void sideBitsRecomposeCombinedMasks() {
         assertEquals(InputConstants.MOD_SHIFT, LEFT_SHIFT | RIGHT_SHIFT);
@@ -237,29 +261,5 @@ class InputSystemModifierCanonicalTest {
                 InputConstants.RELEASE, InputConstants.MOD_SHIFT);
 
         assertEquals(1, stops.get());
-    }
-
-    private static void pressKey(int key) {
-        keyboardState().put(key, InputConstants.PRESS);
-    }
-
-    private static void releaseNKey() {
-        keyboardState().put(InputConstants.KEY_N, InputConstants.RELEASE);
-    }
-
-    @SuppressWarnings("unchecked")
-    private static Map<Integer, Integer> keyboardState() {
-        try {
-            var field = InputSystem.class.getDeclaredField("KEYBOARD_STATE");
-            field.setAccessible(true);
-            return (Map<Integer, Integer>) field.get(null);
-        } catch (ReflectiveOperationException e) {
-            throw new RuntimeException(e);
-        }
-    }
-
-    private static void clearState() {
-        keyboardState().clear();
-        InputSystem.clearModifierSnapshotsForTesting();
     }
 }

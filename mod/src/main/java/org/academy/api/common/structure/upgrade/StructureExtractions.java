@@ -1,12 +1,12 @@
 package org.academy.api.common.structure.upgrade;
 
-import static org.academy.AcademyCraft.STRUCTURES;
-
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.Entity;
 import org.academy.api.common.structure.StructureRef;
 
 import java.util.Optional;
+
+import static org.academy.AcademyCraft.STRUCTURES;
 
 public final class StructureExtractions {
     private StructureExtractions() {

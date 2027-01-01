@@ -33,13 +33,16 @@ public final class TemporalTimelineCommandGameTests {
     private static final Identifier TYPE = AcademyCraft.academy("temporal_timeline_commands");
     private static final String PREFIX = "academy debug tick timeline ";
 
-    private TemporalTimelineCommandGameTests() {}
+    private TemporalTimelineCommandGameTests() {
+    }
 
-    @SubscribeEvent public static void registerType(RegisterEvent event) {
+    @SubscribeEvent
+    public static void registerType(RegisterEvent event) {
         event.register(Registries.TEST_INSTANCE_TYPE, TYPE, () -> Instance.CODEC);
     }
 
-    @SubscribeEvent public static void registerTests(RegisterGameTestsEvent event) {
+    @SubscribeEvent
+    public static void registerTests(RegisterGameTestsEvent event) {
         var environment = event.registerEnvironment(TYPE, new TestEnvironmentDefinition.AllOf(List.of()));
         event.registerTest(AcademyCraft.academy("time_timeline_commands"), new Instance(GameTestData.of(
                 environment, Identifier.withDefaultNamespace("empty"), 40, 0, true,
@@ -70,11 +73,11 @@ public final class TemporalTimelineCommandGameTests {
                 helper.assertTrue(dispatcher.execute(PREFIX + "record dimension", source) == 0,
                         "Overlapping dimension recording was accepted");
                 helper.assertTrue(dispatcher.execute(PREFIX + "close", source) == 0
-                        && dispatcher.execute(PREFIX + "id " + owned.id() + " close", source) == 0,
+                                && dispatcher.execute(PREFIX + "id " + owned.id() + " close", source) == 0,
                         "An ambiguous or foreign timeline was closed");
                 helper.assertTrue(dispatcher.execute(selected + "pause", source) == 1
-                        && service.effectiveScale(level, first, TemporalChannel.BLOCK_ENTITY) == 0
-                        && service.effectiveScale(level, second, TemporalChannel.BLOCK_ENTITY) == 1,
+                                && service.effectiveScale(level, first, TemporalChannel.BLOCK_ENTITY) == 0
+                                && service.effectiveScale(level, second, TemporalChannel.BLOCK_ENTITY) == 1,
                         "Selected pause affected the wrong region");
                 helper.assertTrue(dispatcher.execute(selected + "close", source) == 1
                         && dispatcher.execute(selected + "close", source) == 0
@@ -82,10 +85,10 @@ public final class TemporalTimelineCommandGameTests {
                         && owned.mode() == TemporalTimeline.Mode.RECORDING, "Invalid ID fell back to another timeline");
             }
             helper.assertTrue(dispatcher.execute(PREFIX + "record dimension world", source) == 1
-                    && dispatcher.execute(PREFIX + "pause", source) == 1
-                    && service.effectiveScale(level, second, TemporalChannel.BLOCK_ENTITY) == 0
-                    && dispatcher.execute(PREFIX + "close", source) == 1
-                    && service.effectiveScale(level, second, TemporalChannel.BLOCK_ENTITY) == 1,
+                            && dispatcher.execute(PREFIX + "pause", source) == 1
+                            && service.effectiveScale(level, second, TemporalChannel.BLOCK_ENTITY) == 0
+                            && dispatcher.execute(PREFIX + "close", source) == 1
+                            && service.effectiveScale(level, second, TemporalChannel.BLOCK_ENTITY) == 1,
                     "Dimension recording or legacy controls failed");
             helper.succeed();
         } catch (CommandSyntaxException exception) {
@@ -99,9 +102,24 @@ public final class TemporalTimelineCommandGameTests {
 
     private static final class Instance extends GameTestInstance {
         private static final MapCodec<Instance> CODEC = TestData.CODEC.xmap(Instance::new, Instance::info);
-        private Instance(TestData<Holder<TestEnvironmentDefinition<?>>> info) { super(info); }
-        @Override public void run(GameTestHelper helper) { verify(helper); }
-        @Override public MapCodec<? extends GameTestInstance> codec() { return CODEC; }
-        @Override protected MutableComponent typeDescription() { return Component.literal("Timeline debug controls"); }
+
+        private Instance(TestData<Holder<TestEnvironmentDefinition<?>>> info) {
+            super(info);
+        }
+
+        @Override
+        public void run(GameTestHelper helper) {
+            verify(helper);
+        }
+
+        @Override
+        public MapCodec<? extends GameTestInstance> codec() {
+            return CODEC;
+        }
+
+        @Override
+        protected MutableComponent typeDescription() {
+            return Component.literal("Timeline debug controls");
+        }
     }
 }

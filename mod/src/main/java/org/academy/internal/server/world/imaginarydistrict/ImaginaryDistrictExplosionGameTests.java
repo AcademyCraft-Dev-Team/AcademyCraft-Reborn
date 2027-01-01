@@ -39,7 +39,8 @@ import java.util.*;
 public final class ImaginaryDistrictExplosionGameTests {
     private static final Identifier ID = AcademyCraft.academy("imaginary_district_explosion");
 
-    private ImaginaryDistrictExplosionGameTests() {}
+    private ImaginaryDistrictExplosionGameTests() {
+    }
 
     @SubscribeEvent
     public static void registerType(RegisterEvent event) {
@@ -91,7 +92,7 @@ public final class ImaginaryDistrictExplosionGameTests {
         var templates = AttachmentTypes.IMAGINARY_DISTRICT_TEMPLATE_BLOCKS.get();
         var fragments = AttachmentTypes.IMAGINARY_DISTRICT_FRAGMENT.get();
         var oldTemplates = chunk.getExistingDataOrNull(templates);
-        var oldFragment = chunk.getExistingDataOrNull(fragments);
+        var oldFragment = chunk.getExistingData(fragments);
         var explosion = new ServerExplosion(level, null, null, null, Vec3.atCenterOf(template), 4.0F, false,
                 Explosion.BlockInteraction.DESTROY);
         var protectedBlocks = List.of(template, visible, pool, iron, field);
@@ -134,8 +135,7 @@ public final class ImaginaryDistrictExplosionGameTests {
         } finally {
             if (oldTemplates == null) chunk.removeData(templates);
             else chunk.setData(templates, oldTemplates);
-            if (oldFragment == null) chunk.removeData(fragments);
-            else chunk.setData(fragments, oldFragment);
+            oldFragment.ifPresentOrElse(value -> chunk.setData(fragments, value), () -> chunk.removeData(fragments));
         }
         helper.runAfterDelay(1, () -> {
             helper.assertTrue(level.destroyBlock(iron, false), "Temporary explosion protection leaked into the next tick");
@@ -145,9 +145,24 @@ public final class ImaginaryDistrictExplosionGameTests {
 
     private static final class Instance extends GameTestInstance {
         private static final MapCodec<Instance> CODEC = TestData.CODEC.xmap(Instance::new, Instance::info);
-        private Instance(TestData<Holder<TestEnvironmentDefinition<?>>> info) { super(info); }
-        @Override public void run(GameTestHelper helper) { verify(helper); }
-        @Override public MapCodec<? extends GameTestInstance> codec() { return CODEC; }
-        @Override protected MutableComponent typeDescription() { return Component.literal("Imaginary district explosion protection"); }
+
+        private Instance(TestData<Holder<TestEnvironmentDefinition<?>>> info) {
+            super(info);
+        }
+
+        @Override
+        public void run(GameTestHelper helper) {
+            verify(helper);
+        }
+
+        @Override
+        public MapCodec<? extends GameTestInstance> codec() {
+            return CODEC;
+        }
+
+        @Override
+        protected MutableComponent typeDescription() {
+            return Component.literal("Imaginary district explosion protection");
+        }
     }
 }

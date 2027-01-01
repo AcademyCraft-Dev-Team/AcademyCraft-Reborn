@@ -19,7 +19,20 @@ import java.util.Objects;
 import static org.junit.jupiter.api.Assertions.*;
 
 public class TemporalBoundaryTransformerTest {
-    @Test void incompleteMergedMetadataDoesNotIdentifyAForeignHandler() {
+    public static boolean immune;
+
+    private static void assertMissingSource(ClassNode node, MethodNode method) {
+        assertEquals(0, TemporalBoundaryTransformer.rewrite(node, m -> true, "Guard", "protect", -1,
+                source -> fail("Unexpected source: " + source)));
+        assertTrue(MixinInjectorMetadata.mergedSource(method).isEmpty());
+    }
+
+    public static CallbackInfo protect(CallbackInfo original) {
+        return Objects.requireNonNull(TemporalBoundaryProtection.protectCallback(original, immune));
+    }
+
+    @Test
+    void incompleteMergedMetadataDoesNotIdentifyAForeignHandler() {
         var node = new ClassNode();
         var method = new MethodNode(Opcodes.ACC_PUBLIC, "handler", "()V", null, null);
         node.methods.add(method);
@@ -30,18 +43,8 @@ public class TemporalBoundaryTransformerTest {
         assertMissingSource(node, method);
     }
 
-    private static void assertMissingSource(ClassNode node, MethodNode method) {
-        assertEquals(0, TemporalBoundaryTransformer.rewrite(node, m -> true, "Guard", "protect", -1,
-                source -> fail("Unexpected source: " + source)));
-        assertTrue(MixinInjectorMetadata.mergedSource(method).isEmpty());
-    }
-
-    public static boolean immune;
-    public static CallbackInfo protect(CallbackInfo original) {
-        return Objects.requireNonNull(TemporalBoundaryProtection.protectCallback(original, immune));
-    }
-
-    @Test void externalCancellationCannotStopProtectedBodyButOwnCancellationAndUnprotectedTicksRemain() throws Throwable {
+    @Test
+    void externalCancellationCannotStopProtectedBodyButOwnCancellationAndUnprotectedTicksRemain() throws Throwable {
         var node = new ClassNode();
         try (var input = Objects.requireNonNull(Sample.class.getResourceAsStream("TemporalBoundaryTransformerTest$Sample.class"))) {
             new ClassReader(input).accept(node, 0);
@@ -72,7 +75,8 @@ public class TemporalBoundaryTransformerTest {
         assertEquals(1, type.getMethod("unrelated").invoke(sample));
     }
 
-    @Test void callbackIsolationDoesNotLeakCancelledStateToLaterOwnedHooks() {
+    @Test
+    void callbackIsolationDoesNotLeakCancelledStateToLaterOwnedHooks() {
         var original = new CallbackInfo("tick", true);
         var proxy = TemporalBoundaryProtection.protectCallback(original, true);
         assertNotNull(proxy);
@@ -84,7 +88,8 @@ public class TemporalBoundaryTransformerTest {
         assertTrue(original.isCancelled());
     }
 
-    @Test void existingMixinGuardIsUpgradedInPlaceInsteadOfWrappingTwice() {
+    @Test
+    void existingMixinGuardIsUpgradedInPlaceInsteadOfWrappingTwice() {
         var node = new ClassNode();
         node.name = "net/minecraft/client/KeyboardHandler";
         var callback = "Lorg/spongepowered/asm/mixin/injection/callback/CallbackInfo;";
@@ -110,7 +115,10 @@ public class TemporalBoundaryTransformerTest {
 
     public static class Sample {
         private int count;
-        public Sample() {}
+
+        public Sample() {
+        }
+
         public int boundary(boolean ownedCancellation) {
             count = 0;
             var ci = new CallbackInfo("boundary", true);
@@ -121,6 +129,7 @@ public class TemporalBoundaryTransformerTest {
             count += 100;
             return count;
         }
+
         public int unrelated() {
             count = 0;
             var ci = new CallbackInfo("unrelated", true);
@@ -128,7 +137,14 @@ public class TemporalBoundaryTransformerTest {
             if (ci.isCancelled()) return count;
             return count + 100;
         }
-        private void ownHook(boolean cancel, CallbackInfo ci) { if (cancel) ci.cancel(); }
-        private void unknownAddonHook(CallbackInfo ci) { count++; ci.cancel(); }
+
+        private void ownHook(boolean cancel, CallbackInfo ci) {
+            if (cancel) ci.cancel();
+        }
+
+        private void unknownAddonHook(CallbackInfo ci) {
+            count++;
+            ci.cancel();
+        }
     }
 }

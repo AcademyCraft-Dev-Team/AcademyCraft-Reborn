@@ -21,46 +21,6 @@ import java.util.function.Consumer;
 
 public final class MisakaEquipmentItem extends Item implements AcademyEnergyItem {
     public static final int ENERGY_CAPACITY = 120_000;
-
-    public enum Kind implements MisakaEquipmentSlots.Kind {
-        ELECTRODE("calculation_assist_electrode", EquipmentSlot.HEAD, "necklace", 20, 1_000),
-        GOGGLES("electromagnetic_locking_goggles", EquipmentSlot.HEAD, "head", 15, 50),
-        BANDAGE("clockwork_bandage", EquipmentSlot.LEGS, "body", 30, 1_000);
-
-        public final Identifier id;
-        public final EquipmentSlot armorSlot;
-        public final String curioSlot;
-        public final int energyPerTick;
-        public final float maxMskPerSecond;
-
-        Kind(String name, EquipmentSlot armorSlot, String curioSlot, int energyPerTick, float maxMskPerSecond) {
-            id = AcademyCraft.academy(name);
-            this.armorSlot = armorSlot;
-            this.curioSlot = curioSlot;
-            this.energyPerTick = energyPerTick;
-            this.maxMskPerSecond = maxMskPerSecond;
-        }
-
-        public String descriptionId() {
-            return "item.academy." + id.getPath();
-        }
-
-        @Override
-        public EquipmentSlot armorSlot() {
-            return armorSlot;
-        }
-
-        @Override
-        public String curioSlot() {
-            return curioSlot;
-        }
-
-        @Override
-        public boolean matches(ItemStack stack) {
-            return stack.getItem() instanceof MisakaEquipmentItem item && item.kind() == this;
-        }
-    }
-
     private final Kind kind;
 
     public MisakaEquipmentItem(Properties properties, Kind kind) {
@@ -71,10 +31,6 @@ public final class MisakaEquipmentItem extends Item implements AcademyEnergyItem
         this.kind = kind;
     }
 
-    public Kind kind() {
-        return kind;
-    }
-
     public static boolean enabled(ItemStack stack) {
         return stack.getOrDefault(ItemDataComponents.EQUIPMENT_ENABLED.get(), false);
     }
@@ -83,6 +39,10 @@ public final class MisakaEquipmentItem extends Item implements AcademyEnergyItem
         if (stack.getItem() instanceof MisakaEquipmentItem) {
             stack.set(ItemDataComponents.EQUIPMENT_ENABLED.get(), enabled);
         }
+    }
+
+    public Kind kind() {
+        return kind;
     }
 
     @Override
@@ -126,9 +86,20 @@ public final class MisakaEquipmentItem extends Item implements AcademyEnergyItem
         return extracted;
     }
 
-    @Override public boolean isBarVisible(ItemStack stack) { return true; }
-    @Override public int getBarWidth(ItemStack stack) { return Math.round(13f * getEnergyStored(stack) / ENERGY_CAPACITY); }
-    @Override public int getBarColor(ItemStack stack) { return 0x72D9E6; }
+    @Override
+    public boolean isBarVisible(ItemStack stack) {
+        return true;
+    }
+
+    @Override
+    public int getBarWidth(ItemStack stack) {
+        return Math.round(13f * getEnergyStored(stack) / ENERGY_CAPACITY);
+    }
+
+    @Override
+    public int getBarColor(ItemStack stack) {
+        return 0x72D9E6;
+    }
 
     @Override
     public void appendHoverText(ItemStack stack, TooltipContext context, TooltipDisplay display,
@@ -139,5 +110,44 @@ public final class MisakaEquipmentItem extends Item implements AcademyEnergyItem
                 kind.energyPerTick));
         tooltip.accept(Component.translatable(kind.descriptionId() + ".effect"));
         tooltip.accept(Component.translatable("tooltip.academy.equipment.controls"));
+    }
+
+    public enum Kind implements MisakaEquipmentSlots.Kind {
+        ELECTRODE("calculation_assist_electrode", EquipmentSlot.HEAD, "necklace", 20, 1_000),
+        GOGGLES("electromagnetic_locking_goggles", EquipmentSlot.HEAD, "head", 15, 50),
+        BANDAGE("clockwork_bandage", EquipmentSlot.LEGS, "body", 30, 1_000);
+
+        public final Identifier id;
+        public final EquipmentSlot armorSlot;
+        public final String curioSlot;
+        public final int energyPerTick;
+        public final float maxMskPerSecond;
+
+        Kind(String name, EquipmentSlot armorSlot, String curioSlot, int energyPerTick, float maxMskPerSecond) {
+            id = AcademyCraft.academy(name);
+            this.armorSlot = armorSlot;
+            this.curioSlot = curioSlot;
+            this.energyPerTick = energyPerTick;
+            this.maxMskPerSecond = maxMskPerSecond;
+        }
+
+        public String descriptionId() {
+            return "item.academy." + id.getPath();
+        }
+
+        @Override
+        public EquipmentSlot armorSlot() {
+            return armorSlot;
+        }
+
+        @Override
+        public String curioSlot() {
+            return curioSlot;
+        }
+
+        @Override
+        public boolean matches(ItemStack stack) {
+            return stack.getItem() instanceof MisakaEquipmentItem item && item.kind() == this;
+        }
     }
 }

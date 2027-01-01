@@ -6,16 +6,31 @@ import net.neoforged.neoforge.attachment.IAttachmentHolder;
 import org.jspecify.annotations.Nullable;
 
 import java.lang.reflect.Field;
-import java.util.HashMap;
-import java.util.HashSet;
-import java.util.List;
-import java.util.Map;
-import java.util.Set;
-import java.util.WeakHashMap;
+import java.util.*;
 import java.util.function.Function;
 
 final class ExternalFieldSnapshots {
     private final Map<IAttachmentHolder, Map<String, Snapshot>> players = new WeakHashMap<>();
+
+    private static @Nullable Snapshot capture(IAttachmentHolder player, String id,
+                                              Function<Identifier, @Nullable AttachmentType<?>> resolve)
+            throws IllegalAccessException {
+        var parsed = Identifier.tryParse(id);
+        if (parsed == null) return null;
+        var attachment = ExternalAttachmentFields.attachmentIdOf(parsed);
+        if (attachment == null) return null;
+        var type = resolve.apply(attachment);
+        if (type == null) return null;
+        var value = player.getExistingDataOrNull(type);
+        if (value == null || ExternalAttachmentFields.hasGuard(player, type, value, id)) return null;
+        for (var entry : ExternalAttachmentFields.fieldKeys(attachment, value).entrySet()) {
+            if (!id.equals(entry.getValue())) continue;
+            var field = ExternalAttachmentFields.declaredNumericFields(value.getClass()).get(entry.getKey());
+            if (field != null && field.get(value) instanceof Number baseline)
+                return new Snapshot(type, field, baseline);
+        }
+        return null;
+    }
 
     void forget(IAttachmentHolder player) {
         players.remove(player);
@@ -36,7 +51,8 @@ final class ExternalFieldSnapshots {
         if (snapshots != null) snapshots.keySet().retainAll(rules);
         Set<AttachmentType<?>> changed = null;
         for (var id : rules) {
-            if (id == null || !id.contains(":attachment/") || id.length() > ExternalAttachmentFields.MAX_FIELD_ID_LENGTH) continue;
+            if (id == null || !id.contains(":attachment/") || id.length() > ExternalAttachmentFields.MAX_FIELD_ID_LENGTH)
+                continue;
             try {
                 var snapshot = snapshots == null ? null : snapshots.get(id);
                 if (snapshot == null) {
@@ -53,25 +69,6 @@ final class ExternalFieldSnapshots {
         }
         if (snapshots != null && snapshots.isEmpty()) forget(player);
         if (changed != null) for (var type : changed) ExternalAttachmentFields.sync(player, type);
-    }
-
-    private static @Nullable Snapshot capture(IAttachmentHolder player, String id,
-                                              Function<Identifier, @Nullable AttachmentType<?>> resolve)
-            throws IllegalAccessException {
-        var parsed = Identifier.tryParse(id);
-        if (parsed == null) return null;
-        var attachment = ExternalAttachmentFields.attachmentIdOf(parsed);
-        if (attachment == null) return null;
-        var type = resolve.apply(attachment);
-        if (type == null) return null;
-        var value = player.getExistingDataOrNull(type);
-        if (value == null || ExternalAttachmentFields.hasGuard(player, type, value, id)) return null;
-        for (var entry : ExternalAttachmentFields.fieldKeys(attachment, value).entrySet()) {
-            if (!id.equals(entry.getValue())) continue;
-            var field = ExternalAttachmentFields.declaredNumericFields(value.getClass()).get(entry.getKey());
-            if (field != null && field.get(value) instanceof Number baseline) return new Snapshot(type, field, baseline);
-        }
-        return null;
     }
 
     private record Snapshot(AttachmentType<?> type, Field field, Number baseline) {

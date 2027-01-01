@@ -14,6 +14,10 @@ public interface StructureImpactFeed {
 
     StructureOperation.Result<Batch> drain(LaunchAccess access, Cursor cursor);
 
+    enum FirstImpactState {ARMED, CONSUMED, IMPACT_UNKNOWN, SETTLING}
+
+    enum TimingPrecision {STEP_FRACTION, SUBSTEP_ONLY, STEP_ONLY}
+
     record LaunchAuthority(ServerLevel host, UUID launchId, Optional<UUID> ownerId, Identifier policyId) {
         public LaunchAuthority {
             Objects.requireNonNull(host, "host");
@@ -36,12 +40,10 @@ public interface StructureImpactFeed {
     record Cursor(UUID launchId, long afterCursor, int maxReports) {
         public Cursor {
             Objects.requireNonNull(launchId, "launchId");
-            if (afterCursor < 0 || maxReports < 1 || maxReports > 4096) throw new IllegalArgumentException("Invalid cursor");
+            if (afterCursor < 0 || maxReports < 1 || maxReports > 4096)
+                throw new IllegalArgumentException("Invalid cursor");
         }
     }
-
-    enum FirstImpactState { ARMED, CONSUMED, IMPACT_UNKNOWN, SETTLING }
-    enum TimingPrecision { STEP_FRACTION, SUBSTEP_ONLY, STEP_ONLY }
 
     record Contact(StructureRef structure, UUID runtimeId, long geometryRevision,
                    long step, int substep, double timeFraction, TimingPrecision timingPrecision,
@@ -52,7 +54,8 @@ public interface StructureImpactFeed {
             Objects.requireNonNull(runtimeId, "runtimeId");
             Objects.requireNonNull(timingPrecision, "timingPrecision");
             Objects.requireNonNull(counterparty, "counterparty");
-            finite(worldPoint); finite(worldNormal);
+            finite(worldPoint);
+            finite(worldNormal);
             if (geometryRevision < 0 || step < 0 || substep < 0
                     || !Double.isFinite(timeFraction) || timeFraction < 0 || timeFraction > 1
                     || counterparty.isBlank() || counterparty.length() > 256

@@ -11,15 +11,7 @@ import org.academy.internal.common.world.entity.misaka.MisakaPersonality;
 import org.academy.internal.server.misaka.MisakaComputeIndex;
 import org.jspecify.annotations.Nullable;
 
-import java.util.ArrayList;
-import java.util.BitSet;
-import java.util.Collection;
-import java.util.HashMap;
-import java.util.HashSet;
-import java.util.Map;
-import java.util.Optional;
-import java.util.Set;
-import java.util.UUID;
+import java.util.*;
 import java.util.function.Consumer;
 
 public final class MisakaSisterRoster extends SavedData {
@@ -42,10 +34,10 @@ public final class MisakaSisterRoster extends SavedData {
     private final Map<UUID, MisakaSisterRecord> byUuid = new HashMap<>();
 
     private final ArrayList<Integer> freeSerials = new ArrayList<>();
-    private boolean freeSerialsReady;
-    private @Nullable transient MinecraftServer owningServer;
-
     private final transient Set<UUID> entitySyncDirty = new HashSet<>();
+    private boolean freeSerialsReady;
+    private @Nullable
+    transient MinecraftServer owningServer;
 
     public MisakaSisterRoster() {
     }

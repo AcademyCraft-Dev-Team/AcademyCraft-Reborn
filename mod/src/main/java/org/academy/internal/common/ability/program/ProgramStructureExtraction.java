@@ -6,7 +6,8 @@ import org.academy.api.common.structure.StructureRef;
 import org.academy.api.common.structure.upgrade.StructureCaptureExtractions;
 
 public final class ProgramStructureExtraction {
-    private ProgramStructureExtraction() {}
+    private ProgramStructureExtraction() {
+    }
 
     public static ProgramStructureOperationResult poll(ServerPlayer actor, StructureRef reference) {
         if (!StructureCaptureExtractions.tracked(reference)) {

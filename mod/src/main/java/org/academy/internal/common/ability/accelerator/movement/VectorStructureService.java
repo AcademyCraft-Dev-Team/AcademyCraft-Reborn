@@ -52,6 +52,9 @@ import java.util.function.BiPredicate;
 import static org.academy.api.server.ability.WorldBlockTargets.hasChunkAt;
 
 public final class VectorStructureService {
+    public static final int MAXIMUM_PROGRAM_BUDGET = 256;
+    public static final double MAXIMUM_PROGRAM_MOVE_RANGE = 32.0;
+    public static final long MAXIMUM_PROGRAM_MOVE_TICKS = 600L;
     private static final int NATIVE_CELL_BUDGET = 128;
     private static final int TRACTION_LEASE_TICKS = 20;
     private static final long CAPTURE_TIMEOUT_TICKS = 600;
@@ -62,50 +65,14 @@ public final class VectorStructureService {
     private static final double FOLLOW_LOOKAHEAD_SECONDS = 0.5;
     private static final double FOLLOW_TRAILING_MARGIN = 2.0;
     private static final double ANGULAR_MARGIN_SECONDS = 0.05;
-
     private static final double SUPPORT_TOLERANCE = 0.18;
     private static final double PROGRAM_CONTROL_RANGE = 32.0;
     private static final int PROGRAM_CONTROL_TIER = 1;
-
     private static final double INITIAL_GROUND_CLEARANCE = 0.25;
-
-    public static final int MAXIMUM_PROGRAM_BUDGET = 256;
-
-    public static final double MAXIMUM_PROGRAM_MOVE_RANGE = 32.0;
-
-    public static final long MAXIMUM_PROGRAM_MOVE_TICKS = 600L;
-
     private static final Map<UUID, CaptureState> CAPTURES = new HashMap<>();
     private static final Map<UUID, Session> SESSIONS = new HashMap<>();
 
     private VectorStructureService() {
-    }
-
-    public enum Stage {
-        CAPTURING, AWAITING_PHYSICS, LIFTING, FLYING
-    }
-
-    public record Diagnostic(Stage stage, @Nullable StructureRef reference, int blockCount, boolean lifted,
-                             boolean controlActive, boolean flying, boolean subLevel, int impacts) {
-    }
-
-    public record CapturePlan(BlockPos seed, int tier, List<BlockPos> positions, double liftHeight) {
-        public CapturePlan(BlockPos seed, int tier, List<BlockPos> positions) {
-            this(seed, tier, positions, KineticThrow.liftHeight(tier));
-        }
-
-        public CapturePlan {
-            Objects.requireNonNull(seed, "seed");
-            positions = List.copyOf(positions);
-            if (!Double.isFinite(liftHeight) || liftHeight <= 0 || liftHeight > KineticThrow.liftHeight(tier)) {
-                throw new IllegalArgumentException("Invalid kinetic lift height");
-            }
-        }
-
-        private CapturePlan transferred(ServerPlayer player, StructureRef reference) {
-            return StructureCaptureExtractions.sourcePositions(player, reference)
-                    .map(cells -> new CapturePlan(seed, tier, cells, liftHeight)).orElse(this);
-        }
     }
 
     public static Optional<Diagnostic> diagnostic(ServerPlayer player) {
@@ -163,28 +130,6 @@ public final class VectorStructureService {
             return false;
         }
         return true;
-    }
-
-    public enum ProgramStatus {
-        COMPLETED, PENDING, REJECTED, UNAVAILABLE
-    }
-
-    public record ProgramResult(ProgramStatus status, String detail, @Nullable StructureRef reference) {
-        public static ProgramResult completed(String detail, @Nullable StructureRef reference) {
-            return new ProgramResult(ProgramStatus.COMPLETED, detail, reference);
-        }
-
-        public static ProgramResult pending(String detail) {
-            return new ProgramResult(ProgramStatus.PENDING, detail, null);
-        }
-
-        public static ProgramResult rejected(String detail) {
-            return new ProgramResult(ProgramStatus.REJECTED, detail, null);
-        }
-
-        public static ProgramResult unavailable(String detail) {
-            return new ProgramResult(ProgramStatus.UNAVAILABLE, detail, null);
-        }
     }
 
     public static ProgramResult programExtract(ServerPlayer player, BlockPos seed, int tier, int budget) {
@@ -330,7 +275,7 @@ public final class VectorStructureService {
     }
 
     private static ProgramResult controlSubLevelFresh(ServerPlayer player, ServerLevel level,
-                                                   StructureRef reference, UUID runtimeId) {
+                                                      StructureRef reference, UUID runtimeId) {
         var handle = StructureSpaces.resolve(level.getServer(), reference).orElse(null);
         if (handle == null || handle.lifecycle() != StructureLifecycle.ACTIVE) {
             return ProgramResult.rejected("structure_unavailable");
@@ -410,19 +355,19 @@ public final class VectorStructureService {
     }
 
     public static Optional<PushBody> pushBody(ServerPlayer player, StructureRef reference, UUID runtimeId,
-                                               List<PrecisionOperationAreas.Sphere> areas) {
+                                              List<PrecisionOperationAreas.Sphere> areas) {
         requireThread(player);
         var level = player.level();
         var canProject = ProgramSpacePolicy.canProject(player);
         var permitted = canProject
                 ? StructureQueries.proximity(level, reference, player.position()).filter(hit ->
-                        hit.runtimeId().equals(runtimeId)
-                                && hasChunkAt(level, BlockPos.containing(hit.closestPoint()))
-                                && level.mayInteract(player, BlockPos.containing(hit.closestPoint()))).isPresent()
+                hit.runtimeId().equals(runtimeId)
+                        && hasChunkAt(level, BlockPos.containing(hit.closestPoint()))
+                        && level.mayInteract(player, BlockPos.containing(hit.closestPoint()))).isPresent()
                 : areas.stream().anyMatch(area ->
-                        StructureQueries.proximity(level, reference, area.center()).filter(hit ->
-                                hit.runtimeId().equals(runtimeId) && hit.distance() <= area.radius()
-                                        && level.mayInteract(player, BlockPos.containing(hit.closestPoint()))).isPresent());
+                StructureQueries.proximity(level, reference, area.center()).filter(hit ->
+                        hit.runtimeId().equals(runtimeId) && hit.distance() <= area.radius()
+                                && level.mayInteract(player, BlockPos.containing(hit.closestPoint()))).isPresent());
         if (StructureDirectControl.occupied(reference, runtimeId) || !permitted) {
             return Optional.empty();
         }
@@ -454,8 +399,6 @@ public final class VectorStructureService {
         }));
     }
 
-    public record PushBody(Vec3 velocity, BiFunction<Vec3, Vec3, Optional<Vec3>> changeVelocity) {}
-
     public static ProgramResult programLaunch(ServerPlayer player, StructureRef reference, UUID controlId,
                                               Vec3 direction, double speedScale) {
         requireThread(player);
@@ -482,7 +425,7 @@ public final class VectorStructureService {
     }
 
     private static ProgramResult launchSubLevelDirect(ServerPlayer player, Session held, Vec3 direction,
-                                                   double speedScale) {
+                                                      double speedScale) {
         traceLiftProbeCommand("program_launch", player, held.reference);
         var level = player.level();
         var status = StructureDirectControl.validate(level, held.reference, player, held.controllerId);
@@ -493,7 +436,8 @@ public final class VectorStructureService {
         }
         var skill = Skills.KINETIC_THROW.get();
         var speed = KineticThrow.throwSpeed(skill.hasProficiencyMilestone(player, 3)) * speedScale;
-        if (!StructureProjectileFlight.canObserveKinetic(player, held.reference)) return ProgramResult.rejected("kinetic_flight_unavailable");
+        if (!StructureProjectileFlight.canObserveKinetic(player, held.reference))
+            return ProgramResult.rejected("kinetic_flight_unavailable");
         held.closeControl();
         if (!StructureBackendRouter.launch(level, held.reference, direction, speed)) {
             terminate(player.getUUID());
@@ -516,28 +460,6 @@ public final class VectorStructureService {
         }
         terminate(player.getUUID());
         return ProgramResult.completed("released", reference);
-    }
-
-    public enum PressRoute {
-        CHARGE, THROW, REJECT
-    }
-
-    public enum PressStatus {
-        CHARGING, PREPARING, THROWN, REJECTED
-    }
-
-    public record PressResult(PressStatus status, String detail) {
-        static PressResult charging() {
-            return new PressResult(PressStatus.CHARGING, "charge");
-        }
-
-        static PressResult thrown(String detail) {
-            return new PressResult(PressStatus.THROWN, detail);
-        }
-
-        static PressResult rejected(String detail) {
-            return new PressResult(PressStatus.REJECTED, detail);
-        }
     }
 
     public static PressRoute pressRoute(boolean structureHit, boolean permitted, boolean physical) {
@@ -598,7 +520,7 @@ public final class VectorStructureService {
     }
 
     private static PressResult prepareExistingThrow(ServerPlayer player, ServerLevel level,
-                                                     StructureHit hit, Vec3 direction) {
+                                                    StructureHit hit, Vec3 direction) {
         var reference = hit.block().structure();
         for (var entry : SESSIONS.entrySet()) {
             if (!entry.getKey().equals(player.getUUID()) && entry.getValue().reference.equals(reference)) {
@@ -634,7 +556,8 @@ public final class VectorStructureService {
         var reference = hit.block().structure();
         var motion = StructureDynamics.motion(level, reference).orElse(null);
         if (motion == null) return PressResult.rejected("motion_unavailable");
-        if (!StructureProjectileFlight.canObserveKinetic(player, reference)) return PressResult.rejected("kinetic_flight_unavailable");
+        if (!StructureProjectileFlight.canObserveKinetic(player, reference))
+            return PressResult.rejected("kinetic_flight_unavailable");
         var skill = Skills.KINETIC_THROW.get();
         var speed = directThrowSpeed(motion.mass(), skill.hasProficiencyMilestone(player, 3));
         var direct = SubLevelStructureRefs.isSubLevel(reference);
@@ -699,7 +622,7 @@ public final class VectorStructureService {
     }
 
     private static PlanOutcome planCaptureInternal(ServerPlayer player, BlockPos seed, int tier, int budgetOverride,
-                                                    boolean liftedCapture) {
+                                                   boolean liftedCapture) {
         var level = player.level();
 
         var backendProblem = StructurePhysics.physicalBackendProblem(level.getServer());
@@ -778,7 +701,7 @@ public final class VectorStructureService {
                 .withSkillCreation(player.getUUID(), AcademyCraft.academy("kinetic_throw"));
         var result = StructureCaptureExtractions.enabled()
                 ? StructureCaptureExtractions.capture(level, player, request, plan.liftHeight(),
-                        program ? StructureCaptureExtractions.NODE_HANDOFF_TICKS : KineticThrow.HOVER_TICKS)
+                program ? StructureCaptureExtractions.NODE_HANDOFF_TICKS : KineticThrow.HOVER_TICKS)
                 : StructureTransactions.capture(level, request);
         var reference = result.structure().orElse(null);
         if (reference != null) plan = plan.transferred(player, reference);
@@ -818,9 +741,6 @@ public final class VectorStructureService {
                 || !Double.isFinite(value.x)
                 || !Double.isFinite(value.y)
                 || !Double.isFinite(value.z);
-    }
-
-    private record PlanOutcome(@Nullable CapturePlan plan, String rejection) {
     }
 
     public static void tick(ServerPlayer player) {
@@ -1065,7 +985,7 @@ public final class VectorStructureService {
     }
 
     private static void beginSubLevelLift(ServerPlayer player, StructureRef reference, int tier,
-                                         List<BlockPos> positions) {
+                                          List<BlockPos> positions) {
         terminate(player.getUUID());
         var level = player.level();
         var motion = StructureDynamics.motion(level, reference).orElse(null);
@@ -1211,7 +1131,9 @@ public final class VectorStructureService {
         if (motion == null) return;
         if (held.pendingThrowDirection != null) {
             if (!StructureProjectileFlight.canObserveKinetic(player, held.reference)) {
-                rejectCapture(player, "kinetic_flight_unavailable"); terminate(player.getUUID()); return;
+                rejectCapture(player, "kinetic_flight_unavailable");
+                terminate(player.getUUID());
+                return;
             }
             var direction = held.pendingThrowDirection;
             var speed = KineticThrow.throwSpeed(Skills.KINETIC_THROW.get().hasProficiencyMilestone(player, 3));
@@ -1289,7 +1211,7 @@ public final class VectorStructureService {
                         Vec3.ZERO, settings.stiffness(), settings.damping(), settings.maxForce());
                 var submitted = held.holdPose != null
                         ? StructureDirectControl.submit(level, held.reference, player, held.controllerId,
-                                anchor, held.holdPose)
+                        anchor, held.holdPose)
                         : StructureDirectControl.submit(level, held.reference, player, held.controllerId, anchor);
                 if (!submitted) {
                     terminate(player.getUUID());
@@ -1461,8 +1383,10 @@ public final class VectorStructureService {
         var previous = held.previousImpactPose == null ? motion.pose() : held.previousImpactPose;
         held.previousImpactPose = motion.pose();
         var boxes = NativeStructureCollisionBoxes.worldBoxes(local, motion.pose());
-        var impactCenter = union(boxes).minmax(union(NativeStructureCollisionBoxes.worldBoxes(local, previous)))
-                .getCenter();
+        var currentBounds = union(boxes);
+        var previousBounds = union(NativeStructureCollisionBoxes.worldBoxes(local, previous));
+        if (currentBounds == null || previousBounds == null) return;
+        var impactCenter = currentBounds.minmax(previousBounds).getCenter();
         var bounds = StructureImpactSweep.sweptBounds(local, previous, motion.pose(), motion.localCenterOfMass());
         var now = level.getGameTime();
         for (var target : level.getEntities(player, bounds.inflate(0.1))) {
@@ -1540,7 +1464,8 @@ public final class VectorStructureService {
             if (!StructureDirectControl.occupied(held.reference, body.body().runtimeId()))
                 access.applyMotion(level, body, Vec3.ZERO, Vec3.ZERO);
         });
-        terminate(player.getUUID()); rejectCapture(player, "kinetic_flight_unavailable");
+        terminate(player.getUUID());
+        rejectCapture(player, "kinetic_flight_unavailable");
         return false;
     }
 
@@ -1780,7 +1705,7 @@ public final class VectorStructureService {
     }
 
     static @Nullable AABB regionBounds(List<BlockPos> positions, int lift, double clearance,
-                             double minimumY, double maximumY, AABB limits) {
+                                       double minimumY, double maximumY, AABB limits) {
         Objects.requireNonNull(positions, "positions");
         if (positions.isEmpty()) return null;
         if (!Double.isFinite(clearance) || clearance < 0) {
@@ -1789,9 +1714,12 @@ public final class VectorStructureService {
         int minX = Integer.MAX_VALUE, minY = Integer.MAX_VALUE, minZ = Integer.MAX_VALUE;
         int maxX = Integer.MIN_VALUE, maxY = Integer.MIN_VALUE, maxZ = Integer.MIN_VALUE;
         for (var position : positions) {
-            minX = Math.min(minX, position.getX()); maxX = Math.max(maxX, position.getX());
-            minY = Math.min(minY, position.getY()); maxY = Math.max(maxY, position.getY());
-            minZ = Math.min(minZ, position.getZ()); maxZ = Math.max(maxZ, position.getZ());
+            minX = Math.min(minX, position.getX());
+            maxX = Math.max(maxX, position.getX());
+            minY = Math.min(minY, position.getY());
+            maxY = Math.max(maxY, position.getY());
+            minZ = Math.min(minZ, position.getZ());
+            maxZ = Math.max(maxZ, position.getZ());
         }
         var required = new AABB(minX, minY + clearance, minZ,
                 maxX + 1.0, maxY + 1.0 + lift + clearance, maxZ + 1.0);
@@ -1812,7 +1740,7 @@ public final class VectorStructureService {
     }
 
     static @Nullable AABB followBounds(AABB region, AABB occupied, Vec3 velocity, double lookaheadSeconds,
-                             double trailingMargin, double minimumY, double maximumY, AABB limits) {
+                                       double trailingMargin, double minimumY, double maximumY, AABB limits) {
         double sizeX = region.getXsize(), sizeY = region.getYsize(), sizeZ = region.getZsize();
         if (limits.getXsize() < sizeX || limits.getZsize() < sizeZ || maximumY - minimumY < sizeY) return null;
         var center = occupied.getCenter().add(
@@ -1847,6 +1775,83 @@ public final class VectorStructureService {
     private static boolean contains(AABB outer, AABB inner) {
         return outer.minX <= inner.minX && outer.minY <= inner.minY && outer.minZ <= inner.minZ
                 && outer.maxX >= inner.maxX && outer.maxY >= inner.maxY && outer.maxZ >= inner.maxZ;
+    }
+
+    public enum Stage {
+        CAPTURING, AWAITING_PHYSICS, LIFTING, FLYING
+    }
+
+    public enum ProgramStatus {
+        COMPLETED, PENDING, REJECTED, UNAVAILABLE
+    }
+
+    public enum PressRoute {
+        CHARGE, THROW, REJECT
+    }
+
+    public enum PressStatus {
+        CHARGING, PREPARING, THROWN, REJECTED
+    }
+
+    public record Diagnostic(Stage stage, @Nullable StructureRef reference, int blockCount, boolean lifted,
+                             boolean controlActive, boolean flying, boolean subLevel, int impacts) {
+    }
+
+    public record CapturePlan(BlockPos seed, int tier, List<BlockPos> positions, double liftHeight) {
+        public CapturePlan(BlockPos seed, int tier, List<BlockPos> positions) {
+            this(seed, tier, positions, KineticThrow.liftHeight(tier));
+        }
+
+        public CapturePlan {
+            Objects.requireNonNull(seed, "seed");
+            positions = List.copyOf(positions);
+            if (!Double.isFinite(liftHeight) || liftHeight <= 0 || liftHeight > KineticThrow.liftHeight(tier)) {
+                throw new IllegalArgumentException("Invalid kinetic lift height");
+            }
+        }
+
+        private CapturePlan transferred(ServerPlayer player, StructureRef reference) {
+            return StructureCaptureExtractions.sourcePositions(player, reference)
+                    .map(cells -> new CapturePlan(seed, tier, cells, liftHeight)).orElse(this);
+        }
+    }
+
+    public record ProgramResult(ProgramStatus status, String detail, @Nullable StructureRef reference) {
+        public static ProgramResult completed(String detail, @Nullable StructureRef reference) {
+            return new ProgramResult(ProgramStatus.COMPLETED, detail, reference);
+        }
+
+        public static ProgramResult pending(String detail) {
+            return new ProgramResult(ProgramStatus.PENDING, detail, null);
+        }
+
+        public static ProgramResult rejected(String detail) {
+            return new ProgramResult(ProgramStatus.REJECTED, detail, null);
+        }
+
+        public static ProgramResult unavailable(String detail) {
+            return new ProgramResult(ProgramStatus.UNAVAILABLE, detail, null);
+        }
+    }
+
+    public record PushBody(Vec3 velocity, BiFunction<Vec3, Vec3, Optional<Vec3>> changeVelocity) {
+    }
+
+    public record PressResult(PressStatus status, String detail) {
+        static PressResult charging() {
+            return new PressResult(PressStatus.CHARGING, "charge");
+        }
+
+        static PressResult thrown(String detail) {
+            return new PressResult(PressStatus.THROWN, detail);
+        }
+
+        static PressResult rejected(String detail) {
+            return new PressResult(PressStatus.REJECTED, detail);
+        }
+    }
+
+    private record PlanOutcome(@Nullable CapturePlan plan, String rejection) {
     }
 
     public static final class Session {

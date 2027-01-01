@@ -31,143 +31,6 @@ public interface ProgramRuntime {
     int SLOT_COUNT = 10;
     long MAX_LIFETIME_TICKS = 72_000L;
 
-    interface Reach {
-        Range resolve();
-        double playerRadius();
-        boolean contains(Vec3 point);
-        @Nullable Projection projection(ProgramWorldPosition address);
-        boolean permitsStep(Vec3 from, Vec3 to);
-    }
-
-    interface Projection {
-        boolean validOrigin(ServerPlayer player);
-        boolean permits(ServerPlayer actor, LivingEntity entity, boolean requireAlive);
-        boolean isEntityProjection();
-        Entity requireEntity(ServerPlayer player);
-        boolean permitsMovement(ServerPlayer actor, Entity entity, Vec3 destination, boolean continuous);
-        LivingEntity requireLiving(ServerPlayer player);
-        LivingEntity requireHostileLiving(ServerPlayer player);
-        boolean blockAvailable(ServerPlayer player, boolean write);
-        BlockPos requireBlock(ServerPlayer player);
-        ServerLevel level();
-        Vec3 origin();
-    }
-
-    interface Frame {
-        void markWorkPending(UUID order);
-        boolean isWorkPending(UUID order);
-        void stage(NodeContext context, ProgramActionTransaction.ProgramAction action);
-        <T> Optional<T> environment(Class<T> type);
-        Optional<? extends Invocation> invocation();
-    }
-
-    interface Invocation {
-        UUID programId();
-        int slot();
-        Optional<ProgramBlockEvent> blockEvent();
-    }
-
-    interface NodeContext extends ProgramExecutionContext {
-        int nodeId();
-        Optional<ProgramTargetResolver> targetResolver();
-        <T> Optional<T> attachment(Class<T> type);
-    }
-
-    interface Targets extends ProgramTargetResolver {
-        Object caster();
-        Optional<Object> lookTarget();
-        Optional<ProgramBlockPosition> lookBlockTarget();
-        Optional<ProgramWorldPosition> positionOf(@Nullable Object entityReference);
-        Optional<ProgramDirection> lookDirectionOf(@Nullable Object entityReference);
-        List<?> entitiesAround(ProgramWorldPosition center, double radius);
-        Optional<ProgramBlockPosition> raycastBlock(ProgramWorldPosition origin, ProgramDirection direction, double maximumDistance);
-        Optional<Object> raycastEntity(ProgramWorldPosition origin, ProgramDirection direction, double maximumDistance);
-        Vec3 requireSameDimensionPosition(ProgramWorldPosition position);
-        boolean sameUsableLevel(Entity entity);
-        ServerLevel level();
-    }
-
-    interface Range {
-        boolean contains(Vec3 point);
-        boolean contains(Vec3 point, double maximumRadius);
-        double maximumRadius();
-        <T extends Entity> List<T> entities(ServerPlayer player, Class<T> type, double radius, Predicate<T> filter);
-        Vec3 rayEnd(Vec3 start, Vec3 direction, double length);
-    }
-
-    interface NodeHandler<C> {
-        ProgramNodeStep execute(NodeContext context, C configuration, ProgramInputView inputs);
-    }
-
-    interface Handlers {
-        @Nullable NodeHandler<?> find(Identifier id);
-
-        static Handlers firstOf(Handlers... sources) {
-            var chain = List.of(sources);
-            if (chain.isEmpty()) throw new IllegalArgumentException("Missing program handlers");
-            return id -> {
-                for (var source : chain) {
-                    var handler = source.find(id);
-                    if (handler != null) return handler;
-                }
-                return null;
-            };
-        }
-    }
-
-    interface Session {
-        ProgramVmResult run(long gameTime, int fuel, Handlers executors, @Nullable Object attachment);
-    }
-
-    interface Execution {
-        ProgramVmResult vmResult();
-        Optional<ProgramActionTransaction.Result> transactionResult();
-    }
-
-    interface CategoryExecutionAdapter {
-        ExecutionOutcome execute(CompiledProgram program, ServerPlayer player, float multiplier, int slot, Invocation invocation);
-    }
-
-    record BookMigration<T extends SkillData>(String legacyKey, String replacementKey, Class<T> type,
-                                             BiFunction<T, UUID, ProgramBook> reader) {}
-
-    record ExecutionOutcome(boolean successful, boolean deferred, int nodeId, ProgramVmDiagnostic vmDiagnostic,
-                            @Nullable String port, @Nullable String detail) {
-        public static ExecutionOutcome success(boolean deferred) {
-            return new ExecutionOutcome(true, deferred, -1, ProgramVmDiagnostic.NONE, null, null);
-        }
-    }
-
-    enum Movement { JUMP, SNEAK, SPRINT, ELYTRA, SWIM }
-    enum Trigger { MELEE, LOOP, MOVEMENT, HURT, HEALTH, CHAT, SKILL, OWNED_PROJECTILE }
-    enum TerminationKind { COMPLETED, FAILED, EXPIRED, CANCELLED }
-    record Termination(TerminationKind kind, int nodeId, ProgramVmDiagnostic diagnostic,
-                       @Nullable String port, @Nullable String detail) {}
-    record SessionKey(UUID ownerId, Identifier category, UUID programId, int slot) {}
-
-    record FactorNode<C>(String path, Codec<C> configurationCodec, C defaultValue,
-                            Function<C, ProgramNodeSchema> schemas, ProgramNodeRole role, ProgramNodePurity purity,
-                            NodeHandler<C> executor, ProgramNodeScope scope) implements ProgramNodeType<C> {
-        public FactorNode(String path, Codec<C> configurationCodec, C defaultValue,
-              Function<C, ProgramNodeSchema> schemas, ProgramNodeRole role, ProgramNodePurity purity,
-              NodeHandler<C> executor) {
-            this(path, configurationCodec, defaultValue, schemas, role, purity, executor, ProgramNodeScope.COMMON);
-        }
-
-        public Identifier id() {
-            return AcademyCraft.academy("program/core/" + path);
-        }
-
-        public JsonObject encodeDefault() {
-            return configurationCodec.encodeStart(JsonOps.INSTANCE, defaultValue)
-                    .getOrThrow().getAsJsonObject();
-        }
-
-        @Override public int schemaVersion() { return 1; }
-        @Override public ProgramNodeSchema schema(C configuration) { return schemas.apply(configuration); }
-        @Override public List<ProgramConfigurationPort> configurationPorts(C configuration) { return List.of(); }
-    }
-
     Reach query(ServerPlayer player, Identifier category);
 
     Reach query(ServerPlayer player);
@@ -256,4 +119,196 @@ public interface ProgramRuntime {
     ExecutionOutcome failureOutcome(ProgramVmResult vmResult, Optional<ProgramActionTransaction.Result> transactionResult);
 
     <T extends SkillData> void registerBookMigration(Identifier category, BookMigration<T> migration);
+
+    enum Movement {JUMP, SNEAK, SPRINT, ELYTRA, SWIM}
+
+    enum Trigger {MELEE, LOOP, MOVEMENT, HURT, HEALTH, CHAT, SKILL, OWNED_PROJECTILE}
+
+    enum TerminationKind {COMPLETED, FAILED, EXPIRED, CANCELLED}
+
+    interface Reach {
+        Range resolve();
+
+        double playerRadius();
+
+        boolean contains(Vec3 point);
+
+        @Nullable Projection projection(ProgramWorldPosition address);
+
+        boolean permitsStep(Vec3 from, Vec3 to);
+    }
+
+    interface Projection {
+        boolean validOrigin(ServerPlayer player);
+
+        boolean permits(ServerPlayer actor, LivingEntity entity, boolean requireAlive);
+
+        boolean isEntityProjection();
+
+        Entity requireEntity(ServerPlayer player);
+
+        boolean permitsMovement(ServerPlayer actor, Entity entity, Vec3 destination, boolean continuous);
+
+        LivingEntity requireLiving(ServerPlayer player);
+
+        LivingEntity requireHostileLiving(ServerPlayer player);
+
+        boolean blockAvailable(ServerPlayer player, boolean write);
+
+        BlockPos requireBlock(ServerPlayer player);
+
+        ServerLevel level();
+
+        Vec3 origin();
+    }
+
+    interface Frame {
+        void markWorkPending(UUID order);
+
+        boolean isWorkPending(UUID order);
+
+        void stage(NodeContext context, ProgramActionTransaction.ProgramAction action);
+
+        <T> Optional<T> environment(Class<T> type);
+
+        Optional<? extends Invocation> invocation();
+    }
+
+    interface Invocation {
+        UUID programId();
+
+        int slot();
+
+        Optional<ProgramBlockEvent> blockEvent();
+    }
+
+    interface NodeContext extends ProgramExecutionContext {
+        int nodeId();
+
+        Optional<ProgramTargetResolver> targetResolver();
+
+        <T> Optional<T> attachment(Class<T> type);
+    }
+
+    interface Targets extends ProgramTargetResolver {
+        Object caster();
+
+        Optional<Object> lookTarget();
+
+        Optional<ProgramBlockPosition> lookBlockTarget();
+
+        Optional<ProgramWorldPosition> positionOf(@Nullable Object entityReference);
+
+        Optional<ProgramDirection> lookDirectionOf(@Nullable Object entityReference);
+
+        List<?> entitiesAround(ProgramWorldPosition center, double radius);
+
+        Optional<ProgramBlockPosition> raycastBlock(ProgramWorldPosition origin, ProgramDirection direction, double maximumDistance);
+
+        Optional<Object> raycastEntity(ProgramWorldPosition origin, ProgramDirection direction, double maximumDistance);
+
+        Vec3 requireSameDimensionPosition(ProgramWorldPosition position);
+
+        boolean sameUsableLevel(Entity entity);
+
+        ServerLevel level();
+    }
+
+    interface Range {
+        boolean contains(Vec3 point);
+
+        boolean contains(Vec3 point, double maximumRadius);
+
+        double maximumRadius();
+
+        <T extends Entity> List<T> entities(ServerPlayer player, Class<T> type, double radius, Predicate<T> filter);
+
+        Vec3 rayEnd(Vec3 start, Vec3 direction, double length);
+    }
+
+    interface NodeHandler<C> {
+        ProgramNodeStep execute(NodeContext context, C configuration, ProgramInputView inputs);
+    }
+
+    interface Handlers {
+        static Handlers firstOf(Handlers... sources) {
+            var chain = List.of(sources);
+            if (chain.isEmpty()) throw new IllegalArgumentException("Missing program handlers");
+            return id -> {
+                for (var source : chain) {
+                    var handler = source.find(id);
+                    if (handler != null) return handler;
+                }
+                return null;
+            };
+        }
+
+        @Nullable NodeHandler<?> find(Identifier id);
+    }
+
+    interface Session {
+        ProgramVmResult run(long gameTime, int fuel, Handlers executors, @Nullable Object attachment);
+    }
+
+    interface Execution {
+        ProgramVmResult vmResult();
+
+        Optional<ProgramActionTransaction.Result> transactionResult();
+    }
+
+    interface CategoryExecutionAdapter {
+        ExecutionOutcome execute(CompiledProgram program, ServerPlayer player, float multiplier, int slot, Invocation invocation);
+    }
+
+    record BookMigration<T extends SkillData>(String legacyKey, String replacementKey, Class<T> type,
+                                              BiFunction<T, UUID, ProgramBook> reader) {
+    }
+
+    record ExecutionOutcome(boolean successful, boolean deferred, int nodeId, ProgramVmDiagnostic vmDiagnostic,
+                            @Nullable String port, @Nullable String detail) {
+        public static ExecutionOutcome success(boolean deferred) {
+            return new ExecutionOutcome(true, deferred, -1, ProgramVmDiagnostic.NONE, null, null);
+        }
+    }
+
+    record Termination(TerminationKind kind, int nodeId, ProgramVmDiagnostic diagnostic,
+                       @Nullable String port, @Nullable String detail) {
+    }
+
+    record SessionKey(UUID ownerId, Identifier category, UUID programId, int slot) {
+    }
+
+    record FactorNode<C>(String path, Codec<C> configurationCodec, C defaultValue,
+                         Function<C, ProgramNodeSchema> schemas, ProgramNodeRole role, ProgramNodePurity purity,
+                         NodeHandler<C> executor, ProgramNodeScope scope) implements ProgramNodeType<C> {
+        public FactorNode(String path, Codec<C> configurationCodec, C defaultValue,
+                          Function<C, ProgramNodeSchema> schemas, ProgramNodeRole role, ProgramNodePurity purity,
+                          NodeHandler<C> executor) {
+            this(path, configurationCodec, defaultValue, schemas, role, purity, executor, ProgramNodeScope.COMMON);
+        }
+
+        public Identifier id() {
+            return AcademyCraft.academy("program/core/" + path);
+        }
+
+        public JsonObject encodeDefault() {
+            return configurationCodec.encodeStart(JsonOps.INSTANCE, defaultValue)
+                    .getOrThrow().getAsJsonObject();
+        }
+
+        @Override
+        public int schemaVersion() {
+            return 1;
+        }
+
+        @Override
+        public ProgramNodeSchema schema(C configuration) {
+            return schemas.apply(configuration);
+        }
+
+        @Override
+        public List<ProgramConfigurationPort> configurationPorts(C configuration) {
+            return List.of();
+        }
+    }
 }

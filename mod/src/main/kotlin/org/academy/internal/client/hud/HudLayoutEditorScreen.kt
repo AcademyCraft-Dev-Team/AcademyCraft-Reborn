@@ -1,16 +1,16 @@
 package org.academy.internal.client.hud
 
-import org.academy.api.client.hud.HudLayout
-import org.academy.api.client.hud.HudLayoutConfig
 import com.mojang.blaze3d.platform.InputConstants
 import net.minecraft.client.Minecraft
 import net.minecraft.client.gui.GuiGraphicsExtractor
 import net.minecraft.client.gui.screens.Screen
 import net.minecraft.client.input.MouseButtonEvent
 import net.minecraft.network.chat.Component
+import org.academy.api.client.gui.chrome.SkillChromeDraw
+import org.academy.api.client.hud.HudLayout
+import org.academy.api.client.hud.HudLayoutConfig
 import org.academy.api.client.util.ClientUtil
 import org.academy.internal.client.gui.AcademyGuiFont
-import org.academy.api.client.gui.chrome.SkillChromeDraw
 import kotlin.math.roundToInt
 
 class HudLayoutEditorScreen(private val previousScreen: Screen?) : Screen(
@@ -125,6 +125,7 @@ class HudLayoutEditorScreen(private val previousScreen: Screen?) : Screen(
                 region.toggleHidden()
                 saveAndRebuild()
             }
+
             InputConstants.MOUSE_BUTTON_LEFT -> {
                 grabbed = region
                 grabStartX = x

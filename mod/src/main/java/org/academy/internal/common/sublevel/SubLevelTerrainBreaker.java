@@ -16,7 +16,10 @@ import org.academy.internal.common.world.damagesource.DestroyBlocksSetting;
 import org.joml.Quaterniond;
 import org.jspecify.annotations.Nullable;
 
-import java.util.*;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
 import java.util.function.Predicate;
 
 import static org.academy.api.server.ability.WorldBlockTargets.hasChunkAt;
@@ -91,7 +94,7 @@ public final class SubLevelTerrainBreaker {
     }
 
     static StructurePose projectedPose(StructurePose pose, Vec3 localCenterOfMass, Vec3 linearVelocity,
-                                      Vec3 angularVelocity, double duration) {
+                                       Vec3 angularVelocity, double duration) {
         if (!Double.isFinite(duration) || duration <= 0.0) {
             throw new IllegalArgumentException("Terrain prediction duration must be positive and finite");
         }
@@ -108,7 +111,7 @@ public final class SubLevelTerrainBreaker {
     }
 
     public static void sweep(@Nullable ServerLevel host, @Nullable SubLevel subLevel,
-            @Nullable StructurePose previous, @Nullable StructurePose current,
+                             @Nullable StructurePose previous, @Nullable StructurePose current,
                              List<AABB> localBoxes) {
         if (host == null || subLevel == null || previous == null || current == null || localBoxes.isEmpty()) return;
         if (previous.equals(current)) return;

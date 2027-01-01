@@ -19,11 +19,10 @@ public final class ChunkLeapGodView {
     private static volatile double entrySurfaceY;
     private static volatile double altitude = DEFAULT_HEIGHT;
     private static volatile float pitch = DEFAULT_PITCH;
+    private static boolean hudWasHidden;
 
     private ChunkLeapGodView() {
     }
-
-    private static boolean hudWasHidden;
 
     public static void enter(double x, double y, double z) {
         targetX = x;

@@ -5,7 +5,6 @@ import net.minecraft.resources.Identifier
 import org.lwjgl.system.MemoryStack
 import org.lwjgl.util.freetype.FT_Face
 import org.lwjgl.util.freetype.FreeType
-import java.util.concurrent.ConcurrentHashMap
 import kotlin.math.ceil
 import kotlin.math.floor
 import kotlin.math.round
@@ -23,12 +22,14 @@ class FontFace(identifier: Identifier, val face: FT_Face) {
     private val bboxTop: Long = face.bbox().yMax()
     private val bboxBottom: Long = face.bbox().yMin()
 
-    private val lineMetricsCache = ConcurrentHashMap<Int, FontLineMetrics>()
+    private val lineMetricsCache = object : LinkedHashMap<Int, FontLineMetrics>(32, 0.75f, true) {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<Int, FontLineMetrics>) = size > 256
+    }
     private val glyphIndices = buildGlyphIndices()
 
     fun lineMetrics(fontSize: Float): FontLineMetrics {
         val key = (fontSize * 1000f).toInt()
-        return lineMetricsCache.getOrPut(key) { computeLineMetrics(fontSize) }
+        return synchronized(lineMetricsCache) { lineMetricsCache.getOrPut(key) { computeLineMetrics(fontSize) } }
     }
 
     private fun computeLineMetrics(fontSize: Float): FontLineMetrics {

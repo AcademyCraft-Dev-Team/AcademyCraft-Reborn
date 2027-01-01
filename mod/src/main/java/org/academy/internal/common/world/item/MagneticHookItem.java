@@ -41,42 +41,6 @@ public final class MagneticHookItem extends Item {
         super(properties.stacksTo(1));
     }
 
-    @Override
-    public InteractionResult use(Level level, Player player, InteractionHand hand) {
-        if (player instanceof ServerPlayer serverPlayer) {
-            performAction(serverPlayer, player.getItemInHand(hand), player.isShiftKeyDown());
-        }
-        return InteractionResult.SUCCESS;
-    }
-
-    @Override
-    public InteractionResult useOn(UseOnContext context) {
-        var player = context.getPlayer();
-        if (player instanceof ServerPlayer serverPlayer) {
-            if (player.isShiftKeyDown()) {
-                recallAttachedTo(serverPlayer, context.getClickedPos());
-                addCooldown(player, context.getItemInHand());
-            } else {
-                fire(serverPlayer, context.getItemInHand());
-            }
-        }
-        return InteractionResult.SUCCESS;
-    }
-
-    @Override
-    public InteractionResult interactLivingEntity(ItemStack stack, Player player, LivingEntity target,
-                                                  InteractionHand hand) {
-        if (player instanceof ServerPlayer serverPlayer) {
-            if (player.isShiftKeyDown()) {
-                recallAttachedTo(serverPlayer, target);
-                addCooldown(player, stack);
-            } else {
-                fire(serverPlayer, stack);
-            }
-        }
-        return InteractionResult.SUCCESS;
-    }
-
     public static void performAction(ServerPlayer player, ItemStack stack, boolean recall) {
         if (player.getCooldowns().isOnCooldown(stack)) return;
         if (recall) {
@@ -180,6 +144,42 @@ public final class MagneticHookItem extends Item {
 
     private static void addCooldown(Player player, ItemStack stack) {
         player.getCooldowns().addCooldown(stack, USE_COOLDOWN_TICKS);
+    }
+
+    @Override
+    public InteractionResult use(Level level, Player player, InteractionHand hand) {
+        if (player instanceof ServerPlayer serverPlayer) {
+            performAction(serverPlayer, player.getItemInHand(hand), player.isShiftKeyDown());
+        }
+        return InteractionResult.SUCCESS;
+    }
+
+    @Override
+    public InteractionResult useOn(UseOnContext context) {
+        var player = context.getPlayer();
+        if (player instanceof ServerPlayer serverPlayer) {
+            if (player.isShiftKeyDown()) {
+                recallAttachedTo(serverPlayer, context.getClickedPos());
+                addCooldown(player, context.getItemInHand());
+            } else {
+                fire(serverPlayer, context.getItemInHand());
+            }
+        }
+        return InteractionResult.SUCCESS;
+    }
+
+    @Override
+    public InteractionResult interactLivingEntity(ItemStack stack, Player player, LivingEntity target,
+                                                  InteractionHand hand) {
+        if (player instanceof ServerPlayer serverPlayer) {
+            if (player.isShiftKeyDown()) {
+                recallAttachedTo(serverPlayer, target);
+                addCooldown(player, stack);
+            } else {
+                fire(serverPlayer, stack);
+            }
+        }
+        return InteractionResult.SUCCESS;
     }
 
     // No replacement exists in this snapshot; ItemStack still routes tooltips through this method.

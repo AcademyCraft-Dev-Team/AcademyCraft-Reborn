@@ -252,16 +252,23 @@ public final class MisakaSisterGameTests {
             }
 
             @Override
-            public void testStructureLoaded(GameTestInfo testInfo) {}
+            public void testStructureLoaded(GameTestInfo testInfo) {
+            }
 
             @Override
-            public void testPassed(GameTestInfo testInfo, GameTestRunner runner) { releaseChunks(); }
+            public void testPassed(GameTestInfo testInfo, GameTestRunner runner) {
+                releaseChunks();
+            }
 
             @Override
-            public void testFailed(GameTestInfo testInfo, GameTestRunner runner) { releaseChunks(); }
+            public void testFailed(GameTestInfo testInfo, GameTestRunner runner) {
+                releaseChunks();
+            }
 
             @Override
-            public void testAddedForRerun(GameTestInfo original, GameTestInfo copy, GameTestRunner runner) { releaseChunks(); }
+            public void testAddedForRerun(GameTestInfo original, GameTestInfo copy, GameTestRunner runner) {
+                releaseChunks();
+            }
         });
         var minChunk = ChunkPos.containing(helper.absolutePos(BlockPos.ZERO));
         var maxChunk = ChunkPos.containing(helper.absolutePos(maximum));
@@ -319,16 +326,16 @@ public final class MisakaSisterGameTests {
                             + " noAi=" + zombie.isNoAi()
                             + " ticking=" + helper.getLevel().isPositionEntityTicking(zombie.blockPosition())
                             + " candidates=" + helper.getLevel().getEntitiesOfClass(
-                                    MisakaSisterEntity.class,
-                                    zombie.getBoundingBox().inflate(4)).contains(sister)
+                            MisakaSisterEntity.class,
+                            zombie.getBoundingBox().inflate(4)).contains(sister)
                             + " combat=" + TargetingConditions.forCombat()
-                                    .range(4).test(helper.getLevel(), zombie, sister)
+                            .range(4).test(helper.getLevel(), zombie, sister)
                             + " section=" + (sister
-                                    .levelCallback instanceof
-                                    MisakaSectionCallbackState state
-                                    ? state.academy$currentSection().getStatus() : "absent")
+                            .levelCallback instanceof
+                            MisakaSectionCallbackState state
+                            ? state.academy$currentSection().getStatus() : "absent")
                             + " goals=" + zombie.targetSelector.getAvailableGoals().stream()
-                                    .map(goal -> goal.getGoal().getClass().getSimpleName() + ":" + goal.isRunning()).toList());
+                            .map(goal -> goal.getGoal().getClass().getSimpleName() + ":" + goal.isRunning()).toList());
         });
     }
 

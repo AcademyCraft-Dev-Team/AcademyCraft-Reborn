@@ -19,7 +19,7 @@ public final class AcademyAddon {
         ProgramBlockProperties.registerExplosionResistance((level, pos, state) ->
                 state.getBlock() instanceof DarkmatterConfigurableBlock
                         ? DarkmatterConfigurableBlock.profile(level, pos)
-                                .explosionResistance()
+                        .explosionResistance()
                         : null);
         AcademyAddonRegister.register(modEventBus);
     }

@@ -10,22 +10,6 @@ import org.academy.internal.server.world.level.storage.MisakaSisterRoster;
 import org.jspecify.annotations.Nullable;
 
 public final class InteractionGate {
-    public enum Intent {
-        LEASH,
-        FEED_TOWER_AWAKEN,
-        FEED_RECOVER,
-        PET,
-        PANEL,
-        FEED_FOOD,
-        FEED_PROMAX,
-        STATE,
-        PICKUP,
-
-        BIND_FIRST,
-
-        MIGRATE
-    }
-
     private InteractionGate() {
     }
 
@@ -92,5 +76,21 @@ public final class InteractionGate {
             PerceptionService.tryIntegrateIfEligible(server, record);
             MisakaComputeContribution.refreshCpForRecord(server, record);
         });
+    }
+
+    public enum Intent {
+        LEASH,
+        FEED_TOWER_AWAKEN,
+        FEED_RECOVER,
+        PET,
+        PANEL,
+        FEED_FOOD,
+        FEED_PROMAX,
+        STATE,
+        PICKUP,
+
+        BIND_FIRST,
+
+        MIGRATE
     }
 }

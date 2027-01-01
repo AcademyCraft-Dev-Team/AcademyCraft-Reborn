@@ -90,32 +90,6 @@ public final class MentaloutControlContext extends ServerContext {
         return context != null && context.contains(id);
     }
 
-    public int assignRole(Set<UUID> subjects, MentalRosterRole role) {
-        int assigned = 0;
-        for (var id : subjects) {
-            var entry = entries.get(id);
-            if (entry == null || !(entry.subject instanceof Mob mob) || !mob.isAlive()) continue;
-            if (MentalControlMemory.role(player, mob) == role) { assigned++; continue; }
-            var hasWork = WorkOrderData.get(player.level().getServer()).selected(player.getUUID(), List.of(id)).stream()
-                    .anyMatch(order -> !order.returning());
-            var hasGuard = MentalControlRuntime.inspect(mob, ControlCapability.GUARD_CONTROL).isPresent();
-            var hasCombat = MentalControlRuntime.inspect(mob, ControlCapability.FORCE_TARGET).isPresent();
-            if (hasWork || hasGuard || hasCombat) continue;
-            var supported = switch (role) {
-                case GENERAL -> true;
-                case WORK -> MentalControlApi.supports(mob, ControlCapability.PATH_CONTROL)
-                        && MentalControlApi.supports(mob, ControlCapability.AI_CONTROL);
-                case COMBAT -> MentalControlApi.supports(mob, ControlCapability.FORCE_TARGET);
-                case GUARD -> MentalControlApi.supports(mob, ControlCapability.GUARD_CONTROL);
-            };
-            if (!supported) continue;
-            MentalControlMemory.setRole(player, mob, role);
-            sendUpsertIfChanged(entry);
-            assigned++;
-        }
-        return assigned;
-    }
-
     public static void releaseInterventionSubjects(@Nullable ServerPlayer controller, @Nullable Set<UUID> subjectIds) {
         if (controller == null || subjectIds == null || subjectIds.isEmpty()) return;
         var context = get(controller);
@@ -308,6 +282,35 @@ public final class MentaloutControlContext extends ServerContext {
 
     private static void close(@Nullable ControlHandle handle) {
         if (handle != null) handle.close();
+    }
+
+    public int assignRole(Set<UUID> subjects, MentalRosterRole role) {
+        int assigned = 0;
+        for (var id : subjects) {
+            var entry = entries.get(id);
+            if (entry == null || !(entry.subject instanceof Mob mob) || !mob.isAlive()) continue;
+            if (MentalControlMemory.role(player, mob) == role) {
+                assigned++;
+                continue;
+            }
+            var hasWork = WorkOrderData.get(player.level().getServer()).selected(player.getUUID(), List.of(id)).stream()
+                    .anyMatch(order -> !order.returning());
+            var hasGuard = MentalControlRuntime.inspect(mob, ControlCapability.GUARD_CONTROL).isPresent();
+            var hasCombat = MentalControlRuntime.inspect(mob, ControlCapability.FORCE_TARGET).isPresent();
+            if (hasWork || hasGuard || hasCombat) continue;
+            var supported = switch (role) {
+                case GENERAL -> true;
+                case WORK -> MentalControlApi.supports(mob, ControlCapability.PATH_CONTROL)
+                        && MentalControlApi.supports(mob, ControlCapability.AI_CONTROL);
+                case COMBAT -> MentalControlApi.supports(mob, ControlCapability.FORCE_TARGET);
+                case GUARD -> MentalControlApi.supports(mob, ControlCapability.GUARD_CONTROL);
+            };
+            if (!supported) continue;
+            MentalControlMemory.setRole(player, mob, role);
+            sendUpsertIfChanged(entry);
+            assigned++;
+        }
+        return assigned;
     }
 
     public boolean hasEntries() {
@@ -1221,9 +1224,9 @@ public final class MentaloutControlContext extends ServerContext {
     }
 
     private static final class Entry {
-        private @Nullable Projection projection;
         private final LivingEntity subject;
         private final float costWeight;
+        private @Nullable Projection projection;
         private @Nullable ControlHandle stupor;
         private @Nullable ControlHandle impression;
         private @Nullable ControlHandle misidentification;
@@ -1300,7 +1303,7 @@ public final class MentaloutControlContext extends ServerContext {
         }
 
         private static boolean isRetained(ServerPlayer player, LivingEntity subject,
-                @Nullable Projection projection) {
+                                          @Nullable Projection projection) {
             return subject.isAlive()
                     && !subject.isRemoved()
                     && (projection == null ? subject.level() == player.level() : projection.permits(player, subject, true))

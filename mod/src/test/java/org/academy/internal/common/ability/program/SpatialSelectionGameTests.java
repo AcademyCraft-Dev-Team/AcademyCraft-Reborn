@@ -60,7 +60,8 @@ import java.util.function.Supplier;
 public final class SpatialSelectionGameTests {
     private static final Identifier TYPE = AcademyCraft.academy("spatial_selection");
 
-    private SpatialSelectionGameTests() {}
+    private SpatialSelectionGameTests() {
+    }
 
     @SubscribeEvent
     public static void registerType(RegisterEvent event) {
@@ -69,8 +70,9 @@ public final class SpatialSelectionGameTests {
 
     @SubscribeEvent
     public static void registerTests(RegisterGameTestsEvent event) {
-        var environment = event.registerEnvironment(TYPE, new TestEnvironmentDefinition.AllOf(List.of()));
-        event.registerTest(TYPE, new Instance(GameTestData.of(environment, Identifier.withDefaultNamespace("empty"),
+        var environment = event.registerEnvironment(TYPE, new TestEnvironmentDefinition.AllOf());
+        event.registerTest(TYPE, new Instance(GameTestData.<Holder<TestEnvironmentDefinition<?>>>of(
+                environment, Identifier.withDefaultNamespace("empty"),
                 80, 0, true, Rotation.NONE, false, 1, 1, false, 16)));
     }
 
@@ -359,9 +361,24 @@ public final class SpatialSelectionGameTests {
 
     private static final class Instance extends GameTestInstance {
         private static final MapCodec<Instance> CODEC = TestData.CODEC.xmap(Instance::new, Instance::info);
-        private Instance(TestData<Holder<TestEnvironmentDefinition<?>>> info) { super(info); }
-        @Override public void run(GameTestHelper helper) { verify(helper); }
-        @Override public MapCodec<? extends GameTestInstance> codec() { return CODEC; }
-        @Override protected MutableComponent typeDescription() { return Component.literal("Spatial selection"); }
+
+        private Instance(TestData<Holder<TestEnvironmentDefinition<?>>> info) {
+            super(info);
+        }
+
+        @Override
+        public void run(GameTestHelper helper) {
+            verify(helper);
+        }
+
+        @Override
+        public MapCodec<? extends GameTestInstance> codec() {
+            return CODEC;
+        }
+
+        @Override
+        protected MutableComponent typeDescription() {
+            return Component.literal("Spatial selection");
+        }
     }
 }

@@ -42,31 +42,34 @@ public final class TemporalControlProvenance {
 
     public static boolean isExternalControl() {
         return WALKER.walk(frames -> frames.filter(frame -> !infrastructure(frame))
-                .findFirst().map(frame -> !trusted(frame)).orElse(true));
+                .limit(1).allMatch(frame -> !trusted(frame)));
     }
 
     public static boolean isExternalCameraControl() {
         return WALKER.walk(frames -> frames.map(CallerAuthority::frame)
                 .filter(caller -> !cameraInfrastructure(caller))
-                .findFirst().map(caller -> !caller.isAcademy()
+                .limit(1).allMatch(caller -> !caller.isAcademy()
                         && (caller.merged() || !CallerAuthority.sameArtifact(caller, Entity.class))
-                        && !addonCamera(caller)).orElse(true));
+                        && !addonCamera(caller)));
     }
 
     private static boolean cameraInfrastructure(CallerAuthority.Caller caller) {
+        var declaringClass = caller.declaringClass();
+        if (declaringClass == null) return false;
         if (caller.isAcademy()) {
             if (caller.merged()) return caller.method().contains("academy$guardCamera");
-            return caller.declaringClass() == TemporalControlProvenance.class
-                    || caller.declaringClass().getName().equals("org.academy.internal.client.time.TemporalClientRuntime");
+            return declaringClass == TemporalControlProvenance.class
+                    || declaringClass.getName().equals("org.academy.internal.client.time.TemporalClientRuntime");
         }
         if (caller.merged() || !CallerAuthority.sameArtifact(caller, Entity.class)) return false;
-        var type = caller.declaringClass().getName();
+        var type = declaringClass.getName();
         return type.equals("net.minecraft.client.Camera") && MUTATION_WRAPPERS.contains(caller.method())
                 || type.equals("net.minecraft.client.Minecraft") && caller.method().equals("setCameraEntity");
     }
 
     private static boolean addonCamera(CallerAuthority.Caller caller) {
         var type = caller.declaringClass();
+        if (type == null) return false;
         var name = caller.merged() ? MIXIN_SOURCES.get(type).get(caller.method() + caller.descriptor()) : type.getName();
         if (name == null || !name.startsWith("org.academy.addon.")) return false;
         var mods = FMLLoader.getCurrent().getLoadingModList();
@@ -74,7 +77,7 @@ public final class TemporalControlProvenance {
         var path = name.replace('.', '/') + ".class";
         return addon != null && addon.getFile().getContents().containsFile(path)
                 && mods.getModFiles().stream().noneMatch(file -> file.getFile() != addon.getFile()
-                        && file.getFile().getContents().containsFile(path));
+                && file.getFile().getContents().containsFile(path));
     }
 
     private static boolean infrastructure(StackWalker.StackFrame frame) {

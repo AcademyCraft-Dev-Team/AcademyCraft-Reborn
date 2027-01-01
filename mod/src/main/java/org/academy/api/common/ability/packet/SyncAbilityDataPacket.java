@@ -1,32 +1,17 @@
 package org.academy.api.common.ability.packet;
 
 import io.netty.buffer.ByteBuf;
-import net.minecraft.client.multiplayer.ClientPacketListener;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
 import org.academy.api.common.ability.AbilityLevel;
 import org.academy.api.common.data.AbilityData;
-import org.academy.api.common.network.PacketTypes;
-import org.misaka.api.common.network.ThreadType;
-import org.misaka.api.common.network.annotation.PacketTarget;
-import org.misaka.api.common.network.packet.Packet;
-import org.misaka.api.common.network.packet.PacketType;
+import org.misaka.api.common.network.packet.Clientbound;
 
 import java.util.Collection;
 import java.util.List;
 import java.util.TreeMap;
 
-@PacketTarget(ThreadType.CLIENT)
-public final class SyncAbilityDataPacket extends Packet<ClientPacketListener, SyncAbilityDataPacket> {
-    private static final StreamCodec<ByteBuf, SkillOccupationSnapshot> OCCUPATION_CODEC = StreamCodec.composite(
-            ByteBufCodecs.STRING_UTF8, SkillOccupationSnapshot::skillId,
-            ByteBufCodecs.VAR_INT, SkillOccupationSnapshot::stackCount,
-            ByteBufCodecs.VAR_INT, SkillOccupationSnapshot::remainingIterationPoints,
-            ByteBufCodecs.FLOAT, SkillOccupationSnapshot::occupiedCp,
-            SkillOccupationSnapshot::new
-    );
-    private static final StreamCodec<ByteBuf, List<SkillOccupationSnapshot>> OCCUPATION_LIST_CODEC =
-            OCCUPATION_CODEC.apply(ByteBufCodecs.list());
+public final class SyncAbilityDataPacket implements Clientbound {
     public static final StreamCodec<ByteBuf, SyncAbilityDataPacket> CODEC = StreamCodec.of(
             (buf, packet) -> {
                 ByteBufCodecs.FLOAT.encode(buf, packet.cpData.getMaxCP());
@@ -57,6 +42,15 @@ public final class SyncAbilityDataPacket extends Packet<ClientPacketListener, Sy
                     OCCUPATION_LIST_CODEC.decode(buf)
             )
     );
+    private static final StreamCodec<ByteBuf, SkillOccupationSnapshot> OCCUPATION_CODEC = StreamCodec.composite(
+            ByteBufCodecs.STRING_UTF8, SkillOccupationSnapshot::skillId,
+            ByteBufCodecs.VAR_INT, SkillOccupationSnapshot::stackCount,
+            ByteBufCodecs.VAR_INT, SkillOccupationSnapshot::remainingIterationPoints,
+            ByteBufCodecs.FLOAT, SkillOccupationSnapshot::occupiedCp,
+            SkillOccupationSnapshot::new
+    );
+    private static final StreamCodec<ByteBuf, List<SkillOccupationSnapshot>> OCCUPATION_LIST_CODEC =
+            OCCUPATION_CODEC.apply(ByteBufCodecs.list());
     private final AbilityData cpData;
     private final float calculationIntensity;
     private final List<SkillOccupationSnapshot> skillOccupations;
@@ -131,9 +125,18 @@ public final class SyncAbilityDataPacket extends Packet<ClientPacketListener, Sy
         return skillOccupations;
     }
 
-    @Override
-    public PacketType<ClientPacketListener, SyncAbilityDataPacket> getPacketType() {
-        return PacketTypes.SYNC_ABILITY_DATA.get();
+    public boolean sameState(SyncAbilityDataPacket other) {
+        var data = other.cpData;
+        return Float.compare(cpData.getMaxCP(), data.getMaxCP()) == 0
+                && Float.compare(cpData.getAvailableCP(), data.getAvailableCP()) == 0
+                && cpData.getLevel() == data.getLevel() && cpData.getStatus() == data.getStatus()
+                && cpData.getStateTimer() == data.getStateTimer()
+                && cpData.getCurrSP() == data.getCurrSP() && cpData.getMaxSP() == data.getMaxSP()
+                && Float.compare(cpData.getCurrMP(), data.getCurrMP()) == 0
+                && Float.compare(cpData.getMaxMP(), data.getMaxMP()) == 0
+                && Float.compare(cpData.getAbilityExp(), data.getAbilityExp()) == 0
+                && Float.compare(calculationIntensity, other.calculationIntensity) == 0
+                && skillOccupations.equals(other.skillOccupations);
     }
 
     public record SkillOccupationSnapshot(

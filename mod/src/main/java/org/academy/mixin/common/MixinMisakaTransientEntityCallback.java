@@ -14,12 +14,23 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 @Mixin(targets = "net.minecraft.world.level.entity.TransientEntitySectionManager$Callback")
 public abstract class MixinMisakaTransientEntityCallback implements MisakaSectionCallbackState {
-    @Shadow @Final private EntityAccess entity;
-    @Shadow private long currentSectionKey;
-    @Shadow private EntitySection<?> currentSection;
+    @Shadow
+    @Final
+    private EntityAccess entity;
+    @Shadow
+    private long currentSectionKey;
+    @Shadow
+    private EntitySection<?> currentSection;
 
-    @Override public long academy$currentSectionKey() { return currentSectionKey; }
-    @Override public EntitySection<?> academy$currentSection() { return currentSection; }
+    @Override
+    public long academy$currentSectionKey() {
+        return currentSectionKey;
+    }
+
+    @Override
+    public EntitySection<?> academy$currentSection() {
+        return currentSection;
+    }
 
     @Inject(method = "onRemove", at = @At("HEAD"), cancellable = true)
     private void academy$guardMisakaCallbackRemoval(Entity.RemovalReason ignoredReason, CallbackInfo ci) {

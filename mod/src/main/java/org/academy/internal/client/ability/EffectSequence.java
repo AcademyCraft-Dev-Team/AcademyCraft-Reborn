@@ -7,12 +7,8 @@ import java.util.Map;
  * Bounded per-session revision and terminal-event guard, independent of rendering and entity IDs.
  */
 public final class EffectSequence {
-    private record Version(long revision, boolean terminal) {
-    }
-
     private final Map<Long, Version> versions = new LinkedHashMap<>();
     private final int capacity;
-
     public EffectSequence(int capacity) {
         if (capacity < 1) throw new IllegalArgumentException("Positive capacity required");
         this.capacity = capacity;
@@ -28,5 +24,8 @@ public final class EffectSequence {
 
     public void clear() {
         versions.clear();
+    }
+
+    private record Version(long revision, boolean terminal) {
     }
 }

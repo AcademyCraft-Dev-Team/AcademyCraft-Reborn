@@ -16,6 +16,20 @@ public record PlaybackTimeline(
         float anchorPositionSeconds
 ) {
     public static final int TICKS_PER_SECOND = 20;
+    public static final StreamCodec<ByteBuf, PlaybackTimeline> CODEC = StreamCodec.of(
+            (buf, timeline) -> {
+                SharedTrackEntry.CODEC.encode(buf, timeline.entry);
+                ByteBufCodecs.BOOL.encode(buf, timeline.playing);
+                ByteBufCodecs.VAR_LONG.encode(buf, timeline.anchorGameTime);
+                ByteBufCodecs.FLOAT.encode(buf, timeline.anchorPositionSeconds);
+            },
+            buf -> new PlaybackTimeline(
+                    SharedTrackEntry.CODEC.decode(buf),
+                    ByteBufCodecs.BOOL.decode(buf),
+                    ByteBufCodecs.VAR_LONG.decode(buf),
+                    ByteBufCodecs.FLOAT.decode(buf)
+            )
+    );
 
     public PlaybackTimeline {
         Objects.requireNonNull(entry, "entry");
@@ -76,19 +90,4 @@ public record PlaybackTimeline(
     public PlaybackTimeline reanchored(long gameTime) {
         return withPlaying(gameTime, playing);
     }
-
-    public static final StreamCodec<ByteBuf, PlaybackTimeline> CODEC = StreamCodec.of(
-            (buf, timeline) -> {
-                SharedTrackEntry.CODEC.encode(buf, timeline.entry);
-                ByteBufCodecs.BOOL.encode(buf, timeline.playing);
-                ByteBufCodecs.VAR_LONG.encode(buf, timeline.anchorGameTime);
-                ByteBufCodecs.FLOAT.encode(buf, timeline.anchorPositionSeconds);
-            },
-            buf -> new PlaybackTimeline(
-                    SharedTrackEntry.CODEC.decode(buf),
-                    ByteBufCodecs.BOOL.decode(buf),
-                    ByteBufCodecs.VAR_LONG.decode(buf),
-                    ByteBufCodecs.FLOAT.decode(buf)
-            )
-    );
 }

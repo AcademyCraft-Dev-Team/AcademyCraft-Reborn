@@ -1,11 +1,10 @@
 package org.academy.mixin.common;
 
-import org.academy.api.server.ability.ServerAddonHooks;
-import org.academy.internal.common.ability.AbilityCategories;
-
 import net.minecraft.network.protocol.game.*;
 import net.minecraft.server.network.ServerGamePacketListenerImpl;
+import org.academy.api.server.ability.ServerAddonHooks;
 import org.academy.api.server.vanilla.MinecraftServerContext;
+import org.academy.internal.common.ability.AbilityCategories;
 import org.academy.internal.common.ability.accelerator.flight.WingFlightPose;
 import org.academy.internal.common.ability.electromaster.skills.lv3.MagnetManipulation;
 import org.academy.internal.common.entitycontrol.EntityMotionGuard;
@@ -18,6 +17,8 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 @Mixin(ServerGamePacketListenerImpl.class)
 public abstract class MixinServerGamePacketListenerImpl {
+    private static final String ENSURE_MAIN_THREAD =
+            "Lnet/minecraft/network/protocol/PacketUtils;ensureRunningOnSameThread(Lnet/minecraft/network/protocol/Packet;Lnet/minecraft/network/PacketListener;Lnet/minecraft/server/level/ServerLevel;)V";
     @Shadow
     private boolean clientIsFloating;
 
@@ -27,9 +28,6 @@ public abstract class MixinServerGamePacketListenerImpl {
         if (MagnetManipulation.Server.isControllingSelfMovement(player)
                 || WingFlightPose.hasActiveWing(player)) clientIsFloating = false;
     }
-
-    private static final String ENSURE_MAIN_THREAD =
-            "Lnet/minecraft/network/protocol/PacketUtils;ensureRunningOnSameThread(Lnet/minecraft/network/protocol/Packet;Lnet/minecraft/network/PacketListener;Lnet/minecraft/server/level/ServerLevel;)V";
 
     @Inject(
             method = "handleMovePlayer",

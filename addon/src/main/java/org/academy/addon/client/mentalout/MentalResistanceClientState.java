@@ -2,8 +2,8 @@ package org.academy.addon.client.mentalout;
 
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
-import org.academy.api.client.input.InputSystem;
 import org.academy.addon.common.mentalout.resistance.MentalResistanceManager;
+import org.academy.api.client.input.InputSystem;
 import org.misaka.MisakaNetworkClient;
 
 public final class MentalResistanceClientState {

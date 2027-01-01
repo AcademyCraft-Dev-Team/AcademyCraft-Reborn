@@ -94,11 +94,6 @@ public final class NativeStructureRuntime implements StructureBackend {
         }
     }
 
-    public List<StructureRef> loadedReferences() {
-        requireThread();
-        return loaded.values().stream().map(handle -> handle.reference).toList();
-    }
-
     public static Optional<NativeStructureRuntime> existing(MinecraftServer server) {
         Objects.requireNonNull(server, "server");
         if (!server.isSameThread()) throw new IllegalStateException("Structure access requires the server thread");
@@ -108,15 +103,12 @@ public final class NativeStructureRuntime implements StructureBackend {
         }
     }
 
-    @Override
-    public Identifier id() {
-        return ID;
-    }
-
     public static boolean canTickStorageLevel(ServerLevel level) {
         if (!NativeStructureDimensions.isStorageLevel(level.dimension())) return true;
         NativeStructureRuntime runtime;
-        synchronized (SERVERS) { runtime = SERVERS.get(level.getServer()); }
+        synchronized (SERVERS) {
+            runtime = SERVERS.get(level.getServer());
+        }
         if (runtime == null || runtime.closed || runtime.stopping) return false;
         for (var handle : runtime.loaded.values()) {
             if (handle.level == level && !NativeStructureStorageErrors.failed(level)
@@ -124,6 +116,182 @@ public final class NativeStructureRuntime implements StructureBackend {
                     || handle.state == StructureLifecycle.ACTIVE)) return true;
         }
         return false;
+    }
+
+    private static List<ChunkPos> chunks() {
+        var result = new ArrayList<ChunkPos>();
+        for (int x = -2; x < 2; x++) for (int z = -2; z < 2; z++) result.add(new ChunkPos(x, z));
+        return List.copyOf(result);
+    }
+
+    private static boolean hasContents(ServerLevel level) {
+        if (level.getAllEntities().iterator().hasNext()) return true;
+        for (var position : CHUNKS) {
+            var chunk = level.getChunk(position.x(), position.z());
+            if (!chunk.getBlockEntities().isEmpty()) return true;
+            for (var section : chunk.getSections()) if (!section.hasOnlyAir()) return true;
+        }
+        return false;
+    }
+
+    @SubscribeEvent
+    public static void started(ServerStartedEvent event) {
+        if (!StructureBackendRouter.nativeEnabled(event.getServer())) return;
+        StructureTemporalReplayAdapter.register(TemporalApi.get(event.getServer()));
+        var runtime = backend(event.getServer());
+        for (var entry : runtime.manifest.entries()) if (entry.active()) runtime.load(entry.reference());
+        for (var level : event.getServer().getAllLevels()) {
+            if (!NativeStructureDimensions.isStorageLevel(level.dimension())) runtime.resumeSavedPhysicsRegions(level);
+        }
+    }
+
+    @SubscribeEvent
+    public static void controllerLeft(EntityLeaveLevelEvent event) {
+        if (event.getLevel() instanceof ServerLevel level) invalidateController(level, event.getEntity());
+    }
+
+    @SubscribeEvent
+    public static void controllerLoggedOut(PlayerEvent.PlayerLoggedOutEvent event) {
+        if (event.getEntity().level() instanceof ServerLevel level) invalidateController(level, event.getEntity());
+    }
+
+    private static void invalidateController(ServerLevel level, Entity controller) {
+        NativeStructureRuntime runtime;
+
+        synchronized (SERVERS) {
+            runtime = SERVERS.get(level.getServer());
+        }
+        if (runtime != null && !runtime.closed) runtime.physics.invalidateController(controller);
+    }
+
+    @SubscribeEvent
+    public static void tick(ServerTickEvent.Post event) {
+        NativeStructureRuntime runtime;
+        synchronized (SERVERS) {
+            runtime = SERVERS.get(event.getServer());
+        }
+        if (runtime == null || runtime.closed || !runtime.enabled) return;
+        runtime.recoverStartupPhysicsRegions();
+        runtime.physics.tick();
+        NativeStructureChestSessions.tick(event.getServer());
+        for (var handle : List.copyOf(runtime.loaded.values())) {
+            handle.updateProjection();
+            runtime.carryStandingEntities(handle);
+        }
+        NativeStructureMiningSessions.tick(event.getServer());
+        if (runtime.dirty && event.getServer().getTickCount() % 100 == 0) runtime.persistIndex();
+    }
+
+    private static void carryEntity(NativeStructureProjectionEntity projection, StructurePose previous,
+                                    StructurePose pose, Entity entity) {
+        var surface = projection.supportSurfaceY(entity.getBoundingBox(), CARRY_SUPPORT_TOLERANCE);
+        if (surface.isEmpty()) {
+
+            if (pose.worldOrigin().distanceToSqr(previous.worldOrigin()) > 0.25) return;
+            surface = projection.supportSurfaceY(entity.getBoundingBox(), CARRY_RECOVERY_TOLERANCE);
+            if (surface.isEmpty()) return;
+        }
+        var feet = entity.getBoundingBox();
+        var contact = new Vec3((feet.minX + feet.maxX) / 2.0, surface.getAsDouble(),
+                (feet.minZ + feet.maxZ) / 2.0);
+        var movement = pose.localToWorldPoint(previous.worldToLocalPoint(contact)).subtract(contact);
+        if (movement.lengthSqr() <= 1.0E-12) return;
+        var previousPosition = entity.position();
+        BlockStructureCollisionRuntime.runIgnoring(projection, () -> entity.move(MoverType.SHULKER_BOX, movement));
+        var corrected = projection.supportSurfaceY(entity.getBoundingBox(), CARRY_RECOVERY_TOLERANCE);
+        if (corrected.isEmpty()) return;
+        var correction = corrected.getAsDouble() - entity.getBoundingBox().minY;
+        if (Math.abs(correction) > CARRY_ALIGNMENT_EPSILON) {
+            var correctionMovement = new Vec3(0.0, correction, 0.0);
+            BlockStructureCollisionRuntime.runIgnoring(projection,
+                    () -> entity.move(MoverType.SHULKER_BOX, correctionMovement));
+        }
+        var alignmentError = corrected.getAsDouble() - entity.getBoundingBox().minY;
+        if (Math.abs(alignmentError) > CARRY_ALIGNMENT_EPSILON) return;
+        var carriedMovement = entity.position().subtract(previousPosition);
+        var velocity = entity.getDeltaMovement();
+        if (velocity.y < 0.0) entity.setDeltaMovement(velocity.x, 0.0, velocity.z);
+        entity.setOnGroundWithMovement(true, carriedMovement);
+        entity.resetFallDistance();
+        entity.syncVelocity = true;
+    }
+
+    @SubscribeEvent
+    public static void stopping(ServerStoppingEvent event) {
+        NativeStructureRuntime runtime;
+        synchronized (SERVERS) {
+            runtime = SERVERS.get(event.getServer());
+        }
+        if (runtime != null) {
+            runtime.stopping = true;
+
+            for (var handle : runtime.loaded.values()) handle.closing = true;
+            for (var handle : List.copyOf(runtime.loaded.values())) {
+                NativeStructureChestSessions.closeStructure(event.getServer(), handle.reference);
+                NativeStructureMiningSessions.closeStructure(event.getServer(), handle.reference);
+            }
+
+            try {
+                runtime.physics.close();
+            } catch (RuntimeException | AssertionError | LinkageError failure) {
+                AcademyCraft.LOGGER.error("Native physics shutdown failed; retaining ownership for the final close", failure);
+            }
+            if (runtime.manifest.healthy()) runtime.persistIndex();
+        }
+    }
+
+    @SubscribeEvent
+    public static void stopped(ServerStoppedEvent event) {
+        NativeStructureRuntime runtime;
+        synchronized (SERVERS) {
+            runtime = SERVERS.remove(event.getServer());
+        }
+        if (runtime != null) {
+
+            try {
+                runtime.physics.close();
+            } catch (RuntimeException | AssertionError | LinkageError failure) {
+                AcademyCraft.LOGGER.error("Native physics final close failed", failure);
+            }
+
+            for (var handle : runtime.loaded.values()) handle.refresh();
+
+            for (var entry : runtime.manifest.entries()) {
+                var level = event.getServer().getLevel(NativeStructureDimensions.slotKey(entry.slot()));
+                if (!entry.quarantined() && level != null && NativeStructureStorageErrors.failed(level)) {
+                    var attachment = entry.physicsAttachment();
+                    runtime.manifest.put(entry.withAvailability(entry.active(), true).withPhysicsAttachment(
+                            attachment == null ? null : attachment.withResumeAllowed(false)));
+                    var evidence = new CompoundTag();
+                    evidence.putString("reason", "vanilla_storage_failure_after_deactivation");
+                    evidence.putString("structure_id", entry.reference().id().toString());
+                    runtime.pendingRecovery.put(entry.slot(), evidence);
+                    runtime.dirty = true;
+                }
+            }
+            if (runtime.dirty && runtime.manifest.healthy()) runtime.persistIndex();
+            runtime.closed = true;
+            for (var handle : runtime.loaded.values()) {
+                handle.state = StructureLifecycle.UNLOADED;
+                handle.discardProjection();
+            }
+            runtime.loaded.clear();
+        }
+        NativeStructureStorageErrors.clear(event.getServer());
+        for (int slot = 0; slot < NativeStructureDimensions.SLOT_COUNT; slot++) {
+            var level = event.getServer().getLevel(NativeStructureDimensions.slotKey(slot));
+            if (level != null) NativeStructureChanges.clear(level);
+        }
+    }
+
+    public List<StructureRef> loadedReferences() {
+        requireThread();
+        return loaded.values().stream().map(handle -> handle.reference).toList();
+    }
+
+    @Override
+    public Identifier id() {
+        return ID;
     }
 
     @Override
@@ -368,7 +536,7 @@ public final class NativeStructureRuntime implements StructureBackend {
     }
 
     public void commitRecoveredPhysicsRegion(ServerLevel host, UUID regionId, List<Entry> expected,
-                                              List<Entry> replacements) throws IOException {
+                                             List<Entry> replacements) throws IOException {
         requireRunning();
         if (!physicsStepping || !manifest.healthy()) throw new IllegalStateException("Missing physics recovery guard");
         if (!savedPhysicsEntries(host, regionId).equals(expected)
@@ -525,7 +693,8 @@ public final class NativeStructureRuntime implements StructureBackend {
 
     public boolean beginPhysicsStep(List<StructureHandle> structures) {
         requireThread();
-        if (stopping || physicsStepping || structures.stream().anyMatch(handle -> !physicsAvailable(handle))) return false;
+        if (stopping || physicsStepping || structures.stream().anyMatch(handle -> !physicsAvailable(handle)))
+            return false;
         physicsStepping = true;
         return true;
     }
@@ -552,10 +721,12 @@ public final class NativeStructureRuntime implements StructureBackend {
     }
 
     public void publishPhysicsPoses(Map<StructureHandle, StructurePose> poses,
-                                   Map<StructureHandle, NativeStructurePhysicsAttachment> attachments) {
+                                    Map<StructureHandle, NativeStructurePhysicsAttachment> attachments) {
         requireThread();
-        if (stopping || !physicsStepping || !manifest.healthy()) throw new IllegalStateException("Missing physics publication guard");
-        if (!poses.keySet().equals(attachments.keySet())) throw new IllegalArgumentException("Incomplete physics cohort");
+        if (stopping || !physicsStepping || !manifest.healthy())
+            throw new IllegalStateException("Missing physics publication guard");
+        if (!poses.keySet().equals(attachments.keySet()))
+            throw new IllegalArgumentException("Incomplete physics cohort");
         var replacements = new ArrayList<Entry>();
         var moved = new ArrayList<Handle>();
         for (var entry : poses.entrySet()) {
@@ -681,22 +852,6 @@ public final class NativeStructureRuntime implements StructureBackend {
         if (stopping) throw new IllegalStateException("Structure backend is stopping");
     }
 
-    private static List<ChunkPos> chunks() {
-        var result = new ArrayList<ChunkPos>();
-        for (int x = -2; x < 2; x++) for (int z = -2; z < 2; z++) result.add(new ChunkPos(x, z));
-        return List.copyOf(result);
-    }
-
-    private static boolean hasContents(ServerLevel level) {
-        if (level.getAllEntities().iterator().hasNext()) return true;
-        for (var position : CHUNKS) {
-            var chunk = level.getChunk(position.x(), position.z());
-            if (!chunk.getBlockEntities().isEmpty()) return true;
-            for (var section : chunk.getSections()) if (!section.hasOnlyAir()) return true;
-        }
-        return false;
-    }
-
     private void flushRecovery() throws IOException {
         for (var record : pendingRecovery.entrySet()) {
             var evidence = record.getValue().copy();
@@ -707,6 +862,107 @@ public final class NativeStructureRuntime implements StructureBackend {
         }
         pendingRecovery.clear();
         pendingAdapterRecovery.clear();
+    }
+
+    Optional<StructureHandle> replayHandle(StructureRef reference, UUID runtimeId) {
+        requireThread();
+        var handle = loaded.get(reference.id());
+        if (handle == null || !handle.reference.equals(reference) || !handle.runtimeId.equals(runtimeId)
+                || handle.writing || handle.saving || handle.closing || stopping || physicsStepping
+                || physics.attached(reference) || manifest.get(reference.id()).orElseThrow().physicsAttachment() != null) {
+            return Optional.empty();
+        }
+        return Optional.of(handle);
+    }
+
+    public int resumeSavedPhysicsRegions(ServerLevel host) {
+        requireThread();
+        if (!enabled || stopping) return 0;
+        int resumed = 0;
+        for (var saved : physics.savedRegions(host)) {
+            if (!saved.resumeAllowed()) {
+                pendingPhysicsRecovery.putIfAbsent(saved.id(), new PhysicsStartupRecovery(host, 0));
+                continue;
+            }
+            try {
+                physics.resume(host, saved.id());
+                resumed++;
+            } catch (IllegalStateException alreadyOpenOrUnavailable) {
+                if (alreadyOpenOrUnavailable.getMessage() != null
+                        && alreadyOpenOrUnavailable.getMessage().contains("already open")) continue;
+                AcademyCraft.LOGGER.warn("Could not resume saved physics region {} in {}",
+                        saved.id(), host.dimension().identifier(), alreadyOpenOrUnavailable);
+            }
+        }
+        if (resumed > 0) AcademyCraft.LOGGER.info("Resumed {} saved physics region(s) in {}", resumed,
+                host.dimension().identifier());
+        return resumed;
+    }
+
+    private void recoverStartupPhysicsRegions() {
+        if (stopping || pendingPhysicsRecovery.isEmpty() || server.getTickCount() % 20 != 0) return;
+        for (var entry : List.copyOf(pendingPhysicsRecovery.entrySet())) {
+            var id = entry.getKey();
+            var pending = entry.getValue();
+
+            if (pending.attempts() >= 30 && server.getTickCount() % 200 != 0) continue;
+            var pendingHost = pending.host();
+            var result = physics.recover(pendingHost, id);
+            if (result.status() == NativeStructurePhysics.RecoveryStatus.WAITING) {
+                pendingPhysicsRecovery.put(id, new PhysicsStartupRecovery(pendingHost, Math.min(30, pending.attempts() + 1)));
+                if (pending.attempts() == 29) AcademyCraft.LOGGER.info(
+                        "Physics region {} is still waiting for recovery readiness; retrying every 200 ticks: {}",
+                        id, result.diagnostic());
+                continue;
+            }
+            pendingPhysicsRecovery.remove(id);
+            if (result.status() == NativeStructurePhysics.RecoveryStatus.RECOVERED) {
+                AcademyCraft.LOGGER.info("Recovered failed physics region {} in {} with zero velocity",
+                        id, pendingHost.dimension().identifier());
+            } else {
+                AcademyCraft.LOGGER.warn("Failed physics region {} retained after startup recovery: {} ({})",
+                        id, result.status(), result.diagnostic());
+            }
+        }
+    }
+
+    private void carryStandingEntities(Handle handle) {
+        var projection = handle.projection;
+        if (projection == null || projection.isRemoved()) {
+            handle.lastCarryPose = null;
+            return;
+        }
+        var level = projection.level();
+        if (!(level instanceof ServerLevel)) return;
+        var pose = projection.viewState().pose();
+        var previous = handle.lastCarryPose;
+        handle.lastCarryPose = pose;
+        if (previous == null || !projection.hasCollision()) return;
+        var query = projection.getBoundingBox().inflate(CARRY_RECOVERY_TOLERANCE);
+        for (var entity : level.getEntities(projection, query, entity -> entity != projection && entity.isAlive()
+                && !entity.isPassenger() && !entity.isSpectator() && !entity.noPhysics)) {
+            carryEntity(projection, previous, pose, entity);
+        }
+    }
+
+    private void persistIndex() {
+        if (!enabled) return;
+        boolean recoverySaved = false;
+        try {
+            flushRecovery();
+            recoverySaved = true;
+        } catch (IOException | RuntimeException failure) {
+            AcademyCraft.LOGGER.error("Native structure recovery save failed; retaining in-memory evidence", failure);
+        }
+        try {
+            manifest.persist();
+            dirty = !recoverySaved;
+        } catch (IOException | RuntimeException failure) {
+            AcademyCraft.LOGGER.error("Native structure metadata save failed; retaining in-memory data", failure);
+        }
+    }
+
+    private record PhysicsStartupRecovery(ServerLevel host, int attempts) {
     }
 
     private final class Handle implements StructureHandle, StructureWorldAccess {
@@ -735,11 +991,33 @@ public final class NativeStructureRuntime implements StructureBackend {
             this.freshAllocation = freshAllocation;
         }
 
-        @Override public StructureRef reference() { requireThread(); return reference; }
-        @Override public StructureLifecycle lifecycle() { requireThread(); refresh(); return state; }
-        @Override public StructureWorldAccess world() { requireThread(); return this; }
-        @Override public UUID runtimeId() { requireThread(); return runtimeId; }
-        @Override public long geometryRevision() {
+        @Override
+        public StructureRef reference() {
+            requireThread();
+            return reference;
+        }
+
+        @Override
+        public StructureLifecycle lifecycle() {
+            requireThread();
+            refresh();
+            return state;
+        }
+
+        @Override
+        public StructureWorldAccess world() {
+            requireThread();
+            return this;
+        }
+
+        @Override
+        public UUID runtimeId() {
+            requireThread();
+            return runtimeId;
+        }
+
+        @Override
+        public long geometryRevision() {
             requireActive();
             long current = NativeStructureChanges.revision(level);
             if (current != observedChanges) {
@@ -769,7 +1047,10 @@ public final class NativeStructureRuntime implements StructureBackend {
 
         private void updateProjection() {
             refresh();
-            if (state != StructureLifecycle.ACTIVE) { discardProjection(); return; }
+            if (state != StructureLifecycle.ACTIVE) {
+                discardProjection();
+                return;
+            }
             viewCache.refresh(level);
             var desired = viewCache.status();
             if (desired != StructurePresentationStatus.VISIBLE) {
@@ -835,19 +1116,22 @@ public final class NativeStructureRuntime implements StructureBackend {
             }
         }
 
-        @Override public StructurePose pose() {
+        @Override
+        public StructurePose pose() {
             requireActive();
             return manifest.get(reference.id()).orElseThrow().pose();
         }
 
-        @Override public void setPose(StructurePose pose) {
+        @Override
+        public void setPose(StructurePose pose) {
             requireRunning();
             requireActive();
             if (physicsStepping || physics.attached(reference)
                     || manifest.get(reference.id()).orElseThrow().physicsAttachment() != null) {
                 throw new IllegalStateException("Detach or discard saved physics before directly changing its pose");
             }
-            if (writing || saving || closing) throw new IllegalStateException("Cannot change pose during a write, save or close");
+            if (writing || saving || closing)
+                throw new IllegalStateException("Cannot change pose during a write, save or close");
             Objects.requireNonNull(pose, "pose");
             if (pose.equals(pose())) return;
             manifest.put(new Entry(reference, slot, pose, true, false));
@@ -859,7 +1143,8 @@ public final class NativeStructureRuntime implements StructureBackend {
             return !NativeStructureDimensions.contains(position) || level.isOutsideBuildHeight(position);
         }
 
-        @Override public StructureBlockData read(BlockPos position) {
+        @Override
+        public StructureBlockData read(BlockPos position) {
             requireActive();
             Objects.requireNonNull(position, "position");
             if (outOfBounds(position)) throw new IllegalArgumentException("Cell is outside the native container");
@@ -872,8 +1157,9 @@ public final class NativeStructureRuntime implements StructureBackend {
                     : blockEntity.saveWithFullMetadata(level.registryAccess()));
         }
 
-        @Override public StructureWriteResult compareAndSet(BlockPos position, StructureBlockData expected,
-                                                           StructureBlockData replacement) {
+        @Override
+        public StructureWriteResult compareAndSet(BlockPos position, StructureBlockData expected,
+                                                  StructureBlockData replacement) {
             requireThread();
             Objects.requireNonNull(position, "position");
             Objects.requireNonNull(expected, "expected");
@@ -898,7 +1184,8 @@ public final class NativeStructureRuntime implements StructureBackend {
             try {
                 try {
                     transfer.writeCell(level, position, replacement.state(), data, WRITE_FLAGS);
-                    if (!transfer.matchesAfterImages(level)) throw new IllegalStateException("Native cell changed during write");
+                    if (!transfer.matchesAfterImages(level))
+                        throw new IllegalStateException("Native cell changed during write");
                 } catch (RuntimeException failure) {
                     if (transfer.rollback(level, WRITE_FLAGS)) {
                         AcademyCraft.LOGGER.warn("Native cell write rejected at {} in {}", position, reference, failure);
@@ -937,8 +1224,11 @@ public final class NativeStructureRuntime implements StructureBackend {
 
             if (recoveryEvidence != null) pendingAdapterRecovery.put(slot, recoveryEvidence);
             pendingRecovery.putIfAbsent(slot, new CompoundTag());
-            try { discardProjection(); }
-            catch (RuntimeException | AssertionError | LinkageError discardFailure) { failure.addSuppressed(discardFailure); }
+            try {
+                discardProjection();
+            } catch (RuntimeException | AssertionError | LinkageError discardFailure) {
+                failure.addSuppressed(discardFailure);
+            }
             var entry = manifest.get(reference.id()).orElseThrow();
             var attachment = entry.physicsAttachment();
             manifest.put(entry.withAvailability(true, true).withPhysicsAttachment(
@@ -950,9 +1240,14 @@ public final class NativeStructureRuntime implements StructureBackend {
                 transfer.save(output);
                 pendingRecovery.put(slot, output.buildResult());
                 flushRecovery();
-            } catch (IOException | RuntimeException | AssertionError | LinkageError saveFailure) { failure.addSuppressed(saveFailure); }
-            try { manifest.persist(); }
-            catch (IOException | RuntimeException | AssertionError | LinkageError saveFailure) { failure.addSuppressed(saveFailure); }
+            } catch (IOException | RuntimeException | AssertionError | LinkageError saveFailure) {
+                failure.addSuppressed(saveFailure);
+            }
+            try {
+                manifest.persist();
+            } catch (IOException | RuntimeException | AssertionError | LinkageError saveFailure) {
+                failure.addSuppressed(saveFailure);
+            }
             AcademyCraft.LOGGER.error("Native structure quarantined; recovery data retained: {}", reference, failure);
         }
 
@@ -960,236 +1255,6 @@ public final class NativeStructureRuntime implements StructureBackend {
             discardProjection();
             for (var chunk : tickets) NativeStructureTickets.release(level, chunk);
             tickets.clear();
-        }
-    }
-
-    Optional<StructureHandle> replayHandle(StructureRef reference, UUID runtimeId) {
-        requireThread();
-        var handle = loaded.get(reference.id());
-        if (handle == null || !handle.reference.equals(reference) || !handle.runtimeId.equals(runtimeId)
-                || handle.writing || handle.saving || handle.closing || stopping || physicsStepping
-                || physics.attached(reference) || manifest.get(reference.id()).orElseThrow().physicsAttachment() != null) {
-            return Optional.empty();
-        }
-        return Optional.of(handle);
-    }
-
-    @SubscribeEvent public static void started(ServerStartedEvent event) {
-        if (!StructureBackendRouter.nativeEnabled(event.getServer())) return;
-        StructureTemporalReplayAdapter.register(TemporalApi.get(event.getServer()));
-        var runtime = backend(event.getServer());
-        for (var entry : runtime.manifest.entries()) if (entry.active()) runtime.load(entry.reference());
-        for (var level : event.getServer().getAllLevels()) {
-            if (!NativeStructureDimensions.isStorageLevel(level.dimension())) runtime.resumeSavedPhysicsRegions(level);
-        }
-    }
-
-    public int resumeSavedPhysicsRegions(ServerLevel host) {
-        requireThread();
-        if (!enabled || stopping) return 0;
-        int resumed = 0;
-        for (var saved : physics.savedRegions(host)) {
-            if (!saved.resumeAllowed()) {
-                pendingPhysicsRecovery.putIfAbsent(saved.id(), new PhysicsStartupRecovery(host, 0));
-                continue;
-            }
-            try {
-                physics.resume(host, saved.id());
-                resumed++;
-            } catch (IllegalStateException alreadyOpenOrUnavailable) {
-                if (alreadyOpenOrUnavailable.getMessage() != null
-                        && alreadyOpenOrUnavailable.getMessage().contains("already open")) continue;
-                AcademyCraft.LOGGER.warn("Could not resume saved physics region {} in {}",
-                        saved.id(), host.dimension().identifier(), alreadyOpenOrUnavailable);
-            }
-        }
-        if (resumed > 0) AcademyCraft.LOGGER.info("Resumed {} saved physics region(s) in {}", resumed,
-                host.dimension().identifier());
-        return resumed;
-    }
-
-    private record PhysicsStartupRecovery(ServerLevel host, int attempts) {}
-
-    private void recoverStartupPhysicsRegions() {
-        if (stopping || pendingPhysicsRecovery.isEmpty() || server.getTickCount() % 20 != 0) return;
-        for (var entry : List.copyOf(pendingPhysicsRecovery.entrySet())) {
-            var id = entry.getKey();
-            var pending = entry.getValue();
-
-            if (pending.attempts() >= 30 && server.getTickCount() % 200 != 0) continue;
-            var pendingHost = pending.host();
-            var result = physics.recover(pendingHost, id);
-            if (result.status() == NativeStructurePhysics.RecoveryStatus.WAITING) {
-                pendingPhysicsRecovery.put(id, new PhysicsStartupRecovery(pendingHost, Math.min(30, pending.attempts() + 1)));
-                if (pending.attempts() == 29) AcademyCraft.LOGGER.info(
-                        "Physics region {} is still waiting for recovery readiness; retrying every 200 ticks: {}",
-                        id, result.diagnostic());
-                continue;
-            }
-            pendingPhysicsRecovery.remove(id);
-            if (result.status() == NativeStructurePhysics.RecoveryStatus.RECOVERED) {
-                AcademyCraft.LOGGER.info("Recovered failed physics region {} in {} with zero velocity",
-                        id, pendingHost.dimension().identifier());
-            } else {
-                AcademyCraft.LOGGER.warn("Failed physics region {} retained after startup recovery: {} ({})",
-                        id, result.status(), result.diagnostic());
-            }
-        }
-    }
-
-    @SubscribeEvent public static void controllerLeft(EntityLeaveLevelEvent event) {
-        if (event.getLevel() instanceof ServerLevel level) invalidateController(level, event.getEntity());
-    }
-
-    @SubscribeEvent public static void controllerLoggedOut(PlayerEvent.PlayerLoggedOutEvent event) {
-        if (event.getEntity().level() instanceof ServerLevel level) invalidateController(level, event.getEntity());
-    }
-
-    private static void invalidateController(ServerLevel level, Entity controller) {
-        NativeStructureRuntime runtime;
-
-        synchronized (SERVERS) { runtime = SERVERS.get(level.getServer()); }
-        if (runtime != null && !runtime.closed) runtime.physics.invalidateController(controller);
-    }
-
-    @SubscribeEvent public static void tick(ServerTickEvent.Post event) {
-        NativeStructureRuntime runtime;
-        synchronized (SERVERS) { runtime = SERVERS.get(event.getServer()); }
-        if (runtime == null || runtime.closed || !runtime.enabled) return;
-        runtime.recoverStartupPhysicsRegions();
-        runtime.physics.tick();
-        NativeStructureChestSessions.tick(event.getServer());
-        for (var handle : List.copyOf(runtime.loaded.values())) {
-            handle.updateProjection();
-            runtime.carryStandingEntities(handle);
-        }
-        NativeStructureMiningSessions.tick(event.getServer());
-        if (runtime.dirty && event.getServer().getTickCount() % 100 == 0) runtime.persistIndex();
-    }
-
-    private void carryStandingEntities(Handle handle) {
-        var projection = handle.projection;
-        if (projection == null || projection.isRemoved()) {
-            handle.lastCarryPose = null;
-            return;
-        }
-        var level = projection.level();
-        if (!(level instanceof ServerLevel)) return;
-        var pose = projection.viewState().pose();
-        var previous = handle.lastCarryPose;
-        handle.lastCarryPose = pose;
-        if (previous == null || !projection.hasCollision()) return;
-        var query = projection.getBoundingBox().inflate(CARRY_RECOVERY_TOLERANCE);
-        for (var entity : level.getEntities(projection, query, entity -> entity != projection && entity.isAlive()
-                && !entity.isPassenger() && !entity.isSpectator() && !entity.noPhysics)) {
-            carryEntity(projection, previous, pose, entity);
-        }
-    }
-
-    private static void carryEntity(NativeStructureProjectionEntity projection, StructurePose previous,
-                                    StructurePose pose, Entity entity) {
-        var surface = projection.supportSurfaceY(entity.getBoundingBox(), CARRY_SUPPORT_TOLERANCE);
-        if (surface.isEmpty()) {
-
-            if (pose.worldOrigin().distanceToSqr(previous.worldOrigin()) > 0.25) return;
-            surface = projection.supportSurfaceY(entity.getBoundingBox(), CARRY_RECOVERY_TOLERANCE);
-            if (surface.isEmpty()) return;
-        }
-        var feet = entity.getBoundingBox();
-        var contact = new Vec3((feet.minX + feet.maxX) / 2.0, surface.getAsDouble(),
-                (feet.minZ + feet.maxZ) / 2.0);
-        var movement = pose.localToWorldPoint(previous.worldToLocalPoint(contact)).subtract(contact);
-        if (movement.lengthSqr() <= 1.0E-12) return;
-        var previousPosition = entity.position();
-        BlockStructureCollisionRuntime.runIgnoring(projection, () -> entity.move(MoverType.SHULKER_BOX, movement));
-        var corrected = projection.supportSurfaceY(entity.getBoundingBox(), CARRY_RECOVERY_TOLERANCE);
-        if (corrected.isEmpty()) return;
-        var correction = corrected.getAsDouble() - entity.getBoundingBox().minY;
-        if (Math.abs(correction) > CARRY_ALIGNMENT_EPSILON) {
-            var correctionMovement = new Vec3(0.0, correction, 0.0);
-            BlockStructureCollisionRuntime.runIgnoring(projection,
-                    () -> entity.move(MoverType.SHULKER_BOX, correctionMovement));
-        }
-        var alignmentError = corrected.getAsDouble() - entity.getBoundingBox().minY;
-        if (Math.abs(alignmentError) > CARRY_ALIGNMENT_EPSILON) return;
-        var carriedMovement = entity.position().subtract(previousPosition);
-        var velocity = entity.getDeltaMovement();
-        if (velocity.y < 0.0) entity.setDeltaMovement(velocity.x, 0.0, velocity.z);
-        entity.setOnGroundWithMovement(true, carriedMovement);
-        entity.resetFallDistance();
-        entity.syncVelocity = true;
-    }
-
-    private void persistIndex() {
-        if (!enabled) return;
-        boolean recoverySaved = false;
-        try { flushRecovery(); recoverySaved = true; }
-        catch (IOException | RuntimeException failure) {
-            AcademyCraft.LOGGER.error("Native structure recovery save failed; retaining in-memory evidence", failure);
-        }
-        try { manifest.persist(); dirty = !recoverySaved; }
-        catch (IOException | RuntimeException failure) {
-            AcademyCraft.LOGGER.error("Native structure metadata save failed; retaining in-memory data", failure);
-        }
-    }
-
-    @SubscribeEvent public static void stopping(ServerStoppingEvent event) {
-        NativeStructureRuntime runtime;
-        synchronized (SERVERS) { runtime = SERVERS.get(event.getServer()); }
-        if (runtime != null) {
-            runtime.stopping = true;
-
-            for (var handle : runtime.loaded.values()) handle.closing = true;
-            for (var handle : List.copyOf(runtime.loaded.values())) {
-                NativeStructureChestSessions.closeStructure(event.getServer(), handle.reference);
-                NativeStructureMiningSessions.closeStructure(event.getServer(), handle.reference);
-            }
-
-            try { runtime.physics.close(); }
-            catch (RuntimeException | AssertionError | LinkageError failure) {
-                AcademyCraft.LOGGER.error("Native physics shutdown failed; retaining ownership for the final close", failure);
-            }
-            if (runtime.manifest.healthy()) runtime.persistIndex();
-        }
-    }
-
-    @SubscribeEvent public static void stopped(ServerStoppedEvent event) {
-        NativeStructureRuntime runtime;
-        synchronized (SERVERS) { runtime = SERVERS.remove(event.getServer()); }
-        if (runtime != null) {
-
-            try { runtime.physics.close(); }
-            catch (RuntimeException | AssertionError | LinkageError failure) {
-                AcademyCraft.LOGGER.error("Native physics final close failed", failure);
-            }
-
-            for (var handle : runtime.loaded.values()) handle.refresh();
-
-            for (var entry : runtime.manifest.entries()) {
-                var level = event.getServer().getLevel(NativeStructureDimensions.slotKey(entry.slot()));
-                if (!entry.quarantined() && level != null && NativeStructureStorageErrors.failed(level)) {
-                    var attachment = entry.physicsAttachment();
-                    runtime.manifest.put(entry.withAvailability(entry.active(), true).withPhysicsAttachment(
-                            attachment == null ? null : attachment.withResumeAllowed(false)));
-                    var evidence = new CompoundTag();
-                    evidence.putString("reason", "vanilla_storage_failure_after_deactivation");
-                    evidence.putString("structure_id", entry.reference().id().toString());
-                    runtime.pendingRecovery.put(entry.slot(), evidence);
-                    runtime.dirty = true;
-                }
-            }
-            if (runtime.dirty && runtime.manifest.healthy()) runtime.persistIndex();
-            runtime.closed = true;
-            for (var handle : runtime.loaded.values()) {
-                handle.state = StructureLifecycle.UNLOADED;
-                handle.discardProjection();
-            }
-            runtime.loaded.clear();
-        }
-        NativeStructureStorageErrors.clear(event.getServer());
-        for (int slot = 0; slot < NativeStructureDimensions.SLOT_COUNT; slot++) {
-            var level = event.getServer().getLevel(NativeStructureDimensions.slotKey(slot));
-            if (level != null) NativeStructureChanges.clear(level);
         }
     }
 }

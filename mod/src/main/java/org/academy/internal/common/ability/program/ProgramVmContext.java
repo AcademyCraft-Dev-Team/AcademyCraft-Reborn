@@ -12,8 +12,8 @@ public final class ProgramVmContext implements ProgramExecutionContext, ProgramR
     private final Map<String, ProgramValue<?>> variables;
     private final Map<String, Object> executorState;
     private final @Nullable Object attachment;
-    private int nodeId = -1;
     @Nullable SpatialSelection selection;
+    private int nodeId = -1;
     private String flowInput = "flow";
     private @Nullable Identifier nodeType;
     private @Nullable PackageRunner packageRunner;
@@ -30,6 +30,10 @@ public final class ProgramVmContext implements ProgramExecutionContext, ProgramR
         this.variables = variables;
         this.executorState = executorState;
         this.attachment = attachment;
+    }
+
+    static String structuredLoopStateKey(int nodeId) {
+        return "foreach:" + nodeId;
     }
 
     public long gameTime() {
@@ -82,11 +86,14 @@ public final class ProgramVmContext implements ProgramExecutionContext, ProgramR
         packagePath = path;
     }
 
-    List<String> packagePath() { return packagePath; }
+    List<String> packagePath() {
+        return packagePath;
+    }
 
     ProgramNodeStep invokePackage(
             ProgramPackageNodes.Call call, ProgramInputView inputs, boolean pure) {
-        if (packageRunner == null) throw new ProgramActionFailure(ProgramVmDiagnostic.ACTION_UNAVAILABLE, "package_library_missing");
+        if (packageRunner == null)
+            throw new ProgramActionFailure(ProgramVmDiagnostic.ACTION_UNAVAILABLE, "package_library_missing");
         return packageRunner.run(call, inputs, pure);
     }
 
@@ -108,6 +115,27 @@ public final class ProgramVmContext implements ProgramExecutionContext, ProgramR
         if (packageFrame == null) throw new IllegalStateException("Package return requires a package invocation");
         packageFrame.outputs = Map.copyOf(outputs);
         packageFrame.outlet = flowInput;
+    }
+
+    Optional<Object> executorState(String name) {
+        return Optional.ofNullable(executorState.get(name));
+    }
+
+    void setExecutorState(String name, Object value) {
+        executorState.put(name, value);
+    }
+
+    void removeExecutorState(String name) {
+        executorState.remove(name);
+    }
+
+    public <T> Optional<T> attachment(Class<T> type) {
+        return type.isInstance(attachment) ? Optional.of(type.cast(attachment)) : Optional.empty();
+    }
+
+    void enterNode(int nodeId, Identifier nodeType) {
+        this.nodeId = nodeId;
+        this.nodeType = nodeType;
     }
 
     @FunctionalInterface
@@ -135,30 +163,5 @@ public final class ProgramVmContext implements ProgramExecutionContext, ProgramR
             this.inlet = inlet;
             this.connectedExit = connectedExit;
         }
-    }
-
-    Optional<Object> executorState(String name) {
-        return Optional.ofNullable(executorState.get(name));
-    }
-
-    void setExecutorState(String name, Object value) {
-        executorState.put(name, value);
-    }
-
-    void removeExecutorState(String name) {
-        executorState.remove(name);
-    }
-
-    static String structuredLoopStateKey(int nodeId) {
-        return "foreach:" + nodeId;
-    }
-
-    public <T> Optional<T> attachment(Class<T> type) {
-        return type.isInstance(attachment) ? Optional.of(type.cast(attachment)) : Optional.empty();
-    }
-
-    void enterNode(int nodeId, Identifier nodeType) {
-        this.nodeId = nodeId;
-        this.nodeType = nodeType;
     }
 }

@@ -5,37 +5,20 @@ import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.LivingEntity;
 import org.academy.api.common.wireless.WirelessUser;
-import org.academy.internal.server.team.TeamRelations;
 import org.academy.internal.common.misaka.MisakaNetworkPermission;
 import org.academy.internal.common.world.level.block.entity.EnergyLaserTowerBlockEntity;
 import org.academy.internal.common.world.level.block.entity.OwnedDevice;
-import org.academy.internal.server.world.level.storage.MisakaNetworkGovernance;
-import org.academy.internal.server.world.level.storage.MisakaNetworkRegistry;
-import org.academy.internal.server.world.level.storage.MisakaRelayEntry;
-import org.academy.internal.server.world.level.storage.MisakaRelayRegistry;
-import org.academy.internal.server.world.level.storage.WirelessNetworkData;
+import org.academy.internal.server.team.TeamRelations;
+import org.academy.internal.server.world.level.storage.*;
 import org.jspecify.annotations.Nullable;
 
-import java.util.ArrayList;
-import java.util.Comparator;
-import java.util.HashMap;
-import java.util.HashSet;
-import java.util.List;
-import java.util.Map;
-import java.util.UUID;
-import java.util.WeakHashMap;
+import java.util.*;
 import java.util.function.ToIntFunction;
 
 public final class SatelliteEnergyService {
     private static final Map<MinecraftServer, PlayerBudgets> BUDGETS = new WeakHashMap<>();
 
     private SatelliteEnergyService() {
-    }
-
-    public record Network(UUID id, String name, boolean canRename) {
-        public Network(UUID id, String name) {
-            this(id, name, false);
-        }
     }
 
     public static int playerChargeLimit(MinecraftServer server) {
@@ -168,7 +151,8 @@ public final class SatelliteEnergyService {
             if (entry.phase != MisakaRelayEntry.Phase.ORBIT || !entry.laserBound || !entry.powered) continue;
             var tower = loadedTower(server, entry);
             if (tower == null || !tower.isMain()
-                    || !entry.satelliteId.equals(registry.laserBoundSatellite(entry.laserDimension, entry.laserPos))) continue;
+                    || !entry.satelliteId.equals(registry.laserBoundSatellite(entry.laserDimension, entry.laserPos)))
+                continue;
             result.add(new TowerSource(tower));
         }
         return result;
@@ -182,18 +166,41 @@ public final class SatelliteEnergyService {
         return chunk != null && chunk.getBlockEntity(pos) instanceof EnergyLaserTowerBlockEntity tower ? tower : null;
     }
 
+    public record Network(UUID id, String name, boolean canRename) {
+        public Network(UUID id, String name) {
+            this(id, name, false);
+        }
+    }
+
     private static final class PlayerBudgets {
-        private int tick = Integer.MIN_VALUE;
         private final Map<UUID, Integer> used = new HashMap<>();
+        private int tick = Integer.MIN_VALUE;
     }
 
     private record TowerSource(EnergyLaserTowerBlockEntity tower) implements WirelessUser {
-        public @Nullable BlockPos getConnectedNodePosition() { return tower.getConnectedNodePosition(); }
-        public void setConnectedNodePosition(@Nullable BlockPos pos) { throw new UnsupportedOperationException(); }
-        public int extractEnergy(int amount, boolean simulate) { return tower.extractSatelliteEnergy(amount, simulate); }
-        public int receiveEnergy(int amount, boolean simulate) { return tower.receiveEnergy(amount, simulate); }
-        public int getEnergyStored() { return tower.extractSatelliteEnergy(Integer.MAX_VALUE, true); }
-        public int getMaxEnergyStorage() { return tower.getMaxEnergyStorage(); }
+        public @Nullable BlockPos getConnectedNodePosition() {
+            return tower.getConnectedNodePosition();
+        }
+
+        public void setConnectedNodePosition(@Nullable BlockPos pos) {
+            throw new UnsupportedOperationException();
+        }
+
+        public int extractEnergy(int amount, boolean simulate) {
+            return tower.extractSatelliteEnergy(amount, simulate);
+        }
+
+        public int receiveEnergy(int amount, boolean simulate) {
+            return tower.receiveEnergy(amount, simulate);
+        }
+
+        public int getEnergyStored() {
+            return tower.extractSatelliteEnergy(Integer.MAX_VALUE, true);
+        }
+
+        public int getMaxEnergyStorage() {
+            return tower.getMaxEnergyStorage();
+        }
     }
 
     private static final class BoundedSource implements WirelessUser {
@@ -206,22 +213,36 @@ public final class SatelliteEnergyService {
             this.limit = limit;
         }
 
-        public @Nullable BlockPos getConnectedNodePosition() { return source.getConnectedNodePosition(); }
-        public void setConnectedNodePosition(@Nullable BlockPos pos) { throw new UnsupportedOperationException(); }
+        private static int transferAmount(int amount, int available) {
+            return Math.clamp(amount, Math.min(0, available), available);
+        }
+
+        public @Nullable BlockPos getConnectedNodePosition() {
+            return source.getConnectedNodePosition();
+        }
+
+        public void setConnectedNodePosition(@Nullable BlockPos pos) {
+            throw new UnsupportedOperationException();
+        }
+
         public int extractEnergy(int amount, boolean simulate) {
             int extracted = source.extractEnergy(transferAmount(amount, limit - used), simulate);
             if (!simulate) used += extracted;
             return extracted;
         }
+
         public int receiveEnergy(int amount, boolean simulate) {
             int restored = source.receiveEnergy(transferAmount(amount, used), simulate);
             if (!simulate) used -= restored;
             return restored;
         }
-        private static int transferAmount(int amount, int available) {
-            return Math.clamp(amount, Math.min(0, available), available);
+
+        public int getEnergyStored() {
+            return Math.min(limit - used, source.getEnergyStored());
         }
-        public int getEnergyStored() { return Math.min(limit - used, source.getEnergyStored()); }
-        public int getMaxEnergyStorage() { return limit; }
+
+        public int getMaxEnergyStorage() {
+            return limit;
+        }
     }
 }

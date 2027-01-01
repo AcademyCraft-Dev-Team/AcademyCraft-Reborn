@@ -66,6 +66,7 @@ public class Plasma extends RenderOnlyEntity {
     private @Nullable Vec3 visualChargeOrigin;
     private SkillVfxState.@Nullable Plasma visualSnapshot;
     private long visualReceivedAt;
+    private float impactVolume = 1f;
 
     public Plasma(EntityType<?> entityType, Level level) {
         super(entityType, level);
@@ -99,22 +100,6 @@ public class Plasma extends RenderOnlyEntity {
                 continue;
             }
             StructureDamages.service().path(authority, ray, new PlasmaTransmission(radius));
-        }
-    }
-
-    private static final class PlasmaTransmission implements StructurePathDamage.Transmission {
-        private double power;
-
-        private PlasmaTransmission(float power) {
-            this.power = power;
-        }
-
-        @Override
-        public boolean passes(BlockState state, BlockGetter view, BlockPos position, double traveled) {
-            if (!state.is(BlockTags.DRAGON_IMMUNE)) return true;
-
-            power -= (state.getExplosionResistance(view, position, null) + .3) * .3;
-            return power > traveled * .75;
         }
     }
 
@@ -177,8 +162,6 @@ public class Plasma extends RenderOnlyEntity {
         entityData.set(LAUNCHED, true);
     }
 
-    private float impactVolume = 1f;
-
     public void launchForActor(LivingEntity owner, Vec3 target, double speed, float damage,
                                float radius, int milestone, Predicate<LivingEntity> permitted, float volume) {
         actorTargets = Objects.requireNonNull(permitted);
@@ -237,13 +220,29 @@ public class Plasma extends RenderOnlyEntity {
     }
 
     @Override
-    public boolean broadcastToPlayer(ServerPlayer player) { return false; }
+    public boolean broadcastToPlayer(ServerPlayer player) {
+        return false;
+    }
 
-    public Vec3 visualTarget() { return targetPosition == null ? position() : targetPosition; }
-    public float visualSpeed() { return (float) travelSpeed; }
-    public int visualLaunchDelay() { return launchDelayTicks; }
-    public float getLaunchScale() { return launchScale; }
-    public @Nullable Vec3 visualChargeOrigin() { return visualChargeOrigin; }
+    public Vec3 visualTarget() {
+        return targetPosition == null ? position() : targetPosition;
+    }
+
+    public float visualSpeed() {
+        return (float) travelSpeed;
+    }
+
+    public int visualLaunchDelay() {
+        return launchDelayTicks;
+    }
+
+    public float getLaunchScale() {
+        return launchScale;
+    }
+
+    public @Nullable Vec3 visualChargeOrigin() {
+        return visualChargeOrigin;
+    }
 
     public void applyVisualSnapshot(SkillVfxState.Plasma state, float elapsed) {
         if (!level().isClientSide()) throw new IllegalStateException("Visual snapshot on server");
@@ -287,5 +286,21 @@ public class Plasma extends RenderOnlyEntity {
     @Override
     public boolean shouldBeSaved() {
         return false;
+    }
+
+    private static final class PlasmaTransmission implements StructurePathDamage.Transmission {
+        private double power;
+
+        private PlasmaTransmission(float power) {
+            this.power = power;
+        }
+
+        @Override
+        public boolean passes(BlockState state, BlockGetter view, BlockPos position, double traveled) {
+            if (!state.is(BlockTags.DRAGON_IMMUNE)) return true;
+
+            power -= (state.getExplosionResistance(view, position, null) + .3) * .3;
+            return power > traveled * .75;
+        }
     }
 }

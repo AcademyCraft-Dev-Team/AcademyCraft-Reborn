@@ -19,6 +19,70 @@ public final class JsonVfxGraphCodec implements VfxGraphCodec {
         this.registry = registry;
     }
 
+    private static VfxDataEdge decodeDataEdge(JsonObject o) {
+        return new VfxDataEdge(decodePortRef(o.getAsJsonObject("from")), decodePortRef(o.getAsJsonObject("to")));
+    }
+
+    private static JsonArray encodeParameters(List<GraphParameter> parameters) {
+        var arr = new JsonArray();
+        for (var p : parameters) {
+            var o = new JsonObject();
+            o.addProperty("id", p.id());
+            o.addProperty("name", p.name());
+            o.addProperty("type", p.type().name());
+            o.add("default", JsonGraphCodec.encodeValue(p.defaultValue()));
+            p.range().ifPresent(r -> {
+                o.addProperty("min", r.min());
+                o.addProperty("max", r.max());
+            });
+            arr.add(o);
+        }
+        return arr;
+    }
+
+    private static List<GraphParameter> decodeParameters(JsonArray arr) {
+        var out = new ArrayList<GraphParameter>();
+        for (var el : arr) {
+            var o = el.getAsJsonObject();
+            Optional<GraphParameter.Range> range = Optional.empty();
+            if (o.has("min") && o.has("max")) {
+                range = Optional.of(new GraphParameter.Range(o.get("min").getAsDouble(), o.get("max").getAsDouble()));
+            }
+            out.add(new GraphParameter(
+                    o.get("id").getAsString(),
+                    o.get("name").getAsString(),
+                    ValueType.valueOf(o.get("type").getAsString()),
+                    JsonGraphCodec.decodeValue(o.getAsJsonObject("default")),
+                    range));
+        }
+        return out;
+    }
+
+    private static JsonObject encodeProperties(Map<String, String> properties) {
+        var o = new JsonObject();
+        properties.forEach(o::addProperty);
+        return o;
+    }
+
+    private static Map<String, String> decodeProperties(JsonObject o) {
+        Map<String, String> props = new LinkedHashMap<>();
+        for (var entry : o.entrySet()) {
+            props.put(entry.getKey(), entry.getValue().getAsString());
+        }
+        return props;
+    }
+
+    private static JsonObject encodePortRef(Edge.PortRef ref) {
+        var o = new JsonObject();
+        o.addProperty("nodeId", ref.nodeId());
+        o.addProperty("portId", ref.portId());
+        return o;
+    }
+
+    private static Edge.PortRef decodePortRef(JsonObject o) {
+        return new Edge.PortRef(o.get("nodeId").getAsString(), o.get("portId").getAsString());
+    }
+
     @Override
     public JsonObject encode(VfxSystem system) {
         var root = new JsonObject();
@@ -180,69 +244,5 @@ public final class JsonVfxGraphCodec implements VfxGraphCodec {
             ports.add(new Port(spec.id(), spec.name(), spec.direction(), spec.type(), spec.defaultValue()));
         }
         return ports;
-    }
-
-    private static VfxDataEdge decodeDataEdge(JsonObject o) {
-        return new VfxDataEdge(decodePortRef(o.getAsJsonObject("from")), decodePortRef(o.getAsJsonObject("to")));
-    }
-
-    private static JsonArray encodeParameters(List<GraphParameter> parameters) {
-        var arr = new JsonArray();
-        for (var p : parameters) {
-            var o = new JsonObject();
-            o.addProperty("id", p.id());
-            o.addProperty("name", p.name());
-            o.addProperty("type", p.type().name());
-            o.add("default", JsonGraphCodec.encodeValue(p.defaultValue()));
-            p.range().ifPresent(r -> {
-                o.addProperty("min", r.min());
-                o.addProperty("max", r.max());
-            });
-            arr.add(o);
-        }
-        return arr;
-    }
-
-    private static List<GraphParameter> decodeParameters(JsonArray arr) {
-        var out = new ArrayList<GraphParameter>();
-        for (var el : arr) {
-            var o = el.getAsJsonObject();
-            Optional<GraphParameter.Range> range = Optional.empty();
-            if (o.has("min") && o.has("max")) {
-                range = Optional.of(new GraphParameter.Range(o.get("min").getAsDouble(), o.get("max").getAsDouble()));
-            }
-            out.add(new GraphParameter(
-                    o.get("id").getAsString(),
-                    o.get("name").getAsString(),
-                    ValueType.valueOf(o.get("type").getAsString()),
-                    JsonGraphCodec.decodeValue(o.getAsJsonObject("default")),
-                    range));
-        }
-        return out;
-    }
-
-    private static JsonObject encodeProperties(Map<String, String> properties) {
-        var o = new JsonObject();
-        properties.forEach(o::addProperty);
-        return o;
-    }
-
-    private static Map<String, String> decodeProperties(JsonObject o) {
-        Map<String, String> props = new LinkedHashMap<>();
-        for (var entry : o.entrySet()) {
-            props.put(entry.getKey(), entry.getValue().getAsString());
-        }
-        return props;
-    }
-
-    private static JsonObject encodePortRef(Edge.PortRef ref) {
-        var o = new JsonObject();
-        o.addProperty("nodeId", ref.nodeId());
-        o.addProperty("portId", ref.portId());
-        return o;
-    }
-
-    private static Edge.PortRef decodePortRef(JsonObject o) {
-        return new Edge.PortRef(o.get("nodeId").getAsString(), o.get("portId").getAsString());
     }
 }

@@ -2,7 +2,9 @@ package org.academy.internal.common.structure.upgrade.control;
 
 import net.minecraft.world.phys.AABB;
 import org.junit.jupiter.api.Test;
+
 import java.util.List;
+
 import static org.junit.jupiter.api.Assertions.*;
 
 class CaptureSoftClearanceTest {

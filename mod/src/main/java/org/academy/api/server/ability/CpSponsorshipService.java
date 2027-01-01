@@ -6,13 +6,8 @@ import java.util.Objects;
 import java.util.UUID;
 
 public final class CpSponsorshipService {
-    public interface Sponsor {
-        boolean payShortfall(UUID targetPlayerId, float shortfall);
-    }
-
     private static final ThreadLocal<Boolean> IN_SPONSORSHIP = ThreadLocal.withInitial(() -> false);
     private static volatile @Nullable Sponsor sponsor;
-
     private CpSponsorshipService() {
     }
 
@@ -32,5 +27,9 @@ public final class CpSponsorshipService {
         } finally {
             IN_SPONSORSHIP.set(false);
         }
+    }
+
+    public interface Sponsor {
+        boolean payShortfall(UUID targetPlayerId, float shortfall);
     }
 }

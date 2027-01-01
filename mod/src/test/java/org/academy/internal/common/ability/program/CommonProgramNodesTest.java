@@ -24,6 +24,278 @@ class CommonProgramNodesTest {
     private static final Identifier CATEGORY = PrecisionProgramNodeCatalog.CONTROL;
     private static final Identifier OVERWORLD = Identifier.parse("minecraft:overworld");
 
+    private static ProgramGraph arithmeticGraph(String kind, String operator, String left, String right, Identifier output) {
+        var nodes = new ArrayList<>(List.of(node(1, PrecisionProgramNodeIds.ON_CAST), scalarNode(2, kind, left),
+                numericArithmeticNode(4, kind, operator), variableNode(5, CommonProgramNodeIds.VARIABLE_SET, "result", output)));
+        var edges = new ArrayList<>(List.of(edge(1, "flow", 5, "flow"), edge(4, "result", 5, "value")));
+        if (operator.equals("absolute")) {
+            edges.add(edge(2, "value", 4, "value"));
+        } else {
+            nodes.add(scalarNode(3, kind, right));
+            edges.addAll(List.of(edge(2, "value", 4, "left"), edge(3, "value", 4, "right")));
+        }
+        return new ProgramGraph(nodes, edges);
+    }
+
+    private static ProgramGraph conversionGraph(String from, String to, String value, Identifier output) {
+        var config = new JsonObject();
+        config.addProperty("source_type", from);
+        config.addProperty("target_type", to);
+        return new ProgramGraph(List.of(node(1, PrecisionProgramNodeIds.ON_CAST), scalarNode(2, from, value),
+                new ProgramGraph.Node(3, CommonProgramNodeIds.NUMERIC_CONVERT, 1, config),
+                variableNode(4, CommonProgramNodeIds.VARIABLE_SET, "result", output)),
+                List.of(edge(1, "flow", 4, "flow"), edge(2, "value", 3, "value"), edge(3, "result", 4, "value")));
+    }
+
+    private static void assertNumericFailure(ProgramGraph graph, int node, ProgramVmDiagnostic diagnostic, String port) {
+        var actual = execute(graph, null);
+        assertEquals(new ProgramVmResult(ProgramVmResult.Status.FAILED, node, diagnostic, port, ""), actual.result());
+        assertTrue(actual.session().variables().isEmpty());
+    }
+
+    private static ProgramGraph volumeGraph(Identifier dimension, int maxX) {
+        return new ProgramGraph(List.of(node(1, PrecisionProgramNodeIds.ON_CAST),
+                blockPositionNode(2, OVERWORLD, 0, 0, 0), blockPositionNode(3, dimension, maxX, 31, 31),
+                node(4, CommonProgramNodeIds.BLOCK_VOLUME),
+                variableNode(5, CommonProgramNodeIds.VARIABLE_SET, "volume", ProgramValueTypes.BLOCK_POSITION_SET.id())),
+                List.of(edge(1, "flow", 5, "flow"), edge(2, "position", 4, "first"),
+                        edge(3, "position", 4, "second"), edge(4, "blocks", 5, "value")));
+    }
+
+    private static ProgramGraph distanceSortGraph(Identifier dimension, boolean multiple) {
+        var domain = CommonProgramNodeCatalog.CollectionDomain.WORLD_POSITION;
+        var nodes = new ArrayList<>(List.of(node(1, PrecisionProgramNodeIds.ON_CAST),
+                worldPositionNode(2, dimension, 8, 64, 0), node(3, domain.id("singleton")),
+                worldPositionNode(7, OVERWORLD, 0, 64, 0), distanceSortNode(8),
+                variableNode(9, CommonProgramNodeIds.VARIABLE_SET, "sorted", ProgramValueTypes.WORLD_POSITION_SET.id())));
+        var edges = new ArrayList<>(List.of(edge(1, "flow", 9, "flow"), edge(2, "position", 3, "value"),
+                edge(7, "position", 8, "origin"), edge(8, "values", 9, "value")));
+        if (multiple) {
+            nodes.addAll(List.of(worldPositionNode(4, OVERWORLD, 2, 64, 0), node(5, domain.id("singleton")),
+                    node(6, domain.id("union"))));
+            edges.addAll(List.of(edge(4, "position", 5, "value"), edge(3, "values", 6, "left"),
+                    edge(5, "values", 6, "right"), edge(6, "values", 8, "values")));
+        } else edges.add(edge(3, "values", 8, "values"));
+        return new ProgramGraph(nodes, edges);
+    }
+
+    private static ProgramVm.Session run(ProgramGraph graph, @Nullable Object attachment) {
+        var run = execute(graph, attachment);
+        assertEquals(ProgramVmResult.Status.COMPLETED, run.result().status(), () -> run.result().toString());
+        return run.session();
+    }
+
+    private static Run execute(ProgramGraph graph, @Nullable Object attachment) {
+        var compiled = assertCompiled(ProgramCompiler.compile(
+                graph,
+                new ProgramCompileContext(CATEGORY, Set.of(), ProgramLimits.DEFAULT),
+                id -> {
+                    var common = CommonProgramNodeCatalog.INSTANCE.find(id);
+                    return common != null ? common : PrecisionProgramNodeCatalog.INSTANCE.find(id);
+                }
+        ));
+        var session = new ProgramVm.Session(compiled);
+        var result = session.run(0, 1_000, CommonProgramExecutors.INSTANCE, attachment);
+        return new Run(session, result);
+    }
+
+    private static ProgramGraph.Node node(int id, Identifier type) {
+        return new ProgramGraph.Node(id, type, 1, new JsonObject());
+    }
+
+    private static JsonObject trueConfiguration() {
+        var configuration = new JsonObject();
+        configuration.addProperty("value", true);
+        return configuration;
+    }
+
+    private static ProgramGraph.Node integerNode(int id, int value) {
+        var configuration = new JsonObject();
+        configuration.addProperty("value", value);
+        return new ProgramGraph.Node(id, CommonProgramNodeIds.INTEGER_CONSTANT, 1, configuration);
+    }
+
+    private static ProgramGraph.Node bigIntegerNode(int id, BigInteger value) {
+        var configuration = new JsonObject();
+        configuration.addProperty("value", value.toString());
+        return new ProgramGraph.Node(id, CommonProgramNodeIds.BIG_INTEGER_CONSTANT, 1, configuration);
+    }
+
+    private static ProgramGraph.Node floatNode(int id, double value) {
+        var configuration = new JsonObject();
+        configuration.addProperty("value", value);
+        return new ProgramGraph.Node(id, CommonProgramNodeIds.FLOAT_CONSTANT, 1, configuration);
+    }
+
+    private static ProgramGraph.Node scalarNode(int id, String type, String value) {
+        var configuration = new JsonObject();
+        configuration.addProperty("type", type);
+        configuration.addProperty("value", value);
+        return new ProgramGraph.Node(id, CommonProgramNodeIds.SCALAR_CONSTANT, 1, configuration);
+    }
+
+    private static JsonObject numericComparisonConfiguration() {
+        var configuration = new JsonObject();
+        configuration.addProperty("type", "integer");
+        configuration.addProperty("operator", "greater");
+        return configuration;
+    }
+
+    private static ProgramGraph.Node numericArithmeticNode(
+            int id,
+            String type,
+            String operator
+    ) {
+        var configuration = new JsonObject();
+        configuration.addProperty("type", type);
+        configuration.addProperty("operator", operator);
+        return new ProgramGraph.Node(id, CommonProgramNodeIds.NUMERIC_ARITHMETIC, 1, configuration);
+    }
+
+    private static ProgramGraph.Node variableNode(
+            int id,
+            Identifier nodeType,
+            String name,
+            Identifier valueType
+    ) {
+        var configuration = new JsonObject();
+        configuration.addProperty("name", name);
+        configuration.addProperty("type", valueType.toString());
+        return new ProgramGraph.Node(id, nodeType, 1, configuration);
+    }
+
+    private static ProgramGraph.Node worldPositionNode(
+            int id,
+            Identifier dimension,
+            double x,
+            double y,
+            double z
+    ) {
+        var configuration = new JsonObject();
+        configuration.addProperty("dimension", dimension.toString());
+        configuration.addProperty("x", x);
+        configuration.addProperty("y", y);
+        configuration.addProperty("z", z);
+        return new ProgramGraph.Node(id, CommonProgramNodeIds.WORLD_POSITION_CONSTANT, 1, configuration);
+    }
+
+    private static ProgramGraph.Node blockPositionNode(
+            int id,
+            Identifier dimension,
+            int x,
+            int y,
+            int z
+    ) {
+        var configuration = new JsonObject();
+        configuration.addProperty("dimension", dimension.toString());
+        configuration.addProperty("x", x);
+        configuration.addProperty("y", y);
+        configuration.addProperty("z", z);
+        return new ProgramGraph.Node(id, CommonProgramNodeIds.BLOCK_POSITION_CONSTANT, 1,
+                configuration);
+    }
+
+    private static ProgramGraph.Node randomNumberNode(
+            int id,
+            String type,
+            String lower,
+            String upper
+    ) {
+        var configuration = new JsonObject();
+        configuration.addProperty("type", type);
+        configuration.addProperty("lower", lower);
+        configuration.addProperty("upper", upper);
+        return new ProgramGraph.Node(
+                id, CommonProgramNodeIds.RANDOM_NUMBER, 1, configuration);
+    }
+
+    private static ProgramGraph.Node distanceSortNode(int id) {
+        var configuration = new JsonObject();
+        configuration.addProperty("type", "world_position");
+        configuration.addProperty("order", "ascending");
+        return new ProgramGraph.Node(
+                id, CommonProgramNodeIds.SORT_POINTS_BY_DISTANCE, 1, configuration);
+    }
+
+    private static ProgramGraph.Node vec3OperationNode(
+            int id,
+            String type,
+            String operator
+    ) {
+        var configuration = new JsonObject();
+        configuration.addProperty("type", type);
+        configuration.addProperty("operator", operator);
+        return new ProgramGraph.Node(
+                id, CommonProgramNodeIds.VEC3_OPERATION, 1, configuration);
+    }
+
+    private static Object randomSingle(
+            ProgramGraph.Node valueNode,
+            Identifier singletonType,
+            Identifier randomType,
+            String valueOutput,
+            String randomInput,
+            String randomOutput,
+            Identifier valueType
+    ) {
+        var graph = new ProgramGraph(
+                List.of(
+                        node(1, PrecisionProgramNodeIds.ON_CAST),
+                        valueNode,
+                        node(3, singletonType),
+                        node(4, randomType),
+                        variableNode(5, CommonProgramNodeIds.VARIABLE_SET,
+                                "selected", valueType),
+                        node(6, CommonProgramNodeIds.STOP)
+                ),
+                List.of(
+                        edge(1, "flow", 5, "flow"),
+                        edge(2, valueOutput, 3, "value"),
+                        edge(3, "values", 4, randomInput),
+                        edge(4, randomOutput, 5, "value"),
+                        edge(5, "flow", 6, "flow")
+                )
+        );
+        return run(graph, null).variables().get("selected").value();
+    }
+
+    private static ProgramGraph.Node directionNode(int id, double x, double y, double z) {
+        var configuration = new JsonObject();
+        configuration.addProperty("x", x);
+        configuration.addProperty("y", y);
+        configuration.addProperty("z", z);
+        return new ProgramGraph.Node(id, CommonProgramNodeIds.DIRECTION_CONSTANT, 1, configuration);
+    }
+
+    private static ProgramGraph.Node collectionBuilderNode(
+            int id,
+            Identifier type,
+            int inputs
+    ) {
+        var configuration = new JsonObject();
+        configuration.addProperty("inputs", inputs);
+        return new ProgramGraph.Node(id, type, 1, configuration);
+    }
+
+    private static JsonObject entityPositionConfiguration() {
+        var configuration = new JsonObject();
+        configuration.addProperty("anchor", "center");
+        return configuration;
+    }
+
+    private static JsonObject lookTargetConfiguration() {
+        var configuration = new JsonObject();
+        configuration.addProperty("target_type", "block");
+        return configuration;
+    }
+
+    private static ProgramGraph.Edge edge(int from, String output, int to, String input) {
+        return new ProgramGraph.Edge(
+                new ProgramGraph.Endpoint(from, output),
+                new ProgramGraph.Endpoint(to, input)
+        );
+    }
+
     @Test
     void everyCommonNodeHasAnExecutorAndEveryTargetDomainHasCollectionAlgebra() {
         var catalog = CommonProgramNodeCatalog.INSTANCE;
@@ -275,19 +547,6 @@ class CommonProgramNodesTest {
         }
     }
 
-    private static ProgramGraph arithmeticGraph(String kind, String operator, String left, String right, Identifier output) {
-        var nodes = new ArrayList<>(List.of(node(1, PrecisionProgramNodeIds.ON_CAST), scalarNode(2, kind, left),
-                numericArithmeticNode(4, kind, operator), variableNode(5, CommonProgramNodeIds.VARIABLE_SET, "result", output)));
-        var edges = new ArrayList<>(List.of(edge(1, "flow", 5, "flow"), edge(4, "result", 5, "value")));
-        if (operator.equals("absolute")) {
-            edges.add(edge(2, "value", 4, "value"));
-        } else {
-            nodes.add(scalarNode(3, kind, right));
-            edges.addAll(List.of(edge(2, "value", 4, "left"), edge(3, "value", 4, "right")));
-        }
-        return new ProgramGraph(nodes, edges);
-    }
-
     @Test
     void numericConversionDistinguishesIntegerNarrowingFromFloatOverflow() {
         assertEquals(Integer.MIN_VALUE,
@@ -301,22 +560,6 @@ class CommonProgramNodesTest {
         assertEquals(Math.scalb(1.0, 1023), run(conversionGraph("big_integer", "float",
                 BigInteger.ONE.shiftLeft(1023).toString(), ProgramValueTypes.FLOAT.id()), null)
                 .variables().get("result").value());
-    }
-
-    private static ProgramGraph conversionGraph(String from, String to, String value, Identifier output) {
-        var config = new JsonObject();
-        config.addProperty("source_type", from);
-        config.addProperty("target_type", to);
-        return new ProgramGraph(List.of(node(1, PrecisionProgramNodeIds.ON_CAST), scalarNode(2, from, value),
-                new ProgramGraph.Node(3, CommonProgramNodeIds.NUMERIC_CONVERT, 1, config),
-                variableNode(4, CommonProgramNodeIds.VARIABLE_SET, "result", output)),
-                List.of(edge(1, "flow", 4, "flow"), edge(2, "value", 3, "value"), edge(3, "result", 4, "value")));
-    }
-
-    private static void assertNumericFailure(ProgramGraph graph, int node, ProgramVmDiagnostic diagnostic, String port) {
-        var actual = execute(graph, null);
-        assertEquals(new ProgramVmResult(ProgramVmResult.Status.FAILED, node, diagnostic, port, ""), actual.result());
-        assertTrue(actual.session().variables().isEmpty());
     }
 
     @Test
@@ -779,19 +1022,10 @@ class CommonProgramNodesTest {
     void volumeUsesInclusiveLimitAndReportsTheActualProducer() {
         assertEquals(32768, ((List<?>) run(volumeGraph(OVERWORLD, 31), null).variables().get("volume").value()).size());
         assertEquals(new ProgramVmResult(ProgramVmResult.Status.FAILED, 4,
-                ProgramVmDiagnostic.VOLUME_CROSS_DIMENSION, "second", ""),
+                        ProgramVmDiagnostic.VOLUME_CROSS_DIMENSION, "second", ""),
                 execute(volumeGraph(Identifier.withDefaultNamespace("the_nether"), 31), null).result());
         assertEquals(new ProgramVmResult(ProgramVmResult.Status.FAILED, 4,
                 ProgramVmDiagnostic.VOLUME_TOO_LARGE, null, ""), execute(volumeGraph(OVERWORLD, 32), null).result());
-    }
-
-    private static ProgramGraph volumeGraph(Identifier dimension, int maxX) {
-        return new ProgramGraph(List.of(node(1, PrecisionProgramNodeIds.ON_CAST),
-                blockPositionNode(2, OVERWORLD, 0, 0, 0), blockPositionNode(3, dimension, maxX, 31, 31),
-                node(4, CommonProgramNodeIds.BLOCK_VOLUME),
-                variableNode(5, CommonProgramNodeIds.VARIABLE_SET, "volume", ProgramValueTypes.BLOCK_POSITION_SET.id())),
-                List.of(edge(1, "flow", 5, "flow"), edge(2, "position", 4, "first"),
-                        edge(3, "position", 4, "second"), edge(4, "blocks", 5, "value")));
     }
 
     @Test
@@ -806,23 +1040,6 @@ class CommonProgramNodesTest {
             var near = new ProgramWorldPosition(OVERWORLD, 2, 64, 0);
             assertEquals(multiple ? List.of(near, far) : List.of(far), actual);
         }
-    }
-
-    private static ProgramGraph distanceSortGraph(Identifier dimension, boolean multiple) {
-        var domain = CommonProgramNodeCatalog.CollectionDomain.WORLD_POSITION;
-        var nodes = new ArrayList<>(List.of(node(1, PrecisionProgramNodeIds.ON_CAST),
-                worldPositionNode(2, dimension, 8, 64, 0), node(3, domain.id("singleton")),
-                worldPositionNode(7, OVERWORLD, 0, 64, 0), distanceSortNode(8),
-                variableNode(9, CommonProgramNodeIds.VARIABLE_SET, "sorted", ProgramValueTypes.WORLD_POSITION_SET.id())));
-        var edges = new ArrayList<>(List.of(edge(1, "flow", 9, "flow"), edge(2, "position", 3, "value"),
-                edge(7, "position", 8, "origin"), edge(8, "values", 9, "value")));
-        if (multiple) {
-            nodes.addAll(List.of(worldPositionNode(4, OVERWORLD, 2, 64, 0), node(5, domain.id("singleton")),
-                    node(6, domain.id("union"))));
-            edges.addAll(List.of(edge(4, "position", 5, "value"), edge(3, "values", 6, "left"),
-                    edge(5, "values", 6, "right"), edge(6, "values", 8, "values")));
-        } else edges.add(edge(3, "values", 8, "values"));
-        return new ProgramGraph(nodes, edges);
     }
 
     @Test
@@ -1482,222 +1699,6 @@ class CommonProgramNodesTest {
         assertEquals(targetBlock, session.variables().get("target_block").value());
     }
 
-    private record Run(ProgramVm.Session session, ProgramVmResult result) {}
-
-    private static ProgramVm.Session run(ProgramGraph graph, @Nullable Object attachment) {
-        var run = execute(graph, attachment);
-        assertEquals(ProgramVmResult.Status.COMPLETED, run.result().status(), () -> run.result().toString());
-        return run.session();
-    }
-
-    private static Run execute(ProgramGraph graph, @Nullable Object attachment) {
-        var compiled = assertCompiled(ProgramCompiler.compile(
-                graph,
-                new ProgramCompileContext(CATEGORY, Set.of(), ProgramLimits.DEFAULT),
-                id -> {
-                    var common = CommonProgramNodeCatalog.INSTANCE.find(id);
-                    return common != null ? common : PrecisionProgramNodeCatalog.INSTANCE.find(id);
-                }
-        ));
-        var session = new ProgramVm.Session(compiled);
-        var result = session.run(0, 1_000, CommonProgramExecutors.INSTANCE, attachment);
-        return new Run(session, result);
-    }
-
-    private static ProgramGraph.Node node(int id, Identifier type) {
-        return new ProgramGraph.Node(id, type, 1, new JsonObject());
-    }
-
-    private static JsonObject trueConfiguration() {
-        var configuration = new JsonObject();
-        configuration.addProperty("value", true);
-        return configuration;
-    }
-
-    private static ProgramGraph.Node integerNode(int id, int value) {
-        var configuration = new JsonObject();
-        configuration.addProperty("value", value);
-        return new ProgramGraph.Node(id, CommonProgramNodeIds.INTEGER_CONSTANT, 1, configuration);
-    }
-
-    private static ProgramGraph.Node bigIntegerNode(int id, BigInteger value) {
-        var configuration = new JsonObject();
-        configuration.addProperty("value", value.toString());
-        return new ProgramGraph.Node(id, CommonProgramNodeIds.BIG_INTEGER_CONSTANT, 1, configuration);
-    }
-
-    private static ProgramGraph.Node floatNode(int id, double value) {
-        var configuration = new JsonObject();
-        configuration.addProperty("value", value);
-        return new ProgramGraph.Node(id, CommonProgramNodeIds.FLOAT_CONSTANT, 1, configuration);
-    }
-
-    private static ProgramGraph.Node scalarNode(int id, String type, String value) {
-        var configuration = new JsonObject();
-        configuration.addProperty("type", type);
-        configuration.addProperty("value", value);
-        return new ProgramGraph.Node(id, CommonProgramNodeIds.SCALAR_CONSTANT, 1, configuration);
-    }
-
-    private static JsonObject numericComparisonConfiguration() {
-        var configuration = new JsonObject();
-        configuration.addProperty("type", "integer");
-        configuration.addProperty("operator", "greater");
-        return configuration;
-    }
-
-    private static ProgramGraph.Node numericArithmeticNode(
-            int id,
-            String type,
-            String operator
-    ) {
-        var configuration = new JsonObject();
-        configuration.addProperty("type", type);
-        configuration.addProperty("operator", operator);
-        return new ProgramGraph.Node(id, CommonProgramNodeIds.NUMERIC_ARITHMETIC, 1, configuration);
-    }
-
-    private static ProgramGraph.Node variableNode(
-            int id,
-            Identifier nodeType,
-            String name,
-            Identifier valueType
-    ) {
-        var configuration = new JsonObject();
-        configuration.addProperty("name", name);
-        configuration.addProperty("type", valueType.toString());
-        return new ProgramGraph.Node(id, nodeType, 1, configuration);
-    }
-
-    private static ProgramGraph.Node worldPositionNode(
-            int id,
-            Identifier dimension,
-            double x,
-            double y,
-            double z
-    ) {
-        var configuration = new JsonObject();
-        configuration.addProperty("dimension", dimension.toString());
-        configuration.addProperty("x", x);
-        configuration.addProperty("y", y);
-        configuration.addProperty("z", z);
-        return new ProgramGraph.Node(id, CommonProgramNodeIds.WORLD_POSITION_CONSTANT, 1, configuration);
-    }
-
-    private static ProgramGraph.Node blockPositionNode(
-            int id,
-            Identifier dimension,
-            int x,
-            int y,
-            int z
-    ) {
-        var configuration = new JsonObject();
-        configuration.addProperty("dimension", dimension.toString());
-        configuration.addProperty("x", x);
-        configuration.addProperty("y", y);
-        configuration.addProperty("z", z);
-        return new ProgramGraph.Node(id, CommonProgramNodeIds.BLOCK_POSITION_CONSTANT, 1,
-                configuration);
-    }
-
-    private static ProgramGraph.Node randomNumberNode(
-            int id,
-            String type,
-            String lower,
-            String upper
-    ) {
-        var configuration = new JsonObject();
-        configuration.addProperty("type", type);
-        configuration.addProperty("lower", lower);
-        configuration.addProperty("upper", upper);
-        return new ProgramGraph.Node(
-                id, CommonProgramNodeIds.RANDOM_NUMBER, 1, configuration);
-    }
-
-    private static ProgramGraph.Node distanceSortNode(int id) {
-        var configuration = new JsonObject();
-        configuration.addProperty("type", "world_position");
-        configuration.addProperty("order", "ascending");
-        return new ProgramGraph.Node(
-                id, CommonProgramNodeIds.SORT_POINTS_BY_DISTANCE, 1, configuration);
-    }
-
-    private static ProgramGraph.Node vec3OperationNode(
-            int id,
-            String type,
-            String operator
-    ) {
-        var configuration = new JsonObject();
-        configuration.addProperty("type", type);
-        configuration.addProperty("operator", operator);
-        return new ProgramGraph.Node(
-                id, CommonProgramNodeIds.VEC3_OPERATION, 1, configuration);
-    }
-
-    private static Object randomSingle(
-            ProgramGraph.Node valueNode,
-            Identifier singletonType,
-            Identifier randomType,
-            String valueOutput,
-            String randomInput,
-            String randomOutput,
-            Identifier valueType
-    ) {
-        var graph = new ProgramGraph(
-                List.of(
-                        node(1, PrecisionProgramNodeIds.ON_CAST),
-                        valueNode,
-                        node(3, singletonType),
-                        node(4, randomType),
-                        variableNode(5, CommonProgramNodeIds.VARIABLE_SET,
-                                "selected", valueType),
-                        node(6, CommonProgramNodeIds.STOP)
-                ),
-                List.of(
-                        edge(1, "flow", 5, "flow"),
-                        edge(2, valueOutput, 3, "value"),
-                        edge(3, "values", 4, randomInput),
-                        edge(4, randomOutput, 5, "value"),
-                        edge(5, "flow", 6, "flow")
-                )
-        );
-        return run(graph, null).variables().get("selected").value();
-    }
-
-    private static ProgramGraph.Node directionNode(int id, double x, double y, double z) {
-        var configuration = new JsonObject();
-        configuration.addProperty("x", x);
-        configuration.addProperty("y", y);
-        configuration.addProperty("z", z);
-        return new ProgramGraph.Node(id, CommonProgramNodeIds.DIRECTION_CONSTANT, 1, configuration);
-    }
-
-    private static ProgramGraph.Node collectionBuilderNode(
-            int id,
-            Identifier type,
-            int inputs
-    ) {
-        var configuration = new JsonObject();
-        configuration.addProperty("inputs", inputs);
-        return new ProgramGraph.Node(id, type, 1, configuration);
-    }
-
-    private static JsonObject entityPositionConfiguration() {
-        var configuration = new JsonObject();
-        configuration.addProperty("anchor", "center");
-        return configuration;
-    }
-
-    private static JsonObject lookTargetConfiguration() {
-        var configuration = new JsonObject();
-        configuration.addProperty("target_type", "block");
-        return configuration;
-    }
-
-    private static ProgramGraph.Edge edge(int from, String output, int to, String input) {
-        return new ProgramGraph.Edge(
-                new ProgramGraph.Endpoint(from, output),
-                new ProgramGraph.Endpoint(to, input)
-        );
+    private record Run(ProgramVm.Session session, ProgramVmResult result) {
     }
 }

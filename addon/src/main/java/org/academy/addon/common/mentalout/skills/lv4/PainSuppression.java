@@ -5,7 +5,6 @@ import io.netty.buffer.ByteBuf;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.server.network.ServerGamePacketListenerImpl;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.entity.LivingEntity;
 import net.neoforged.bus.api.SubscribeEvent;
@@ -38,11 +37,9 @@ import org.academy.api.server.ability.CoordinatedEmpowermentQuery;
 import org.academy.api.server.vanilla.MinecraftServerContext;
 import org.misaka.MisakaNetworkClient;
 import org.misaka.MisakaNetworkServer;
-import org.misaka.api.common.network.ThreadType;
-import org.misaka.api.common.network.annotation.PacketTarget;
 import org.misaka.api.common.network.annotation.SubscribePacket;
-import org.misaka.api.common.network.packet.Packet;
-import org.misaka.api.common.network.packet.PacketType;
+import org.misaka.api.common.network.packet.Serverbound;
+import org.misaka.api.server.network.ServerReceiveContext;
 
 import java.util.*;
 
@@ -97,7 +94,8 @@ public final class PainSuppression extends Skill {
         public static final String KEY_NAME_TOGGLE = AddonSkillNames.PAIN_SUPPRESSION + "_toggle";
         public static Config CONFIG = new Config();
 
-        private Client() {}
+        private Client() {
+        }
 
         private static void toggle() {
             if (!AbilitySystemClient.beginToggleRequest(AddonSkills.PAIN_SUPPRESSION.get())) return;
@@ -108,7 +106,8 @@ public final class PainSuppression extends Skill {
             public static final class Action implements TypeHandler<Config> {
                 public static final TypeHandler<Config> INSTANCE = new Action();
 
-                private Action() {}
+                private Action() {
+                }
 
                 @Override
                 public Config getDefault() {
@@ -128,12 +127,13 @@ public final class PainSuppression extends Skill {
         private static final Map<DamageContainer, Float> BEFORE = new WeakHashMap<>();
         private static final Set<DamageContainer> COMPLETED = Collections.newSetFromMap(new WeakHashMap<>());
 
-        private Server() {}
+        private Server() {
+        }
 
         @SubscribePacket
-        public static void handle(TogglePacket packet) {
-            setActive(packet.getPacketListener().getPlayer(), !AddonSkills.PAIN_SUPPRESSION.get()
-                    .isEnabled(packet.getPacketListener().getPlayer()));
+        public static void handle(TogglePacket packet, ServerReceiveContext received) {
+            setActive(received.player(), !AddonSkills.PAIN_SUPPRESSION.get()
+                    .isEnabled(received.player()));
         }
 
         public static void setActive(ServerPlayer player, boolean active) {
@@ -223,16 +223,11 @@ public final class PainSuppression extends Skill {
         }
     }
 
-    @PacketTarget(ThreadType.SERVER)
-    public static final class TogglePacket extends Packet<ServerGamePacketListenerImpl, TogglePacket> {
+    public static final class TogglePacket implements Serverbound {
         public static final TogglePacket INSTANCE = new TogglePacket();
         public static final StreamCodec<ByteBuf, TogglePacket> CODEC = StreamCodec.unit(INSTANCE);
 
-        private TogglePacket() {}
-
-        @Override
-        public PacketType<ServerGamePacketListenerImpl, TogglePacket> getPacketType() {
-            return AddonPacketTypes.PAIN_SUPPRESSION_TOGGLE.get();
+        private TogglePacket() {
         }
     }
 }

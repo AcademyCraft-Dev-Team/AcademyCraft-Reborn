@@ -18,12 +18,28 @@ public record GraphCamera(Vector3f position, Matrix4f viewRotation, Matrix4f pro
         this(position, viewRotation, projection, new Vec3(position));
     }
 
-    public Vector3f relativeTo(Vec3 origin) {
-        return worldPosition.subtract(origin).toVector3f();
-    }
-
     public static GraphCamera fromGameCamera(Vec3 position, Matrix4f viewRotation, Matrix4f projection) {
         return new GraphCamera(position.toVector3f(), viewRotation, projection, position);
+    }
+
+    public static GraphCamera perspective(Vector3f position, float fovYRadians, float aspect, float zNear, float zFar) {
+        var projection = new Matrix4f().setPerspective(fovYRadians, aspect, zNear, zFar);
+        return new GraphCamera(position, new Matrix4f(), projection);
+    }
+
+    /**
+     * 由游戏相机状态构建（M15-01）：位置 + 纯旋转视图矩阵 + 投影矩阵。
+     *
+     * @param position     相机世界位置
+     * @param viewRotation 纯旋转（无平移）视图矩阵
+     * @param projection   投影矩阵
+     */
+    public static GraphCamera fromGameCamera(Vector3f position, Matrix4f viewRotation, Matrix4f projection) {
+        return new GraphCamera(position, new Matrix4f(viewRotation), new Matrix4f(projection));
+    }
+
+    public Vector3f relativeTo(Vec3 origin) {
+        return worldPosition.subtract(origin).toVector3f();
     }
 
     /**
@@ -68,21 +84,5 @@ public record GraphCamera(Vector3f position, Matrix4f viewRotation, Matrix4f pro
                 ? new Matrix4f().setPerspective(fov, aspect, minimumFarPlane, nearPlane)
                 : new Matrix4f().setPerspective(fov, aspect, nearPlane, minimumFarPlane);
         return new GraphCamera(position, viewRotation, extendedProjection, worldPosition);
-    }
-
-    public static GraphCamera perspective(Vector3f position, float fovYRadians, float aspect, float zNear, float zFar) {
-        var projection = new Matrix4f().setPerspective(fovYRadians, aspect, zNear, zFar);
-        return new GraphCamera(position, new Matrix4f(), projection);
-    }
-
-    /**
-     * 由游戏相机状态构建（M15-01）：位置 + 纯旋转视图矩阵 + 投影矩阵。
-     *
-     * @param position     相机世界位置
-     * @param viewRotation 纯旋转（无平移）视图矩阵
-     * @param projection   投影矩阵
-     */
-    public static GraphCamera fromGameCamera(Vector3f position, Matrix4f viewRotation, Matrix4f projection) {
-        return new GraphCamera(position, new Matrix4f(viewRotation), new Matrix4f(projection));
     }
 }

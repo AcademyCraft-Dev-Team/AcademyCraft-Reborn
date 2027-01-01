@@ -1,12 +1,19 @@
 package org.academy.internal.common.ability.program;
 
-import org.academy.api.common.ability.program.ProgramVmDiagnostic;
 import org.academy.api.common.ability.program.ProgramStructureOperationResult;
+import org.academy.api.common.ability.program.ProgramVmDiagnostic;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
 class ProgramStructureFailureDiagnosticTest {
+    private static void assertReason(String detail, ProgramVmDiagnostic expected) {
+        assertEquals(expected, ProgramVmDiagnostic.structureFailure(
+                ProgramStructureOperationResult.rejected(detail)));
+        assertEquals("message.academy.program.execution.diagnostic."
+                + detail.substring(detail.indexOf(':') + 1), expected.translationKey());
+    }
+
     @Test
     void captureStatusPrefixesPreserveSpecificUserFacingReasons() {
         assertReason("BACKEND_UNAVAILABLE:sublevel_runtime_unavailable",
@@ -37,12 +44,5 @@ class ProgramStructureFailureDiagnosticTest {
                 ProgramStructureOperationResult.unavailable("unknown_backend_condition")));
         assertEquals(ProgramVmDiagnostic.ACTION_REJECTED, ProgramVmDiagnostic.structureFailure(
                 ProgramStructureOperationResult.rejected("previous_no_free_native_slot_is_resolved")));
-    }
-
-    private static void assertReason(String detail, ProgramVmDiagnostic expected) {
-        assertEquals(expected, ProgramVmDiagnostic.structureFailure(
-                ProgramStructureOperationResult.rejected(detail)));
-        assertEquals("message.academy.program.execution.diagnostic."
-                + detail.substring(detail.indexOf(':') + 1), expected.translationKey());
     }
 }

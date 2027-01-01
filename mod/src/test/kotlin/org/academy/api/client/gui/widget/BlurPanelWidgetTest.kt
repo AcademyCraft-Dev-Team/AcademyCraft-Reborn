@@ -31,7 +31,7 @@ class BlurPanelWidgetTest {
         root.measureAndLayout(200f, 200f)
 
         val context = Canvas()
-        panel.render(context)
+        root.render(context)
 
         assertEquals(1, context.blurRegions.size)
         val region = context.blurRegions[0]

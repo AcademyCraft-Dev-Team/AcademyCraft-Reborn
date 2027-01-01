@@ -4,7 +4,10 @@
     {
       "rolls": 1,
       "entries": [
-        { "type": "minecraft:item", "name": "minecraft:iron_block" }
+        {
+          "type": "minecraft:item",
+          "name": "minecraft:iron_block"
+        }
       ]
     }
   ]

@@ -1,14 +1,13 @@
 package org.academy.api.client.render.vfxgraph.curve;
 
 import org.academy.VfxSeriesTestRegistration;
-import org.academy.internal.client.render.vfxgraph.arc.ArcTestSupport;
-
 import org.academy.api.client.render.graph.registry.SimpleNodeRegistry;
 import org.academy.api.client.render.vfxgraph.model.*;
 import org.academy.api.client.render.vfxgraph.nodes.VfxBlockRegistry;
 import org.academy.api.client.render.vfxgraph.operator.VfxOperatorRegistry;
 import org.academy.api.client.render.vfxgraph.operator.VfxOperators;
 import org.academy.api.client.render.vfxgraph.sim.VfxSystemSimulator;
+import org.academy.internal.client.render.vfxgraph.arc.ArcTestSupport;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
@@ -24,6 +23,14 @@ class M29bArcGatingTest {
     private VfxBlockRegistry blocks;
     private VfxOperatorRegistry ops;
 
+    private static VfxBlock block(String id, String type, Map<String, String> props) {
+        return new VfxBlock(id, type, props, List.of());
+    }
+
+    private static VfxContext ctx(String id, VfxContextType type, VfxBlock... blocks) {
+        return new VfxContext(id, type, "", List.of(blocks), 0f, 0f);
+    }
+
     @BeforeEach
     void setUp() {
         blocks = new VfxBlockRegistry();
@@ -31,14 +38,6 @@ class M29bArcGatingTest {
         var metadata = new SimpleNodeRegistry();
         VfxSeriesTestRegistration.registerAll(metadata, blocks);
         VfxOperators.registerAll(metadata, ops);
-    }
-
-    private static VfxBlock block(String id, String type, Map<String, String> props) {
-        return new VfxBlock(id, type, props, List.of());
-    }
-
-    private static VfxContext ctx(String id, VfxContextType type, VfxBlock... blocks) {
-        return new VfxContext(id, type, "", List.of(blocks), 0f, 0f);
     }
 
     /**

@@ -18,7 +18,8 @@ final class NativeStructurePhysicsAttachmentCodec {
     private static final Set<String> BOUNDS_KEYS = Set.of("min_x", "min_y", "min_z", "max_x", "max_y", "max_z");
     private static final Set<String> VECTOR_KEYS = Set.of("x", "y", "z");
 
-    private NativeStructurePhysicsAttachmentCodec() {}
+    private NativeStructurePhysicsAttachmentCodec() {
+    }
 
     static CompoundTag encode(NativeStructurePhysicsAttachment attachment) {
         var result = new CompoundTag();
@@ -128,7 +129,8 @@ final class NativeStructurePhysicsAttachmentCodec {
 
     private static void requireType(CompoundTag parent, String key, byte type) throws IOException {
         var value = parent.get(key);
-        if (value == null || value.getId() != type) throw new IOException("Missing or invalid saved physics field: " + key);
+        if (value == null || value.getId() != type)
+            throw new IOException("Missing or invalid saved physics field: " + key);
     }
 
     private static void requireKeys(CompoundTag tag, Set<String> expected) throws IOException {

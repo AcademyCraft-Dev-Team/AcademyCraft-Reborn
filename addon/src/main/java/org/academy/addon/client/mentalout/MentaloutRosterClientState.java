@@ -46,8 +46,6 @@ public final class MentaloutRosterClientState {
         return targetUuid != null && controlledIds().contains(targetUuid);
     }
 
-    private record RosterIndex(Snapshot source, Set<UUID> ids) {}
-
     static Set<UUID> controlledIds() {
         var current = snapshot;
         var cached = index;
@@ -262,6 +260,9 @@ public final class MentaloutRosterClientState {
     private static int expectedChunkSize(FullTransfer transfer, int chunkIndex) {
         if (chunkIndex < transfer.totalChunks - 1) return MAX_FULL_CHUNK_ENTRIES;
         return transfer.totalEntries - (transfer.totalChunks - 1) * MAX_FULL_CHUNK_ENTRIES;
+    }
+
+    private record RosterIndex(Snapshot source, Set<UUID> ids) {
     }
 
     public record Entry(

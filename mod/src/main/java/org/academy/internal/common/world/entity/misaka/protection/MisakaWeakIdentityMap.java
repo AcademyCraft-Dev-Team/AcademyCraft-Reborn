@@ -52,8 +52,13 @@ final class MisakaWeakIdentityMap<K, V> {
             hash = System.identityHashCode(object);
         }
 
-        @Override public int hashCode() { return hash; }
-        @Override public boolean equals(Object other) {
+        @Override
+        public int hashCode() {
+            return hash;
+        }
+
+        @Override
+        public boolean equals(Object other) {
             if (this == other) return true;
             return other instanceof Key<?> key && get() != null && get() == key.get();
         }

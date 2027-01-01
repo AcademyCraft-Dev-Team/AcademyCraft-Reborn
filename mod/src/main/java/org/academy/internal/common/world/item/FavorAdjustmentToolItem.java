@@ -31,7 +31,7 @@ public final class FavorAdjustmentToolItem extends Item {
 
     @Override
     public InteractionResult interactLivingEntity(ItemStack stack, Player player, LivingEntity target,
-                                                 InteractionHand hand) {
+                                                  InteractionHand hand) {
         if (!(target instanceof MisakaSisterEntity sister)) {
             return InteractionResult.PASS;
         }

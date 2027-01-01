@@ -3,40 +3,35 @@ package org.academy.addon.common.mentalout.precision;
 import io.netty.buffer.ByteBuf;
 import io.netty.handler.codec.DecoderException;
 import io.netty.handler.codec.EncoderException;
-import net.minecraft.client.multiplayer.ClientPacketListener;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.server.network.ServerGamePacketListenerImpl;
 import net.minecraft.util.Mth;
 import org.academy.addon.client.mentalout.PrecisionOperationClient;
 import org.academy.addon.common.mentalout.control.MentaloutRequestGuard;
 import org.academy.addon.common.mentalout.skills.lv5.PrecisionOperation;
-import org.academy.addon.registry.AddonPacketTypes;
 import org.academy.api.common.ability.data.SkillData;
-import org.academy.api.common.ability.program.ProgramRuntime.*;
 import org.academy.api.common.ability.program.ProgramRuntime;
+import org.academy.api.common.ability.program.ProgramRuntime.Movement;
+import org.academy.api.common.ability.program.ProgramRuntime.Trigger;
 import org.academy.api.common.ability.program.compile.CompiledProgram;
 import org.academy.api.common.ability.program.compile.ProgramBookCodec;
 import org.academy.api.common.ability.program.precision.PrecisionGraph;
 import org.academy.api.common.ability.program.registry.PrecisionProgramNodeIds;
 import org.jspecify.annotations.Nullable;
 import org.misaka.MisakaNetworkServer;
-import org.misaka.api.common.network.ThreadType;
-import org.misaka.api.common.network.annotation.PacketTarget;
 import org.misaka.api.common.network.annotation.SubscribePacket;
-import org.misaka.api.common.network.packet.Packet;
-import org.misaka.api.common.network.packet.PacketType;
+import org.misaka.api.common.network.packet.Clientbound;
+import org.misaka.api.common.network.packet.Serverbound;
+import org.misaka.api.server.network.ServerReceiveContext;
 
 import java.util.Arrays;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.UUID;
 
-import static org.academy.AcademyServices.ABILITIES;
-import static org.academy.AcademyServices.PROGRAM_CATALOGS;
-import static org.academy.AcademyServices.PROGRAM_RUNTIME;
+import static org.academy.AcademyServices.*;
 
 public final class PrecisionOperationManager {
     private static final String LEGACY_SKILL_KEY = "academy:precision_operation";
@@ -118,13 +113,14 @@ public final class PrecisionOperationManager {
             return CompiledSlotResult.failure(PrecisionGraph.Diagnostic.MALFORMED, -1);
         }
         var generic = PROGRAM_RUNTIME.compile(abilityProgram);
-        if (!generic.valid()) {
+        var executable = generic.programIfValid();
+        if (executable == null) {
             var diagnostic = generic.diagnostics().getFirst();
             return CompiledSlotResult.failure(
                     PrecisionGraph.Diagnostic.MALFORMED, diagnostic.nodeId());
         }
-        cache.programs[slot] = generic.program();
-        return CompiledSlotResult.success(generic.program());
+        cache.programs[slot] = executable;
+        return CompiledSlotResult.success(executable);
     }
 
     public static void executeTriggered(
@@ -145,9 +141,10 @@ public final class PrecisionOperationManager {
                     : PROGRAM_RUNTIME.matches(abilityProgram, trigger, movement, gameTime);
             if (!matches) continue;
             var compiled = compiled(player, slot);
-            if (!compiled.valid()) continue;
+            var executable = compiled.programIfValid();
+            if (executable == null) continue;
             PrecisionOperationRuntime.execute(
-                    player, slot, compiled.program(), false,
+                    player, slot, executable, false,
                     PROGRAM_RUNTIME.costMultiplier(abilityProgram));
         }
     }
@@ -219,15 +216,15 @@ public final class PrecisionOperationManager {
         }
 
         @SubscribePacket
-        public static void request(RequestPacket packet) {
-            var player = packet.getPacketListener().getPlayer();
+        public static void request(RequestPacket packet, ServerReceiveContext received) {
+            var player = received.player();
             if (!unlocked(player)) return;
             sync(player, getOrCreateData(player));
         }
 
         @SubscribePacket
-        public static void save(SavePacket packet) {
-            var player = packet.getPacketListener().getPlayer();
+        public static void save(SavePacket packet, ServerReceiveContext received) {
+            var player = received.player();
             if (!unlocked(player)) {
                 result(player, packet.slot, FeedbackType.ERROR, 0L,
                         PrecisionGraph.Diagnostic.SKILL_UNAVAILABLE, -1, -1, 0);
@@ -298,17 +295,18 @@ public final class PrecisionOperationManager {
         }
 
         @SubscribePacket
-        public static void execute(ExecutePacket packet) {
+        public static void execute(ExecutePacket packet, ServerReceiveContext received) {
             if (!MentaloutRequestGuard.acceptSkillUse(
-                    packet.getPacketListener(),
+                    received.listener(),
                     MentaloutRequestGuard.SkillUse.PRECISION_OPERATION,
                     packet.sequence
             )) return;
-            var player = packet.getPacketListener().getPlayer();
+            var player = received.player();
             if (!unlocked(player)) return;
             if (packet.slot < 0 || packet.slot >= SLOT_COUNT) return;
             var compiled = compiled(player, packet.slot);
-            if (!compiled.valid()) {
+            var executable = compiled.programIfValid();
+            if (executable == null) {
                 result(
                         player,
                         packet.slot,
@@ -321,11 +319,11 @@ public final class PrecisionOperationManager {
                 );
                 return;
             }
-            if (!PROGRAM_RUNTIME.acceptsManualExecution(compiled.program())) return;
+            if (!PROGRAM_RUNTIME.acceptsManualExecution(executable)) return;
             var execution = PrecisionOperationRuntime.execute(
                     player,
                     packet.slot,
-                    compiled.program()
+                    executable
             );
             result(
                     player,
@@ -389,22 +387,15 @@ public final class PrecisionOperationManager {
         }
     }
 
-    @PacketTarget(ThreadType.SERVER)
-    public static final class RequestPacket extends Packet<ServerGamePacketListenerImpl, RequestPacket> {
+    public static final class RequestPacket implements Serverbound {
         public static final RequestPacket INSTANCE = new RequestPacket();
         public static final StreamCodec<ByteBuf, RequestPacket> CODEC = StreamCodec.unit(INSTANCE);
 
         private RequestPacket() {
         }
-
-        @Override
-        public PacketType<ServerGamePacketListenerImpl, RequestPacket> getPacketType() {
-            return AddonPacketTypes.PRECISION_OPERATION_REQUEST.get();
-        }
     }
 
-    @PacketTarget(ThreadType.SERVER)
-    public static final class SavePacket extends Packet<ServerGamePacketListenerImpl, SavePacket> {
+    public static final class SavePacket implements Serverbound {
         public static final StreamCodec<ByteBuf, SavePacket> CODEC = StreamCodec.of(
                 (buf, packet) -> {
                     ByteBufCodecs.VAR_INT.encode(buf, packet.slot);
@@ -438,15 +429,9 @@ public final class PrecisionOperationManager {
         byte[] program() {
             return program.clone();
         }
-
-        @Override
-        public PacketType<ServerGamePacketListenerImpl, SavePacket> getPacketType() {
-            return AddonPacketTypes.PRECISION_OPERATION_SAVE.get();
-        }
     }
 
-    @PacketTarget(ThreadType.SERVER)
-    public static final class ExecutePacket extends Packet<ServerGamePacketListenerImpl, ExecutePacket> {
+    public static final class ExecutePacket implements Serverbound {
         public static final StreamCodec<ByteBuf, ExecutePacket> CODEC = StreamCodec.of(
                 (buf, packet) -> {
                     ByteBufCodecs.VAR_INT.encode(buf, packet.slot);
@@ -461,15 +446,9 @@ public final class PrecisionOperationManager {
             this.slot = slot;
             this.sequence = sequence;
         }
-
-        @Override
-        public PacketType<ServerGamePacketListenerImpl, ExecutePacket> getPacketType() {
-            return AddonPacketTypes.PRECISION_OPERATION_EXECUTE.get();
-        }
     }
 
-    @PacketTarget(ThreadType.CLIENT)
-    public static final class SyncPacket extends Packet<ClientPacketListener, SyncPacket> {
+    public static final class SyncPacket implements Clientbound {
         public static final StreamCodec<ByteBuf, SyncPacket> CODEC = StreamCodec.of(
                 (buf, packet) -> writeBytes(buf, packet.book, ProgramBookCodec.MAX_BOOK_ENCODED_BYTES),
                 buf -> new SyncPacket(readBytes(buf, ProgramBookCodec.MAX_BOOK_ENCODED_BYTES))
@@ -483,15 +462,9 @@ public final class PrecisionOperationManager {
         byte[] book() {
             return book.clone();
         }
-
-        @Override
-        public PacketType<ClientPacketListener, SyncPacket> getPacketType() {
-            return AddonPacketTypes.PRECISION_OPERATION_SYNC.get();
-        }
     }
 
-    @PacketTarget(ThreadType.CLIENT)
-    public static final class ResultPacket extends Packet<ClientPacketListener, ResultPacket> {
+    public static final class ResultPacket implements Clientbound {
         public static final StreamCodec<ByteBuf, ResultPacket> CODEC = StreamCodec.of(
                 (buf, packet) -> {
                     ByteBufCodecs.VAR_INT.encode(buf, packet.slot);
@@ -565,11 +538,6 @@ public final class PrecisionOperationManager {
         int affectedCount() {
             return affectedCount;
         }
-
-        @Override
-        public PacketType<ClientPacketListener, ResultPacket> getPacketType() {
-            return AddonPacketTypes.PRECISION_OPERATION_RESULT.get();
-        }
     }
 
     private static final class CachedPrograms {
@@ -595,8 +563,8 @@ public final class PrecisionOperationManager {
             return new CompiledSlotResult(null, diagnostic, nodeId, -1);
         }
 
-        private boolean valid() {
-            return program != null && diagnostic == PrecisionGraph.Diagnostic.OK;
+        private @Nullable CompiledProgram programIfValid() {
+            return diagnostic == PrecisionGraph.Diagnostic.OK ? program : null;
         }
     }
 }

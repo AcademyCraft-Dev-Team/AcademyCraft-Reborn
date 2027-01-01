@@ -1,8 +1,8 @@
 package org.academy.internal.common.ability.program;
 
+import org.academy.api.common.ability.program.ProgramActionRejection;
 import org.academy.api.common.ability.program.ProgramActionTransaction;
 import org.academy.api.common.ability.program.ProgramVmDiagnostic;
-import org.academy.api.common.ability.program.ProgramActionRejection;
 import org.junit.jupiter.api.Test;
 
 import java.util.Map;
@@ -20,6 +20,21 @@ class ProgramActionRejectionTest {
             ProgramActionRejection.Reason.NATIVE_CAST_REJECTED, ProgramVmDiagnostic.NATIVE_CAST_REJECTED,
             ProgramActionRejection.Reason.UNAVAILABLE, ProgramVmDiagnostic.ACTION_UNAVAILABLE,
             ProgramActionRejection.Reason.INSUFFICIENT_CP, ProgramVmDiagnostic.INSUFFICIENT_CP);
+
+    private static ProgramActionTransaction.ProgramAction rejectingAction(ProgramActionRejection.Reason reason) {
+        return new ProgramActionTransaction.ProgramAction() {
+            @Override
+            public void validate() {
+                throw new IllegalStateException("Extension bridge failed", new ProgramActionRejection(reason));
+            }
+
+            @Override
+            public ProgramActionTransaction.Undo apply() {
+                fail("Rejected validation must never apply an action");
+                return ProgramActionTransaction.Undo.NONE;
+            }
+        };
+    }
 
     @Test
     void wrappedTypedReasonsTakePrecedenceOverIncidentalExceptionMessages() {
@@ -57,20 +72,5 @@ class ProgramActionRejectionTest {
         var second = new IllegalStateException("unknown second", first);
         first.initCause(second);
         assertEquals(ProgramVmDiagnostic.ACTION_REJECTED, AbilityProgramManager.actionDiagnostic(first));
-    }
-
-    private static ProgramActionTransaction.ProgramAction rejectingAction(ProgramActionRejection.Reason reason) {
-        return new ProgramActionTransaction.ProgramAction() {
-            @Override
-            public void validate() {
-                throw new IllegalStateException("Extension bridge failed", new ProgramActionRejection(reason));
-            }
-
-            @Override
-            public ProgramActionTransaction.Undo apply() {
-                fail("Rejected validation must never apply an action");
-                return ProgramActionTransaction.Undo.NONE;
-            }
-        };
     }
 }

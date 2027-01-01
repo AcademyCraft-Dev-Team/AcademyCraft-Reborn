@@ -9,12 +9,31 @@ import org.junit.jupiter.api.Test;
 
 import java.util.List;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertThrows;
-import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.*;
 
 class ExtractionPlanBuilderTest {
     private static final long TERRAIN_REVISION = 9;
+
+    private static ExtractionPlanBuilder.Geometry geometry() {
+        return new ExtractionPlanBuilder.Geometry(StructurePose.identity(Vec3.ZERO),
+                StructurePose.identity(Vec3.ZERO), new Vec3(0.5, 0.5, 0.5),
+                List.of(new AABB(0, 0, 0, 1, 1, 1)), 1, 1);
+    }
+
+    private static StructureExtraction.Limits limits(double retreat) {
+        return new StructureExtraction.Limits(50.0, 500.0, 5_000.0, retreat, 50_000);
+    }
+
+    private static ExtractionPlanner.Obstacle obstacle(String id, ExtractionPlanner.ObstacleKind kind, AABB box) {
+        return new ExtractionPlanner.Obstacle(id, kind, TranslationSweep.Box.axisAligned(box));
+    }
+
+    private static ExtractionPlanner.ObstacleSnapshot snapshot(List<ExtractionPlanner.Obstacle> obstacles,
+                                                               long revision, ExtractionPlanner.Coverage coverage,
+                                                               boolean truncated) {
+        return (bounds, maximum) -> new ExtractionPlanner.Query(revision, coverage, truncated,
+                obstacles.stream().filter(obstacle -> bounds.intersects(obstacle.box().bounds())).toList());
+    }
 
     @Test
     void aClearPathPublishesTheVerifiedRouteAndKeepsTheRequestedHoverTime() {
@@ -86,26 +105,5 @@ class ExtractionPlanBuilderTest {
         assertThrows(IllegalArgumentException.class,
                 () -> ExtractionPlanBuilder.plan(limits(0.0), 0.0, 200, TERRAIN_REVISION, geometry(),
                         snapshot(List.of(), TERRAIN_REVISION, ExtractionPlanner.Coverage.COMPLETE, false)));
-    }
-
-    private static ExtractionPlanBuilder.Geometry geometry() {
-        return new ExtractionPlanBuilder.Geometry(StructurePose.identity(Vec3.ZERO),
-                StructurePose.identity(Vec3.ZERO), new Vec3(0.5, 0.5, 0.5),
-                List.of(new AABB(0, 0, 0, 1, 1, 1)), 1, 1);
-    }
-
-    private static StructureExtraction.Limits limits(double retreat) {
-        return new StructureExtraction.Limits(50.0, 500.0, 5_000.0, retreat, 50_000);
-    }
-
-    private static ExtractionPlanner.Obstacle obstacle(String id, ExtractionPlanner.ObstacleKind kind, AABB box) {
-        return new ExtractionPlanner.Obstacle(id, kind, TranslationSweep.Box.axisAligned(box));
-    }
-
-    private static ExtractionPlanner.ObstacleSnapshot snapshot(List<ExtractionPlanner.Obstacle> obstacles,
-                                                               long revision, ExtractionPlanner.Coverage coverage,
-                                                               boolean truncated) {
-        return (bounds, maximum) -> new ExtractionPlanner.Query(revision, coverage, truncated,
-                obstacles.stream().filter(obstacle -> bounds.intersects(obstacle.box().bounds())).toList());
     }
 }

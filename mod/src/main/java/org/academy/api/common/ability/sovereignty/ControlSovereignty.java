@@ -25,17 +25,7 @@ public final class ControlSovereignty {
     private static final AtomicLong NEXT_WARNING = new AtomicLong();
     private static volatile SovereigntyPolicy policy = new SovereigntyPolicy();
 
-    private ControlSovereignty() {}
-
-    public static final class Attachments {
-        public static final DeferredRegister<AttachmentType<?>> REGISTER =
-                DeferredRegister.create(NeoForgeRegistries.Keys.ATTACHMENT_TYPES, AcademyCraft.MOD_ID);
-        private static final Supplier<AttachmentType<Integer>> STATE = REGISTER.register("control_sovereignty",
-                () -> AttachmentType.builder(() -> 0).sync(ByteBufCodecs.VAR_INT).build());
-        private static final Supplier<AttachmentType<LeaseBook>> LEASES = REGISTER.register("sovereignty_leases",
-                () -> AttachmentType.builder(holder -> new LeaseBook(active -> publish((ServerPlayer) holder, active))).build());
-
-        private Attachments() {}
+    private ControlSovereignty() {
     }
 
     public static void configure(SovereigntyPolicy settings) {
@@ -46,11 +36,25 @@ public final class ControlSovereignty {
         return policy.trusted(owner);
     }
 
-    public static boolean isSovereign(Player player) { return has(player, 1); }
-    public static boolean inputGuard(Player player) { return has(player, 2); }
-    public static boolean actionReplay(Player player) { return has(player, 4); }
-    public static boolean velocityGuard(Player player) { return has(player, 8); }
-    public static boolean serverRecheck(Player player) { return has(player, 16); }
+    public static boolean isSovereign(Player player) {
+        return has(player, 1);
+    }
+
+    public static boolean inputGuard(Player player) {
+        return has(player, 2);
+    }
+
+    public static boolean actionReplay(Player player) {
+        return has(player, 4);
+    }
+
+    public static boolean velocityGuard(Player player) {
+        return has(player, 8);
+    }
+
+    public static boolean serverRecheck(Player player) {
+        return has(player, 16);
+    }
 
     private static boolean has(Player player, int bit) {
         try {
@@ -63,7 +67,8 @@ public final class ControlSovereignty {
     }
 
     public static SovereigntyLease grant(Player player, Identifier source) {
-        if (!(player instanceof ServerPlayer serverPlayer) || !canGrant(serverPlayer)) return () -> {};
+        if (!(player instanceof ServerPlayer serverPlayer) || !canGrant(serverPlayer)) return () -> {
+        };
         var lease = player.getData(Attachments.LEASES.get()).grant(source);
         var server = serverPlayer.level().getServer();
         return () -> server.execute(lease::release);
@@ -104,10 +109,14 @@ public final class ControlSovereignty {
     }
 
     @SubscribeEvent
-    public static void logout(PlayerEvent.PlayerLoggedOutEvent event) { clear(event.getEntity()); }
+    public static void logout(PlayerEvent.PlayerLoggedOutEvent event) {
+        clear(event.getEntity());
+    }
 
     @SubscribeEvent
-    public static void dimension(PlayerEvent.PlayerChangedDimensionEvent event) { clear(event.getEntity()); }
+    public static void dimension(PlayerEvent.PlayerChangedDimensionEvent event) {
+        clear(event.getEntity());
+    }
 
     @SubscribeEvent
     public static void leave(EntityLeaveLevelEvent event) {
@@ -121,6 +130,18 @@ public final class ControlSovereignty {
             LoggerFactory.getLogger(ControlSovereignty.class).warn("Control sovereignty fallback at {}", site, failure);
     }
 
+    public static final class Attachments {
+        public static final DeferredRegister<AttachmentType<?>> REGISTER =
+                DeferredRegister.create(NeoForgeRegistries.Keys.ATTACHMENT_TYPES, AcademyCraft.MOD_ID);
+        private static final Supplier<AttachmentType<Integer>> STATE = REGISTER.register("control_sovereignty",
+                () -> AttachmentType.builder(() -> 0).sync(ByteBufCodecs.VAR_INT).build());
+        private static final Supplier<AttachmentType<LeaseBook>> LEASES = REGISTER.register("sovereignty_leases",
+                () -> AttachmentType.builder(holder -> new LeaseBook(active -> publish((ServerPlayer) holder, active))).build());
+
+        private Attachments() {
+        }
+    }
+
     public static final class Changed extends PlayerEvent {
         private final boolean active;
 
@@ -129,6 +150,8 @@ public final class ControlSovereignty {
             this.active = active;
         }
 
-        public boolean active() { return active; }
+        public boolean active() {
+            return active;
+        }
     }
 }

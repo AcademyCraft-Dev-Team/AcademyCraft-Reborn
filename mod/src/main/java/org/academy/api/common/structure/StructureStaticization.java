@@ -12,56 +12,6 @@ public final class StructureStaticization {
     private StructureStaticization() {
     }
 
-    public record LocalCell(BlockPos localPosition, boolean blockEntityData) {
-        public LocalCell {
-            localPosition = Objects.requireNonNull(localPosition, "localPosition").immutable();
-        }
-    }
-
-    public interface World {
-        boolean isInWorldBounds(BlockPos position);
-
-        boolean isLoaded(BlockPos position);
-
-        boolean isOccupied(BlockPos position);
-
-        boolean canPlace(BlockPos position, LocalCell cell, int quarterTurns);
-    }
-
-    @FunctionalInterface
-    public interface Permission {
-        boolean allows(BlockPos position);
-    }
-
-    public enum Status {
-        READY,
-        INVALID_STRUCTURE,
-        CONTENT_UNAVAILABLE,
-        DUPLICATE_TARGET,
-        OUT_OF_WORLD,
-        UNLOADED,
-        PERMISSION_DENIED,
-        OCCUPIED,
-        ROTATION_UNSUPPORTED,
-        NOT_PLACEABLE
-    }
-
-    public record Plan(Status status, @Nullable BlockPos problemPosition, int placements) {
-        public Plan {
-            Objects.requireNonNull(status, "status");
-            problemPosition = problemPosition == null ? null : problemPosition.immutable();
-            placements = Math.max(0, placements);
-        }
-
-        public boolean ready() {
-            return status == Status.READY;
-        }
-
-        public String detail() {
-            return status.name().toLowerCase(Locale.ROOT);
-        }
-    }
-
     public static Plan plan(
             @Nullable BlockPos anchor,
             int quarterTurns,
@@ -111,5 +61,55 @@ public final class StructureStaticization {
         Objects.requireNonNull(localPosition, "localPosition");
         return anchor.offset(BlockStructureGridAlignment.rotateOffset(
                 localPosition, quarterTurns));
+    }
+
+    public enum Status {
+        READY,
+        INVALID_STRUCTURE,
+        CONTENT_UNAVAILABLE,
+        DUPLICATE_TARGET,
+        OUT_OF_WORLD,
+        UNLOADED,
+        PERMISSION_DENIED,
+        OCCUPIED,
+        ROTATION_UNSUPPORTED,
+        NOT_PLACEABLE
+    }
+
+    public interface World {
+        boolean isInWorldBounds(BlockPos position);
+
+        boolean isLoaded(BlockPos position);
+
+        boolean isOccupied(BlockPos position);
+
+        boolean canPlace(BlockPos position, LocalCell cell, int quarterTurns);
+    }
+
+    @FunctionalInterface
+    public interface Permission {
+        boolean allows(BlockPos position);
+    }
+
+    public record LocalCell(BlockPos localPosition, boolean blockEntityData) {
+        public LocalCell {
+            localPosition = Objects.requireNonNull(localPosition, "localPosition").immutable();
+        }
+    }
+
+    public record Plan(Status status, @Nullable BlockPos problemPosition, int placements) {
+        public Plan {
+            Objects.requireNonNull(status, "status");
+            problemPosition = problemPosition == null ? null : problemPosition.immutable();
+            placements = Math.max(0, placements);
+        }
+
+        public boolean ready() {
+            return status == Status.READY;
+        }
+
+        public String detail() {
+            return status.name().toLowerCase(Locale.ROOT);
+        }
     }
 }

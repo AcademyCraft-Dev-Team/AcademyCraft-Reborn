@@ -72,11 +72,7 @@ import org.academy.addon.common.world.entity.projectile.DarkmatterFeatherProject
 import org.academy.addon.common.world.item.DarkmatterItemUtil;
 import org.academy.addon.common.world.item.DarkmatterNativeItemSupport;
 import org.academy.addon.common.world.level.block.entity.DarkmatterBlockEntity;
-import org.academy.addon.registry.AddonAbilityCategories;
-import org.academy.addon.registry.AddonBlocks;
-import org.academy.addon.registry.AddonEntityTypes;
-import org.academy.addon.registry.AddonItems;
-import org.academy.addon.registry.AddonSkills;
+import org.academy.addon.registry.*;
 import org.academy.addon.server.ability.DarkmatterBlockViews;
 import org.academy.api.common.damage.LawDetonationDamageSource;
 import org.academy.api.common.damage.SkillDamageSource;

@@ -24,16 +24,16 @@ class VfxBlockFlowTest {
     private VfxBlockRegistry blocks;
     private VfxOperatorRegistry ops;
 
+    private static VfxBlock block(String id, String type, Map<String, String> props) {
+        return new VfxBlock(id, type, props, List.of());
+    }
+
     @BeforeEach
     void setUp() {
         blocks = new VfxBlockRegistry();
         ops = new VfxOperatorRegistry();
         VfxBlocks.registerAll(new SimpleNodeRegistry(), blocks);
         VfxOperators.registerAll(new SimpleNodeRegistry(), ops);
-    }
-
-    private static VfxBlock block(String id, String type, Map<String, String> props) {
-        return new VfxBlock(id, type, props, List.of());
     }
 
     @Test

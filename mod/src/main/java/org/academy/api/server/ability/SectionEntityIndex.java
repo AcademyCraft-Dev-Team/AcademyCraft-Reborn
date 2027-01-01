@@ -14,6 +14,10 @@ public final class SectionEntityIndex<T> {
     private final Int2ObjectOpenHashMap<T> entities = new Int2ObjectOpenHashMap<>();
     private final Long2ObjectOpenHashMap<TreeMap<Integer, T>> sections = new Long2ObjectOpenHashMap<>();
 
+    private static int section(double position) {
+        return (int) Math.floor(position / 16.0);
+    }
+
     public void update(int id, double x, double y, double z, T value) {
         long key = SectionPos.asLong(section(x), section(y), section(z));
         if (locations.containsKey(id) && locations.get(id) == key && entities.get(id) == value) return;
@@ -32,10 +36,13 @@ public final class SectionEntityIndex<T> {
         if (bucket.isEmpty()) sections.remove(key);
     }
 
-    public int size() { return locations.size(); }
+    public int size() {
+        return locations.size();
+    }
 
     public boolean anyInBox(double x, double y, double z, double radius, Predicate<T> predicate) {
-        if (!Double.isFinite(radius) || radius < 0 || radius > 16) throw new IllegalArgumentException("Protection radius");
+        if (!Double.isFinite(radius) || radius < 0 || radius > 16)
+            throw new IllegalArgumentException("Protection radius");
         for (int sx = section(x - radius); sx <= section(x + radius); sx++)
             for (int sy = section(y - radius); sy <= section(y + radius); sy++)
                 for (int sz = section(z - radius); sz <= section(z + radius); sz++) {
@@ -54,20 +61,26 @@ public final class SectionEntityIndex<T> {
         return sections.get(SectionPos.asLong(x, y, z));
     }
 
-    private static int section(double position) { return (int) Math.floor(position / 16.0); }
-
     public Cursor cursor(double x, double y, double z, double radius) {
-        if (!Double.isFinite(radius) || radius <= 0 || radius > 512) throw new IllegalArgumentException("Invalid query radius");
+        if (!Double.isFinite(radius) || radius <= 0 || radius > 512)
+            throw new IllegalArgumentException("Invalid query radius");
         return new Cursor(section(x), section(y), section(z), (int) Math.ceil(radius / 16) + 1);
     }
 
     public final class Cursor {
         private final int x, y, z, maximum;
         private int shell, offset, lastId = Integer.MIN_VALUE;
+
         private Cursor(int x, int y, int z, int maximum) {
-            this.x = x; this.y = y; this.z = z; this.maximum = maximum;
+            this.x = x;
+            this.y = y;
+            this.z = z;
+            this.maximum = maximum;
         }
-        public boolean finished() { return shell > maximum; }
+
+        public boolean finished() {
+            return shell > maximum;
+        }
 
         public @Nullable T next() {
             if (finished()) return null;
@@ -78,18 +91,21 @@ public final class SectionEntityIndex<T> {
                 if (index < face * 2) {
                     dx = index < face ? -shell : shell;
                     index %= face;
-                    dy = index / side - shell; dz = index % side - shell;
+                    dy = index / side - shell;
+                    dz = index % side - shell;
                 } else if ((index -= face * 2) < inner * side * 2) {
                     face = inner * side;
                     dy = index < face ? -shell : shell;
                     index %= face;
-                    dx = index / side - shell + 1; dz = index % side - shell;
+                    dx = index / side - shell + 1;
+                    dz = index % side - shell;
                 } else {
                     index -= inner * side * 2;
                     face = inner * inner;
                     dz = index < face ? -shell : shell;
                     index %= face;
-                    dx = index / inner - shell + 1; dy = index % inner - shell + 1;
+                    dx = index / inner - shell + 1;
+                    dy = index % inner - shell + 1;
                 }
             }
             var bucket = bucketAt(x + dx, y + dy, z + dz);
@@ -99,7 +115,10 @@ public final class SectionEntityIndex<T> {
                 return next.getValue();
             }
             lastId = Integer.MIN_VALUE;
-            if (++offset >= (shell == 0 ? 1 : 24 * shell * shell + 2)) { shell++; offset = 0; }
+            if (++offset >= (shell == 0 ? 1 : 24 * shell * shell + 2)) {
+                shell++;
+                offset = 0;
+            }
             return null;
         }
     }

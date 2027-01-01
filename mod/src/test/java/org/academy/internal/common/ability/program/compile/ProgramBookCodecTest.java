@@ -1,11 +1,11 @@
 package org.academy.internal.common.ability.program.compile;
 
-import org.academy.api.common.ability.program.compile.ProgramBookCodec;
 import com.google.gson.JsonParser;
 import org.academy.api.common.ability.program.AbilityProgram;
 import org.academy.api.common.ability.program.ProgramBook;
 import org.academy.api.common.ability.program.ProgramEditorLayout;
 import org.academy.api.common.ability.program.ProgramGraph;
+import org.academy.api.common.ability.program.compile.ProgramBookCodec;
 import org.academy.api.common.ability.program.precision.PrecisionGraph;
 import org.academy.api.common.ability.program.registry.PrecisionProgramNodeCatalog;
 import org.academy.api.common.ability.program.registry.PrecisionProgramNodeIds;
@@ -16,6 +16,40 @@ import java.util.*;
 import static org.junit.jupiter.api.Assertions.*;
 
 class ProgramBookCodecTest {
+    private static AbilityProgram program(Map<Integer, ProgramEditorLayout.NodePosition> positions) {
+        var graph = new ProgramGraph(
+                List.of(
+                        new ProgramGraph.Node(
+                                4,
+                                PrecisionProgramNodeIds.ON_CAST,
+                                1,
+                                JsonParser.parseString("{\"mode\":\"cast\"}")
+                        ),
+                        new ProgramGraph.Node(
+                                9,
+                                PrecisionProgramNodeIds.id(
+                                        PrecisionGraph
+                                                .NodeKind.MENTAL_STUPOR
+                                ),
+                                1,
+                                JsonParser.parseString("{\"parameter\":12.5,\"nested\":[true,null]}")
+                        )
+                ),
+                List.of(new ProgramGraph.Edge(
+                        new ProgramGraph.Endpoint(4, "flow"),
+                        new ProgramGraph.Endpoint(9, "flow")
+                ))
+        );
+        return new AbilityProgram(
+                AbilityProgram.CURRENT_SCHEMA_VERSION,
+                UUID.fromString("b71ee728-a7b8-44b8-8948-a93785ec6e7f"),
+                "Codec sample",
+                PrecisionProgramNodeCatalog.CONTROL,
+                graph,
+                new ProgramEditorLayout(positions)
+        );
+    }
+
     @Test
     void roundTripsSemanticGraphConfigurationAndEditorLayout() {
         var program = program(Map.of(
@@ -88,39 +122,5 @@ class ProgramBookCodecTest {
 
         assertTrue(decoded.valid());
         assertNull(decoded.program());
-    }
-
-    private static AbilityProgram program(Map<Integer, ProgramEditorLayout.NodePosition> positions) {
-        var graph = new ProgramGraph(
-                List.of(
-                        new ProgramGraph.Node(
-                                4,
-                                PrecisionProgramNodeIds.ON_CAST,
-                                1,
-                                JsonParser.parseString("{\"mode\":\"cast\"}")
-                        ),
-                        new ProgramGraph.Node(
-                                9,
-                                PrecisionProgramNodeIds.id(
-                                        PrecisionGraph
-                                                .NodeKind.MENTAL_STUPOR
-                                ),
-                                1,
-                                JsonParser.parseString("{\"parameter\":12.5,\"nested\":[true,null]}")
-                        )
-                ),
-                List.of(new ProgramGraph.Edge(
-                        new ProgramGraph.Endpoint(4, "flow"),
-                        new ProgramGraph.Endpoint(9, "flow")
-                ))
-        );
-        return new AbilityProgram(
-                AbilityProgram.CURRENT_SCHEMA_VERSION,
-                UUID.fromString("b71ee728-a7b8-44b8-8948-a93785ec6e7f"),
-                "Codec sample",
-                PrecisionProgramNodeCatalog.CONTROL,
-                graph,
-                new ProgramEditorLayout(positions)
-        );
     }
 }

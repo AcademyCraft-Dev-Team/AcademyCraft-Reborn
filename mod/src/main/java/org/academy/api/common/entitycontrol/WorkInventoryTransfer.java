@@ -5,8 +5,9 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.entity.HopperBlockEntity;
 
 public final class WorkInventoryTransfer {
-    public record Result(int nextSlot, int visited, int moved, boolean completePass) {}
-    private WorkInventoryTransfer() {}
+    private WorkInventoryTransfer() {
+    }
+
     public static Result insert(Container container, ItemStack remainder, int start, int maximumSlots, WorkBudget budget) {
         return insert(container, remainder, start, maximumSlots, budget, container.getContainerSize());
     }
@@ -35,7 +36,10 @@ public final class WorkInventoryTransfer {
                     if (!budget.spend(WorkBudget.Operation.TRANSFER)) break;
 
                     if (existing.isEmpty()) container.setItem(slot, remainder.split(moved));
-                    else { existing.grow(moved); remainder.shrink(moved); }
+                    else {
+                        existing.grow(moved);
+                        remainder.shrink(moved);
+                    }
                     movedTotal += moved;
                     container.setChanged();
                 }
@@ -44,5 +48,8 @@ public final class WorkInventoryTransfer {
             slot = (slot + 1) % size;
         }
         return new Result(slot, visited, movedTotal, visited == size);
+    }
+
+    public record Result(int nextSlot, int visited, int moved, boolean completePass) {
     }
 }

@@ -15,11 +15,6 @@ public final class ProgramPowerScale {
     private ProgramPowerScale() {
     }
 
-    public record Configuration(float power) {
-        public static final Codec<Configuration> CODEC = Codec.floatRange(0, MAX)
-                .optionalFieldOf("power", DEFAULT).xmap(Configuration::new, Configuration::power).codec();
-    }
-
     public static float require(float power) {
         if (isAccepted(power)) return Math.max(MIN, power);
         throw new IllegalArgumentException("Program power must be between 0.01 and 2");
@@ -108,5 +103,10 @@ public final class ProgramPowerScale {
                 + (cubed - 2.0f * squared + progress) * startTangent
                 + (-2.0f * cubed + 3.0f * squared) * end
                 + (cubed - squared) * endTangent;
+    }
+
+    public record Configuration(float power) {
+        public static final Codec<Configuration> CODEC = Codec.floatRange(0, MAX)
+                .optionalFieldOf("power", DEFAULT).xmap(Configuration::new, Configuration::power).codec();
     }
 }

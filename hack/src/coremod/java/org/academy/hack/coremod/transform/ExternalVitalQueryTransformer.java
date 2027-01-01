@@ -22,7 +22,8 @@ final class ExternalVitalQueryTransformer {
     private static final Set<String> TARGETS = Set.of("net/minecraft/world/entity/player/Player",
             "net/minecraft/server/level/ServerPlayer", "net/minecraft/world/entity/LivingEntity");
 
-    private ExternalVitalQueryTransformer() {}
+    private ExternalVitalQueryTransformer() {
+    }
 
     static boolean target(String name) {
         return TARGETS.contains(name);
@@ -40,7 +41,7 @@ final class ExternalVitalQueryTransformer {
         }
         if (callbacks.isEmpty()) return 0;
         int changed = 0;
-        for (var it = owner.methods.listIterator(); it.hasNext();) {
+        for (var it = owner.methods.listIterator(); it.hasNext(); ) {
             var method = it.next();
             if (!callbacks.contains(method.name) || !method.desc.equals(HANDLER) || !eligible(method)) continue;
             try {

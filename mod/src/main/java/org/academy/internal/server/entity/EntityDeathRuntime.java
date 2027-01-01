@@ -39,7 +39,8 @@ public final class EntityDeathRuntime {
     private static final WeakIdentitySet<LivingEntity> COMPLETED = new WeakIdentitySet<>();
     private static final WeakIdentitySet<LivingEntity> VANILLA_DEATH_OBSERVED = new WeakIdentitySet<>();
 
-    private EntityDeathRuntime() {}
+    private EntityDeathRuntime() {
+    }
 
     public static boolean isLethal(LivingEntity target) {
         return attempt(target) != null || COMPLETED.contains(target);

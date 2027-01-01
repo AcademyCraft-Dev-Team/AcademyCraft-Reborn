@@ -1,7 +1,5 @@
 package org.academy.addon.common.mentalout.control;
 
-import org.academy.addon.registry.AddonSkills;
-
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
@@ -11,8 +9,9 @@ import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.ai.Brain;
 import net.minecraft.world.entity.ai.memory.MemoryModuleType;
 import net.minecraft.world.entity.ai.memory.NearestVisibleLivingEntities;
-import org.academy.api.common.entitycontrol.PerceptionDecision;
 import org.academy.addon.common.mentalout.resistance.MentalResistanceManager;
+import org.academy.addon.registry.AddonSkills;
+import org.academy.api.common.entitycontrol.PerceptionDecision;
 import org.jspecify.annotations.Nullable;
 
 import java.util.*;

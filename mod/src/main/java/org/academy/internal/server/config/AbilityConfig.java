@@ -1,10 +1,6 @@
 package org.academy.internal.server.config;
 
-import com.google.gson.Gson;
-import com.google.gson.JsonElement;
-import com.google.gson.JsonObject;
-import com.google.gson.JsonParser;
-import com.google.gson.TypeAdapter;
+import com.google.gson.*;
 import com.google.gson.annotations.SerializedName;
 import com.google.gson.stream.JsonReader;
 import com.google.gson.stream.JsonWriter;
@@ -25,19 +21,6 @@ public class AbilityConfig implements AbilitySettings {
     public static final String KEY = "ability";
 
     private static final String UNCATEGORIZED = "uncategorized";
-
-    @SerializedName("skills")
-    public final Map<String, Map<String, SkillSettings>> skills = new TreeMap<>();
-    @SerializedName("aeromanip")
-    public final AeromanipSettings aeromanip = new AeromanipSettings();
-    @SerializedName("electromaster")
-    public final ElectromasterSettings electromaster = new ElectromasterSettings();
-    @SerializedName("proficiency")
-    public final ProficiencySettings proficiency = new ProficiencySettings();
-
-    @SerializedName("damageMultiplier")
-    public float damageMultiplier = 1.0f;
-
     private static final Map<String, String> LEGACY_SKILL_IDS = Map.of(
             "air_cushion", "laminar_buffer",
             "breathing_film", "breathing_bubble",
@@ -46,7 +29,6 @@ public class AbilityConfig implements AbilitySettings {
             "wind_corridor", "high_speed_jet",
             "atmospheric_dominion", "adiabatic_compression"
     );
-
     private static final Map<String, String> CORE_CATEGORY_FALLBACK = Map.ofEntries(
             entry("airflow_jet", "aeromanip"), entry("laminar_buffer", "aeromanip"),
             entry("flow_sense", "aeromanip"), entry("breathing_bubble", "aeromanip"),
@@ -67,52 +49,25 @@ public class AbilityConfig implements AbilitySettings {
             entry("disintegrate", "meltdowner"), entry("auto_cruise_beam_cannon", "meltdowner"),
             entry("self_teleport", "teleport"), entry("disarm", "teleport")
     );
+    private static final Set<String> EXTENSIONS = ConcurrentHashMap.newKeySet();
+    @SerializedName("skills")
+    public final Map<String, Map<String, SkillSettings>> skills = new TreeMap<>();
+    @SerializedName("aeromanip")
+    public final AeromanipSettings aeromanip = new AeromanipSettings();
+    @SerializedName("electromaster")
+    public final ElectromasterSettings electromaster = new ElectromasterSettings();
+    @SerializedName("proficiency")
+    public final ProficiencySettings proficiency = new ProficiencySettings();
+    private final transient JsonObject extensions = new JsonObject();
+    @SerializedName("damageMultiplier")
+    public float damageMultiplier = 1.0f;
 
     private static Map.Entry<String, String> entry(String skill, String category) {
         return Map.entry(skill, category);
     }
 
-    private static final Set<String> EXTENSIONS = ConcurrentHashMap.newKeySet();
-    private final transient JsonObject extensions = new JsonObject();
-
     public static void registerExtension(String key) {
         EXTENSIONS.add(key);
-    }
-
-    public <T> T extension(String key, Class<T> type, Supplier<T> defaults) {
-        if (!EXTENSIONS.contains(key)) throw new IllegalArgumentException(key);
-        var gson = new Gson();
-        if (!extensions.has(key)) extensions.add(key, gson.toJsonTree(defaults.get()));
-        var value = gson.fromJson(extensions.get(key), type);
-        return value == null ? defaults.get() : value;
-    }
-
-    public @Nullable SkillSettings skillSettings(@Nullable String skillId) {
-        if (skillId == null) return null;
-        var settings = findSkill(skillId);
-        return settings != null ? settings : findSkill(LEGACY_SKILL_IDS.get(skillId));
-    }
-
-    private @Nullable SkillSettings findSkill(@Nullable String skillId) {
-        if (skillId == null) return null;
-        for (var group : skills.values()) {
-            var settings = group.get(skillId);
-            if (settings != null) return settings;
-        }
-        return null;
-    }
-
-    public Map<String, SkillSettings> group(@Nullable String category) {
-        return skills.computeIfAbsent(category == null ? UNCATEGORIZED : category, _ -> new TreeMap<>());
-    }
-
-    public SkillSettings ensureSkill(String category, String skillPath) {
-        return group(category).computeIfAbsent(skillPath, _ -> new SkillSettings());
-    }
-
-    public SkillSettings seed(String skillPath) {
-        var existing = skillSettings(skillPath);
-        return existing != null ? existing : ensureSkill(categoryOf(skillPath), skillPath);
     }
 
     static Set<String> blockDestructionGatePaths() {
@@ -152,20 +107,6 @@ public class AbilityConfig implements AbilitySettings {
         return null;
     }
 
-    void migrateLegacySkillKeys() {
-        for (var groupEntry : List.copyOf(skills.entrySet())) {
-            var groupName = groupEntry.getKey();
-            var group = groupEntry.getValue();
-            if (group == null) {
-                skills.remove(groupName);
-                continue;
-            }
-            for (var skillEntry : List.copyOf(group.entrySet())) {
-                migrateFloatMap(skillEntry.getValue());
-            }
-        }
-    }
-
     private static boolean looksLikeSkillSettings(JsonObject object) {
         return object.has("floatMap") || object.has("booleanMap")
                 || object.has("advanced") || object.has("damageMultiplier")
@@ -191,6 +132,56 @@ public class AbilityConfig implements AbilitySettings {
         settings.floatMap.remove("damageMultiplier");
         settings.floatMap.remove("rangeMultiplier");
         settings.floatMap.remove("cpMultiplier");
+    }
+
+    public <T> T extension(String key, Class<T> type, Supplier<T> defaults) {
+        if (!EXTENSIONS.contains(key)) throw new IllegalArgumentException(key);
+        var gson = new Gson();
+        if (!extensions.has(key)) extensions.add(key, gson.toJsonTree(defaults.get()));
+        var value = gson.fromJson(extensions.get(key), type);
+        return value == null ? defaults.get() : value;
+    }
+
+    public @Nullable SkillSettings skillSettings(@Nullable String skillId) {
+        if (skillId == null) return null;
+        var settings = findSkill(skillId);
+        return settings != null ? settings : findSkill(LEGACY_SKILL_IDS.get(skillId));
+    }
+
+    private @Nullable SkillSettings findSkill(@Nullable String skillId) {
+        if (skillId == null) return null;
+        for (var group : skills.values()) {
+            var settings = group.get(skillId);
+            if (settings != null) return settings;
+        }
+        return null;
+    }
+
+    public Map<String, SkillSettings> group(@Nullable String category) {
+        return skills.computeIfAbsent(category == null ? UNCATEGORIZED : category, _ -> new TreeMap<>());
+    }
+
+    public SkillSettings ensureSkill(String category, String skillPath) {
+        return group(category).computeIfAbsent(skillPath, _ -> new SkillSettings());
+    }
+
+    public SkillSettings seed(String skillPath) {
+        var existing = skillSettings(skillPath);
+        return existing != null ? existing : ensureSkill(categoryOf(skillPath), skillPath);
+    }
+
+    void migrateLegacySkillKeys() {
+        for (var groupEntry : List.copyOf(skills.entrySet())) {
+            var groupName = groupEntry.getKey();
+            var group = groupEntry.getValue();
+            if (group == null) {
+                skills.remove(groupName);
+                continue;
+            }
+            for (var skillEntry : List.copyOf(group.entrySet())) {
+                migrateFloatMap(skillEntry.getValue());
+            }
+        }
     }
 
     public static class ProficiencySettings {
@@ -287,7 +278,12 @@ public class AbilityConfig implements AbilitySettings {
 
     public static class SkillSettings {
         public static final int USE_DEFAULT = -1;
-
+        @SerializedName("advanced")
+        public final AdvancedSettings advanced = new AdvancedSettings();
+        @SerializedName("booleanMap")
+        public final Map<String, Boolean> booleanMap = new HashMap<>();
+        @SerializedName("floatMap")
+        public final Map<String, Float> floatMap = new HashMap<>();
         @SerializedName("enabled")
         public boolean enabled = true;
         @SerializedName("damageMultiplier")
@@ -296,21 +292,12 @@ public class AbilityConfig implements AbilitySettings {
         public float rangeMultiplier = 1.0f;
         @SerializedName("costMultiplier")
         public float costMultiplier = 1.0f;
-
         @SerializedName("maxHealthDamageMultiplier")
         public float maxHealthDamageMultiplier = 1.0f;
         @SerializedName("iterationTicks")
         public int iterationTicks = USE_DEFAULT;
         @SerializedName("maxStacks")
         public int maxStacks = USE_DEFAULT;
-        @SerializedName("advanced")
-        public final AdvancedSettings advanced = new AdvancedSettings();
-
-        @SerializedName("booleanMap")
-        public final Map<String, Boolean> booleanMap = new HashMap<>();
-
-        @SerializedName("floatMap")
-        public final Map<String, Float> floatMap = new HashMap<>();
 
         public static class AdvancedSettings {
             public int miningLevel = 3;
@@ -330,6 +317,114 @@ public class AbilityConfig implements AbilitySettings {
         public static final TypeHandler<AbilityConfig> INSTANCE = new Action();
 
         private Action() {
+        }
+
+        private static JsonObject toTrimmedTree(
+                Gson gson, AbilityConfig config) {
+            var root = new JsonObject();
+
+            root.addProperty("damageMultiplier", config.damageMultiplier);
+            root.add("aeromanip", gson.toJsonTree(config.aeromanip));
+            root.add("electromaster", gson.toJsonTree(config.electromaster));
+            config.extensions.entrySet().forEach(entry -> root.add(entry.getKey(), entry.getValue().deepCopy()));
+            root.add("proficiency", gson.toJsonTree(config.proficiency));
+
+            var blockGates = blockDestructionGatePaths();
+            var maxHealthGates = maxHealthDamageGatePaths();
+            var disarmGates = disarmGatePaths();
+
+            var skills = new JsonObject();
+
+            for (var groupName : new TreeSet<>(config.skills.keySet())) {
+                var group = config.skills.get(groupName);
+                if (group == null) continue;
+                var groupJson = new JsonObject();
+                for (var skillPath : new TreeSet<>(group.keySet())) {
+                    var settings = group.get(skillPath);
+                    if (settings == null) continue;
+                    var settingsJson = skillToTrimmedTree(gson, settings,
+                            blockGates.contains(skillPath),
+                            maxHealthGates.contains(skillPath),
+                            disarmGates.contains(skillPath));
+                    if (!settingsJson.isEmpty()) groupJson.add(skillPath, settingsJson);
+                }
+                if (!groupJson.isEmpty()) skills.add(groupName, groupJson);
+            }
+            if (!skills.isEmpty()) root.add("skills", skills);
+            return root;
+        }
+
+        private static JsonObject skillToTrimmedTree(
+                Gson gson, SkillSettings settings,
+                boolean blockGate, boolean maxHealthGate, boolean disarmGate) {
+            var json = new JsonObject();
+            if (!settings.enabled) json.addProperty("enabled", false);
+            if (settings.damageMultiplier != 1.0f) json.addProperty("damageMultiplier", settings.damageMultiplier);
+            if (settings.rangeMultiplier != 1.0f) json.addProperty("rangeMultiplier", settings.rangeMultiplier);
+            if (settings.costMultiplier != 1.0f) json.addProperty("costMultiplier", settings.costMultiplier);
+            if (settings.maxHealthDamageMultiplier != 1.0f) {
+                json.addProperty("maxHealthDamageMultiplier", settings.maxHealthDamageMultiplier);
+            }
+            if (settings.iterationTicks != SkillSettings.USE_DEFAULT) {
+                json.addProperty("iterationTicks", settings.iterationTicks);
+            }
+            if (settings.maxStacks != SkillSettings.USE_DEFAULT) {
+                json.addProperty("maxStacks", settings.maxStacks);
+            }
+
+            var advanced = new JsonObject();
+            if (blockGate || settings.advanced.miningLevel != 3)
+                advanced.addProperty("miningLevel", settings.advanced.miningLevel);
+            if (blockGate || settings.advanced.halfChargeMiningLevel != 0)
+                advanced.addProperty("halfChargeMiningLevel", settings.advanced.halfChargeMiningLevel);
+
+            if (blockGate || !settings.advanced.blockDestruction) {
+                advanced.addProperty("blockDestruction", settings.advanced.blockDestruction);
+            }
+            if (maxHealthGate || !settings.advanced.maxHealthDamage) {
+                advanced.addProperty("maxHealthDamage", settings.advanced.maxHealthDamage);
+            }
+            if (disarmGate || settings.advanced.disarmPlayers) {
+                advanced.addProperty("disarmPlayers", settings.advanced.disarmPlayers);
+            }
+            if (!advanced.isEmpty()) json.add("advanced", advanced);
+
+            if (!settings.booleanMap.isEmpty()) json.add("booleanMap", gson.toJsonTree(settings.booleanMap));
+            if (!settings.floatMap.isEmpty()) json.add("floatMap", gson.toJsonTree(settings.floatMap));
+            return json;
+        }
+
+        private static void removeNullSettings(JsonObject settings) {
+            var values = settings.asMap().values();
+            values.removeIf(JsonElement::isJsonNull);
+            for (var value : values) {
+                if (value.isJsonObject()) removeNullSettings(value.getAsJsonObject());
+            }
+        }
+
+        private static void regroupFlatSkills(JsonObject root) {
+            var flat = root.getAsJsonObject("skills");
+            if (!hasFlatSkillEntries(flat)) return;
+            var grouped = new JsonObject();
+            for (var entry : flat.entrySet()) {
+                if (!entry.getValue().isJsonObject()
+                        || !looksLikeSkillSettings(entry.getValue().getAsJsonObject())) continue;
+                var category = categoryOf(entry.getKey());
+                var group = grouped.has(category)
+                        ? grouped.getAsJsonObject(category) : new JsonObject();
+                group.add(entry.getKey(), entry.getValue());
+                grouped.add(category, group);
+            }
+            root.add("skills", grouped);
+        }
+
+        private static boolean hasFlatSkillEntries(JsonObject skills) {
+            for (var entry : skills.entrySet()) {
+                if (entry.getValue().isJsonObject() && looksLikeSkillSettings(entry.getValue().getAsJsonObject())) {
+                    return true;
+                }
+            }
+            return false;
         }
 
         @Override
@@ -408,112 +503,6 @@ public class AbilityConfig implements AbilitySettings {
                     return config;
                 }
             };
-        }
-
-        private static JsonObject toTrimmedTree(
-                Gson gson, AbilityConfig config) {
-            var root = new JsonObject();
-
-            root.addProperty("damageMultiplier", config.damageMultiplier);
-            root.add("aeromanip", gson.toJsonTree(config.aeromanip));
-            root.add("electromaster", gson.toJsonTree(config.electromaster));
-            config.extensions.entrySet().forEach(entry -> root.add(entry.getKey(), entry.getValue().deepCopy()));
-            root.add("proficiency", gson.toJsonTree(config.proficiency));
-
-            var blockGates = blockDestructionGatePaths();
-            var maxHealthGates = maxHealthDamageGatePaths();
-            var disarmGates = disarmGatePaths();
-
-            var skills = new JsonObject();
-
-            for (var groupName : new TreeSet<>(config.skills.keySet())) {
-                var group = config.skills.get(groupName);
-                if (group == null) continue;
-                var groupJson = new JsonObject();
-                for (var skillPath : new TreeSet<>(group.keySet())) {
-                    var settings = group.get(skillPath);
-                    if (settings == null) continue;
-                    var settingsJson = skillToTrimmedTree(gson, settings,
-                            blockGates.contains(skillPath),
-                            maxHealthGates.contains(skillPath),
-                            disarmGates.contains(skillPath));
-                    if (!settingsJson.isEmpty()) groupJson.add(skillPath, settingsJson);
-                }
-                if (!groupJson.isEmpty()) skills.add(groupName, groupJson);
-            }
-            if (!skills.isEmpty()) root.add("skills", skills);
-            return root;
-        }
-
-        private static JsonObject skillToTrimmedTree(
-                Gson gson, SkillSettings settings,
-                boolean blockGate, boolean maxHealthGate, boolean disarmGate) {
-            var json = new JsonObject();
-            if (!settings.enabled) json.addProperty("enabled", false);
-            if (settings.damageMultiplier != 1.0f) json.addProperty("damageMultiplier", settings.damageMultiplier);
-            if (settings.rangeMultiplier != 1.0f) json.addProperty("rangeMultiplier", settings.rangeMultiplier);
-            if (settings.costMultiplier != 1.0f) json.addProperty("costMultiplier", settings.costMultiplier);
-            if (settings.maxHealthDamageMultiplier != 1.0f) {
-                json.addProperty("maxHealthDamageMultiplier", settings.maxHealthDamageMultiplier);
-            }
-            if (settings.iterationTicks != SkillSettings.USE_DEFAULT) {
-                json.addProperty("iterationTicks", settings.iterationTicks);
-            }
-            if (settings.maxStacks != SkillSettings.USE_DEFAULT) {
-                json.addProperty("maxStacks", settings.maxStacks);
-            }
-
-            var advanced = new JsonObject();
-            if (blockGate || settings.advanced.miningLevel != 3) advanced.addProperty("miningLevel", settings.advanced.miningLevel);
-            if (blockGate || settings.advanced.halfChargeMiningLevel != 0) advanced.addProperty("halfChargeMiningLevel", settings.advanced.halfChargeMiningLevel);
-
-            if (blockGate || !settings.advanced.blockDestruction) {
-                advanced.addProperty("blockDestruction", settings.advanced.blockDestruction);
-            }
-            if (maxHealthGate || !settings.advanced.maxHealthDamage) {
-                advanced.addProperty("maxHealthDamage", settings.advanced.maxHealthDamage);
-            }
-            if (disarmGate || settings.advanced.disarmPlayers) {
-                advanced.addProperty("disarmPlayers", settings.advanced.disarmPlayers);
-            }
-            if (!advanced.isEmpty()) json.add("advanced", advanced);
-
-            if (!settings.booleanMap.isEmpty()) json.add("booleanMap", gson.toJsonTree(settings.booleanMap));
-            if (!settings.floatMap.isEmpty()) json.add("floatMap", gson.toJsonTree(settings.floatMap));
-            return json;
-        }
-
-        private static void removeNullSettings(JsonObject settings) {
-            var values = settings.asMap().values();
-            values.removeIf(JsonElement::isJsonNull);
-            for (var value : values) {
-                if (value.isJsonObject()) removeNullSettings(value.getAsJsonObject());
-            }
-        }
-
-        private static void regroupFlatSkills(JsonObject root) {
-            var flat = root.getAsJsonObject("skills");
-            if (!hasFlatSkillEntries(flat)) return;
-            var grouped = new JsonObject();
-            for (var entry : flat.entrySet()) {
-                if (!entry.getValue().isJsonObject()
-                        || !looksLikeSkillSettings(entry.getValue().getAsJsonObject())) continue;
-                var category = categoryOf(entry.getKey());
-                var group = grouped.has(category)
-                        ? grouped.getAsJsonObject(category) : new JsonObject();
-                group.add(entry.getKey(), entry.getValue());
-                grouped.add(category, group);
-            }
-            root.add("skills", grouped);
-        }
-
-        private static boolean hasFlatSkillEntries(JsonObject skills) {
-            for (var entry : skills.entrySet()) {
-                if (entry.getValue().isJsonObject() && looksLikeSkillSettings(entry.getValue().getAsJsonObject())) {
-                    return true;
-                }
-            }
-            return false;
         }
 
         @Override

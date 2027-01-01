@@ -67,6 +67,19 @@ public final class DarkmatterCreatureBlueprint {
         return blueprint;
     }
 
+    private static void validatePart(List<String> errors, String raw,
+                                     DarkmatterCreaturePartType.BodySlot slot, String field) {
+        var id = Identifier.tryParse(raw);
+        if (id == null || DarkmatterCreatureRegistries.part(id)
+                .filter(type -> type.slot() == slot).isEmpty()) errors.add(field);
+    }
+
+    private static String sanitizeName(@Nullable String raw) {
+        if (raw == null || raw.isBlank()) return "Blueprint";
+        var stripped = raw.strip();
+        return stripped.length() <= 32 ? stripped : stripped.substring(0, 32);
+    }
+
     public DarkmatterCreatureBlueprint copy() {
         return new DarkmatterCreatureBlueprint(name, investment, head, torso, limbs, additional,
                 headAlpha, torsoAlpha, limbsAlpha, additionalAlpha, modules);
@@ -102,13 +115,6 @@ public final class DarkmatterCreatureBlueprint {
         }
         if (used > moduleBudget()) errors.add("module_budget:" + used + "/" + moduleBudget());
         return List.copyOf(errors);
-    }
-
-    private static void validatePart(List<String> errors, String raw,
-                                     DarkmatterCreaturePartType.BodySlot slot, String field) {
-        var id = Identifier.tryParse(raw);
-        if (id == null || DarkmatterCreatureRegistries.part(id)
-                .filter(type -> type.slot() == slot).isEmpty()) errors.add(field);
     }
 
     public int moduleBudget() {
@@ -215,11 +221,5 @@ public final class DarkmatterCreatureBlueprint {
 
     public List<String> modules() {
         return modules == null ? List.of() : List.copyOf(modules);
-    }
-
-    private static String sanitizeName(@Nullable String raw) {
-        if (raw == null || raw.isBlank()) return "Blueprint";
-        var stripped = raw.strip();
-        return stripped.length() <= 32 ? stripped : stripped.substring(0, 32);
     }
 }

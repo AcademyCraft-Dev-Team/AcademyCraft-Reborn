@@ -26,6 +26,10 @@ public final class SkillProficiencyProfile {
         return new Builder();
     }
 
+    private static int clampMilestone(int milestone) {
+        return Math.clamp(milestone, 0, 3);
+    }
+
     public float adjustCost(CostKind kind, int milestone, float cost) {
         if (!Float.isFinite(cost) || cost < 0.0f) return Float.NaN;
         var multiplier = costMultipliers.get(kind)[clampMilestone(milestone)];
@@ -40,10 +44,6 @@ public final class SkillProficiencyProfile {
 
     public float getCostMultiplier(CostKind kind, int milestone) {
         return costMultipliers.get(kind)[clampMilestone(milestone)];
-    }
-
-    private static int clampMilestone(int milestone) {
-        return Math.clamp(milestone, 0, 3);
     }
 
     public enum CostKind {
@@ -61,6 +61,20 @@ public final class SkillProficiencyProfile {
             for (var kind : CostKind.values()) {
                 costMultipliers.put(kind, new float[]{1.0f, 1.0f, 1.0f, 1.0f});
             }
+        }
+
+        private static float[] validatedMultipliers(float... values) {
+            for (var value : values) {
+                if (!Float.isFinite(value) || value < 0.0f) {
+                    throw new IllegalArgumentException("Proficiency cost multipliers must be finite and non-negative");
+                }
+            }
+            return values;
+        }
+
+        private static int validatedIteration(int ticks) {
+            if (ticks == -1 || ticks > 0) return ticks;
+            throw new IllegalArgumentException("Proficiency iteration ticks must be -1 or positive");
         }
 
         public Builder costs(CostKind kind, float base, float at1000, float at2000, float at3000) {
@@ -86,20 +100,6 @@ public final class SkillProficiencyProfile {
 
         public SkillProficiencyProfile build() {
             return new SkillProficiencyProfile(this);
-        }
-
-        private static float[] validatedMultipliers(float... values) {
-            for (var value : values) {
-                if (!Float.isFinite(value) || value < 0.0f) {
-                    throw new IllegalArgumentException("Proficiency cost multipliers must be finite and non-negative");
-                }
-            }
-            return values;
-        }
-
-        private static int validatedIteration(int ticks) {
-            if (ticks == -1 || ticks > 0) return ticks;
-            throw new IllegalArgumentException("Proficiency iteration ticks must be -1 or positive");
         }
     }
 }

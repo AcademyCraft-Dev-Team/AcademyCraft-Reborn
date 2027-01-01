@@ -5,6 +5,7 @@ import org.academy.api.client.render.graph.registry.SimpleNodeRegistry;
 import org.academy.api.client.render.vfxgraph.nodes.VfxNodeRegistry;
 import org.academy.api.client.render.vfxgraph.nodes.VfxNodes;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
 import java.util.List;
@@ -19,20 +20,21 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * <p>阈值取宽松预算避免 CI 抖动；重点记录跑分（System.nanoTime 输出到测试日志），
  * 断言只拦极端回归。</p>
  */
+@Tag("slow")
 class VfxSimulatorPerfTest {
     private static final long SINGLE_STEP_BUDGET_NS = 50_000_000L; // 50ms（宽松）
     private static final long BURST_TOTAL_BUDGET_NS = 500_000_000L; // 500ms
 
     private VfxNodeRegistry vfxRegistry;
 
+    private static GraphNode node(String id, String type, Map<String, String> props) {
+        return new GraphNode(id, type, props, List.of(), 0f, 0f);
+    }
+
     @BeforeEach
     void setUp() {
         vfxRegistry = new VfxNodeRegistry();
         VfxNodes.registerAll(new SimpleNodeRegistry(), vfxRegistry);
-    }
-
-    private static GraphNode node(String id, String type, Map<String, String> props) {
-        return new GraphNode(id, type, props, List.of(), 0f, 0f);
     }
 
     @Test

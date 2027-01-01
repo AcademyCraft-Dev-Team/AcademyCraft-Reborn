@@ -24,7 +24,8 @@ public final class StructureCaptureExtractions {
     private static final Map<StructureRef, Session> SESSIONS = new HashMap<>();
     private static final Map<UUID, Preparation> PREPARATIONS = new HashMap<>();
 
-    private StructureCaptureExtractions() {}
+    private StructureCaptureExtractions() {
+    }
 
     public static boolean enabled() {
         return Boolean.parseBoolean(System.getProperty("academy.structureExtractionGameplay", "true"));
@@ -42,12 +43,13 @@ public final class StructureCaptureExtractions {
     }
 
     public static StructureCaptureResult capture(ServerLevel host, Entity actor, StructureCaptureRequest capture,
-                                                  double liftHeight, int hoverTicks) {
+                                                 double liftHeight, int hoverTicks) {
         requireThread(host);
         if (SESSIONS.size() + PREPARATIONS.values().stream().filter(value -> value.result == null).count() >= MAX_SESSIONS
                 || PREPARATIONS.size() >= MAX_SESSIONS * 2) return rejected("extraction_session_budget");
         if (actor != null && PREPARATIONS.values().stream().anyMatch(value -> value.host == host && value.actor.getUUID().equals(actor.getUUID())
-                && (value.result == null || value.result.pending()))) return rejected("extraction_preparation_already_pending");
+                && (value.result == null || value.result.pending())))
+            return rejected("extraction_preparation_already_pending");
 
         var control = UUID.randomUUID();
         var request = new StructureExtraction.CaptureRequest(control, capture, liftHeight,
@@ -74,8 +76,9 @@ public final class StructureCaptureExtractions {
         if (preparation == null) return StructureTransactions.poll(host.getServer(), operationId);
         if (preparation.ownershipMismatch(host, actor)) return Optional.empty();
         if (preparation.result == null) {
-            try { return Optional.of(prepare(preparation)); }
-            catch (RuntimeException | LinkageError failure) {
+            try {
+                return Optional.of(prepare(preparation));
+            } catch (RuntimeException | LinkageError failure) {
                 preparation.cancelled = true;
                 PREPARATIONS.remove(operationId, preparation);
                 throw failure;
@@ -93,7 +96,8 @@ public final class StructureCaptureExtractions {
         var preparation = PREPARATIONS.get(operationId);
         if (preparation == null || preparation.ownershipMismatch(host, actor)) return false;
         preparation.cancelled = true;
-        if (preparation.result != null) preparation.result.structure().ifPresent(ref -> release(preparation.actor, ref));
+        if (preparation.result != null)
+            preparation.result.structure().ifPresent(ref -> release(preparation.actor, ref));
         if (preparation.result == null || !preparation.result.pending()) PREPARATIONS.remove(operationId, preparation);
         return true;
     }
@@ -111,7 +115,8 @@ public final class StructureCaptureExtractions {
             return preparation.finish(StructureCaptureResult.failure(preparation.id, StructureCaptureResult.Status.TIMEOUT,
                     "extraction_preparation_timeout:" + preparation.detail));
         }
-        if (!CapturePreparationPolicy.mayAttempt(preparation.lastAttempt, now)) return preparation.waiting(preparation.detail);
+        if (!CapturePreparationPolicy.mayAttempt(preparation.lastAttempt, now))
+            return preparation.waiting(preparation.detail);
         preparation.lastAttempt = now;
         var capture = preparation.request.capture();
         StructureCaptureClearance.Selection selection = preparation.selection;
@@ -148,7 +153,8 @@ public final class StructureCaptureExtractions {
                 path = STRUCTURES.upgrades().inspectPath(host, selection, request);
             }
             if (!preparation.active()) return preparation.finish(rejected("extraction_preparation_cancelled"));
-            if (path.status() != StructureOperation.Status.READY) return preparation.observation(path.status(), path.detail());
+            if (path.status() != StructureOperation.Status.READY)
+                return preparation.observation(path.status(), path.detail());
             var cleared = STRUCTURES.upgrades().applySelection(host, actor, selection, preparation::active);
             if (!preparation.active()) return preparation.finish(rejected("extraction_preparation_cancelled"));
             if (cleared.value().isEmpty()) return preparation.observation(cleared.status(), cleared.detail());
@@ -177,7 +183,9 @@ public final class StructureCaptureExtractions {
         return preparation.finish(result);
     }
 
-    public static boolean tracked(StructureRef reference) { return SESSIONS.containsKey(reference); }
+    public static boolean tracked(StructureRef reference) {
+        return SESSIONS.containsKey(reference);
+    }
 
     public static Optional<List<BlockPos>> sourcePositions(Entity actor, StructureRef reference) {
         var session = SESSIONS.get(reference);
@@ -201,15 +209,19 @@ public final class StructureCaptureExtractions {
             ServerLevel host, Entity actor, StructureRef reference) {
         requireThread(host);
         var session = SESSIONS.get(reference);
-        if (session == null || session.host != host || session.actor != actor) return failure("extraction_session_missing");
+        if (session == null || session.host != host || session.actor != actor)
+            return failure("extraction_session_missing");
         if (session.failure != null) return session.failure;
-        if (!actor.isAlive() || actor.isRemoved() || actor.level() != host) return fail(session, "extraction_actor_unavailable");
+        if (!actor.isAlive() || actor.isRemoved() || actor.level() != host)
+            return fail(session, "extraction_actor_unavailable");
         if (session.context == null) {
-            if (host.getGameTime() > session.preview.expiresAtGameTime()) return fail(session, "extraction_preview_expired");
+            if (host.getGameTime() > session.preview.expiresAtGameTime())
+                return fail(session, "extraction_preview_expired");
             var capture = StructureTransactions.poll(host.getServer(), session.capture.transactionId()).orElse(null);
             if (capture == null) return fail(session, "capture_transaction_evicted");
             if (capture.pending()) {
-                if (host.getGameTime() - session.startedAt > CAPTURE_TIMEOUT_TICKS) return fail(session, "capture_timeout");
+                if (host.getGameTime() - session.startedAt > CAPTURE_TIMEOUT_TICKS)
+                    return fail(session, "capture_timeout");
                 return new StructureOperation.Result<>(StructureOperation.Status.RUNNING, "capture_pending",
                         Optional.of(capture.transactionId()), Optional.empty());
             }
@@ -227,7 +239,8 @@ public final class StructureCaptureExtractions {
             }
             var started = StructureExtractions.service().begin(context,
                     new StructureExtraction.BeginRequest(session.control(), bound.value().orElseThrow().planId()));
-            if (started.status() == StructureOperation.Status.TERRAIN_PENDING) return waiting(session, started.detail());
+            if (started.status() == StructureOperation.Status.TERRAIN_PENDING)
+                return waiting(session, started.detail());
             if (started.operationId().isEmpty() || started.value().isEmpty()) {
                 return fail(session, "extraction_start:" + started.status() + ":" + started.detail());
             }
@@ -270,17 +283,6 @@ public final class StructureCaptureExtractions {
     static boolean owns(@Nullable Object expectedHost, UUID expectedActor, UUID expectedControl,
                         @Nullable Object host, UUID actor, UUID control) {
         return expectedHost != null && expectedHost == host && expectedActor.equals(actor) && expectedControl.equals(control);
-    }
-
-    public static final class Handle {
-        private final ServerLevel host;
-        private final Entity actor;
-        private final StructureRef reference;
-        private final UUID control;
-
-        private Handle(ServerLevel host, Entity actor, StructureRef reference, UUID control) {
-            this.host = host; this.actor = actor; this.reference = reference; this.control = control;
-        }
     }
 
     private static void stop(Session session) {
@@ -329,8 +331,10 @@ public final class StructureCaptureExtractions {
                 if (preparation.result != null && preparation.result.pending()) {
                     preparation.result = StructureTransactions.poll(event.getServer(), preparation.result.transactionId()).orElse(null);
                 }
-                if (preparation.result != null) preparation.result.structure().ifPresent(ref -> release(preparation.actor, ref));
-                if (preparation.result == null || !preparation.result.pending()) PREPARATIONS.remove(entry.getKey(), preparation);
+                if (preparation.result != null)
+                    preparation.result.structure().ifPresent(ref -> release(preparation.actor, ref));
+                if (preparation.result == null || !preparation.result.pending())
+                    PREPARATIONS.remove(entry.getKey(), preparation);
             } else if (preparation.result == null && (CapturePreparationPolicy.expired(preparation.startedAt, now)
                     || !preparation.actor.isAlive() || preparation.actor.isRemoved() || preparation.actor.level() != preparation.host)) {
                 preparation.finish(StructureCaptureResult.failure(preparation.id, StructureCaptureResult.Status.TIMEOUT,
@@ -356,7 +360,22 @@ public final class StructureCaptureExtractions {
     }
 
     private static void requireThread(ServerLevel host) {
-        if (!host.getServer().isSameThread()) throw new IllegalStateException("Extraction requires owning server thread");
+        if (!host.getServer().isSameThread())
+            throw new IllegalStateException("Extraction requires owning server thread");
+    }
+
+    public static final class Handle {
+        private final ServerLevel host;
+        private final Entity actor;
+        private final StructureRef reference;
+        private final UUID control;
+
+        private Handle(ServerLevel host, Entity actor, StructureRef reference, UUID control) {
+            this.host = host;
+            this.actor = actor;
+            this.reference = reference;
+            this.control = control;
+        }
     }
 
     private static final class Preparation {
@@ -375,7 +394,10 @@ public final class StructureCaptureExtractions {
         boolean facade;
 
         Preparation(ServerLevel host, Entity actor, StructureExtraction.CaptureRequest request) {
-            this.host = host; this.actor = actor; this.request = request; this.startedAt = host.getGameTime();
+            this.host = host;
+            this.actor = actor;
+            this.request = request;
+            this.startedAt = host.getGameTime();
         }
 
         boolean ownershipMismatch(ServerLevel host, @Nullable Entity actor) {
@@ -388,7 +410,9 @@ public final class StructureCaptureExtractions {
                     && !(actor instanceof ServerPlayer player && player.hasDisconnected());
         }
 
-        boolean active() { return !cancelled && actorValid() && PREPARATIONS.get(id) == this; }
+        boolean active() {
+            return !cancelled && actorValid() && PREPARATIONS.get(id) == this;
+        }
 
         StructureCaptureResult waiting(String detail) {
             this.detail = detail;
@@ -432,6 +456,8 @@ public final class StructureCaptureExtractions {
             this.handle = new Handle(host, actor, capture.structure().orElseThrow(), preview.request().controlId());
         }
 
-        UUID control() { return preview.request().controlId(); }
+        UUID control() {
+            return preview.request().controlId();
+        }
     }
 }

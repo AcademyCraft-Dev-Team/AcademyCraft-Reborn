@@ -76,9 +76,7 @@ class BlendQuadWidget : AbstractWidget() {
             }
         }
 
-    override fun render(context: Canvas) {
-        if (!isVisible()) return
-
+    override fun renderInternal(context: Canvas) {
         val lp = layoutParams
         val paddedWidth = width - lp.paddingLeft - lp.paddingRight
         val paddedHeight = height - lp.paddingTop - lp.paddingBottom
@@ -86,7 +84,7 @@ class BlendQuadWidget : AbstractWidget() {
         // paddedHeight == 0 是预期行为喵
         if (paddedWidth <= 0 || paddedHeight < 0) return
 
-        val finalAlpha = alpha * context.accumulatedAlpha
+        val finalAlpha = context.accumulatedAlpha
 
         context.pose().pushPose()
         context.pose().translate(lp.paddingLeft, lp.paddingTop)
@@ -119,7 +117,7 @@ class BlendQuadWidget : AbstractWidget() {
                 context.submit(sdfCommand)
             }
             if (drawLine) {
-                renderLines(context, context.accumulatedAlpha, paddedWidth, paddedHeight)
+                renderLines(context, finalAlpha, paddedWidth, paddedHeight)
             }
         }
         context.pose().popPose()

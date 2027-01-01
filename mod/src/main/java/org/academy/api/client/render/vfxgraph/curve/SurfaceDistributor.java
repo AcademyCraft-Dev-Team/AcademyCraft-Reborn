@@ -31,63 +31,6 @@ public final class SurfaceDistributor {
         this.totalArea = total;
     }
 
-    public List<Sample> distribute(float density, float probability, float time, float frequency, long seed) {
-        var random = new Random(seed);
-        var result = new ArrayList<Sample>();
-
-        if (totalArea < 1e-8f || density < 1e-6f) return result;
-
-        var expectedCount = Math.max(1, (int) (totalArea * density));
-
-        for (var i = 0; i < expectedCount; i++) {
-            if (random.nextFloat() > probability) continue;
-
-            var r = random.nextFloat() * totalArea;
-            var tri = pickTriangle(r);
-
-            var u = (float) Math.sqrt(random.nextFloat());
-            var v = random.nextFloat();
-            if (u + v > 1f) {
-                u = 1f - u;
-                v = 1f - v;
-            }
-            var w = 1f - u - v;
-
-            var t9 = tri * 9;
-            var px = triangles[t9] * w + triangles[t9 + 3] * u + triangles[t9 + 6] * v;
-            var py = triangles[t9 + 1] * w + triangles[t9 + 4] * u + triangles[t9 + 7] * v;
-            var pz = triangles[t9 + 2] * w + triangles[t9 + 5] * u + triangles[t9 + 8] * v;
-
-            var n3 = tri * 3;
-            var nx = normals[n3];
-            var ny = normals[n3 + 1];
-            var nz = normals[n3 + 2];
-
-            result.add(new Sample(px, py, pz, nx, ny, nz));
-        }
-        return result;
-    }
-
-    public int triCount() {
-        return triCount;
-    }
-
-    public float[] triangles() {
-        return triangles;
-    }
-
-    public float[] normals() {
-        return normals;
-    }
-
-    public float[] cumulativeArea() {
-        return cumulativeArea;
-    }
-
-    public float totalArea() {
-        return totalArea;
-    }
-
     public static float[] perpendicular(float ax, float ay, float az) {
         var ref = Math.abs(ay) < 0.9f ? new float[]{0, 1, 0} : new float[]{1, 0, 0};
         var t = cross(ax, ay, az, ref[0], ref[1], ref[2]);
@@ -145,6 +88,74 @@ public final class SurfaceDistributor {
         return new float[]{rx / len, ry / len, rz / len};
     }
 
+    private static float[] tangentBase(float nx, float ny, float nz) {
+        var ref = Math.abs(ny) < 0.9f ? new float[]{0, 1, 0} : new float[]{1, 0, 0};
+        var t = cross(nx, ny, nz, ref[0], ref[1], ref[2]);
+        var len = (float) Math.sqrt(t[0] * t[0] + t[1] * t[1] + t[2] * t[2]);
+        return new float[]{t[0] / len, t[1] / len, t[2] / len};
+    }
+
+    private static float[] cross(float ax, float ay, float az, float bx, float by, float bz) {
+        return new float[]{ay * bz - az * by, az * bx - ax * bz, ax * by - ay * bx};
+    }
+
+    public List<Sample> distribute(float density, float probability, float time, float frequency, long seed) {
+        var random = new Random(seed);
+        var result = new ArrayList<Sample>();
+
+        if (totalArea < 1e-8f || density < 1e-6f) return result;
+
+        var expectedCount = Math.max(1, (int) (totalArea * density));
+
+        for (var i = 0; i < expectedCount; i++) {
+            if (random.nextFloat() > probability) continue;
+
+            var r = random.nextFloat() * totalArea;
+            var tri = pickTriangle(r);
+
+            var u = (float) Math.sqrt(random.nextFloat());
+            var v = random.nextFloat();
+            if (u + v > 1f) {
+                u = 1f - u;
+                v = 1f - v;
+            }
+            var w = 1f - u - v;
+
+            var t9 = tri * 9;
+            var px = triangles[t9] * w + triangles[t9 + 3] * u + triangles[t9 + 6] * v;
+            var py = triangles[t9 + 1] * w + triangles[t9 + 4] * u + triangles[t9 + 7] * v;
+            var pz = triangles[t9 + 2] * w + triangles[t9 + 5] * u + triangles[t9 + 8] * v;
+
+            var n3 = tri * 3;
+            var nx = normals[n3];
+            var ny = normals[n3 + 1];
+            var nz = normals[n3 + 2];
+
+            result.add(new Sample(px, py, pz, nx, ny, nz));
+        }
+        return result;
+    }
+
+    public int triCount() {
+        return triCount;
+    }
+
+    public float[] triangles() {
+        return triangles;
+    }
+
+    public float[] normals() {
+        return normals;
+    }
+
+    public float[] cumulativeArea() {
+        return cumulativeArea;
+    }
+
+    public float totalArea() {
+        return totalArea;
+    }
+
     private int pickTriangle(float target) {
         int lo = 0, hi = triCount - 1;
         while (lo < hi) {
@@ -183,17 +194,6 @@ public final class SurfaceDistributor {
         }
 
         return len * 0.5f;
-    }
-
-    private static float[] tangentBase(float nx, float ny, float nz) {
-        var ref = Math.abs(ny) < 0.9f ? new float[]{0, 1, 0} : new float[]{1, 0, 0};
-        var t = cross(nx, ny, nz, ref[0], ref[1], ref[2]);
-        var len = (float) Math.sqrt(t[0] * t[0] + t[1] * t[1] + t[2] * t[2]);
-        return new float[]{t[0] / len, t[1] / len, t[2] / len};
-    }
-
-    private static float[] cross(float ax, float ay, float az, float bx, float by, float bz) {
-        return new float[]{ay * bz - az * by, az * bx - ax * bz, ax * by - ay * bx};
     }
 
     public record Sample(float x, float y, float z, float nx, float ny, float nz) {

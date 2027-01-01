@@ -5,7 +5,8 @@ import net.minecraft.world.phys.Vec3;
 import java.util.Objects;
 
 public final class StructurePhysicsControls {
-    private StructurePhysicsControls() {}
+    private StructurePhysicsControls() {
+    }
 
     public static Vec3 force(StructurePhysicsControl control, StructureMotionState motion) {
         Objects.requireNonNull(control, "control");

@@ -30,9 +30,11 @@ class TerrainSectionGeometryTest {
     @Test
     void solidCubePacksIntoOneBox() {
         var boxes = new ArrayList<PhysicsBox>();
-        for (int x = 0; x < 2; x++) for (int y = 0; y < 2; y++) for (int z = 0; z < 2; z++) {
-            boxes.add(cube(x, y, z, 1));
-        }
+        for (int x = 0; x < 2; x++)
+            for (int y = 0; y < 2; y++)
+                for (int z = 0; z < 2; z++) {
+                    boxes.add(cube(x, y, z, 1));
+                }
         var merged = TerrainSectionGeometry.merge(boxes);
         assertEquals(1, merged.size());
         assertEquals(1.0, merged.getFirst().halfExtents().x(), 1.0E-9);
@@ -43,9 +45,11 @@ class TerrainSectionGeometryTest {
     @Test
     void denseSectionPacksFully() {
         var boxes = new ArrayList<PhysicsBox>();
-        for (int x = 0; x < 16; x++) for (int y = 0; y < 16; y++) for (int z = 0; z < 16; z++) {
-            boxes.add(cube(x, y, z, 1));
-        }
+        for (int x = 0; x < 16; x++)
+            for (int y = 0; y < 16; y++)
+                for (int z = 0; z < 16; z++) {
+                    boxes.add(cube(x, y, z, 1));
+                }
         var merged = TerrainSectionGeometry.merge(boxes);
         assertEquals(1, merged.size(), "a fully solid section must become one exact box");
         assertEquals(4096.0, volume(merged), 1.0E-6);
@@ -54,9 +58,11 @@ class TerrainSectionGeometryTest {
     @Test
     void denseMergeCompletesWithinTheLinearBudget() {
         var boxes = new ArrayList<PhysicsBox>();
-        for (int x = 0; x < 16; x++) for (int y = 0; y < 16; y++) for (int z = 0; z < 16; z++) {
-            boxes.add(cube(x, y, z, 1));
-        }
+        for (int x = 0; x < 16; x++)
+            for (int y = 0; y < 16; y++)
+                for (int z = 0; z < 16; z++) {
+                    boxes.add(cube(x, y, z, 1));
+                }
         assertTimeout(Duration.ofSeconds(5), () -> TerrainSectionGeometry.merge(boxes),
                 "4096 cells must not require the former pairwise merge");
     }
@@ -86,10 +92,12 @@ class TerrainSectionGeometryTest {
     @Test
     void missingCornerStaysEmpty() {
         var boxes = new ArrayList<PhysicsBox>();
-        for (int x = 0; x < 2; x++) for (int y = 0; y < 2; y++) for (int z = 0; z < 2; z++) {
-            if (x == 1 && y == 1 && z == 1) continue;
-            boxes.add(cube(x, y, z, 1));
-        }
+        for (int x = 0; x < 2; x++)
+            for (int y = 0; y < 2; y++)
+                for (int z = 0; z < 2; z++) {
+                    if (x == 1 && y == 1 && z == 1) continue;
+                    boxes.add(cube(x, y, z, 1));
+                }
         var merged = TerrainSectionGeometry.merge(boxes);
         assertEquals(7.0, volume(merged), 1.0E-9);
         for (var box : merged) {
@@ -106,10 +114,11 @@ class TerrainSectionGeometryTest {
     @Test
     void mergeIsIdempotent() {
         var boxes = new ArrayList<PhysicsBox>();
-        for (int x = 0; x < 3; x++) for (int z = 0; z < 3; z++) {
-            if (x == 1 && z == 1) continue;
-            boxes.add(cube(x, 0, z, 1));
-        }
+        for (int x = 0; x < 3; x++)
+            for (int z = 0; z < 3; z++) {
+                if (x == 1 && z == 1) continue;
+                boxes.add(cube(x, 0, z, 1));
+            }
         var once = TerrainSectionGeometry.merge(boxes);
         var twice = TerrainSectionGeometry.merge(once);
         assertEquals(once.size(), twice.size());

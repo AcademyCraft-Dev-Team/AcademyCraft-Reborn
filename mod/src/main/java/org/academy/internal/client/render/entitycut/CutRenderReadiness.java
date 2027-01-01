@@ -18,7 +18,15 @@ final class CutRenderReadiness {
         }
     }
 
-    void fail() { failed = true; }
-    boolean failed() { return failed; }
-    boolean ready() { return !failed && remaining == 0; }
+    void fail() {
+        failed = true;
+    }
+
+    boolean failed() {
+        return failed;
+    }
+
+    boolean ready() {
+        return !failed && remaining == 0;
+    }
 }

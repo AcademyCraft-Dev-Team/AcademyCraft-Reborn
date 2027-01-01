@@ -22,6 +22,7 @@ class RestorationGridTest {
         assertThrows(IllegalArgumentException.class, () -> alignment.lifted(-1));
         assertThrows(IllegalArgumentException.class, () -> alignment.lifted(9));
     }
+
     @Test
     void uprightBodyStaysAtItsCurrentSiteIncludingNegativeCoordinates() {
         var cells = List.of(BlockPos.ZERO, new BlockPos(2, 1, 3));

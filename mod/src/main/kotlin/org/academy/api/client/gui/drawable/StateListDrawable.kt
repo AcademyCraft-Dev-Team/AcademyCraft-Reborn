@@ -9,19 +9,16 @@ class StateListDrawable : Drawable {
     private val stateList: MutableList<StatePair> = ArrayList()
     private var defaultDrawable: Drawable? = null
 
-    override fun draw(context: Canvas, widget: Widget) {
+    internal fun resolve(widget: Widget): Drawable? {
         val currentState = widget.getWidgetState()
-
         for ((mask, drawable) in stateList) {
-            if ((currentState and mask) == mask) {
-                drawable?.draw(context, widget)
-                return
-            }
+            if ((currentState and mask) == mask) return drawable
         }
+        return defaultDrawable
+    }
 
-        if (defaultDrawable != null) {
-            defaultDrawable!!.draw(context, widget)
-        }
+    override fun draw(context: Canvas, widget: Widget) {
+        resolve(widget)?.draw(context, widget)
     }
 
     fun addState(stateMask: Int, drawable: Drawable?) {

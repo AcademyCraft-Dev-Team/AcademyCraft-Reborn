@@ -5,11 +5,7 @@ import org.objectweb.asm.ClassReader;
 import org.objectweb.asm.ClassWriter;
 import org.objectweb.asm.Opcodes;
 import org.objectweb.asm.Type;
-import org.objectweb.asm.tree.ClassNode;
-import org.objectweb.asm.tree.FieldInsnNode;
-import org.objectweb.asm.tree.MethodInsnNode;
-import org.objectweb.asm.tree.MethodNode;
-import org.objectweb.asm.tree.TypeInsnNode;
+import org.objectweb.asm.tree.*;
 
 import java.io.IOException;
 
@@ -85,8 +81,12 @@ class MisakaProtectionTransformerTest {
         assertEquals(1, fixture.getField("sideEffects").getInt(instance));
     }
 
+    public enum FixtureReason {CHANGED_DIMENSION}
+
     private static final class FixtureLoader extends ClassLoader {
-        private FixtureLoader() { super(MisakaProtectionTransformerTest.class.getClassLoader()); }
+        private FixtureLoader() {
+            super(MisakaProtectionTransformerTest.class.getClassLoader());
+        }
 
         @Override
         protected synchronized Class<?> loadClass(String name, boolean resolve) throws ClassNotFoundException {
@@ -110,7 +110,8 @@ class MisakaProtectionTransformerTest {
                         switch (method.name) {
                             case "getHealth" -> MisakaProtectionTransformer.protectHealth(method, "health", 1);
                             case "getMaxHealth" -> MisakaProtectionTransformer.protectHealth(method, "maximum", 20);
-                            case "removeAfterChangingDimensions" -> MisakaProtectionTransformer.protectDimensionExit(method);
+                            case "removeAfterChangingDimensions" ->
+                                    MisakaProtectionTransformer.protectDimensionExit(method);
                         }
                         for (var instruction : method.instructions) {
                             if (instruction instanceof TypeInsnNode type
@@ -147,7 +148,9 @@ class MisakaProtectionTransformerTest {
         public boolean permitExit;
         public int sideEffects;
 
-        public void removeAfterChangingDimensions() { sideEffects++; }
+        public void removeAfterChangingDimensions() {
+            sideEffects++;
+        }
 
         public float getHealth() {
             if (value < 0) return value;
@@ -160,23 +163,34 @@ class MisakaProtectionTransformerTest {
         }
     }
 
-    public static class ProtectedFixture extends BaseFixture {}
-
-    public enum FixtureReason { CHANGED_DIMENSION }
+    public static class ProtectedFixture extends BaseFixture {
+    }
 
     public static final class FixtureLifecycle {
         public static boolean allowRemoval(Object entity, Object reason) {
-            try { return entity.getClass().getField("permitExit").getBoolean(entity); }
-            catch (ReflectiveOperationException exception) { throw new AssertionError(exception); }
+            try {
+                return entity.getClass().getField("permitExit").getBoolean(entity);
+            } catch (ReflectiveOperationException exception) {
+                throw new AssertionError(exception);
+            }
         }
     }
 
     public static final class FixtureLedger {
-        public static float health(Object entity, float observed) { return accepted(entity); }
-        public static float maximum(Object entity, float observed) { return accepted(entity); }
+        public static float health(Object entity, float observed) {
+            return accepted(entity);
+        }
+
+        public static float maximum(Object entity, float observed) {
+            return accepted(entity);
+        }
+
         private static float accepted(Object entity) {
-            try { return entity.getClass().getField("value").getFloat(entity); }
-            catch (ReflectiveOperationException exception) { throw new AssertionError(exception); }
+            try {
+                return entity.getClass().getField("value").getFloat(entity);
+            } catch (ReflectiveOperationException exception) {
+                throw new AssertionError(exception);
+            }
         }
     }
 }

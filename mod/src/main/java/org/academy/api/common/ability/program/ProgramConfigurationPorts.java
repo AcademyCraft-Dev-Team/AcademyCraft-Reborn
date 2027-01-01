@@ -87,19 +87,6 @@ public final class ProgramConfigurationPorts {
                 .getOrThrow(message -> new InvalidOverrideException(field, message));
     }
 
-    public static final class InvalidOverrideException extends IllegalArgumentException {
-        private final @Nullable String field;
-
-        private InvalidOverrideException(@Nullable String field, String message) {
-            super(message);
-            this.field = field;
-        }
-
-        public @Nullable String field() {
-            return field;
-        }
-    }
-
     private static @Nullable ProgramValueType valueType(Object configuration, RecordComponent component) {
         var javaType = component.getType();
         if (javaType == byte.class || javaType == Byte.class
@@ -184,5 +171,18 @@ public final class ProgramConfigurationPorts {
             }
         }
         return result.toString();
+    }
+
+    public static final class InvalidOverrideException extends IllegalArgumentException {
+        private final @Nullable String field;
+
+        private InvalidOverrideException(@Nullable String field, String message) {
+            super(message);
+            this.field = field;
+        }
+
+        public @Nullable String field() {
+            return field;
+        }
     }
 }

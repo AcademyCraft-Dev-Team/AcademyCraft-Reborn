@@ -20,41 +20,6 @@ public final class StructureDirectControl {
     private StructureDirectControl() {
     }
 
-    public enum Status {
-        ACTIVE, OCCUPIED, UNAVAILABLE
-    }
-
-    public record Probe(State state, @Nullable UUID runtimeId, String detail) {
-        public Probe {
-            Objects.requireNonNull(state, "state");
-            detail = Objects.toString(detail, "");
-        }
-
-        public static Probe ready(UUID runtimeId) {
-            return new Probe(State.READY, Objects.requireNonNull(runtimeId, "runtimeId"), "ready");
-        }
-
-        public static Probe occupied(String detail) {
-            return new Probe(State.OCCUPIED, null, detail);
-        }
-
-        public static Probe unavailable(String detail) {
-            return new Probe(State.UNAVAILABLE, null, detail);
-        }
-
-        public enum State {
-            READY, OCCUPIED, UNAVAILABLE
-        }
-    }
-
-    public record Lease(UUID actorId, UUID controlId, UUID runtimeId) {
-        public Lease {
-            Objects.requireNonNull(actorId, "actorId");
-            Objects.requireNonNull(controlId, "controlId");
-            Objects.requireNonNull(runtimeId, "runtimeId");
-        }
-    }
-
     public static Status acquire(ServerLevel host, StructureRef reference, Entity actor, UUID controlId) {
         Objects.requireNonNull(host, "host");
         Objects.requireNonNull(reference, "reference");
@@ -67,7 +32,8 @@ public final class StructureDirectControl {
             var status = decideAcquire(probe, standing, actor.getUUID(), controlId);
             if (status == Status.ACTIVE) {
                 STRUCTURES.controls().activity(host.getServer(), reference);
-                if (standing != null && !standing.controlId().equals(controlId)) STRUCTURES.controls().cancel(reference, standing.controlId());
+                if (standing != null && !standing.controlId().equals(controlId))
+                    STRUCTURES.controls().cancel(reference, standing.controlId());
                 LEASES.put(reference, new Lease(actor.getUUID(), controlId, probe.runtimeId()));
                 ACTORS.put(reference, actor);
             }
@@ -135,7 +101,10 @@ public final class StructureDirectControl {
                 var actor = entry.getValue();
                 if (!(actor.level() instanceof ServerLevel host) || host.getServer() != server) continue;
                 var lease = LEASES.get(reference);
-                if (lease == null) { ACTORS.remove(reference); continue; }
+                if (lease == null) {
+                    ACTORS.remove(reference);
+                    continue;
+                }
                 boolean disconnected = actor instanceof ServerPlayer player && player.hasDisconnected();
                 if (actorLeaseEnded(actor.isAlive(), actor.isRemoved(), disconnected,
                         reference.dimension().equals(host.dimension().identifier()))) {
@@ -187,7 +156,8 @@ public final class StructureDirectControl {
 
     public static void clearAll() {
         synchronized (LEASES) {
-            for (var entry : LEASES.entrySet()) STRUCTURES.controls().cancel(entry.getKey(), entry.getValue().controlId());
+            for (var entry : LEASES.entrySet())
+                STRUCTURES.controls().cancel(entry.getKey(), entry.getValue().controlId());
             LEASES.clear();
             ACTORS.clear();
         }
@@ -222,5 +192,40 @@ public final class StructureDirectControl {
         if (probe.state() == Probe.State.OCCUPIED) return Status.OCCUPIED;
         if (!standing.runtimeId().equals(probe.runtimeId())) return Status.UNAVAILABLE;
         return Status.ACTIVE;
+    }
+
+    public enum Status {
+        ACTIVE, OCCUPIED, UNAVAILABLE
+    }
+
+    public record Probe(State state, @Nullable UUID runtimeId, String detail) {
+        public Probe {
+            Objects.requireNonNull(state, "state");
+            detail = Objects.toString(detail, "");
+        }
+
+        public static Probe ready(UUID runtimeId) {
+            return new Probe(State.READY, Objects.requireNonNull(runtimeId, "runtimeId"), "ready");
+        }
+
+        public static Probe occupied(String detail) {
+            return new Probe(State.OCCUPIED, null, detail);
+        }
+
+        public static Probe unavailable(String detail) {
+            return new Probe(State.UNAVAILABLE, null, detail);
+        }
+
+        public enum State {
+            READY, OCCUPIED, UNAVAILABLE
+        }
+    }
+
+    public record Lease(UUID actorId, UUID controlId, UUID runtimeId) {
+        public Lease {
+            Objects.requireNonNull(actorId, "actorId");
+            Objects.requireNonNull(controlId, "controlId");
+            Objects.requireNonNull(runtimeId, "runtimeId");
+        }
     }
 }

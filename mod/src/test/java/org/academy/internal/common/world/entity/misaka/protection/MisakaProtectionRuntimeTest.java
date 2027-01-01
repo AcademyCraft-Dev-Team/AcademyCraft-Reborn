@@ -10,25 +10,6 @@ import java.io.IOException;
 import static org.junit.jupiter.api.Assertions.*;
 
 class MisakaProtectionRuntimeTest {
-    @Test
-    void standaloneGuardsEnforceFiniteFloors() {
-        assertTrue(MisakaProtectionRuntime.fallback());
-        for (var floor : new float[]{1, 20}) {
-            for (var raw : new float[]{Float.NaN, Float.NEGATIVE_INFINITY, Float.POSITIVE_INFINITY, -100, 0, .5f, 1, 19, 20, 80}) {
-                assertEquals(Float.isFinite(raw) ? Math.max(raw, floor) : floor, MisakaProtectionRuntime.floor(raw, floor));
-            }
-        }
-    }
-
-    @Test
-    void onlyRedundantGuardsAreConditional() throws IOException {
-        assertEquals(3, calls("Protection", "fallback"));
-        assertEquals(1, calls("DimensionExit", "fallback"));
-        assertEquals(4, calls("LifecycleEntity", "fallback"));
-        assertEquals(4, calls("VitalWrites", "fallback"));
-        assertEquals(3, calls("VitalWrites", "vanillaWrite"));
-    }
-
     private static int calls(String mixin, String name) throws IOException {
         var node = new ClassNode();
         try (var input = MisakaProtectionRuntimeTest.class.getResourceAsStream("/org/academy/mixin/common/MixinMisaka" + mixin + ".class")) {
@@ -48,5 +29,24 @@ class MisakaProtectionRuntimeTest {
             assertFalse(gated && write, method.name);
         }
         return total;
+    }
+
+    @Test
+    void standaloneGuardsEnforceFiniteFloors() {
+        assertTrue(MisakaProtectionRuntime.fallback());
+        for (var floor : new float[]{1, 20}) {
+            for (var raw : new float[]{Float.NaN, Float.NEGATIVE_INFINITY, Float.POSITIVE_INFINITY, -100, 0, .5f, 1, 19, 20, 80}) {
+                assertEquals(Float.isFinite(raw) ? Math.max(raw, floor) : floor, MisakaProtectionRuntime.floor(raw, floor));
+            }
+        }
+    }
+
+    @Test
+    void onlyRedundantGuardsAreConditional() throws IOException {
+        assertEquals(3, calls("Protection", "fallback"));
+        assertEquals(1, calls("DimensionExit", "fallback"));
+        assertEquals(4, calls("LifecycleEntity", "fallback"));
+        assertEquals(4, calls("VitalWrites", "fallback"));
+        assertEquals(3, calls("VitalWrites", "vanillaWrite"));
     }
 }

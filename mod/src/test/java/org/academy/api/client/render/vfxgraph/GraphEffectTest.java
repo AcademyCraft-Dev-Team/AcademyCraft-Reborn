@@ -16,14 +16,14 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 class GraphEffectTest {
     private VfxNodeRegistry vfxRegistry;
 
+    private static GraphNode spawnNode(Map<String, String> props) {
+        return new GraphNode("spawn", "vfx.spawn_rate", props, List.of(), 0f, 0f);
+    }
+
     @BeforeEach
     void setUp() {
         vfxRegistry = new VfxNodeRegistry();
         VfxNodes.registerAll(new SimpleNodeRegistry(), vfxRegistry);
-    }
-
-    private static GraphNode spawnNode(Map<String, String> props) {
-        return new GraphNode("spawn", "vfx.spawn_rate", props, List.of(), 0f, 0f);
     }
 
     @Test

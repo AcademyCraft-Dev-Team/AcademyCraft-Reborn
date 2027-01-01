@@ -23,13 +23,12 @@ public final class NativeStructureDimensions {
     public static final int SLOT_COUNT = 4;
     public static final int MIN_COORDINATE = -32;
     public static final int MAX_COORDINATE_EXCLUSIVE = 32;
+    public static final ResourceKey<Level> PLOT_KEY = ResourceKey.create(Registries.DIMENSION,
+            AcademyCraft.academy("sublevel_plots"));
     private static final List<ResourceKey<Level>> SLOT_KEYS = IntStream.range(0, SLOT_COUNT)
             .mapToObj(slot -> ResourceKey.create(Registries.DIMENSION,
                     AcademyCraft.academy("structure_space_" + slot)))
             .toList();
-
-    public static final ResourceKey<Level> PLOT_KEY = ResourceKey.create(Registries.DIMENSION,
-            AcademyCraft.academy("sublevel_plots"));
     private static final List<ResourceKey<Level>> STORAGE_KEYS = Stream.concat(
             SLOT_KEYS.stream(), Stream.of(PLOT_KEY)).toList();
 

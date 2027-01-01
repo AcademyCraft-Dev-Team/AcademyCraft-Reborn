@@ -23,6 +23,18 @@ import static org.academy.addon.program.AddonProgramFixture.assertEntry;
 import static org.junit.jupiter.api.Assertions.*;
 
 class AddonAbilityProgramDefinitionTest {
+    private static int precisionOptions(PrecisionGraph.NodeKind kind) {
+        var catalog = PROGRAM_CATALOGS.precision().editorCatalog();
+        return PROGRAM_EDITORS.options(
+                assertEntry(catalog, PrecisionProgramNodeIds.id(kind)),
+                "parameter", new JsonPrimitive(kind.defaultParameter())).size();
+    }
+
+    @BeforeAll
+    static void registerPrograms() {
+        AddonPrograms.setup();
+    }
+
     @Test
     void addonProgramsHaveClientAndServerRoutes() {
         for (var category : List.of(AcademyCraft.academy("darkmatter"), AcademyCraft.academy("mentalout"))) {
@@ -36,18 +48,6 @@ class AddonAbilityProgramDefinitionTest {
         assertEquals(7, precisionOptions(PrecisionGraph.NodeKind.ABILITY_SUPPORTED));
         assertEquals(2, precisionOptions(PrecisionGraph.NodeKind.SORT_BY_DISTANCE));
         assertEquals(8, precisionOptions(PrecisionGraph.NodeKind.TYPE_FILTER));
-    }
-
-    private static int precisionOptions(PrecisionGraph.NodeKind kind) {
-        var catalog = PROGRAM_CATALOGS.precision().editorCatalog();
-        return PROGRAM_EDITORS.options(
-                assertEntry(catalog, PrecisionProgramNodeIds.id(kind)),
-                "parameter", new JsonPrimitive(kind.defaultParameter())).size();
-    }
-
-    @BeforeAll
-    static void registerPrograms() {
-        AddonPrograms.setup();
     }
 
     @Test

@@ -12,21 +12,23 @@ import java.util.Objects;
 import java.util.function.BooleanSupplier;
 
 public final class EntityExecutionService {
+    private static volatile @Nullable Provider provider;
+
     private EntityExecutionService() {
     }
 
     public static @Nullable EntityExecutionHandle authorize(LivingEntity actor, LivingEntity target,
-            DamageSource source, Identifier reason, int delayTicks) {
+                                                            DamageSource source, Identifier reason, int delayTicks) {
         return provider().authorize(actor, target, source, reason, delayTicks);
     }
 
     public static @Nullable EntityExecutionHandle authorize(LivingEntity actor, LivingEntity target,
-            DamageSource source, Identifier reason, int delayTicks, BooleanSupplier authorizationStillValid) {
+                                                            DamageSource source, Identifier reason, int delayTicks, BooleanSupplier authorizationStillValid) {
         return provider().authorize(actor, target, source, reason, delayTicks, authorizationStillValid);
     }
 
     public static @Nullable EntityExecutionHandle finishStalledDeath(LivingEntity actor, Mob target,
-            DamageSource source, Identifier reason, BooleanSupplier stillStalled) {
+                                                                     DamageSource source, Identifier reason, BooleanSupplier stillStalled) {
         return provider().finishStalledDeath(actor, target, source, reason, stillStalled);
     }
 
@@ -71,26 +73,6 @@ public final class EntityExecutionService {
         return isTerminal(entity) ? 0.0f : health;
     }
 
-    public interface Provider {
-        @Nullable EntityExecutionHandle authorize(LivingEntity actor, LivingEntity target,
-            DamageSource source, Identifier reason, int delayTicks);
-        @Nullable EntityExecutionHandle authorize(LivingEntity actor, LivingEntity target,
-            DamageSource source, Identifier reason, int delayTicks, BooleanSupplier authorizationStillValid);
-        @Nullable EntityExecutionHandle finishStalledDeath(LivingEntity actor, Mob target,
-            DamageSource source, Identifier reason, BooleanSupplier stillStalled);
-        AutoCloseable registerProvider(EntityExecutionProvider provider);
-        @Nullable EntityExecutionHandle completeLethalDamage(
-            HealthDamageObservations.LethalReceipt receipt);
-        boolean isPreparing(Entity entity);
-        boolean isTerminal(Entity entity);
-        boolean isDeathCommit(LivingEntity entity);
-        boolean tryBeginDeathProcedure(LivingEntity entity);
-        void onDeathEvent(LivingEntity entity);
-        boolean tryBeginDeathLoot(LivingEntity entity);
-    }
-
-    private static volatile @Nullable Provider provider;
-
     private static Provider provider() {
         return Objects.requireNonNull(provider, "EntityExecutionService has not been initialized");
     }
@@ -98,5 +80,33 @@ public final class EntityExecutionService {
     public static synchronized void install(Provider implementation) {
         if (provider != null) throw new IllegalStateException("EntityExecutionService already initialized");
         provider = Objects.requireNonNull(implementation);
+    }
+
+    public interface Provider {
+        @Nullable EntityExecutionHandle authorize(LivingEntity actor, LivingEntity target,
+                                                  DamageSource source, Identifier reason, int delayTicks);
+
+        @Nullable EntityExecutionHandle authorize(LivingEntity actor, LivingEntity target,
+                                                  DamageSource source, Identifier reason, int delayTicks, BooleanSupplier authorizationStillValid);
+
+        @Nullable EntityExecutionHandle finishStalledDeath(LivingEntity actor, Mob target,
+                                                           DamageSource source, Identifier reason, BooleanSupplier stillStalled);
+
+        AutoCloseable registerProvider(EntityExecutionProvider provider);
+
+        @Nullable EntityExecutionHandle completeLethalDamage(
+                HealthDamageObservations.LethalReceipt receipt);
+
+        boolean isPreparing(Entity entity);
+
+        boolean isTerminal(Entity entity);
+
+        boolean isDeathCommit(LivingEntity entity);
+
+        boolean tryBeginDeathProcedure(LivingEntity entity);
+
+        void onDeathEvent(LivingEntity entity);
+
+        boolean tryBeginDeathLoot(LivingEntity entity);
     }
 }

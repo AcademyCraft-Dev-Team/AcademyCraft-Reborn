@@ -30,27 +30,9 @@ import java.util.*;
 
 @EventBusSubscriber
 public final class RealShapingOrigins {
-    public record Origin(UUID instance, UUID owner, DarkmatterBlockProfile profile, Identifier block,
-                         List<Long> parts, boolean refunded) {
-        public static final Codec<Origin> CODEC = RecordCodecBuilder.create(i -> i.group(
-                UUIDUtil.CODEC.fieldOf("instance").forGetter(Origin::instance),
-                UUIDUtil.CODEC.fieldOf("owner").forGetter(Origin::owner),
-                DarkmatterBlockProfile.CODEC.fieldOf("profile").forGetter(Origin::profile),
-                Identifier.CODEC.fieldOf("block").forGetter(Origin::block),
-                Codec.LONG.listOf().optionalFieldOf("parts", List.of()).forGetter(Origin::parts),
-                Codec.BOOL.optionalFieldOf("refunded", false).forGetter(Origin::refunded)
-        ).apply(i, Origin::new));
-
-        boolean matches(BlockState state) {
-            return block.equals(BuiltInRegistries.BLOCK.getKey(state.getBlock()));
-        }
-    }
     public static final Codec<Map<Long, Origin>> CODEC = Codec.unboundedMap(Codec.STRING.xmap(Long::parseLong, Object::toString), Origin.CODEC);
     private static final Map<ServerLevel, Removals> RECENT = new WeakHashMap<>();
     private static final Map<ServerLevel, Map<BlockPos, Map<BlockPos, Origin>>> PISTONS = new WeakHashMap<>();
-    private record Removals(Map<Long, Origin> removed, Set<UUID> refunded) {
-        Removals() { this(new HashMap<>(), new HashSet<>()); }
-    }
 
     public static @Nullable Origin get(Level level, BlockPos pos) {
         var chunk = level.getChunkSource().getChunkNow(pos.getX() >> 4, pos.getZ() >> 4);
@@ -104,7 +86,8 @@ public final class RealShapingOrigins {
 
     private static void put(LevelChunk chunk, BlockPos pos, @Nullable Origin origin) {
         var map = new HashMap<>(chunk.getData(AddonAttachmentTypes.REAL_SHAPES));
-        if (origin == null) map.remove(pos.asLong()); else map.put(pos.asLong(), origin);
+        if (origin == null) map.remove(pos.asLong());
+        else map.put(pos.asLong(), origin);
         chunk.setData(AddonAttachmentTypes.REAL_SHAPES, Map.copyOf(map));
         chunk.markUnsaved();
     }
@@ -159,6 +142,29 @@ public final class RealShapingOrigins {
             }
             contents.add(body(origin));
         }
-        for (var stack : contents) drops.add(new ItemEntity(level, pos.getX() + .5, pos.getY() + .5, pos.getZ() + .5, stack));
+        for (var stack : contents)
+            drops.add(new ItemEntity(level, pos.getX() + .5, pos.getY() + .5, pos.getZ() + .5, stack));
+    }
+
+    public record Origin(UUID instance, UUID owner, DarkmatterBlockProfile profile, Identifier block,
+                         List<Long> parts, boolean refunded) {
+        public static final Codec<Origin> CODEC = RecordCodecBuilder.create(i -> i.group(
+                UUIDUtil.CODEC.fieldOf("instance").forGetter(Origin::instance),
+                UUIDUtil.CODEC.fieldOf("owner").forGetter(Origin::owner),
+                DarkmatterBlockProfile.CODEC.fieldOf("profile").forGetter(Origin::profile),
+                Identifier.CODEC.fieldOf("block").forGetter(Origin::block),
+                Codec.LONG.listOf().optionalFieldOf("parts", List.of()).forGetter(Origin::parts),
+                Codec.BOOL.optionalFieldOf("refunded", false).forGetter(Origin::refunded)
+        ).apply(i, Origin::new));
+
+        boolean matches(BlockState state) {
+            return block.equals(BuiltInRegistries.BLOCK.getKey(state.getBlock()));
+        }
+    }
+
+    private record Removals(Map<Long, Origin> removed, Set<UUID> refunded) {
+        Removals() {
+            this(new HashMap<>(), new HashSet<>());
+        }
     }
 }

@@ -12,10 +12,6 @@ import org.misaka.api.common.network.packet.S2CPacket;
 import java.util.function.Consumer;
 
 public final class ServerPlayerUtil {
-    public interface OpeningData {
-        void writeOpeningData(FriendlyByteBuf buffer);
-    }
-
     private ServerPlayerUtil() {
     }
 
@@ -51,5 +47,9 @@ public final class ServerPlayerUtil {
             serverPlayer.initMenu(abstractContainerMenu);
             serverPlayer.containerMenu = abstractContainerMenu;
         }
+    }
+
+    public interface OpeningData {
+        void writeOpeningData(FriendlyByteBuf buffer);
     }
 }

@@ -5,11 +5,7 @@ import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
-import org.academy.internal.common.world.entity.misaka.MisakaInteractionFeedback;
-import org.academy.internal.common.world.entity.misaka.MisakaPersonality;
-import org.academy.internal.common.world.entity.misaka.MisakaSisterEntity;
-import org.academy.internal.common.world.entity.misaka.MobRelation;
-import org.academy.internal.common.world.entity.misaka.WanderStyle;
+import org.academy.internal.common.world.entity.misaka.*;
 import org.academy.internal.common.world.entity.misaka.favor.FavorService;
 
 import java.util.EnumSet;

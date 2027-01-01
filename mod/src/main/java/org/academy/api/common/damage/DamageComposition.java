@@ -19,11 +19,11 @@ public final class DamageComposition {
     public static boolean hurt(Entity target, ServerLevel level, DamageSource source,
                                float total, float maximumHealthPart) {
         return withMaximumHealthPart(target, source, maximumHealthPart,
-                    () -> target instanceof LivingEntity living
+                () -> target instanceof LivingEntity living
                         ? HealthDamageObservations.dispatch(living, source, total,
-                                () -> target.hurtServer(level, source, total))
+                        () -> target.hurtServer(level, source, total))
                         : ShieldSuppressionService.observeDamage(target, source,
-                                () -> target.hurtServer(level, source, total)));
+                        () -> target.hurtServer(level, source, total)));
     }
 
     public static boolean withMaximumHealthPart(Entity target, DamageSource source,

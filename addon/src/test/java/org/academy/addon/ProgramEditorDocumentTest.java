@@ -25,6 +25,47 @@ class ProgramEditorDocumentTest {
         AddonPrograms.setup();
     }
 
+    private static ProgramCatalogs.Document emptyDocument() {
+        return PROGRAM_CATALOGS.document(new AbilityProgram(
+                AbilityProgram.CURRENT_SCHEMA_VERSION,
+                UUID.fromString("2843c840-2737-403b-8bd2-0f2ac1183d06"),
+                "Editor test",
+                PrecisionProgramNodeCatalog.CONTROL,
+                ProgramGraph.EMPTY,
+                ProgramEditorLayout.EMPTY
+        ), PROGRAM_CATALOGS.precision(), Set.of());
+    }
+
+    private static ProgramGraph.Endpoint endpoint(int nodeId, String port) {
+        return new ProgramGraph.Endpoint(nodeId, port);
+    }
+
+    private static JsonObject loadLanguage(String language) {
+        var path = "assets/academy/lang/" + language + ".json";
+        var merged = new JsonObject();
+        try {
+            var resources = Collections.list(ProgramEditorDocumentTest.class.getClassLoader().getResources(path));
+            assertFalse(resources.isEmpty(), path);
+            for (var resource : resources) {
+                try (var reader = new InputStreamReader(resource.openStream(), StandardCharsets.UTF_8)) {
+                    var pack = JsonParser.parseReader(reader).getAsJsonObject();
+                    pack.entrySet().forEach(entry -> merged.add(entry.getKey(), entry.getValue()));
+                }
+            }
+        } catch (IOException exception) {
+            throw new UncheckedIOException(exception);
+        }
+        return merged;
+    }
+
+    private static void collectMissing(
+            JsonObject translations,
+            String key,
+            ArrayList<String> missing
+    ) {
+        if (!translations.has(key) || translations.get(key).getAsString().isBlank()) missing.add(key);
+    }
+
     @Test
     void everyVisibleMentaloutNodeHasADecodableDefaultAndStableGroup() {
         var catalog = PROGRAM_CATALOGS.precision().editorCatalog();
@@ -43,7 +84,8 @@ class ProgramEditorDocumentTest {
         for (var entry : catalog.entries()) {
             assertNotNull(catalog.schema(entry.id(), entry.defaultConfiguration()), entry.id().toString());
             assertFalse(entry.displayName().isBlank());
-            if (entry.visible()) assertTrue(entry.type().scope().allowsCategory(catalog.category()), entry.id().toString());
+            if (entry.visible())
+                assertTrue(entry.type().scope().allowsCategory(catalog.category()), entry.id().toString());
         }
     }
 
@@ -233,46 +275,5 @@ class ProgramEditorDocumentTest {
         var overflowDiagnostic = overflow.diagnostic();
         assertNotNull(overflowDiagnostic);
         assertEquals(ProgramDiagnosticCode.TOO_MANY_NODES, overflowDiagnostic.code());
-    }
-
-    private static ProgramCatalogs.Document emptyDocument() {
-        return PROGRAM_CATALOGS.document(new AbilityProgram(
-                AbilityProgram.CURRENT_SCHEMA_VERSION,
-                UUID.fromString("2843c840-2737-403b-8bd2-0f2ac1183d06"),
-                "Editor test",
-                PrecisionProgramNodeCatalog.CONTROL,
-                ProgramGraph.EMPTY,
-                ProgramEditorLayout.EMPTY
-        ), PROGRAM_CATALOGS.precision(), Set.of());
-    }
-
-    private static ProgramGraph.Endpoint endpoint(int nodeId, String port) {
-        return new ProgramGraph.Endpoint(nodeId, port);
-    }
-
-    private static JsonObject loadLanguage(String language) {
-        var path = "assets/academy/lang/" + language + ".json";
-        var merged = new JsonObject();
-        try {
-            var resources = Collections.list(ProgramEditorDocumentTest.class.getClassLoader().getResources(path));
-            assertFalse(resources.isEmpty(), path);
-            for (var resource : resources) {
-                try (var reader = new InputStreamReader(resource.openStream(), StandardCharsets.UTF_8)) {
-                    var pack = JsonParser.parseReader(reader).getAsJsonObject();
-                    pack.entrySet().forEach(entry -> merged.add(entry.getKey(), entry.getValue()));
-                }
-            }
-        } catch (IOException exception) {
-            throw new UncheckedIOException(exception);
-        }
-        return merged;
-    }
-
-    private static void collectMissing(
-            JsonObject translations,
-            String key,
-            ArrayList<String> missing
-    ) {
-        if (!translations.has(key) || translations.get(key).getAsString().isBlank()) missing.add(key);
     }
 }

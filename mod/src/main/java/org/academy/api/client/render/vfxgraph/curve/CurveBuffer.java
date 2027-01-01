@@ -5,15 +5,9 @@ import java.util.Random;
 public final class CurveBuffer {
     private static final int INITIAL_CAPACITY = 4;
 
-    private TubeCurve[] arcs;
+    private static final TubeCurve[] EMPTY = new TubeCurve[0];
+    private TubeCurve[] arcs = EMPTY;
     private int count;
-
-    public CurveBuffer() {
-        arcs = new TubeCurve[INITIAL_CAPACITY];
-        for (var i = 0; i < INITIAL_CAPACITY; i++) {
-            arcs[i] = CurveFactories.get().create();
-        }
-    }
 
     public CurveBuffer renderSnapshot() {
         var copy = new CurveBuffer();
@@ -52,7 +46,7 @@ public final class CurveBuffer {
     public TubeCurve add(long replacementGroup) {
         var factory = CurveFactories.get();
         if (count == arcs.length) {
-            var newCap = arcs.length * 2;
+            var newCap = Math.max(INITIAL_CAPACITY, arcs.length * 2);
             var newArr = new TubeCurve[newCap];
             for (var i = 0; i < newCap; i++) {
                 newArr[i] = i < arcs.length ? arcs[i] : factory.create();

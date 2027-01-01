@@ -1,7 +1,5 @@
 package org.academy.internal.server.ability;
 
-import org.academy.api.server.ability.AbilitySubsystem;
-import org.academy.api.common.ability.sovereignty.ControlSovereignty;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
@@ -12,7 +10,9 @@ import org.academy.AcademyCraft;
 import org.academy.api.common.ability.Skill;
 import org.academy.api.common.ability.SkillProficiencyProfile;
 import org.academy.api.common.ability.SyncTypes;
+import org.academy.api.common.ability.sovereignty.ControlSovereignty;
 import org.academy.api.server.ability.AbilityResourceAccount;
+import org.academy.api.server.ability.AbilitySubsystem;
 import org.academy.api.server.ability.SkillAvailability;
 import org.academy.internal.common.ability.AbilityCategories;
 import org.academy.internal.common.ability.Skills;
@@ -39,6 +39,11 @@ public final class IronSandResourceManager implements AbilitySubsystem, IronSand
         this.dataManager = dataManager;
         this.cpManager = cpManager;
         this.sync = sync;
+    }
+
+    private static void onAbsorbed(ServerPlayer player, HealthLossGuards.Resolution resolution) {
+        if (resolution.fullyAbsorbed()) DefenseFeedbackSuppression.suppress(player);
+        IronSandArsenal.Server.absorbed(player, PlayerAttributeRuntime.currentDamageSource());
     }
 
     private boolean available(ServerPlayer player) {
@@ -131,10 +136,25 @@ public final class IronSandResourceManager implements AbilitySubsystem, IronSand
             return cpManager.mpAccount(player);
         }
         return new AbilityResourceAccount() {
-            @Override public double current() { return 0; }
-            @Override public double capacity() { return 0; }
-            @Override public boolean tryConsume(double amount) { return Double.isFinite(amount) && amount == 0; }
-            @Override public double recover(double amount) { return 0; }
+            @Override
+            public double current() {
+                return 0;
+            }
+
+            @Override
+            public double capacity() {
+                return 0;
+            }
+
+            @Override
+            public boolean tryConsume(double amount) {
+                return Double.isFinite(amount) && amount == 0;
+            }
+
+            @Override
+            public double recover(double amount) {
+                return 0;
+            }
         };
     }
 
@@ -183,11 +203,6 @@ public final class IronSandResourceManager implements AbilitySubsystem, IronSand
                 resolution -> onAbsorbed(player, resolution));
         IronSandArsenal.Server.syncData(player);
         return true;
-    }
-
-    private static void onAbsorbed(ServerPlayer player, HealthLossGuards.Resolution resolution) {
-        if (resolution.fullyAbsorbed()) DefenseFeedbackSuppression.suppress(player);
-        IronSandArsenal.Server.absorbed(player, PlayerAttributeRuntime.currentDamageSource());
     }
 
     private boolean maintainDefense(ServerPlayer player) {

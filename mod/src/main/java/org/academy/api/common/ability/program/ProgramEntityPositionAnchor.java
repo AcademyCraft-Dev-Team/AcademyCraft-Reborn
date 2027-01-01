@@ -11,14 +11,14 @@ public enum ProgramEntityPositionAnchor {
         this.wireName = wireName;
     }
 
-    public String wireName() {
-        return wireName;
-    }
-
     public static ProgramEntityPositionAnchor byName(String value) {
         for (var anchor : values()) {
             if (anchor.wireName.equals(value)) return anchor;
         }
         throw new IllegalArgumentException("Unknown entity position anchor " + value);
+    }
+
+    public String wireName() {
+        return wireName;
     }
 }

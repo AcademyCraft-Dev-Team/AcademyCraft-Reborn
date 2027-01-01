@@ -1,8 +1,9 @@
 package org.academy.internal.common.world.level.block.entity;
 
-import java.util.function.Consumer;
 import net.minecraft.core.BlockPos;
 import org.jspecify.annotations.Nullable;
+
+import java.util.function.Consumer;
 
 public final class OrbitSkyHooks {
     private static Consumer<EnergyLaserTowerBlockEntity> syncHook = be -> {

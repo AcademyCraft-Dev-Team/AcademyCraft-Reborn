@@ -6,7 +6,8 @@ final class ReconstructionSurfacePadding {
     static final float OUTER_ARMOR = .070f;
     static final float INNER_ARMOR = .040f;
 
-    private ReconstructionSurfacePadding() { }
+    private ReconstructionSurfacePadding() {
+    }
 
     static float forPart(int part, int armorParts, boolean feetRegion) {
         boolean helmet = (armorParts & RepairVisualParts.HEAD) != 0;

@@ -6,6 +6,11 @@ import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.*;
 
 class StructurePhysicsControlTest {
+    private static StructurePhysicsControl.Anchor anchor(Vec3 point, Vec3 target, Vec3 velocity,
+                                                         double stiffness, double damping, double maximum) {
+        return new StructurePhysicsControl.Anchor(point, target, velocity, stiffness, damping, maximum);
+    }
+
     @Test
     void forceAcceptsZeroAndExactNormBoundaryButNotPerAxisOnlyBounds() {
         assertEquals(Vec3.ZERO, new StructurePhysicsControl.Force(Vec3.ZERO, Vec3.ZERO).force());
@@ -86,10 +91,5 @@ class StructurePhysicsControlTest {
         assertThrows(NullPointerException.class, () -> anchor(null, Vec3.ZERO, Vec3.ZERO, 1, 0, 1));
         assertThrows(NullPointerException.class, () -> anchor(Vec3.ZERO, null, Vec3.ZERO, 1, 0, 1));
         assertThrows(NullPointerException.class, () -> anchor(Vec3.ZERO, Vec3.ZERO, null, 1, 0, 1));
-    }
-
-    private static StructurePhysicsControl.Anchor anchor(Vec3 point, Vec3 target, Vec3 velocity,
-                                                          double stiffness, double damping, double maximum) {
-        return new StructurePhysicsControl.Anchor(point, target, velocity, stiffness, damping, maximum);
     }
 }

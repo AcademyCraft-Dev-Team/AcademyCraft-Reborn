@@ -13,14 +13,14 @@ import org.academy.api.client.resources.R;
 import org.academy.api.common.ability.AbilityLevel;
 import org.academy.api.common.ability.DevCondition;
 import org.academy.api.common.ability.Skill;
+import org.academy.api.common.ability.effect.TimedSkillEffectRuntime;
 import org.academy.internal.common.ability.AbilityCategories;
 import org.academy.internal.common.ability.Skills;
-import org.academy.api.common.ability.effect.TimedSkillEffectRuntime;
 import org.academy.internal.common.ability.meltdowner.beam.MeltdownerBeamDamage;
 import org.academy.internal.common.ability.meltdowner.targeting.MeltdownerTargeting;
+import org.academy.internal.common.sounds.SkillSounds;
 
 import java.util.List;
-import org.academy.internal.common.sounds.SkillSounds;
 
 public final class RadiationIntensify extends Skill {
     public static final float MARK_DAMAGE_MULTIPLIER = 1.5f;

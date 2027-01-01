@@ -26,17 +26,24 @@ public abstract class AbilityCategory {
             Codec.INT.xmap(Registries.ABILITY_CATEGORIES::byIdOrThrow, Registries.ABILITY_CATEGORIES::getId);
     public static final StreamCodec<ByteBuf, AbilityCategory> STREAM_CODEC =
             ByteBufCodecs.idMapper(Registries.ABILITY_CATEGORIES);
-    private final float probability;
-    private final @Nullable AbilityFactorProfile developmentProfile;
-
-    private Map<Identifier, Skill> skills = new LinkedHashMap<>();
-    private boolean sealed;
-
     public static final Codec<AbilityCategory> ID_CODEC = Identifier.CODEC.flatXmap(
             id -> Registries.ABILITY_CATEGORIES.get(id)
                     .map(holder -> DataResult.success(holder.value()))
                     .orElseGet(() -> DataResult.error(() -> "Unknown ability category " + id)),
             category -> DataResult.success(category.getKey()));
+    private final float probability;
+    private final @Nullable AbilityFactorProfile developmentProfile;
+    private Map<Identifier, Skill> skills = new LinkedHashMap<>();
+    private boolean sealed;
+
+    protected AbilityCategory(float probability) {
+        this(probability, null);
+    }
+
+    protected AbilityCategory(float probability, @Nullable AbilityFactorProfile developmentProfile) {
+        this.probability = probability;
+        this.developmentProfile = developmentProfile;
+    }
 
     public static Builder builder() {
         return new Builder();
@@ -52,15 +59,6 @@ public abstract class AbilityCategory {
 
     public Optional<ProgramProfile> getProgramProfile() {
         return Optional.empty();
-    }
-
-    protected AbilityCategory(float probability) {
-        this(probability, null);
-    }
-
-    protected AbilityCategory(float probability, @Nullable AbilityFactorProfile developmentProfile) {
-        this.probability = probability;
-        this.developmentProfile = developmentProfile;
     }
 
     public final void addSkill(Skill skill) {
@@ -119,6 +117,15 @@ public abstract class AbilityCategory {
 
     public String getDescriptionId() {
         return Util.makeDescriptionId("ability_category", getKey());
+    }
+
+    public void initClient() {
+    }
+
+    /**
+     * 要注意服务器不一定只初始化一次喵, 例如单人重新进入世界
+     */
+    public void initServer(MinecraftServerContext context) {
     }
 
     public static final class Builder {
@@ -249,14 +256,5 @@ public abstract class AbilityCategory {
         public Optional<ProgramProfile> getProgramProfile() {
             return Optional.ofNullable(program);
         }
-    }
-
-    public void initClient() {
-    }
-
-    /**
-     * 要注意服务器不一定只初始化一次喵, 例如单人重新进入世界
-     */
-    public void initServer(MinecraftServerContext context) {
     }
 }

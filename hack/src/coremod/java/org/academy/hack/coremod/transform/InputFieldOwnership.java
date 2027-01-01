@@ -14,7 +14,9 @@ final class InputFieldOwnership {
     private final BytecodeProvider bytecode;
     private final Map<String, Boolean> cache = new ConcurrentHashMap<>();
 
-    InputFieldOwnership(BytecodeProvider bytecode) { this.bytecode = bytecode; }
+    InputFieldOwnership(BytecodeProvider bytecode) {
+        this.bytecode = bytecode;
+    }
 
     boolean isInputField(ClassNode current, FieldInsnNode field) {
         return inherits(current, field.owner, INPUT, field.name, field.desc);
@@ -27,7 +29,10 @@ final class InputFieldOwnership {
         String owner = start;
         var visited = new HashSet<String>();
         while (owner != null && visited.add(owner)) {
-            if (owner.equals(target)) { cache.put(key, true); return true; }
+            if (owner.equals(target)) {
+                cache.put(key, true);
+                return true;
+            }
             try {
                 var node = current;
                 if (!owner.equals(current.name)) {

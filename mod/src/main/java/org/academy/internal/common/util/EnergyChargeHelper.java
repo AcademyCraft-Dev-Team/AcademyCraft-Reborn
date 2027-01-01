@@ -145,7 +145,7 @@ public final class EnergyChargeHelper {
             var accepted = stack.getItem() instanceof AcademyEnergyItem item
                     ? item.receiveEnergy(stack, Integer.MAX_VALUE, false)
                     : charge(ItemAccess.forHandlerIndex(VanillaContainerWrapper.of(container), 0)
-                            .getCapability(Capabilities.Energy.ITEM));
+                    .getCapability(Capabilities.Energy.ITEM));
             if (accepted > 0) {
                 slot.set(container.getItem(0));
                 charged = true;

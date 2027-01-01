@@ -15,6 +15,15 @@ import java.nio.charset.StandardCharsets;
 import static org.junit.jupiter.api.Assertions.*;
 
 class RailgunShotVfxTest {
+    private static void at(VfxSystemSimulator sim, float seconds) {
+        sim.setLiveParam("time", Value.of(seconds));
+        sim.step(0);
+    }
+
+    private static float radius(VfxSystemSimulator sim) {
+        return sim.arcBuffer().arc(0).width(32);
+    }
+
     private VfxSystemSimulator simulator() throws Exception {
         var metadata = new SimpleNodeRegistry();
         var blocks = new VfxBlockRegistry();
@@ -25,15 +34,6 @@ class RailgunShotVfxTest {
                     new InputStreamReader(stream, StandardCharsets.UTF_8)).getAsJsonObject());
             return new VfxSystemSimulator(system, blocks, 42, system.parameters());
         }
-    }
-
-    private static void at(VfxSystemSimulator sim, float seconds) {
-        sim.setLiveParam("time", Value.of(seconds));
-        sim.step(0);
-    }
-
-    private static float radius(VfxSystemSimulator sim) {
-        return sim.arcBuffer().arc(0).width(32);
     }
 
     @Test

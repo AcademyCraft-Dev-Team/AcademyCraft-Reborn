@@ -1,0 +1,679 @@
+#!/usr/bin/env python3
+import contextlib
+import ctypes
+import errno
+import io
+import json
+import os
+import runpy
+import shutil
+import subprocess
+import sys
+import tempfile
+import time
+import unittest
+from pathlib import Path
+from types import SimpleNamespace
+from unittest.mock import Mock, patch
+
+
+DEV = Path(__file__).resolve().parents[1] / "dev"
+dev = SimpleNamespace(**runpy.run_path(str(DEV)))
+windows_job = SimpleNamespace(**runpy.run_path(str(dev.WINDOWS_JOB)))
+batch = SimpleNamespace(**runpy.run_path(str(DEV.parent / "scripts/dev-batch")))
+QUIET = "OpenAL initialized on device No Output\n"
+
+
+def commands(*args):
+    return [cmd for cmd, _ in dev.plan(dev.parse(args))]
+
+
+class Planning(unittest.TestCase):
+    def test_memory_thresholds(self):
+        self.assertIn("--max-workers=1", dev.gradle_command())
+        self.assertTrue(dev.under_pressure((1400, 0), False))
+        self.assertFalse(dev.under_pressure((2000, 0), False))
+        self.assertTrue(dev.under_pressure((2000, 0), True))
+        self.assertTrue(dev.under_pressure((3700, 2.5), False))
+        self.assertFalse(dev.under_pressure((4200, 0), True))
+        self.assertFalse(dev.under_pressure(None, True))
+
+    def test_memory_readings(self):
+        with patch.dict(dev.memory_status.__globals__, WINDOWS=False, read_log=lambda _: b"full avg10=3.25\n"), \
+                patch.object(Path, "read_text", return_value="MemAvailable:   2097152 kB\n"):
+            self.assertEqual(dev.memory_status(), (2048, 3.25))
+
+        def status(pointer):
+            self.assertEqual(pointer._obj[0], 64)
+            pointer._obj[2] = 2200 * 1048576
+            return 1
+
+        kernel = SimpleNamespace(GlobalMemoryStatusEx=status)
+        with patch.dict(dev.memory_status.__globals__, WINDOWS=True), \
+                patch.object(ctypes, "windll", SimpleNamespace(kernel32=kernel), create=True):
+            self.assertEqual(dev.memory_status(), (2200, 0.0))
+
+    def test_required_api_tasks(self):
+        tasks = dev.API
+        console = "\n".join(f"> Task {task} UP-TO-DATE" for task in tasks)
+        dev.require_tasks(console, tasks)
+        with self.assertRaises(ValueError):
+            dev.require_tasks(console.replace("UP-TO-DATE", "SKIPPED", 1), tasks)
+
+    def test_launcher_flags_respect_existing_settings(self):
+        with patch.dict(os.environ, {}, clear=True):
+            self.assertIn("-Xms16m", dev.environment()["JAVA_OPTS"])
+            os.environ["JAVA_TOOL_OPTIONS"] = "-XX:+UseG1GC"
+            self.assertNotIn("JAVA_OPTS", dev.environment())
+            os.environ["JAVA_OPTS"] = "-Xms80m"
+            self.assertEqual(dev.environment()["JAVA_OPTS"], "-Xms80m")
+
+    def test_default_and_target(self):
+        gradle = dev.gradle_command()
+        self.assertEqual(commands(), [[*gradle, "fastTest"]])
+        self.assertEqual(commands("test", "mod", "*Hud*", "*Screen*", "--rerun"),
+                         [[*gradle, ":mod:test", "--rerun", "--tests", "*Hud*", "--tests", "*Screen*"]])
+        self.assertEqual(commands("fast", "editor", "mod", "editor"),
+                         [[*gradle, ":editor:fastTest", ":mod:fastTest"]])
+
+    def test_full_only_reruns_tests(self):
+        cmd, = commands("full", "--rerun")
+        self.assertEqual(cmd.count("--rerun"), len(dev.MODULES))
+        self.assertNotIn("--rerun-tasks", cmd)
+        self.assertEqual(cmd[-2:], dev.API)
+
+    def test_scenes_serialized_and_deduplicated(self):
+        steps = commands("test", "addon", "--smoke", "hud", "ui", "hud")
+        self.assertEqual(len(steps), 14)
+        self.assertEqual(steps[0][-1], ":addon:test")
+        self.assertEqual(steps[1][-1], "-PacademyUiSmoke=hud")
+        self.assertEqual(steps[-1][-1], "-PacademyDesktopSmoke=empty")
+        self.assertIn(":addon:runClientUiSmoke", [s[-1] for s in steps])
+        world, = commands("smoke", "vfx-world")
+        self.assertIn(":mod:prepareClientUiSmokeRun", world)
+        self.assertIn("--no-configuration-cache", world)
+        self.assertEqual(world[-1], "-PacademyUiSmoke=vfx-world")
+
+    def test_invalid_selection_stops_before_execution(self):
+        for args in (["smoke"], ["test"], ["compile", "typo"], ["test", "mod", "--smoke", "typo"],
+                     ["full", "mod"], ["api", "--rerun"], ["smoke", "../run"]):
+            with self.subTest(args=args), contextlib.redirect_stderr(io.StringIO()), self.assertRaises(SystemExit):
+                dev.parse(args)
+
+    def test_required_markers(self):
+        for name in ("hud", "addon"):
+            first, second = dev.MARKERS[name]
+            with self.assertRaises(ValueError):
+                dev.verify_log(name, QUIET + first)
+            self.assertEqual(dev.verify_log(name, QUIET * 2 + first + "\n" + second), 2)
+        with self.assertRaises(ValueError):
+            dev.verify_log("empty", "DESKTOP_UI_SMOKE_PASSED empty=false")
+        self.assertEqual(dev.verify_log("empty", "DESKTOP_UI_SMOKE_PASSED empty=true"), 0)
+        with self.assertRaises(ValueError):
+            dev.verify_log("vfx-world", QUIET + "VFX_SMOKE_PASSED")
+
+    def test_silence_including_reloads(self):
+        with patch.dict(os.environ, {"ALSOFT_DRIVERS": "system", "SDL_AUDIO_DRIVER": "real"}):
+            env = dev.environment()
+            self.assertEqual((env["ALSOFT_DRIVERS"], env["SDL_AUDIO_DRIVER"]), ("null", "dummy"))
+        for log in ("", QUIET + "OpenAL initialized on device Speakers\n", QUIET + "OpenAL initialized on device No Output X"):
+            with self.assertRaises(ValueError):
+                dev.verify_log("screen", "UI_SCREEN_SMOKE_PASSED\n" + log)
+
+    def test_diagnostics(self):
+        log = "header\nExampleTest > another case FAILED\n    AssertionError at Example.kt:1\n\nBUILD FAILED"
+        self.assertIn("Example.kt:1", dev.first_error(log))
+        self.assertIn("error: bad", dev.first_error("A.java:12: error: bad\nBUILD FAILED"))
+        native = "#  SIGSEGV (0xb)\n# Problematic frame:\n# C  [libSDL3.so+0x21b980]\nFAILURE: build failed"
+        self.assertIn("libSDL3", dev.first_error(native))
+        windows = "#  EXCEPTION_ACCESS_VIOLATION (0xc0000005)\r\n# C  [SDL3.dll+0x123]\r\n"
+        self.assertIn("SDL3.dll", dev.first_error(windows))
+        fatal = ("[Render thread/ERROR] [Minecraft/FATAL]: Reported exception thrown!\n"
+                 "Caused by: java.lang.IllegalStateException: HUD pixels\n\tat AddonHudSmoke.kt:132\n")
+        detail = dev.first_error("Caused by: missing narrator\nBUILD FAILED", fatal)
+        self.assertIn("HUD pixels", detail)
+        self.assertIn("AddonHudSmoke.kt:132", detail)
+
+
+class Context(unittest.TestCase):
+    def invoke(self, *args, code=0):
+        with contextlib.redirect_stdout(io.StringIO()) as output, contextlib.redirect_stderr(io.StringIO()):
+            self.assertEqual(dev.main(list(args)), code)
+        return output.getvalue()
+
+    def test_guide_is_complete(self):
+        output = self.invoke("guide")
+        for name in ("README.md", "comment.md", "format.md", "api_internal.md", "event_bus_subscribers.md",
+                     "java/README.md"):
+            self.assertIn((dev.ROOT / "docs" / name).read_text(encoding="utf-8"), output)
+        self.assertNotIn("已截断", output)
+
+    def test_sections_and_shared_budget(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            (root / "a b").write_bytes("前\r\n中\r\n后".encode())
+            (root / "b").write_text("位置" * 1000, encoding="utf-8")
+            with patch.dict(dev.main.__globals__, ROOT=root, LOCK=root / "lock"):
+                self.assertEqual(self.invoke("view", "a b:2-2", "a b:3"), "--- a b\n2:中\n--- a b\n3:后\n")
+                output = self.invoke("view", "a b:1-1", "b", "--bytes", "31")
+                self.assertIn("已截断", output)
+                self.assertNotIn("\ufffd", output)
+                self.assertLessEqual(len(output.split("…")[0].rstrip().encode()), 31)
+                self.invoke("view", "a b:3-2", code=2)
+                self.invoke("view", "missing", code=2)
+                self.assertEqual({f.name for f in root.iterdir()}, {"a b", "b"})
+
+    @unittest.skipUnless(shutil.which("rg"), "需要 ripgrep")
+    def test_search_and_stop(self):
+        matched = self.invoke("view", "-m", "^def try_lock", "-C", "1", "dev")
+        self.assertIn("def try_lock(lock)", matched)
+        self.assertIn("if WINDOWS:", matched)
+        self.invoke("view", "-m", "does-not-occur", "dev", code=1)
+        self.assertIn("已截断", self.invoke("view", "-m", ".", "dev", "--bytes", "48"))
+        output = self.invoke("view", "-m", "^def guide", "-m", "^def group", "-g", "dev-*", "-l", "scripts")
+        self.assertEqual({Path(line).name for line in output.splitlines()}, {"dev-context", "dev-batch"})
+        with self.assertRaises(SystemExit):
+            self.invoke("view", "-l", "dev")
+        with self.assertRaises(SystemExit):
+            self.invoke("view", "-m", ".", "-l", "-C", "1", "dev")
+
+    def test_ranges_can_reverse_overlap_and_run_past_eof(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "f").write_bytes(b"a\nb\nc\nd\ne")
+            with patch.dict(dev.main.__globals__, ROOT=root):
+                output = self.invoke("view", "f:1-1", "f:3-4", "f:4-7", "f:10", "f:2-2")
+                self.assertEqual(output, "--- f\n1:a\n--- f\n3:c\n4:d\n--- f\n4:d\n5:e\n--- f\n--- f\n2:b\n")
+                (root / "f").write_bytes(b"x" * 30000 + b"\nsecond\nthird\n")
+                self.assertEqual(self.invoke("view", "f:2-2", "f:3"), "--- f\n2:second\n--- f\n3:third\n")
+                self.assertIn("已截断", self.invoke("view", "f"))
+
+    def test_stats_separate_shared_work(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            folder = root / "build/reports/dev/20270101-100000-a"
+            folder.mkdir(parents=True)
+            row = dict(name="test", passed=True, queue_s=3, elapsed_s=7, modules={"mod": {"state": "EXECUTED"}})
+            (folder / "summary.json").write_text(json.dumps([row, dict(row, shared_from="a", elapsed_s=0)]))
+            with patch.dict(dev.main.__globals__, ROOT=root):
+                output = self.invoke("stats", "1")
+                self.assertIn("合并跟随 1", output)
+                self.assertIn("累计排队 6.00s，实际执行 7.00s", output)
+                self.assertIn("EXECUTED=1", output)
+                with self.assertRaises(SystemExit):
+                    self.invoke("stats", "0")
+
+    def test_disk_writes_exclude_virtual_disks(self):
+        scope = runpy.run_path(str(DEV.parent / "scripts/dev-context"))
+        samples = "8 0 sda 1 2 3 4 5 6 7 8\n8 1 sda1 1 2 3 4 5 6 9 8\n"
+        samples += "7 0 loop0 1 2 3 4 5 6 70 8\n252 0 zram0 1 2 3 4 5 6 11 8\n"
+        with patch.object(Path, "read_text", return_value=samples), patch.object(
+                Path, "resolve", lambda p: Path("virtual" if p.name in ("loop0", "zram0") else "pci") / p.name):
+            self.assertEqual(scope["disk_writes"](), {"sda": 7 * 512, "sda1": 9 * 512, "zram0": 11 * 512})
+
+    def test_io_reports_deltas(self):
+        sample = runpy.run_path(str(DEV.parent / "scripts/dev-context"))["sample_io"]
+        readings = [{"sda": 1024, "sda1": 0}, {"sda": 1049600, "sda1": 524288, "new": 4096}]
+        with patch.dict(sample.__globals__, disk_writes=Mock(side_effect=readings)), patch.object(
+                Path, "read_text", return_value="Filename Type\n/dev/sda1 partition\n"), patch.object(
+                time, "sleep"), contextlib.redirect_stdout(io.StringIO()) as output:
+            sample(1)
+        self.assertIn("sda 1.00 MiB", output.getvalue())
+        self.assertIn("sda1 (swap) 0.50 MiB", output.getvalue())
+        self.assertNotIn("new", output.getvalue())
+
+
+class PlatformSupport(unittest.TestCase):
+    def test_windows_plan_and_environment(self):
+        with patch.dict(dev.plan.__globals__, WINDOWS=True), patch.dict(os.environ, {
+            "SDL_VIDEODRIVER": "x11", "SDL_VIDEO_DRIVER": "x11", "JAVA_HOME": r"C:\工具 目录\jbr",
+            "USERPROFILE": r"C:\Users\developer",
+        }, clear=True):
+            steps = commands("full", "--rerun", "--smoke", *dev.SCENES)
+            self.assertEqual(len(steps), len(dev.SCENES) + 1)
+            for cmd in steps:
+                self.assertEqual(cmd[:2], [r".\gradlew.bat", "--no-daemon"])
+                self.assertIn("--offline", cmd)
+                self.assertNotIn("xvfb-run", cmd)
+            self.assertEqual(commands("status", "mod")[0], ["git", "status", "--short", "--", "mod"])
+            self.assertIn('"*two words"', dev.format_command(commands("test", "mod", "*two words")[0]))
+            env = dev.environment()
+            self.assertEqual(env["JAVA_HOME"], r"C:\工具 目录\jbr")
+            self.assertEqual((env["ALSOFT_DRIVERS"], env["SDL_AUDIO_DRIVER"]), ("null", "dummy"))
+            for key in ("SDL_VIDEODRIVER", "SDL_VIDEO_DRIVER", "VK_DRIVER_FILES", "LP_NUM_THREADS"):
+                self.assertNotIn(key, env)
+
+    def test_software_rendering_thread_budget(self):
+        with patch.dict(dev.plan.__globals__, WINDOWS=False), patch.dict(os.environ, {}, clear=True):
+            for cpus, expected in ((12, "2"), (2, "2"), (None, "1")):
+                with patch.object(os, "cpu_count", return_value=cpus):
+                    self.assertEqual(dev.environment()["LP_NUM_THREADS"], expected)
+            os.environ["LP_NUM_THREADS"] = "0"
+            self.assertEqual(dev.environment()["LP_NUM_THREADS"], "0")
+
+    def test_linux_keeps_xvfb_and_wrapper(self):
+        with patch.dict(dev.plan.__globals__, WINDOWS=False):
+            task, scene = commands("fast", "--smoke", "inventory")
+            self.assertEqual(task[0], "./gradlew")
+            self.assertNotIn("--no-daemon", task)
+            self.assertEqual(scene[:5], ["xvfb-run", "-a", "-s", "-screen 0 1920x1080x24", "./gradlew"])
+            self.assertEqual(dev.environment()["SDL_VIDEODRIVER"], "x11")
+
+    def test_windows_wrapper_arguments(self):
+        with patch.dict(os.environ, COMSPEC=r"C:\Windows\System32\cmd.exe"):
+            cmd = windows_job.command_line([r".\gradlew.bat", "--tests", "*中文 & spaces (case)"])
+            self.assertTrue(cmd.endswith(r'/s /c "".\gradlew.bat" "--tests" "*中文 & spaces (case)""'))
+            for invalid in ('a"b', "a%PATH%", "a\nb"):
+                with self.assertRaises(ValueError):
+                    windows_job.command_line([r".\gradlew.bat", "--tests", invalid])
+            self.assertEqual(windows_job.command_line(["python", "-c", '"%"']), ["python", "-c", '"%"'])
+
+    def test_windows_lock_contention_and_errors(self):
+        crt = SimpleNamespace(LK_NBLCK=2, locking=Mock(side_effect=[
+            OSError(errno.EACCES, "busy"), None, OSError(errno.EBADF, "closed"),
+        ]))
+        with patch.dict(dev.try_lock.__globals__, WINDOWS=True), patch.dict(sys.modules, msvcrt=crt), \
+                tempfile.TemporaryFile() as lock:
+            lock.write(b"x")
+            self.assertFalse(dev.try_lock(lock))
+            self.assertEqual(lock.tell(), 0)
+            self.assertTrue(dev.try_lock(lock))
+            crt.locking.assert_called_with(lock.fileno(), crt.LK_NBLCK, 1)
+            with self.assertRaises(OSError):
+                dev.try_lock(lock)
+
+    def test_windows_job_requests_kill_on_close(self):
+        kernel = Mock()
+        kernel.CreateJobObjectW.return_value = 0x100000001
+        kernel.GetCurrentProcess.return_value = -1
+        with patch.object(ctypes, "WinDLL", return_value=kernel, create=True):
+            windows_job.join_private_job()
+        handle, kind, info, size = kernel.SetInformationJobObject.call_args.args
+        self.assertEqual((handle, kind), (0x100000001, 9))
+        self.assertEqual(size, 144 if ctypes.sizeof(ctypes.c_void_p) == 8 else 112)
+        self.assertEqual(ctypes.cast(info, ctypes.POINTER(windows_job.ExtendedLimits)).contents.basic.flags, 0x2000)
+        kernel.AssignProcessToJobObject.assert_called_once_with(handle, -1)
+
+    @unittest.skipUnless(dev.WINDOWS, "requires cmd.exe")
+    def test_native_windows_entry_point(self):
+        result = subprocess.run([str(DEV.with_suffix(".cmd")), "test", "mod", "*two words", "--dry-run"],
+                                cwd=DEV.parent, capture_output=True, encoding="utf-8", check=True)
+        self.assertIn(r".\gradlew.bat", result.stdout)
+        self.assertIn('"*two words"', result.stdout)
+
+
+class Batching(unittest.TestCase):
+    worker = """
+import json, runpy, sys
+from pathlib import Path
+main = runpy.run_path(sys.argv[1])["main"]
+root = Path.cwd()
+def launch(cmd, game, dest, timeout):
+    with open("launches", "a", encoding="utf-8") as log:
+        print(json.dumps(cmd), file=log)
+    print("launched", flush=True)
+    mode = input()
+    if mode == "cancel":
+        raise KeyboardInterrupt
+    if mode == "fail":
+        (dest / "gradle.log").write_text("FAILURE: simulated")
+        return 1
+    if game:
+        (dest / "latest.log").write_text("OpenAL initialized on device No Output\\nUI_SCREEN_SMOKE_PASSED\\n")
+    reports = root / "mod/build/test-results/test"
+    reports.mkdir(parents=True, exist_ok=True)
+    for path in reports.glob("TEST-*.xml"):
+        path.unlink()
+    for i, item in enumerate(cmd):
+        if item != "--tests" or cmd[i+1] == "*MissingTest":
+            continue
+        name = cmd[i+1].lstrip("*")
+        (reports / f"TEST-{name}.xml").write_text(
+            f'<testsuite tests="1" skipped="0" errors="0" failures="0"><testcase classname="org.example.{name}"/></testsuite>')
+    (dest / "gradle.log").write_text("> Task :mod:test\\nBUILD SUCCESSFUL\\n")
+    return 0
+main.__globals__.update(ROOT=root, LOCK=root / "lock", DEVRUN=root / "devrun", launch=launch, memory_status=lambda: None)
+sys.exit(main(sys.argv[2:]))
+"""
+
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.root = Path(tmp.name)
+
+    def start(self, *args):
+        proc = subprocess.Popen([sys.executable, "-X", "utf8", "-u", "-c", self.worker, str(DEV), *args],
+                                cwd=self.root, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+                                stderr=subprocess.STDOUT, text=True, encoding="utf-8")
+        def cleanup():
+            if proc.poll() is None:
+                proc.kill()
+            proc.wait()
+            proc.stdin.close()
+            proc.stdout.close()
+        self.addCleanup(cleanup)
+        header = proc.stdout.readline()
+        self.assertTrue(header.startswith("记录 "), header)
+        return proc, Path(header.strip().split(" ", 1)[1]), proc.stdout.readline()
+
+    def finish(self, job, mode="pass", expected=0):
+        proc, folder, _ = job
+        output = proc.communicate(mode + "\n", timeout=10)[0]
+        self.assertEqual(proc.returncode, expected, output)
+        return json.loads((folder / "summary.json").read_bytes())[0]
+
+    def queued_pair(self, first, second):
+        with (self.root / "lock").open("a+b") as lock:
+            self.assertTrue(dev.try_lock(lock))
+            owner = self.start(*first)
+            self.assertIn("等待共享", owner[2])
+            follower = self.start(*second)
+            self.assertIn("合并排队", follower[2])
+        return owner, follower
+
+    @unittest.skipUnless(sys.platform == "linux", "Linux 调度器")
+    def test_only_owner_queues_before_gradle_lock(self):
+        tool = self.root / "devrun"
+        tool.write_text("#!/bin/sh\n"
+                        'test "$*" = "heavy --group academycraft --lease" || exit 1\n'
+                        'echo entered >> slots\necho waiting >&2\n'
+                        'while test ! -f release; do sleep 0.05; done\n'
+                        'echo READY\ncat >/dev/null\necho released >> slots\n')
+        tool.chmod(0o700)
+        owner = self.start("test", "mod", "*FirstTest")
+        self.assertIn("waiting", owner[2])
+        try:
+            with (self.root / "lock").open("a+b") as lock:
+                self.assertTrue(dev.try_lock(lock))
+                follower = self.start("test", "mod", "*OtherTest")
+                self.assertIn("合并排队", follower[2])
+        finally:
+            (self.root / "release").touch()
+        result = self.finish(owner)
+        self.assertEqual(result["batch_size"], 2)
+        self.assertLessEqual(result["devrun_wait_s"], result["queue_s"])
+        self.assertIn("shared_from", self.finish(follower))
+        self.assertEqual((self.root / "slots").read_text().splitlines(), ["entered", "released"])
+
+    def test_merge_and_close_before_execution(self):
+        args = ("test", "mod", "*FirstTest")
+        owner, follower = self.queued_pair(args, ("test", "mod", "*OtherTest"))
+        self.assertIn("开始", owner[0].stdout.readline())
+        self.assertIn("launched", owner[0].stdout.readline())
+        late = self.start(*args)
+        self.assertIn("等待共享", late[2])
+        result = self.finish(owner)
+        shared = self.finish(follower)
+        self.assertEqual(result["combined_filters"], ["*FirstTest", "*OtherTest"])
+        self.assertEqual(result["modules"]["mod"]["tests"], 2)
+        self.assertEqual(result["command"], shared["command"])
+        self.assertEqual(shared["requested_command"][-1], "*OtherTest")
+        self.assertEqual(shared["elapsed_s"], 0)
+        self.assertEqual(Path(shared["shared_from"]), owner[1] / "test")
+        self.assertEqual(self.finish(late)["batch_size"], 1)
+        self.assertEqual(len((self.root / "launches").read_text().splitlines()), 2)
+
+    def test_smoke_shares_verified_artifacts(self):
+        owner, follower = self.queued_pair(["smoke", "screen"], ["smoke", "screen"])
+        self.assertEqual(self.finish(owner)["no_output"], 1)
+        shared = self.finish(follower)
+        self.assertEqual(shared["no_output"], 1)
+        self.assertTrue((Path(shared["shared_from"]) / "latest.log").is_file())
+        self.assertEqual(len((self.root / "launches").read_text().splitlines()), 1)
+
+    def test_mixed_patterns_cannot_mask_no_match(self):
+        owner, follower = self.queued_pair(["test", "mod", "*FirstTest"], ["test", "mod", "*MissingTest"])
+        for job in (owner, follower):
+            self.assertIn("MissingTest", self.finish(job, expected=1)["error"])
+
+    def test_shared_failure_and_fresh_retry(self):
+        args = ["test", "mod", "*FirstTest"]
+        owner, follower = self.queued_pair(args, args)
+        self.assertIn("simulated", self.finish(owner, "fail", 1)["error"])
+        self.assertIn("simulated", self.finish(follower, expected=1)["error"])
+        self.assertTrue(self.finish(self.start(*args))["passed"])
+
+    def test_owner_interruption_does_not_cancel_follower(self):
+        args = ["test", "mod", "*FirstTest"]
+        owner, follower = self.queued_pair(args, args)
+        self.finish(owner, "cancel", 130)
+        self.assertNotIn("shared_from", self.finish(follower))
+
+    def test_dead_owner_before_lock_is_replaced(self):
+        args = ["test", "mod", "*FirstTest"]
+        with (self.root / "lock").open("a+b") as lock:
+            self.assertTrue(dev.try_lock(lock))
+            owner = self.start(*args)
+            owner[0].kill()
+            owner[0].wait()
+            retry = self.start(*args)
+            self.assertIn("等待共享", retry[2])
+        self.assertTrue(self.finish(retry)["passed"])
+
+    def test_independent_and_forced_runs_never_join(self):
+        args = ["test", "mod", "*FirstTest"]
+        for option in ("--solo", "--rerun"):
+            with (self.root / "lock").open("a+b") as lock:
+                self.assertTrue(dev.try_lock(lock))
+                jobs = [self.start(*args, option) for _ in range(2)]
+                for job in jobs:
+                    self.assertIn("等待共享", job[2])
+                    job[0].stdin.write("pass\n")
+                    job[0].stdin.flush()
+            for job in jobs:
+                self.assertNotIn("shared_from", self.finish(job))
+
+    def test_grouping_respects_environment_and_scope(self):
+        def key(pattern, timeout=1, module="mod", **env):
+            return batch.group(commands("test", module, pattern)[0], "test", timeout, env)[0]
+        base = key("*FirstTest")
+        self.assertEqual(base, key("*OtherTest", CODEX_THREAD_ID="second"))
+        self.assertNotEqual(base, key("*FirstTest", JAVA_HOME="different"))
+        self.assertNotEqual(base, key("*FirstTest", timeout=2))
+        self.assertNotEqual(base, key("*FirstTest", module="addon"))
+        self.assertNotEqual(base, key("*FirstTest.method"))
+        self.assertNotEqual(key("*A.method"), key("*B.method"))
+        self.assertNotEqual(key("*FirstTest"), key("--rerun"))
+
+
+class LocalExecution(unittest.TestCase):
+    def test_pressure_releases_lock_and_checks_again_before_sealing(self):
+        seal = Mock()
+        def outside_lock(seconds):
+            with self.lock.open("a+b") as probe:
+                self.assertTrue(dev.try_lock(probe))
+            seal.assert_not_called()
+        samples = Mock(side_effect=[(1000, 0), (3200, 5), (4200, 0), (2800, 0)])
+        result = {}
+        with patch.dict(dev.validation_lock.__wrapped__.__globals__, memory_status=samples), \
+                patch.object(time, "sleep", side_effect=outside_lock) as sleep, \
+                contextlib.redirect_stdout(io.StringIO()):
+            with dev.validation_lock("test", False, result, time.monotonic(), seal):
+                seal.assert_called_once()
+                with self.lock.open("a+b") as probe:
+                    self.assertFalse(dev.try_lock(probe))
+        self.assertEqual([call.args[0] for call in sleep.call_args_list], [2, 4])
+        self.assertEqual(result["available_mib"], 2800)
+
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.root = Path(tmp.name) / "本地 验证"
+        self.root.mkdir()
+        self.lock = self.root / "lock"
+        self.game = self.root / "game"
+        self.log = self.game / "logs/latest.log"
+        self.log.parent.mkdir(parents=True)
+        self.dest = self.root / "report"
+        self.dest.mkdir()
+        scope = patch.dict(dev.main.__globals__, ROOT=self.root, LOCK=self.lock, DEVRUN=self.root / "devrun",
+                           memory_status=lambda: None)
+        scope.start()
+        self.addCleanup(scope.stop)
+
+    def run_scene(self, code, name="screen", timeout=4):
+        script = ("from pathlib import Path\nimport time, os\nlog = Path('game/logs/latest.log')\n"
+                  "assert os.environ['ALSOFT_DRIVERS'] == 'null' and os.environ['SDL_AUDIO_DRIVER'] == 'dummy'\n"
+                  + code + "\nprint('BUILD SUCCESSFUL')\n")
+        with contextlib.redirect_stdout(io.StringIO()):
+            return dev.execute([sys.executable, "-c", script], (name, self.game), self.dest, {},
+                               dev.parse(["smoke", name, "--timeout", str(timeout)]))
+
+    def test_dry_run_does_not_create_reports(self):
+        with contextlib.redirect_stdout(io.StringIO()):
+            self.assertEqual(dev.main(["smoke", "ui", "--dry-run"]), 0)
+        self.assertFalse(self.lock.exists())
+        self.assertFalse((self.root / "build").exists())
+
+    @unittest.skipUnless(sys.platform == "linux", "Linux 调度器")
+    def test_rejected_slot_stops_before_gradle(self):
+        tool = self.root / "devrun"
+        tool.write_text("#!/bin/sh\nexit 2\n")
+        tool.chmod(0o700)
+        with self.assertRaisesRegex(ValueError, "devrun"):
+            self.run_scene("pass")
+        self.assertFalse(self.lock.exists())
+        self.assertFalse((self.dest / "gradle.log").exists())
+
+    def test_no_success_from_stale_or_appended_log(self):
+        self.log.write_text(QUIET + "UI_SCREEN_SMOKE_PASSED\n")
+        for code in ("pass", f"log.open('a').write({QUIET!r})"):
+            with self.assertRaises(ValueError):
+                self.run_scene(code)
+
+    def test_replaced_log_and_split_lines(self):
+        self.log.write_text("OpenAL initialized on device Previous\n")
+        code = ("log.write_text('OpenAL initialized on device No')\ntime.sleep(.3)\n"
+                "log.open('a').write(' Output\\nUI_SCREEN_SMOKE_PASSED\\n')")
+        self.assertIn("No Output", self.run_scene(code))
+        self.assertNotIn("Previous", (self.dest / "latest.log").read_text())
+
+    def test_unchanged_log_is_not_reread_during_startup(self):
+        self.log.write_text(QUIET + "UI_SCREEN_SMOKE_PASSED\n")
+        reader = Mock(wraps=dev.read_log)
+        with patch.dict(dev.launch.__globals__, read_log=reader), self.assertRaises(ValueError):
+            self.run_scene("time.sleep(.65)")
+        self.assertEqual(reader.call_count, 2)
+
+    def test_unsafe_reload_stopped_immediately(self):
+        bad = QUIET + "OpenAL initialized on device Speakers\n"
+        child = ("import runpy,time\nfrom pathlib import Path\nlock = open('child.lock', 'a+b')\n"
+                 f"assert runpy.run_path({str(DEV)!r})['try_lock'](lock)\n"
+                 "Path('ready').touch()\ntime.sleep(10)")
+        script = ("import subprocess,sys\n"
+                  f"subprocess.Popen([sys.executable, '-c', {child!r}])\n"
+                  "while not Path('ready').exists(): time.sleep(.01)\n"
+                  f"log.write_text({bad!r})\ntime.sleep(10)")
+        with self.assertRaisesRegex(ValueError, "Speakers"):
+            self.run_scene(script)
+        self.assertEqual((self.dest / "latest.log").read_text(), bad)
+        with self.lock.open("a+b") as lock:
+            self.assertTrue(dev.try_lock(lock))
+        with (self.root / "child.lock").open("a+b") as lock:
+            deadline = time.monotonic() + 1
+            while not dev.try_lock(lock):
+                self.assertLess(time.monotonic(), deadline, "子进程仍持有文件锁")
+                time.sleep(.02)
+
+    @unittest.skipUnless(dev.WINDOWS, "requires cmd.exe")
+    def test_gradle_batch_receives_quoted_filter_and_propagates_exit_code(self):
+        batch = self.root / "gradlew.bat"
+        batch.write_bytes(b'@echo off\r\necho %1 %2\r\nexit /b 17\r\n')
+        code = dev.launch([r".\gradlew.bat", "--tests", "*two words & filter"], None, self.dest, 5)
+        self.assertEqual(code, 17)
+        self.assertIn('"--tests" "*two words & filter"', (self.dest / "gradle.log").read_text())
+
+    def test_timeout(self):
+        with self.assertRaises(TimeoutError):
+            self.run_scene("time.sleep(10)", timeout=1)
+
+    def test_windows_interrupt_stops_only_the_job_runner(self):
+        with patch.dict(dev.launch.__globals__, WINDOWS=True), \
+                patch.object(subprocess, "CREATE_NEW_PROCESS_GROUP", 512, create=True), \
+                patch.object(subprocess, "Popen") as spawn:
+            process = spawn.return_value
+            process.poll.side_effect = KeyboardInterrupt
+            cmd = dev.gradle_command()
+            with self.assertRaises(KeyboardInterrupt):
+                dev.launch(cmd, self.game, self.dest, 5)
+        self.assertEqual(spawn.call_args.args[0], [sys.executable, "-X", "utf8", str(dev.WINDOWS_JOB), *cmd])
+        self.assertEqual(spawn.call_args.kwargs["creationflags"], 512)
+        self.assertNotIn("start_new_session", spawn.call_args.kwargs)
+        process.kill.assert_called_once_with()
+        process.wait.assert_called_once_with()
+
+    def test_json_freshness_and_frames(self):
+        file = self.game / "inventory.json"
+        file.write_text('[{"frame":1}]')
+        os.utime(file, (1, 1))
+        log = QUIET + "UI_INVENTORY_SMOKE_PASSED\n"
+        with self.assertRaisesRegex(ValueError, "当次采样"):
+            self.run_scene(f"log.write_text({log!r})", "inventory")
+        file.write_text('[{"frame":1},{"frame":3}]')
+        with self.assertRaisesRegex(ValueError, "帧顺序"):
+            dev.verify_samples("inventory", file, log)
+        file.write_text('[{"frame":1},{"frame":2}]')
+        with self.assertRaisesRegex(ValueError, "采样与日志"):
+            dev.verify_samples("inventory", file, log.rstrip() + " readbacks=8")
+        self.assertEqual(dev.verify_samples("inventory", file, log.rstrip() + " readbacks=2"), 2)
+
+    def test_marker_does_not_override_crash(self):
+        log = QUIET + "UI_SCREEN_SMOKE_PASSED\n"
+        with self.assertRaisesRegex(ValueError, "SIGSEGV"):
+            self.run_scene(f"log.write_text({log!r})\nprint('#  SIGSEGV (0xb)')\nraise SystemExit(134)")
+
+    def test_sample_trials_and_reload_baseline(self):
+        file = self.game / "noise-a.json"
+        file.write_text('{"samples":[{"frameId":101},{"frameId":102}]}')
+        log = "".join(f"UI_SAMPLE_TRIAL run-{i} cpuNanos=0\n" for i in range(12))
+        log += "UI_SAMPLE_PASSED trials=12 roots=1 frames=2"
+        self.assertEqual(len(dev.samples("strikes", log)), 12)
+        self.assertEqual(dev.verify_samples("strikes", file, log), 2)
+        with self.assertRaises(ValueError):
+            dev.samples("scroll", log)
+        file.write_text('[{"frame":1},{"frame":60}]')
+        self.assertEqual(dev.verify_samples("reload", file, "UI_RELOAD_SMOKE_PASSED rounds=1"), 2)
+
+    def test_test_results_scoped_by_task(self):
+        for task, count in (("fastTest", 2), ("test", 7)):
+            base = self.root / "mod/build/test-results" / task
+            base.mkdir(parents=True)
+            (base / "TEST-example.xml").write_text(
+                f'<testsuite tests="{count}" skipped="1" failures="0" errors="0"/>')
+        since = time.time_ns() + 1000000000
+        summary = dev.summarize_tests("> Task :mod:testClasses\n> Task :mod:fastTest FROM-CACHE\n", since)
+        self.assertEqual(summary["mod"], dict(tests=2, skipped=1, failures=0, errors=0, state="FROM-CACHE"))
+        with self.assertRaises(ValueError):
+            dev.summarize_tests("> Task :mod:test SKIPPED", since)
+        with self.assertRaises(ValueError):
+            dev.summarize_tests("> Task :addon:test", since)
+        with self.assertRaisesRegex(ValueError, "旧报告"):
+            dev.summarize_tests("> Task :mod:test", since)
+
+    def test_interrupted_before_acquiring_lock(self):
+        result = {}
+        with patch.dict(dev.execute.__globals__, try_lock=Mock(return_value=False),
+                        wait_for_lock=Mock(side_effect=KeyboardInterrupt)), contextlib.redirect_stdout(io.StringIO()):
+            with self.assertRaises(KeyboardInterrupt):
+                dev.execute([], None, self.dest, result, dev.parse(["compile"]))
+        self.assertIn("queue_s", result)
+        self.assertNotIn("elapsed_s", result)
+        self.assertFalse((self.dest / "gradle.log").exists())
+
+    def test_queue_measured_separately(self):
+        script = ("import runpy,sys,time\nlock = open(sys.argv[2], 'a+b')\n"
+                  "assert runpy.run_path(sys.argv[1])['try_lock'](lock)\n"
+                  "print('locked', flush=True)\ntime.sleep(.4)")
+        with subprocess.Popen([sys.executable, "-c", script, str(DEV), str(self.lock)],
+                              stdout=subprocess.PIPE) as holder:
+            self.assertEqual(holder.stdout.readline().strip(), b"locked")
+            result = {}
+            with contextlib.redirect_stdout(io.StringIO()):
+                dev.execute([sys.executable, "-c", "print('BUILD SUCCESSFUL')"], None, self.dest, result,
+                            dev.parse(["compile"]))
+            self.assertEqual(holder.wait(), 0)
+            self.assertGreaterEqual(result["queue_s"], .2)
+
+
+if __name__ == "__main__":
+    unittest.main()

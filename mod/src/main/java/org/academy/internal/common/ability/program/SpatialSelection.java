@@ -27,13 +27,13 @@ import java.util.Optional;
 import java.util.function.Predicate;
 
 final class SpatialSelection implements Predicate<Entity> {
+    final int branch;
+    private final List<Predicate<BlockState>> palette = new ArrayList<>();
     private Class<? extends Entity> entityClass = Entity.class;
     private Predicate<Entity> entities = entity -> true;
     private Predicate<BlockTarget> blocks = block -> true;
     private Predicate<ProgramStructureReference> structures = structure -> true;
     private boolean filteredBlocks;
-    private final List<Predicate<BlockState>> palette = new ArrayList<>();
-    final int branch;
 
     SpatialSelection(int branch) {
         this.branch = branch;
@@ -41,6 +41,63 @@ final class SpatialSelection implements Predicate<Entity> {
 
     static SpatialSelection forQuery(ProgramVmContext context) {
         return context.selection != null ? context.selection : new SpatialSelection(context.nodeId());
+    }
+
+    static List<? extends Entity> local(ServerPlayer actor, AABB box, Predicate<Entity> selection, Predicate<Entity> accepts) {
+        if (selection instanceof SpatialSelection query && query.entityClass != Entity.class) {
+            if (query.entityClass == Player.class) {
+                return actor.level().players().stream().filter(e -> e != actor && box.intersects(e.getBoundingBox())
+                        && selection.test(e) && accepts.test(e)).toList();
+            }
+            return actor.level().getEntitiesOfClass(query.entityClass, box,
+                    e -> e != actor && selection.test(e) && accepts.test(e));
+        }
+        return actor.level().getEntities(actor, box, selection.and(accepts));
+    }
+
+    static Optional<Chain> chain(CompiledProgram program, CompiledNode end) {
+        var node = end;
+        var filters = new ArrayList<CompiledNode>();
+        String domain = "";
+        String output = "";
+        while (node.typeId().getNamespace().equals("academy")) {
+            var path = ProgramFactorCatalog.source(node.typeId()).getPath();
+            if (path.equals("program/core/query/phase_origin") && output.equals("targets")
+                    && (domain.isEmpty() || domain.equals("entity"))) {
+                return Optional.of(new Chain(node, output, filters.reversed()));
+            }
+            if (path.equals("program/core/query/factor_nearby") || path.equals("program/core/query/factor_box_targets")
+                    || path.equals("program/core/query/crosshair_region") && output.equals("region_targets")) {
+                if (filters.isEmpty() || !(node.configuration() instanceof ProgramFactorSpatialNodes.BoxConfiguration config)
+                        || !domain.isEmpty() && !domain.equals(config.kind())) break;
+                return Optional.of(new Chain(node, output, filters.reversed()));
+            }
+            var kind = switch (path) {
+                case "program/core/filter/factor_entity_type", "program/core/filter/factor_health",
+                     "program/core/filter/factor_max_health", "program/core/filter/hostile_factor",
+                     "program/core/filter/entity/alive", "program/core/filter/entity/exact",
+                     "program/core/filter/entity/allied_to", "program/core/filter/entity/hostile_to",
+                     "program/core/filter/entity/last_damaged_by", "program/core/filter/factor_spatial_immunity" ->
+                        "entity";
+                case "program/core/filter/factor_block_hardness", "program/core/filter/factor_block_tag",
+                     "program/core/filter/block/exact", "program/core/filter/chargeable_factor" -> "block";
+                case "program/core/filter/structure/source", "program/core/filter/structure/valid",
+                     "program/core/filter/structure/blocks" -> "structure";
+                case "program/core/filter/factor_distance" -> domain;
+                default -> null;
+            };
+            if (kind == null || !domain.isEmpty() && !domain.equals(kind)) break;
+            domain = kind;
+            var port = node.schema().inputs().stream().filter(input -> input.type().equals(ProgramValueTypes.FACTOR_COLLECTION))
+                    .findFirst().orElse(null);
+            if (port == null) break;
+            var sources = program.inputs(node.id(), port.name());
+            if (sources.size() != 1 || filters.size() >= program.nodes().size()) break;
+            filters.add(node);
+            output = sources.getFirst().port();
+            node = program.nodes().get(sources.getFirst().nodeId());
+        }
+        return Optional.empty();
     }
 
     void type(String name) {
@@ -72,18 +129,6 @@ final class SpatialSelection implements Predicate<Entity> {
 
     Class<? extends Entity> entityClass() {
         return entityClass;
-    }
-
-    static List<? extends Entity> local(ServerPlayer actor, AABB box, Predicate<Entity> selection, Predicate<Entity> accepts) {
-        if (selection instanceof SpatialSelection query && query.entityClass != Entity.class) {
-            if (query.entityClass == Player.class) {
-                return actor.level().players().stream().filter(e -> e != actor && box.intersects(e.getBoundingBox())
-                        && selection.test(e) && accepts.test(e)).toList();
-            }
-            return actor.level().getEntitiesOfClass(query.entityClass, box,
-                    e -> e != actor && selection.test(e) && accepts.test(e));
-        }
-        return actor.level().getEntities(actor, box, selection.and(accepts));
     }
 
     void entity(Predicate<Entity> condition) {
@@ -128,49 +173,6 @@ final class SpatialSelection implements Predicate<Entity> {
         return structures.test(structure);
     }
 
-    record Chain(CompiledNode query, String output, List<CompiledNode> filters) {}
-
-    static Optional<Chain> chain(CompiledProgram program, CompiledNode end) {
-        var node = end;
-        var filters = new ArrayList<CompiledNode>();
-        String domain = "";
-        String output = "";
-        while (node.typeId().getNamespace().equals("academy")) {
-            var path = ProgramFactorCatalog.source(node.typeId()).getPath();
-            if (path.equals("program/core/query/phase_origin") && output.equals("targets")
-                    && (domain.isEmpty() || domain.equals("entity"))) {
-                return Optional.of(new Chain(node, output, filters.reversed()));
-            }
-            if (path.equals("program/core/query/factor_nearby") || path.equals("program/core/query/factor_box_targets")
-                    || path.equals("program/core/query/crosshair_region") && output.equals("region_targets")) {
-                if (filters.isEmpty() || !(node.configuration() instanceof ProgramFactorSpatialNodes.BoxConfiguration config)
-                        || !domain.isEmpty() && !domain.equals(config.kind())) break;
-                return Optional.of(new Chain(node, output, filters.reversed()));
-            }
-            var kind = switch (path) {
-                case "program/core/filter/factor_entity_type", "program/core/filter/factor_health",
-                     "program/core/filter/factor_max_health", "program/core/filter/hostile_factor",
-                     "program/core/filter/entity/alive", "program/core/filter/entity/exact",
-                     "program/core/filter/entity/allied_to", "program/core/filter/entity/hostile_to",
-                     "program/core/filter/entity/last_damaged_by", "program/core/filter/factor_spatial_immunity" -> "entity";
-                case "program/core/filter/factor_block_hardness", "program/core/filter/factor_block_tag",
-                     "program/core/filter/block/exact", "program/core/filter/chargeable_factor" -> "block";
-                case "program/core/filter/structure/source", "program/core/filter/structure/valid",
-                     "program/core/filter/structure/blocks" -> "structure";
-                case "program/core/filter/factor_distance" -> domain;
-                default -> null;
-            };
-            if (kind == null || !domain.isEmpty() && !domain.equals(kind)) break;
-            domain = kind;
-            var port = node.schema().inputs().stream().filter(input -> input.type().equals(ProgramValueTypes.FACTOR_COLLECTION))
-                    .findFirst().orElse(null);
-            if (port == null) break;
-            var sources = program.inputs(node.id(), port.name());
-            if (sources.size() != 1 || filters.size() >= program.nodes().size()) break;
-            filters.add(node);
-            output = sources.getFirst().port();
-            node = program.nodes().get(sources.getFirst().nodeId());
-        }
-        return Optional.empty();
+    record Chain(CompiledNode query, String output, List<CompiledNode> filters) {
     }
 }

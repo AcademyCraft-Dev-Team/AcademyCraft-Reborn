@@ -3,7 +3,6 @@ package org.academy.api.common.ability.program;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.MapCodec;
 import net.minecraft.resources.Identifier;
-import org.academy.api.common.ability.program.*;
 
 import java.util.ArrayList;
 import java.util.LinkedHashSet;
@@ -11,7 +10,29 @@ import java.util.List;
 import java.util.Map;
 import java.util.function.Predicate;
 
-public record ProgramImmunityFilter(Identifier category) implements ProgramNodeType<ProgramImmunityFilter.Configuration> {
+public record ProgramImmunityFilter(
+        Identifier category) implements ProgramNodeType<ProgramImmunityFilter.Configuration> {
+    public static ProgramNodeStep execute(ProgramInputView inputs, Predicate<Object> protectedTarget) {
+        return execute(inputs, target -> true, protectedTarget);
+    }
+
+    public static ProgramNodeStep execute(ProgramInputView inputs, Predicate<Object> eligible,
+                                          Predicate<Object> protectedTarget) {
+        var values = (List<?>) inputs.requireCompatible("entities", ProgramValueTypes.ENTITY_SET).value();
+        var admitted = new ArrayList<>();
+        var immune = new ArrayList<>();
+        for (var entity : new LinkedHashSet<>(values)) {
+            if (!eligible.test(entity)) continue;
+            if (protectedTarget.test(entity)) immune.add(entity);
+            else admitted.add(entity);
+        }
+        return ProgramNodeStep.data(Map.of(
+                "entities", new ProgramValue<>(ProgramValueTypes.ENTITY_SET, List.copyOf(admitted)),
+                "immune_entities", new ProgramValue<>(ProgramValueTypes.ENTITY_SET, List.copyOf(immune)),
+                "result", new ProgramValue<>(ProgramValueTypes.BOOLEAN, !immune.isEmpty())
+        ));
+    }
+
     @Override
     public Codec<Configuration> configurationCodec() {
         return MapCodec.unit(Configuration.INSTANCE).codec();
@@ -47,27 +68,6 @@ public record ProgramImmunityFilter(Identifier category) implements ProgramNodeT
     @Override
     public ProgramNodeScope scope() {
         return ProgramNodeScope.category(category);
-    }
-
-    public static ProgramNodeStep execute(ProgramInputView inputs, Predicate<Object> protectedTarget) {
-        return execute(inputs, target -> true, protectedTarget);
-    }
-
-    public static ProgramNodeStep execute(ProgramInputView inputs, Predicate<Object> eligible,
-                                          Predicate<Object> protectedTarget) {
-        var values = (List<?>) inputs.requireCompatible("entities", ProgramValueTypes.ENTITY_SET).value();
-        var admitted = new ArrayList<>();
-        var immune = new ArrayList<>();
-        for (var entity : new LinkedHashSet<>(values)) {
-            if (!eligible.test(entity)) continue;
-            if (protectedTarget.test(entity)) immune.add(entity);
-            else admitted.add(entity);
-        }
-        return ProgramNodeStep.data(Map.of(
-                "entities", new ProgramValue<>(ProgramValueTypes.ENTITY_SET, List.copyOf(admitted)),
-                "immune_entities", new ProgramValue<>(ProgramValueTypes.ENTITY_SET, List.copyOf(immune)),
-                "result", new ProgramValue<>(ProgramValueTypes.BOOLEAN, !immune.isEmpty())
-        ));
     }
 
     public enum Configuration {

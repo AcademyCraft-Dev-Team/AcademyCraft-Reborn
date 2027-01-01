@@ -18,6 +18,20 @@ import java.util.concurrent.ConcurrentHashMap;
 public final class DynamicShaderSource implements ShaderSource {
     private final Map<String, String> sources = new ConcurrentHashMap<>();
 
+    private static String sha256(String source) {
+        try {
+            var digest = MessageDigest.getInstance("SHA-256");
+            var bytes = digest.digest(source.getBytes(StandardCharsets.UTF_8));
+            var sb = new StringBuilder(bytes.length * 2);
+            for (var b : bytes) {
+                sb.append(Character.forDigit((b >> 4) & 0xF, 16)).append(Character.forDigit(b & 0xF, 16));
+            }
+            return sb.toString();
+        } catch (NoSuchAlgorithmException e) {
+            throw new IllegalStateException("SHA-256 unavailable", e);
+        }
+    }
+
     /**
      * 注册源码，返回其唯一 Identifier（内容哈希，相同源码去重）。
      */
@@ -40,19 +54,5 @@ public final class DynamicShaderSource implements ShaderSource {
 
     @Override
     public void close() {
-    }
-
-    private static String sha256(String source) {
-        try {
-            var digest = MessageDigest.getInstance("SHA-256");
-            var bytes = digest.digest(source.getBytes(StandardCharsets.UTF_8));
-            var sb = new StringBuilder(bytes.length * 2);
-            for (var b : bytes) {
-                sb.append(Character.forDigit((b >> 4) & 0xF, 16)).append(Character.forDigit(b & 0xF, 16));
-            }
-            return sb.toString();
-        } catch (NoSuchAlgorithmException e) {
-            throw new IllegalStateException("SHA-256 unavailable", e);
-        }
     }
 }

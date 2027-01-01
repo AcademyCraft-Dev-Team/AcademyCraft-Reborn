@@ -8,7 +8,8 @@ import org.academy.api.common.ability.sovereignty.ControlSovereignty;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 public final class SovereigntyGate {
-    private SovereigntyGate() {}
+    private SovereigntyGate() {
+    }
 
     public static boolean permitCancel(CallbackInfo callback, String source, String site, Object self) {
         if (!callback.isCancelled()) return false;

@@ -1,7 +1,5 @@
 import java.security.MessageDigest
-import java.util.Base64
-import java.util.HexFormat
-import org.gradle.api.file.DuplicatesStrategy
+import java.util.*
 
 plugins {
     alias(libs.plugins.idea)
@@ -31,6 +29,7 @@ val detectedPlatform = providers.provider {
                 || vm == "art"
                 || System.getProperty("java.vendor", "").contains("android", true)
                 || System.getProperty("java.runtime.name", "").contains("android", true) -> "android"
+
         os.startsWith("linux") -> "linux"
         os.startsWith("mac") || os.startsWith("darwin") -> "macos"
         else -> "unsupported"
@@ -97,8 +96,10 @@ val androidNdk = if (family == "android") {
 val nativePhysicsRoot = layout.projectDirectory.dir("academy_physics").asFile
 val nativePhysicsBuild = layout.buildDirectory.dir("native-physics").get().asFile
 val cargoDir = nativePhysicsBuild.resolve("cargo")
-val rustupCargo = File(System.getProperty("user.home"),
-    ".cargo/bin/" + if (family == "windows") "cargo.exe" else "cargo")
+val rustupCargo = File(
+    System.getProperty("user.home"),
+    ".cargo/bin/" + if (family == "windows") "cargo.exe" else "cargo"
+)
 val cargo = providers.gradleProperty("academyCargo").getOrElse(
     if (rustupCargo.isFile) rustupCargo.absolutePath else "cargo"
 )
@@ -111,6 +112,7 @@ val rustVersion = providers.exec {
     commandLine(rustc, "--version")
 }.standardOutput.asText.map { it.split(' ')[1] }
 val cargoOffline = providers.gradleProperty("academyCargoOffline").orElse("false").get().toBoolean()
+val nativeJobs = gradle.startParameter.maxWorkerCount.toString()
 val physicsSources = files(
     listOf("Cargo.toml", "Cargo.lock", "rust-toolchain.toml", "ABI.md").map(nativePhysicsRoot::resolve),
     fileTree(nativePhysicsRoot.resolve("src")) { include("**/*.rs") },
@@ -118,6 +120,7 @@ val physicsSources = files(
 
 fun Exec.configureCargo(vararg args: String) {
     workingDir(nativePhysicsRoot)
+    environment("CARGO_BUILD_JOBS", providers.environmentVariable("CARGO_BUILD_JOBS").getOrElse(nativeJobs))
     val path = buildList {
         if (cargoBin != null) add(cargoBin.absolutePath)
         if (androidNdk != null) {
@@ -266,9 +269,9 @@ val cmakeConfigureArgs = buildList {
             add("-DCMAKE_OSX_ARCHITECTURES=${if (cpu == "aarch64") "arm64" else "x86_64"}")
         }
         val javaHome = (
-            System.getenv("JAVA_HOME")?.takeIf(String::isNotBlank)
-                ?: System.getProperty("java.home")
-        ).replace('\\', '/')
+                System.getenv("JAVA_HOME")?.takeIf(String::isNotBlank)
+                    ?: System.getProperty("java.home")
+                ).replace('\\', '/')
         add("-DJAVA_HOME=$javaHome")
     }
 }
@@ -289,7 +292,8 @@ val buildAcademyMsdfgen = tasks.register<Exec>("buildAcademyMsdfgen") {
     dependsOn(configureAcademyMsdfgen)
     workingDir(msdfSource)
     commandLine(
-        cmake, "--build", msdfBuild.absolutePath, "--config", "Release", "--parallel"
+        cmake, "--build", msdfBuild.absolutePath, "--config", "Release",
+        "--parallel", providers.environmentVariable("CMAKE_BUILD_PARALLEL_LEVEL").getOrElse(nativeJobs)
     )
     inputs.dir(msdfSource)
     inputs.dir(rootProject.file("thirdparty/msdfgen"))

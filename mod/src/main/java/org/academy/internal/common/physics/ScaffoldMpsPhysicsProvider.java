@@ -14,9 +14,13 @@ public final class ScaffoldMpsPhysicsProvider implements PhysicsProvider {
             Readiness.SCAFFOLD_UNAVAILABLE, Set.of(), EnumSet.allOf(Capability.class),
             "mps_adapter_unimplemented;planned_capabilities_are_not_verified");
 
-    @Override public Descriptor descriptor() { return DESCRIPTOR; }
+    @Override
+    public Descriptor descriptor() {
+        return DESCRIPTOR;
+    }
 
-    @Override public PhysicsResult<World> openWorld(WorldRequest request) {
+    @Override
+    public PhysicsResult<World> openWorld(WorldRequest request) {
         Objects.requireNonNull(request, "request");
         return PhysicsResult.rejected(PhysicsResult.Status.UNSUPPORTED, "mps_adapter_unimplemented");
     }

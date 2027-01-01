@@ -26,13 +26,13 @@ public record NativePhysicsArtifact(Path library, Path manifest, String sha256, 
     public static final String CONVENTIONAL_DIRECTORY = "academy/native_physics";
     public static final String MANIFEST_FILE_NAME = "academy_physics.properties";
     public static final String BUNDLED_DIRECTORY = "/academy/native_physics/";
-    private static volatile @Nullable NativePhysicsArtifact bundledArtifact;
     private static final String FORMAT = "academy-native-physics-v1";
     private static final int MAX_MANIFEST_BYTES = 16_384;
     private static final long MAX_LIBRARY_BYTES = 64L * 1024 * 1024;
     private static final int BASE64_LIMIT = (int) (MAX_LIBRARY_BYTES * 3 / 2);
     private static final Set<String> FIELDS = Set.of("format", "abi", "engine", "platform", "sha256", "library",
             "rustVersion", "sourceSha256", "target");
+    private static volatile @Nullable NativePhysicsArtifact bundledArtifact;
 
     public static NativePhysicsArtifact configured() throws IOException {
         return configuredOrBundled(null);
@@ -62,16 +62,13 @@ public record NativePhysicsArtifact(Path library, Path manifest, String sha256, 
                 || present(System.getenv(HOME_ENVIRONMENT)) != null;
     }
 
-    boolean isBundled() {
-        return equals(bundledArtifact);
-    }
-
     public static synchronized @Nullable NativePhysicsArtifact bundled() throws IOException {
         var platform = currentPlatform();
         var cached = bundledArtifact;
         if (cached != null && cached.platform.equals(platform)) {
             var verified = verify(cached.library, cached.manifest, platform);
-            if (!cached.equals(verified)) throw new IOException("Bundled native physics artifact changed after extraction");
+            if (!cached.equals(verified))
+                throw new IOException("Bundled native physics artifact changed after extraction");
             return cached;
         }
         var root = BUNDLED_DIRECTORY + platform + "/";
@@ -82,7 +79,8 @@ public record NativePhysicsArtifact(Path library, Path manifest, String sha256, 
             if (stream == null) return null;
             manifestBytes = stream.readNBytes(MAX_MANIFEST_BYTES + 1);
         }
-        if (manifestBytes.length > MAX_MANIFEST_BYTES) throw new IOException("Bundled native physics manifest is too large");
+        if (manifestBytes.length > MAX_MANIFEST_BYTES)
+            throw new IOException("Bundled native physics manifest is too large");
         byte[] libraryBytes;
         try (var encoded = NativePhysicsArtifact.class.getResourceAsStream(libraryResource + ".b64")) {
             if (encoded != null) {
@@ -96,7 +94,8 @@ public record NativePhysicsArtifact(Path library, Path manifest, String sha256, 
                 }
             } else {
                 try (var stream = NativePhysicsArtifact.class.getResourceAsStream(libraryResource)) {
-                    if (stream == null) throw new IOException("Bundled native physics library is missing: " + libraryResource);
+                    if (stream == null)
+                        throw new IOException("Bundled native physics library is missing: " + libraryResource);
                     libraryBytes = stream.readNBytes((int) MAX_LIBRARY_BYTES + 1);
                 }
             }
@@ -218,7 +217,8 @@ public record NativePhysicsArtifact(Path library, Path manifest, String sha256, 
         if (!Files.isRegularFile(libraryPath) || !Files.isRegularFile(manifestPath)) {
             throw new IOException("Native physics library and manifest must be regular files");
         }
-        if (Files.size(manifestPath) > MAX_MANIFEST_BYTES) throw new IOException("Native physics manifest is too large");
+        if (Files.size(manifestPath) > MAX_MANIFEST_BYTES)
+            throw new IOException("Native physics manifest is too large");
         byte[] content;
         try (var stream = Files.newInputStream(manifestPath)) {
             content = stream.readNBytes(MAX_MANIFEST_BYTES + 1);
@@ -251,7 +251,8 @@ public record NativePhysicsArtifact(Path library, Path manifest, String sha256, 
             throw new IOException("Invalid native physics manifest provenance for " + platform);
         }
         var actualDigest = digest(libraryPath);
-        if (!actualDigest.equalsIgnoreCase(expectedDigest)) throw new IOException("Native physics artifact SHA-256 mismatch");
+        if (!actualDigest.equalsIgnoreCase(expectedDigest))
+            throw new IOException("Native physics artifact SHA-256 mismatch");
         return new NativePhysicsArtifact(libraryPath, manifestPath, actualDigest, platform);
     }
 
@@ -268,7 +269,8 @@ public record NativePhysicsArtifact(Path library, Path manifest, String sha256, 
             int read;
             while ((read = input.read(buffer)) != -1) {
                 bytes += read;
-                if (bytes > MAX_LIBRARY_BYTES) throw new IOException("Native physics library exceeds artifact size limit");
+                if (bytes > MAX_LIBRARY_BYTES)
+                    throw new IOException("Native physics library exceeds artifact size limit");
                 digest.update(buffer, 0, read);
             }
         }
@@ -285,7 +287,8 @@ public record NativePhysicsArtifact(Path library, Path manifest, String sha256, 
             int read;
             while ((read = input.read(buffer)) != -1) {
                 bytes += read;
-                if (bytes > MAX_LIBRARY_BYTES) throw new IOException("Native physics private copy exceeds artifact size limit");
+                if (bytes > MAX_LIBRARY_BYTES)
+                    throw new IOException("Native physics private copy exceeds artifact size limit");
                 output.write(buffer, 0, read);
             }
         }
@@ -297,5 +300,9 @@ public record NativePhysicsArtifact(Path library, Path manifest, String sha256, 
 
     static String detectPlatform(Function<String, @Nullable String> properties) {
         return NativePlatform.detectPlatform(properties);
+    }
+
+    boolean isBundled() {
+        return equals(bundledArtifact);
     }
 }

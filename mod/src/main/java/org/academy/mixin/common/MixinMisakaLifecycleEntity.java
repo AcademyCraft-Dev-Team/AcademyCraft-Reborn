@@ -2,24 +2,24 @@ package org.academy.mixin.common;
 
 import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
 import com.llamalad7.mixinextras.injector.ModifyReturnValue;
-import org.academy.internal.common.world.entity.misaka.protection.MisakaProtectionRuntime;
-import org.jspecify.annotations.Nullable;
+import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
+import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.entity.player.Player;
-import org.academy.internal.common.world.entity.misaka.MisakaSisterEntity;
-import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 import net.minecraft.world.level.entity.EntityInLevelCallback;
 import net.minecraft.world.level.portal.TeleportTransition;
-import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
-import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
+import org.academy.internal.common.world.entity.misaka.MisakaSisterEntity;
 import org.academy.internal.common.world.entity.misaka.protection.MisakaLifecycleGuard;
+import org.academy.internal.common.world.entity.misaka.protection.MisakaProtectionRuntime;
+import org.jspecify.annotations.Nullable;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 @Mixin(Entity.class)
 public abstract class MixinMisakaLifecycleEntity {
@@ -38,7 +38,8 @@ public abstract class MixinMisakaLifecycleEntity {
 
     @Inject(method = "setRemoved", at = @At("HEAD"), cancellable = true)
     private void academy$misakaSetRemoved(Entity.RemovalReason reason, CallbackInfo ci) {
-        if (MisakaProtectionRuntime.fallback() && !MisakaLifecycleGuard.allowRemoval(Entity.class.cast(this), reason)) ci.cancel();
+        if (MisakaProtectionRuntime.fallback() && !MisakaLifecycleGuard.allowRemoval(Entity.class.cast(this), reason))
+            ci.cancel();
     }
 
     @ModifyReturnValue(method = "isRemoved", at = @At("RETURN"))
@@ -59,7 +60,7 @@ public abstract class MixinMisakaLifecycleEntity {
 
     @WrapOperation(method = "teleport", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/entity/Entity;teleportCrossDimension(Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/world/level/portal/TeleportTransition;)Lnet/minecraft/world/entity/Entity;"))
     private @Nullable Entity academy$completeMisakaTransfer(Entity instance, ServerLevel oldLevel, ServerLevel newLevel,
-                                                   TeleportTransition transition, Operation<Entity> original) {
+                                                            TeleportTransition transition, Operation<Entity> original) {
         MisakaLifecycleGuard.beginTransfer(instance, newLevel);
         Entity result = null;
         boolean completed = false;
@@ -72,6 +73,7 @@ public abstract class MixinMisakaLifecycleEntity {
         }
         return result;
     }
+
     @Inject(method = "setLevelCallback", at = @At("HEAD"), cancellable = true)
     private void academy$guardMisakaCallback(EntityInLevelCallback callback, CallbackInfo ci) {
         if (!MisakaLifecycleGuard.allowLevelCallback(Entity.class.cast(this), callback)) ci.cancel();

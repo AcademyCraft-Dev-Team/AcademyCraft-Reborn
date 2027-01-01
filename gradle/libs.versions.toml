@@ -18,7 +18,7 @@ vitrail = "0.13.0-beta+mc26.3"
 jei = "31.17.0.109"
 curios = "17.0.0-beta.2+26.3"
 jade = "26.3.5+neoforge"
-misaka = "26.3.0.0"
+misaka = "26.3.0.1"
 
 jflac = "1.5.2"
 jlayer = "1.0.3"

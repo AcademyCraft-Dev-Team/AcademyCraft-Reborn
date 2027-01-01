@@ -2,22 +2,18 @@ package org.academy.internal.server.misaka;
 
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
+import org.academy.internal.common.network.misaka.MisakaEquipmentEnergyPacket;
 import org.academy.internal.server.wireless.EquipmentEnergy;
 import org.academy.internal.server.wireless.SatelliteEnergyService;
-import org.academy.internal.common.network.misaka.MisakaEquipmentEnergyPacket;
 import org.academy.internal.server.world.level.storage.MisakaEquipmentChargingData;
 import org.jspecify.annotations.Nullable;
 import org.misaka.MisakaNetworkServer;
 
-import java.util.Collections;
-import java.util.ArrayList;
-import java.util.UUID;
-import java.util.HashMap;
-import java.util.Map;
-import java.util.WeakHashMap;
+import java.util.*;
 
 public final class MisakaEquipmentCharging {
     private static final Map<MinecraftServer, Map<UUID, Integer>> LAST_CHARGES = new WeakHashMap<>();
+
     private MisakaEquipmentCharging() {
     }
 

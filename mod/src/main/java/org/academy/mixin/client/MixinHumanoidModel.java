@@ -32,7 +32,7 @@ public abstract class MixinHumanoidModel {
         if (state instanceof ZombieRenderState) {
             var wounds = state.getRenderData(ErodedZombieModel.WOUNDS);
             ErodedZombieModel.apply(HumanoidModel.class.cast(this),
-                    wounds == null ? Map.of() : wounds);
+                    wounds == null ? Map.of() : wounds, state);
         }
     }
 

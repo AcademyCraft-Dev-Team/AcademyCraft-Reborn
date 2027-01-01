@@ -3,29 +3,29 @@ package org.academy.internal.client.terminal;
 import net.minecraft.client.Minecraft;
 import net.minecraft.commands.Commands;
 import net.neoforged.api.distmarker.Dist;
+import net.neoforged.bus.api.IEventBus;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.InputEvent;
-import net.neoforged.neoforge.client.network.ClientPacketDistributor;
-import net.neoforged.neoforge.client.network.event.RegisterClientPayloadHandlersEvent;
 import org.academy.internal.common.network.ControlTerminalPackets.Action;
 import org.academy.internal.common.network.ControlTerminalPackets.Request;
 import org.academy.internal.common.network.ControlTerminalPackets.RewindState;
 import org.academy.internal.common.network.ControlTerminalPackets.State;
 import org.academy.internal.common.world.item.Items;
+import org.misaka.MisakaNetworkClient;
 
 @EventBusSubscriber(Dist.CLIENT)
 public final class ControlTerminalClient {
-    private ControlTerminalClient() {}
+    private ControlTerminalClient() {
+    }
 
-    @SubscribeEvent
-    public static void register(RegisterClientPayloadHandlersEvent event) {
-        event.register(State.TYPE, (state, context) -> {
+    public static void register(IEventBus bus) {
+        MisakaNetworkClient.receive(bus, State.CHANNEL, (state, listener) -> {
             var gui = Minecraft.getInstance().gui;
             if (state.open()) gui.setScreen(new ControlTerminalScreen(state));
             else if (gui.screen() instanceof ControlTerminalScreen screen) screen.update(state);
         });
-        event.register(RewindState.TYPE, (state, context) -> {
+        MisakaNetworkClient.receive(bus, RewindState.CHANNEL, (state, listener) -> {
             if (Minecraft.getInstance().gui.screen() instanceof ControlTerminalScreen screen) screen.update(state);
         });
     }
@@ -42,6 +42,6 @@ public final class ControlTerminalClient {
         event.setCanceled(true);
         event.setSwingHand(false);
         var action = event.isAttack() ? Action.LEFT : client.options.keyShift.isDown() ? Action.OPEN : Action.RIGHT;
-        ClientPacketDistributor.sendToServer(Request.click(action));
+        MisakaNetworkClient.send(Request.CHANNEL, Request.click(action));
     }
 }

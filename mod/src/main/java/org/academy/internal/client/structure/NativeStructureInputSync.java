@@ -4,10 +4,11 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.network.protocol.game.ServerboundMovePlayerPacket;
 import net.minecraft.network.protocol.game.ServerboundSetCarriedItemPacket;
 
-final class NativeStructureInputSync {
-    private NativeStructureInputSync() {}
+public final class NativeStructureInputSync {
+    private NativeStructureInputSync() {
+    }
 
-    static boolean send(Minecraft minecraft) {
+    public static boolean send(Minecraft minecraft) {
         var player = minecraft.player;
         if (player == null || player.isPassenger() || minecraft.getCameraEntity() != player) return false;
         player.connection.send(new ServerboundSetCarriedItemPacket(player.getInventory().getSelectedSlot()));

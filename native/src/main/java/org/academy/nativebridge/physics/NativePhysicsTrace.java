@@ -14,15 +14,19 @@ final class NativePhysicsTrace implements AutoCloseable {
     private final BufferedWriter writer;
     private int lines;
 
+    private NativePhysicsTrace(BufferedWriter writer) {
+        this.writer = writer;
+    }
+
     static @Nullable NativePhysicsTrace open() {
         String prefix = System.getProperty("academy.nativePhysics.trace", "");
         if (prefix.isBlank()) return null;
         try {
             return new NativePhysicsTrace(Files.newBufferedWriter(Path.of(prefix + "-" + SEQUENCE.incrementAndGet() + ".txt")));
-        } catch (IOException failure) { throw new IllegalStateException("Cannot open requested physics trace", failure); }
+        } catch (IOException failure) {
+            throw new IllegalStateException("Cannot open requested physics trace", failure);
+        }
     }
-
-    private NativePhysicsTrace(BufferedWriter writer) { this.writer = writer; }
 
     void write(String operation, long body, double[] values) {
         if (++lines > MAX_LINES) throw new IllegalStateException("Physics trace line budget exhausted");
@@ -32,11 +36,17 @@ final class NativePhysicsTrace implements AutoCloseable {
             for (double value : values) writer.write(" " + value);
             writer.newLine();
             if (operation.equals("STEP")) writer.flush();
-        } catch (IOException failure) { throw new IllegalStateException("Cannot write requested physics trace", failure); }
+        } catch (IOException failure) {
+            throw new IllegalStateException("Cannot write requested physics trace", failure);
+        }
     }
 
-    @Override public void close() {
-        try { writer.close(); }
-        catch (IOException failure) { throw new IllegalStateException("Cannot close requested physics trace", failure); }
+    @Override
+    public void close() {
+        try {
+            writer.close();
+        } catch (IOException failure) {
+            throw new IllegalStateException("Cannot close requested physics trace", failure);
+        }
     }
 }

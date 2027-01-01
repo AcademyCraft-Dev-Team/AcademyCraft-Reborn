@@ -141,7 +141,7 @@ public final class PropsGameTests {
         var main = (AbilityDeveloperBlockEntity) level.getBlockEntity(dest);
         var subjects = MultiBlock.getRotatedSubjectBlocks(dest, facing, block.getSubBlocks());
         helper.assertTrue(main != null && main.isMain() && Objects.equals(dest, main.mainPos)
-                && subjects.stream().allMatch(part -> block.getMainBlockEntity(level, part) == main),
+                        && subjects.stream().allMatch(part -> block.getMainBlockEntity(level, part) == main),
                 "A transferred developer part lost its main");
         level.setBlockAndUpdate(dest.south().east().below(), Blocks.STONE.defaultBlockState());
         AbilityDeveloperSleep.startSleeping(player, Objects.requireNonNull(main));
@@ -155,7 +155,7 @@ public final class PropsGameTests {
         var drops = level.getEntitiesOfClass(ItemEntity.class,
                 new AABB(dest).inflate(4));
         helper.assertTrue(drops.stream().map(ItemEntity::getItem)
-                .filter(item -> item.is(block.asItem())).mapToInt(ItemStack::getCount).sum() == 1,
+                        .filter(item -> item.is(block.asItem())).mapToInt(ItemStack::getCount).sum() == 1,
                 "Expected exactly one developer drop");
     }
 

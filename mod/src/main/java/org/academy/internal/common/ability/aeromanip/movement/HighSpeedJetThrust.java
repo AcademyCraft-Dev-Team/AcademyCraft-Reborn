@@ -23,7 +23,8 @@ import java.util.Map;
 public final class HighSpeedJetThrust {
     private static final Map<ServerLevel, Map<Entity, Pending>> PENDING = new IdentityHashMap<>();
 
-    private HighSpeedJetThrust() {}
+    private HighSpeedJetThrust() {
+    }
 
     public static void push(ServerPlayer owner, Entity target, Vec3 direction, double acceleration) {
         push(owner, target, direction, acceleration, null);
@@ -68,11 +69,12 @@ public final class HighSpeedJetThrust {
         PENDING.clear();
     }
 
-    private record Pending(ServerPlayer owner, Thrust thrust, @Nullable ProgramProjection projection) {}
+    private record Pending(ServerPlayer owner, Thrust thrust, @Nullable ProgramProjection projection) {
+    }
 
     static final class Thrust {
-        private int count;
         Vec3 delta = Vec3.ZERO;
+        private int count;
 
         void add(Vec3 direction, double acceleration) {
             delta = delta.add(direction.scale(acceleration));

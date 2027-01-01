@@ -9,12 +9,9 @@ import java.util.Objects;
 import java.util.function.Predicate;
 
 public final class VectorCombatEffects {
-    private VectorCombatEffects() {}
+    private static volatile @Nullable Provider provider;
 
-    public interface PlasmaCharge extends AutoCloseable {
-        void update(Vec3 focus, int chargeTicks);
-        void fire(Vec3 target, Predicate<LivingEntity> permitted);
-        @Override void close();
+    private VectorCombatEffects() {
     }
 
     public static void blast(AbilityActorContext actor, Predicate<LivingEntity> permitted) {
@@ -46,19 +43,6 @@ public final class VectorCombatEffects {
         return provider().chargePlasma(actor, focus, volume);
     }
 
-    public interface Provider {
-        void blast(AbilityActorContext actor, Predicate<LivingEntity> permitted);
-        void blackSweep(AbilityActorContext actor, Predicate<LivingEntity> permitted, LivingEntity target);
-        void shockwave(AbilityActorContext actor, Vec3 center, Vec3 direction, int strength,
-                                 Predicate<LivingEntity> permitted);
-        void stomp(AbilityActorContext actor, Vec3 ground, Predicate<LivingEntity> permitted);
-        void hit(AbilityActorContext actor, LivingEntity target, float damage);
-        void reverseBloodflow(AbilityActorContext actor, LivingEntity target);
-        @Nullable PlasmaCharge chargePlasma(AbilityActorContext actor, Vec3 focus, float volume);
-    }
-
-    private static volatile @Nullable Provider provider;
-
     private static Provider provider() {
         return Objects.requireNonNull(provider, "VectorCombatEffects has not been initialized");
     }
@@ -66,5 +50,31 @@ public final class VectorCombatEffects {
     public static synchronized void install(Provider implementation) {
         if (provider != null) throw new IllegalStateException("VectorCombatEffects already initialized");
         provider = Objects.requireNonNull(implementation);
+    }
+
+    public interface PlasmaCharge extends AutoCloseable {
+        void update(Vec3 focus, int chargeTicks);
+
+        void fire(Vec3 target, Predicate<LivingEntity> permitted);
+
+        @Override
+        void close();
+    }
+
+    public interface Provider {
+        void blast(AbilityActorContext actor, Predicate<LivingEntity> permitted);
+
+        void blackSweep(AbilityActorContext actor, Predicate<LivingEntity> permitted, LivingEntity target);
+
+        void shockwave(AbilityActorContext actor, Vec3 center, Vec3 direction, int strength,
+                       Predicate<LivingEntity> permitted);
+
+        void stomp(AbilityActorContext actor, Vec3 ground, Predicate<LivingEntity> permitted);
+
+        void hit(AbilityActorContext actor, LivingEntity target, float damage);
+
+        void reverseBloodflow(AbilityActorContext actor, LivingEntity target);
+
+        @Nullable PlasmaCharge chargePlasma(AbilityActorContext actor, Vec3 focus, float volume);
     }
 }

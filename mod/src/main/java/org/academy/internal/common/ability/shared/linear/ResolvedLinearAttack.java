@@ -109,7 +109,8 @@ public final class ResolvedLinearAttack {
 
     public ResolvedLinearAttack limitOutboundLength(double maximumLength) {
 
-        if (Double.isFinite(maximumLength) && maximumLength + 1.0e-6 * Math.max(1, outbound.length()) >= outbound.length()) return this;
+        if (Double.isFinite(maximumLength) && maximumLength + 1.0e-6 * Math.max(1, outbound.length()) >= outbound.length())
+            return this;
         var limited = outbound.limitedTo(maximumLength);
         return limited == outbound ? this : unreflected(limited);
     }

@@ -8,7 +8,8 @@ import net.minecraft.world.entity.player.Player;
 import org.academy.internal.common.world.item.Items;
 
 public final class ControlTerminalImmunity {
-    private ControlTerminalImmunity() {}
+    private ControlTerminalImmunity() {
+    }
 
     public static boolean carriesTerminal(Entity entity) {
         if (entity instanceof ItemEntity item) return item.getItem().is(Items.ACADEMY_CONTROL_TERMINAL);

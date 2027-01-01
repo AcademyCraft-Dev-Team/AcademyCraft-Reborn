@@ -23,11 +23,24 @@ import java.util.UUID;
 
 @Mixin(PersistentEntitySectionManager.class)
 public abstract class MixinMisakaPersistentEntityManager<T extends EntityAccess> implements MisakaPersistentEntityManagerAccess {
-    @Shadow @Final @Mutable private Set<UUID> knownUuids;
-    @Shadow @Final private Long2ObjectMap<Visibility> chunkVisibility;
-    @Shadow @Final private EntityLookup<T> visibleEntityStorage;
-    @Shadow @Final private EntitySectionStorage<T> sectionStorage;
-    @Shadow private boolean addEntityWithoutEvent(T entity, boolean loaded) { throw new AssertionError(); }
+    @Shadow
+    @Final
+    @Mutable
+    private Set<UUID> knownUuids;
+    @Shadow
+    @Final
+    private Long2ObjectMap<Visibility> chunkVisibility;
+    @Shadow
+    @Final
+    private EntityLookup<T> visibleEntityStorage;
+    @Shadow
+    @Final
+    private EntitySectionStorage<T> sectionStorage;
+
+    @Shadow
+    private boolean addEntityWithoutEvent(T entity, boolean loaded) {
+        throw new AssertionError();
+    }
 
     @Inject(method = "<init>", at = @At("RETURN"))
     private void academy$guardMisakaKnownUuids(CallbackInfo ignoredCi) {
@@ -39,10 +52,18 @@ public abstract class MixinMisakaPersistentEntityManager<T extends EntityAccess>
         if (!MisakaLifecycleGuard.allowAdmission(this, entity)) cir.setReturnValue(false);
     }
 
-    @Override public Set<UUID> academy$getKnownUuids() { return knownUuids; }
-    @Override public Long2ObjectMap<Visibility> academy$getChunkVisibility() { return chunkVisibility; }
+    @Override
+    public Set<UUID> academy$getKnownUuids() {
+        return knownUuids;
+    }
 
-    @Override @SuppressWarnings("unchecked")
+    @Override
+    public Long2ObjectMap<Visibility> academy$getChunkVisibility() {
+        return chunkVisibility;
+    }
+
+    @Override
+    @SuppressWarnings("unchecked")
     public void academy$repairMisaka(MisakaSisterEntity sister) {
         if (!MisakaLifecycleGuard.isRepairing(sister)) return;
         long key = SectionPos.asLong(sister.blockPosition());

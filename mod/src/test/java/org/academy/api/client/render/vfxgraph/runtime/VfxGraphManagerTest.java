@@ -22,6 +22,9 @@ import java.util.Map;
 import static org.junit.jupiter.api.Assertions.*;
 
 class VfxGraphManagerTest {
+    private static final Identifier ASSET = Identifier.fromNamespaceAndPath("academy", "vfxgraph/test_burst");
+    private JsonGraphCodec codec;
+
     @Test
     void renewedNovaCastsReuseGraphsAndBuffersAndExpireAfterAStall() {
         var manager = VfxGraphManager.INSTANCE;
@@ -58,10 +61,6 @@ class VfxGraphManagerTest {
         assertEquals(1, manager.effectCount());
     }
 
-    private static final Identifier ASSET = Identifier.fromNamespaceAndPath("academy", "vfxgraph/test_burst");
-
-    private JsonGraphCodec codec;
-
     @BeforeEach
     void setUp() {
         VfxSeriesTestRegistration.install();
@@ -74,6 +73,7 @@ class VfxGraphManagerTest {
 
     @AfterEach
     void tearDown() {
+        VfxGraphManager.INSTANCE.budget().setMaxParticlesPerEffect(10_000);
         VfxGraphManager.INSTANCE.close();
     }
 
@@ -167,8 +167,7 @@ class VfxGraphManagerTest {
     }
 
     @Test
-    void particleCapFreezesSpawnAtLimit() {
-        // Bug 修复回归：粒子上限生效——达到上限后不再 tick 产粒
+    void particleCapLimitsNewSpawns() {
         var capGraph = new Graph("capped",
                 List.of(
                         new GraphNode("spawn", "vfx.spawn_rate",
@@ -195,7 +194,7 @@ class VfxGraphManagerTest {
         wrapper.addProperty(GraphSchemaVersion.VERSION_FIELD, GraphSchemaVersion.CURRENT);
         json.entrySet().forEach(e -> wrapper.add(e.getKey(), e.getValue()));
         VfxGraphManager.INSTANCE.registerAsset(ASSET, wrapper);
-        var graph = VfxGraphManager.INSTANCE.assets().get(ASSET.toString());
+        var graph = VfxGraphManager.INSTANCE.flatAsset(ASSET).orElseThrow();
         assertNotNull(graph);
         assertEquals(2, graph.nodes().size());
     }

@@ -25,7 +25,8 @@ import java.util.Locale;
 import static org.academy.api.server.ability.accelerator.VectorSpaceEffects.TranslationReason.*;
 
 final class VectorProjectileFlight {
-    private VectorProjectileFlight() {}
+    private VectorProjectileFlight() {
+    }
 
     static boolean moving(Vec3 velocity) {
         double speedSquared = velocity.lengthSqr();

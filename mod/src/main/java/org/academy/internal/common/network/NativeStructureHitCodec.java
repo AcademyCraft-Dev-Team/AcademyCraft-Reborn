@@ -14,7 +14,8 @@ import org.academy.internal.common.structure.space.NativeStructureDimensions;
 
 public final class NativeStructureHitCodec {
     public static final StreamCodec<ByteBuf, StructureHit> CODEC = new StreamCodec<>() {
-        @Override public StructureHit decode(ByteBuf input) {
+        @Override
+        public StructureHit decode(ByteBuf input) {
             var buffer = new FriendlyByteBuf(input);
             var reference = new StructureRef(buffer.readUUID(), Identifier.parse(buffer.readUtf(256)),
                     Identifier.parse(buffer.readUtf(256)), buffer.readLong());
@@ -32,7 +33,8 @@ public final class NativeStructureHitCodec {
                     Direction.values()[face], readPoint(buffer), readPoint(buffer), buffer.readBoolean());
         }
 
-        @Override public void encode(ByteBuf output, StructureHit hit) {
+        @Override
+        public void encode(ByteBuf output, StructureHit hit) {
             var buffer = new FriendlyByteBuf(output);
             var reference = hit.block().structure();
             buffer.writeUUID(reference.id());
@@ -54,7 +56,8 @@ public final class NativeStructureHitCodec {
         }
     };
 
-    private NativeStructureHitCodec() {}
+    private NativeStructureHitCodec() {
+    }
 
     private static Vec3 readPoint(FriendlyByteBuf buffer) {
         var point = new Vec3(buffer.readDouble(), buffer.readDouble(), buffer.readDouble());
@@ -65,6 +68,8 @@ public final class NativeStructureHitCodec {
     }
 
     private static void writePoint(FriendlyByteBuf buffer, Vec3 point) {
-        buffer.writeDouble(point.x); buffer.writeDouble(point.y); buffer.writeDouble(point.z);
+        buffer.writeDouble(point.x);
+        buffer.writeDouble(point.y);
+        buffer.writeDouble(point.z);
     }
 }

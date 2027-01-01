@@ -20,8 +20,6 @@ public interface AbilityTests {
 
     void resetDamage(LivingEntity target, boolean protection, float absorption);
 
-    record Hit(ResourceKey<DamageType> type, Skill skill) {}
-
     void verifyPenetration(GameTestHelper helper, ServerPlayer attacker, LivingEntity target, List<Hit> hits);
 
     void initialize(GameTestHelper helper, ServerPlayer player, AbilityCategory category, int level, float capacity);
@@ -39,4 +37,7 @@ public interface AbilityTests {
     long healthOffset(LivingEntity entity);
 
     long lastHit(LivingEntity entity);
+
+    record Hit(ResourceKey<DamageType> type, Skill skill) {
+    }
 }

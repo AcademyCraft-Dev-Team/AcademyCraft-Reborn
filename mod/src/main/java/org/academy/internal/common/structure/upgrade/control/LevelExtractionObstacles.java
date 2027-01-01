@@ -33,6 +33,18 @@ final class LevelExtractionObstacles implements ExtractionPlanner.ObstacleSnapsh
         this.complete = foreignBodiesClear(host, envelope, controlled);
     }
 
+    private static boolean foreignBodiesClear(ServerLevel host, AABB envelope, @Nullable StructureRef controlled) {
+        if (!OrientationWorldSnapshot.legacyClear(host, envelope)) return false;
+        for (var backend : StructureBackendRouter.orientationBackends(host)) {
+            var nearby = backend.nearby(host, envelope, 2);
+            if (!nearby.complete()) return false;
+            for (var body : nearby.bodies()) {
+                if (!body.reference().equals(controlled)) return false;
+            }
+        }
+        return true;
+    }
+
     @Override
     public ExtractionPlanner.Query query(AABB bounds, int maximumShapes) {
         if (!complete) return unknown();
@@ -73,18 +85,6 @@ final class LevelExtractionObstacles implements ExtractionPlanner.ObstacleSnapsh
             return unknown();
         }
         return new ExtractionPlanner.Query(revision, ExtractionPlanner.Coverage.COMPLETE, false, result);
-    }
-
-    private static boolean foreignBodiesClear(ServerLevel host, AABB envelope, @Nullable StructureRef controlled) {
-        if (!OrientationWorldSnapshot.legacyClear(host, envelope)) return false;
-        for (var backend : StructureBackendRouter.orientationBackends(host)) {
-            var nearby = backend.nearby(host, envelope, 2);
-            if (!nearby.complete()) return false;
-            for (var body : nearby.bodies()) {
-                if (!body.reference().equals(controlled)) return false;
-            }
-        }
-        return true;
     }
 
     boolean current() {

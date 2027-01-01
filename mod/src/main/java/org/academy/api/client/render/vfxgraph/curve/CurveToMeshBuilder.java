@@ -11,16 +11,11 @@ import java.util.concurrent.ConcurrentHashMap;
 public final class CurveToMeshBuilder {
     public static final int FLOATS_PER_VERTEX = 12;
     public static final int VERTEX_STRIDE = FLOATS_PER_VERTEX * 4;
-
-    private record Profile(float[] cos, float[] sin) {
-    }
-
     private static final ConcurrentHashMap<Integer, Profile> PROFILES = new ConcurrentHashMap<>();
-
+    private static final PositionNormalWriter LOCAL = (out, at, x, y, z, nx, ny, nz) ->
+            out.putFloat(at, x).putFloat(at + 4, y).putFloat(at + 8, z)
+                    .putFloat(at + 12, nx).putFloat(at + 16, ny).putFloat(at + 20, nz);
     private CurveToMeshBuilder() {
-    }
-
-    public record Size(int vertices, int indices) {
     }
 
     private static int resolution(TubeCurve arc, int requested) {
@@ -54,16 +49,24 @@ public final class CurveToMeshBuilder {
      */
     public static int append(TubeCurve arc, int requested, float r, float g, float b, float a,
                              float brightnessScale, ByteBuffer vertices, ByteBuffer indices, int baseVertex) {
+        return append(arc, requested, r, g, b, a, brightnessScale, vertices, indices, baseVertex, LOCAL);
+    }
+
+    public static int append(TubeCurve arc, int requested, float r, float g, float b, float a,
+                             float brightnessScale, ByteBuffer vertices, ByteBuffer indices, int baseVertex,
+                             PositionNormalWriter writer) {
         var rings = resolution(arc, requested);
         var profile = PROFILES.computeIfAbsent(rings, count -> {
             var cos = new float[count];
             var sin = new float[count];
+            var u = new float[count];
             for (var i = 0; i < count; i++) {
                 var angle = (float) (i * Math.PI * 2.0 / count);
                 cos[i] = (float) Math.cos(angle);
                 sin[i] = (float) Math.sin(angle);
+                u[i] = (float) i / count;
             }
-            return new Profile(cos, sin);
+            return new Profile(cos, sin, u);
         });
         int from = 0, vertexOffset = baseVertex;
         for (var to = 1; to <= arc.size(); to++) {
@@ -118,48 +121,57 @@ public final class CurveToMeshBuilder {
                 float ux = ty * rz - tz * ry, uy = tz * rx - tx * rz, uz = tx * ry - ty * rx;
                 float radius = arc.width(i), v = (float) (i - from) / (length - 1);
                 var brightness = brightnessScale == 1f ? 1f : (float) Math.pow(brightnessScale, arc.generation(i));
+                float x = arc.x(i), y = arc.y(i), z = arc.z(i);
+                float red = r * brightness, green = g * brightness, blue = b * brightness;
                 for (var j = 0; j < rings; j++) {
                     var nx = rx * profile.cos[j] + ux * profile.sin[j];
                     var ny = ry * profile.cos[j] + uy * profile.sin[j];
                     var nz = rz * profile.cos[j] + uz * profile.sin[j];
-                    vertices.putFloat(arc.x(i) + nx * radius).putFloat(arc.y(i) + ny * radius).putFloat(arc.z(i) + nz * radius);
-                    vertices.putFloat(nx).putFloat(ny).putFloat(nz);
-                    vertices.putFloat((float) j / rings).putFloat(v);
-                    vertices.putFloat(r * brightness).putFloat(g * brightness).putFloat(b * brightness).putFloat(a);
+                    vertex(vertices, writer, x + nx * radius, y + ny * radius, z + nz * radius, nx, ny, nz,
+                            profile.u[j], v, red, green, blue, a);
                 }
                 if (arc.endCap() && i == to - 1) {
                     // Separate rim vertices preserve the hard normal between the tube and its flat end.
                     for (var j = 0; j <= rings; j++) {
                         var cx = j == rings ? 0 : profile.cos[j];
                         var cy = j == rings ? 0 : profile.sin[j];
-                        vertices.putFloat(arc.x(i) + (rx * cx + ux * cy) * radius)
-                                .putFloat(arc.y(i) + (ry * cx + uy * cy) * radius)
-                                .putFloat(arc.z(i) + (rz * cx + uz * cy) * radius);
-                        vertices.putFloat(tx).putFloat(ty).putFloat(tz);
-                        vertices.putFloat(0.5f + cx * 0.5f).putFloat(0.5f + cy * 0.5f);
-                        vertices.putFloat(r * brightness).putFloat(g * brightness).putFloat(b * brightness).putFloat(a);
+                        vertex(vertices, writer, x + (rx * cx + ux * cy) * radius, y + (ry * cx + uy * cy) * radius,
+                                z + (rz * cx + uz * cy) * radius, tx, ty, tz,
+                                .5f + cx * .5f, .5f + cy * .5f, red, green, blue, a);
                     }
                 }
             }
             for (var i = from; i < to - 1; i++) {
                 int ring0 = vertexOffset + (i - from) * rings, ring1 = ring0 + rings;
                 for (var j = 0; j < rings; j++) {
-                    var j1 = (j + 1) % rings;
-                    indices.putInt(ring0 + j).putInt(ring1 + j).putInt(ring0 + j1);
-                    indices.putInt(ring0 + j1).putInt(ring1 + j).putInt(ring1 + j1);
+                    var j1 = j + 1 == rings ? 0 : j + 1;
+                    var at = indices.position();
+                    indices.putInt(at, ring0 + j).putInt(at + 4, ring1 + j).putInt(at + 8, ring0 + j1);
+                    indices.putInt(at + 12, ring0 + j1).putInt(at + 16, ring1 + j).putInt(at + 20, ring1 + j1);
+                    indices.position(at + 6 * Integer.BYTES);
                 }
             }
             vertexOffset += length * rings;
             if (arc.endCap()) {
                 var center = vertexOffset + rings;
                 for (var j = 0; j < rings; j++) {
-                    indices.putInt(center).putInt(vertexOffset + j).putInt(vertexOffset + (j + 1) % rings);
+                    indices.putInt(center).putInt(vertexOffset + j).putInt(vertexOffset + (j + 1 == rings ? 0 : j + 1));
                 }
                 vertexOffset += rings + 1;
             }
             from = to;
         }
         return vertexOffset - baseVertex;
+    }
+
+    private static void vertex(ByteBuffer out, PositionNormalWriter writer,
+                               float x, float y, float z, float nx, float ny, float nz, float u, float v,
+                               float r, float g, float b, float a) {
+        int at = out.position();
+        writer.write(out, at, x, y, z, nx, ny, nz);
+        out.putFloat(at + 24, u).putFloat(at + 28, v);
+        out.putFloat(at + 32, r).putFloat(at + 36, g).putFloat(at + 40, b).putFloat(at + 44, a);
+        out.position(at + VERTEX_STRIDE);
     }
 
     /**
@@ -176,6 +188,17 @@ public final class CurveToMeshBuilder {
         indexBytes.asIntBuffer().get(indices);
         vertices.flip();
         return new MeshData(vertices, indices, size.vertices, size.indices);
+    }
+
+    @FunctionalInterface
+    public interface PositionNormalWriter {
+        void write(ByteBuffer out, int at, float x, float y, float z, float nx, float ny, float nz);
+    }
+
+    private record Profile(float[] cos, float[] sin, float[] u) {
+    }
+
+    public record Size(int vertices, int indices) {
     }
 
     public record MeshData(ByteBuffer vertexBuffer, int[] indices, int vertexCount, int indexCount) {

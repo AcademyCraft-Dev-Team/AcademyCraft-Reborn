@@ -5,13 +5,19 @@ import org.junit.jupiter.api.Test;
 
 import static org.academy.internal.common.structure.space.NativeStructurePlacementPolicy.Action.INTERACT;
 import static org.academy.internal.common.structure.space.NativeStructurePlacementPolicy.Action.PLACE;
-import static org.academy.internal.common.structure.space.NativeStructurePlacementPolicy.HandKind.EMPTY;
-import static org.academy.internal.common.structure.space.NativeStructurePlacementPolicy.HandKind.PLACEABLE;
-import static org.academy.internal.common.structure.space.NativeStructurePlacementPolicy.HandKind.UNSUPPORTED;
+import static org.academy.internal.common.structure.space.NativeStructurePlacementPolicy.HandKind.*;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 
 class NativeStructurePlacementPolicyTest {
+    private static void assertSelection(NativeStructurePlacementPolicy.Action action, InteractionHand hand,
+                                        NativeStructurePlacementPolicy.HandKind main,
+                                        NativeStructurePlacementPolicy.HandKind off,
+                                        boolean secondary, boolean interactive) {
+        assertEquals(new NativeStructurePlacementPolicy.Selection(action, hand),
+                NativeStructurePlacementPolicy.selectAction(main, off, secondary, interactive));
+    }
+
     @Test
     void ordinaryInteractiveBlocksWinBeforeEitherPlacementHand() {
         assertSelection(INTERACT, InteractionHand.MAIN_HAND, PLACEABLE, PLACEABLE, false, true);
@@ -51,13 +57,5 @@ class NativeStructurePlacementPolicyTest {
                 }
             }
         }
-    }
-
-    private static void assertSelection(NativeStructurePlacementPolicy.Action action, InteractionHand hand,
-                                        NativeStructurePlacementPolicy.HandKind main,
-                                        NativeStructurePlacementPolicy.HandKind off,
-                                        boolean secondary, boolean interactive) {
-        assertEquals(new NativeStructurePlacementPolicy.Selection(action, hand),
-                NativeStructurePlacementPolicy.selectAction(main, off, secondary, interactive));
     }
 }

@@ -1,10 +1,6 @@
 package org.academy.api.server.ability;
 
-import java.util.Comparator;
-import java.util.HashSet;
-import java.util.PriorityQueue;
-import java.util.Set;
-import java.util.UUID;
+import java.util.*;
 
 public final class AbilitySoundCooldowns {
     private final int capacity;

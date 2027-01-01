@@ -117,19 +117,6 @@ public final class TemporalBlockHistory implements AutoCloseable {
         }));
     }
 
-    private @Nullable Change edit(BlockPos pos) {
-        if (locked) return null;
-        var existing = pending.get(pos);
-        if (existing != null) return existing;
-        if (pending.size() >= MAX_FRAME) {
-            overflow = true;
-            return null;
-        }
-        var change = new Change(pos.immutable());
-        pending.put(change.pos, change);
-        return change;
-    }
-
     @SubscribeEvent(priority = EventPriority.LOWEST, receiveCanceled = true)
     public static void drops(BlockDropsEvent event) {
         var history = at(active(event.getLevel()), event.getPos());
@@ -162,6 +149,19 @@ public final class TemporalBlockHistory implements AutoCloseable {
             var change = history.edit(pos);
             if (change != null) change.rejected = true;
         }
+    }
+
+    private @Nullable Change edit(BlockPos pos) {
+        if (locked) return null;
+        var existing = pending.get(pos);
+        if (existing != null) return existing;
+        if (pending.size() >= MAX_FRAME) {
+            overflow = true;
+            return null;
+        }
+        var change = new Change(pos.immutable());
+        pending.put(change.pos, change);
+        return change;
     }
 
     void sample(long tick, long firstTick) {
@@ -301,7 +301,9 @@ public final class TemporalBlockHistory implements AutoCloseable {
         locked = false;
     }
 
-    int skipped() { return skipped; }
+    int skipped() {
+        return skipped;
+    }
 
     @Override
     public void close() {
@@ -328,7 +330,9 @@ public final class TemporalBlockHistory implements AutoCloseable {
         boolean abilityHarvest;
         boolean rejected;
 
-        Change(BlockPos pos) { this.pos = pos; }
+        Change(BlockPos pos) {
+            this.pos = pos;
+        }
 
         int bytes() {
             return (before == null ? 0 : before.bytes()) + (after == null ? 0 : after.bytes());
@@ -336,7 +340,9 @@ public final class TemporalBlockHistory implements AutoCloseable {
     }
 
     private record Drop(UUID uuid, int id, ItemStack stack) {
-        Drop(ItemEntity entity) { this(entity.getUUID(), entity.getId(), entity.getItem().copy()); }
+        Drop(ItemEntity entity) {
+            this(entity.getUUID(), entity.getId(), entity.getItem().copy());
+        }
 
         @Nullable ItemEntity find(ServerLevel level, TemporalScope scope) {
             if (!(level.getEntity(uuid) instanceof ItemEntity entity) || entity.getId() != id || !entity.isAlive()

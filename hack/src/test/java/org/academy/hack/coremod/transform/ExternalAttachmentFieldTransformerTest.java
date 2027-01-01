@@ -23,54 +23,6 @@ class ExternalAttachmentFieldTransformerTest {
     private static final String GUARD_OWNER =
             "org/academy/internal/common/ability/accelerator/reflection/ExternalAttachmentFields";
 
-    @Test
-    void transformsBothPutFieldAndGetFieldAcrossStorageAndExternalReader() throws Exception {
-        byte[] holderBytes = buildAttachmentHolderClass();
-        byte[] storageBytes = buildStorageClass();
-        byte[] readerBytes = buildExternalReaderClass();
-
-        var index = new ExternalAttachmentFieldIndex();
-        index.inspect(holderBytes, new String(holderBytes, StandardCharsets.ISO_8859_1));
-        index.inspect(storageBytes, new String(storageBytes, StandardCharsets.ISO_8859_1));
-        index.inspect(readerBytes, new String(readerBytes, StandardCharsets.ISO_8859_1));
-
-        assertTrue(index.targets().contains(STORAGE_NAME), "Storage class must be targeted");
-        assertTrue(index.targets().contains(READER_NAME), "External reader class must be targeted");
-
-        var storageNode = readNode(storageBytes);
-        int storageChanged = ExternalAttachmentFieldTransformer.apply(storageNode, index);
-        assertTrue(storageChanged >= 3, "Expected Storage binding + PUTFIELD + GETFIELD instrumentation");
-        assertTrue(guardCalls(storageNode).contains("guardWrite:(Ljava/lang/Object;Ljava/lang/String;DD)D"));
-        assertTrue(guardCalls(storageNode).contains("guardRead:(Ljava/lang/Object;Ljava/lang/String;D)D"));
-        assertTrue(guardCalls(storageNode).contains("guardRead:(Ljava/lang/Object;Ljava/lang/String;I)I"));
-
-        var readerNode = readNode(readerBytes);
-        int readerChanged = ExternalAttachmentFieldTransformer.apply(readerNode, index);
-        assertEquals(1, readerChanged, "External GETFIELD reader must be instrumented");
-        assertTrue(guardCalls(readerNode).contains("guardRead:(Ljava/lang/Object;Ljava/lang/String;D)D"));
-        assertEquals(0, ExternalAttachmentFieldTransformer.apply(storageNode, index));
-        assertEquals(0, ExternalAttachmentFieldTransformer.apply(readerNode, index));
-
-        byte[] transformedStorage = writeClass(storageNode);
-        byte[] transformedReader = writeClass(readerNode);
-
-        var loader = new ByteArrayLoader(getClass().getClassLoader());
-        Class<?> storageClass = loader.define(STORAGE_NAME.replace('/', '.'), transformedStorage);
-        Class<?> readerClass = loader.define(READER_NAME.replace('/', '.'), transformedReader);
-
-        Object instance = storageClass.getDeclaredConstructor().newInstance();
-        assertInstanceOf(ExternalAttachmentFields.Storage.class, instance);
-
-        assertEquals(0.0, (double) storageClass.getMethod("getRadiation").invoke(instance));
-        assertEquals((byte) 5, (byte) storageClass.getMethod("getTier").invoke(instance));
-        storageClass.getMethod("addRadiation", double.class).invoke(instance, 800.0);
-        assertEquals(800.0, (double) storageClass.getMethod("getRadiation").invoke(instance));
-        assertEquals(800.0, (double) readerClass.getMethod("readRadiation", storageClass).invoke(null, instance));
-        var npe = assertThrows(InvocationTargetException.class,
-                () -> readerClass.getMethod("readRadiation", storageClass).invoke(null, new @Nullable Object[]{null}));
-        assertInstanceOf(NullPointerException.class, npe.getCause());
-    }
-
     private static ClassNode readNode(byte[] bytes) {
         var node = new ClassNode();
         new ClassReader(bytes).accept(node, 0);
@@ -170,6 +122,54 @@ class ExternalAttachmentFieldTransformerTest {
         read.visitEnd();
         cw.visitEnd();
         return cw.toByteArray();
+    }
+
+    @Test
+    void transformsBothPutFieldAndGetFieldAcrossStorageAndExternalReader() throws Exception {
+        byte[] holderBytes = buildAttachmentHolderClass();
+        byte[] storageBytes = buildStorageClass();
+        byte[] readerBytes = buildExternalReaderClass();
+
+        var index = new ExternalAttachmentFieldIndex();
+        index.inspect(holderBytes, new String(holderBytes, StandardCharsets.ISO_8859_1));
+        index.inspect(storageBytes, new String(storageBytes, StandardCharsets.ISO_8859_1));
+        index.inspect(readerBytes, new String(readerBytes, StandardCharsets.ISO_8859_1));
+
+        assertTrue(index.targets().contains(STORAGE_NAME), "Storage class must be targeted");
+        assertTrue(index.targets().contains(READER_NAME), "External reader class must be targeted");
+
+        var storageNode = readNode(storageBytes);
+        int storageChanged = ExternalAttachmentFieldTransformer.apply(storageNode, index);
+        assertTrue(storageChanged >= 3, "Expected Storage binding + PUTFIELD + GETFIELD instrumentation");
+        assertTrue(guardCalls(storageNode).contains("guardWrite:(Ljava/lang/Object;Ljava/lang/String;DD)D"));
+        assertTrue(guardCalls(storageNode).contains("guardRead:(Ljava/lang/Object;Ljava/lang/String;D)D"));
+        assertTrue(guardCalls(storageNode).contains("guardRead:(Ljava/lang/Object;Ljava/lang/String;I)I"));
+
+        var readerNode = readNode(readerBytes);
+        int readerChanged = ExternalAttachmentFieldTransformer.apply(readerNode, index);
+        assertEquals(1, readerChanged, "External GETFIELD reader must be instrumented");
+        assertTrue(guardCalls(readerNode).contains("guardRead:(Ljava/lang/Object;Ljava/lang/String;D)D"));
+        assertEquals(0, ExternalAttachmentFieldTransformer.apply(storageNode, index));
+        assertEquals(0, ExternalAttachmentFieldTransformer.apply(readerNode, index));
+
+        byte[] transformedStorage = writeClass(storageNode);
+        byte[] transformedReader = writeClass(readerNode);
+
+        var loader = new ByteArrayLoader(getClass().getClassLoader());
+        Class<?> storageClass = loader.define(STORAGE_NAME.replace('/', '.'), transformedStorage);
+        Class<?> readerClass = loader.define(READER_NAME.replace('/', '.'), transformedReader);
+
+        Object instance = storageClass.getDeclaredConstructor().newInstance();
+        assertInstanceOf(ExternalAttachmentFields.Storage.class, instance);
+
+        assertEquals(0.0, (double) storageClass.getMethod("getRadiation").invoke(instance));
+        assertEquals((byte) 5, (byte) storageClass.getMethod("getTier").invoke(instance));
+        storageClass.getMethod("addRadiation", double.class).invoke(instance, 800.0);
+        assertEquals(800.0, (double) storageClass.getMethod("getRadiation").invoke(instance));
+        assertEquals(800.0, (double) readerClass.getMethod("readRadiation", storageClass).invoke(null, instance));
+        var npe = assertThrows(InvocationTargetException.class,
+                () -> readerClass.getMethod("readRadiation", storageClass).invoke(null, new @Nullable Object[]{null}));
+        assertInstanceOf(NullPointerException.class, npe.getCause());
     }
 
     private static final class ByteArrayLoader extends ClassLoader {

@@ -1,14 +1,15 @@
 package org.academy.internal.common.structure.physics;
 
-import org.academy.nativebridge.physics.*;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
+import org.academy.nativebridge.physics.PhysicsLimits;
 import org.jspecify.annotations.Nullable;
 
 import java.util.Objects;
 import java.util.UUID;
 
-public record NativeStructurePhysicsAttachment(UUID regionId, AABB bounds, @Nullable Motion motion, boolean resumeAllowed) {
+public record NativeStructurePhysicsAttachment(UUID regionId, AABB bounds, @Nullable Motion motion,
+                                               boolean resumeAllowed) {
     public NativeStructurePhysicsAttachment {
         Objects.requireNonNull(regionId, "regionId");
         NativeStructurePhysicsRegionLayout.validateBounds(bounds);

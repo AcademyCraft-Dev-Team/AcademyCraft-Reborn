@@ -55,7 +55,8 @@ record TemporalBlockImage(BlockState state, @Nullable CompoundTag data) {
         if (!state.hasBlockEntity()) return new TemporalBlockImage(state, null);
 
         var entity = chunk.getBlockEntities().get(pos);
-        if (entity == null || entity.isRemoved() || entity.getBlockState() != state || !entity.components().isEmpty()) return null;
+        if (entity == null || entity.isRemoved() || entity.getBlockState() != state || !entity.components().isEmpty())
+            return null;
         var type = entity.getType();
         if (type != BlockEntityTypes.BANNER && type != BlockEntityTypes.SIGN && type != BlockEntityTypes.HANGING_SIGN) {
             return null;
@@ -78,13 +79,13 @@ record TemporalBlockImage(BlockState state, @Nullable CompoundTag data) {
         return true;
     }
 
-    int bytes() {
-        return data == null ? 0 : data.sizeInBytes();
-    }
-
     static @Nullable TemporalBlockImage current(ServerLevel level, BlockPos pos) {
         var chunk = level.getChunkSource().getChunkNow(pos.getX() >> 4, pos.getZ() >> 4);
         return chunk == null ? null : capture(level, pos, chunk.getBlockState(pos));
+    }
+
+    int bytes() {
+        return data == null ? 0 : data.sizeInBytes();
     }
 
     boolean matches(ServerLevel level, BlockPos pos) {

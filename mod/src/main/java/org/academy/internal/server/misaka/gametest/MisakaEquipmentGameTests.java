@@ -62,6 +62,35 @@ public final class MisakaEquipmentGameTests {
             super(data);
         }
 
+        private static void verifyOccupiedCp(GameTestHelper helper, ServerPlayer player) {
+            var ability = player.level().getServer().getAcademyCraftServer().getAbilitySystemServer();
+            var source = AcademyCraft.academy("equipment_test");
+            float base = ability.getPlayerMaxCP(player.getUUID());
+            EquipmentEffects.setCpCapacity(player, source, 200);
+            var data = ability.getPlayerData(player.getUUID());
+            data.getMutableCpOccupations().add(new AbilityData.CpOccupationData(140, 20, "academy:test", false));
+            data.getCpData().setAvailableCP(base + 200 - 140, base + 200);
+            EquipmentEffects.setCpCapacity(player, source, 0);
+            EquipmentEffects.setCpCapacity(player, source, 200);
+            helper.assertTrue(ability.getPlayerAvailableCP(player.getUUID()) <= base + 200 - 140,
+                    "Switching capacity off and on preserves occupied CP without minting free CP");
+            helper.assertTrue(data.getMutableCpOccupations().size() == 1,
+                    "Withdrawing capacity retains existing occupations");
+            EquipmentEffects.setCpCapacity(player, source, 0);
+            data.getMutableCpOccupations().clear();
+            data.getCpData().setStatus(AbilityData.Status.NORMAL);
+            data.getCpData().setAvailableCP(base, base);
+            var otherSource = AcademyCraft.academy("other_equipment_test");
+            EquipmentEffects.setCpCapacity(player, source, 200);
+            data.getMutableCpOccupations().add(new AbilityData.CpOccupationData(140, 20, "academy:test", false));
+            data.getCpData().setAvailableCP(base + 200 - 140, base + 200);
+            EquipmentEffects.setCpCapacities(player, Map.of(source, 0f, otherSource, 200f));
+            helper.assertTrue(data.getCpData().getStatus() == AbilityData.Status.NORMAL,
+                    "Redistributing equal capacity between sources never causes an intermediate overload");
+            EquipmentEffects.setCpCapacity(player, otherSource, 0);
+            data.getMutableCpOccupations().clear();
+        }
+
         @Override
         public void run(GameTestHelper helper) {
             var level = helper.getLevel();
@@ -130,36 +159,14 @@ public final class MisakaEquipmentGameTests {
             });
         }
 
-        private static void verifyOccupiedCp(GameTestHelper helper, ServerPlayer player) {
-            var ability = player.level().getServer().getAcademyCraftServer().getAbilitySystemServer();
-            var source = AcademyCraft.academy("equipment_test");
-            float base = ability.getPlayerMaxCP(player.getUUID());
-            EquipmentEffects.setCpCapacity(player, source, 200);
-            var data = ability.getPlayerData(player.getUUID());
-            data.getMutableCpOccupations().add(new AbilityData.CpOccupationData(140, 20, "academy:test", false));
-            data.getCpData().setAvailableCP(base + 200 - 140, base + 200);
-            EquipmentEffects.setCpCapacity(player, source, 0);
-            EquipmentEffects.setCpCapacity(player, source, 200);
-            helper.assertTrue(ability.getPlayerAvailableCP(player.getUUID()) <= base + 200 - 140,
-                    "Switching capacity off and on preserves occupied CP without minting free CP");
-            helper.assertTrue(data.getMutableCpOccupations().size() == 1,
-                    "Withdrawing capacity retains existing occupations");
-            EquipmentEffects.setCpCapacity(player, source, 0);
-            data.getMutableCpOccupations().clear();
-            data.getCpData().setStatus(AbilityData.Status.NORMAL);
-            data.getCpData().setAvailableCP(base, base);
-            var otherSource = AcademyCraft.academy("other_equipment_test");
-            EquipmentEffects.setCpCapacity(player, source, 200);
-            data.getMutableCpOccupations().add(new AbilityData.CpOccupationData(140, 20, "academy:test", false));
-            data.getCpData().setAvailableCP(base + 200 - 140, base + 200);
-            EquipmentEffects.setCpCapacities(player, Map.of(source, 0f, otherSource, 200f));
-            helper.assertTrue(data.getCpData().getStatus() == AbilityData.Status.NORMAL,
-                    "Redistributing equal capacity between sources never causes an intermediate overload");
-            EquipmentEffects.setCpCapacity(player, otherSource, 0);
-            data.getMutableCpOccupations().clear();
+        @Override
+        public MapCodec<? extends GameTestInstance> codec() {
+            return CODEC;
         }
 
-        @Override public MapCodec<? extends GameTestInstance> codec() { return CODEC; }
-        @Override protected MutableComponent typeDescription() { return Component.literal("Misaka equipment runtime and CP lifecycle"); }
+        @Override
+        protected MutableComponent typeDescription() {
+            return Component.literal("Misaka equipment runtime and CP lifecycle");
+        }
     }
 }

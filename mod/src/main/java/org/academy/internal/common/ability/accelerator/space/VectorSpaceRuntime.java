@@ -49,48 +49,7 @@ public final class VectorSpaceRuntime {
     private static final Set<LivingEntity> COPYING = Collections.newSetFromMap(new IdentityHashMap<>());
     private static final int SAMPLE_TICKS = 160;
 
-    private VectorSpaceRuntime() {}
-
-    private record Sample(Displacement displacement, ServerLevel level, int tick) {}
-    private record BlockKey(ServerLevel level, BlockPos cell, Block block) {}
-
-    private static final class Watch<K> implements AutoCloseable {
-        final Map<K, List<Watch<K>>> registry;
-        final LivingEntity observer;
-        final K subject;
-        final Consumer<Displacement> listener;
-        boolean closed;
-
-        Watch(Map<K, List<Watch<K>>> registry, LivingEntity observer, K subject, Consumer<Displacement> listener) {
-            this.registry = registry;
-            this.observer = observer;
-            this.subject = subject;
-            this.listener = listener;
-            registry.computeIfAbsent(subject, _ -> new ArrayList<>()).add(this);
-        }
-
-        void deliver(ServerLevel level, Displacement displacement) {
-            if (closed || !live(observer, level)) return;
-            var origin = subject instanceof BlockKey ? observer.getEyePosition() : observer.position();
-            if (observer != subject && origin.distanceToSqr(displacement.from()) > 24 * 24) return;
-            var samples = SAMPLES.computeIfAbsent(observer, _ -> new ArrayDeque<>());
-            if (samples.size() >= 16) samples.removeFirst();
-            samples.addLast(new Sample(displacement, level, level.getServer().getTickCount()));
-            try {
-                listener.accept(displacement);
-            } catch (RuntimeException failure) {
-                close();
-                AcademyCraft.LOGGER.warn("Closing failed displacement listener for {}", observer.getUUID(), failure);
-            }
-        }
-
-        @Override
-        public void close() {
-            if (closed) return;
-            closed = true;
-            var watches = registry.get(subject);
-            if (watches != null && watches.remove(this) && watches.isEmpty()) registry.remove(subject);
-        }
+    private VectorSpaceRuntime() {
     }
 
     public static AutoCloseable watch(LivingEntity observer, LivingEntity subject, Consumer<Displacement> listener) {
@@ -126,7 +85,8 @@ public final class VectorSpaceRuntime {
 
     public static Runnable pendingBlockTransfer(ServerLevel level, BlockPos from, BlockPos to, Block block) {
         var watches = BLOCKS.get(new BlockKey(level, from, block));
-        if (watches == null || from.equals(to)) return () -> {};
+        if (watches == null || from.equals(to)) return () -> {
+        };
         var pending = List.copyOf(watches);
         var start = Vec3.atCenterOf(from);
         var end = Vec3.atCenterOf(to);
@@ -265,14 +225,14 @@ public final class VectorSpaceRuntime {
     }
 
     public static AbilityExecutionHandle bend(AbilityActorContext actor, Vec3 point, Vec3 direction,
-                                                Consumer<Projectile> onSuccess) {
+                                              Consumer<Projectile> onSuccess) {
         var level = requireActor(actor);
         placement(level, actor.subject(), point);
         return VectorFlightGate.open(actor, point, null, point, direction, onSuccess);
     }
 
     public static AbilityExecutionHandle relay(AbilityActorContext actor, Vec3 entry, Vec3 incoming, Vec3 exit,
-                                                 Vec3 outgoing, Consumer<Projectile> onSuccess) {
+                                               Vec3 outgoing, Consumer<Projectile> onSuccess) {
         var level = requireActor(actor);
         placement(level, actor.subject(), entry);
         placement(level, actor.subject(), exit);
@@ -380,5 +340,50 @@ public final class VectorSpaceRuntime {
         SAMPLES.keySet().removeIf(subject -> subject.level().getServer() == server);
         COPYING.removeIf(subject -> subject.level().getServer() == server);
         VectorFlightGate.clear(server);
+    }
+
+    private record Sample(Displacement displacement, ServerLevel level, int tick) {
+    }
+
+    private record BlockKey(ServerLevel level, BlockPos cell, Block block) {
+    }
+
+    private static final class Watch<K> implements AutoCloseable {
+        final Map<K, List<Watch<K>>> registry;
+        final LivingEntity observer;
+        final K subject;
+        final Consumer<Displacement> listener;
+        boolean closed;
+
+        Watch(Map<K, List<Watch<K>>> registry, LivingEntity observer, K subject, Consumer<Displacement> listener) {
+            this.registry = registry;
+            this.observer = observer;
+            this.subject = subject;
+            this.listener = listener;
+            registry.computeIfAbsent(subject, _ -> new ArrayList<>()).add(this);
+        }
+
+        void deliver(ServerLevel level, Displacement displacement) {
+            if (closed || !live(observer, level)) return;
+            var origin = subject instanceof BlockKey ? observer.getEyePosition() : observer.position();
+            if (observer != subject && origin.distanceToSqr(displacement.from()) > 24 * 24) return;
+            var samples = SAMPLES.computeIfAbsent(observer, _ -> new ArrayDeque<>());
+            if (samples.size() >= 16) samples.removeFirst();
+            samples.addLast(new Sample(displacement, level, level.getServer().getTickCount()));
+            try {
+                listener.accept(displacement);
+            } catch (RuntimeException failure) {
+                close();
+                AcademyCraft.LOGGER.warn("Closing failed displacement listener for {}", observer.getUUID(), failure);
+            }
+        }
+
+        @Override
+        public void close() {
+            if (closed) return;
+            closed = true;
+            var watches = registry.get(subject);
+            if (watches != null && watches.remove(this) && watches.isEmpty()) registry.remove(subject);
+        }
     }
 }

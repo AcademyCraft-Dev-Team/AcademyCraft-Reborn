@@ -5,8 +5,8 @@ import com.google.gson.JsonParser;
 import com.google.gson.TypeAdapter;
 import com.google.gson.stream.JsonReader;
 import com.google.gson.stream.JsonWriter;
-import org.academy.api.common.gson.TypeHandler;
 import net.neoforged.fml.loading.FMLLoader;
+import org.academy.api.common.gson.TypeHandler;
 
 import java.io.BufferedReader;
 import java.io.IOException;
@@ -47,7 +47,8 @@ public final class SovereigntyPolicy {
             if (prefix.indexOf('.') < 0) {
                 try {
                     var mod = FMLLoader.getCurrent().getLoadingModList().getModFileById(prefix);
-                    if (mod != null && mod.getFile().getContents().containsFile(name.replace('.', '/') + ".class")) return true;
+                    if (mod != null && mod.getFile().getContents().containsFile(name.replace('.', '/') + ".class"))
+                        return true;
                 } catch (RuntimeException | LinkageError unavailable) {
                     ControlSovereignty.warn("trusted namespace", unavailable);
                 }
@@ -57,8 +58,15 @@ public final class SovereigntyPolicy {
     }
 
     public static final class Action implements TypeHandler<SovereigntyPolicy> {
-        @Override public SovereigntyPolicy getDefault() { return new SovereigntyPolicy(); }
-        @Override public Class<SovereigntyPolicy> getTypeClass() { return SovereigntyPolicy.class; }
+        @Override
+        public SovereigntyPolicy getDefault() {
+            return new SovereigntyPolicy();
+        }
+
+        @Override
+        public Class<SovereigntyPolicy> getTypeClass() {
+            return SovereigntyPolicy.class;
+        }
 
         @Override
         public TypeAdapter<SovereigntyPolicy> getAdapter(Gson gson) {

@@ -13,6 +13,12 @@ import java.util.Map;
 import static org.junit.jupiter.api.Assertions.*;
 
 class DarkmatterShapingTest {
+    private static void assertModifierLevel(int expected, String... ids) {
+        for (var id : ids)
+            assertEquals(expected, DarkmatterShapingRegistries.modifier(id)
+                    .orElseThrow().requiredAbilityLevel(), id);
+    }
+
     @Test
     void shapingNeverBypassesIntegrityRepairContract() {
         assertFalse(DarkmatterShaping.Server.repairsOnEnchant(0));
@@ -177,12 +183,6 @@ class DarkmatterShapingTest {
         assertFalse(DarkmatterShaping.Server.validateModifiers(
                 DarkmatterShape.SPEAR,
                 Map.of(DarkmatterModifiers.RETURNING, 1), 3, 0).valid());
-    }
-
-    private static void assertModifierLevel(int expected, String... ids) {
-        for (var id : ids)
-            assertEquals(expected, DarkmatterShapingRegistries.modifier(id)
-                    .orElseThrow().requiredAbilityLevel(), id);
     }
 
     @Test

@@ -1,22 +1,18 @@
 package org.academy.internal.common.ability.proficiency;
 
-import org.academy.api.common.ability.AbilityExtensions;
 import io.netty.buffer.ByteBuf;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.server.network.ServerGamePacketListenerImpl;
 import net.minecraft.world.entity.player.Player;
+import org.academy.api.common.ability.AbilityExtensions;
 import org.academy.internal.common.ability.Skills;
 import org.academy.internal.common.attachment.AttachmentTypes;
-import org.academy.internal.common.network.PacketTypes;
 import org.jspecify.annotations.Nullable;
 import org.misaka.MisakaNetworkServer;
-import org.misaka.api.common.network.ThreadType;
-import org.misaka.api.common.network.annotation.PacketTarget;
 import org.misaka.api.common.network.annotation.SubscribePacket;
-import org.misaka.api.common.network.packet.Packet;
-import org.misaka.api.common.network.packet.PacketType;
+import org.misaka.api.common.network.packet.Serverbound;
+import org.misaka.api.server.network.ServerReceiveContext;
 
 import java.util.HashMap;
 import java.util.Map;
@@ -86,13 +82,13 @@ public final class ProficiencySkillSettings {
         }
 
         @SubscribePacket
-        public static void set(SetPacket packet) {
-            setEnabled(packet.getPacketListener().getPlayer(), packet.option, packet.enabled);
+        public static void set(SetPacket packet, ServerReceiveContext received) {
+            setEnabled(received.player(), packet.option, packet.enabled);
         }
 
         @SubscribePacket
-        public static void setMode(SetModePacket packet) {
-            var player = packet.getPacketListener().getPlayer();
+        public static void setMode(SetModePacket packet, ServerReceiveContext received) {
+            var player = received.player();
             if (MINING_BEAM_HARVEST_MODE.equals(packet.option)
                     && !Skills.MINING_BEAM.get().hasProficiencyMilestone(player, 3)) {
                 return;
@@ -101,8 +97,7 @@ public final class ProficiencySkillSettings {
         }
     }
 
-    @PacketTarget(ThreadType.SERVER)
-    public static final class SetPacket extends Packet<ServerGamePacketListenerImpl, SetPacket> {
+    public static final class SetPacket implements Serverbound {
         public static final StreamCodec<ByteBuf, SetPacket> CODEC = StreamCodec.composite(
                 ByteBufCodecs.STRING_UTF8,
                 packet -> packet.option,
@@ -117,15 +112,9 @@ public final class ProficiencySkillSettings {
             this.option = option;
             this.enabled = enabled;
         }
-
-        @Override
-        public PacketType<ServerGamePacketListenerImpl, SetPacket> getPacketType() {
-            return PacketTypes.PROFICIENCY_SKILL_OPTION_SET.get();
-        }
     }
 
-    @PacketTarget(ThreadType.SERVER)
-    public static final class SetModePacket extends Packet<ServerGamePacketListenerImpl, SetModePacket> {
+    public static final class SetModePacket implements Serverbound {
         public static final StreamCodec<ByteBuf, SetModePacket> CODEC = StreamCodec.composite(
                 ByteBufCodecs.STRING_UTF8,
                 packet -> packet.option,
@@ -139,11 +128,6 @@ public final class ProficiencySkillSettings {
         public SetModePacket(String option, int mode) {
             this.option = option;
             this.mode = mode;
-        }
-
-        @Override
-        public PacketType<ServerGamePacketListenerImpl, SetModePacket> getPacketType() {
-            return PacketTypes.PROFICIENCY_SKILL_MODE_SET.get();
         }
     }
 }

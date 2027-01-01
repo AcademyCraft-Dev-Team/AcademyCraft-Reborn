@@ -34,16 +34,16 @@ class RoundedRectDrawCommand(
             RoundedRectData::class.java,
             RoundedRectData(
                 Vector2f(width, height),
-                cornerRadius,
+                Vector4f(cornerRadius),
                 borderWidth,
                 shadowBlur,
-                shadowOffset,
-                fillColor,
-                borderColor,
-                shadowColor,
+                Vector2f(shadowOffset),
+                Vector4f(fillColor),
+                Vector4f(borderColor),
+                Vector4f(shadowColor),
                 gradientMode,
-                gradientFrom,
-                gradientTo
+                Vector4f(gradientFrom),
+                Vector4f(gradientTo)
             ),
             RoundedRectData.UBO_SIZE
         )

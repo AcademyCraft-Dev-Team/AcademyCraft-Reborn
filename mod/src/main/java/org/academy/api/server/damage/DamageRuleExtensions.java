@@ -16,27 +16,6 @@ import java.util.function.BiPredicate;
 import java.util.function.Consumer;
 
 public final class DamageRuleExtensions {
-    public enum IncomingStage {
-        BEFORE_VECTOR_BOUNDARY,
-        AFTER_VECTOR_BOUNDARY,
-        AFTER_PROGRAM_TRIGGER,
-        AFTER_CROSSING_ABYSS
-    }
-
-    public interface DamageLifecycleHook {
-        default void onIncoming(LivingEntity target) {
-        }
-
-        default void beforeDamage(LivingEntity target, DamageContainer container) {
-        }
-
-        default void afterDamage(LivingEntity target, DamageContainer container) {
-        }
-
-        default void onResistanceApplied(LivingEntity target) {
-        }
-    }
-
     private static final Map<IncomingStage, List<Consumer<LivingIncomingDamageEvent>>> INCOMING =
             new EnumMap<>(IncomingStage.class);
     private static final List<Consumer<LivingDamageEvent.Pre>> APPLIED_PRE = new CopyOnWriteArrayList<>();
@@ -48,7 +27,6 @@ public final class DamageRuleExtensions {
             INCOMING.put(stage, new CopyOnWriteArrayList<>());
         }
     }
-
     private DamageRuleExtensions() {
     }
 
@@ -123,5 +101,26 @@ public final class DamageRuleExtensions {
             if (predicate.test(victim, attacker)) return true;
         }
         return false;
+    }
+
+    public enum IncomingStage {
+        BEFORE_VECTOR_BOUNDARY,
+        AFTER_VECTOR_BOUNDARY,
+        AFTER_PROGRAM_TRIGGER,
+        AFTER_CROSSING_ABYSS
+    }
+
+    public interface DamageLifecycleHook {
+        default void onIncoming(LivingEntity target) {
+        }
+
+        default void beforeDamage(LivingEntity target, DamageContainer container) {
+        }
+
+        default void afterDamage(LivingEntity target, DamageContainer container) {
+        }
+
+        default void onResistanceApplied(LivingEntity target) {
+        }
     }
 }

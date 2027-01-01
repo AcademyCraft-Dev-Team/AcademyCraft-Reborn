@@ -5,7 +5,6 @@ import io.netty.buffer.ByteBuf;
 import net.minecraft.client.Minecraft;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.server.network.ServerGamePacketListenerImpl;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
@@ -34,7 +33,6 @@ import org.academy.internal.client.util.QuantumUtil;
 import org.academy.internal.common.ability.AbilityCategories;
 import org.academy.internal.common.ability.SkillNames;
 import org.academy.internal.common.ability.Skills;
-import org.academy.internal.common.network.PacketTypes;
 import org.academy.internal.common.sounds.SkillSounds;
 import org.academy.internal.common.world.damagesource.DamageTypes;
 import org.academy.internal.common.world.damagesource.PvpSetting;
@@ -45,11 +43,9 @@ import org.academy.internal.server.team.TeamRelations;
 import org.jspecify.annotations.Nullable;
 import org.misaka.MisakaNetworkClient;
 import org.misaka.MisakaNetworkServer;
-import org.misaka.api.common.network.ThreadType;
-import org.misaka.api.common.network.annotation.PacketTarget;
 import org.misaka.api.common.network.annotation.SubscribePacket;
-import org.misaka.api.common.network.packet.Packet;
-import org.misaka.api.common.network.packet.PacketType;
+import org.misaka.api.common.network.packet.Serverbound;
+import org.misaka.api.server.network.ServerReceiveContext;
 
 import java.util.List;
 import java.util.Map;
@@ -159,8 +155,8 @@ public class BallLightning extends Skill {
         }
 
         @SubscribePacket
-        public static void handle(ActivatePacket packet) {
-            var player = packet.getPacketListener().getPlayer();
+        public static void handle(ActivatePacket packet, ServerReceiveContext received) {
+            var player = received.player();
             if (ACTIVE.containsKey(player)) return;
             Skills.BALL_LIGHTNING.get().executeActive(player, (skillContext, _) -> {
                 var context = new Context(player, skillContext.milestone());
@@ -211,6 +207,14 @@ public class BallLightning extends Skill {
                         MAX_DURATION_TICKS / 20f, MathUtil.RANDOM.nextLong());
             }
 
+            private static boolean isValidTarget(ServerPlayer caster, LivingEntity entity) {
+                return entity != caster
+                        && !entity.isSpectator()
+                        && !(entity instanceof Player p && DamageTypes.isImmunePlayer(p))
+                        && !TeamRelations.areAllied(caster, entity)
+                        && !PvpSetting.shouldPrevent(caster, entity);
+            }
+
             @SubscribeEvent
             public void onTick(ServerTickEvent.Post ignored) {
                 if (player.hasDisconnected() || !player.isAlive()
@@ -239,14 +243,6 @@ public class BallLightning extends Skill {
                     var bluePulse = 0.6f + 0.4f * Mth.sin(lifeTime * 0.1f);
                     coreOrb.setColor(0.3f, 0.6f, bluePulse);
                 }
-            }
-
-            private static boolean isValidTarget(ServerPlayer caster, LivingEntity entity) {
-                return entity != caster
-                        && !entity.isSpectator()
-                        && !(entity instanceof Player p && DamageTypes.isImmunePlayer(p))
-                        && !TeamRelations.areAllied(caster, entity)
-                        && !PvpSetting.shouldPrevent(caster, entity);
             }
 
             private void updateTarget() {
@@ -419,6 +415,24 @@ public class BallLightning extends Skill {
                 }
             }
 
+            private void end() {
+                if (ended) return;
+                ended = true;
+                ACTIVE.remove(player, this);
+                unregister();
+                SkillSounds.BALL_LIGHTNING_SEEK.stop(coreOrb);
+                coreOrb.setLifeTime(10);
+            }
+
+            private enum BehaviorState {
+                START,
+                ROAMING,
+                TRACK,
+                STAY,
+                SLIDE,
+                DASH
+            }
+
             private static final class MiniContext extends ServerContext {
                 private final LightOrb orb;
                 private Vec3 position;
@@ -464,7 +478,7 @@ public class BallLightning extends Skill {
                                 level(), position, miniImpactRadius, entity -> isValidTarget(player, entity))) {
                             DamageComposition.hurt(
                                     target, level(), source, calculateImpactDamage(target.getMaxHealth(),
-                                        1.0f,
+                                            1.0f,
                                             system.getPlayerDamageMultiplier(player.getUUID())) * 0.3f,
                                     target.getMaxHealth() * IMPACT_DAMAGE.maxHealthRatio() * 0.3f);
                         }
@@ -480,38 +494,14 @@ public class BallLightning extends Skill {
                     unregister();
                 }
             }
-
-            private void end() {
-                if (ended) return;
-                ended = true;
-                ACTIVE.remove(player, this);
-                unregister();
-                SkillSounds.BALL_LIGHTNING_SEEK.stop(coreOrb);
-                coreOrb.setLifeTime(10);
-            }
-
-            private enum BehaviorState {
-                START,
-                ROAMING,
-                TRACK,
-                STAY,
-                SLIDE,
-                DASH
-            }
         }
     }
 
-    @PacketTarget(ThreadType.SERVER)
-    public static final class ActivatePacket extends Packet<ServerGamePacketListenerImpl, ActivatePacket> {
+    public static final class ActivatePacket implements Serverbound {
         public static final ActivatePacket INSTANCE = new ActivatePacket();
         public static final StreamCodec<ByteBuf, ActivatePacket> CODEC = StreamCodec.unit(INSTANCE);
 
         private ActivatePacket() {
-        }
-
-        @Override
-        public PacketType<ServerGamePacketListenerImpl, ActivatePacket> getPacketType() {
-            return PacketTypes.LIGHTNING_NOVA_ACTIVATE.get();
         }
     }
 }

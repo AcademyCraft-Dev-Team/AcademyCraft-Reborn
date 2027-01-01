@@ -208,12 +208,6 @@ public final class VfxOperators {
         });
     }
 
-    private interface BinaryFloat {
-        float apply(float a, float b);
-    }
-
-    // ==================== 辅助 ====================
-
     /**
      * attr-read 默认值：非粒子上下文/缓冲空时返回（匹配属性类型）。
      */
@@ -225,6 +219,8 @@ public final class VfxOperators {
             default -> Value.of(0f);
         };
     }
+
+    // ==================== 辅助 ====================
 
     private static Value readAttribute(ParticleBuffer buffer, int i, ParticleAttribute attribute) {
         return switch (attribute) {
@@ -265,5 +261,9 @@ public final class VfxOperators {
 
     private static PropertySpec prop(String id, String name, ValueType type, Value def) {
         return new PropertySpec(id, name, type, def, Optional.empty());
+    }
+
+    private interface BinaryFloat {
+        float apply(float a, float b);
     }
 }

@@ -181,9 +181,8 @@ public final class Skills {
     public static final DeferredHolder<Skill, EnduranceTraining> ENDURANCE_TRAINING = SKILLS.register(SkillNames.ENDURANCE_TRAINING, EnduranceTraining::new);
     public static final DeferredHolder<Skill, PhysicalTraining> PHYSICAL_TRAINING = SKILLS.register(SkillNames.PHYSICAL_TRAINING, PhysicalTraining::new);
     public static final DeferredHolder<Skill, OutputControl> OUTPUT_CONTROL = SKILLS.register(SkillNames.OUTPUT_CONTROL, OutputControl::new);
+    public static final DeferredHolder<Skill, ZeroDimensionPoint> ZERO_DIMENSION_POINT = SKILLS.register(SkillNames.ZERO_DIMENSION_POINT, ZeroDimensionPoint::new);
 
     private Skills() {
     }
-
-    public static final DeferredHolder<Skill, ZeroDimensionPoint> ZERO_DIMENSION_POINT = SKILLS.register(SkillNames.ZERO_DIMENSION_POINT, ZeroDimensionPoint::new);
 }

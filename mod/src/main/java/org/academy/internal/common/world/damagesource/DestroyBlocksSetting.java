@@ -4,7 +4,6 @@ import io.netty.buffer.ByteBuf;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.server.network.ServerGamePacketListenerImpl;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.Level;
 import net.neoforged.bus.api.SubscribeEvent;
@@ -14,16 +13,13 @@ import org.academy.api.common.ability.AbilityExtensions;
 import org.academy.api.common.ability.Skill;
 import org.academy.api.server.ability.SkillTuning;
 import org.academy.internal.common.attachment.AttachmentTypes;
-import org.academy.internal.common.network.PacketTypes;
 import org.academy.internal.common.util.ServerHost;
 import org.academy.internal.server.ability.AbilityEffectPolicy;
 import org.academy.internal.server.ability.SkillTuningCore;
 import org.misaka.MisakaNetworkServer;
-import org.misaka.api.common.network.ThreadType;
-import org.misaka.api.common.network.annotation.PacketTarget;
 import org.misaka.api.common.network.annotation.SubscribePacket;
-import org.misaka.api.common.network.packet.Packet;
-import org.misaka.api.common.network.packet.PacketType;
+import org.misaka.api.common.network.packet.Serverbound;
+import org.misaka.api.server.network.ServerReceiveContext;
 
 import java.util.HashMap;
 import java.util.HashSet;
@@ -47,13 +43,13 @@ public final class DestroyBlocksSetting {
     );
     private static boolean serverInitialized;
 
+    private DestroyBlocksSetting() {
+    }
+
     public static Set<String> destructiveSkillIds() {
         var ids = new HashSet<>(BLOCK_DESTRUCTIVE_SKILLS);
         ids.addAll(AbilityExtensions.destructiveSkills());
         return Set.copyOf(ids);
-    }
-
-    private DestroyBlocksSetting() {
     }
 
     public static boolean isDestroyBlocksEnabled(Player player) {
@@ -155,13 +151,13 @@ public final class DestroyBlocksSetting {
         }
 
         @SubscribePacket
-        public static void setDestroyBlocks(SetPacket packet) {
-            setDestroyBlocksEnabled(packet.getPacketListener().getPlayer(), packet.enabled);
+        public static void setDestroyBlocks(SetPacket packet, ServerReceiveContext received) {
+            setDestroyBlocksEnabled(received.player(), packet.enabled);
         }
 
         @SubscribePacket
-        public static void setSkillDestroyBlocks(SetSkillPacket packet) {
-            setSkillDestroyBlocksEnabled(packet.getPacketListener().getPlayer(), packet.skill, packet.enabled);
+        public static void setSkillDestroyBlocks(SetSkillPacket packet, ServerReceiveContext received) {
+            setSkillDestroyBlocksEnabled(received.player(), packet.skill, packet.enabled);
         }
     }
 
@@ -187,8 +183,7 @@ public final class DestroyBlocksSetting {
         }
     }
 
-    @PacketTarget(ThreadType.SERVER)
-    public static final class SetPacket extends Packet<ServerGamePacketListenerImpl, SetPacket> {
+    public static final class SetPacket implements Serverbound {
         public static final StreamCodec<ByteBuf, SetPacket> CODEC =
                 ByteBufCodecs.BOOL.map(SetPacket::new, packet -> packet.enabled);
         private final boolean enabled;
@@ -196,15 +191,9 @@ public final class DestroyBlocksSetting {
         public SetPacket(boolean enabled) {
             this.enabled = enabled;
         }
-
-        @Override
-        public PacketType<ServerGamePacketListenerImpl, SetPacket> getPacketType() {
-            return PacketTypes.DESTROY_BLOCKS_SET.get();
-        }
     }
 
-    @PacketTarget(ThreadType.SERVER)
-    public static final class SetSkillPacket extends Packet<ServerGamePacketListenerImpl, SetSkillPacket> {
+    public static final class SetSkillPacket implements Serverbound {
         public static final StreamCodec<ByteBuf, SetSkillPacket> CODEC = StreamCodec.composite(
                 Skill.STREAM_CODEC,
                 packet -> packet.skill,
@@ -218,11 +207,6 @@ public final class DestroyBlocksSetting {
         public SetSkillPacket(Skill skill, boolean enabled) {
             this.skill = skill;
             this.enabled = enabled;
-        }
-
-        @Override
-        public PacketType<ServerGamePacketListenerImpl, SetSkillPacket> getPacketType() {
-            return PacketTypes.DESTROY_BLOCKS_SKILL_SET.get();
         }
     }
 }

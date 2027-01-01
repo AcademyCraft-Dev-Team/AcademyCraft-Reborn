@@ -4,9 +4,9 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import org.academy.api.common.misaka.MisakaNAT;
-import org.academy.internal.server.wireless.WirelessManager;
 import org.academy.internal.common.world.entity.misaka.perception.PerceptionService;
 import org.academy.internal.common.world.level.block.Blocks;
+import org.academy.internal.server.wireless.WirelessManager;
 import org.academy.internal.server.world.level.storage.MisakaNetworkRegistry;
 import org.academy.internal.server.world.level.storage.MisakaSisterRoster;
 import org.academy.internal.server.world.level.storage.WirelessNetworkData;
@@ -21,6 +21,13 @@ public final class WirelessForwardingMisakaNAT implements MisakaNAT {
     public static final int MANAGE_PAGE_SIZE = 64;
 
     private WirelessForwardingMisakaNAT() {
+    }
+
+    public static UUID resolveNetworkIdRaw(@Nullable ServerLevel level, @Nullable BlockPos nodePos) {
+        if (level == null || nodePos == null) {
+            return new UUID(0L, 0L);
+        }
+        return MisakaNetworkRegistry.get(level.getServer()).resolveOrCreate(level, nodePos);
     }
 
     @Override
@@ -49,13 +56,6 @@ public final class WirelessForwardingMisakaNAT implements MisakaNAT {
             return Optional.empty();
         }
         return Optional.of(resolveNetworkId(level, nodePos));
-    }
-
-    public static UUID resolveNetworkIdRaw(@Nullable ServerLevel level, @Nullable BlockPos nodePos) {
-        if (level == null || nodePos == null) {
-            return new UUID(0L, 0L);
-        }
-        return MisakaNetworkRegistry.get(level.getServer()).resolveOrCreate(level, nodePos);
     }
 
     @Override

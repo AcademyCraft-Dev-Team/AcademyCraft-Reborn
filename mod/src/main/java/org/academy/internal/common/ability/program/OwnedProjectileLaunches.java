@@ -22,22 +22,26 @@ import org.academy.internal.common.ability.accelerator.reflection.compat.VectorA
 import org.jspecify.annotations.Nullable;
 
 import java.lang.ref.WeakReference;
-import java.util.*;
+import java.util.Comparator;
+import java.util.Map;
+import java.util.Optional;
+import java.util.WeakHashMap;
 import java.util.function.Predicate;
 
 @EventBusSubscriber
 public final class OwnedProjectileLaunches {
     private static final String LAUNCHED_AT = "academy_projectile_launched_at";
     private static final String LAUNCH_ORDER = "academy_projectile_launch_order";
-    private static long launchOrder;
     private static final Map<Projectile, WeakReference<ServerPlayer>> PENDING = new WeakHashMap<>();
     private static final ScopedValue<OwnedProjectileLaunchEvent> NOTIFYING = ScopedValue.newInstance();
     private static final Comparator<Projectile> RECENCY = Comparator
             .comparingLong((Projectile shot) -> shot.getPersistentData().getLongOr(LAUNCHED_AT, Long.MIN_VALUE))
             .thenComparingLong(shot -> shot.getPersistentData().getLongOr(LAUNCH_ORDER, 0))
             .thenComparingInt(Projectile::getId);
+    private static long launchOrder;
 
-    private OwnedProjectileLaunches() {}
+    private OwnedProjectileLaunches() {
+    }
 
     @SubscribeEvent(priority = EventPriority.HIGHEST)
     public static void join(EntityJoinLevelEvent event) {

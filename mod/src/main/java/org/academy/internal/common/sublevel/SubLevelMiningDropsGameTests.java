@@ -88,12 +88,13 @@ public final class SubLevelMiningDropsGameTests {
             var storageBounds = new AABB(origin.getX(), storage.getMinY(), origin.getZ(),
                     origin.getX() + 32, storage.getMaxY() + 1.0, origin.getZ() + 32);
             for (var around : BlockPos.betweenClosed(BlockPos.containing(world).offset(-3, 0, -3),
-                    BlockPos.containing(world).offset(3, 0, 3))) host.getChunkAt(around);
+                    BlockPos.containing(world).offset(3, 0, 3)))
+                host.getChunkAt(around);
             var search = new AABB(world, world).inflate(3);
             for (var block : List.of(Blocks.IRON_BLOCK, Blocks.GOLD_BLOCK, Blocks.GLASS, Blocks.OBSIDIAN,
                     Blocks.DIAMOND_BLOCK, Blocks.DIRT, Blocks.OAK_LEAVES)) {
                 helper.assertTrue(SubLevelMiningRules.canMine(player, storage, position,
-                                block.defaultBlockState(), null), "Captured " + block + " must be mineable");
+                        block.defaultBlockState(), null), "Captured " + block + " must be mineable");
             }
             helper.assertTrue(!SubLevelMiningRules.canMine(player, storage, position,
                             Blocks.BEDROCK.defaultBlockState(), null),
@@ -149,7 +150,7 @@ public final class SubLevelMiningDropsGameTests {
                                 "Preserve the event's replacement entity and stack without duplicate spawning");
                         helper.assertTrue(orbs.stream().mapToInt(ExperienceOrb::getValue).sum() == 7,
                                 "The event's modified experience must appear once in the host");
-                        helper.assertTrue(replacement[0].position().distanceToSqr(world) < 0.001,
+                        helper.assertTrue(items.getFirst().position().distanceToSqr(world) < 0.001,
                                 "Plot origin must be subtracted before applying the structure pose");
                     } else helper.assertTrue(orbs.isEmpty(), "Default/canceled iron drops must not invent XP");
                     items.forEach(ItemEntity::discard);
@@ -246,10 +247,23 @@ public final class SubLevelMiningDropsGameTests {
 
     private static final class Instance extends GameTestInstance {
         private static final MapCodec<Instance> CODEC = TestData.CODEC.xmap(Instance::new, Instance::info);
-        private Instance(TestData<Holder<TestEnvironmentDefinition<?>>> info) { super(info); }
-        @Override public void run(GameTestHelper helper) { verify(helper); }
-        @Override public MapCodec<? extends GameTestInstance> codec() { return CODEC; }
-        @Override protected MutableComponent typeDescription() {
+
+        private Instance(TestData<Holder<TestEnvironmentDefinition<?>>> info) {
+            super(info);
+        }
+
+        @Override
+        public void run(GameTestHelper helper) {
+            verify(helper);
+        }
+
+        @Override
+        public MapCodec<? extends GameTestInstance> codec() {
+            return CODEC;
+        }
+
+        @Override
+        protected MutableComponent typeDescription() {
             return Component.literal("SubLevel vanilla mining and global drop event regression");
         }
     }

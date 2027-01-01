@@ -22,6 +22,16 @@ final class LoadedChunkView implements BlockGetter {
         this.host = host;
     }
 
+    static <T> T inspectShape(Supplier<T> query) {
+        try {
+            return query.get();
+        } catch (Unavailable unavailable) {
+            throw unavailable;
+        } catch (RuntimeException | LinkageError failure) {
+            throw new ShapeFailure(failure);
+        }
+    }
+
     @Override
     public BlockState getBlockState(BlockPos position) {
         return read(position).state();
@@ -72,16 +82,7 @@ final class LoadedChunkView implements BlockGetter {
         return true;
     }
 
-    private record Cell(LevelChunk chunk, BlockState state, @Nullable BlockEntity entity) {}
-
-    static <T> T inspectShape(Supplier<T> query) {
-        try {
-            return query.get();
-        } catch (Unavailable unavailable) {
-            throw unavailable;
-        } catch (RuntimeException | LinkageError failure) {
-            throw new ShapeFailure(failure);
-        }
+    private record Cell(LevelChunk chunk, BlockState state, @Nullable BlockEntity entity) {
     }
 
     static final class ShapeFailure extends RuntimeException {
@@ -92,9 +93,11 @@ final class LoadedChunkView implements BlockGetter {
 
     static final class Unavailable extends RuntimeException {
         final boolean budget;
+
         Unavailable() {
             this(false);
         }
+
         Unavailable(boolean budget) {
             super(null, null, false, false);
             this.budget = budget;

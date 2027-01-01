@@ -13,6 +13,10 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 
 class SkillStructureRestorationTest {
+    private static ResourceKey<Level> dimension(String path) {
+        return ResourceKey.create(Registries.DIMENSION, Identifier.fromNamespaceAndPath("academy", path));
+    }
+
     @Test
     void recoverySkipsUnloadedDimensionsAndPicksUpNewDimensionsOnTheNextRound() {
         var overworld = dimension("overworld");
@@ -53,9 +57,5 @@ class SkillStructureRestorationTest {
         assertEquals(replacement, SkillStructureRestoration.nextRecoveryLevel(pending, loaded));
         levels.clear();
         assertNull(SkillStructureRestoration.nextRecoveryLevel(pending, loaded));
-    }
-
-    private static ResourceKey<Level> dimension(String path) {
-        return ResourceKey.create(Registries.DIMENSION, Identifier.fromNamespaceAndPath("academy", path));
     }
 }

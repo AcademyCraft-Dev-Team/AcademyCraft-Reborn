@@ -28,7 +28,8 @@ final class ExtensionProgramActions {
         this.frame = frame;
         var resolver = frame.environment(ProgramTargetResolver.class)
                 .orElseThrow(() -> new IllegalStateException("Missing target resolver"));
-        if (!(resolver.caster() instanceof ServerPlayer caster)) throw new IllegalStateException("A server player is required");
+        if (!(resolver.caster() instanceof ServerPlayer caster))
+            throw new IllegalStateException("A server player is required");
         player = caster;
         category = AbilitySystemServer.getSystem(player).getPlayerAbilityCategory(player.getUUID()).getKey();
         actionReach = ProgramReach.action(player, category);
@@ -43,7 +44,8 @@ final class ExtensionProgramActions {
         var skill = Registries.SKILLS.get(key)
                 .orElseThrow(() -> new IllegalArgumentException("Unknown action skill " + key.identifier())).value();
         var targets = List.copyOf(action.targets());
-        if (targets.size() > ProgramFactor.Collection.MAX_MEMBERS) throw new IllegalArgumentException("Too many action targets");
+        if (targets.size() > ProgramFactor.Collection.MAX_MEMBERS)
+            throw new IllegalArgumentException("Too many action targets");
         var rawCost = action.cpCost();
         if (!Float.isFinite(rawCost) || rawCost < 0) throw new IllegalArgumentException("Invalid action CP cost");
         var system = AbilitySystemServer.getSystem(player);
@@ -64,7 +66,7 @@ final class ExtensionProgramActions {
                     boolean outsideLocal = target.level() != player.level() || !actionReach.contains(target.position());
                     if (!target.isAlive() || target.isRemoved()
                             || !bound && outsideLocal && (!(target.level() instanceof ServerLevel targetLevel)
-                                    || ProgramProjection.targetAny(player, targetLevel, target.position(), target) == null)
+                            || ProgramProjection.targetAny(player, targetLevel, target.position(), target) == null)
                             || target != player && (PvpSetting.shouldPrevent(player, target)
                             || FriendlyFireSetting.shouldPrevent(player, target))) {
                         throw new IllegalArgumentException("Action target is unavailable or outside category bounds");
@@ -80,7 +82,8 @@ final class ExtensionProgramActions {
             @Override
             public ProgramActionTransaction.Undo apply() throws Exception {
                 validate();
-                if (!system.tryTimedOccupation(player, rawCost, skill)) throw new IllegalStateException("Insufficient CP");
+                if (!system.tryTimedOccupation(player, rawCost, skill))
+                    throw new IllegalStateException("Insufficient CP");
                 pending.paid = true;
                 var effect = Objects.requireNonNull(action.apply(context), "Action effect");
                 var key = frame.invocation().map(invocation -> new ServerProgramScheduler.SessionKey(
@@ -94,6 +97,9 @@ final class ExtensionProgramActions {
     private static final class PendingCost {
         private final DoubleSupplier quote;
         private boolean paid;
-        private PendingCost(DoubleSupplier quote) { this.quote = quote; }
+
+        private PendingCost(DoubleSupplier quote) {
+            this.quote = quote;
+        }
     }
 }

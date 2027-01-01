@@ -7,7 +7,8 @@ import org.academy.nativebridge.physics.NativePhysicsLibrary;
 import java.io.IOException;
 
 public final class NativePhysicsRuntime {
-    private NativePhysicsRuntime() {}
+    private NativePhysicsRuntime() {
+    }
 
     public static NativePhysicsArtifact configuredArtifact() throws IOException {
         var game = FMLPaths.GAMEDIR.get();

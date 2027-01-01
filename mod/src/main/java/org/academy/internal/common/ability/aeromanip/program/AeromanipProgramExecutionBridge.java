@@ -105,7 +105,7 @@ public final class AeromanipProgramExecutionBridge {
                     var velocity = inputs.first("velocity");
                     stage(context, velocity.isPresent()
                             ? runtime.pushVelocity(target, direction, ((Number) velocity.get().value()).doubleValue(),
-                                    configuration.power())
+                            configuration.power())
                             : runtime.airflowPush(target, direction, configuration.power()));
                     return ProgramNodeStep.next("flow");
                 });
@@ -470,7 +470,7 @@ public final class AeromanipProgramExecutionBridge {
     }
 
     private static <C> void put(
-            Map<Identifier, ProgramNodeExecutor<?>> result,
+            Map<Identifier, ? super ProgramNodeExecutor<C>> result,
             Identifier id,
             ProgramNodeExecutor<C> executor
     ) {

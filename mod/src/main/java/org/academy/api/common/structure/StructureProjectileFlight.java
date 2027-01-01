@@ -7,7 +7,9 @@ import static org.academy.AcademyCraft.STRUCTURES;
 
 public final class StructureProjectileFlight {
     public static final double MAX_DISTANCE = 64;
-    private StructureProjectileFlight() {}
+
+    private StructureProjectileFlight() {
+    }
 
     public static boolean canObserveKinetic(ServerPlayer actor, StructureRef source) {
         return STRUCTURES.controls().canObserveKinetic(actor, source);

@@ -39,14 +39,15 @@ public abstract class Skill {
     public static final int NO_STACK_LIMIT = -1;
     public static final String NO_STACK_GROUP = "";
     public static final int MAX_CP_ITERATION_TICKS = 20;
-    private static final StackWalker STATE_STACK_WALKER = StackWalker.getInstance(
-            StackWalker.Option.RETAIN_CLASS_REFERENCE
-    );
     public static final boolean STACK_LIMITS_ENABLED = false;
     public static final Codec<Skill> CODEC =
             Codec.INT.xmap(Registries.SKILLS::byIdOrThrow, Registries.SKILLS::getId);
     public static final StreamCodec<ByteBuf, Skill> STREAM_CODEC = ByteBufCodecs.idMapper(Registries.SKILLS);
+    private static final StackWalker STATE_STACK_WALKER = StackWalker.getInstance(
+            StackWalker.Option.RETAIN_CLASS_REFERENCE
+    );
     private static final float TOGGLE_CP_EPSILON = 1.0E-4f;
+    private static final List<CastCostModifier> CAST_COST_MODIFIERS = new CopyOnWriteArrayList<>();
     private final AbilityLevel recommendedLevel;
     private final int energyCostToLearn;
     private final @Nullable AbilityCategory category;
@@ -58,7 +59,6 @@ public abstract class Skill {
     private final int displayOrder;
     private final @Nullable ResourceKey<DamageType> damageType;
     private final @Nullable ResourceKey<AbilityDamageProfile> damageProfile;
-    private boolean resolved;
     private final SkillScope scope;
     private final DataFactory dataFactory;
     private final @Nullable SkillStateType<?> stateType;
@@ -90,6 +90,7 @@ public abstract class Skill {
     private final boolean explicitProficiencyProfile;
     private final Identifier icon;
     private final List<DevCondition> devConditions;
+    private boolean resolved;
     @Nullable
     private String cachedKeyString;
     private Set<Skill> dependencies;
@@ -136,12 +137,66 @@ public abstract class Skill {
     }
 
     public static boolean hasSufficientCpToEnable(float availableCp, float maintenanceCost,
-                                           float calculationIntensity) {
+                                                  float calculationIntensity) {
         if (!Float.isFinite(availableCp) || !Float.isFinite(maintenanceCost)
                 || !Float.isFinite(calculationIntensity)
                 || maintenanceCost < 0.0f || calculationIntensity < 0.0f) return false;
         var actualCost = maintenanceCost * calculationIntensity;
         return Float.isFinite(actualCost) && availableCp - actualCost > TOGGLE_CP_EPSILON;
+    }
+
+    private static boolean isStateMutationCallerAllowed(String entryMethod, Class<?> owner) {
+        var caller = STATE_STACK_WALKER.walk(frames -> frames
+                .dropWhile(frame -> frame.getDeclaringClass() != Skill.class
+                        || !frame.getMethodName().equals(entryMethod))
+                .skip(1)
+                .map(StackWalker.StackFrame::getDeclaringClass)
+                .findFirst()).orElse(null);
+        return sameStateCodeSource(caller, AcademyCraft.class)
+                || sameStateCodeSource(caller, owner);
+    }
+
+    private static boolean sameStateCodeSource(@Nullable Class<?> left, @Nullable Class<?> right) {
+        if (left == null || right == null) return false;
+        var leftDomain = stateProtectionDomain(left);
+        var rightDomain = stateProtectionDomain(right);
+        if (leftDomain != null && leftDomain == rightDomain) return true;
+        var leftLocation = stateCodeSourceLocation(leftDomain);
+        var rightLocation = stateCodeSourceLocation(rightDomain);
+        return leftLocation != null && leftLocation.equals(rightLocation);
+    }
+
+    private static @Nullable ProtectionDomain stateProtectionDomain(Class<?> type) {
+        try {
+            return type.getProtectionDomain();
+        } catch (SecurityException ignored) {
+            return null;
+        }
+    }
+
+    private static @Nullable URL stateCodeSourceLocation(@Nullable ProtectionDomain domain) {
+        return domain == null || domain.getCodeSource() == null
+                ? null : domain.getCodeSource().getLocation();
+    }
+
+    /**
+     * Common skills retain the Level 0 backing category for compatibility, without joining its skill list.
+     */
+    public static Builder common() {
+        return Builder.of(AcademyKeys.category("level0")).common();
+    }
+
+    public static void registerCastCostModifier(CastCostModifier modifier) {
+        CAST_COST_MODIFIERS.add(Objects.requireNonNull(modifier));
+    }
+
+    static float applyCastCostModifiers(ServerPlayer player, Skill skill,
+                                        float baseCost, float currentCost, boolean discreteCast) {
+        var result = currentCost;
+        for (var modifier : CAST_COST_MODIFIERS) {
+            result = modifier.adjust(player, skill, baseCost, result, discreteCast);
+        }
+        return result;
     }
 
     /**
@@ -214,8 +269,6 @@ public abstract class Skill {
         return executeActiveInternal(player, calculator, null, action, NO_STACK_GROUP, NO_STACK_LIMIT, CastMode.LEARNED_PROGRAM);
     }
 
-    private enum CastMode { NORMAL, PROGRAM, LEARNED_PROGRAM }
-
     private boolean executeActiveInternal(
             ServerPlayer player,
             CostCalculator calculator,
@@ -226,7 +279,8 @@ public abstract class Skill {
             CastMode mode
     ) {
         if (mode == CastMode.LEARNED_PROGRAM) {
-            if (getRuntimeData(player).isEmpty() || !isAccessible(player) || !SkillTuning.isSkillEnabled(player, this)) return false;
+            if (getRuntimeData(player).isEmpty() || !isAccessible(player) || !SkillTuning.isSkillEnabled(player, this))
+                return false;
         } else if (!isEnabled(player)) return false;
 
         var preEvent = new SkillExecutionPreEvent(this, player, false);
@@ -438,9 +492,11 @@ public abstract class Skill {
     }
 
     public final boolean enableReplacingMaintenance(ServerPlayer player, @Nullable Collection<Skill> replacedSkills) {
-        if (replacedSkills == null || !isStateMutationCallerAllowed("enableReplacingMaintenance", getClass())) return false;
+        if (replacedSkills == null || !isStateMutationCallerAllowed("enableReplacingMaintenance", getClass()))
+            return false;
         for (var replaced : replacedSkills) {
-            if (replaced == null || !isStateMutationCallerAllowed("enableReplacingMaintenance", replaced.getClass())) return false;
+            if (replaced == null || !isStateMutationCallerAllowed("enableReplacingMaintenance", replaced.getClass()))
+                return false;
         }
         return SkillSystems.of(player).enableSkillReplacingMaintenance(player, this, replacedSkills);
     }
@@ -455,40 +511,6 @@ public abstract class Skill {
                 && LearningHelper.isSkillAvailableForCategory(
                 system.getPlayerAbilityCategory(player.getUUID()), this
         ) && getRuntimeData(player).map(SkillData::isEnabled).orElse(false);
-    }
-
-    private static boolean isStateMutationCallerAllowed(String entryMethod, Class<?> owner) {
-        var caller = STATE_STACK_WALKER.walk(frames -> frames
-                .dropWhile(frame -> frame.getDeclaringClass() != Skill.class
-                        || !frame.getMethodName().equals(entryMethod))
-                .skip(1)
-                .map(StackWalker.StackFrame::getDeclaringClass)
-                .findFirst()).orElse(null);
-        return sameStateCodeSource(caller, AcademyCraft.class)
-                || sameStateCodeSource(caller, owner);
-    }
-
-    private static boolean sameStateCodeSource(@Nullable Class<?> left, @Nullable Class<?> right) {
-        if (left == null || right == null) return false;
-        var leftDomain = stateProtectionDomain(left);
-        var rightDomain = stateProtectionDomain(right);
-        if (leftDomain != null && leftDomain == rightDomain) return true;
-        var leftLocation = stateCodeSourceLocation(leftDomain);
-        var rightLocation = stateCodeSourceLocation(rightDomain);
-        return leftLocation != null && leftLocation.equals(rightLocation);
-    }
-
-    private static @Nullable ProtectionDomain stateProtectionDomain(Class<?> type) {
-        try {
-            return type.getProtectionDomain();
-        } catch (SecurityException ignored) {
-            return null;
-        }
-    }
-
-    private static @Nullable URL stateCodeSourceLocation(@Nullable ProtectionDomain domain) {
-        return domain == null || domain.getCodeSource() == null
-                ? null : domain.getCodeSource().getLocation();
     }
 
     public SkillData createData() {
@@ -559,13 +581,6 @@ public abstract class Skill {
 
     public Optional<ResourceKey<AbilityDamageProfile>> getDamageProfile() {
         return Optional.ofNullable(damageProfile);
-    }
-
-    /**
-     * Common skills retain the Level 0 backing category for compatibility, without joining its skill list.
-     */
-    public static Builder common() {
-        return Builder.of(AcademyKeys.category("level0")).common();
     }
 
     /**
@@ -761,24 +776,11 @@ public abstract class Skill {
         return skillName + "." + name;
     }
 
+    private enum CastMode {NORMAL, PROGRAM, LEARNED_PROGRAM}
+
     @FunctionalInterface
     public interface CastCostModifier {
         float adjust(ServerPlayer player, Skill skill, float baseCost, float currentCost, boolean discreteCast);
-    }
-
-    private static final List<CastCostModifier> CAST_COST_MODIFIERS = new CopyOnWriteArrayList<>();
-
-    public static void registerCastCostModifier(CastCostModifier modifier) {
-        CAST_COST_MODIFIERS.add(Objects.requireNonNull(modifier));
-    }
-
-    static float applyCastCostModifiers(ServerPlayer player, Skill skill,
-                                        float baseCost, float currentCost, boolean discreteCast) {
-        var result = currentCost;
-        for (var modifier : CAST_COST_MODIFIERS) {
-            result = modifier.adjust(player, skill, baseCost, result, discreteCast);
-        }
-        return result;
     }
 
     @FunctionalInterface
@@ -789,6 +791,11 @@ public abstract class Skill {
     @FunctionalInterface
     public interface CostCalculator {
         float calculate(SkillContext ctx);
+    }
+
+    @FunctionalInterface
+    public interface SkillAction {
+        void execute(SkillContext ctx, float actualCost);
     }
 
     public record ActiveCostContext(
@@ -807,11 +814,6 @@ public abstract class Skill {
     ) {
     }
 
-    @FunctionalInterface
-    public interface SkillAction {
-        void execute(SkillContext ctx, float actualCost);
-    }
-
     public record SkillContext(
             int level,
             float proficiency,
@@ -826,10 +828,10 @@ public abstract class Skill {
         private final @Nullable ResourceKey<AbilityCategory> categoryKey;
         private final Set<ResourceKey<Skill>> dependencyKeys = new LinkedHashSet<>();
         private final Set<ResourceKey<Skill>> optionalDependencyKeys = new LinkedHashSet<>();
+        private final List<DevCondition> devConditions = new ArrayList<>();
         private int displayOrder;
         private @Nullable ResourceKey<DamageType> damageType;
         private @Nullable ResourceKey<AbilityDamageProfile> damageProfile;
-        private final List<DevCondition> devConditions = new ArrayList<>();
         private AbilityLevel recommendedLevel = AbilityLevel.LEVEL0;
         private int energyCostToLearn = 5000;
         private int maxSkillLevel = 3;

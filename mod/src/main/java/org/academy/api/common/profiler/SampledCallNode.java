@@ -4,10 +4,10 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.LongAdder;
 
 public class SampledCallNode {
-    private final String label;
     public final LongAdder samples = new LongAdder();
     public final LongAdder selfSamples = new LongAdder();
     public final ConcurrentHashMap<String, SampledCallNode> children = new ConcurrentHashMap<>();
+    private final String label;
 
     public SampledCallNode(String label) {
         this.label = label;

@@ -48,95 +48,6 @@ public final class SubLevelContactResolver implements StructureContactResolver {
         return result.movement();
     }
 
-    @Override
-    public List<Candidate> broadPhase(Level host, Entity entity, Vec3 requestedMovement, Limits limits) {
-        Objects.requireNonNull(host, "host");
-        Objects.requireNonNull(entity, "entity");
-        Objects.requireNonNull(requestedMovement, "requestedMovement");
-        var limitsValue = safeLimits(limits);
-        var sweep = entity.getBoundingBox().expandTowards(requestedMovement)
-                .inflate(Math.max(0.6, entity.maxUpStep()) + 0.15);
-        var index = SubLevelCollisionRuntime.index(host).orElse(null);
-        if (index == null) return List.of();
-        var entries = index.query(sweep);
-        var result = new ArrayList<Candidate>(Math.min(entries.size(), limitsValue.candidateStructures()));
-        for (var entry : entries) {
-            if (result.size() >= limitsValue.candidateStructures()) break;
-            result.add(new Candidate(new StructureRef(entry.id().value(),
-                    host.dimension().identifier(), SubLevelStructureRefs.BACKEND, 0),
-                    entry.geometryRevision(), entry.poseRevision(), entry.previousPose(), entry.pose(),
-                    entry.localBoxes(), entry.worldBounds()));
-        }
-        return List.copyOf(result);
-    }
-
-    @Override
-    public ContactFrame narrowPhase(Level host, Entity entity, Vec3 requestedMovement,
-                                    List<Candidate> candidates, Limits limits) {
-        Objects.requireNonNull(host, "host");
-        Objects.requireNonNull(entity, "entity");
-        Objects.requireNonNull(requestedMovement, "requestedMovement");
-        Objects.requireNonNull(candidates, "candidates");
-        var limitsValue = safeLimits(limits);
-        var obstacles = new ArrayList<Obstacle>();
-        for (var candidate : candidates) {
-            for (var local : candidate.localCollisionBoxes()) {
-                obstacles.add(new Obstacle(SubLevelOrientedCollision.Box.of(local, candidate.currentPose()),
-                        candidate.reference(), candidate.geometryVersion(), candidate.poseVersion(),
-                        local.getCenter()));
-                if (obstacles.size() >= Math.max(1, limitsValue.shapePairs())) break;
-            }
-            if (obstacles.size() >= Math.max(1, limitsValue.shapePairs())) break;
-        }
-        var sweep = entity.getBoundingBox().expandTowards(requestedMovement)
-                .inflate(Math.max(0.6, entity.maxUpStep()) + 0.15);
-        var result = clipMovement(entity.getBoundingBox(), requestedMovement, obstacles,
-                Entity.collectAllColliders(entity, host, sweep), entity.maxUpStep(),
-                entity.onGround(), Math.max(0, limitsValue.shapePairs()), true);
-        Contact support = null;
-        for (var contact : result.contacts()) {
-            if (contact.worldNormal().y > 0.5) {
-                support = contact;
-                break;
-            }
-        }
-        if (support == null && result.contacts().isEmpty()) {
-            for (var candidate : candidates) {
-                if (SubLevelOrientedCollision.supports(candidate.localCollisionBoxes(), candidate.currentPose(),
-                        entity.getBoundingBox(), SUPPORT_TOLERANCE)) {
-                    support = new Contact(candidate.reference(), candidate.geometryVersion(), candidate.poseVersion(),
-                            Vec3.ZERO, entity.position(), new Vec3(0, 1, 0), 0, 0);
-                    break;
-                }
-            }
-        }
-        return new ContactFrame(entity.getUUID(), levelTick(host), result.contacts(), result.movement(),
-                Vec3.ZERO, Optional.ofNullable(support), result.exhausted());
-    }
-
-    @Override
-    public CarryResult applyCarry(ServerLevel host, Entity entity, ContactFrame frame, Limits limits) {
-        Objects.requireNonNull(host, "host");
-        Objects.requireNonNull(entity, "entity");
-        Objects.requireNonNull(frame, "frame");
-        if (host.getGameTime() != frame.simulationTick()) return new CarryResult(Vec3.ZERO, false, true);
-        var contact = frame.support().orElse(null);
-        if (contact == null) return new CarryResult(Vec3.ZERO, false, true);
-        var runtime = SubLevelServer.runtime(host).orElse(null);
-        if (runtime == null) return new CarryResult(Vec3.ZERO, false, true);
-        var id = SubLevelStructureRefs.id(contact.reference()).orElse(null);
-        var subLevel = id == null ? null : runtime.get(id).orElse(null);
-        if (subLevel == null) return new CarryResult(Vec3.ZERO, false, true);
-        var moved = carry(host, entity, subLevel.carryPose(), subLevel.pose(),
-                runtime.localCollisionBoxes(id), new HashSet<>(), limits);
-        return new CarryResult(moved, moved.lengthSqr() > 0, moved.lengthSqr() <= 0);
-    }
-
-    @Override
-    public void clear(Level host, UUID entityId) {
-
-    }
-
     public static Vec3 carry(Level host, @Nullable Entity entity, StructurePose previousPose, StructurePose currentPose,
                              List<AABB> localBoxes, Set<Entity> applied, @Nullable Limits limits) {
         if (entity == null || entity.isRemoved() || entity.noPhysics || entity.isPassenger()
@@ -182,9 +93,9 @@ public final class SubLevelContactResolver implements StructureContactResolver {
     }
 
     static ClipResult clipMovement(AABB box, Vec3 movement, List<Obstacle> obstacles,
-                                           List<VoxelShape> hostShapes,
-                                           double maxUpStep, boolean grounded, int contactBudget,
-                                           boolean allowStep) {
+                                   List<VoxelShape> hostShapes,
+                                   double maxUpStep, boolean grounded, int contactBudget,
+                                   boolean allowStep) {
         var contacts = new ArrayList<Contact>();
         var push = Vec3.ZERO;
         for (var obstacle : obstacles) {
@@ -294,7 +205,7 @@ public final class SubLevelContactResolver implements StructureContactResolver {
     }
 
     private static List<Obstacle> obstacles(List<SubLevelCollisionIndex.Entry> entries, AABB sweep,
-                                             Identifier dimension) {
+                                            Identifier dimension) {
         var result = new ArrayList<Obstacle>();
         for (var entry : entries) {
             var localQuery = inverseBounds(sweep, entry.pose());
@@ -327,7 +238,8 @@ public final class SubLevelContactResolver implements StructureContactResolver {
     }
 
     private static Limits safeLimits(@Nullable Limits limits) {
-        if (limits == null) return new Limits(DEFAULT_STRUCTURES, DEFAULT_PAIRS, DEFAULT_ITERATIONS, DEFAULT_MAX_CORRECTION);
+        if (limits == null)
+            return new Limits(DEFAULT_STRUCTURES, DEFAULT_PAIRS, DEFAULT_ITERATIONS, DEFAULT_MAX_CORRECTION);
         return new Limits(Math.max(1, limits.candidateStructures()), Math.max(1, limits.shapePairs()),
                 Math.max(1, limits.iterations()),
                 Double.isFinite(limits.maxCorrection()) ? Math.max(0, limits.maxCorrection()) : DEFAULT_MAX_CORRECTION);
@@ -337,9 +249,98 @@ public final class SubLevelContactResolver implements StructureContactResolver {
         return Double.isFinite(value.x) && Double.isFinite(value.y) && Double.isFinite(value.z);
     }
 
+    @Override
+    public List<Candidate> broadPhase(Level host, Entity entity, Vec3 requestedMovement, Limits limits) {
+        Objects.requireNonNull(host, "host");
+        Objects.requireNonNull(entity, "entity");
+        Objects.requireNonNull(requestedMovement, "requestedMovement");
+        var limitsValue = safeLimits(limits);
+        var sweep = entity.getBoundingBox().expandTowards(requestedMovement)
+                .inflate(Math.max(0.6, entity.maxUpStep()) + 0.15);
+        var index = SubLevelCollisionRuntime.index(host).orElse(null);
+        if (index == null) return List.of();
+        var entries = index.query(sweep);
+        var result = new ArrayList<Candidate>(Math.min(entries.size(), limitsValue.candidateStructures()));
+        for (var entry : entries) {
+            if (result.size() >= limitsValue.candidateStructures()) break;
+            result.add(new Candidate(new StructureRef(entry.id().value(),
+                    host.dimension().identifier(), SubLevelStructureRefs.BACKEND, 0),
+                    entry.geometryRevision(), entry.poseRevision(), entry.previousPose(), entry.pose(),
+                    entry.localBoxes(), entry.worldBounds()));
+        }
+        return List.copyOf(result);
+    }
+
+    @Override
+    public ContactFrame narrowPhase(Level host, Entity entity, Vec3 requestedMovement,
+                                    List<Candidate> candidates, Limits limits) {
+        Objects.requireNonNull(host, "host");
+        Objects.requireNonNull(entity, "entity");
+        Objects.requireNonNull(requestedMovement, "requestedMovement");
+        Objects.requireNonNull(candidates, "candidates");
+        var limitsValue = safeLimits(limits);
+        var obstacles = new ArrayList<Obstacle>();
+        for (var candidate : candidates) {
+            for (var local : candidate.localCollisionBoxes()) {
+                obstacles.add(new Obstacle(SubLevelOrientedCollision.Box.of(local, candidate.currentPose()),
+                        candidate.reference(), candidate.geometryVersion(), candidate.poseVersion(),
+                        local.getCenter()));
+                if (obstacles.size() >= Math.max(1, limitsValue.shapePairs())) break;
+            }
+            if (obstacles.size() >= Math.max(1, limitsValue.shapePairs())) break;
+        }
+        var sweep = entity.getBoundingBox().expandTowards(requestedMovement)
+                .inflate(Math.max(0.6, entity.maxUpStep()) + 0.15);
+        var result = clipMovement(entity.getBoundingBox(), requestedMovement, obstacles,
+                Entity.collectAllColliders(entity, host, sweep), entity.maxUpStep(),
+                entity.onGround(), Math.max(0, limitsValue.shapePairs()), true);
+        Contact support = null;
+        for (var contact : result.contacts()) {
+            if (contact.worldNormal().y > 0.5) {
+                support = contact;
+                break;
+            }
+        }
+        if (support == null && result.contacts().isEmpty()) {
+            for (var candidate : candidates) {
+                if (SubLevelOrientedCollision.supports(candidate.localCollisionBoxes(), candidate.currentPose(),
+                        entity.getBoundingBox(), SUPPORT_TOLERANCE)) {
+                    support = new Contact(candidate.reference(), candidate.geometryVersion(), candidate.poseVersion(),
+                            Vec3.ZERO, entity.position(), new Vec3(0, 1, 0), 0, 0);
+                    break;
+                }
+            }
+        }
+        return new ContactFrame(entity.getUUID(), levelTick(host), result.contacts(), result.movement(),
+                Vec3.ZERO, Optional.ofNullable(support), result.exhausted());
+    }
+
+    @Override
+    public CarryResult applyCarry(ServerLevel host, Entity entity, ContactFrame frame, Limits limits) {
+        Objects.requireNonNull(host, "host");
+        Objects.requireNonNull(entity, "entity");
+        Objects.requireNonNull(frame, "frame");
+        if (host.getGameTime() != frame.simulationTick()) return new CarryResult(Vec3.ZERO, false, true);
+        var contact = frame.support().orElse(null);
+        if (contact == null) return new CarryResult(Vec3.ZERO, false, true);
+        var runtime = SubLevelServer.runtime(host).orElse(null);
+        if (runtime == null) return new CarryResult(Vec3.ZERO, false, true);
+        var id = SubLevelStructureRefs.id(contact.reference()).orElse(null);
+        var subLevel = id == null ? null : runtime.get(id).orElse(null);
+        if (subLevel == null) return new CarryResult(Vec3.ZERO, false, true);
+        var moved = carry(host, entity, subLevel.carryPose(), subLevel.pose(),
+                runtime.localCollisionBoxes(id), new HashSet<>(), limits);
+        return new CarryResult(moved, moved.lengthSqr() > 0, moved.lengthSqr() <= 0);
+    }
+
+    @Override
+    public void clear(Level host, UUID entityId) {
+
+    }
+
     record Obstacle(SubLevelOrientedCollision.Box box,
-                            StructureRef reference,
-                            long geometryVersion, long poseVersion, Vec3 localAnchor) {
+                    StructureRef reference,
+                    long geometryVersion, long poseVersion, Vec3 localAnchor) {
     }
 
     record ClipResult(Vec3 movement, List<Contact> contacts, boolean exhausted) {

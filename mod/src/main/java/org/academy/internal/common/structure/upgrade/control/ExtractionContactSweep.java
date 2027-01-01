@@ -9,9 +9,9 @@ import java.util.List;
 final class ExtractionContactSweep {
 
     static final double CONTACT_ROUNDING = 1E-7;
-    private ExtractionContactSweep() {}
 
-    record Result(OrientationSweep.Status status, String detail) {}
+    private ExtractionContactSweep() {
+    }
 
     static Result check(OrientationBackendAccess.Body body, Vec3 displacement, double seconds, long revision,
                         int budget, ExtractionPlanner.ObstacleSnapshot obstacles) {
@@ -25,7 +25,8 @@ final class ExtractionContactSweep {
             throw new IllegalArgumentException("Position rounding must be nonnegative");
         }
         double angle = body.motion().angularVelocity().length() * seconds;
-        if (budget < 1 || angle > Math.PI) return new Result(OrientationSweep.Status.BUDGET_EXHAUSTED, "contact_arc_budget");
+        if (budget < 1 || angle > Math.PI)
+            return new Result(OrientationSweep.Status.BUDGET_EXHAUSTED, "contact_arc_budget");
         int used = 0;
         int contacts = 0;
         for (var local : body.localBoxes()) {
@@ -35,9 +36,12 @@ final class ExtractionContactSweep {
             var bounds = box.sweptBounds(displacement).inflate(2 * radius * Math.sin(angle / 2) + body.freeStepMargin(seconds));
             if (++used > budget) return new Result(OrientationSweep.Status.BUDGET_EXHAUSTED, "contact_query_budget");
             var query = obstacles.query(bounds, budget - used);
-            if (query.terrainRevision() != revision) return new Result(OrientationSweep.Status.STALE, "contact_revision_changed");
-            if (query.coverage() != ExtractionPlanner.Coverage.COMPLETE) return new Result(OrientationSweep.Status.TERRAIN_PENDING, "contact_coverage_unknown");
-            if (query.truncated() || query.obstacles().size() > budget - used) return new Result(OrientationSweep.Status.BUDGET_EXHAUSTED, "contact_shape_budget");
+            if (query.terrainRevision() != revision)
+                return new Result(OrientationSweep.Status.STALE, "contact_revision_changed");
+            if (query.coverage() != ExtractionPlanner.Coverage.COMPLETE)
+                return new Result(OrientationSweep.Status.TERRAIN_PENDING, "contact_coverage_unknown");
+            if (query.truncated() || query.obstacles().size() > budget - used)
+                return new Result(OrientationSweep.Status.BUDGET_EXHAUSTED, "contact_shape_budget");
             for (var obstacle : query.obstacles()) {
                 used++;
                 boolean hostContact = obstacle.id().startsWith("host:");
@@ -48,7 +52,10 @@ final class ExtractionContactSweep {
                     for (int sign : new int[]{1, -1}) {
                         var candidate = axis.scale(sign);
                         double gap = box.minimumProjection(candidate) - obstacle.box().maximumProjection(candidate);
-                        if (gap > best) { best = gap; normal = candidate; }
+                        if (gap > best) {
+                            best = gap;
+                            normal = candidate;
+                        }
                     }
                 }
                 double initialRounding = hostContact ? projectedRounding(normal, positionRounding) : 0;
@@ -84,7 +91,8 @@ final class ExtractionContactSweep {
                         }
                         if (separated) break;
                     }
-                    if (!separated) return new Result(OrientationSweep.Status.BLOCKED, "new_contact_not_proven_clear obstacle=" + obstacle.id());
+                    if (!separated)
+                        return new Result(OrientationSweep.Status.BLOCKED, "new_contact_not_proven_clear obstacle=" + obstacle.id());
                 }
             }
         }
@@ -97,14 +105,14 @@ final class ExtractionContactSweep {
 
     private static List<Vec3> corners(OrientationBackendAccess.Body body, AABB box) {
         var result = new ArrayList<Vec3>(8);
-        for (double x : new double[]{box.minX, box.maxX}) for (double y : new double[]{box.minY, box.maxY}) {
-            for (double z : new double[]{box.minZ, box.maxZ}) result.add(body.motion().pose().localToWorldDirection(
-                    new Vec3(x, y, z).subtract(body.motion().localCenterOfMass())));
-        }
+        for (double x : new double[]{box.minX, box.maxX})
+            for (double y : new double[]{box.minY, box.maxY}) {
+                for (double z : new double[]{box.minZ, box.maxZ})
+                    result.add(body.motion().pose().localToWorldDirection(
+                            new Vec3(x, y, z).subtract(body.motion().localCenterOfMass())));
+            }
         return result;
     }
-
-    private record Projection(double minimum, double endpoint) {}
 
     private static Projection projected(OrientationBackendAccess.Body body, List<Vec3> corners, Vec3 normal,
                                         Vec3 displacement, double seconds) {
@@ -140,14 +148,21 @@ final class ExtractionContactSweep {
         if (Math.abs(ratio) > 1) return min;
         double phase = Math.atan2(cosine, sine);
         double root = Math.acos(ratio);
-        for (int sign : new int[]{-1, 1}) for (int turn = -2; turn <= 2; turn++) {
-            double time = (sign * root - phase + turn * 2 * Math.PI) / speed;
-            if (time > 0 && time < duration) min = Math.min(min, curve(constant, rate, cosine, sine, speed, time));
-        }
+        for (int sign : new int[]{-1, 1})
+            for (int turn = -2; turn <= 2; turn++) {
+                double time = (sign * root - phase + turn * 2 * Math.PI) / speed;
+                if (time > 0 && time < duration) min = Math.min(min, curve(constant, rate, cosine, sine, speed, time));
+            }
         return min;
     }
 
     private static double curve(double constant, double rate, double cosine, double sine, double speed, double time) {
         return constant + rate * time + cosine * Math.cos(speed * time) + sine * Math.sin(speed * time);
+    }
+
+    record Result(OrientationSweep.Status status, String detail) {
+    }
+
+    private record Projection(double minimum, double endpoint) {
     }
 }

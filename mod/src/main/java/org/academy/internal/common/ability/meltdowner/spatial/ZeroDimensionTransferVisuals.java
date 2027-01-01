@@ -2,13 +2,14 @@ package org.academy.internal.common.ability.meltdowner.spatial;
 
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.phys.Vec3;
-import org.academy.internal.common.network.SkillVfxState;
 import org.academy.api.server.ability.spatial.EntitySpatialTransfers;
 import org.academy.api.server.ability.spatial.SpatialTransferOperations;
+import org.academy.internal.common.network.SkillVfxState;
 import org.academy.internal.server.ability.SkillVfxRuntime;
 
 final class ZeroDimensionTransferVisuals {
-    private ZeroDimensionTransferVisuals() {}
+    private ZeroDimensionTransferVisuals() {
+    }
 
     static void emit(ServerPlayer player, SpatialTransferOperations.Handle handle) {
         var preview = handle.preview();

@@ -29,7 +29,10 @@ import org.academy.internal.common.ability.teleport.program.TeleportProgramNodeC
 import org.academy.internal.common.ability.teleport.program.TeleportProgramRuntime;
 import org.academy.internal.server.ability.AbilitySystemServer;
 
-import java.util.*;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
 import java.util.function.Function;
 
 import static org.academy.api.common.ability.program.ProgramPortDefinition.optionalInput;
@@ -60,7 +63,8 @@ public final class ProgramFactorAbilityNodes {
                             case ProgramFactor.Entity ignored -> TeleportProgramNodeCatalog.TargetType.ENTITY;
                             case ProgramFactor.Vector ignored -> TeleportProgramNodeCatalog.TargetType.BLOCK;
                             case ProgramFactor.Structure ignored -> TeleportProgramNodeCatalog.TargetType.STRUCTURE;
-                            default -> throw new IllegalArgumentException("Relative teleport needs an entity, block or structure");
+                            default ->
+                                    throw new IllegalArgumentException("Relative teleport needs an entity, block or structure");
                         };
                         var raw = switch (kind) {
                             case ENTITY -> BridgeKind.ENTITY.unpack(context, target);
@@ -149,7 +153,8 @@ public final class ProgramFactorAbilityNodes {
             action("factor_current_recharge", "electromaster", "current_recharge", RECHARGE_MODE, "redstone",
                     mode -> switch (mode) {
                         case "entity" -> List.of(requiredInput("entity", FACTOR));
-                        case "redstone" -> List.of(requiredInput("blocks", FACTOR_COLLECTION), optionalInput("ticks", FLOAT));
+                        case "redstone" ->
+                                List.of(requiredInput("blocks", FACTOR_COLLECTION), optionalInput("ticks", FLOAT));
                         default -> List.of(requiredInput("blocks", FACTOR_COLLECTION), optionalInput("power", FLOAT));
                     },
                     (context, mode, inputs) -> {
@@ -169,7 +174,9 @@ public final class ProgramFactorAbilityNodes {
                         var local = actor.level().dimension().identifier();
                         var area = ProgramReach.action(actor).resolve();
                         if (factors.values().stream().anyMatch(f -> f instanceof ProgramFactor.Projection
-                                || f instanceof ProgramFactor.Vector(var vector) && ProgramProjection.remote(actor, vector.position(local), area))) {
+                                || f instanceof ProgramFactor.Vector(
+                                var vector
+                        ) && ProgramProjection.remote(actor, vector.position(local), area))) {
                             var handles = frame(context).projections();
                             return stage(context, runtime.rechargeProjectedBlocks(
                                     factors.values().stream().map(f -> f instanceof ProgramFactor.Vector(var vector)
@@ -216,30 +223,8 @@ public final class ProgramFactorAbilityNodes {
         return new JsonObject();
     }
 
-    public record SpatialInterferenceConfiguration(float power, boolean damage, int durationTicks) {
-        private static final Codec<SpatialInterferenceConfiguration> CODEC = RecordCodecBuilder.create(instance -> instance.group(
-                Codec.floatRange(0, 2).optionalFieldOf("power", ProgramPowerScale.DEFAULT).forGetter(SpatialInterferenceConfiguration::power),
-                Codec.BOOL.optionalFieldOf("impact_damage", false).forGetter(SpatialInterferenceConfiguration::damage),
-                Codec.intRange(1, 200).optionalFieldOf("duration_ticks", 60).forGetter(SpatialInterferenceConfiguration::durationTicks)
-        ).apply(instance, SpatialInterferenceConfiguration::new));
-    }
-
-    public record ThrowConfiguration(String mode, boolean damage, boolean destroyBlocks) {
-        private static final Codec<ThrowConfiguration> CODEC = RecordCodecBuilder.create(instance -> instance.group(
-                Codec.STRING.validate(value -> value.equals("position") || value.equals("direction_distance")
-                                ? DataResult.success(value) : DataResult.error(() -> "Unknown vector throw mode"))
-                        .optionalFieldOf("mode", "position").forGetter(ThrowConfiguration::mode),
-                Codec.BOOL.optionalFieldOf("impact_damage", false).forGetter(ThrowConfiguration::damage),
-                Codec.BOOL.optionalFieldOf("destroy_blocks", false).forGetter(ThrowConfiguration::destroyBlocks)
-        ).apply(instance, ThrowConfiguration::new));
-
-        boolean directional() {
-            return mode.equals("direction_distance");
-        }
-    }
-
     private static ProgramNodeStep throwHeldBlock(ProgramVmContext context, ThrowConfiguration config,
-                                                   ProgramInputView inputs) {
+                                                  ProgramInputView inputs) {
         var key = "vector_block_throw:" + context.nodeId();
         var targetPort = config.directional() ? "direction" : "position";
         var active = (VectorBlockThrow) context.executorState(key).orElse(null);
@@ -299,8 +284,8 @@ public final class ProgramFactorAbilityNodes {
     }
 
     private static <C> ProgramFactorNodes.Entry<C> action(String path, String category, String skill,
-            Codec<C> codec, C defaults, Function<C, List<ProgramPortDefinition>> required,
-            ProgramNodeExecutor<C> executor) {
+                                                          Codec<C> codec, C defaults, Function<C, List<ProgramPortDefinition>> required,
+                                                          ProgramNodeExecutor<C> executor) {
         return new ProgramFactorNodes.Entry<>("action/" + path, codec, defaults, config -> {
             var ports = new ArrayList<ProgramPortDefinition>();
             ports.add(new ProgramPortDefinition("flow", FLOW, true, Integer.MAX_VALUE));
@@ -395,7 +380,8 @@ public final class ProgramFactorAbilityNodes {
                                 }
                                 var spin = angular.orElseThrow();
                                 var rate = spin.x() * axis.x() + spin.y() * axis.y() + spin.z() * axis.z();
-                                if (spin.lengthSquared() == 0) return ProgramStructureOrientationRuntime.Operation.completed("zero_spin");
+                                if (spin.lengthSquared() == 0)
+                                    return ProgramStructureOrientationRuntime.Operation.completed("zero_spin");
                                 if (Math.abs(rate * rate - spin.lengthSquared()) > 1.0e-7 * spin.lengthSquared()) {
                                     throw new ProgramActionFailure(ProgramVmDiagnostic.MOTION_AXIS_MISMATCH, "angular_velocity", null);
                                 }
@@ -411,5 +397,27 @@ public final class ProgramFactorAbilityNodes {
                             "result", ProgramFactorCatalog.structureResult(step.outputs().get("result")),
                             "structures", new ProgramValue<>(FACTOR_COLLECTION, new ProgramFactor.Collection(structures))));
                 }, new ProgramNodeScope(Set.of(AcademyCraft.academy(category)), Set.of(AcademyCraft.academy(skill))));
+    }
+
+    public record SpatialInterferenceConfiguration(float power, boolean damage, int durationTicks) {
+        private static final Codec<SpatialInterferenceConfiguration> CODEC = RecordCodecBuilder.create(instance -> instance.group(
+                Codec.floatRange(0, 2).optionalFieldOf("power", ProgramPowerScale.DEFAULT).forGetter(SpatialInterferenceConfiguration::power),
+                Codec.BOOL.optionalFieldOf("impact_damage", false).forGetter(SpatialInterferenceConfiguration::damage),
+                Codec.intRange(1, 200).optionalFieldOf("duration_ticks", 60).forGetter(SpatialInterferenceConfiguration::durationTicks)
+        ).apply(instance, SpatialInterferenceConfiguration::new));
+    }
+
+    public record ThrowConfiguration(String mode, boolean damage, boolean destroyBlocks) {
+        private static final Codec<ThrowConfiguration> CODEC = RecordCodecBuilder.create(instance -> instance.group(
+                Codec.STRING.validate(value -> value.equals("position") || value.equals("direction_distance")
+                                ? DataResult.success(value) : DataResult.error(() -> "Unknown vector throw mode"))
+                        .optionalFieldOf("mode", "position").forGetter(ThrowConfiguration::mode),
+                Codec.BOOL.optionalFieldOf("impact_damage", false).forGetter(ThrowConfiguration::damage),
+                Codec.BOOL.optionalFieldOf("destroy_blocks", false).forGetter(ThrowConfiguration::destroyBlocks)
+        ).apply(instance, ThrowConfiguration::new));
+
+        boolean directional() {
+            return mode.equals("direction_distance");
+        }
     }
 }

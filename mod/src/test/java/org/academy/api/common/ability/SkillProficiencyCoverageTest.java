@@ -11,6 +11,13 @@ import java.util.ArrayList;
 import static org.junit.jupiter.api.Assertions.*;
 
 class SkillProficiencyCoverageTest {
+    private static JsonObject loadLanguage(String language) {
+        var path = "/assets/academy/lang/" + language + ".json";
+        var stream = SkillProficiencyCoverageTest.class.getResourceAsStream(path);
+        assertNotNull(stream, path);
+        return JsonParser.parseReader(new InputStreamReader(stream, StandardCharsets.UTF_8)).getAsJsonObject();
+    }
+
     @Test
     void languageFilesHaveMatchingNaturallySortedKeys() {
         var englishKeys = new ArrayList<>(loadLanguage("en_us").keySet());
@@ -111,12 +118,5 @@ class SkillProficiencyCoverageTest {
             assertEquals(10, profile.resolveIterationTicks(2, 40), path);
             assertEquals(5, profile.resolveIterationTicks(3, 40), path);
         }
-    }
-
-    private static JsonObject loadLanguage(String language) {
-        var path = "/assets/academy/lang/" + language + ".json";
-        var stream = SkillProficiencyCoverageTest.class.getResourceAsStream(path);
-        assertNotNull(stream, path);
-        return JsonParser.parseReader(new InputStreamReader(stream, StandardCharsets.UTF_8)).getAsJsonObject();
     }
 }

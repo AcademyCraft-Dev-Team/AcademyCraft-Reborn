@@ -19,31 +19,14 @@ import java.util.function.ToLongBiFunction;
  * Contents belong to the world, and survive transfers of the physical unit between players.
  */
 public final class SpatialStorageSavedData extends SavedData {
-    private record Entry(ItemResource resource, long count) {
-        private static final Codec<Entry> CODEC = RecordCodecBuilder.create(instance -> instance.group(
-                ItemResource.CODEC.fieldOf("resource").forGetter(Entry::resource),
-                Codec.LONG.validate(value -> value > 0 ? DataResult.success(value)
-                        : DataResult.error(() -> "Storage count must be positive")).fieldOf("count").forGetter(Entry::count)
-        ).apply(instance, Entry::new));
-    }
-
-    private record Unit(UUID id, List<Entry> entries) {
-        private static final Codec<Unit> CODEC = RecordCodecBuilder.create(instance -> instance.group(
-                UUIDUtil.CODEC.fieldOf("id").forGetter(Unit::id),
-                Entry.CODEC.listOf().fieldOf("items").forGetter(Unit::entries)
-        ).apply(instance, Unit::new));
-    }
-
     public static final Codec<SpatialStorageSavedData> CODEC = Unit.CODEC.listOf().xmap(
             SpatialStorageSavedData::new, SpatialStorageSavedData::units);
     public static final SavedDataType<SpatialStorageSavedData> TYPE = new SavedDataType<>(
             AcademyCraft.academy("spatial_storage"), SpatialStorageSavedData::new, CODEC);
     private final Map<UUID, LinkedHashMap<ItemResource, Long>> contents = new LinkedHashMap<>();
     private final Set<UUID> transferring = new HashSet<>();
-
     public SpatialStorageSavedData() {
     }
-
     private SpatialStorageSavedData(List<Unit> units) {
         for (var unit : units) {
             var items = new LinkedHashMap<ItemResource, Long>();
@@ -123,5 +106,20 @@ public final class SpatialStorageSavedData extends SavedData {
         } finally {
             transferring.remove(id);
         }
+    }
+
+    private record Entry(ItemResource resource, long count) {
+        private static final Codec<Entry> CODEC = RecordCodecBuilder.create(instance -> instance.group(
+                ItemResource.CODEC.fieldOf("resource").forGetter(Entry::resource),
+                Codec.LONG.validate(value -> value > 0 ? DataResult.success(value)
+                        : DataResult.error(() -> "Storage count must be positive")).fieldOf("count").forGetter(Entry::count)
+        ).apply(instance, Entry::new));
+    }
+
+    private record Unit(UUID id, List<Entry> entries) {
+        private static final Codec<Unit> CODEC = RecordCodecBuilder.create(instance -> instance.group(
+                UUIDUtil.CODEC.fieldOf("id").forGetter(Unit::id),
+                Entry.CODEC.listOf().fieldOf("items").forGetter(Unit::entries)
+        ).apply(instance, Unit::new));
     }
 }

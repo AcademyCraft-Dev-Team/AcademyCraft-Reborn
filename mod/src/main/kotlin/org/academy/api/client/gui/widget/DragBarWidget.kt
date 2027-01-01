@@ -30,15 +30,21 @@ abstract class DragBarWidget(protected val orientation: Orientation) : AbstractW
 
     fun getDragBarOrientation(): Orientation = orientation
 
-    protected fun getMouseRelative(mouseX: Float, mouseY: Float): Float {
-        return if (orientation == Orientation.HORIZONTAL) (mouseX - getAbsoluteX()) else (mouseY - getAbsoluteY())
+    private fun updateFromPointer(event: MouseEvent) {
+        val point = localPointer(event.x, event.y) ?: return
+        updateTargetFromMouse(if (orientation == Orientation.HORIZONTAL) point.x.toFloat() else point.y.toFloat())
+    }
+
+    internal override fun cancelPointer() {
+        isDragging = false
+        super.cancelPointer()
     }
 
     override fun onMousePressed(event: MouseEvent) {
         if (isMouseOver(event.x, event.y) && event.button == InputConstants.MOUSE_BUTTON_LEFT) {
             isDragging = true
             dragOffset = thumbSize / 2f
-            updateTargetFromMouse(getMouseRelative(event.x.toFloat(), event.y.toFloat()))
+            updateFromPointer(event)
             event.consume()
         }
     }
@@ -50,7 +56,7 @@ abstract class DragBarWidget(protected val orientation: Orientation) : AbstractW
 
     override fun onMouseDragged(event: MouseEvent) {
         if (isDragging && event.button == InputConstants.MOUSE_BUTTON_LEFT) {
-            updateTargetFromMouse(getMouseRelative(event.x.toFloat(), event.y.toFloat()))
+            updateFromPointer(event)
             event.consume()
         }
     }

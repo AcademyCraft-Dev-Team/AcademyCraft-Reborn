@@ -14,22 +14,12 @@ import java.util.Optional;
 import java.util.UUID;
 
 public final class MisakaEquipmentChargingData extends SavedData {
-    public record Settings(Optional<UUID> networkId, boolean enabled) {
-        public static final Settings DEFAULT = new Settings(Optional.empty(), false);
-        public static final Codec<Settings> CODEC = RecordCodecBuilder.create(instance -> instance.group(
-                MisakaSavedDataCodecs.UUID_STRING_CODEC.optionalFieldOf("network_id").forGetter(Settings::networkId),
-                Codec.BOOL.optionalFieldOf("enabled", false).forGetter(Settings::enabled)
-        ).apply(instance, Settings::new));
-    }
-
     public static final Codec<MisakaEquipmentChargingData> CODEC = RecordCodecBuilder.create(instance -> instance.group(
             Codec.unboundedMap(MisakaSavedDataCodecs.UUID_STRING_CODEC, Settings.CODEC)
                     .optionalFieldOf("players", Map.of()).forGetter(data -> Map.copyOf(data.players))
     ).apply(instance, MisakaEquipmentChargingData::new));
-
     public static final SavedDataType<MisakaEquipmentChargingData> TYPE = new SavedDataType<>(
             AcademyCraft.academy("misaka_equipment_charging"), MisakaEquipmentChargingData::new, CODEC);
-
     private final Map<UUID, Settings> players = new HashMap<>();
 
     public MisakaEquipmentChargingData() {
@@ -53,5 +43,13 @@ public final class MisakaEquipmentChargingData extends SavedData {
             players.put(player, next);
             setDirty();
         }
+    }
+
+    public record Settings(Optional<UUID> networkId, boolean enabled) {
+        public static final Settings DEFAULT = new Settings(Optional.empty(), false);
+        public static final Codec<Settings> CODEC = RecordCodecBuilder.create(instance -> instance.group(
+                MisakaSavedDataCodecs.UUID_STRING_CODEC.optionalFieldOf("network_id").forGetter(Settings::networkId),
+                Codec.BOOL.optionalFieldOf("enabled", false).forGetter(Settings::enabled)
+        ).apply(instance, Settings::new));
     }
 }

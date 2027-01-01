@@ -18,6 +18,10 @@ public record PlotLayout(int logSize, int originChunkX, int originChunkZ, int ma
         }
     }
 
+    public static boolean spacious(PlotPos plot) {
+        return plot.x() >= SPACIOUS_MARKER;
+    }
+
     public int sideChunks() {
         return 1 << logSize;
     }
@@ -37,8 +41,6 @@ public record PlotLayout(int logSize, int originChunkX, int originChunkZ, int ma
         if (spacious(plot)) return spaciousOrigin(originChunkZ, plot.z());
         return Math.addExact(originChunkZ, Math.multiplyExact(plot.z(), sideChunks()));
     }
-
-    public static boolean spacious(PlotPos plot) { return plot.x() >= SPACIOUS_MARKER; }
 
     private int spaciousOrigin(int origin, int index) {
         if (index < 0 || index >= gridSide()) throw new IllegalArgumentException("Invalid spacious plot coordinate");

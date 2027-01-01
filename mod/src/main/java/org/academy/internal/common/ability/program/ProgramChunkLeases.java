@@ -1,8 +1,5 @@
 package org.academy.internal.common.ability.program;
 
-import org.academy.api.common.ability.program.ProgramActionFailure;
-import org.academy.api.common.ability.program.ProgramActionTransaction;
-import org.academy.api.common.ability.program.ProgramVmDiagnostic;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.ResourceKey;
@@ -17,6 +14,9 @@ import net.neoforged.neoforge.event.server.ServerStoppingEvent;
 import net.neoforged.neoforge.event.tick.ServerTickEvent;
 import net.neoforged.neoforge.registries.RegisterEvent;
 import org.academy.AcademyCraft;
+import org.academy.api.common.ability.program.ProgramActionFailure;
+import org.academy.api.common.ability.program.ProgramActionTransaction;
+import org.academy.api.common.ability.program.ProgramVmDiagnostic;
 import org.academy.api.common.ability.program.ProgramWorldPosition;
 import org.academy.api.server.ability.program.ProgramSpacePolicy;
 import org.jspecify.annotations.Nullable;
@@ -40,7 +40,8 @@ public final class ProgramChunkLeases {
     private static final Map<Slot, Integer> RELEASED = new HashMap<>();
     private static final Budget BUDGET = new Budget();
 
-    private ProgramChunkLeases() {}
+    private ProgramChunkLeases() {
+    }
 
     @SubscribeEvent
     public static void register(RegisterEvent event) {
@@ -115,7 +116,8 @@ public final class ProgramChunkLeases {
 
     @SubscribeEvent
     public static void tick(ServerTickEvent.Post event) {
-        if (!RELEASED.isEmpty()) RELEASED.values().removeIf(end -> event.getServer().getTickCount() - end >= COOLDOWN_TICKS);
+        if (!RELEASED.isEmpty())
+            RELEASED.values().removeIf(end -> event.getServer().getTickCount() - end >= COOLDOWN_TICKS);
         if (!ACTIVE.isEmpty()) List.copyOf(ACTIVE.values()).forEach(Lease::advance);
     }
 
@@ -133,8 +135,11 @@ public final class ProgramChunkLeases {
         BUDGET.recent.clear();
     }
 
-    record Status(boolean ready, String reason, int ticks) {}
-    private record Slot(UUID owner, ServerLevel level, ChunkPos chunk) {}
+    record Status(boolean ready, String reason, int ticks) {
+    }
+
+    private record Slot(UUID owner, ServerLevel level, ChunkPos chunk) {
+    }
 
     static final class Budget {
         private final Map<UUID, Integer> recent = new HashMap<>();
@@ -176,7 +181,9 @@ public final class ProgramChunkLeases {
             return this::close;
         }
 
-        int age() { return slot.level.getServer().getTickCount() - started; }
+        int age() {
+            return slot.level.getServer().getTickCount() - started;
+        }
 
         boolean invalid() {
             var server = slot.level.getServer();

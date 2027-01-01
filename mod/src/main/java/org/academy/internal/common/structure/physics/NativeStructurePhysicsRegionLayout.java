@@ -1,9 +1,9 @@
 package org.academy.internal.common.structure.physics;
 
-import org.academy.nativebridge.physics.*;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.phys.AABB;
 import org.academy.api.common.structure.StructurePhysics;
+import org.academy.nativebridge.physics.PhysicsLimits;
 
 import java.nio.ByteBuffer;
 import java.nio.charset.StandardCharsets;
@@ -17,14 +17,7 @@ public final class NativeStructurePhysicsRegionLayout {
     public static final double MIN_SEPARATION = 1.0;
     private static final byte[] LEGACY_NAMESPACE = "academy-native-physics-v2-region\0".getBytes(StandardCharsets.US_ASCII);
 
-    private NativeStructurePhysicsRegionLayout() {}
-
-    public record Region(UUID id, Identifier host, AABB bounds) {
-        public Region {
-            Objects.requireNonNull(id, "id");
-            Objects.requireNonNull(host, "host");
-            validateBounds(bounds);
-        }
+    private NativeStructurePhysicsRegionLayout() {
     }
 
     public static void validate(Collection<Region> regions) {
@@ -34,7 +27,8 @@ public final class NativeStructurePhysicsRegionLayout {
             Objects.requireNonNull(region, "region");
             var previous = unique.get(region.id());
             if (previous != null) {
-                if (!previous.equals(region)) throw new IllegalArgumentException("A physics region UUID has conflicting host or bounds");
+                if (!previous.equals(region))
+                    throw new IllegalArgumentException("A physics region UUID has conflicting host or bounds");
                 continue;
             }
             if (unique.size() == MAX_REGIONS) throw new IllegalArgumentException("Too many physics regions");
@@ -75,5 +69,13 @@ public final class NativeStructurePhysicsRegionLayout {
         return first.minX - second.maxX >= MIN_SEPARATION || second.minX - first.maxX >= MIN_SEPARATION
                 || first.minY - second.maxY >= MIN_SEPARATION || second.minY - first.maxY >= MIN_SEPARATION
                 || first.minZ - second.maxZ >= MIN_SEPARATION || second.minZ - first.maxZ >= MIN_SEPARATION;
+    }
+
+    public record Region(UUID id, Identifier host, AABB bounds) {
+        public Region {
+            Objects.requireNonNull(id, "id");
+            Objects.requireNonNull(host, "host");
+            validateBounds(bounds);
+        }
     }
 }

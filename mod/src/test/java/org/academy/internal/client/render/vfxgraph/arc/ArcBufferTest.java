@@ -1,7 +1,7 @@
 package org.academy.internal.client.render.vfxgraph.arc;
-import org.academy.api.client.render.vfxgraph.curve.CurveFactories;
-import org.academy.api.client.render.vfxgraph.curve.CurveBuffer;
 
+import org.academy.api.client.render.vfxgraph.curve.CurveBuffer;
+import org.academy.api.client.render.vfxgraph.curve.CurveFactories;
 import org.junit.jupiter.api.Test;
 
 import java.util.Random;

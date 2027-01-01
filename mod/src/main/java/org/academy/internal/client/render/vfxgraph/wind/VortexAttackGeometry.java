@@ -22,14 +22,6 @@ public final class VortexAttackGeometry {
     private final Vector3f after = new Vector3f();
     private final Vector3f tangent = new Vector3f();
     private final Vector3f newTangent = new Vector3f();
-
-    private static final class SampleFrame {
-        final Vector3f idle = new Vector3f();
-        final Vector3f animated = new Vector3f();
-        final Quaternionf transport = new Quaternionf();
-        float width;
-    }
-
     private final @Nullable SampleFrame[] grid = new SampleFrame[193];
     private final SampleFrame offGrid = new SampleFrame();
     private int gridSegments;
@@ -38,6 +30,23 @@ public final class VortexAttackGeometry {
     private float progress, activity, strike;
     private float targetX, targetY, targetZ;
     private float length, rise, back, radius, turns, speed, time;
+
+    private static float mix(float a, float b, float t) {
+        return a + (b - a) * t;
+    }
+
+    /**
+     * Zero velocity and acceleration at phase boundaries, without inserting a held pose.
+     */
+    private static float ease(float a, float b, float t) {
+        var u = Math.clamp((t - a) / (b - a), 0f, 1f);
+        return u * u * u * (u * (u * 6f - 15f) + 10f);
+    }
+
+    private static float smooth(float a, float t) {
+        var u = Math.clamp((t - a) / (1f - a), 0f, 1f);
+        return u * u * (3f - 2f * u);
+    }
 
     public void configure(int mode, float progress, int branch,
                           float targetX, float targetY, float targetZ,
@@ -232,20 +241,10 @@ public final class VortexAttackGeometry {
         out.set(mix(out.x, x, activity), mix(out.y, y, activity), mix(out.z, z, activity));
     }
 
-    private static float mix(float a, float b, float t) {
-        return a + (b - a) * t;
-    }
-
-    /**
-     * Zero velocity and acceleration at phase boundaries, without inserting a held pose.
-     */
-    private static float ease(float a, float b, float t) {
-        var u = Math.clamp((t - a) / (b - a), 0f, 1f);
-        return u * u * u * (u * (u * 6f - 15f) + 10f);
-    }
-
-    private static float smooth(float a, float t) {
-        var u = Math.clamp((t - a) / (1f - a), 0f, 1f);
-        return u * u * (3f - 2f * u);
+    private static final class SampleFrame {
+        final Vector3f idle = new Vector3f();
+        final Vector3f animated = new Vector3f();
+        final Quaternionf transport = new Quaternionf();
+        float width;
     }
 }

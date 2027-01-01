@@ -23,9 +23,6 @@ import java.util.function.Consumer;
 public final class AcademyPresentation {
     public static final ProgramEditors PROGRAM_EDITORS =
             new AddonProgramEditors();
-
-    private AcademyPresentation() {}
-
     public static final AbilityPresentation PRESENTATION = new AbilityPresentation() {
         @Override
         public void registerToggle(Skill skill, String id, String labelKey, String option) {
@@ -83,4 +80,7 @@ public final class AcademyPresentation {
             return ArticulatedLimbDeformer.RING_T.clone();
         }
     };
+
+    private AcademyPresentation() {
+    }
 }

@@ -24,25 +24,27 @@ public record OreMesh(byte[] vertices, int vertexCount, int surfaceVertexCount) 
                 var ore = ores[i];
                 if (ore == null) continue;
                 int x = i & 7, y = i >> 3 & 7, z = i >> 6;
-                for (var box : ore.boxes()) for (int face = 0; face < 6; face++) {
-                    var direction = DIRECTIONS[face];
-                    int nx = x + direction[0], ny = y + direction[1], nz = z + direction[2];
-                    int sharedWith = -1;
-                    if (ore.fullCube() && nx >= 0 && nx < 8 && ny >= 0 && ny < 8 && nz >= 0 && nz < 8) {
-                        var neighbour = ores[OreScanCache.index(nx, ny, nz)];
-                        if (neighbour != null && neighbour.fullCube() && neighbour.color() == ore.color())
-                            sharedWith = OreScanCache.index(nx, ny, nz);
-                    }
-                    if (sharedPass == 0 && sharedWith >= 0 || sharedPass == 1 && (sharedWith < 0 || sharedWith < i)) continue;
-                    for (int corner : FACES[face]) {
-                        buffer.putFloat(x + ((corner & 1) == 0 ? box.minX() : box.maxX()));
-                        buffer.putFloat(y + ((corner & 2) == 0 ? box.minY() : box.maxY()));
-                        buffer.putFloat(z + ((corner & 4) == 0 ? box.minZ() : box.maxZ()));
-                        buffer.put((byte) (ore.color() >> 16)).put((byte) (ore.color() >> 8)).put((byte) ore.color()).put((byte) 255);
+                for (var box : ore.boxes())
+                    for (int face = 0; face < 6; face++) {
+                        var direction = DIRECTIONS[face];
+                        int nx = x + direction[0], ny = y + direction[1], nz = z + direction[2];
+                        int sharedWith = -1;
+                        if (ore.fullCube() && nx >= 0 && nx < 8 && ny >= 0 && ny < 8 && nz >= 0 && nz < 8) {
+                            var neighbour = ores[OreScanCache.index(nx, ny, nz)];
+                            if (neighbour != null && neighbour.fullCube() && neighbour.color() == ore.color())
+                                sharedWith = OreScanCache.index(nx, ny, nz);
+                        }
+                        if (sharedPass == 0 && sharedWith >= 0 || sharedPass == 1 && (sharedWith < 0 || sharedWith < i))
+                            continue;
+                        for (int corner : FACES[face]) {
+                            buffer.putFloat(x + ((corner & 1) == 0 ? box.minX() : box.maxX()));
+                            buffer.putFloat(y + ((corner & 2) == 0 ? box.minY() : box.maxY()));
+                            buffer.putFloat(z + ((corner & 4) == 0 ? box.minZ() : box.maxZ()));
+                            buffer.put((byte) (ore.color() >> 16)).put((byte) (ore.color() >> 8)).put((byte) ore.color()).put((byte) 255);
 
-                        buffer.putFloat(i).putFloat(sharedWith + 1);
+                            buffer.putFloat(i).putFloat(sharedWith + 1);
+                        }
                     }
-                }
             }
             if (sharedPass == 0) surfaceVertices = buffer.position() / 24;
         }

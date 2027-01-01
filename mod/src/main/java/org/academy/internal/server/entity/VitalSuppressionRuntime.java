@@ -34,14 +34,28 @@ import java.util.function.Supplier;
 @EventBusSubscriber
 public final class VitalSuppressionRuntime {
     private static final Map<LivingEntity, VitalSuppressionState> STATES = new IdentityHashMap<>();
-    private static volatile boolean hasStates;
     private static final ThreadLocal<@Nullable RawRead> RAW_READS = new ThreadLocal<>();
     private static final ThreadLocal<@Nullable IdentityHashMap<LivingEntity, Submission>> SUBMISSIONS = new ThreadLocal<>();
     private static final ThreadLocal<@Nullable IdentityHashMap<LivingEntity, Integer>> RECONCILING = new ThreadLocal<>();
+    private static final VitalSuppressionLease INACTIVE = new VitalSuppressionLease() {
+        @Override
+        public boolean isActive() {
+            return false;
+        }
 
-    private VitalSuppressionRuntime() {}
+        @Override
+        public boolean refresh(int durationTicks) {
+            return false;
+        }
 
-    private enum WriteMode { COMMITTED, EXPECTED, ABYSS }
+        @Override
+        public void close() {
+        }
+    };
+    private static volatile boolean hasStates;
+
+    private VitalSuppressionRuntime() {
+    }
 
     public static VitalSuppressionLease acquire(LivingEntity subject, Identifier source, int durationTicks) {
         return acquireCommitted(subject, source, durationTicks, TrueHealthOffsetRuntime.effectiveHealth(subject));
@@ -84,7 +98,10 @@ public final class VitalSuppressionRuntime {
         long token = state.acquire(source, health, now(subject), durationTicks);
         if (abyss || needsReconciliation(subject, health)) {
             var scopes = RECONCILING.get();
-            if (scopes == null) { scopes = new IdentityHashMap<>(); RECONCILING.set(scopes); }
+            if (scopes == null) {
+                scopes = new IdentityHashMap<>();
+                RECONCILING.set(scopes);
+            }
             scopes.merge(subject, 1, Integer::sum);
             try {
                 if (abyss) {
@@ -95,7 +112,8 @@ public final class VitalSuppressionRuntime {
                 }
             } finally {
                 int remaining = scopes.get(subject) - 1;
-                if (remaining == 0) scopes.remove(subject); else scopes.put(subject, remaining);
+                if (remaining == 0) scopes.remove(subject);
+                else scopes.put(subject, remaining);
                 if (scopes.isEmpty()) RECONCILING.remove();
             }
             if (mode == WriteMode.COMMITTED && needsReconciliation(subject, health)) {
@@ -216,10 +234,14 @@ public final class VitalSuppressionRuntime {
 
     private static @Nullable VitalSuppressionState state(LivingEntity subject) {
         if (!hasStates) return null;
-        synchronized (STATES) { return STATES.get(subject); }
+        synchronized (STATES) {
+            return STATES.get(subject);
+        }
     }
 
-    static @Nullable VitalSuppressionState captureTransfer(LivingEntity subject) { return state(subject); }
+    static @Nullable VitalSuppressionState captureTransfer(LivingEntity subject) {
+        return state(subject);
+    }
 
     static void bindTransfer(LivingEntity previous, LivingEntity replacement, @Nullable VitalSuppressionState state, long delta) {
         if (state == null) return;
@@ -232,13 +254,9 @@ public final class VitalSuppressionRuntime {
         }
     }
 
-    private static long now(LivingEntity subject) { return subject.level().getGameTime(); }
-
-    private static final VitalSuppressionLease INACTIVE = new VitalSuppressionLease() {
-        @Override public boolean isActive() { return false; }
-        @Override public boolean refresh(int durationTicks) { return false; }
-        @Override public void close() {}
-    };
+    private static long now(LivingEntity subject) {
+        return subject.level().getGameTime();
+    }
 
     private static void requireServer(LivingEntity subject) {
         Objects.requireNonNull(subject);
@@ -291,20 +309,31 @@ public final class VitalSuppressionRuntime {
         }
     }
 
-    private record RawRead(LivingEntity subject, @Nullable RawRead parent) {}
+    private enum WriteMode {COMMITTED, EXPECTED, ABYSS}
 
-    private static final class Submission { float health = Float.POSITIVE_INFINITY; }
+    private record RawRead(LivingEntity subject, @Nullable RawRead parent) {
+    }
+
+    private static final class Submission {
+        float health = Float.POSITIVE_INFINITY;
+    }
 
     private record Lease(SuppressionSubject owner, Identifier source, long token,
                          VitalSuppressionState state) implements VitalSuppressionLease {
-        @Override public @Nullable LivingEntity subject() { return (LivingEntity) owner.get(); }
-        @Override public boolean isActive() {
+        @Override
+        public @Nullable LivingEntity subject() {
+            return (LivingEntity) owner.get();
+        }
+
+        @Override
+        public boolean isActive() {
             var entity = subject();
             return entity != null && VitalSuppressionRuntime.state(entity) == state
                     && state.active(source, token, now(entity));
         }
 
-        @Override public boolean refresh(int durationTicks) {
+        @Override
+        public boolean refresh(int durationTicks) {
             requireDuration(durationTicks);
             var entity = subject();
             if (entity == null || VitalSuppressionRuntime.state(entity) != state) return false;
@@ -312,7 +341,8 @@ public final class VitalSuppressionRuntime {
             return state.refresh(source, token, now(entity), durationTicks);
         }
 
-        @Override public void close() {
+        @Override
+        public void close() {
             var entity = subject();
             if (entity == null) return;
             requireServer(entity);

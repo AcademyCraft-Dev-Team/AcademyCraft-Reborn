@@ -316,7 +316,7 @@ public final class ProgramBookCodec {
     }
 
     public record DecodeResult(@Nullable ProgramBook book, Diagnostic diagnostic) {
-        private @Nullable ProgramBook bookIfValid() {
+        public @Nullable ProgramBook bookIfValid() {
             return diagnostic == Diagnostic.OK ? book : null;
         }
 

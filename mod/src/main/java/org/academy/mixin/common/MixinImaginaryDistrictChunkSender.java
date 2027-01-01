@@ -6,8 +6,8 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.network.PlayerChunkSender;
 import net.minecraft.server.network.ServerGamePacketListenerImpl;
 import net.minecraft.world.level.chunk.LevelChunk;
-import org.academy.internal.server.world.imaginarydistrict.ImaginaryDistrictVisibility;
 import org.academy.api.server.ability.ServerAddonHooks;
+import org.academy.internal.server.world.imaginarydistrict.ImaginaryDistrictVisibility;
 import org.spongepowered.asm.mixin.Mixin;
 
 @Mixin(PlayerChunkSender.class)

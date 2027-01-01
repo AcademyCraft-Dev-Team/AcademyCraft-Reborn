@@ -55,11 +55,30 @@ public final class ProgramSamplingNodes {
     }
 
     private static final class Type implements ProgramNodeType<Configuration> {
-        @Override public Codec<Configuration> configurationCodec() { return Configuration.CODEC; }
-        @Override public int schemaVersion() { return 1; }
-        @Override public ProgramNodeRole role() { return ProgramNodeRole.CONTROL; }
-        @Override public ProgramNodePurity purity() { return ProgramNodePurity.STATE; }
-        @Override public ProgramNodeScope scope() { return ProgramNodeScope.COMMON; }
+        @Override
+        public Codec<Configuration> configurationCodec() {
+            return Configuration.CODEC;
+        }
+
+        @Override
+        public int schemaVersion() {
+            return 1;
+        }
+
+        @Override
+        public ProgramNodeRole role() {
+            return ProgramNodeRole.CONTROL;
+        }
+
+        @Override
+        public ProgramNodePurity purity() {
+            return ProgramNodePurity.STATE;
+        }
+
+        @Override
+        public ProgramNodeScope scope() {
+            return ProgramNodeScope.COMMON;
+        }
 
         @Override
         public List<ProgramConfigurationPort> configurationPorts(Configuration configuration) {

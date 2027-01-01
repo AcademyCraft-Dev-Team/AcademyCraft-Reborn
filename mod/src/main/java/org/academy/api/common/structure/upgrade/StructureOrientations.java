@@ -1,7 +1,5 @@
 package org.academy.api.common.structure.upgrade;
 
-import static org.academy.AcademyCraft.STRUCTURES;
-
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.Entity;
 import org.academy.api.common.structure.StructureRef;
@@ -9,8 +7,11 @@ import org.academy.api.common.structure.StructureRef;
 import java.util.Optional;
 import java.util.UUID;
 
+import static org.academy.AcademyCraft.STRUCTURES;
+
 public final class StructureOrientations {
-    private StructureOrientations() {}
+    private StructureOrientations() {
+    }
 
     public static StructureOrientation service() {
         return STRUCTURES.upgrades().orientation();

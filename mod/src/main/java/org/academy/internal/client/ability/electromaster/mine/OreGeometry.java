@@ -13,5 +13,6 @@ public record OreGeometry(int color, List<Box> boxes) {
         return boxes.size() == 1 && boxes.getFirst().equals(CUBE);
     }
 
-    public record Box(float minX, float minY, float minZ, float maxX, float maxY, float maxZ) { }
+    public record Box(float minX, float minY, float minZ, float maxX, float maxY, float maxZ) {
+    }
 }

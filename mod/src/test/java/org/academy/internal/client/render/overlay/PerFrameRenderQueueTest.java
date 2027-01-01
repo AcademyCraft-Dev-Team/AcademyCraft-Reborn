@@ -1,5 +1,4 @@
 package org.academy.internal.client.render.overlay;
-import org.academy.internal.client.render.overlay.PerFrameRenderQueue;
 
 import org.junit.jupiter.api.Test;
 

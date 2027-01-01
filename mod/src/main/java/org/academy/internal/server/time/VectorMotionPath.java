@@ -14,16 +14,6 @@ record VectorMotionPath(Vec3 origin, float yaw, double cos, double sin) {
         return new VectorMotionPath(origin, angle, Math.cos(radians), Math.sin(radians));
     }
 
-    Vec3 rotate(Vec3 offset) {
-        return new Vec3(offset.x * cos - offset.z * sin, offset.y, offset.x * sin + offset.z * cos);
-    }
-
-    TemporalMotion project(TemporalMotion frame) {
-        return new TemporalMotion(frame.entityId(), origin.add(rotate(frame.position().subtract(origin))),
-                rotate(frame.velocity()), frame.yaw() + yaw, frame.pitch(), frame.body() + yaw,
-                frame.head() + yaw, frame.grounded(), frame.fallDistance());
-    }
-
     static double fraction(AABB box, Vec3 step, AABB obstacle) {
         double entry = 0;
         double exit = 1;
@@ -40,5 +30,15 @@ record VectorMotionPath(Vec3 origin, float yaw, double cos, double sin) {
             if (exit <= entry) return 1;
         }
         return Math.max(0, entry - 1.0e-7);
+    }
+
+    Vec3 rotate(Vec3 offset) {
+        return new Vec3(offset.x * cos - offset.z * sin, offset.y, offset.x * sin + offset.z * cos);
+    }
+
+    TemporalMotion project(TemporalMotion frame) {
+        return new TemporalMotion(frame.entityId(), origin.add(rotate(frame.position().subtract(origin))),
+                rotate(frame.velocity()), frame.yaw() + yaw, frame.pitch(), frame.body() + yaw,
+                frame.head() + yaw, frame.grounded(), frame.fallDistance());
     }
 }

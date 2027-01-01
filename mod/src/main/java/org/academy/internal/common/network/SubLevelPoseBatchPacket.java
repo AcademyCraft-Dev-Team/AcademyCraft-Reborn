@@ -1,8 +1,6 @@
 package org.academy.internal.common.network;
 
 import io.netty.buffer.ByteBuf;
-import net.minecraft.client.Minecraft;
-import net.minecraft.client.multiplayer.ClientPacketListener;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerPlayer;
@@ -12,24 +10,16 @@ import org.academy.internal.client.sublevel.SubLevelClientState;
 import org.academy.internal.common.sublevel.SubLevelId;
 import org.misaka.MisakaNetworkClient;
 import org.misaka.MisakaNetworkServer;
-import org.misaka.api.common.network.ThreadType;
-import org.misaka.api.common.network.annotation.PacketTarget;
 import org.misaka.api.common.network.annotation.SubscribePacket;
-import org.misaka.api.common.network.packet.Packet;
-import org.misaka.api.common.network.packet.PacketType;
+import org.misaka.api.common.network.packet.Clientbound;
 
 import java.util.*;
 
-@PacketTarget(ThreadType.CLIENT)
-public final class SubLevelPoseBatchPacket extends Packet<ClientPacketListener, SubLevelPoseBatchPacket> {
+public final class SubLevelPoseBatchPacket implements Clientbound {
     public static final int MAX_ENTRIES = 256;
-    public record Entry(SubLevelId id, StructurePose pose, boolean teleport) {
-        public Entry { Objects.requireNonNull(id, "id"); Objects.requireNonNull(pose, "pose"); }
-        public Entry(SubLevelId id, StructurePose pose) { this(id, pose, false); }
-    }
-
     public static final StreamCodec<ByteBuf, SubLevelPoseBatchPacket> CODEC = new StreamCodec<>() {
-        @Override public SubLevelPoseBatchPacket decode(ByteBuf input) {
+        @Override
+        public SubLevelPoseBatchPacket decode(ByteBuf input) {
             var dimension = Identifier.STREAM_CODEC.decode(input);
             int count = input.readUnsignedShort();
             if (count < 1 || count > MAX_ENTRIES) throw new IllegalArgumentException("Invalid pose batch size");
@@ -44,36 +34,41 @@ public final class SubLevelPoseBatchPacket extends Packet<ClientPacketListener, 
             return new SubLevelPoseBatchPacket(dimension, entries);
         }
 
-        @Override public void encode(ByteBuf output, SubLevelPoseBatchPacket packet) {
+        @Override
+        public void encode(ByteBuf output, SubLevelPoseBatchPacket packet) {
             Identifier.STREAM_CODEC.encode(output, packet.dimension);
             output.writeShort(packet.entries.size());
             for (var entry : packet.entries) {
                 output.writeLong(entry.id().value().getMostSignificantBits());
                 output.writeLong(entry.id().value().getLeastSignificantBits());
                 var pose = entry.pose();
-                output.writeDouble(pose.worldOrigin().x); output.writeDouble(pose.worldOrigin().y);
-                output.writeDouble(pose.worldOrigin().z); output.writeDouble(pose.rotationX());
-                output.writeDouble(pose.rotationY()); output.writeDouble(pose.rotationZ()); output.writeDouble(pose.rotationW());
+                output.writeDouble(pose.worldOrigin().x);
+                output.writeDouble(pose.worldOrigin().y);
+                output.writeDouble(pose.worldOrigin().z);
+                output.writeDouble(pose.rotationX());
+                output.writeDouble(pose.rotationY());
+                output.writeDouble(pose.rotationZ());
+                output.writeDouble(pose.rotationW());
                 output.writeBoolean(entry.teleport());
             }
         }
     };
-
     private static boolean initialized;
     private final Identifier dimension;
     private final List<Entry> entries;
-
     public SubLevelPoseBatchPacket(Identifier dimension, List<Entry> entries) {
         this.dimension = Objects.requireNonNull(dimension, "dimension");
         this.entries = List.copyOf(entries);
-        if (entries.isEmpty() || entries.size() > MAX_ENTRIES
-                || new HashSet<>(entries.stream().map(Entry::id).toList()).size() != entries.size()) {
-            throw new IllegalArgumentException("Invalid or duplicate pose batch entries");
+        if (this.entries.isEmpty() || this.entries.size() > MAX_ENTRIES) {
+            throw new IllegalArgumentException("Invalid pose batch size");
+        }
+        if (this.entries.size() > 1) {
+            var ids = HashSet.<SubLevelId>newHashSet(this.entries.size());
+            for (var entry : this.entries) {
+                if (!ids.add(entry.id())) throw new IllegalArgumentException("Duplicate pose batch entry");
+            }
         }
     }
-
-    public Identifier dimension() { return dimension; }
-    public List<Entry> entries() { return entries; }
 
     public static void send(ServerPlayer recipient, List<Entry> entries) {
         for (int start = 0; start < entries.size(); start += MAX_ENTRIES) {
@@ -88,14 +83,29 @@ public final class SubLevelPoseBatchPacket extends Packet<ClientPacketListener, 
         MisakaNetworkClient.NETWORK_MANAGER.register(Client.class);
     }
 
-    @Override public PacketType<ClientPacketListener, SubLevelPoseBatchPacket> getPacketType() {
-        return PacketTypes.SUBLEVEL_POSE_BATCH.get();
+    public Identifier dimension() {
+        return dimension;
+    }
+
+    public List<Entry> entries() {
+        return entries;
+    }
+
+    public record Entry(SubLevelId id, StructurePose pose, boolean teleport) {
+        public Entry {
+            Objects.requireNonNull(id, "id");
+            Objects.requireNonNull(pose, "pose");
+        }
+
+        public Entry(SubLevelId id, StructurePose pose) {
+            this(id, pose, false);
+        }
     }
 
     public static final class Client {
-        @SubscribePacket public static void handle(SubLevelPoseBatchPacket packet) {
-            Minecraft.getInstance().execute(
-                    () -> SubLevelClientState.acceptPoses(packet));
+        @SubscribePacket
+        public static void handle(SubLevelPoseBatchPacket packet) {
+            SubLevelClientState.acceptPoses(packet);
         }
     }
 }

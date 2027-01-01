@@ -1,15 +1,15 @@
 package org.academy.addon.client.renderer.entity;
 
-import org.academy.addon.client.AddonResources;
 import com.mojang.blaze3d.vertex.PoseStack;
 import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.client.renderer.entity.EntityRendererProvider;
 import net.minecraft.client.renderer.entity.MobRenderer;
+import net.minecraft.client.renderer.state.level.CameraRenderState;
 import net.minecraft.resources.Identifier;
 import net.minecraft.util.Mth;
-import net.minecraft.client.renderer.state.level.CameraRenderState;
-import org.academy.addon.client.model.DistanceModelPolicy;
+import org.academy.addon.client.AddonResources;
 import org.academy.addon.client.model.DarkmatterCreatureModel;
+import org.academy.addon.client.model.DistanceModelPolicy;
 import org.academy.addon.client.renderer.entity.state.DarkmatterCreatureRenderState;
 import org.academy.addon.common.world.entity.ability.DarkmatterBeetle;
 

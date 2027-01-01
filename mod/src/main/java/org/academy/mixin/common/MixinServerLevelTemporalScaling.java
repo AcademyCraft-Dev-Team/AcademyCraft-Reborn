@@ -35,16 +35,18 @@ import java.util.function.BiConsumer;
 public abstract class MixinServerLevelTemporalScaling {
     @Unique
     private static TemporalRuntime.@Nullable EntityTickHook academy$entityTickHook;
-
     @Shadow
-    protected abstract void tickTime();
-
-    @Shadow @Final private boolean tickTime;
-    @Shadow @Final private ServerLevelData serverLevelData;
-
+    @Final
+    private boolean tickTime;
+    @Shadow
+    @Final
+    private ServerLevelData serverLevelData;
     @Shadow
     @Final
     private List<BlockEventData> blockEventsToReschedule;
+
+    @Shadow
+    protected abstract void tickTime();
 
     @Inject(method = "<init>", at = @At(value = "FIELD", opcode = Opcodes.PUTFIELD, shift = At.Shift.AFTER,
             target = "Lnet/minecraft/server/level/ServerLevel;chunkSource:Lnet/minecraft/server/level/ServerChunkCache;"))

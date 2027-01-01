@@ -95,6 +95,7 @@ import org.academy.internal.server.ability.HostileTargets;
 import org.joml.Quaternionf;
 import org.misaka.api.common.network.NetworkSystem;
 import org.misaka.api.common.network.packet.S2CPacket;
+import org.misaka.api.server.network.ServerReceiveContext;
 
 import java.util.*;
 import java.util.function.Consumer;
@@ -336,29 +337,29 @@ public final class HostileTargetGameTests {
         };
         loadTerrain.run();
         helper.startSequence().thenWaitUntil(ready).thenExecute(() -> {
-            DestroyBlocksSetting.setDestroyBlocksEnabled(owner, true);
-            for (int i = 0; i < skills.length; i++) {
-                var pos = base.south(3 * i);
-                var leaves = pos.east(2);
-                level.setBlockAndUpdate(pos, Blocks.CHEST.defaultBlockState());
-                var inventory = (Container) Objects.requireNonNull(level.getBlockEntity(pos));
-                inventory.setItem(0, new ItemStack(Items.NEEDLE.get(), 3));
-                level.setBlockAndUpdate(leaves.below(), Blocks.OAK_LOG.defaultBlockState());
-                level.setBlockAndUpdate(leaves, Blocks.OAK_LEAVES.defaultBlockState().setValue(LeavesBlock.DISTANCE, 1));
-                var skill = skills[i];
-                check(helper, skill.isEnabled(owner) && DestroyBlocksSetting.canDestroyBlocks(owner, skill),
-                        "Beam initially unavailable: " + skill.getKey());
-                var pulse = new MeltdownerBeamActions.Pulse(skill, 1, 0, 1, 1, false, false, true, false, 0, null);
-                var path = new LinearSegment(Vec3.atCenterOf(pos.west(2)), Vec3.atCenterOf(leaves.east(2)));
-                ProgramBeamRuntime.schedule(level, owner, path, pulse, 1, 2);
-            }
-            DestroyBlocksSetting.setDestroyBlocksEnabled(owner, false);
-            DestroyBlocksSetting.setSkillDestroyBlocksEnabled(owner, Skills.MINING_BEAM.get(), false);
-        }).thenExecuteAfter(12, verify).thenExecute(() -> {
-            finish.run();
-            level.setChunkForced(chunk, chunk, false);
-        }).thenWaitUntil(() -> check(helper, level.getChunkSource().getChunkNow(chunk, chunk) == null,
-                "Protected terrain did not unload")).thenExecuteAfter(40, loadTerrain)
+                    DestroyBlocksSetting.setDestroyBlocksEnabled(owner, true);
+                    for (int i = 0; i < skills.length; i++) {
+                        var pos = base.south(3 * i);
+                        var leaves = pos.east(2);
+                        level.setBlockAndUpdate(pos, Blocks.CHEST.defaultBlockState());
+                        var inventory = (Container) Objects.requireNonNull(level.getBlockEntity(pos));
+                        inventory.setItem(0, new ItemStack(Items.NEEDLE.get(), 3));
+                        level.setBlockAndUpdate(leaves.below(), Blocks.OAK_LOG.defaultBlockState());
+                        level.setBlockAndUpdate(leaves, Blocks.OAK_LEAVES.defaultBlockState().setValue(LeavesBlock.DISTANCE, 1));
+                        var skill = skills[i];
+                        check(helper, skill.isEnabled(owner) && DestroyBlocksSetting.canDestroyBlocks(owner, skill),
+                                "Beam initially unavailable: " + skill.getKey());
+                        var pulse = new MeltdownerBeamActions.Pulse(skill, 1, 0, 1, 1, false, false, true, false, 0, null);
+                        var path = new LinearSegment(Vec3.atCenterOf(pos.west(2)), Vec3.atCenterOf(leaves.east(2)));
+                        ProgramBeamRuntime.schedule(level, owner, path, pulse, 1, 2);
+                    }
+                    DestroyBlocksSetting.setDestroyBlocksEnabled(owner, false);
+                    DestroyBlocksSetting.setSkillDestroyBlocksEnabled(owner, Skills.MINING_BEAM.get(), false);
+                }).thenExecuteAfter(12, verify).thenExecute(() -> {
+                    finish.run();
+                    level.setChunkForced(chunk, chunk, false);
+                }).thenWaitUntil(() -> check(helper, level.getChunkSource().getChunkNow(chunk, chunk) == null,
+                        "Protected terrain did not unload")).thenExecuteAfter(40, loadTerrain)
                 .thenWaitUntil(ready).thenExecuteAfter(30, () -> {
                     var rejoined = player(helper, 2, profile);
                     try {
@@ -375,15 +376,15 @@ public final class HostileTargetGameTests {
 
     private static State request(ServerPlayer player, Command command) {
         var packet = new Request(command);
-        packet.setPacketListener(player.connection);
-        ZeroDimensionTransferServer.handle(packet);
+        ZeroDimensionTransferServer.handle(packet, new ServerReceiveContext(player.connection));
         var replies = new ArrayList<State>();
         readReplies(player, buffer -> {
             if (NetworkSystem.getPacketTypeById(VarInt.read(buffer)).packetClass() == Response.class) {
                 replies.add(Response.CODEC.decode(buffer).state);
             }
         });
-        if (replies.size() != 1) throw new IllegalStateException("Expected one transfer response, got " + replies.size());
+        if (replies.size() != 1)
+            throw new IllegalStateException("Expected one transfer response, got " + replies.size());
         return replies.getFirst();
     }
 
@@ -392,7 +393,7 @@ public final class HostileTargetGameTests {
         var channel = (EmbeddedChannel) connection.channel();
         connection.flushChannel();
         channel.runPendingTasks();
-        for (Object message; (message = channel.readOutbound()) != null;) {
+        for (Object message; (message = channel.readOutbound()) != null; ) {
             try {
                 if (!(message instanceof S2CPacket wrapper)) continue;
                 var buffer = Unpooled.buffer();
@@ -588,7 +589,8 @@ public final class HostileTargetGameTests {
                             "Cruise flash delayed or aimed at stale position");
                 } else {
                     check(helper, beams.isEmpty(), "Premature, rejected or duplicate flash at " + elapsed);
-                    if (reject || elapsed < delay) check(helper, target.getHealth() == 90, "Unexpected damage at " + elapsed);
+                    if (reject || elapsed < delay)
+                        check(helper, target.getHealth() == 90, "Unexpected damage at " + elapsed);
                 }
                 if (elapsed > delay) {
                     target.discard();
@@ -708,7 +710,8 @@ public final class HostileTargetGameTests {
                 for (int i = 0; i < 72; i++) {
                     var entity = i < 64 ? EntityTypes.EXPERIENCE_ORB.create(end, EntitySpawnReason.COMMAND)
                             : EntityTypes.ENDERMAN.create(end, EntitySpawnReason.COMMAND);
-                    if (entity == null) throw helper.assertionException(Component.literal("Query fixture entity creation failed"));
+                    if (entity == null)
+                        throw helper.assertionException(Component.literal("Query fixture entity creation failed"));
                     entity.setPos(40.5, 160, 40.5);
                     check(helper, end.addFreshEntity(entity), "Could not fill query");
                     spawned.add(entity);

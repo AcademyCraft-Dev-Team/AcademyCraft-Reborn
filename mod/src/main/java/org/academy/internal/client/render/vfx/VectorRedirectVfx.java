@@ -9,7 +9,8 @@ import org.academy.internal.common.network.SpawnVfxGraphPacket;
 import java.util.Map;
 
 public final class VectorRedirectVfx {
-    private VectorRedirectVfx() {}
+    private VectorRedirectVfx() {
+    }
 
     public static void spawn(Vec3 start, Vec3 direction, float length, float radius,
                              VectorRedirectKind kind, VectorVisualStyle style, long seed) {

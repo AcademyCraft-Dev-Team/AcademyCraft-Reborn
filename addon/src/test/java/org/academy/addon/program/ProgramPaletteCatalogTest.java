@@ -34,13 +34,60 @@ import static org.academy.addon.program.AddonProgramFixture.assertSchema;
 import static org.junit.jupiter.api.Assertions.*;
 
 class ProgramPaletteCatalogTest {
+    private static final Function<String, String> KEYS = Function.identity();
+    private static final Identifier FACTOR_VARIABLE = Identifier.parse("academy:program/core/query/factor_shared_variable");
+    private static final Identifier VECTOR_OPERATION = Identifier.parse("academy:program/core/spatial/factor_vector_operation");
+
     @BeforeAll
     static void registerAddonDefinitions() {
         AddonProgramTestSetup.setup();
     }
-    private static final Function<String, String> KEYS = Function.identity();
-    private static final Identifier FACTOR_VARIABLE = Identifier.parse("academy:program/core/query/factor_shared_variable");
-    private static final Identifier VECTOR_OPERATION = Identifier.parse("academy:program/core/spatial/factor_vector_operation");
+
+    private static void assertAbilityActions(String category, String... expected) {
+        var entries = PROGRAM_CATALOGS.require(Identifier.parse("academy:" + category)).editorCatalog().entries();
+        var actions = members(cards(entries, allCapabilities(entries), ProgramEditors.Layer.ADVANCED, "")).stream()
+                .filter(entry -> entry.group() == Group.ACTION).toList();
+        var scoped = actions.stream().dropWhile(entry -> !entry.categoryRestricted()).toList();
+        assertTrue(scoped.size() < actions.size(), category + " common actions");
+        assertTrue(scoped.stream().allMatch(Entry::categoryRestricted), category + " common action after ability actions");
+        assertEquals(List.of(expected), scoped.stream().limit(expected.length)
+                .map(entry -> entry.id().getPath().substring("program/".length())).toList(), category);
+    }
+
+    private static Identifier manualEntry(Identifier category) {
+        return category.getPath().equals("mentalout") ? PrecisionProgramNodeIds.ON_CAST
+                : PROGRAM_RUNTIME.entryId(category);
+    }
+
+    private static Entry extension(String id, Group group, @Nullable String family, boolean visible,
+                                   Identifier... capabilities) {
+        var metadata = new ProgramNodeEditorMetadata(new JsonObject(), ProgramNodeEditorMetadata.Group.valueOf(group.name()),
+                "fixture.node." + id, "fixture.port.", visible, Map.of());
+        var type = new PaletteExtension(metadata, new ProgramNodeScope(Set.of(), Set.of(capabilities)),
+                Optional.ofNullable(family));
+        return PROGRAM_CATALOGS.entry(Identifier.parse(id), type, metadata.defaultConfiguration(), type.schema(false), group,
+                id, metadata.translationKey(), metadata.portTranslationPrefix(), visible, metadata);
+    }
+
+    private static ProgramEditors.Card family(List<ProgramEditors.Card> cards, String id) {
+        return cards.stream().filter(card -> card.id().equals("family." + id)).findFirst().orElseThrow();
+    }
+
+    private static List<ProgramEditors.Card> cards(List<? extends Entry> entries, Set<Identifier> capabilities,
+                                                   ProgramEditors.Layer layer, String query) {
+        return PROGRAM_EDITORS.cards(entries, capabilities, false, layer, query, KEYS);
+    }
+
+    private static List<Entry> members(List<ProgramEditors.Card> cards) {
+        var result = new ArrayList<Entry>();
+        cards.forEach(card -> result.addAll(card.members()));
+        return List.copyOf(result);
+    }
+
+    private static Set<Identifier> allCapabilities(List<? extends Entry> entries) {
+        return entries.stream().flatMap(entry -> entry.type().scope().requiredCapabilities().stream())
+                .collect(Collectors.toSet());
+    }
 
     @Test
     void constructionAcceptsSavedDisguiseConnectionsOnTheJadeInput() {
@@ -67,10 +114,11 @@ class ProgramPaletteCatalogTest {
             var capabilities = allCapabilities(entries);
             var advanced = cards(entries, capabilities, ProgramEditors.Layer.ADVANCED, "");
             assertEquals(entries.stream().filter(entry -> entry.visible()
-                            && entry.presentationStatus() == PresentationStatus.AVAILABLE).toList(), members(advanced));
+                    && entry.presentationStatus() == PresentationStatus.AVAILABLE).toList(), members(advanced));
             assertTrue(advanced.stream().noneMatch(ProgramEditors.Card::family));
-            for (var card : advanced) assertSame(card.members().getFirst(),
-                    entries.stream().filter(entry -> entry == card.members().getFirst()).findFirst().orElseThrow());
+            for (var card : advanced)
+                assertSame(card.members().getFirst(),
+                        entries.stream().filter(entry -> entry == card.members().getFirst()).findFirst().orElseThrow());
         }
     }
 
@@ -92,7 +140,8 @@ class ProgramPaletteCatalogTest {
                 var id = item.getKey().equals("entry/on_cast") ? manualEntry(definition.category())
                         : Identifier.parse("academy:program/" + item.getKey());
                 var entry = definition.editorCatalog().entry(id);
-                if (entry == null || !entry.visible() || entry.presentationStatus() != PresentationStatus.AVAILABLE) continue;
+                if (entry == null || !entry.visible() || entry.presentationStatus() != PresentationStatus.AVAILABLE)
+                    continue;
                 assertEquals(item.getValue(), entry.group(), id.toString());
                 if (entry.group() != Group.ACTION || !entry.categoryRestricted()) expected.add(id);
                 seen.add(item.getKey());
@@ -156,22 +205,6 @@ class ProgramPaletteCatalogTest {
         assertEquals(List.of("redstone", "energy", "entity"),
                 PROGRAM_EDITORS.options(entry, "mode", entry.defaultConfiguration().getAsJsonObject().get("mode"))
                         .stream().map(option -> option.value().getAsString()).toList());
-    }
-
-    private static void assertAbilityActions(String category, String... expected) {
-        var entries = PROGRAM_CATALOGS.require(Identifier.parse("academy:" + category)).editorCatalog().entries();
-        var actions = members(cards(entries, allCapabilities(entries), ProgramEditors.Layer.ADVANCED, "")).stream()
-                .filter(entry -> entry.group() == Group.ACTION).toList();
-        var scoped = actions.stream().dropWhile(entry -> !entry.categoryRestricted()).toList();
-        assertTrue(scoped.size() < actions.size(), category + " common actions");
-        assertTrue(scoped.stream().allMatch(Entry::categoryRestricted), category + " common action after ability actions");
-        assertEquals(List.of(expected), scoped.stream().limit(expected.length)
-                .map(entry -> entry.id().getPath().substring("program/".length())).toList(), category);
-    }
-
-    private static Identifier manualEntry(Identifier category) {
-        return category.getPath().equals("mentalout") ? PrecisionProgramNodeIds.ON_CAST
-                : PROGRAM_RUNTIME.entryId(category);
     }
 
     @Test
@@ -389,31 +422,6 @@ class ProgramPaletteCatalogTest {
         }
     }
 
-    private static Entry extension(String id, Group group, @Nullable String family, boolean visible,
-                                   Identifier... capabilities) {
-        var metadata = new ProgramNodeEditorMetadata(new JsonObject(), ProgramNodeEditorMetadata.Group.valueOf(group.name()),
-                "fixture.node." + id, "fixture.port.", visible, Map.of());
-        var type = new PaletteExtension(metadata, new ProgramNodeScope(Set.of(), Set.of(capabilities)),
-                Optional.ofNullable(family));
-        return PROGRAM_CATALOGS.entry(Identifier.parse(id), type, metadata.defaultConfiguration(), type.schema(false), group,
-                id, metadata.translationKey(), metadata.portTranslationPrefix(), visible, metadata);
-    }
-
-    private record PaletteExtension(ProgramNodeEditorMetadata editorMetadata, ProgramNodeScope scope,
-                                    Optional<String> paletteFamilyTranslationKey) implements ProgramNodeExtension<Boolean> {
-        @Override public Codec<Boolean> configurationCodec() { return MapCodec.unit(false).codec(); }
-        @Override public int schemaVersion() { return 1; }
-        @Override public ProgramNodeSchema schema(Boolean configuration) { return ProgramNodeSchema.EMPTY; }
-        @Override public ProgramNodeRole role() {
-            return editorMetadata.group() == ProgramNodeEditorMetadata.Group.ACTION
-                    ? ProgramNodeRole.ACTION : ProgramNodeRole.QUERY;
-        }
-        @Override public ProgramNodePurity purity() {
-            return role() == ProgramNodeRole.ACTION ? ProgramNodePurity.ACTION : ProgramNodePurity.WORLD_QUERY;
-        }
-        @Override public ProgramNodeExecution<Boolean> execution() { return (_, _, _) -> ProgramNodeStep.data(Map.of()); }
-    }
-
     @Test
     void typedCollectionsAndSupersededTargetsCannotBeAddedFromAnyLayer() {
         for (var definition : PROGRAM_CATALOGS.all()) {
@@ -438,23 +446,37 @@ class ProgramPaletteCatalogTest {
         }
     }
 
-    private static ProgramEditors.Card family(List<ProgramEditors.Card> cards, String id) {
-        return cards.stream().filter(card -> card.id().equals("family." + id)).findFirst().orElseThrow();
-    }
+    private record PaletteExtension(ProgramNodeEditorMetadata editorMetadata, ProgramNodeScope scope,
+                                    Optional<String> paletteFamilyTranslationKey) implements ProgramNodeExtension<Boolean> {
+        @Override
+        public Codec<Boolean> configurationCodec() {
+            return MapCodec.unit(false).codec();
+        }
 
-    private static List<ProgramEditors.Card> cards(List<? extends Entry> entries, Set<Identifier> capabilities,
-                                                         ProgramEditors.Layer layer, String query) {
-        return PROGRAM_EDITORS.cards(entries, capabilities, false, layer, query, KEYS);
-    }
+        @Override
+        public int schemaVersion() {
+            return 1;
+        }
 
-    private static List<Entry> members(List<ProgramEditors.Card> cards) {
-        var result = new ArrayList<Entry>();
-        cards.forEach(card -> result.addAll(card.members()));
-        return List.copyOf(result);
-    }
+        @Override
+        public ProgramNodeSchema schema(Boolean configuration) {
+            return ProgramNodeSchema.EMPTY;
+        }
 
-    private static Set<Identifier> allCapabilities(List<? extends Entry> entries) {
-        return entries.stream().flatMap(entry -> entry.type().scope().requiredCapabilities().stream())
-                .collect(Collectors.toSet());
+        @Override
+        public ProgramNodeRole role() {
+            return editorMetadata.group() == ProgramNodeEditorMetadata.Group.ACTION
+                    ? ProgramNodeRole.ACTION : ProgramNodeRole.QUERY;
+        }
+
+        @Override
+        public ProgramNodePurity purity() {
+            return role() == ProgramNodeRole.ACTION ? ProgramNodePurity.ACTION : ProgramNodePurity.WORLD_QUERY;
+        }
+
+        @Override
+        public ProgramNodeExecution<Boolean> execution() {
+            return (_, _, _) -> ProgramNodeStep.data(Map.of());
+        }
     }
 }

@@ -25,6 +25,8 @@ interface Widget {
     var alpha: Float
     var scaleX: Float
     var scaleY: Float
+    var revealX: Float
+    var revealY: Float
     var rotation: Float
     var originX: Float
     var originY: Float
@@ -70,10 +72,13 @@ interface Widget {
     fun dispatchDetached()
     fun isAttached(): Boolean
 
+    fun addOnAttach(action: () -> Unit): () -> Unit
+
     fun addOnDetach(action: () -> Unit) {}
 
     fun removeOnDetach(action: () -> Unit) {}
     fun startAnimation(animator: Animator)
+    fun startPlacementAnimation(animator: Animator)
     fun cancelAnimations()
 
     var onLayoutComplete: ((WidgetLayoutInfo) -> Unit)?

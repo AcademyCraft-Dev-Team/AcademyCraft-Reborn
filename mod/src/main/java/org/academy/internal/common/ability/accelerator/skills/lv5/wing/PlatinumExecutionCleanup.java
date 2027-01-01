@@ -97,7 +97,7 @@ final class PlatinumExecutionCleanup {
             if (node.depth >= MAX_DEPTH) continue;
             switch (value) {
                 case Optional<?> optional ->
-                    optional.ifPresent(element -> queue.addLast(new Node(element, node.depth + 1)));
+                        optional.ifPresent(element -> queue.addLast(new Node(element, node.depth + 1)));
                 case Map<?, ?> map -> {
                     for (var entry : map.entrySet()) {
                         queue.addLast(new Node(entry.getKey(), node.depth + 1));

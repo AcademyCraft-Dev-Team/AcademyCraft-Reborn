@@ -1,8 +1,5 @@
 package org.academy.api.common.ability.program;
 
-import org.academy.api.common.ability.program.ProgramBindings;
-import org.academy.api.common.ability.program.ProgramStructureOperationResult;
-
 import java.util.Locale;
 
 public enum ProgramVmDiagnostic {

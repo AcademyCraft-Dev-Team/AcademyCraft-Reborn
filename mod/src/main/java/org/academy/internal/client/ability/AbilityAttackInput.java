@@ -18,7 +18,8 @@ public final class AbilityAttackInput {
     private static InputConstants.@Nullable Key heldKey;
     private static InputConstants.@Nullable Key pendingKey;
 
-    private AbilityAttackInput() {}
+    private AbilityAttackInput() {
+    }
 
     public static void tick(Minecraft minecraft) {
         synchronizePlayer(minecraft);

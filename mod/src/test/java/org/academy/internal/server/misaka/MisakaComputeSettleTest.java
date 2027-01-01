@@ -11,6 +11,11 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 class MisakaComputeSettleTest {
     private static final float CP_PER_MSK = 2.0f;
 
+    private static float totalForA(MisakaComputeSettle.Result result) {
+        return result.personalAllocatedMskByName().getOrDefault("A", 0f)
+                + result.sharedAllocatedMskByName().getOrDefault("A", 0f);
+    }
+
     @Test
     void maxMinEqualDemandsSplitPriorityEvenly() {
         var result = MisakaComputeSettle.settle(
@@ -57,11 +62,6 @@ class MisakaComputeSettleTest {
         assertEquals(0.1f, dispersed.satisfactionByName().get("A"), 0.001f);
 
         assertEquals(Map.of(), dispersed.networkCpByName());
-    }
-
-    private static float totalForA(MisakaComputeSettle.Result result) {
-        return result.personalAllocatedMskByName().getOrDefault("A", 0f)
-                + result.sharedAllocatedMskByName().getOrDefault("A", 0f);
     }
 
     @Test

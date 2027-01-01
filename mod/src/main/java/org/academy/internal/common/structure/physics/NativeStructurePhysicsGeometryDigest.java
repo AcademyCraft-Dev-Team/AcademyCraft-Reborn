@@ -1,6 +1,8 @@
 package org.academy.internal.common.structure.physics;
 
-import org.academy.nativebridge.physics.*;
+import org.academy.nativebridge.physics.NativePhysicsWorld;
+import org.academy.nativebridge.physics.PhysicsBox;
+
 import java.nio.ByteBuffer;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
@@ -17,7 +19,8 @@ public final class NativeStructurePhysicsGeometryDigest {
             + "linearDamping=0;angularDamping=0;gravityScale=1;ccd=1;canSleep=1\0")
             .getBytes(StandardCharsets.US_ASCII);
 
-    private NativeStructurePhysicsGeometryDigest() {}
+    private NativeStructurePhysicsGeometryDigest() {
+    }
 
     public static String of(List<PhysicsBox> boxes) {
         Objects.requireNonNull(boxes, "boxes");
@@ -60,5 +63,7 @@ public final class NativeStructurePhysicsGeometryDigest {
         }
     }
 
-    private static double zero(double value) { return value == 0 ? 0 : value; }
+    private static double zero(double value) {
+        return value == 0 ? 0 : value;
+    }
 }

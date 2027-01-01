@@ -21,25 +21,35 @@ import java.util.UUID;
 import static org.junit.jupiter.api.Assertions.*;
 
 class ProgramAutomaticMetricsTest {
-    @Test void nestedDifferentOwnerAndUnavailableClocksPreserveOuterCountersAndBodyException() throws Exception {
+    @Test
+    void nestedDifferentOwnerAndUnavailableClocksPreserveOuterCountersAndBodyException() throws Exception {
         var property = System.getProperty("academy.precisionAutomaticBenchmark");
         System.setProperty("academy.precisionAutomaticBenchmark", "true");
-        var outer = UUID.randomUUID(); var inner = UUID.randomUUID();
+        var outer = UUID.randomUUID();
+        var inner = UUID.randomUUID();
         var cpuField = ProgramAutomaticMetrics.class.getDeclaredField("cpu");
         var allocationField = ProgramAutomaticMetrics.class.getDeclaredField("allocation");
-        cpuField.setAccessible(true); allocationField.setAccessible(true);
+        cpuField.setAccessible(true);
+        allocationField.setAccessible(true);
         Object originalCpu = null, originalAllocation = null;
         try {
             ProgramAutomaticMetrics.start(Set.of(outer, inner));
-            originalCpu = cpuField.get(null); originalAllocation = allocationField.get(null);
+            originalCpu = cpuField.get(null);
+            originalAllocation = allocationField.get(null);
             cpuField.set(null, Proxy.newProxyInstance(getClass().getClassLoader(),
-                    new Class<?>[]{ThreadMXBean.class}, (_, _, _) -> { throw new SecurityException("unavailable clock"); }));
+                    new Class<?>[]{ThreadMXBean.class}, (_, _, _) -> {
+                        throw new SecurityException("unavailable clock");
+                    }));
             allocationField.set(null, Proxy.newProxyInstance(getClass().getClassLoader(),
-                    new Class<?>[]{com.sun.management.ThreadMXBean.class}, (_, _, _) -> { throw new UnsupportedOperationException("unavailable allocation"); }));
+                    new Class<?>[]{com.sun.management.ThreadMXBean.class}, (_, _, _) -> {
+                        throw new UnsupportedOperationException("unavailable allocation");
+                    }));
             var expected = new IllegalStateException("business failure");
             try (var ignored = ProgramAutomaticMetrics.dispatch(outer, ProgramTriggers.Type.LOOP)) {
                 var actual = assertThrows(IllegalStateException.class, () -> {
-                    try (var _ = ProgramAutomaticMetrics.dispatch(inner, ProgramTriggers.Type.HEALTH)) { throw expected; }
+                    try (var _ = ProgramAutomaticMetrics.dispatch(inner, ProgramTriggers.Type.HEALTH)) {
+                        throw expected;
+                    }
                 });
                 assertSame(expected, actual);
                 ProgramAutomaticMetrics.count(ProgramAutomaticMetrics.Counter.ACCEPTED_IMMEDIATE);
@@ -55,16 +65,19 @@ class ProgramAutomaticMetricsTest {
             assertEquals(0L, counts.get("locked"));
             var total = (Map<?, ?>) ((Map<?, ?>) snapshot.get("stages")).get("total");
             assertEquals(2L, total.get("calls"));
-            assertEquals(-1L, total.get("cpu_ns")); assertEquals(-1L, total.get("allocated_bytes"));
+            assertEquals(-1L, total.get("cpu_ns"));
+            assertEquals(-1L, total.get("allocated_bytes"));
         } finally {
-            cpuField.set(null, originalCpu); allocationField.set(null, originalAllocation);
+            cpuField.set(null, originalCpu);
+            allocationField.set(null, originalAllocation);
             ProgramAutomaticMetrics.stop();
             if (property == null) System.clearProperty("academy.precisionAutomaticBenchmark");
             else System.setProperty("academy.precisionAutomaticBenchmark", property);
         }
     }
 
-    @Test void observationsIncludeOwnedEarlyExitAndExceptionScopesButExcludeOtherOwners() {
+    @Test
+    void observationsIncludeOwnedEarlyExitAndExceptionScopesButExcludeOtherOwners() {
         var previous = System.getProperty("academy.precisionAutomaticBenchmark");
         System.setProperty("academy.precisionAutomaticBenchmark", "true");
         var owner = UUID.randomUUID();
@@ -99,7 +112,8 @@ class ProgramAutomaticMetricsTest {
         }
     }
 
-    @Test void benchmarkUsesValidOrdinaryQueryAndResumableGraphsAndRoundTripsTheirBook() {
+    @Test
+    void benchmarkUsesValidOrdinaryQueryAndResumableGraphsAndRoundTripsTheirBook() {
         var definition = AbilityProgramDefinitions.require(AcceleratorProgramNodeCatalog.ACCELERATOR);
         for (int wait : new int[]{0, 4, 72000}) {
             var graph = ProgramAutomaticTestGraphs.program(0, wait);
@@ -116,7 +130,8 @@ class ProgramAutomaticMetricsTest {
         }
     }
 
-    @Test void legacyScalarAndArithmeticAliasesRemainASeparateCompatibleControl() {
+    @Test
+    void legacyScalarAndArithmeticAliasesRemainASeparateCompatibleControl() {
         var modern = ProgramAutomaticTestGraphs.program(0, 4);
         var nodes = modern.graph().nodes().stream().map(node -> switch (node.id()) {
             case 3, 13 -> new ProgramGraph.Node(node.id(),
@@ -140,7 +155,8 @@ class ProgramAutomaticMetricsTest {
         assertTrue(definition.compile(modern, Set.of()).valid());
     }
 
-    @Test void percentileDefinitionPreservesSampleCountAndUnsupportedCounterState() {
+    @Test
+    void percentileDefinitionPreservesSampleCountAndUnsupportedCounterState() {
         var result = ProgramAutomaticTestGraphs.distribution(new long[]{4, 1, 3, 2});
         assertEquals(4, result.get("samples"));
         assertEquals(2L, result.get("p50"));

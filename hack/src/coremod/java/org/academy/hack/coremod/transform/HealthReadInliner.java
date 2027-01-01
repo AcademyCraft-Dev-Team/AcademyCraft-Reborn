@@ -6,7 +6,8 @@ import org.objectweb.asm.tree.*;
 import java.util.HashMap;
 
 public final class HealthReadInliner {
-    private HealthReadInliner() {}
+    private HealthReadInliner() {
+    }
 
     public static void apply(ClassNode owner) {
         var body = owner.methods.stream().filter(method -> method.name.contains("academy$inlineOffsetRead")
@@ -25,7 +26,8 @@ public final class HealthReadInliner {
                 copy.add(new VarInsnNode(Opcodes.FSTORE, base + 1));
                 copy.add(new VarInsnNode(Opcodes.ASTORE, base));
                 var labels = new HashMap<LabelNode, LabelNode>();
-                for (var node : body.instructions) if (node instanceof LabelNode label) labels.put(label, new LabelNode());
+                for (var node : body.instructions)
+                    if (node instanceof LabelNode label) labels.put(label, new LabelNode());
                 var end = new LabelNode();
                 for (var node : body.instructions) {
                     if (node instanceof FrameNode || node instanceof LineNumberNode) continue;
@@ -42,7 +44,8 @@ public final class HealthReadInliner {
                 caller.instructions.insertBefore(call, copy);
                 caller.instructions.remove(call);
                 caller.maxStack += body.maxStack;
-                for (var node : caller.instructions.toArray()) if (node instanceof FrameNode) caller.instructions.remove(node);
+                for (var node : caller.instructions.toArray())
+                    if (node instanceof FrameNode) caller.instructions.remove(node);
                 replaced++;
             }
         }

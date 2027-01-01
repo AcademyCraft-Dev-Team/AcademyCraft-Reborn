@@ -8,7 +8,8 @@ import java.nio.file.Files;
 final class JniPhysicsAccess implements PhysicsNativeAccess {
     private static @Nullable NativePhysicsArtifact loaded;
 
-    private JniPhysicsAccess() {}
+    private JniPhysicsAccess() {
+    }
 
     static synchronized JniPhysicsAccess open(NativePhysicsArtifact artifact) throws IOException {
         var verified = NativePhysicsArtifact.verify(artifact.library(), artifact.manifest(), NativePhysicsArtifact.currentPlatform());
@@ -51,16 +52,46 @@ final class JniPhysicsAccess implements PhysicsNativeAccess {
         System.load(copy.toRealPath().toString());
     }
 
+    private static void check(String operation, int status) {
+        if (status != 0) throw new NativePhysicsException(operation, status);
+    }
+
+    private static native int nativeAbiVersion();
+
+    private static native int nativeEngineVersion();
+
+    private static native int nativeCreateWorld(double[] gravity, long[] out);
+
+    private static native int nativeDestroyWorld(long world);
+
+    private static native int nativeStep(long world, double duration, int substeps);
+
+    private static native int nativeCreateBody(long world, int kind, double[] description, double[] boxes, long[] out);
+
+    private static native int nativeState(long world, long body, double[] out);
+
+    private static native int nativeSetPose(long world, long body, double[] pose);
+
+    private static native int nativeSetVelocity(long world, long body, double[] velocity);
+
+    private static native int nativeImpulse(long world, long body, double[] impulseAndPoint);
+
+    private static native int nativeSleep(long world, long body);
+
+    private static native int nativeWake(long world, long body);
+
+    private static native int nativeSetSimulationPaused(long world, long body, boolean paused);
+
+    private static native int nativeRemoveBody(long world, long body);
+
+    private static native int nativeCreateFixedJoint(long world, long first, long second, double[] anchors);
+
     int abiVersion() {
         return nativeAbiVersion();
     }
 
     int engineVersion() {
         return nativeEngineVersion();
-    }
-
-    private static void check(String operation, int status) {
-        if (status != 0) throw new NativePhysicsException(operation, status);
     }
 
     @Override
@@ -133,20 +164,4 @@ final class JniPhysicsAccess implements PhysicsNativeAccess {
     public void createFixedJoint(long world, long body1, long body2, double[] anchors) {
         check("fixed_joint_create", nativeCreateFixedJoint(world, body1, body2, anchors));
     }
-
-    private static native int nativeAbiVersion();
-    private static native int nativeEngineVersion();
-    private static native int nativeCreateWorld(double[] gravity, long[] out);
-    private static native int nativeDestroyWorld(long world);
-    private static native int nativeStep(long world, double duration, int substeps);
-    private static native int nativeCreateBody(long world, int kind, double[] description, double[] boxes, long[] out);
-    private static native int nativeState(long world, long body, double[] out);
-    private static native int nativeSetPose(long world, long body, double[] pose);
-    private static native int nativeSetVelocity(long world, long body, double[] velocity);
-    private static native int nativeImpulse(long world, long body, double[] impulseAndPoint);
-    private static native int nativeSleep(long world, long body);
-    private static native int nativeWake(long world, long body);
-    private static native int nativeSetSimulationPaused(long world, long body, boolean paused);
-    private static native int nativeRemoveBody(long world, long body);
-    private static native int nativeCreateFixedJoint(long world, long first, long second, double[] anchors);
 }

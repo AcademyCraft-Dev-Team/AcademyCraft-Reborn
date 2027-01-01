@@ -185,13 +185,13 @@ public final class AeromanipFieldManager {
             PERSONAL.remove(player, this);
             ownerMap.remove(player, this);
             if (field.type() == AirflowField.Type.TAILWIND && !hasActiveField(player, AirflowField.Type.TAILWIND)) {
-                    SkillSounds.TAILWIND_FIELD_CARRY.stop(player);
-                    SkillSounds.TAILWIND_FIELD_END.play(player);
-                }
-                if (field.type() == AirflowField.Type.VORTEX) {
-                    SkillSounds.VORTEX_PULL_SWIRL.stop(player);
-                    SkillSounds.VORTEX_PULL_CLOSE.play(player);
-                }
+                SkillSounds.TAILWIND_FIELD_CARRY.stop(player);
+                SkillSounds.TAILWIND_FIELD_END.play(player);
+            }
+            if (field.type() == AirflowField.Type.VORTEX) {
+                SkillSounds.VORTEX_PULL_SWIRL.stop(player);
+                SkillSounds.VORTEX_PULL_CLOSE.play(player);
+            }
         }
     }
 }

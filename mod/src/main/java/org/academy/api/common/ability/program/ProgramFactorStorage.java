@@ -33,7 +33,8 @@ public final class ProgramFactorStorage {
         var result = new JsonArray();
         switch (factor) {
             case ProgramFactor.Empty ignored -> result.add("empty");
-            case ProgramFactor.Projection ignored -> throw new IllegalArgumentException("A phase handle belongs to its invocation");
+            case ProgramFactor.Projection ignored ->
+                    throw new IllegalArgumentException("A phase handle belongs to its invocation");
             case ProgramFactor.Numeric number -> {
                 result.add("number");
                 result.add(number.value());
@@ -43,7 +44,8 @@ public final class ProgramFactorStorage {
                 result.add(logical.value());
             }
             case ProgramFactor.Text text -> {
-                if (text.value().length() > MAX_LENGTH) throw new IllegalArgumentException("Stored factor is too large");
+                if (text.value().length() > MAX_LENGTH)
+                    throw new IllegalArgumentException("Stored factor is too large");
                 result.add("text");
                 result.add(text.value());
             }
@@ -88,17 +90,32 @@ public final class ProgramFactorStorage {
         if (depth > ProgramFactor.Collection.MAX_DEPTH) throw new IllegalArgumentException("Factor nesting limit");
         var array = element.getAsJsonArray();
         return switch (text(array, 0)) {
-            case "empty" -> { requireSize(array, 1); yield ProgramFactor.Empty.INSTANCE; }
-            case "number" -> { requireSize(array, 2); yield new ProgramFactor.Numeric(number(array, 1)); }
+            case "empty" -> {
+                requireSize(array, 1);
+                yield ProgramFactor.Empty.INSTANCE;
+            }
+            case "number" -> {
+                requireSize(array, 2);
+                yield new ProgramFactor.Numeric(number(array, 1));
+            }
             case "boolean" -> {
                 requireSize(array, 2);
                 var value = array.get(1).getAsJsonPrimitive();
                 if (!value.isBoolean()) throw new IllegalArgumentException("Expected factor boolean");
                 yield new ProgramFactor.Logical(value.getAsBoolean());
             }
-            case "text" -> { requireSize(array, 2); yield new ProgramFactor.Text(text(array, 1)); }
-            case "entity" -> { requireSize(array, 2); yield new ProgramFactor.Entity(uuid(array, 1)); }
-            case "package" -> { requireSize(array, 2); yield new ProgramFactor.PackageReference(text(array, 1)); }
+            case "text" -> {
+                requireSize(array, 2);
+                yield new ProgramFactor.Text(text(array, 1));
+            }
+            case "entity" -> {
+                requireSize(array, 2);
+                yield new ProgramFactor.Entity(uuid(array, 1));
+            }
+            case "package" -> {
+                requireSize(array, 2);
+                yield new ProgramFactor.PackageReference(text(array, 1));
+            }
             case "vector" -> {
                 if (array.size() != 5) requireSize(array, 4);
                 yield new ProgramFactor.Vector(new ProgramVector(number(array, 1), number(array, 2), number(array, 3),

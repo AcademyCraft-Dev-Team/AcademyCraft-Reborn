@@ -8,14 +8,18 @@ import java.util.Optional;
 
 public interface ExternalAbilityProvider {
     Identifier id();
+
     Optional<ExternalAbilityDescriptor> describe(AbilityActorContext actor, String abilityId);
+
     Prepared prepare(AbilityActorContext actor, ExternalAbilityRequest request);
 
     interface Prepared {
 
         long generation();
 
-        default int lifetimeTicks(int requestedDurationTicks) { return requestedDurationTicks; }
+        default int lifetimeTicks(int requestedDurationTicks) {
+            return requestedDurationTicks;
+        }
 
         AbilityExecutionHandle start();
     }

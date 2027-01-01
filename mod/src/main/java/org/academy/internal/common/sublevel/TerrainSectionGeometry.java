@@ -8,11 +8,7 @@ import org.academy.nativebridge.physics.PhysicsBox;
 import org.academy.nativebridge.physics.PhysicsQuaternion;
 import org.academy.nativebridge.physics.PhysicsVector;
 
-import java.util.ArrayList;
-import java.util.Comparator;
-import java.util.HashMap;
-import java.util.List;
-import java.util.Objects;
+import java.util.*;
 
 public final class TerrainSectionGeometry {
     private static final int MAX_MERGE_PASSES = 8;
@@ -142,7 +138,7 @@ public final class TerrainSectionGeometry {
                 new PhysicsVector(box.getXsize() / 2.0, box.getYsize() / 2.0, box.getZsize() / 2.0));
     }
 
-    private enum Axis { X, Y, Z }
+    private enum Axis {X, Y, Z}
 
     private record SpanKey(double first, double second, double third, double fourth) {
     }

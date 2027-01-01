@@ -7,11 +7,7 @@ import org.academy.api.server.entity.VitalSuppressionService;
 
 import java.lang.reflect.Field;
 import java.lang.reflect.Modifier;
-import java.util.ArrayList;
-import java.util.Collections;
-import java.util.List;
-import java.util.Map;
-import java.util.WeakHashMap;
+import java.util.*;
 
 /**
  * Links {@link ServerBossEvent} instances (including third-party subclasses) declared on
@@ -41,7 +37,8 @@ public final class BossBarSuppressionBridge {
         }
     };
 
-    private BossBarSuppressionBridge() {}
+    private BossBarSuppressionBridge() {
+    }
 
     public static void bindEntity(LivingEntity entity) {
         if (entity == null || entity.level().isClientSide()) return;

@@ -53,6 +53,10 @@ public record ChunkLeapRegion(ResourceKey<Level> dimension, int minChunkX, int m
         return new ChunkLeapRegion(dimension, minChunkX, minChunkZ, width, height);
     }
 
+    static int clamp(int value, int min, int max) {
+        return Math.clamp(value, min, Math.max(min, max));
+    }
+
     public int maxChunkX() {
         return minChunkX + width - 1;
     }
@@ -129,9 +133,5 @@ public record ChunkLeapRegion(ResourceKey<Level> dimension, int minChunkX, int m
 
     public BlockPos minBlockPos() {
         return new BlockPos(minBlockX(), 0, minBlockZ());
-    }
-
-    static int clamp(int value, int min, int max) {
-        return Math.clamp(value, min, Math.max(min, max));
     }
 }

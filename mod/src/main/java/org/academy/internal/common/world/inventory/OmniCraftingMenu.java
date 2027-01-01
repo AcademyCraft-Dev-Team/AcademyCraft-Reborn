@@ -83,6 +83,11 @@ public final class OmniCraftingMenu extends AbstractContainerMenu {
         this(id, playerInventory, ContainerLevelAccess.NULL, new SimpleContainer(1));
     }
 
+    private static boolean isBed(ItemStack stack) {
+        return stack.getItem() instanceof BlockItem blockItem
+                && blockItem.getBlock() instanceof BedBlock;
+    }
+
     @Override
     public void slotsChanged(Container container) {
         access.execute((level, _) -> {
@@ -126,11 +131,6 @@ public final class OmniCraftingMenu extends AbstractContainerMenu {
 
     private boolean is(int slot, Item item) {
         return craftSlots.getItem(slot).is(item);
-    }
-
-    private static boolean isBed(ItemStack stack) {
-        return stack.getItem() instanceof BlockItem blockItem
-                && blockItem.getBlock() instanceof BedBlock;
     }
 
     private boolean hasSpecialRecipeResources() {

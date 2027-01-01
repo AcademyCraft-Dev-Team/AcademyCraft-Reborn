@@ -27,6 +27,11 @@ import java.util.Map;
 import static org.junit.jupiter.api.Assertions.*;
 
 class InstanceGeometryGraphVfxTest {
+    private static RenderSpec.Scale scale(Map<String, String> properties) {
+        return RenderSpec.fromOutputNode(new GraphNode("out", "vfx.block.output_instanced_tex",
+                properties, List.of(), 0f, 0f)).scale();
+    }
+
     @Test
     void bufferRetainsLatestFrame() {
         var buffer = new InstanceGeometryBuffer();
@@ -95,11 +100,6 @@ class InstanceGeometryGraphVfxTest {
         assertEquals(RenderSpec.UNIT_SCALE, scale(Map.of("scale", "bad")));
         assertEquals(RenderSpec.UNIT_SCALE, scale(Map.of("scale", "NaN")));
         assertEquals(RenderSpec.UNIT_SCALE, scale(Map.of()));
-    }
-
-    private static RenderSpec.Scale scale(Map<String, String> properties) {
-        return RenderSpec.fromOutputNode(new GraphNode("out", "vfx.block.output_instanced_tex",
-                properties, List.of(), 0f, 0f)).scale();
     }
 
     @Test

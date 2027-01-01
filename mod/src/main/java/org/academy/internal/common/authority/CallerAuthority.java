@@ -27,7 +27,8 @@ public final class CallerAuthority {
     private static final Set<String> ACADEMY_ARTIFACTS = academyArtifacts();
     private static final Map<String, Long> LAST_REJECTIONS = new ConcurrentHashMap<>();
     private static final ClassValue<Map<String, String>> MERGED_METHODS = new ClassValue<>() {
-        @Override protected Map<String, String> computeValue(Class<?> type) {
+        @Override
+        protected Map<String, String> computeValue(Class<?> type) {
             if (!type.getName().startsWith("net.minecraft.") && !isAcademyClass(type)) return Map.of();
             var result = new HashMap<String, String>();
             try {
@@ -45,7 +46,8 @@ public final class CallerAuthority {
         }
     };
     private static final ClassValue<Map<String, Origin>> MERGED_ORIGINS = new ClassValue<>() {
-        @Override protected Map<String, Origin> computeValue(Class<?> type) {
+        @Override
+        protected Map<String, Origin> computeValue(Class<?> type) {
             var result = new HashMap<String, Origin>();
             MERGED_METHODS.get(type).values().forEach(name ->
                     result.computeIfAbsent(name, ignored -> mixinOrigin(type, name)));
@@ -53,7 +55,8 @@ public final class CallerAuthority {
         }
     };
     private static final ClassValue<Origin> CLASS_ORIGINS = new ClassValue<>() {
-        @Override protected Origin computeValue(Class<?> type) {
+        @Override
+        protected Origin computeValue(Class<?> type) {
             try {
                 var domain = type.getProtectionDomain();
                 var source = domain == null ? null : domain.getCodeSource();
@@ -66,10 +69,9 @@ public final class CallerAuthority {
             }
         }
     };
-    private record MethodCallers(@Nullable Caller unique, Map<String, Caller> signatures) {}
-
     private static final ClassValue<Map<String, MethodCallers>> CALLERS = new ClassValue<>() {
-        @Override protected Map<String, MethodCallers> computeValue(Class<?> type) {
+        @Override
+        protected Map<String, MethodCallers> computeValue(Class<?> type) {
             if (!type.getName().startsWith("net.minecraft.") && !isAcademyClass(type)) return Map.of();
             var methods = new HashMap<String, Map<String, Caller>>();
             try {
@@ -96,7 +98,8 @@ public final class CallerAuthority {
         }
     };
     private static final ClassValue<Map<String, Function<Stream<StackWalker.StackFrame>, Caller>>> BOUNDARIES = new ClassValue<>() {
-        @Override protected Map<String, Function<Stream<StackWalker.StackFrame>, Caller>> computeValue(Class<?> type) {
+        @Override
+        protected Map<String, Function<Stream<StackWalker.StackFrame>, Caller>> computeValue(Class<?> type) {
             var result = new HashMap<String, Function<Stream<StackWalker.StackFrame>, Caller>>();
             CALLERS.get(type).keySet().forEach(method -> result.put(method, boundaryWalk(type, method, NO_BRIDGES)));
             return Map.copyOf(result);
@@ -104,17 +107,7 @@ public final class CallerAuthority {
     };
     private static final Class<?>[] NO_BRIDGES = new Class<?>[0];
     private static final Caller UNKNOWN_CALLER = new Caller(null, "", "", false, UNKNOWN);
-
-    private CallerAuthority() {}
-
-    public static final class Origin {
-        private final String artifact;
-        private Origin(String artifact) { this.artifact = artifact; }
-    }
-
-    public record Caller(@Nullable Class<?> declaringClass, String method, String descriptor, boolean merged, Origin origin) {
-        public boolean isAcademy() { return origin == ACADEMY; }
-        public boolean isOriginalClass(Class<?> type) { return !merged && declaringClass == type; }
+    private CallerAuthority() {
     }
 
     public static String sourceName(StackWalker.StackFrame frame) {
@@ -234,7 +227,8 @@ public final class CallerAuthority {
                 if (!targets(resource, target.getName())) return UNKNOWN;
                 var root = resourceRoot(resource, path);
                 var origin = ACADEMY_ROOTS.contains(root) ? ACADEMY : new Origin(artifact(resource, root));
-                if (origin.artifact.isEmpty() || result != null && !result.artifact.equals(origin.artifact)) return UNKNOWN;
+                if (origin.artifact.isEmpty() || result != null && !result.artifact.equals(origin.artifact))
+                    return UNKNOWN;
                 result = origin;
             }
             return result == null ? UNKNOWN : result;
@@ -249,13 +243,16 @@ public final class CallerAuthority {
         connection.setUseCaches(false);
         try (var stream = connection.getInputStream()) {
             new ClassReader(stream).accept(new ClassVisitor(Opcodes.ASM9) {
-                @Override public @Nullable AnnotationVisitor visitAnnotation(String descriptor, boolean visible) {
+                @Override
+                public @Nullable AnnotationVisitor visitAnnotation(String descriptor, boolean visible) {
                     if (!descriptor.equals("Lorg/spongepowered/asm/mixin/Mixin;")) return null;
                     return new AnnotationVisitor(Opcodes.ASM9) {
-                        @Override public @Nullable AnnotationVisitor visitArray(String name) {
+                        @Override
+                        public @Nullable AnnotationVisitor visitArray(String name) {
                             if (!name.equals("value") && !name.equals("targets")) return null;
                             return new AnnotationVisitor(Opcodes.ASM9) {
-                                @Override public void visit(String ignored, Object value) {
+                                @Override
+                                public void visit(String ignored, Object value) {
                                     var typeName = value instanceof Type type ? type.getClassName() : String.valueOf(value);
                                     if (target.equals(typeName)) found[0] = true;
                                 }
@@ -291,7 +288,8 @@ public final class CallerAuthority {
                 var url = new URL(root);
                 artifacts.add(artifact(url, root));
             }
-        } catch (Exception ignored) { }
+        } catch (Exception ignored) {
+        }
         artifacts.remove("");
         return Set.copyOf(artifacts);
     }
@@ -306,15 +304,40 @@ public final class CallerAuthority {
         try {
             if (resource.openConnection() instanceof JarURLConnection jar) return normalize(jar.getJarFileURL());
             if (root.startsWith("file:")) return normalize(new URL(root));
-        } catch (Exception ignored) { }
+        } catch (Exception ignored) {
+        }
         return root;
     }
 
     private static String normalize(@Nullable URL url) {
         if (url == null) return "";
         try {
-            if (url.getProtocol().equals("file")) return Path.of(url.toURI()).toAbsolutePath().normalize().toUri().toString();
-        } catch (Exception ignored) { }
+            if (url.getProtocol().equals("file"))
+                return Path.of(url.toURI()).toAbsolutePath().normalize().toUri().toString();
+        } catch (Exception ignored) {
+        }
         return url.toExternalForm();
+    }
+
+    private record MethodCallers(@Nullable Caller unique, Map<String, Caller> signatures) {
+    }
+
+    public static final class Origin {
+        private final String artifact;
+
+        private Origin(String artifact) {
+            this.artifact = artifact;
+        }
+    }
+
+    public record Caller(@Nullable Class<?> declaringClass, String method, String descriptor, boolean merged,
+                         Origin origin) {
+        public boolean isAcademy() {
+            return origin == ACADEMY;
+        }
+
+        public boolean isOriginalClass(Class<?> type) {
+            return !merged && declaringClass == type;
+        }
     }
 }

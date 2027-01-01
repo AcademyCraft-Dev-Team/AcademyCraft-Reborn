@@ -7,7 +7,9 @@ import org.academy.api.client.gui.command.DrawCommand
 import org.academy.api.client.gui.command.ImageCircleDrawCommand
 import org.academy.api.client.gui.texture.IdentifierTextureSource
 
-class CircleImageWidget(texture: Identifier) : ImageWidget(IdentifierTextureSource(texture)) {
+open class CircleImageWidget(texture: Identifier) : ImageWidget(IdentifierTextureSource(texture)) {
+    override val stableImage get() = javaClass == CircleImageWidget::class.java
+
     override fun generateDrawCommand(
         texture: GpuTextureView, sampler: GpuSampler,
         width: Float, height: Float,

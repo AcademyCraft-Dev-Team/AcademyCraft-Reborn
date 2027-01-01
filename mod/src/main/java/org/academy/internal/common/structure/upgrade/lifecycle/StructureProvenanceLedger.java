@@ -30,13 +30,6 @@ public final class StructureProvenanceLedger {
     private final Collection<Entry> view = Collections.unmodifiableCollection(entries.values());
     private boolean healthy = true;
 
-    public record Entry(StructureRef reference, StructureProvenance.Metadata metadata) {
-        public Entry {
-            reference = stable(Objects.requireNonNull(reference, "reference"));
-            Objects.requireNonNull(metadata, "metadata");
-        }
-    }
-
     public StructureProvenanceLedger(Path directory) throws IOException {
         this(directory, DurableFile.FileOperations.DEFAULT);
     }
@@ -51,7 +44,10 @@ public final class StructureProvenanceLedger {
             while (iterator.hasNext()) {
                 var path = iterator.next();
                 if (!path.getFileName().toString().endsWith(".dat")) continue;
-                if (++count > MAX_RECORDS) { healthy = false; break; }
+                if (++count > MAX_RECORDS) {
+                    healthy = false;
+                    break;
+                }
                 try {
                     if (!Files.isRegularFile(path, LinkOption.NOFOLLOW_LINKS) || Files.size(path) > MAX_BYTES) {
                         throw new IOException("Provenance record is not a bounded regular file");
@@ -68,9 +64,32 @@ public final class StructureProvenanceLedger {
         }
     }
 
-    public boolean healthy() { return healthy; }
+    public static StructureRef stable(StructureRef reference) {
+        return new StructureRef(reference.id(), reference.dimension(), reference.backend(), 0);
+    }
 
-    public Collection<Entry> entries() { return healthy ? view : List.of(); }
+    private static CompoundTag encode(Entry entry) {
+        var tag = new CompoundTag();
+        tag.putInt("version", 1);
+        tag.put("reference", StructureProvenanceCodec.encodeReference(entry.reference()));
+        tag.put("metadata", StructureProvenanceCodec.encode(entry.metadata()));
+        return tag;
+    }
+
+    private static Entry decode(CompoundTag root) {
+        if (root.getInt("version").orElse(-1) != 1)
+            throw new IllegalArgumentException("Unknown provenance ledger version");
+        return new Entry(StructureProvenanceCodec.decodeReference(root.getCompound("reference").orElseThrow()),
+                StructureProvenanceCodec.decode(root.getCompound("metadata").orElseThrow()));
+    }
+
+    public boolean healthy() {
+        return healthy;
+    }
+
+    public Collection<Entry> entries() {
+        return healthy ? view : List.of();
+    }
 
     public Optional<StructureProvenance.Metadata> metadata(StructureRef reference) {
         if (!healthy) return Optional.empty();
@@ -112,30 +131,19 @@ public final class StructureProvenanceLedger {
         return true;
     }
 
-    public static StructureRef stable(StructureRef reference) {
-        return new StructureRef(reference.id(), reference.dimension(), reference.backend(), 0);
-    }
-
     private Path file(StructureRef reference) {
         var key = reference.backend() + "\n" + reference.dimension() + "\n" + reference.id();
         return directory.resolve(UUID.nameUUIDFromBytes(key.getBytes(StandardCharsets.UTF_8)) + ".dat");
     }
 
-    private static CompoundTag encode(Entry entry) {
-        var tag = new CompoundTag();
-        tag.putInt("version", 1);
-        tag.put("reference", StructureProvenanceCodec.encodeReference(entry.reference()));
-        tag.put("metadata", StructureProvenanceCodec.encode(entry.metadata()));
-        return tag;
-    }
-
-    private static Entry decode(CompoundTag root) {
-        if (root.getInt("version").orElse(-1) != 1) throw new IllegalArgumentException("Unknown provenance ledger version");
-        return new Entry(StructureProvenanceCodec.decodeReference(root.getCompound("reference").orElseThrow()),
-                StructureProvenanceCodec.decode(root.getCompound("metadata").orElseThrow()));
-    }
-
     private void requireHealthy() throws IOException {
         if (!healthy) throw new IOException("Provenance ledger contains unavailable or unknown records");
+    }
+
+    public record Entry(StructureRef reference, StructureProvenance.Metadata metadata) {
+        public Entry {
+            reference = stable(Objects.requireNonNull(reference, "reference"));
+            Objects.requireNonNull(metadata, "metadata");
+        }
     }
 }

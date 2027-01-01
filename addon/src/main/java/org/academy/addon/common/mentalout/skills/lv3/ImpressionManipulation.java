@@ -6,7 +6,6 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.server.network.ServerGamePacketListenerImpl;
 import org.academy.AcademyCraftClient;
 import org.academy.AcademyCraftConfig;
 import org.academy.addon.client.AddonResources;
@@ -14,7 +13,10 @@ import org.academy.addon.common.mentalout.control.MentaloutControlContext;
 import org.academy.addon.common.mentalout.control.MentaloutRequestGuard;
 import org.academy.addon.common.mentalout.skills.lv1.MentalIntervention;
 import org.academy.addon.common.mentalout.skills.lv1.TargetMisidentification;
-import org.academy.addon.registry.*;
+import org.academy.addon.registry.AddonAbilityCategories;
+import org.academy.addon.registry.AddonSkillNames;
+import org.academy.addon.registry.AddonSkillSounds;
+import org.academy.addon.registry.AddonSkills;
 import org.academy.addon.server.ability.MentaloutVisualEffects;
 import org.academy.api.client.ability.AbilitySystemClient;
 import org.academy.api.client.config.KeyBindingConfig;
@@ -29,11 +31,9 @@ import org.academy.api.server.ability.AbilityCastPresentation;
 import org.academy.api.server.vanilla.MinecraftServerContext;
 import org.misaka.MisakaNetworkClient;
 import org.misaka.MisakaNetworkServer;
-import org.misaka.api.common.network.ThreadType;
-import org.misaka.api.common.network.annotation.PacketTarget;
 import org.misaka.api.common.network.annotation.SubscribePacket;
-import org.misaka.api.common.network.packet.Packet;
-import org.misaka.api.common.network.packet.PacketType;
+import org.misaka.api.common.network.packet.Serverbound;
+import org.misaka.api.server.network.ServerReceiveContext;
 
 import java.util.List;
 
@@ -127,13 +127,13 @@ public final class ImpressionManipulation extends Skill {
         }
 
         @SubscribePacket
-        public static void handle(UsePacket packet) {
+        public static void handle(UsePacket packet, ServerReceiveContext received) {
             if (!MentaloutRequestGuard.acceptSkillUse(
-                    packet.getPacketListener(),
+                    received.listener(),
                     MentaloutRequestGuard.SkillUse.IMPRESSION_MANIPULATION,
                     packet.requestSequence
             )) return;
-            var player = packet.getPacketListener().getPlayer();
+            var player = received.player();
             var skill = AddonSkills.IMPRESSION_MANIPULATION.get();
             if (!skill.isEnabled(player)) {
                 feedback(player, "message.academy.mentalout.skill_unavailable");
@@ -174,8 +174,7 @@ public final class ImpressionManipulation extends Skill {
         }
     }
 
-    @PacketTarget(ThreadType.SERVER)
-    public static final class UsePacket extends Packet<ServerGamePacketListenerImpl, UsePacket> {
+    public static final class UsePacket implements Serverbound {
         public static final StreamCodec<ByteBuf, UsePacket> CODEC = ByteBufCodecs.LONG.map(
                 UsePacket::new,
                 UsePacket::getRequestSequence
@@ -188,11 +187,6 @@ public final class ImpressionManipulation extends Skill {
 
         public long getRequestSequence() {
             return requestSequence;
-        }
-
-        @Override
-        public PacketType<ServerGamePacketListenerImpl, UsePacket> getPacketType() {
-            return AddonPacketTypes.IMPRESSION_MANIPULATION_USE.get();
         }
     }
 }

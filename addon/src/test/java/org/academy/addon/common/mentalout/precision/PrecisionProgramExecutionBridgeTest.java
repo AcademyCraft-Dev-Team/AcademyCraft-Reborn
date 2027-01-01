@@ -21,12 +21,178 @@ import static org.academy.addon.program.AddonProgramFixture.assertCompiled;
 import static org.junit.jupiter.api.Assertions.*;
 
 class PrecisionProgramExecutionBridgeTest {
+    private static final Identifier OVERWORLD = Identifier.parse("minecraft:overworld");
+
     @BeforeAll
     static void registerAddonDefinitions() {
         AddonProgramTestSetup.setup();
     }
 
-    private static final Identifier OVERWORLD = Identifier.parse("minecraft:overworld");
+    private static PrecisionGraph branchGraph() {
+        return branchGraph(PrecisionGraph.NodeKind.HEALTH_RATIO_BRANCH, 50.0);
+    }
+
+    private static PrecisionGraph branchGraph(
+            PrecisionGraph.NodeKind branch,
+            double parameter
+    ) {
+        return new PrecisionGraph(
+                List.of(
+                        new PrecisionGraph.Node(1, PrecisionGraph.NodeKind.CASTER, 0.0, 0.0, 0.0),
+                        new PrecisionGraph.Node(
+                                2,
+                                branch,
+                                parameter,
+                                100.0,
+                                0.0
+                        ),
+                        new PrecisionGraph.Node(
+                                3,
+                                PrecisionGraph.NodeKind.END_INTRUSION,
+                                0.0,
+                                200.0,
+                                0.0
+                        ),
+                        new PrecisionGraph.Node(
+                                4,
+                                PrecisionGraph.NodeKind.END_INTRUSION,
+                                0.0,
+                                200.0,
+                                100.0
+                        )
+                ),
+                List.of(
+                        new PrecisionGraph.Edge(1, 0, 2, 0),
+                        new PrecisionGraph.Edge(
+                                2,
+                                0,
+                                3,
+                                PrecisionGraph.NodeKind.END_INTRUSION.flowInputPort()
+                        ),
+                        new PrecisionGraph.Edge(
+                                2,
+                                1,
+                                4,
+                                PrecisionGraph.NodeKind.END_INTRUSION.flowInputPort()
+                        )
+                )
+        );
+    }
+
+    private static PrecisionProgramExecutionBridge.ReplayResult replaySingleBranch(
+            PrecisionGraph graph,
+            PrecisionProgramRuntimeView view
+    ) {
+        var compiled = assertCompiled(PROGRAM_RUNTIME.compile(graph));
+        return PrecisionProgramExecutionBridge.replay(
+                compiled,
+                Map.of(3, true),
+                List.of(2, 3),
+                100L,
+                view,
+                new ProgramActionTransaction(),
+                (_, _) -> () -> ProgramActionTransaction.Undo.NONE
+        );
+    }
+
+    private static PrecisionGraph collectionGraph() {
+        return new PrecisionGraph(
+                List.of(
+                        new PrecisionGraph.Node(1, PrecisionGraph.NodeKind.CASTER, 0.0, 0.0, 0.0),
+                        new PrecisionGraph.Node(
+                                2,
+                                PrecisionGraph.NodeKind.ENTITY_TO_SET,
+                                0.0,
+                                100.0,
+                                0.0
+                        ),
+                        new PrecisionGraph.Node(
+                                3,
+                                PrecisionGraph.NodeKind.LIMIT,
+                                1.0,
+                                200.0,
+                                0.0
+                        ),
+                        new PrecisionGraph.Node(
+                                4,
+                                PrecisionGraph.NodeKind.MENTAL_STUPOR,
+                                0.0,
+                                300.0,
+                                0.0
+                        )
+                ),
+                List.of(
+                        new PrecisionGraph.Edge(1, 0, 2, 0),
+                        new PrecisionGraph.Edge(2, 0, 3, 0),
+                        new PrecisionGraph.Edge(3, 0, 4, 0)
+                )
+        );
+    }
+
+    private static ProgramGraph.Node genericNode(int id, Identifier type) {
+        return new ProgramGraph.Node(id, type, 1, new JsonObject());
+    }
+
+    private static ProgramGraph.Node precisionNode(int id, PrecisionGraph.NodeKind kind) {
+        var configuration = new JsonObject();
+        configuration.addProperty("parameter", 0.0);
+        return new ProgramGraph.Node(id, PrecisionProgramNodeIds.id(kind), 1, configuration);
+    }
+
+    private static JsonObject floatConfiguration() {
+        var configuration = new JsonObject();
+        configuration.addProperty("value", 0.0);
+        return configuration;
+    }
+
+    private static ProgramGraph.Edge genericEdge(
+            int from,
+            String output,
+            int to,
+            String input
+    ) {
+        return new ProgramGraph.Edge(
+                new ProgramGraph.Endpoint(from, output),
+                new ProgramGraph.Endpoint(to, input)
+        );
+    }
+
+    private static PrecisionGraph worldQueryGraph() {
+        return new PrecisionGraph(
+                List.of(
+                        new PrecisionGraph.Node(1, PrecisionGraph.NodeKind.NEARBY_ALL_ENTITIES,
+                                10.0, 0.0, 0.0),
+                        new PrecisionGraph.Node(2, PrecisionGraph.NodeKind.ALIVE,
+                                0.0, 100.0, 0.0),
+                        new PrecisionGraph.Node(3, PrecisionGraph.NodeKind.DISTANCE,
+                                5.0, 200.0, 0.0),
+                        new PrecisionGraph.Node(4, PrecisionGraph.NodeKind.HEALTH_BELOW,
+                                50.0, 300.0, 0.0),
+                        new PrecisionGraph.Node(5, PrecisionGraph.NodeKind.SORT_BY_DISTANCE,
+                                0.0, 400.0, 0.0),
+                        new PrecisionGraph.Node(6, PrecisionGraph.NodeKind.NEAREST,
+                                0.0, 500.0, 0.0),
+                        new PrecisionGraph.Node(7, PrecisionGraph.NodeKind.ENTITY_TYPE_BRANCH,
+                                6.0, 600.0, 0.0),
+                        new PrecisionGraph.Node(8, PrecisionGraph.NodeKind.END_INTRUSION,
+                                0.0, 700.0, 0.0),
+                        new PrecisionGraph.Node(9, PrecisionGraph.NodeKind.END_INTRUSION,
+                                0.0, 700.0, 100.0)
+                ),
+                List.of(
+                        new PrecisionGraph.Edge(1, 0, 2, 0),
+                        new PrecisionGraph.Edge(2, 0, 3, 0),
+                        new PrecisionGraph.Edge(3, 0, 4, 0),
+                        new PrecisionGraph.Edge(4, 0, 5, 0),
+                        new PrecisionGraph.Edge(5, 0, 6, 0),
+                        new PrecisionGraph.Edge(6, 0, 7, 0),
+                        new PrecisionGraph.Edge(7, 0, 8,
+                                PrecisionGraph.NodeKind.END_INTRUSION.flowInputPort()),
+                        new PrecisionGraph.Edge(7, 1, 9,
+                                PrecisionGraph.NodeKind.END_INTRUSION.flowInputPort())
+                )
+        );
+    }
 
     @Test
     void replaysDataDependenciesAndSelectedFlowThroughSharedVm() {
@@ -273,212 +439,46 @@ class PrecisionProgramExecutionBridgeTest {
         assertEquals(1, transaction.size());
     }
 
-    private static PrecisionGraph branchGraph() {
-        return branchGraph(PrecisionGraph.NodeKind.HEALTH_RATIO_BRANCH, 50.0);
-    }
-
-    private static PrecisionGraph branchGraph(
-            PrecisionGraph.NodeKind branch,
-            double parameter
-    ) {
-        return new PrecisionGraph(
-                List.of(
-                        new PrecisionGraph.Node(1, PrecisionGraph.NodeKind.CASTER, 0.0, 0.0, 0.0),
-                        new PrecisionGraph.Node(
-                                2,
-                                branch,
-                                parameter,
-                                100.0,
-                                0.0
-                        ),
-                        new PrecisionGraph.Node(
-                                3,
-                                PrecisionGraph.NodeKind.END_INTRUSION,
-                                0.0,
-                                200.0,
-                                0.0
-                        ),
-                        new PrecisionGraph.Node(
-                                4,
-                                PrecisionGraph.NodeKind.END_INTRUSION,
-                                0.0,
-                                200.0,
-                                100.0
-                        )
-                ),
-                List.of(
-                        new PrecisionGraph.Edge(1, 0, 2, 0),
-                        new PrecisionGraph.Edge(
-                                2,
-                                0,
-                                3,
-                                PrecisionGraph.NodeKind.END_INTRUSION.flowInputPort()
-                        ),
-                        new PrecisionGraph.Edge(
-                                2,
-                                1,
-                                4,
-                                PrecisionGraph.NodeKind.END_INTRUSION.flowInputPort()
-                        )
-                )
-        );
-    }
-
-    private static PrecisionProgramExecutionBridge.ReplayResult replaySingleBranch(
-            PrecisionGraph graph,
-            PrecisionProgramRuntimeView view
-    ) {
-        var compiled = assertCompiled(PROGRAM_RUNTIME.compile(graph));
-        return PrecisionProgramExecutionBridge.replay(
-                compiled,
-                Map.of(3, true),
-                List.of(2, 3),
-                100L,
-                view,
-                new ProgramActionTransaction(),
-                (_, _) -> () -> ProgramActionTransaction.Undo.NONE
-        );
-    }
-
-    private static PrecisionGraph collectionGraph() {
-        return new PrecisionGraph(
-                List.of(
-                        new PrecisionGraph.Node(1, PrecisionGraph.NodeKind.CASTER, 0.0, 0.0, 0.0),
-                        new PrecisionGraph.Node(
-                                2,
-                                PrecisionGraph.NodeKind.ENTITY_TO_SET,
-                                0.0,
-                                100.0,
-                                0.0
-                        ),
-                        new PrecisionGraph.Node(
-                                3,
-                                PrecisionGraph.NodeKind.LIMIT,
-                                1.0,
-                                200.0,
-                                0.0
-                        ),
-                        new PrecisionGraph.Node(
-                                4,
-                                PrecisionGraph.NodeKind.MENTAL_STUPOR,
-                                0.0,
-                                300.0,
-                                0.0
-                        )
-                ),
-                List.of(
-                        new PrecisionGraph.Edge(1, 0, 2, 0),
-                        new PrecisionGraph.Edge(2, 0, 3, 0),
-                        new PrecisionGraph.Edge(3, 0, 4, 0)
-                )
-        );
-    }
-
-    private static ProgramGraph.Node genericNode(int id, Identifier type) {
-        return new ProgramGraph.Node(id, type, 1, new JsonObject());
-    }
-
-    private static ProgramGraph.Node precisionNode(int id, PrecisionGraph.NodeKind kind) {
-        var configuration = new JsonObject();
-        configuration.addProperty("parameter", 0.0);
-        return new ProgramGraph.Node(id, PrecisionProgramNodeIds.id(kind), 1, configuration);
-    }
-
-    private static JsonObject floatConfiguration() {
-        var configuration = new JsonObject();
-        configuration.addProperty("value", 0.0);
-        return configuration;
-    }
-
-    private static ProgramGraph.Edge genericEdge(
-            int from,
-            String output,
-            int to,
-            String input
-    ) {
-        return new ProgramGraph.Edge(
-                new ProgramGraph.Endpoint(from, output),
-                new ProgramGraph.Endpoint(to, input)
-        );
-    }
-
-    private static PrecisionGraph worldQueryGraph() {
-        return new PrecisionGraph(
-                List.of(
-                        new PrecisionGraph.Node(1, PrecisionGraph.NodeKind.NEARBY_ALL_ENTITIES,
-                                10.0, 0.0, 0.0),
-                        new PrecisionGraph.Node(2, PrecisionGraph.NodeKind.ALIVE,
-                                0.0, 100.0, 0.0),
-                        new PrecisionGraph.Node(3, PrecisionGraph.NodeKind.DISTANCE,
-                                5.0, 200.0, 0.0),
-                        new PrecisionGraph.Node(4, PrecisionGraph.NodeKind.HEALTH_BELOW,
-                                50.0, 300.0, 0.0),
-                        new PrecisionGraph.Node(5, PrecisionGraph.NodeKind.SORT_BY_DISTANCE,
-                                0.0, 400.0, 0.0),
-                        new PrecisionGraph.Node(6, PrecisionGraph.NodeKind.NEAREST,
-                                0.0, 500.0, 0.0),
-                        new PrecisionGraph.Node(7, PrecisionGraph.NodeKind.ENTITY_TYPE_BRANCH,
-                                6.0, 600.0, 0.0),
-                        new PrecisionGraph.Node(8, PrecisionGraph.NodeKind.END_INTRUSION,
-                                0.0, 700.0, 0.0),
-                        new PrecisionGraph.Node(9, PrecisionGraph.NodeKind.END_INTRUSION,
-                                0.0, 700.0, 100.0)
-                ),
-                List.of(
-                        new PrecisionGraph.Edge(1, 0, 2, 0),
-                        new PrecisionGraph.Edge(2, 0, 3, 0),
-                        new PrecisionGraph.Edge(3, 0, 4, 0),
-                        new PrecisionGraph.Edge(4, 0, 5, 0),
-                        new PrecisionGraph.Edge(5, 0, 6, 0),
-                        new PrecisionGraph.Edge(6, 0, 7, 0),
-                        new PrecisionGraph.Edge(7, 0, 8,
-                                PrecisionGraph.NodeKind.END_INTRUSION.flowInputPort()),
-                        new PrecisionGraph.Edge(7, 1, 9,
-                                PrecisionGraph.NodeKind.END_INTRUSION.flowInputPort())
-                )
-        );
-    }
-
     private record FakeEntity(String key) {
     }
 
     private record FakeTargetResolver(Object caster) implements ProgramTargetResolver {
 
         @Override
-            public Optional<ProgramWorldPosition> positionOf(@Nullable Object entityReference) {
-                return entityReference == caster
-                        ? Optional.of(new ProgramWorldPosition(OVERWORLD, 0.0, 64.0, 0.0))
-                        : Optional.empty();
-            }
-
-            @Override
-            public Optional<ProgramDirection> lookDirectionOf(@Nullable Object entityReference) {
-                return Optional.empty();
-            }
-
-            @Override
-            public List<?> entitiesAround(ProgramWorldPosition center, double radius) {
-                return List.of();
-            }
-
-            @Override
-            public Optional<ProgramBlockPosition> raycastBlock(
-                    ProgramWorldPosition origin,
-                    ProgramDirection direction,
-                    double maximumDistance
-            ) {
-                return Optional.empty();
-            }
+        public Optional<ProgramWorldPosition> positionOf(@Nullable Object entityReference) {
+            return entityReference == caster
+                    ? Optional.of(new ProgramWorldPosition(OVERWORLD, 0.0, 64.0, 0.0))
+                    : Optional.empty();
         }
+
+        @Override
+        public Optional<ProgramDirection> lookDirectionOf(@Nullable Object entityReference) {
+            return Optional.empty();
+        }
+
+        @Override
+        public List<?> entitiesAround(ProgramWorldPosition center, double radius) {
+            return List.of();
+        }
+
+        @Override
+        public Optional<ProgramBlockPosition> raycastBlock(
+                ProgramWorldPosition origin,
+                ProgramDirection direction,
+                double maximumDistance
+        ) {
+            return Optional.empty();
+        }
+    }
 
     private static final class FakeView implements PrecisionProgramRuntimeView {
         private final Object caster;
-        private List<?> nearby = List.of();
         private final Set<Object> alive = new HashSet<>();
         private final Set<Object> status = new HashSet<>();
         private final Map<Object, Double> distance = new HashMap<>();
         private final Map<Object, Double> health = new HashMap<>();
         private final Map<Object, Integer> types = new HashMap<>();
+        private List<?> nearby = List.of();
 
         private FakeView(Object caster) {
             this.caster = caster;

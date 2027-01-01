@@ -9,7 +9,16 @@ import java.util.Optional;
 import java.util.UUID;
 
 public final class StructureOperation {
-    private StructureOperation() {}
+    private StructureOperation() {
+    }
+
+    public static <T> Result<T> unsupported(String detail) {
+        return new Result<>(Status.UNSUPPORTED, detail, Optional.empty(), Optional.empty());
+    }
+
+    public enum Status {
+        READY, RUNNING, COMPLETED, BLOCKED, TERRAIN_PENDING, CONFLICT, UNSUPPORTED, STALE, DENIED
+    }
 
     public record ActorContext(ServerLevel host, Entity actor) {
         public ActorContext {
@@ -29,10 +38,6 @@ public final class StructureOperation {
         }
     }
 
-    public enum Status {
-        READY, RUNNING, COMPLETED, BLOCKED, TERRAIN_PENDING, CONFLICT, UNSUPPORTED, STALE, DENIED
-    }
-
     public record Result<T>(Status status, String detail, Optional<UUID> operationId, Optional<T> value) {
         public Result {
             Objects.requireNonNull(status, "status");
@@ -47,9 +52,5 @@ public final class StructureOperation {
                 throw new IllegalArgumentException("Unsupported operation cannot own work or publish a value");
             }
         }
-    }
-
-    public static <T> Result<T> unsupported(String detail) {
-        return new Result<>(Status.UNSUPPORTED, detail, Optional.empty(), Optional.empty());
     }
 }

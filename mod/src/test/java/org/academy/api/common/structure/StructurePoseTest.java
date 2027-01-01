@@ -8,6 +8,12 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
 class StructurePoseTest {
+    private static void assertVector(Vec3 expected, Vec3 actual, double tolerance) {
+        assertEquals(expected.x, actual.x, tolerance);
+        assertEquals(expected.y, actual.y, tolerance);
+        assertEquals(expected.z, actual.z, tolerance);
+    }
+
     @Test
     void legacyYawKeepsItsPivotFixedAndMatchesClockwiseGridRotation() {
         var position = new Vec3(10.5, 64.0, 20.5);
@@ -88,11 +94,5 @@ class StructurePoseTest {
         assertThrows(IllegalArgumentException.class,
                 () -> StructurePose.identity(new Vec3(Double.MAX_VALUE, 0.0, 0.0))
                         .localToWorldPoint(new Vec3(Double.MAX_VALUE, 0.0, 0.0)));
-    }
-
-    private static void assertVector(Vec3 expected, Vec3 actual, double tolerance) {
-        assertEquals(expected.x, actual.x, tolerance);
-        assertEquals(expected.y, actual.y, tolerance);
-        assertEquals(expected.z, actual.z, tolerance);
     }
 }

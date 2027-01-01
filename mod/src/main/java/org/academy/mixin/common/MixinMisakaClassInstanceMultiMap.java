@@ -17,9 +17,17 @@ import java.util.Map;
 
 @Mixin(ClassInstanceMultiMap.class)
 public abstract class MixinMisakaClassInstanceMultiMap<T> {
-    @Shadow @Final private Class<T> baseClass;
-    @Shadow @Final @Mutable private Map<Class<?>, List<T>> byClass;
-    @Shadow @Final @Mutable private List<T> allInstances;
+    @Shadow
+    @Final
+    private Class<T> baseClass;
+    @Shadow
+    @Final
+    @Mutable
+    private Map<Class<?>, List<T>> byClass;
+    @Shadow
+    @Final
+    @Mutable
+    private List<T> allInstances;
 
     @Inject(method = "<init>", at = @At("RETURN"))
     private void academy$guardMisakaSectionLists(Class<T> baseClass, CallbackInfo ignoredCi) {

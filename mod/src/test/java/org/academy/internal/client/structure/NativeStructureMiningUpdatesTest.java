@@ -11,6 +11,14 @@ import java.util.UUID;
 import static org.junit.jupiter.api.Assertions.*;
 
 class NativeStructureMiningUpdatesTest {
+    private static NativeStructureMiningProgressPacket packet(int breaker, long request, long sequence, int stage, boolean terminal) {
+        var reference = new StructureRef(new UUID(1, 2), Identifier.withDefaultNamespace("overworld"),
+                Identifier.fromNamespaceAndPath("academy", "native_level"), 0);
+        return new NativeStructureMiningProgressPacket(request, sequence, breaker, reference, new UUID(3, 4),
+                new BlockPos(0, 80, 0), 1, stage, terminal ? NativeStructureMiningProgressPacket.Status.ABORTED
+                : NativeStructureMiningProgressPacket.Status.PROGRESS);
+    }
+
     @Test
     void oldProgressCannotReviveATerminatedRequestAndOldAbortCannotClearANewerRequest() {
         var updates = new NativeStructureMiningUpdates();
@@ -83,13 +91,5 @@ class NativeStructureMiningUpdatesTest {
         assertTrue(updates.acceptOwn(packet(1, 1, 1, 0, false), 3, true));
         assertTrue(updates.accept(packet(2, 1, 1, 0, false), 3));
         assertEquals(2, updates.active(3).size());
-    }
-
-    private static NativeStructureMiningProgressPacket packet(int breaker, long request, long sequence, int stage, boolean terminal) {
-        var reference = new StructureRef(new UUID(1, 2), Identifier.withDefaultNamespace("overworld"),
-                Identifier.fromNamespaceAndPath("academy", "native_level"), 0);
-        return new NativeStructureMiningProgressPacket(request, sequence, breaker, reference, new UUID(3, 4),
-                new BlockPos(0, 80, 0), 1, stage, terminal ? NativeStructureMiningProgressPacket.Status.ABORTED
-                : NativeStructureMiningProgressPacket.Status.PROGRESS);
     }
 }

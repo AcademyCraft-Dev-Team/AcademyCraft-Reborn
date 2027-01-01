@@ -10,6 +10,16 @@ import java.nio.file.Path;
 import static org.junit.jupiter.api.Assertions.*;
 
 class PlayerLeftClickSwingPacketTest {
+    private static int occurrences(String source, String search) {
+        var count = 0;
+        var offset = 0;
+        while ((offset = source.indexOf(search, offset)) >= 0) {
+            count++;
+            offset += search.length();
+        }
+        return count;
+    }
+
     @Test
     void unitPacketRoundTripsAsTheSingleton() {
         var buffer = Unpooled.buffer();
@@ -35,15 +45,5 @@ class PlayerLeftClickSwingPacketTest {
         assertFalse(input.contains("consumeClick()"));
         assertFalse(commonMixin.contains("academy$onAdvancedWingSwing"));
         assertFalse(commonMixin.contains("method = \"swing(Lnet/minecraft/world/InteractionHand;Z)V\""));
-    }
-
-    private static int occurrences(String source, String search) {
-        var count = 0;
-        var offset = 0;
-        while ((offset = source.indexOf(search, offset)) >= 0) {
-            count++;
-            offset += search.length();
-        }
-        return count;
     }
 }

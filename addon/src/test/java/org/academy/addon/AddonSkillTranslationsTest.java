@@ -23,6 +23,24 @@ class AddonSkillTranslationsTest {
         assertEquals(92, SkillProficiencyProfiles.declaredSkillPaths().size());
     }
 
+    private static JsonObject loadLanguage(String language) {
+        var path = "assets/academy/lang/" + language + ".json";
+        var merged = new JsonObject();
+        try {
+            var resources = Collections.list(AddonSkillTranslationsTest.class.getClassLoader().getResources(path));
+            assertFalse(resources.isEmpty(), path);
+            for (var resource : resources) {
+                try (var reader = new InputStreamReader(resource.openStream(), StandardCharsets.UTF_8)) {
+                    var pack = JsonParser.parseReader(reader).getAsJsonObject();
+                    pack.entrySet().forEach(entry -> merged.add(entry.getKey(), entry.getValue()));
+                }
+            }
+        } catch (IOException exception) {
+            throw new UncheckedIOException(exception);
+        }
+        return merged;
+    }
+
     @Test
     void everyAbilityCategoryHasEnglishAndChineseNames() {
         for (var language : new String[]{"en_us", "zh_cn"}) {
@@ -99,23 +117,5 @@ class AddonSkillTranslationsTest {
             var profile = SkillProficiencyProfiles.forSkill("academy:" + path);
             assertEquals(SkillProficiencyProfile.NONE, profile, path);
         }
-    }
-
-    private static JsonObject loadLanguage(String language) {
-        var path = "assets/academy/lang/" + language + ".json";
-        var merged = new JsonObject();
-        try {
-            var resources = Collections.list(AddonSkillTranslationsTest.class.getClassLoader().getResources(path));
-            assertFalse(resources.isEmpty(), path);
-            for (var resource : resources) {
-                try (var reader = new InputStreamReader(resource.openStream(), StandardCharsets.UTF_8)) {
-                    var pack = JsonParser.parseReader(reader).getAsJsonObject();
-                    pack.entrySet().forEach(entry -> merged.add(entry.getKey(), entry.getValue()));
-                }
-            }
-        } catch (IOException exception) {
-            throw new UncheckedIOException(exception);
-        }
-        return merged;
     }
 }

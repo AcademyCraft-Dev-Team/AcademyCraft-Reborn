@@ -7,7 +7,8 @@ import org.objectweb.asm.tree.*;
 
 import java.util.*;
 
-import static org.objectweb.asm.Opcodes.*;
+import static org.objectweb.asm.Opcodes.GETSTATIC;
+import static org.objectweb.asm.Opcodes.H_INVOKESTATIC;
 
 final class ExternalVitalHudIndex {
     private static final String IDENTIFIER = "Lnet/minecraft/resources/Identifier;";
@@ -23,14 +24,13 @@ final class ExternalVitalHudIndex {
     private Map<Key, Amount> handlers = Map.of();
     private int count;
 
-    private record Channel(Key field, String payload) {}
-    private record Route(Channel channel, Key constructor, int argument, String axis) {}
-    private record Binding(String registry, Key handler) {}
-    record Amount(String getter, String axis) {}
-
     static boolean candidate(String constants) {
         return constants.contains(LEVEL) && (constants.contains("java/util/function/BiConsumer") || constants.contains(VECTOR))
                 || constants.contains(IDENTIFIER) && constants.contains(VECTOR) && constants.contains("java/lang/Record");
+    }
+
+    private static Key key(FieldInsnNode field) {
+        return new Key(field.owner, field.name, field.desc);
     }
 
     void bind(Key writer, FieldInsnNode field, MethodInsnNode ctor, int argument, int axis) {
@@ -38,8 +38,6 @@ final class ExternalVitalHudIndex {
         var channel = new Channel(key(field), ctor.owner);
         writers.computeIfAbsent(writer, ignored -> new HashSet<>()).add(new Route(channel, new Key(ctor), argument, AXES.get(axis)));
     }
-
-    private static Key key(FieldInsnNode field) { return new Key(field.owner, field.name, field.desc); }
 
     void inspect(ClassNode owner) {
         if (owner.recordComponents != null && ++count <= LIMIT) {
@@ -81,9 +79,11 @@ final class ExternalVitalHudIndex {
             var registrations = bindings.getOrDefault(channel, List.of());
             if (registrations.size() != 1 || ambiguous.contains(channel.field.owner())) continue;
             var binding = registrations.getFirst();
-            if (shared.contains(binding.handler) || ambiguous.contains(binding.registry) || ambiguous.contains(binding.handler.owner())) continue;
+            if (shared.contains(binding.handler) || ambiguous.contains(binding.registry) || ambiguous.contains(binding.handler.owner()))
+                continue;
             var amount = new Amount(names.get(route.argument), route.axis);
-            if (!amount.equals(selected.computeIfAbsent(binding.handler, ignored -> amount))) shared.add(binding.handler);
+            if (!amount.equals(selected.computeIfAbsent(binding.handler, ignored -> amount)))
+                shared.add(binding.handler);
         }
         selected.keySet().removeAll(shared);
         for (var handler : selected.keySet()) {
@@ -98,9 +98,23 @@ final class ExternalVitalHudIndex {
         return classes;
     }
 
-    int size() { return handlers.size(); }
+    int size() {
+        return handlers.size();
+    }
 
     Optional<Amount> amount(String owner, MethodNode method) {
         return Optional.ofNullable(handlers.get(new Key(owner, method.name, method.desc)));
+    }
+
+    private record Channel(Key field, String payload) {
+    }
+
+    private record Route(Channel channel, Key constructor, int argument, String axis) {
+    }
+
+    private record Binding(String registry, Key handler) {
+    }
+
+    record Amount(String getter, String axis) {
     }
 }

@@ -27,13 +27,13 @@ public final class AbilityAdvancements {
             ELECTROMASTER
     );
 
+    private AbilityAdvancements() {
+    }
+
     private static List<Identifier> branches() {
         var branches = new ArrayList<>(BRANCHES);
         AbilityExtensions.advancements().keySet().forEach(key -> branches.add(key.withPrefix("ability/")));
         return branches;
-    }
-
-    private AbilityAdvancements() {
     }
 
     public static void onCategoryChanged(ServerPlayer player, AbilityCategory category) {

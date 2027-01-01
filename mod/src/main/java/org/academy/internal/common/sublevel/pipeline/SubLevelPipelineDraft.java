@@ -2,9 +2,9 @@ package org.academy.internal.common.sublevel.pipeline;
 
 import net.minecraft.server.level.ServerLevel;
 import org.academy.api.common.structure.StructureDynamics;
-import org.academy.api.common.structure.StructurePipeline;
-import org.academy.api.common.structure.StructurePhysicsControl;
 import org.academy.api.common.structure.StructureMotionState;
+import org.academy.api.common.structure.StructurePhysicsControl;
+import org.academy.api.common.structure.StructurePipeline;
 import org.academy.internal.common.structure.transaction.StructureCaptureCoordinator;
 import org.jspecify.annotations.Nullable;
 

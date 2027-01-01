@@ -41,7 +41,7 @@ class CastPoseChoreographyTest {
 
                     var qBody = new Quaternionf().rotationZYX(solved.body().zRot(), solved.body().yRot(), solved.body().xRot());
                     var bodyWaist = qBody.transform(
-                            solved.bodyBend().deformPoint(0.0f, KinematicPlayerRig.WAIST_Y, 0.0f, 0.0f, 0.0f, new Vector3f()))
+                                    solved.bodyBend().deformPoint(0.0f, KinematicPlayerRig.WAIST_Y, 0.0f, 0.0f, 0.0f, new Vector3f()))
                             .add(solved.body().x(), solved.body().y(), solved.body().z());
                     var hipMid = new Vector3f(
                             (solved.rightLeg().x() + solved.leftLeg().x()) * 0.5f,
@@ -52,20 +52,20 @@ class CastPoseChoreographyTest {
                             "Waist separated for " + pose + " at u=" + u);
 
                     var expectedNeck = qBody.transform(
-                            solved.bodyBend().deformPoint(0.0f, 0.0f, 0.0f, 0.0f, 0.0f, new Vector3f()))
+                                    solved.bodyBend().deformPoint(0.0f, 0.0f, 0.0f, 0.0f, 0.0f, new Vector3f()))
                             .add(solved.body().x(), solved.body().y(), solved.body().z());
                     assertEquals(0.0f,
                             expectedNeck.distance(solved.head().x(), solved.head().y(), solved.head().z()),
                             1.0e-3f, "Neck separated for " + pose + " at u=" + u);
 
                     var expectedR = qBody.transform(
-                            solved.bodyBend().deformPoint(rArm.x(), rArm.y(), rArm.z(), 0.0f, 0.0f, new Vector3f()))
+                                    solved.bodyBend().deformPoint(rArm.x(), rArm.y(), rArm.z(), 0.0f, 0.0f, new Vector3f()))
                             .add(solved.body().x(), solved.body().y(), solved.body().z());
                     assertTrue(expectedR.distance(solved.rightArm().x(), solved.rightArm().y(), solved.rightArm().z()) <= 0.40f,
                             "Right shoulder separated for " + pose + " at u=" + u);
 
                     var expectedL = qBody.transform(
-                            solved.bodyBend().deformPoint(lArm.x(), lArm.y(), lArm.z(), 0.0f, 0.0f, new Vector3f()))
+                                    solved.bodyBend().deformPoint(lArm.x(), lArm.y(), lArm.z(), 0.0f, 0.0f, new Vector3f()))
                             .add(solved.body().x(), solved.body().y(), solved.body().z());
                     assertTrue(expectedL.distance(solved.leftArm().x(), solved.leftArm().y(), solved.leftArm().z()) <= 0.40f,
                             "Left shoulder separated for " + pose + " at u=" + u);

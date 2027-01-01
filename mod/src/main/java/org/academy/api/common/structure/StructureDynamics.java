@@ -1,15 +1,16 @@
 package org.academy.api.common.structure;
 
-import static org.academy.AcademyCraft.STRUCTURES;
-
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.phys.Vec3;
 
-import java.util.Optional;
 import java.util.Objects;
+import java.util.Optional;
+
+import static org.academy.AcademyCraft.STRUCTURES;
 
 public final class StructureDynamics {
-    private StructureDynamics() {}
+    private StructureDynamics() {
+    }
 
     public static Optional<State> motion(ServerLevel host, StructureRef reference) {
         return STRUCTURES.world().motion(host, reference);
@@ -19,7 +20,9 @@ public final class StructureDynamics {
                         Vec3 localCenterOfMass, double mass) {
         public State {
             Objects.requireNonNull(pose, "pose");
-            finite(linearVelocity); finite(angularVelocity); finite(localCenterOfMass);
+            finite(linearVelocity);
+            finite(angularVelocity);
+            finite(localCenterOfMass);
             if (!Double.isFinite(mass) || mass <= 0) throw new IllegalArgumentException("Invalid body mass");
         }
 

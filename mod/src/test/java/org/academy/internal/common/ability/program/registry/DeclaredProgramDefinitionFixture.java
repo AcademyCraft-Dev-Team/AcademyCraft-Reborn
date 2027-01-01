@@ -21,7 +21,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 public final class DeclaredProgramDefinitionFixture {
     private static final Map<Identifier, AbilityProgramDefinition> DEFINITIONS = new ConcurrentHashMap<>();
 
-    private DeclaredProgramDefinitionFixture() {}
+    private DeclaredProgramDefinitionFixture() {
+    }
 
     public static CompiledProgram assertCompiled(ProgramCompileResult result) {
         assertTrue(result.valid(), () -> result.diagnostics().toString());

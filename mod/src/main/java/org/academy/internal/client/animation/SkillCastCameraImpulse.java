@@ -1,6 +1,5 @@
 package org.academy.internal.client.animation;
 
-import org.academy.api.client.animation.MotionCurves;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.util.Mth;
@@ -9,6 +8,7 @@ import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.ClientPlayerNetworkEvent;
 import net.neoforged.neoforge.event.level.LevelEvent;
+import org.academy.api.client.animation.MotionCurves;
 import org.academy.internal.client.time.TemporalPresentationClock;
 
 @EventBusSubscriber(Dist.CLIENT)
@@ -17,13 +17,11 @@ public final class SkillCastCameraImpulse {
     private static final float MAX_ROLL_DEG = 1.8f;
     private static final float MAX_SUBSTEP_SEC = 0.015f;
     private static final float MAX_FRAME_ACTOR_SEC = 0.20f;
-
+    private static final MotionCurves.DampedSpring PITCH_SPRING = new MotionCurves.DampedSpring();
+    private static final MotionCurves.DampedSpring ROLL_SPRING = new MotionCurves.DampedSpring();
     private static boolean dualFirstPersonArmsEnabled = true;
     private static boolean cameraMicroImpulseEnabled = true;
     private static float cameraImpulseScale = 1.0f;
-
-    private static final MotionCurves.DampedSpring PITCH_SPRING = new MotionCurves.DampedSpring();
-    private static final MotionCurves.DampedSpring ROLL_SPRING = new MotionCurves.DampedSpring();
     private static double lastPlayerTicks = Double.NaN;
     private static int trackedPlayerId = Integer.MIN_VALUE;
 

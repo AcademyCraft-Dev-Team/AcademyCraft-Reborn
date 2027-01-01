@@ -8,21 +8,22 @@ import org.jspecify.annotations.Nullable;
 import java.util.Objects;
 
 public final class EntityDeathService {
-    private EntityDeathService() {}
+    private static volatile @Nullable Provider provider;
+
+    private EntityDeathService() {
+    }
 
     public static boolean completeLethalDamage(ServerLevel level, LivingEntity target, DamageSource source) {
         return Objects.requireNonNull(provider, "EntityDeathService has not been initialized")
                 .completeLethalDamage(level, target, source);
     }
 
-    public interface Provider {
-        boolean completeLethalDamage(ServerLevel level, LivingEntity target, DamageSource source);
-    }
-
-    private static volatile @Nullable Provider provider;
-
     public static synchronized void install(Provider implementation) {
         if (provider != null) throw new IllegalStateException("EntityDeathService already initialized");
         provider = Objects.requireNonNull(implementation);
+    }
+
+    public interface Provider {
+        boolean completeLethalDamage(ServerLevel level, LivingEntity target, DamageSource source);
     }
 }

@@ -19,35 +19,6 @@ public final class SkillTuningCore implements SkillTuning.Provider {
     private static final float MAX_MULTIPLIER = 4.0f;
     private static final int MAX_ITERATION_TICKS = 20 * 60;
 
-    @Override
-    public Optional<SkillTuning.Entry> entry(MinecraftServer server, String skillId) {
-        return entry(config(server), skillId);
-    }
-
-    @Override
-    public float globalDamageMultiplier(MinecraftServer server) {
-        var config = config(server);
-        return config == null ? 1.0f : config.damageMultiplier;
-    }
-
-    @Override
-    public float maxHealthDamageMultiplier(MinecraftServer server, String skillId) {
-        var settings = settings(config(server), skillId);
-        return settings == null ? 1.0f : settings.maxHealthDamageMultiplier;
-    }
-
-    @Override
-    public boolean allowsMaxHealthDamage(MinecraftServer server, String skillId) {
-        var settings = settings(config(server), skillId);
-        return settings == null || settings.advanced.maxHealthDamage;
-    }
-
-    @Override
-    public boolean allowDisarmPlayers(MinecraftServer server, String skillId) {
-        var settings = settings(config(server), skillId);
-        return settings != null && settings.advanced.disarmPlayers;
-    }
-
     public static float rangeMultiplier(@Nullable AbilityConfig config, @Nullable String skillId) {
         return clampMultiplier(entry(config, skillId).map(SkillTuning.Entry::rangeMultiplier).orElse(1.0f));
     }
@@ -138,19 +109,6 @@ public final class SkillTuningCore implements SkillTuning.Provider {
         return new SkillTuning.SyncPacket(resolved, clampMultiplier(config.damageMultiplier), tuning);
     }
 
-    @EventBusSubscriber
-    public static final class Events {
-        private Events() {
-        }
-
-        @SubscribeEvent
-        public static void onLogin(PlayerEvent.PlayerLoggedInEvent event) {
-            if (event.getEntity() instanceof ServerPlayer player) {
-                MisakaNetworkServer.send(player, snapshot(config(player.level().getServer())));
-            }
-        }
-    }
-
     private static Optional<SkillTuning.Entry> entry(@Nullable AbilityConfig config, @Nullable String skillId) {
         var settings = settings(config, skillId);
         if (settings == null) return Optional.empty();
@@ -193,6 +151,35 @@ public final class SkillTuningCore implements SkillTuning.Provider {
     }
 
     @Override
+    public Optional<SkillTuning.Entry> entry(MinecraftServer server, String skillId) {
+        return entry(config(server), skillId);
+    }
+
+    @Override
+    public float globalDamageMultiplier(MinecraftServer server) {
+        var config = config(server);
+        return config == null ? 1.0f : config.damageMultiplier;
+    }
+
+    @Override
+    public float maxHealthDamageMultiplier(MinecraftServer server, String skillId) {
+        var settings = settings(config(server), skillId);
+        return settings == null ? 1.0f : settings.maxHealthDamageMultiplier;
+    }
+
+    @Override
+    public boolean allowsMaxHealthDamage(MinecraftServer server, String skillId) {
+        var settings = settings(config(server), skillId);
+        return settings == null || settings.advanced.maxHealthDamage;
+    }
+
+    @Override
+    public boolean allowDisarmPlayers(MinecraftServer server, String skillId) {
+        var settings = settings(config(server), skillId);
+        return settings != null && settings.advanced.disarmPlayers;
+    }
+
+    @Override
     public int miningLevel(MinecraftServer server, String skillId) {
         var value = settings(config(server), skillId);
         return value == null ? 3 : Math.clamp(value.advanced.miningLevel, 0, 3);
@@ -202,5 +189,18 @@ public final class SkillTuningCore implements SkillTuning.Provider {
     public int halfChargeMiningLevel(MinecraftServer server, String skillId) {
         var value = settings(config(server), skillId);
         return value == null ? 0 : Math.clamp(value.advanced.halfChargeMiningLevel, 0, 3);
+    }
+
+    @EventBusSubscriber
+    public static final class Events {
+        private Events() {
+        }
+
+        @SubscribeEvent
+        public static void onLogin(PlayerEvent.PlayerLoggedInEvent event) {
+            if (event.getEntity() instanceof ServerPlayer player) {
+                MisakaNetworkServer.send(player, snapshot(config(player.level().getServer())));
+            }
+        }
     }
 }

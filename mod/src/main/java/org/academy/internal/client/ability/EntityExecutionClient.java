@@ -79,8 +79,6 @@ public final class EntityExecutionClient {
         }
     }
 
-    private record LevelMirror(@Nullable ClientLevel level, Map<UUID, WeakReference<@Nullable Entity>> terminal) {}
-
     private static Set<Entity> findSubjects(ClientLevel level, UUID targetId) {
         var subjects = Collections.newSetFromMap(new IdentityHashMap<Entity, Boolean>());
         Consumer<Entity> collect = entity -> {
@@ -121,5 +119,8 @@ public final class EntityExecutionClient {
         EntityExecutionWorldCleanup.cleanTickList(level.tickingEntities, target);
         level.dragonParts().removeIf(part -> part.getParent() == target);
         target.removalReason = Entity.RemovalReason.KILLED;
+    }
+
+    private record LevelMirror(@Nullable ClientLevel level, Map<UUID, WeakReference<@Nullable Entity>> terminal) {
     }
 }

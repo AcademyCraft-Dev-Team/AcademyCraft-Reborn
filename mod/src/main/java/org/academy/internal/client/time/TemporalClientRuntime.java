@@ -30,10 +30,6 @@ import java.util.function.Consumer;
 import java.util.function.Supplier;
 
 public final class TemporalClientRuntime {
-    static {
-        TemporalInputAccess.registerBridge(new TemporalInputAccessBridge());
-    }
-
     private static final long TICK_NANOS = 50_000_000L;
     private static final long FREEZE_GRACE_NANOS = 55_000_000L;
     private static final int MAX_BASE_TICKS_PER_FRAME = 10;
@@ -59,6 +55,10 @@ public final class TemporalClientRuntime {
     private static boolean compensatingLocal;
     private static boolean compensatingRemote;
     private static volatile boolean inputHookActive;
+
+    static {
+        TemporalInputAccess.registerBridge(new TemporalInputAccessBridge());
+    }
 
     private TemporalClientRuntime() {
     }
@@ -99,9 +99,9 @@ public final class TemporalClientRuntime {
         SCALED_TICK_STATES.entrySet().removeIf(entry ->
                 !nextScales.containsKey(entry.getKey())
                         || Float.compare(
-                                entry.getValue().scale,
-                                nextScales.get(entry.getKey())
-                        ) != 0
+                        entry.getValue().scale,
+                        nextScales.get(entry.getKey())
+                ) != 0
         );
         revision = newRevision;
         serverHeartbeat = newServerHeartbeat;
@@ -125,7 +125,7 @@ public final class TemporalClientRuntime {
     public static boolean isExternallyImmune(@Nullable Entity entity) {
         return TemporalPlayerImmunity.isAutomatic(entity)
                 || entity != null && (immunityMasks.getOrDefault(entity.getUUID(), 0)
-                        & (1 << TemporalPauseSource.EXTERNAL_COMPATIBILITY.ordinal())) != 0;
+                & (1 << TemporalPauseSource.EXTERNAL_COMPATIBILITY.ordinal())) != 0;
     }
 
     public static @Nullable CallbackInfo protectTickCallback(
@@ -274,56 +274,6 @@ public final class TemporalClientRuntime {
 
     public static boolean inputRouted() {
         return InputBoundaryScope.DEPTH.get() != null;
-    }
-
-    public static final class InputBoundaryScope implements AutoCloseable {
-        private static final ThreadLocal<@Nullable Integer> DEPTH = new ThreadLocal<>();
-        private static final InputBoundaryScope EMPTY = new InputBoundaryScope(null);
-        private InputSystem.@Nullable TemporalDispatchScope raw;
-        private boolean consumed;
-
-        InputBoundaryScope(InputSystem.@Nullable TemporalDispatchScope raw) {
-            this.raw = raw;
-        }
-
-        InputBoundaryScope route(Consumer<CallbackInfo> dispatch) {
-            var callback = new CallbackInfo("academyInput", true);
-            var depth = DEPTH.get();
-            DEPTH.set(depth == null ? 1 : depth + 1);
-            try {
-                dispatch.accept(callback);
-                consumed = callback.isCancelled();
-                return this;
-            } catch (RuntimeException | Error failure) {
-                abort();
-                throw failure;
-            }
-        }
-
-        public boolean consumed() {
-            return consumed;
-        }
-
-        public void abort() {
-            var active = detach();
-            if (active != null) active.abort();
-        }
-
-        @Override
-        public void close() {
-            var active = detach();
-            if (active != null) active.close();
-        }
-
-        private InputSystem.@Nullable TemporalDispatchScope detach() {
-            var active = raw;
-            if (active == null) return null;
-            raw = null;
-            int depth = DEPTH.get();
-            if (depth == 1) DEPTH.remove();
-            else DEPTH.set(depth - 1);
-            return active;
-        }
     }
 
     public static boolean isLocalExternallyImmune() {
@@ -605,6 +555,56 @@ public final class TemporalClientRuntime {
                     player.getUUID(),
                     ignored -> TickState.start(player.tickCount, now)
             ).observe(player.tickCount, now);
+        }
+    }
+
+    public static final class InputBoundaryScope implements AutoCloseable {
+        private static final ThreadLocal<@Nullable Integer> DEPTH = new ThreadLocal<>();
+        private static final InputBoundaryScope EMPTY = new InputBoundaryScope(null);
+        private InputSystem.@Nullable TemporalDispatchScope raw;
+        private boolean consumed;
+
+        InputBoundaryScope(InputSystem.@Nullable TemporalDispatchScope raw) {
+            this.raw = raw;
+        }
+
+        InputBoundaryScope route(Consumer<CallbackInfo> dispatch) {
+            var callback = new CallbackInfo("academyInput", true);
+            var depth = DEPTH.get();
+            DEPTH.set(depth == null ? 1 : depth + 1);
+            try {
+                dispatch.accept(callback);
+                consumed = callback.isCancelled();
+                return this;
+            } catch (RuntimeException | Error failure) {
+                abort();
+                throw failure;
+            }
+        }
+
+        public boolean consumed() {
+            return consumed;
+        }
+
+        public void abort() {
+            var active = detach();
+            if (active != null) active.abort();
+        }
+
+        @Override
+        public void close() {
+            var active = detach();
+            if (active != null) active.close();
+        }
+
+        private InputSystem.@Nullable TemporalDispatchScope detach() {
+            var active = raw;
+            if (active == null) return null;
+            raw = null;
+            var depth = DEPTH.get();
+            if (depth == null || depth == 1) DEPTH.remove();
+            else DEPTH.set(depth - 1);
+            return active;
         }
     }
 

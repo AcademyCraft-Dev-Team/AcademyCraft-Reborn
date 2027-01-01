@@ -1,5 +1,4 @@
 package org.academy.internal.client.animation;
-import org.academy.internal.client.animation.SweepAnimationTimeline;
 
 import org.junit.jupiter.api.Test;
 

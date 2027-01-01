@@ -20,10 +20,9 @@ import static org.academy.AcademyServices.PROGRAM_RUNTIME;
 import static org.academy.api.server.ability.WorldBlockTargets.hasChunkAt;
 
 public final class MentaloutTargeting {
-    static final double MAX_RANGE = 16.0;
     public static final double MAX_SIGHT_RANGE = 64.0;
     public static final double PROFICIENCY_MAX_SIGHT_RANGE = 80.0;
-
+    static final double MAX_RANGE = 16.0;
     private static final double PROJECTED_SIGHT_RANGE = 4095.0;
 
     private MentaloutTargeting() {
@@ -157,8 +156,8 @@ public final class MentaloutTargeting {
             entityRayEnd = hit.position();
             destination = hit.terrainBlock() != null && hit.normal() != null
                     && (!projected || (hasChunkAt(level, hit.terrainBlock())
-                            && level instanceof ServerLevel serverLevel
-                            && serverLevel.mayInteract(pvpActor, hit.terrainBlock())))
+                    && level instanceof ServerLevel serverLevel
+                    && serverLevel.mayInteract(pvpActor, hit.terrainBlock())))
                     ? Vec3.atBottomCenterOf(hit.terrainBlock()).add(hit.normal()) : null;
         }
         LivingEntity living = null;

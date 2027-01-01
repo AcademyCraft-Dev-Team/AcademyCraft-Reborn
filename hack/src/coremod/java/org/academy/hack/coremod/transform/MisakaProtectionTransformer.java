@@ -1,18 +1,7 @@
 package org.academy.hack.coremod.transform;
 
 import org.objectweb.asm.Opcodes;
-import org.objectweb.asm.tree.ClassNode;
-import org.objectweb.asm.tree.FrameNode;
-import org.objectweb.asm.tree.FieldInsnNode;
-import org.objectweb.asm.tree.InsnList;
-import org.objectweb.asm.tree.InsnNode;
-import org.objectweb.asm.tree.JumpInsnNode;
-import org.objectweb.asm.tree.LabelNode;
-import org.objectweb.asm.tree.LdcInsnNode;
-import org.objectweb.asm.tree.MethodInsnNode;
-import org.objectweb.asm.tree.MethodNode;
-import org.objectweb.asm.tree.TypeInsnNode;
-import org.objectweb.asm.tree.VarInsnNode;
+import org.objectweb.asm.tree.*;
 
 public final class MisakaProtectionTransformer {
     static final String SISTER = "org/academy/internal/common/world/entity/misaka/MisakaSisterEntity";
@@ -22,7 +11,8 @@ public final class MisakaProtectionTransformer {
     private static final String LIVING = "Lnet/minecraft/world/entity/LivingEntity;";
     private static final String REASON = "Lnet/minecraft/world/entity/Entity$RemovalReason;";
 
-    private MisakaProtectionTransformer() {}
+    private MisakaProtectionTransformer() {
+    }
 
     private static void replaceFallback(ClassNode owner) {
         for (var method : owner.methods) {
@@ -109,7 +99,8 @@ public final class MisakaProtectionTransformer {
 
         for (var instruction : method.instructions.toArray()) {
             if (!(instruction instanceof FieldInsnNode field) || field.getOpcode() != Opcodes.GETFIELD
-                    || !field.owner.equals("net/minecraft/world/entity/Entity") || !field.name.equals("removalReason")) continue;
+                    || !field.owner.equals("net/minecraft/world/entity/Entity") || !field.name.equals("removalReason"))
+                continue;
             method.instructions.insertBefore(field, new InsnNode(Opcodes.DUP));
             method.instructions.insert(field, new MethodInsnNode(Opcodes.INVOKESTATIC, LIFECYCLE, "removalReason",
                     "(" + ENTITY + REASON + ")" + REASON, false));

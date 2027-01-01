@@ -6,7 +6,6 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.client.gui.screens.inventory.CreativeModeInventoryScreen;
 import net.minecraft.client.gui.screens.inventory.InventoryScreen;
-import net.minecraft.client.multiplayer.ClientPacketListener;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.network.chat.Component;
@@ -14,7 +13,6 @@ import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.server.network.ServerGamePacketListenerImpl;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.enchantment.Enchantments;
 import org.academy.AcademyCraftClient;
@@ -42,11 +40,10 @@ import org.academy.api.server.vanilla.MinecraftServerContext;
 import org.jspecify.annotations.Nullable;
 import org.misaka.MisakaNetworkClient;
 import org.misaka.MisakaNetworkServer;
-import org.misaka.api.common.network.ThreadType;
-import org.misaka.api.common.network.annotation.PacketTarget;
 import org.misaka.api.common.network.annotation.SubscribePacket;
-import org.misaka.api.common.network.packet.Packet;
-import org.misaka.api.common.network.packet.PacketType;
+import org.misaka.api.common.network.packet.Clientbound;
+import org.misaka.api.common.network.packet.Serverbound;
+import org.misaka.api.server.network.ServerReceiveContext;
 
 import java.util.*;
 import java.util.function.BooleanSupplier;
@@ -94,6 +91,31 @@ public final class DarkmatterShaping extends Skill {
         DarkmatterModifiers.bootstrap();
         MisakaNetworkServer.NETWORK_MANAGER.register(Server.class);
     }
+
+    public enum Result {
+        SHAPED("screen.academy.darkmatter_shaping.result.shaped"),
+        MATERIAL("screen.academy.darkmatter_shaping.result.material"),
+        UNAVAILABLE("screen.academy.darkmatter_shaping.result.unavailable"),
+        INVALID_SLOT("screen.academy.darkmatter_shaping.result.invalid_slot"),
+        INVALID_PROFILE("screen.academy.darkmatter_shaping.result.invalid_profile"),
+        LOCKED_LEVEL("screen.academy.darkmatter_shaping.result.locked_level"),
+        INSUFFICIENT_MP("screen.academy.darkmatter_shaping.result.insufficient_mp"),
+        MISSING_BUCKET("screen.academy.darkmatter_shaping.result.missing_bucket"),
+        INVALID_BATCHES("screen.academy.darkmatter_shaping.result.invalid_batches"),
+        INVENTORY_FULL("screen.academy.darkmatter_shaping.result.inventory_full");
+
+        private final String translationKey;
+
+        Result(String translationKey) {
+            this.translationKey = translationKey;
+        }
+
+        public String translationKey() {
+            return translationKey;
+        }
+    }
+
+    public enum Usage {SHAPE, MATERIAL_SLOT, LIQUID}
 
     public static final class Client {
         public static final AbilitySystemClient.SkillInfo SKILL_INFO = AbilitySystemClient.addSkillInfo(
@@ -180,8 +202,8 @@ public final class DarkmatterShaping extends Skill {
         }
 
         @SubscribePacket
-        public static void handle(CastPacket packet) {
-            var player = packet.getPacketListener().getPlayer();
+        public static void handle(CastPacket packet, ServerReceiveContext received) {
+            var player = received.player();
             var result = switch (packet.usage()) {
                 case MATERIAL_SLOT -> createMaterialResult(player, packet.slotIndex());
                 case SHAPE -> createShapedResult(player, packet.shape(), packet.alphaPercent(),
@@ -212,7 +234,7 @@ public final class DarkmatterShaping extends Skill {
         }
 
         public static boolean constructBlock(ServerLevel level, ServerPlayer player,
-                BlockPos position, DarkmatterBlockProfile profile, float costMultiplier, Direction face) {
+                                             BlockPos position, DarkmatterBlockProfile profile, float costMultiplier, Direction face) {
             var skill = AddonSkills.DARKMATTER_SHAPING.get();
             if (!skill.isEnabled(player) || !Float.isFinite(costMultiplier) || costMultiplier <= 0) return false;
             var system = ABILITIES.system(player);
@@ -233,12 +255,12 @@ public final class DarkmatterShaping extends Skill {
         }
 
         public static DarkmatterBlocks.LiquidPlacement constructLiquid(ServerPlayer player, BlockPos position,
-                                                                      DarkmatterLiquid liquid, float multiplier) {
+                                                                       DarkmatterLiquid liquid, float multiplier) {
             return constructLiquid(player.level(), player, position, liquid, multiplier);
         }
 
         public static DarkmatterBlocks.LiquidPlacement constructLiquid(ServerLevel level,
-                ServerPlayer player, BlockPos position, DarkmatterLiquid liquid, float multiplier) {
+                                                                       ServerPlayer player, BlockPos position, DarkmatterLiquid liquid, float multiplier) {
             var skill = AddonSkills.DARKMATTER_SHAPING.get();
             var system = ABILITIES.system(player);
             if (!skill.isEnabled(player) || !DarkmatterShape.BLOCK.isUnlockedAt(system.getPlayerLevel(player.getUUID()))
@@ -265,7 +287,8 @@ public final class DarkmatterShaping extends Skill {
             var skill = AddonSkills.DARKMATTER_SHAPING.get();
             var system = ABILITIES.system(player);
             if (!player.isAlive() || player.isSpectator() || !skill.isEnabled(player)) return Result.UNAVAILABLE;
-            if (!DarkmatterShape.BLOCK.isUnlockedAt(system.getPlayerLevel(player.getUUID()))) return Result.LOCKED_LEVEL;
+            if (!DarkmatterShape.BLOCK.isUnlockedAt(system.getPlayerLevel(player.getUUID())))
+                return Result.LOCKED_LEVEL;
             var cost = batchCost(liquid.baseMatterCost(), 0, skill.getEffectiveProficiencyMilestone(player), batches);
             var result = ShapingInventory.deliver(player.getInventory(), List.of(new ItemStack(liquid.bucket())),
                     batches, true, () -> Darkmatter.resourceService().consume(player, cost, skill, skill.getIterationTicks(player)));
@@ -581,33 +604,7 @@ public final class DarkmatterShaping extends Skill {
         }
     }
 
-    public enum Result {
-        SHAPED("screen.academy.darkmatter_shaping.result.shaped"),
-        MATERIAL("screen.academy.darkmatter_shaping.result.material"),
-        UNAVAILABLE("screen.academy.darkmatter_shaping.result.unavailable"),
-        INVALID_SLOT("screen.academy.darkmatter_shaping.result.invalid_slot"),
-        INVALID_PROFILE("screen.academy.darkmatter_shaping.result.invalid_profile"),
-        LOCKED_LEVEL("screen.academy.darkmatter_shaping.result.locked_level"),
-        INSUFFICIENT_MP("screen.academy.darkmatter_shaping.result.insufficient_mp"),
-        MISSING_BUCKET("screen.academy.darkmatter_shaping.result.missing_bucket"),
-        INVALID_BATCHES("screen.academy.darkmatter_shaping.result.invalid_batches"),
-        INVENTORY_FULL("screen.academy.darkmatter_shaping.result.inventory_full");
-
-        private final String translationKey;
-
-        Result(String translationKey) {
-            this.translationKey = translationKey;
-        }
-
-        public String translationKey() {
-            return translationKey;
-        }
-    }
-
-    public enum Usage {SHAPE, MATERIAL_SLOT, LIQUID}
-
-    @PacketTarget(ThreadType.SERVER)
-    public static final class CastPacket extends Packet<ServerGamePacketListenerImpl, CastPacket> {
+    public static final class CastPacket implements Serverbound {
         public static final StreamCodec<ByteBuf, CastPacket> CODEC = StreamCodec.of(
                 (buffer, packet) -> {
                     ByteBufCodecs.VAR_INT.encode(buffer, packet.usage.ordinal());
@@ -722,15 +719,9 @@ public final class DarkmatterShaping extends Skill {
         public int batches() {
             return usage == Usage.MATERIAL_SLOT || slotOrBatches == -1 ? 1 : slotOrBatches;
         }
-
-        @Override
-        public PacketType<ServerGamePacketListenerImpl, CastPacket> getPacketType() {
-            return AddonPacketTypes.DARKMATTER_SHAPING_CAST.get();
-        }
     }
 
-    @PacketTarget(ThreadType.CLIENT)
-    public static final class ResultPacket extends Packet<ClientPacketListener, ResultPacket> {
+    public static final class ResultPacket implements Clientbound {
         public static final StreamCodec<ByteBuf, ResultPacket> CODEC = StreamCodec.of(
                 (buffer, packet) -> ByteBufCodecs.VAR_INT.encode(
                         buffer, packet.result.ordinal()),
@@ -751,11 +742,6 @@ public final class DarkmatterShaping extends Skill {
 
         public Result result() {
             return result;
-        }
-
-        @Override
-        public PacketType<ClientPacketListener, ResultPacket> getPacketType() {
-            return AddonPacketTypes.DARKMATTER_SHAPING_RESULT.get();
         }
     }
 }

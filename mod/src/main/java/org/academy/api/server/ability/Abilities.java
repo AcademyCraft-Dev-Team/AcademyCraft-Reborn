@@ -17,11 +17,6 @@ import java.util.concurrent.CompletableFuture;
 import java.util.function.Predicate;
 
 public interface Abilities {
-    interface Policy extends AbilityDescriptionFormatter.Policy {
-        boolean enabled();
-        boolean allowMentalTakeoverExtendedControls();
-    }
-
     void registerContext(ServerContext serverContext);
 
     ServerAbilities system(Entity entity);
@@ -53,4 +48,10 @@ public interface Abilities {
     AbilitySave readSave(String json);
 
     AbilityPlayerData readPlayer(String json);
+
+    interface Policy extends AbilityDescriptionFormatter.Policy {
+        boolean enabled();
+
+        boolean allowMentalTakeoverExtendedControls();
+    }
 }

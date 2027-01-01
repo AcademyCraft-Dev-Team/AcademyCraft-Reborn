@@ -26,14 +26,7 @@ import org.academy.internal.common.world.level.block.MultiBlock;
 import org.academy.internal.common.world.level.material.Fluids;
 import org.jspecify.annotations.Nullable;
 
-import java.util.ArrayList;
-import java.util.HashMap;
-import java.util.HashSet;
-import java.util.LinkedHashMap;
-import java.util.List;
-import java.util.Map;
-import java.util.Optional;
-import java.util.Set;
+import java.util.*;
 
 final class ImaginaryDistrictTemplatePiece extends StructurePiece {
     private static final int APPROACH_LENGTH = 10;
@@ -41,7 +34,7 @@ final class ImaginaryDistrictTemplatePiece extends StructurePiece {
     private final BlockPos origin;
     private final long seed;
     private final ImaginaryDistrictLayout.Plan plan;
-    private volatile @Nullable Optional<Map<ChunkPos, Slice>> slices;
+    private volatile @Nullable Map<ChunkPos, Slice> slices;
 
     ImaginaryDistrictTemplatePiece(BlockPos origin, long seed, ImaginaryDistrictLayout.Plan plan) {
         super(ImaginaryDistrictStructures.TEMPLATE_PIECE.get(), 0, bounds(plan));
@@ -71,6 +64,16 @@ final class ImaginaryDistrictTemplatePiece extends StructurePiece {
         return BoundingBox.encapsulatingBoxes(boxes).orElseThrow();
     }
 
+    private static void finish(Map<ChunkPos, Slice> slices, BlockPos pos, BlockState state) {
+        var slice = sliceAt(slices, pos);
+        slice.excavation.add(pos);
+        slice.finish.put(pos, state);
+    }
+
+    private static Slice sliceAt(Map<ChunkPos, Slice> slices, BlockPos pos) {
+        return slices.computeIfAbsent(new ChunkPos(pos.getX() >> 4, pos.getZ() >> 4), ignored -> new Slice());
+    }
+
     @Override
     protected void addAdditionalSaveData(StructurePieceSerializationContext context, CompoundTag tag) {
         tag.store("origin", BlockPos.CODEC, origin);
@@ -91,7 +94,7 @@ final class ImaginaryDistrictTemplatePiece extends StructurePiece {
         var chunk = level.getChunk(chunkPos.x(), chunkPos.z());
         if (chunk.getPersistedStatus().isOrAfter(ChunkStatus.FULL)
                 || chunk.hasData(AttachmentTypes.IMAGINARY_DISTRICT_FRAGMENT)) return;
-        var slice = slices(level).map(all -> all.get(chunkPos)).orElse(null);
+        var slice = slices(level).get(chunkPos);
         if (slice == null) return;
         for (var pos : slice.excavation) {
             var state = level.getBlockState(pos);
@@ -128,19 +131,22 @@ final class ImaginaryDistrictTemplatePiece extends StructurePiece {
         for (var base : pods) {
             var subjects = MultiBlock.getRotatedSubjectBlocks(base, plan.podFacing(), HibernationPodBlock.SUBJECT_BLOCKS);
             if (!level.isEmptyBlock(base) || !subjects.stream().allMatch(level::isEmptyBlock)) continue;
-            if (level.setBlock(base, state, Block.UPDATE_CLIENTS)) MultiBlock.setSubBlocks(level, base, state, subjects);
+            if (level.setBlock(base, state, Block.UPDATE_CLIENTS))
+                MultiBlock.setSubBlocks(level, base, state, subjects);
         }
     }
 
-    private Optional<Map<ChunkPos, Slice>> slices(WorldGenLevel level) {
+    private Map<ChunkPos, Slice> slices(WorldGenLevel level) {
         var result = slices;
         if (result != null) return result;
         synchronized (this) {
             result = slices;
             if (result == null) {
-                result = prepare(level);
+                var prepared = prepare(level);
+                result = prepared.orElseGet(Map::of);
                 slices = result;
-                if (result.isEmpty()) AcademyCraft.LOGGER.warn("Unable to load Imaginary District templates at {}", origin);
+                if (prepared.isEmpty())
+                    AcademyCraft.LOGGER.warn("Unable to load Imaginary District templates at {}", origin);
             }
             return result;
         }
@@ -218,16 +224,6 @@ final class ImaginaryDistrictTemplatePiece extends StructurePiece {
                 }
             }
         }
-    }
-
-    private static void finish(Map<ChunkPos, Slice> slices, BlockPos pos, BlockState state) {
-        var slice = sliceAt(slices, pos);
-        slice.excavation.add(pos);
-        slice.finish.put(pos, state);
-    }
-
-    private static Slice sliceAt(Map<ChunkPos, Slice> slices, BlockPos pos) {
-        return slices.computeIfAbsent(new ChunkPos(pos.getX() >> 4, pos.getZ() >> 4), ignored -> new Slice());
     }
 
     private static final class Slice {

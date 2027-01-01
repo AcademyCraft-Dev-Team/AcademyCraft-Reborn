@@ -38,7 +38,7 @@ abstract class MixinImaginaryDistrictBlockState {
             "getShape(Lnet/minecraft/world/level/BlockGetter;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/phys/shapes/CollisionContext;)Lnet/minecraft/world/phys/shapes/VoxelShape;"
     }, at = @At("HEAD"), cancellable = true)
     private void academy$templateShape(BlockGetter level, BlockPos pos, CollisionContext context,
-                                      CallbackInfoReturnable<VoxelShape> result) {
+                                       CallbackInfoReturnable<VoxelShape> result) {
         if (context instanceof EntityCollisionContext actor && actor.getEntity() != null
                 && !ImaginaryDistrictPhase.canPerceive(actor.getEntity())
                 && ImaginaryDistrictPhase.isTemplateBlock(level, pos)) result.setReturnValue(Shapes.empty());

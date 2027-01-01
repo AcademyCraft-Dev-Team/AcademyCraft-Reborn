@@ -4,11 +4,7 @@ import com.google.gson.JsonElement;
 import com.google.gson.JsonPrimitive;
 import org.jspecify.annotations.Nullable;
 
-import java.util.HashSet;
-import java.util.List;
-import java.util.Map;
-import java.util.Objects;
-import java.util.Optional;
+import java.util.*;
 import java.util.stream.Collectors;
 
 public record ProgramNodeEditorMetadata(
@@ -40,21 +36,6 @@ public record ProgramNodeEditorMetadata(
         this(defaultConfiguration, group, translationKey, portTranslationPrefix, true, Map.of());
     }
 
-    @Override
-    public JsonElement defaultConfiguration() {
-        return defaultConfiguration.deepCopy();
-    }
-
-    public List<ConfigurationOption> options(String field) {
-        return configurationOptions.getOrDefault(field, List.of());
-    }
-
-    public Optional<ConfigurationOption> selectedOption(String field, JsonElement value) {
-        if (!value.isJsonPrimitive()) return Optional.empty();
-        var primitive = value.getAsJsonPrimitive();
-        return options(field).stream().filter(option -> option.value().equals(primitive)).findFirst();
-    }
-
     private static List<ConfigurationOption> validatedOptions(
             String field,
             List<ConfigurationOption> options
@@ -80,6 +61,21 @@ public record ProgramNodeEditorMetadata(
             throw new IllegalArgumentException("Program editor " + name + " cannot be blank");
         }
         return value;
+    }
+
+    @Override
+    public JsonElement defaultConfiguration() {
+        return defaultConfiguration.deepCopy();
+    }
+
+    public List<ConfigurationOption> options(String field) {
+        return configurationOptions.getOrDefault(field, List.of());
+    }
+
+    public Optional<ConfigurationOption> selectedOption(String field, JsonElement value) {
+        if (!value.isJsonPrimitive()) return Optional.empty();
+        var primitive = value.getAsJsonPrimitive();
+        return options(field).stream().filter(option -> option.value().equals(primitive)).findFirst();
     }
 
     public enum Group {

@@ -6,22 +6,16 @@ import com.mojang.serialization.MapCodec;
 import net.minecraft.resources.Identifier;
 import org.academy.AcademyCraft;
 import org.academy.api.common.ability.program.*;
-import org.academy.api.common.structure.StructureRef;
 import org.academy.api.common.ability.program.compile.CompiledProgram;
+import org.academy.api.common.ability.program.registry.CommonProgramNodeIds;
+import org.academy.api.common.structure.StructureRef;
 import org.academy.internal.common.ability.program.compile.ProgramCompiler;
 import org.academy.internal.common.ability.program.registry.CommonProgramNodeCatalog;
-import org.academy.api.common.ability.program.registry.CommonProgramNodeIds;
 import org.academy.internal.common.ability.program.registry.ProgramNodeExecutor;
 import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.Test;
 
-import java.util.ArrayList;
-import java.util.HashMap;
-import java.util.List;
-import java.util.Map;
-import java.util.Optional;
-import java.util.Set;
-import java.util.UUID;
+import java.util.*;
 import java.util.concurrent.atomic.AtomicInteger;
 
 import static org.academy.internal.common.ability.program.registry.DeclaredProgramDefinitionFixture.assertCompiled;
@@ -34,6 +28,80 @@ class ProgramSamplingVmTest {
     private static final Identifier SOURCE = AcademyCraft.academy("test/sample/source");
     private static final Identifier CAPTURE = AcademyCraft.academy("test/sample/capture");
     private static final Identifier LOOP_CAPTURE = AcademyCraft.academy("test/sample/loop_capture");
+
+    private static ProgramGraph waitThenCaptureEntities() {
+        return new ProgramGraph(List.of(node(1, ENTRY), sample(ProgramValueTypes.ENTITY_SET), node(3, CAPTURE),
+                node(4, CommonProgramNodeIds.WAIT), node(5, SOURCE), threeTicks(6)), List.of(
+                edge(1, "flow", SAMPLE_ID, "flow"), edge(SAMPLE_ID, "flow", 4, "flow"),
+                edge(4, "flow", 3, "flow"), edge(5, "value", SAMPLE_ID, "value"),
+                edge(SAMPLE_ID, "value", 3, "value"), edge(6, "value", 4, "ticks")));
+    }
+
+    private static ProgramGraph.Node node(int id, Identifier type) {
+        return new ProgramGraph.Node(id, type, 1, new JsonObject());
+    }
+
+    private static ProgramGraph.Node sample(ProgramValueType type) {
+        var configuration = new JsonObject();
+        configuration.addProperty("type", type.id().toString());
+        return new ProgramGraph.Node(SAMPLE_ID, CommonProgramNodeIds.SAMPLE_VALUE, 1, configuration);
+    }
+
+    private static ProgramGraph.Node threeTicks(int id) {
+        var configuration = new JsonObject();
+        configuration.addProperty("value", 3);
+        return new ProgramGraph.Node(id, CommonProgramNodeIds.INTEGER_CONSTANT, 1, configuration);
+    }
+
+    private static ProgramGraph.Edge edge(int from, String output, int to, String input) {
+        return new ProgramGraph.Edge(new ProgramGraph.Endpoint(from, output), new ProgramGraph.Endpoint(to, input));
+    }
+
+    private static ProgramPortDefinition flowInput() {
+        return new ProgramPortDefinition("flow", ProgramValueTypes.FLOW, true, Integer.MAX_VALUE);
+    }
+
+    private static ProgramPortDefinition flowOutput(String port) {
+        return new ProgramPortDefinition(port, ProgramValueTypes.FLOW, false, 1);
+    }
+
+    private static ProgramPortDefinition input(ProgramValueType type) {
+        return ProgramPortDefinition.requiredInput("value", type);
+    }
+
+    private static ProgramNodeType<Boolean> type(ProgramNodeRole role, ProgramNodeSchema schema) {
+        return new ProgramNodeType<>() {
+            @Override
+            public Codec<Boolean> configurationCodec() {
+                return MapCodec.unit(false).codec();
+            }
+
+            @Override
+            public int schemaVersion() {
+                return 1;
+            }
+
+            @Override
+            public ProgramNodeRole role() {
+                return role;
+            }
+
+            @Override
+            public ProgramNodePurity purity() {
+                return role == ProgramNodeRole.QUERY ? ProgramNodePurity.WORLD_QUERY : ProgramNodePurity.STATE;
+            }
+
+            @Override
+            public ProgramNodeScope scope() {
+                return ProgramNodeScope.COMMON;
+            }
+
+            @Override
+            public ProgramNodeSchema schema(Boolean configuration) {
+                return schema;
+            }
+        };
+    }
 
     @Test
     void sampleSurvivesMultipleActionsAndWaitWithoutReevaluatingItsSource() {
@@ -203,16 +271,33 @@ class ProgramSamplingVmTest {
         var valid = new AtomicInteger(1);
         var validations = new AtomicInteger();
         ProgramTargetResolver resolver = new ProgramTargetResolver() {
-            @Override public boolean isStructureValid(ProgramStructureReference candidate) {
+            @Override
+            public boolean isStructureValid(ProgramStructureReference candidate) {
                 assertSame(reference, candidate);
                 validations.incrementAndGet();
                 return valid.get() == 1;
             }
-            @Override public Optional<ProgramWorldPosition> positionOf(@Nullable Object reference) { return Optional.empty(); }
-            @Override public Optional<ProgramDirection> lookDirectionOf(@Nullable Object reference) { return Optional.empty(); }
-            @Override public List<?> entitiesAround(ProgramWorldPosition center, double radius) { return List.of(); }
-            @Override public Optional<ProgramBlockPosition> raycastBlock(ProgramWorldPosition origin,
-                    ProgramDirection direction, double maximumDistance) { return Optional.empty(); }
+
+            @Override
+            public Optional<ProgramWorldPosition> positionOf(@Nullable Object reference) {
+                return Optional.empty();
+            }
+
+            @Override
+            public Optional<ProgramDirection> lookDirectionOf(@Nullable Object reference) {
+                return Optional.empty();
+            }
+
+            @Override
+            public List<?> entitiesAround(ProgramWorldPosition center, double radius) {
+                return List.of();
+            }
+
+            @Override
+            public Optional<ProgramBlockPosition> raycastBlock(ProgramWorldPosition origin,
+                                                               ProgramDirection direction, double maximumDistance) {
+                return Optional.empty();
+            }
         };
         var graph = new ProgramGraph(List.of(node(1, ENTRY), sample(ProgramValueTypes.STRUCTURE_REFERENCE),
                 node(3, CAPTURE), node(4, CommonProgramNodeIds.WAIT), node(5, CAPTURE), node(6, SOURCE),
@@ -229,59 +314,6 @@ class ProgramSamplingVmTest {
         assertEquals(ProgramVmResult.Status.COMPLETED, session.run(3, 100, fixture::executor, frame).status());
         assertEquals(List.of(true, false), seen);
         assertEquals(2, validations.get());
-    }
-
-    private static ProgramGraph waitThenCaptureEntities() {
-        return new ProgramGraph(List.of(node(1, ENTRY), sample(ProgramValueTypes.ENTITY_SET), node(3, CAPTURE),
-                node(4, CommonProgramNodeIds.WAIT), node(5, SOURCE), threeTicks(6)), List.of(
-                edge(1, "flow", SAMPLE_ID, "flow"), edge(SAMPLE_ID, "flow", 4, "flow"),
-                edge(4, "flow", 3, "flow"), edge(5, "value", SAMPLE_ID, "value"),
-                edge(SAMPLE_ID, "value", 3, "value"), edge(6, "value", 4, "ticks")));
-    }
-
-    private static ProgramGraph.Node node(int id, Identifier type) {
-        return new ProgramGraph.Node(id, type, 1, new JsonObject());
-    }
-
-    private static ProgramGraph.Node sample(ProgramValueType type) {
-        var configuration = new JsonObject();
-        configuration.addProperty("type", type.id().toString());
-        return new ProgramGraph.Node(SAMPLE_ID, CommonProgramNodeIds.SAMPLE_VALUE, 1, configuration);
-    }
-
-    private static ProgramGraph.Node threeTicks(int id) {
-        var configuration = new JsonObject();
-        configuration.addProperty("value", 3);
-        return new ProgramGraph.Node(id, CommonProgramNodeIds.INTEGER_CONSTANT, 1, configuration);
-    }
-
-    private static ProgramGraph.Edge edge(int from, String output, int to, String input) {
-        return new ProgramGraph.Edge(new ProgramGraph.Endpoint(from, output), new ProgramGraph.Endpoint(to, input));
-    }
-
-    private static ProgramPortDefinition flowInput() {
-        return new ProgramPortDefinition("flow", ProgramValueTypes.FLOW, true, Integer.MAX_VALUE);
-    }
-
-    private static ProgramPortDefinition flowOutput(String port) {
-        return new ProgramPortDefinition(port, ProgramValueTypes.FLOW, false, 1);
-    }
-
-    private static ProgramPortDefinition input(ProgramValueType type) {
-        return ProgramPortDefinition.requiredInput("value", type);
-    }
-
-    private static ProgramNodeType<Boolean> type(ProgramNodeRole role, ProgramNodeSchema schema) {
-        return new ProgramNodeType<>() {
-            @Override public Codec<Boolean> configurationCodec() { return MapCodec.unit(false).codec(); }
-            @Override public int schemaVersion() { return 1; }
-            @Override public ProgramNodeRole role() { return role; }
-            @Override public ProgramNodePurity purity() {
-                return role == ProgramNodeRole.QUERY ? ProgramNodePurity.WORLD_QUERY : ProgramNodePurity.STATE;
-            }
-            @Override public ProgramNodeScope scope() { return ProgramNodeScope.COMMON; }
-            @Override public ProgramNodeSchema schema(Boolean configuration) { return schema; }
-        };
     }
 
     private static final class Fixture {

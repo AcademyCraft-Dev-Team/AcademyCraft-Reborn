@@ -13,7 +13,8 @@ import java.util.Map;
 import static org.junit.jupiter.api.Assertions.*;
 
 class NativePhysicsArtifactTest {
-    @TempDir Path directory;
+    @TempDir
+    Path directory;
 
     @Test
     void detectsAllSupportedPlatformTargetsAndLibraryNames() throws IOException {
@@ -141,8 +142,7 @@ class NativePhysicsArtifactTest {
         assertEquals(convention.resolve(libraryName).toRealPath(), conventional.library());
 
         var fromEnvironment = NativePhysicsArtifact.resolve(name -> null, name -> switch (name) {
-            case NativePhysicsArtifact.LIBRARY_ENVIRONMENT ->
-                    environmentHome.resolve(libraryName).toString();
+            case NativePhysicsArtifact.LIBRARY_ENVIRONMENT -> environmentHome.resolve(libraryName).toString();
             case NativePhysicsArtifact.MANIFEST_ENVIRONMENT ->
                     environmentHome.resolve(NativePhysicsArtifact.MANIFEST_FILE_NAME).toString();
             default -> null;
@@ -155,8 +155,7 @@ class NativePhysicsArtifactTest {
                     propertyHome.resolve(NativePhysicsArtifact.MANIFEST_FILE_NAME).toString();
             default -> null;
         }, name -> switch (name) {
-            case NativePhysicsArtifact.LIBRARY_ENVIRONMENT ->
-                    environmentHome.resolve(libraryName).toString();
+            case NativePhysicsArtifact.LIBRARY_ENVIRONMENT -> environmentHome.resolve(libraryName).toString();
             case NativePhysicsArtifact.MANIFEST_ENVIRONMENT ->
                     environmentHome.resolve(NativePhysicsArtifact.MANIFEST_FILE_NAME).toString();
             default -> null;

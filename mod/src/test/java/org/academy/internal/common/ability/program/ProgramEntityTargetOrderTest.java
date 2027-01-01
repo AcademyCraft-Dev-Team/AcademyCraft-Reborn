@@ -2,12 +2,7 @@ package org.academy.internal.common.ability.program;
 
 import org.junit.jupiter.api.Test;
 
-import java.util.ArrayList;
-import java.util.Collections;
-import java.util.Comparator;
-import java.util.List;
-import java.util.Random;
-import java.util.UUID;
+import java.util.*;
 import java.util.concurrent.atomic.AtomicInteger;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -42,7 +37,8 @@ class ProgramEntityTargetOrderTest {
         var higher = new Candidate("higher", new UUID(0, 2));
         var calls = new AtomicInteger();
         var result = ProgramEntityTargetOrder.sortedLimit(List.of(higher, first, second), 2, value -> {
-            calls.incrementAndGet(); return value.uuid;
+            calls.incrementAndGet();
+            return value.uuid;
         });
         assertEquals(List.of(first, second), result);
         assertEquals(3, calls.get(), "Only the current call's candidates should be sampled, once each");
@@ -64,13 +60,16 @@ class ProgramEntityTargetOrderTest {
         var value = UUID.randomUUID();
         var calls = new AtomicInteger();
         assertEquals(List.of(), ProgramEntityTargetOrder.sortedLimit(List.<UUID>of(), 128, id -> {
-            calls.incrementAndGet(); return id;
+            calls.incrementAndGet();
+            return id;
         }));
         assertEquals(List.of(value), ProgramEntityTargetOrder.sortedLimit(List.of(value), 128, id -> {
-            calls.incrementAndGet(); return id;
+            calls.incrementAndGet();
+            return id;
         }));
         assertEquals(List.of(), ProgramEntityTargetOrder.sortedLimit(List.of(value, value), 0, id -> {
-            calls.incrementAndGet(); return id;
+            calls.incrementAndGet();
+            return id;
         }));
         assertEquals(0, calls.get());
     }
@@ -78,7 +77,15 @@ class ProgramEntityTargetOrderTest {
     private static final class Candidate {
         private final String label;
         private UUID uuid;
-        private Candidate(String label, UUID uuid) { this.label = label; this.uuid = uuid; }
-        @Override public String toString() { return label; }
+
+        private Candidate(String label, UUID uuid) {
+            this.label = label;
+            this.uuid = uuid;
+        }
+
+        @Override
+        public String toString() {
+            return label;
+        }
     }
 }

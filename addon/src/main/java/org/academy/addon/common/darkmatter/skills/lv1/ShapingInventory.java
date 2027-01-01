@@ -12,7 +12,8 @@ import java.util.List;
 import java.util.function.BooleanSupplier;
 
 final class ShapingInventory {
-    private ShapingInventory() {}
+    private ShapingInventory() {
+    }
 
     static Result deliver(Inventory inventory, List<ItemStack> outputs, int batches,
                           boolean liquid, BooleanSupplier pay) {

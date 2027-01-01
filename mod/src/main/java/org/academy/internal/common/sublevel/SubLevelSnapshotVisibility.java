@@ -7,7 +7,8 @@ public final class SubLevelSnapshotVisibility {
     public static final double ENTER_DISTANCE = 256;
     public static final double LEAVE_DISTANCE = 272;
 
-    private SubLevelSnapshotVisibility() {}
+    private SubLevelSnapshotVisibility() {
+    }
 
     public static boolean interested(Vec3 viewer, AABB bounds, boolean tracked) {
         double x = Math.max(bounds.minX - viewer.x, Math.max(0, viewer.x - bounds.maxX));

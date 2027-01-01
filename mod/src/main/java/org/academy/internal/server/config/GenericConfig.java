@@ -17,6 +17,39 @@ import java.util.List;
 public class GenericConfig {
     public static final String KEY = "generic";
     private static volatile boolean hackAllDamageVitalSuppressionEnabled;
+    @SerializedName("general")
+    public final GeneralSettings general = new GeneralSettings();
+    @SerializedName("worldgen")
+    public final WorldgenSettings worldgen = new WorldgenSettings();
+    @SerializedName("friendlyFire")
+    public final FriendlyFireSettings friendlyFire = new FriendlyFireSettings();
+    @SerializedName("structureRestoration")
+    public final StructureRestorationSettings structureRestoration = new StructureRestorationSettings();
+    @SerializedName("misakaCpPerMsk")
+    public float misakaCpPerMsk = 2.0f;
+    @SerializedName("misakaRelayLaserDrainPerTick")
+    public int misakaRelayLaserDrainPerTick = 2000;
+    @SerializedName("misakaRelayHyperDrainMultiplier")
+    public int misakaRelayHyperDrainMultiplier = 2;
+    public int misakaRelayEnergyTransferPerTick = 4000;
+    public int misakaRelayEnergyHyperMultiplier = 4;
+    public int misakaEquipmentChargePerTick = 1000;
+    @SerializedName("misakaRelayCrashTicks")
+    public int misakaRelayCrashTicks = 6000;
+    @SerializedName("misakaRelayCrashExplosionPower")
+    public float misakaRelayCrashExplosionPower = 5.0f;
+    @SerializedName("misakaRelayOrbitHeight")
+    public int misakaRelayOrbitHeight = 1000;
+    @SerializedName("misakaRelayLaunchTicks")
+    public int misakaRelayLaunchTicks = 1200;
+    @SerializedName("misakaActiveNetworkCooldownTicks")
+    public int misakaActiveNetworkCooldownTicks = 0;
+    @SerializedName("misakaOrbitalStrikeMskCost")
+    public float misakaOrbitalStrikeMskCost = 200.0f;
+    @SerializedName("misakaOrbitalStrikeChargeRateMskPerSec")
+    public float misakaOrbitalStrikeChargeRateMskPerSec = 200.0f;
+    @SerializedName("misakaOrbitalStrikeChargeNeedMsk")
+    public float misakaOrbitalStrikeChargeNeedMsk = 1000.0f;
 
     public static boolean isHackAllDamageVitalSuppressionEnabled() {
         return hackAllDamageVitalSuppressionEnabled;
@@ -26,55 +59,25 @@ public class GenericConfig {
         hackAllDamageVitalSuppressionEnabled = enabled;
     }
 
-    @SerializedName("general")
-    public final GeneralSettings general = new GeneralSettings();
-
-    @SerializedName("worldgen")
-    public final WorldgenSettings worldgen = new WorldgenSettings();
-
-    @SerializedName("friendlyFire")
-    public final FriendlyFireSettings friendlyFire = new FriendlyFireSettings();
-
-    @SerializedName("structureRestoration")
-    public final StructureRestorationSettings structureRestoration = new StructureRestorationSettings();
-
-    public static class StructureRestorationSettings {
-        public boolean enabled = true;
-        public boolean allowOfflineOwners = true;
-        public int restTicks = 100;
-        public int checkIntervalTicks = 20;
-        public int candidatesPerTick = 4;
-        public int retryTicks = 100;
+    private static boolean missingGeneralKey(JsonObject root, String key) {
+        return !sectionHas(root, "general", key);
     }
 
-    public static class GeneralSettings {
-
-        @SerializedName("blockDestruction")
-        public boolean blockDestruction = true;
-
-        @SerializedName("pvp")
-        public boolean pvp = true;
-
-        @SerializedName("devMode")
-        public boolean devMode = false;
-
-        @SerializedName("hackAllDamageVitalSuppression")
-        public boolean hackAllDamageVitalSuppression = false;
-
-        @SerializedName("reflectionTagPrefixes")
-        public final List<String> reflectionTagPrefixes = new ArrayList<>(List.of("*"));
+    private static boolean worldgenHas(JsonObject root) {
+        return sectionHas(root, "worldgen", "generateImagPhaseLakes");
     }
 
-    public static class WorldgenSettings {
-
-        @SerializedName("generateImagPhaseLakes")
-        public boolean generateImagPhaseLakes = true;
+    private static boolean friendlyFireHas(JsonObject root) {
+        return sectionHas(root, "friendlyFire", "ctaWhitelist");
     }
 
-    public static class FriendlyFireSettings {
+    private static boolean sectionHas(JsonObject root, String section, String key) {
+        var object = objectAt(root, section);
+        return object != null && object.has(key);
+    }
 
-        @SerializedName("ctaWhitelist")
-        public final List<String> ctaWhitelist = new ArrayList<>();
+    private static @Nullable JsonObject objectAt(JsonObject root, String name) {
+        return root.has(name) && root.get(name).isJsonObject() ? root.getAsJsonObject(name) : null;
     }
 
     void migrateLegacyKeys(JsonObject root) {
@@ -104,25 +107,39 @@ public class GenericConfig {
         }
     }
 
-    private static boolean missingGeneralKey(JsonObject root, String key) {
-        return !sectionHas(root, "general", key);
+    public static class StructureRestorationSettings {
+        public boolean enabled = true;
+        public boolean allowOfflineOwners = true;
+        public int restTicks = 100;
+        public int checkIntervalTicks = 20;
+        public int candidatesPerTick = 4;
+        public int retryTicks = 100;
     }
 
-    private static boolean worldgenHas(JsonObject root) {
-        return sectionHas(root, "worldgen", "generateImagPhaseLakes");
+    public static class GeneralSettings {
+
+        @SerializedName("reflectionTagPrefixes")
+        public final List<String> reflectionTagPrefixes = new ArrayList<>(List.of("*"));
+        @SerializedName("blockDestruction")
+        public boolean blockDestruction = true;
+        @SerializedName("pvp")
+        public boolean pvp = true;
+        @SerializedName("devMode")
+        public boolean devMode = false;
+        @SerializedName("hackAllDamageVitalSuppression")
+        public boolean hackAllDamageVitalSuppression = false;
     }
 
-    private static boolean friendlyFireHas(JsonObject root) {
-        return sectionHas(root, "friendlyFire", "ctaWhitelist");
+    public static class WorldgenSettings {
+
+        @SerializedName("generateImagPhaseLakes")
+        public boolean generateImagPhaseLakes = true;
     }
 
-    private static boolean sectionHas(JsonObject root, String section, String key) {
-        var object = objectAt(root, section);
-        return object != null && object.has(key);
-    }
+    public static class FriendlyFireSettings {
 
-    private static @Nullable JsonObject objectAt(JsonObject root, String name) {
-        return root.has(name) && root.get(name).isJsonObject() ? root.getAsJsonObject(name) : null;
+        @SerializedName("ctaWhitelist")
+        public final List<String> ctaWhitelist = new ArrayList<>();
     }
 
     public static final class Action implements TypeHandler<GenericConfig> {
@@ -167,44 +184,5 @@ public class GenericConfig {
             return GenericConfig.class;
         }
     }
-
-    @SerializedName("misakaCpPerMsk")
-    public float misakaCpPerMsk = 2.0f;
-
-    @SerializedName("misakaRelayLaserDrainPerTick")
-    public int misakaRelayLaserDrainPerTick = 2000;
-
-    @SerializedName("misakaRelayHyperDrainMultiplier")
-    public int misakaRelayHyperDrainMultiplier = 2;
-
-    public int misakaRelayEnergyTransferPerTick = 4000;
-
-    public int misakaRelayEnergyHyperMultiplier = 4;
-
-    public int misakaEquipmentChargePerTick = 1000;
-
-    @SerializedName("misakaRelayCrashTicks")
-    public int misakaRelayCrashTicks = 6000;
-
-    @SerializedName("misakaRelayCrashExplosionPower")
-    public float misakaRelayCrashExplosionPower = 5.0f;
-
-    @SerializedName("misakaRelayOrbitHeight")
-    public int misakaRelayOrbitHeight = 1000;
-
-    @SerializedName("misakaRelayLaunchTicks")
-    public int misakaRelayLaunchTicks = 1200;
-
-    @SerializedName("misakaActiveNetworkCooldownTicks")
-    public int misakaActiveNetworkCooldownTicks = 0;
-
-    @SerializedName("misakaOrbitalStrikeMskCost")
-    public float misakaOrbitalStrikeMskCost = 200.0f;
-
-    @SerializedName("misakaOrbitalStrikeChargeRateMskPerSec")
-    public float misakaOrbitalStrikeChargeRateMskPerSec = 200.0f;
-
-    @SerializedName("misakaOrbitalStrikeChargeNeedMsk")
-    public float misakaOrbitalStrikeChargeNeedMsk = 1000.0f;
 
 }

@@ -33,12 +33,12 @@ import net.neoforged.neoforge.registries.RegisterEvent;
 import org.academy.AcademyCraft;
 import org.academy.api.common.damage.LawDetonationDamageSource;
 import org.academy.api.common.damage.SkillDamageSource;
+import org.academy.api.common.gametest.GameTestData;
 import org.academy.api.server.entity.SimulatedLivingDeathEvent;
 import org.academy.internal.common.ability.Skills;
 import org.academy.internal.common.entitycontrol.EntityControlApi;
 import org.academy.internal.common.entitycontrol.HealthOffsetAccess;
 import org.academy.internal.common.entitycontrol.TrueHealthOffsetRuntime;
-import org.academy.api.common.gametest.GameTestData;
 import org.academy.internal.common.world.damagesource.DamageTypes;
 import org.academy.internal.common.world.damagesource.SkillDamageUtil;
 import org.academy.internal.server.entity.CommittedDeathNotifications;
@@ -208,7 +208,7 @@ public final class TrueHealthOffsetGameTests {
                 .noneMatch(method -> method.getName().contains("academy$inlineOffsetRead"));
         helper.assertTrue(inlined == enhanced, "Only the optional coremod should inline the health helper");
         helper.assertTrue(Arrays.stream(AttachmentType.class.getFields())
-                .anyMatch(field -> field.getName().equals("defaultValueSupplier")),
+                        .anyMatch(field -> field.getName().equals("defaultValueSupplier")),
                 "The attachment default supplier must be public at runtime");
 
         var missed = helper.spawn(EntityTypes.COW, 13, 2, 3);

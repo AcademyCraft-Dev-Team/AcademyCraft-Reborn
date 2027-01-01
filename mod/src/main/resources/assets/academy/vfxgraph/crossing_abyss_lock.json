@@ -10,10 +10,34 @@
       "default": {
         "type": "CURVE",
         "curve": [
-          {"t": 0, "v": 0.12, "it": 0, "ot": 0, "i": "SMOOTH"},
-          {"t": 0.25, "v": 0.88, "it": 0, "ot": 0, "i": "SMOOTH"},
-          {"t": 0.88, "v": 0.96, "it": 0, "ot": 0, "i": "SMOOTH"},
-          {"t": 1, "v": 0, "it": 0, "ot": 0, "i": "SMOOTH"}
+          {
+            "t": 0,
+            "v": 0.12,
+            "it": 0,
+            "ot": 0,
+            "i": "SMOOTH"
+          },
+          {
+            "t": 0.25,
+            "v": 0.88,
+            "it": 0,
+            "ot": 0,
+            "i": "SMOOTH"
+          },
+          {
+            "t": 0.88,
+            "v": 0.96,
+            "it": 0,
+            "ot": 0,
+            "i": "SMOOTH"
+          },
+          {
+            "t": 1,
+            "v": 0,
+            "it": 0,
+            "ot": 0,
+            "i": "SMOOTH"
+          }
         ]
       }
     }
@@ -175,11 +199,23 @@
   ],
   "operators": [],
   "flow": [
-    {"from": "spawn", "to": "init"},
-    {"from": "init", "to": "update"},
-    {"from": "update", "to": "output"}
+    {
+      "from": "spawn",
+      "to": "init"
+    },
+    {
+      "from": "init",
+      "to": "update"
+    },
+    {
+      "from": "update",
+      "to": "output"
+    }
   ],
   "blockFlows": [],
   "dataEdges": [],
-  "outputs": ["out_dark", "out_silver"]
+  "outputs": [
+    "out_dark",
+    "out_silver"
+  ]
 }

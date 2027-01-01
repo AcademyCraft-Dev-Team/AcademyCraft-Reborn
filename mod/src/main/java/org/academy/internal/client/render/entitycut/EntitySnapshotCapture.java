@@ -17,23 +17,28 @@ import java.util.Optional;
 public final class EntitySnapshotCapture {
     private static final List<EntityVisualSnapshotProvider> PROVIDERS = new ArrayList<>();
     private static final VanillaEntitySnapshot VANILLA = new VanillaEntitySnapshot();
-    private EntitySnapshotCapture() {}
 
-    public static void register(EntityVisualSnapshotProvider provider) { PROVIDERS.add(Objects.requireNonNull(provider)); }
+    private EntitySnapshotCapture() {
+    }
+
+    public static void register(EntityVisualSnapshotProvider provider) {
+        PROVIDERS.add(Objects.requireNonNull(provider));
+    }
 
     public static Optional<EntityVisualSnapshot> capture(LivingEntity entity, float partialTick) {
-        var custom = custom(entity,partialTick);
+        var custom = custom(entity, partialTick);
         if (custom.isPresent()) {
             var grid = entity.getExistingDataOrNull(AttachmentTypes.LIVING_EROSION.get());
             if (grid == null) return custom;
             var raw = custom.get();
             var mesh = AnimatedMaterialSurface.animate(entity, raw.mesh(),
-                    LivingErosion.Frame.of(entity,partialTick),grid,
-                    EntityMaterialProfiles.original(entity), (double)entity.level().getGameTime() + partialTick);
-            return Optional.of(new EntityVisualSnapshot(mesh,raw.materials(),raw.origin(),raw.velocity(),raw.omittedSubmissions()));
+                    LivingErosion.Frame.of(entity, partialTick), grid,
+                    EntityMaterialProfiles.original(entity), (double) entity.level().getGameTime() + partialTick);
+            return Optional.of(new EntityVisualSnapshot(mesh, raw.materials(), raw.origin(), raw.velocity(), raw.omittedSubmissions()));
         }
-        try { return VANILLA.capture(entity, partialTick); }
-        catch (RuntimeException | LinkageError failure) {
+        try {
+            return VANILLA.capture(entity, partialTick);
+        } catch (RuntimeException | LinkageError failure) {
             AcademyCraft.LOGGER.debug("Entity visual capture unavailable for {}", entity.getType(), failure);
             return Optional.empty();
         }

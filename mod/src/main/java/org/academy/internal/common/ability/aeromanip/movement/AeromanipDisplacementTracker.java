@@ -36,10 +36,10 @@ public final class AeromanipDisplacementTracker {
     static final int SETTLEMENT_INTERVAL_TICKS = 10;
     static final double DISTANCE_PER_DAMAGE_STEP = 0.2;
     static final float DAMAGE_PER_DISTANCE_STEP = 2.0f;
-    private static final double DAMAGE_PER_BLOCKED_BLOCK = 2.0;
     static final float INITIAL_DAMAGE = 2.0f;
     static final float MAX_SETTLEMENT_DAMAGE = 20.0f;
     static final int INITIAL_HIT_INTERVAL_TICKS = 20;
+    private static final double DAMAGE_PER_BLOCKED_BLOCK = 2.0;
     private static final Map<LivingEntity, Long> INITIAL_HITS = new WeakHashMap<>();
     private static final double MOTION_EPSILON_SQUARED = 1.0e-8;
     private static final Map<UUID, Ticket> TICKETS = new HashMap<>();
@@ -235,7 +235,7 @@ public final class AeromanipDisplacementTracker {
         var applied = cutPlane == null
                 ? SkillDamageUtil.applyDirect(owner.level(), target, source, damage)
                 : EntityCutEffects.apply(target, cutPlane,
-                        () -> SkillDamageUtil.applyDirect(owner.level(), target, source, damage));
+                () -> SkillDamageUtil.applyDirect(owner.level(), target, source, damage));
         if (!applied) return false;
         var center = target.position().add(0.0, target.getBbHeight() * 0.5, 0.0);
         AeromanipVfx.burst(owner.level(), center, collision ? 1.2 : 0.65);

@@ -10,6 +10,10 @@ class PlasmaVisualPositionTest {
     private static final Vec3 ORIGIN = FOCUS.add(0, -31, -6);
     private static final Vec3 TARGET = FOCUS.add(100, 0, 0);
 
+    private static SkillVfxState.Plasma snapshot(float progress, boolean launched, int delay, float tickRate) {
+        return new SkillVfxState.Plasma(FOCUS, ORIGIN, TARGET, progress, 2.5f, delay, launched, tickRate, 1f / 240f);
+    }
+
     @Test
     void chargingAndReadyFocusUseSnapshotPositionFromFirstFrame() {
         for (var progress : new float[]{0, 0.5f, 1}) {
@@ -50,9 +54,5 @@ class PlasmaVisualPositionTest {
         var state = new SkillVfxState.Plasma(FOCUS, ORIGIN, FOCUS, 1, 2.5f, 0, true, 1, 0);
         assertEquals(FOCUS, state.positionAt(0));
         assertEquals(FOCUS, state.positionAt(25));
-    }
-
-    private static SkillVfxState.Plasma snapshot(float progress, boolean launched, int delay, float tickRate) {
-        return new SkillVfxState.Plasma(FOCUS, ORIGIN, TARGET, progress, 2.5f, delay, launched, tickRate, 1f / 240f);
     }
 }

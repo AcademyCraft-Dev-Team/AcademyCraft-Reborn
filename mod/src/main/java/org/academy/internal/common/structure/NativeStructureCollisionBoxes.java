@@ -15,7 +15,8 @@ public final class NativeStructureCollisionBoxes {
     private static final double EPSILON = 1.0E-7;
     private static final double ALIGNMENT_EPSILON = 1.0E-6;
 
-    private NativeStructureCollisionBoxes() {}
+    private NativeStructureCollisionBoxes() {
+    }
 
     public static List<AABB> localBoxes(NativeStructureView view) {
         var boxes = new ArrayList<AABB>();

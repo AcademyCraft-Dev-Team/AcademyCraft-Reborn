@@ -1,7 +1,8 @@
 package org.academy.internal.client.gui.screen
 
 import net.minecraft.network.chat.Component
-import org.academy.api.client.gui.dsl.*
+import org.academy.api.client.gui.dsl.lp
+import org.academy.api.client.gui.dsl.text
 import org.academy.api.client.gui.util.infoRow
 import org.academy.api.client.gui.widget.Widget
 import org.academy.api.client.gui.widget.WidgetContainer
@@ -30,6 +31,7 @@ internal fun WidgetContainer.generationRows(energy: EnergyMenuData, inactive: St
     val missing = energyLabel(inactive)
     val status = text("", "generation_status") {
         lp { paddingLeft(8f) }
+
         textSize = 7f
     }
     return {

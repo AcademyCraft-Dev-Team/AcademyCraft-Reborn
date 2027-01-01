@@ -16,8 +16,8 @@ public abstract class AeromanipChargeContext extends ServerContext {
     private final long startGameTime;
     private final AbilityResourceUsage usageLease;
     private final ChargeTickListener chargeTickListener = new ChargeTickListener();
-    private AeromanipChargeTier lastTier = AeromanipChargeTier.INSTANT;
     private final long gesture;
+    private AeromanipChargeTier lastTier = AeromanipChargeTier.INSTANT;
     private boolean ended;
     private boolean released;
 
@@ -34,6 +34,12 @@ public abstract class AeromanipChargeContext extends ServerContext {
         usageLease = Aeromanip.resourceService()
                 .beginUse(player);
         AeromanipChargeSync.send(player, gesture, chargeTier(), false);
+    }
+
+    public static long elapsedTicks(long startGameTime, long currentGameTime) {
+        if (currentGameTime <= startGameTime) return 0L;
+        var elapsed = currentGameTime - startGameTime;
+        return elapsed < 0L ? Long.MAX_VALUE : elapsed;
     }
 
     public final long chargeTicks() {
@@ -124,11 +130,5 @@ public abstract class AeromanipChargeContext extends ServerContext {
         public void onTick(ServerTickEvent.Pre ignored) {
             onChargeTick();
         }
-    }
-
-    public static long elapsedTicks(long startGameTime, long currentGameTime) {
-        if (currentGameTime <= startGameTime) return 0L;
-        var elapsed = currentGameTime - startGameTime;
-        return elapsed < 0L ? Long.MAX_VALUE : elapsed;
     }
 }

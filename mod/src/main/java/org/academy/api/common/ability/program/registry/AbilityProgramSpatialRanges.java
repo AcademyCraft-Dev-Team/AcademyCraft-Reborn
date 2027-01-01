@@ -2,8 +2,8 @@ package org.academy.api.common.ability.program.registry;
 
 import net.minecraft.resources.Identifier;
 import org.academy.AcademyCraft;
-import org.academy.api.common.ability.program.ProgramSpatialLimits;
 import org.academy.api.common.ability.AbilityCategoryNames;
+import org.academy.api.common.ability.program.ProgramSpatialLimits;
 
 import java.util.Map;
 import java.util.Objects;

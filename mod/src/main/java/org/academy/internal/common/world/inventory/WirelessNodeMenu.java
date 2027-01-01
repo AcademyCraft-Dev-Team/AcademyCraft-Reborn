@@ -44,6 +44,10 @@ public final class WirelessNodeMenu extends EnergyMenu {
         }
     }
 
+    public WirelessNodeMenu(int id, Inventory playerInventory) {
+        this(id, playerInventory, ContainerLevelAccess.NULL, new SimpleContainer(2));
+    }
+
     @Override
     public void broadcastChanges() {
         syncPermission();
@@ -73,10 +77,6 @@ public final class WirelessNodeMenu extends EnergyMenu {
         var side = sides[id];
         node.setFaceMode(side, node.faceMode(side).next());
         return true;
-    }
-
-    public WirelessNodeMenu(int id, Inventory playerInventory) {
-        this(id, playerInventory, ContainerLevelAccess.NULL, new SimpleContainer(2));
     }
 
     public ItemStack quickMoveStack(Player pPlayer, int index) {

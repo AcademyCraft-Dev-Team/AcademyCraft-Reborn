@@ -83,7 +83,14 @@ internal fun buildReflectionFilterLayout(width: Int, height: Int, guideWidth: In
     val done = Rect(inner.right - doneWidth, footerRule.y + 4, doneWidth, 20)
     val title = inner.copy(y = panel.y + 6, height = 10)
     val footer = Rect(inner.x, done.y, (done.x - inner.x - 6).coerceAtLeast(0), done.height)
-    if (panelWidth < 232 || panelHeight < 184) return ReflectionFilterLayout(panel, title, headerRule, footerRule, done, footer)
+    if (panelWidth < 232 || panelHeight < 184) return ReflectionFilterLayout(
+        panel,
+        title,
+        headerRule,
+        footerRule,
+        done,
+        footer
+    )
 
     val narrow = panelWidth < 390
     val bodyRule = panel.copy(y = panel.y + 77, height = 1)

@@ -12,6 +12,21 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 final class ImaginaryDistrictFragmentLayoutTest {
+    private static Set<BlockPos> flood(Set<BlockPos> columns) {
+        var reached = new HashSet<BlockPos>();
+        var queue = new ArrayDeque<BlockPos>();
+        queue.add(BlockPos.ZERO);
+        reached.add(BlockPos.ZERO);
+        while (!queue.isEmpty()) {
+            var current = queue.removeFirst();
+            for (var side : Direction.Plane.HORIZONTAL) {
+                var neighbor = current.relative(side);
+                if (columns.contains(neighbor) && reached.add(neighbor)) queue.addLast(neighbor);
+            }
+        }
+        return reached;
+    }
+
     @Test
     void isConnectedAndPreservesTheCoreAcrossSeeds() {
         for (long seed = -64; seed < 64; seed++) {
@@ -52,20 +67,5 @@ final class ImaginaryDistrictFragmentLayoutTest {
         assertEquals(7, bounds.maxX());
         assertEquals(-28, bounds.maxY());
         assertEquals(-9, bounds.maxZ());
-    }
-
-    private static Set<BlockPos> flood(Set<BlockPos> columns) {
-        var reached = new HashSet<BlockPos>();
-        var queue = new ArrayDeque<BlockPos>();
-        queue.add(BlockPos.ZERO);
-        reached.add(BlockPos.ZERO);
-        while (!queue.isEmpty()) {
-            var current = queue.removeFirst();
-            for (var side : Direction.Plane.HORIZONTAL) {
-                var neighbor = current.relative(side);
-                if (columns.contains(neighbor) && reached.add(neighbor)) queue.addLast(neighbor);
-            }
-        }
-        return reached;
     }
 }

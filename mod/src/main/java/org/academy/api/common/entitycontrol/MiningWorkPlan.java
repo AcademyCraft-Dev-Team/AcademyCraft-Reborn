@@ -3,20 +3,13 @@ package org.academy.api.common.entitycontrol;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.phys.Vec3;
 import org.jspecify.annotations.Nullable;
+
 import java.util.*;
 import java.util.function.BooleanSupplier;
 import java.util.function.Function;
 import java.util.function.Predicate;
 
 public final class MiningWorkPlan {
-    public enum Eligibility { ELIGIBLE, EXCLUDED, UNLOADED }
-    public record Progress(int completed, int remaining, int blocked, int active) {}
-    private static final class Target {
-        @Nullable UUID owner;
-        boolean resolved;
-        long retryAt;
-        String reason = "";
-    }
     private final BlockWorkRegion region;
     private final List<BlockPos> positions;
     private final Set<BlockPos> positionSet;
@@ -26,20 +19,22 @@ public final class MiningWorkPlan {
     private final Map<Long, Integer> faces = new HashMap<>();
     private final Map<String, Integer> reasons = new HashMap<>();
     private final LinkedHashSet<BlockPos> dirty = new LinkedHashSet<>();
-    private record Retry(BlockPos position, long tick) implements Comparable<Retry> {
-        @Override public int compareTo(Retry other) { return Long.compare(tick, other.tick); }
-    }
     private final PriorityQueue<Retry> retries = new PriorityQueue<>();
     private long lastScan = Long.MIN_VALUE, lastSlice = Long.MIN_VALUE;
     private int scanCursor, completed, remaining, blocked, active;
     private boolean scanning, scanned, finalVerified;
 
-    public MiningWorkPlan(BlockWorkRegion region) { this(region, List.of()); }
-
+    public MiningWorkPlan(BlockWorkRegion region) {
+        this(region, List.of());
+    }
     public MiningWorkPlan(BlockWorkRegion region, List<BlockPos> positions) {
         this.region = region;
         this.positions = List.copyOf(positions);
         this.positionSet = Set.copyOf(positions);
+    }
+
+    private static long face(BlockPos pos) {
+        return ((long) (pos.getX() >> 2) << 32) ^ ((pos.getZ() >> 2) & 0xffffffffL);
     }
 
     public void refresh(long now, boolean finalCheck, Function<BlockPos, Eligibility> eligibility) {
@@ -88,22 +83,43 @@ public final class MiningWorkPlan {
     private void classify(BlockPos pos, Function<BlockPos, Eligibility> eligibility) {
         var result = eligibility.apply(pos);
         var target = targets.get(pos);
-        if (result == Eligibility.EXCLUDED) { if (target != null && !target.resolved) resolve(pos); return; }
+        if (result == Eligibility.EXCLUDED) {
+            if (target != null && !target.resolved) resolve(pos);
+            return;
+        }
         if (target == null) {
-            target = new Target(); targets.put(pos, target); remaining++; enqueue(pos);
+            target = new Target();
+            targets.put(pos, target);
+            remaining++;
+            enqueue(pos);
         } else if (target.resolved) {
-            target.resolved = false; target.retryAt = 0; completed--; remaining++; enqueue(pos);
+            target.resolved = false;
+            target.retryAt = 0;
+            completed--;
+            remaining++;
+            enqueue(pos);
         }
         if (result == Eligibility.UNLOADED) block(pos, "unloaded", lastSlice + 20);
-        else if (target.reason.equals("unloaded")) { reason(target, ""); target.retryAt = 0; enqueue(pos); }
+        else if (target.reason.equals("unloaded")) {
+            reason(target, "");
+            target.retryAt = 0;
+            enqueue(pos);
+        }
     }
 
-    public boolean scanning() { return scanning || !scanned || !dirty.isEmpty(); }
-    public boolean completionVerified() { return finalVerified && !scanning() && remaining == 0; }
+    public boolean scanning() {
+        return scanning || !scanned || !dirty.isEmpty();
+    }
+
+    public boolean completionVerified() {
+        return finalVerified && !scanning() && remaining == 0;
+    }
+
     public boolean owns(UUID worker, BlockPos pos) {
         var target = targets.get(pos);
         return target != null && !target.resolved && worker.equals(target.owner);
     }
+
     public void changed(BlockPos pos) {
         if (positionSet.isEmpty() ? region.contains(pos) : positionSet.contains(pos)) {
             dirty.add(pos.immutable());
@@ -125,7 +141,8 @@ public final class MiningWorkPlan {
             count++;
             var retry = retries.remove();
             var target = targets.get(retry.position);
-            if (target != null && !target.resolved && target.owner == null && target.retryAt == retry.tick) enqueue(retry.position);
+            if (target != null && !target.resolved && target.owner == null && target.retryAt == retry.tick)
+                enqueue(retry.position);
         }
         for (var layer : available.values()) {
             int size = layer.size();
@@ -139,7 +156,10 @@ public final class MiningWorkPlan {
                 double candidate = (region.maximum().getY() - pos.getY()) * 100000.0
                         + (exposed.test(pos) ? 0 : 10000) + faces.getOrDefault(face(pos), 0) * 256.0
                         + Vec3.atCenterOf(pos).distanceToSqr(position);
-                if (candidate < score) { score = candidate; best = pos; }
+                if (candidate < score) {
+                    score = candidate;
+                    best = pos;
+                }
             }
             if (best != null || count == maximum) break;
         }
@@ -156,14 +176,18 @@ public final class MiningWorkPlan {
         reason(target, "");
         return pos;
     }
-    private static long face(BlockPos pos) { return ((long) (pos.getX() >> 2) << 32) ^ ((pos.getZ() >> 2) & 0xffffffffL); }
-    private void enqueue(BlockPos pos) { available.computeIfAbsent(pos.getY(), ignored -> new LinkedHashSet<>()).add(pos); }
+
+    private void enqueue(BlockPos pos) {
+        available.computeIfAbsent(pos.getY(), ignored -> new LinkedHashSet<>()).add(pos);
+    }
+
     private void dequeue(BlockPos pos) {
         var layer = available.get(pos.getY());
         if (layer == null) return;
         layer.remove(pos);
         if (layer.isEmpty()) available.remove(pos.getY());
     }
+
     private void releaseOwner(BlockPos pos, Target target) {
         if (target.owner == null) return;
         var positions = owned.get(target.owner);
@@ -173,6 +197,7 @@ public final class MiningWorkPlan {
         faces.computeIfPresent(face(pos), (key, value) -> value == 1 ? null : value - 1);
         active--;
     }
+
     private void reason(Target target, String value) {
         if (target.reason.equals(value)) return;
         if (!target.reason.isEmpty()) {
@@ -180,7 +205,10 @@ public final class MiningWorkPlan {
             reasons.computeIfPresent(target.reason, (key, count) -> count == 1 ? null : count - 1);
         }
         target.reason = value;
-        if (!value.isEmpty()) { blocked++; reasons.merge(value, 1, Integer::sum); }
+        if (!value.isEmpty()) {
+            blocked++;
+            reasons.merge(value, 1, Integer::sum);
+        }
     }
 
     public void block(BlockPos pos, String reason, long retryAt) {
@@ -200,16 +228,22 @@ public final class MiningWorkPlan {
         dequeue(pos);
         reason(target, "");
         target.resolved = true;
-        remaining--; completed++;
+        remaining--;
+        completed++;
         finalVerified = false;
 
         if (reasons.containsKey("path")) {
-            for (int x = -4; x <= 4; x++) for (int y = -4; y <= 4; y++) for (int z = -4; z <= 4; z++) {
-                if (x * x + y * y + z * z > 16) continue;
-                var neighbourPos = pos.offset(x, y, z);
-                var neighbour = targets.get(neighbourPos);
-                if (neighbour != null && neighbour.reason.equals("path")) { neighbour.retryAt = 0; enqueue(neighbourPos); }
-            }
+            for (int x = -4; x <= 4; x++)
+                for (int y = -4; y <= 4; y++)
+                    for (int z = -4; z <= 4; z++) {
+                        if (x * x + y * y + z * z > 16) continue;
+                        var neighbourPos = pos.offset(x, y, z);
+                        var neighbour = targets.get(neighbourPos);
+                        if (neighbour != null && neighbour.reason.equals("path")) {
+                            neighbour.retryAt = 0;
+                            enqueue(neighbourPos);
+                        }
+                    }
         }
     }
 
@@ -217,9 +251,35 @@ public final class MiningWorkPlan {
         var positions = owned.get(worker);
         if (positions == null) return;
         for (var pos : List.copyOf(positions)) {
-            releaseOwner(pos, targets.get(pos)); enqueue(pos);
+            releaseOwner(pos, targets.get(pos));
+            enqueue(pos);
         }
     }
-    public String blockedReason() { return reasons.keySet().stream().findFirst().orElse(scanning() ? "scanning" : "waiting"); }
-    public Progress progress() { return new Progress(completed, remaining, blocked, active); }
+
+    public String blockedReason() {
+        return reasons.keySet().stream().findFirst().orElse(scanning() ? "scanning" : "waiting");
+    }
+
+    public Progress progress() {
+        return new Progress(completed, remaining, blocked, active);
+    }
+
+    public enum Eligibility {ELIGIBLE, EXCLUDED, UNLOADED}
+
+    public record Progress(int completed, int remaining, int blocked, int active) {
+    }
+
+    private static final class Target {
+        @Nullable UUID owner;
+        boolean resolved;
+        long retryAt;
+        String reason = "";
+    }
+
+    private record Retry(BlockPos position, long tick) implements Comparable<Retry> {
+        @Override
+        public int compareTo(Retry other) {
+            return Long.compare(tick, other.tick);
+        }
+    }
 }

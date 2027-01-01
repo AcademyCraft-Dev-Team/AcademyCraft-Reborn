@@ -1,8 +1,7 @@
 package org.academy.internal.common.structure;
 
-import org.academy.api.common.structure.BlockStructureOrientedBox;
-
 import net.minecraft.world.phys.AABB;
+import org.academy.api.common.structure.BlockStructureOrientedBox;
 import org.academy.api.common.structure.StructurePose;
 
 import java.util.ArrayList;
@@ -62,6 +61,9 @@ public final class PreparedStructureImpactSweep {
         return new Result(false, tests, true);
     }
 
-    public record Result(boolean intersects, int tests, boolean complete) {}
-    private record Group(AABB bounds, List<BlockStructureOrientedBox> samples) {}
+    public record Result(boolean intersects, int tests, boolean complete) {
+    }
+
+    private record Group(AABB bounds, List<BlockStructureOrientedBox> samples) {
+    }
 }

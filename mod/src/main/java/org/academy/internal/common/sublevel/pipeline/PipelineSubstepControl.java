@@ -9,6 +9,10 @@ import org.academy.api.common.structure.StructurePipeline;
 public final class PipelineSubstepControl {
     public static final double MAX_SUBSTEP_SECONDS = 0.25;
 
+    private static boolean isNonFinite(Vec3 value) {
+        return !Double.isFinite(value.x) || !Double.isFinite(value.y) || !Double.isFinite(value.z);
+    }
+
     public StructurePipeline.SubstepForce control(StructurePhysicsControl command,
                                                   StructureMotionState motion, double seconds) {
         if (command == null) throw new IllegalArgumentException("Control command is required");
@@ -23,9 +27,5 @@ public final class PipelineSubstepControl {
         var torque = worldPoint.subtract(centerOfMass).cross(force);
         if (isNonFinite(torque)) throw new IllegalStateException("Controller produced a non-finite torque");
         return new StructurePipeline.SubstepForce(force, torque, worldPoint);
-    }
-
-    private static boolean isNonFinite(Vec3 value) {
-        return !Double.isFinite(value.x) || !Double.isFinite(value.y) || !Double.isFinite(value.z);
     }
 }

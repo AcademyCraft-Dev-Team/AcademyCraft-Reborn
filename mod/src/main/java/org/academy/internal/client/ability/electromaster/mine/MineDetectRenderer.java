@@ -10,7 +10,6 @@ import com.mojang.renderpearl.api.pipeline.*;
 import com.mojang.renderpearl.api.textures.FilterMode;
 import com.mojang.renderpearl.api.vertex.VertexFormat;
 import net.minecraft.client.Minecraft;
-import org.jspecify.annotations.Nullable;
 import net.minecraft.client.renderer.DynamicGpuData;
 import net.minecraft.client.renderer.culling.Frustum;
 import net.minecraft.world.phys.AABB;
@@ -26,6 +25,7 @@ import org.joml.Matrix4f;
 import org.joml.Matrix4fc;
 import org.joml.Vector3f;
 import org.joml.Vector4f;
+import org.jspecify.annotations.Nullable;
 import org.lwjgl.system.MemoryStack;
 import org.lwjgl.system.MemoryUtil;
 
@@ -61,26 +61,25 @@ public final class MineDetectRenderer implements AutoCloseable {
             .withBindGroupLayout(BindGroupLayout.builder().withUniform("OreMask", UniformType.COMBINED_IMAGE_SAMPLER).build())
             .withVertexBinding(0, DefaultVertexFormat.POSITION).withPrimitiveTopology(PrimitiveTopology.QUADS)
             .withCull(false).withColorTargetState(ColorTargetState.DEFAULT).build();
-    private record MeshBuffer(GpuBuffer vertices, int indices, int surfaceIndices, long revision) implements AutoCloseable {
-        @Override public void close() { vertices.close(); }
-    }
-
-    private record Targets(TextureTarget mask, TextureTarget horizontal, GpuBuffer viewUniform) {
-    }
-
     private final Map<OreScanCache.Cell, MeshBuffer> buffers = new IdentityHashMap<>();
     private @Nullable Targets targets;
     private @Nullable GpuBuffer viewUniform;
     private long frames;
 
-    @SubscribeEvent public static void pipelines(RegisterRenderPipelinesEvent event) {
+    @SubscribeEvent
+    public static void pipelines(RegisterRenderPipelinesEvent event) {
         event.registerPipeline(MASK);
         event.registerPipeline(OUTLINE);
         event.registerPipeline(DILATE);
     }
 
-    public long frames() { return frames; }
-    public @Nullable TextureTarget mask() { return targets == null ? null : targets.mask; }
+    public long frames() {
+        return frames;
+    }
+
+    public @Nullable TextureTarget mask() {
+        return targets == null ? null : targets.mask;
+    }
 
     public void render(OreScanCache scan, Vec3 camera, Matrix4fc view, Matrix4fc projection) {
         buffers.entrySet().removeIf(entry -> {
@@ -94,16 +93,20 @@ public final class MineDetectRenderer implements AutoCloseable {
                 .sorted(Comparator.comparingLong(cell -> cell.pos.distanceSquared(scan.x(), scan.y(), scan.z()))).toList();
         long deadline = System.nanoTime() + 1_000_000;
         for (var cell : candidates) {
+            var mesh = cell.mesh;
+            if (mesh == null) continue;
             var old = buffers.remove(cell);
             if (old != null) old.close();
-            if (cell.mesh.vertexCount() > 0) {
-                var bytes = MemoryUtil.memAlloc(cell.mesh.vertices().length);
+            if (mesh.vertexCount() > 0) {
+                var bytes = MemoryUtil.memAlloc(mesh.vertices().length);
                 try {
-                    bytes.put(cell.mesh.vertices()).flip();
+                    bytes.put(mesh.vertices()).flip();
                     var gpu = RenderSystem.getDevice().createBuffer(() -> "Mine detect cell", GpuBuffer.USAGE_VERTEX, bytes);
-                    buffers.put(cell, new MeshBuffer(gpu, cell.mesh.vertexCount() / 4 * 6,
-                            cell.mesh.surfaceVertexCount() / 4 * 6, cell.meshRevision));
-                } finally { MemoryUtil.memFree(bytes); }
+                    buffers.put(cell, new MeshBuffer(gpu, mesh.vertexCount() / 4 * 6,
+                            mesh.surfaceVertexCount() / 4 * 6, cell.meshRevision));
+                } finally {
+                    MemoryUtil.memFree(bytes);
+                }
             }
 
             cell.mesh = null;
@@ -192,11 +195,23 @@ public final class MineDetectRenderer implements AutoCloseable {
         previous.horizontal.destroyBuffers();
     }
 
-    @Override public void close() {
+    @Override
+    public void close() {
         buffers.values().forEach(MeshBuffer::close);
         buffers.clear();
         releaseTargets();
         if (viewUniform != null) viewUniform.close();
         viewUniform = null;
+    }
+
+    private record MeshBuffer(GpuBuffer vertices, int indices, int surfaceIndices,
+                              long revision) implements AutoCloseable {
+        @Override
+        public void close() {
+            vertices.close();
+        }
+    }
+
+    private record Targets(TextureTarget mask, TextureTarget horizontal, GpuBuffer viewUniform) {
     }
 }

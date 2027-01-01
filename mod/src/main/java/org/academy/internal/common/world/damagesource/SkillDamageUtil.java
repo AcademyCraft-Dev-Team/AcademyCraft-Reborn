@@ -77,7 +77,7 @@ public final class SkillDamageUtil {
                         : DamageTypes.usesDirectActuallyHurt(source)
                         ? applyDirectDamage(level, attacker, target, skill, source, scaledAmount)
                         : HealthDamageObservations.dispatch(target, source, scaledAmount,
-                                () -> target.hurtServer(level, source, scaledAmount)));
+                        () -> target.hurtServer(level, source, scaledAmount)));
     }
 
     public static boolean applyDirect(ServerLevel level, LivingEntity target,
@@ -101,7 +101,7 @@ public final class SkillDamageUtil {
     }
 
     private static boolean cannotApplyDirectDamage(@Nullable ServerLevel level, @Nullable LivingEntity target,
-                                                @Nullable DamageSource source, float amount) {
+                                                   @Nullable DamageSource source, float amount) {
 
         return level == null || target == null || source == null || target.level() != level
                 || !(amount > 0.0f) || !Float.isFinite(amount) || target.isRemoved() || !target.isAlive()
@@ -169,8 +169,8 @@ public final class SkillDamageUtil {
     }
 
     private static boolean applyDirectDamage(ServerLevel level, @Nullable ServerPlayer attacker,
-                                                   LivingEntity target, @Nullable Skill skill,
-                                                   DamageSource source, float amount) {
+                                             LivingEntity target, @Nullable Skill skill,
+                                             DamageSource source, float amount) {
         if (cannotApplyDirectDamage(level, target, source, amount)) return false;
         if (AtmosphereShield.Server.negateDamage(target, source, amount)) return false;
         try (var ignored = HealthDamageObservations.begin(target, source, amount)) {
@@ -185,6 +185,7 @@ public final class SkillDamageUtil {
         var beforeHealth = target.getHealth();
         var beforeAbsorption = target.getAbsorptionAmount();
         var containers = target.damageContainers;
+        if (containers == null) return false;
         var container = new DamageContainer(source, amount);
         containers.push(container);
 

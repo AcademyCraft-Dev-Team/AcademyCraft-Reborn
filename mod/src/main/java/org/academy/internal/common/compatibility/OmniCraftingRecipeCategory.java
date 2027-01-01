@@ -34,7 +34,11 @@ public final class OmniCraftingRecipeCategory
     public static final DisplayRecipe ABILITY_DEVELOPER = new DisplayRecipe(
             AcademyCraft.academy("omni_crafting/ability_developer")
     );
-
+    private static final List<ItemStack> BEDS = BuiltInRegistries.ITEM.stream()
+            .filter(item -> item instanceof BlockItem blockItem
+                    && blockItem.getBlock() instanceof BedBlock)
+            .map(ItemStack::new)
+            .toList();
     private final IDrawable arrow;
 
     public OmniCraftingRecipeCategory(IGuiHelper guiHelper) {
@@ -46,6 +50,17 @@ public final class OmniCraftingRecipeCategory
                 67
         );
         arrow = guiHelper.getRecipeArrow();
+    }
+
+    private static void addItem(
+            IRecipeLayoutBuilder builder,
+            int column,
+            int row,
+            ItemLike item
+    ) {
+        builder.addInputSlot(3 + column * 18, 3 + row * 18)
+                .setStandardSlotBackground()
+                .add(item);
     }
 
     @Override
@@ -96,23 +111,6 @@ public final class OmniCraftingRecipeCategory
     public Identifier getIdentifier(DisplayRecipe recipe) {
         return recipe.id();
     }
-
-    private static void addItem(
-            IRecipeLayoutBuilder builder,
-            int column,
-            int row,
-            ItemLike item
-    ) {
-        builder.addInputSlot(3 + column * 18, 3 + row * 18)
-                .setStandardSlotBackground()
-                .add(item);
-    }
-
-    private static final List<ItemStack> BEDS = BuiltInRegistries.ITEM.stream()
-            .filter(item -> item instanceof BlockItem blockItem
-                    && blockItem.getBlock() instanceof BedBlock)
-            .map(ItemStack::new)
-            .toList();
 
     public record DisplayRecipe(Identifier id) {
     }

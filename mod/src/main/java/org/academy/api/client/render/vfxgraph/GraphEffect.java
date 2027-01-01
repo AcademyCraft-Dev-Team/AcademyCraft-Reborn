@@ -5,13 +5,15 @@ import org.academy.api.client.render.graph.model.Graph;
 import org.academy.api.client.render.graph.model.GraphNode;
 import org.academy.api.client.render.graph.model.GraphParameter;
 import org.academy.api.client.render.graph.type.Value;
-import org.academy.api.client.render.vfxgraph.curve.CurveBuffer;
-import org.academy.api.client.render.vfxgraph.curve.EffectCurveSource;
 import org.academy.api.client.render.vfxgraph.block.BlockGeometryBuffer;
 import org.academy.api.client.render.vfxgraph.block.BlockGeometryFrame;
 import org.academy.api.client.render.vfxgraph.block.EffectBlockGeometrySource;
+import org.academy.api.client.render.vfxgraph.curve.CurveBuffer;
+import org.academy.api.client.render.vfxgraph.curve.EffectCurveSource;
 import org.academy.api.client.render.vfxgraph.instance.EffectInstanceGeometrySource;
 import org.academy.api.client.render.vfxgraph.instance.InstanceGeometryBuffer;
+import org.academy.api.client.render.vfxgraph.model.VfxBlock;
+import org.academy.api.client.render.vfxgraph.model.VfxContext;
 import org.academy.api.client.render.vfxgraph.model.VfxSystem;
 import org.academy.api.client.render.vfxgraph.nodes.VfxBlockRegistry;
 import org.academy.api.client.render.vfxgraph.nodes.VfxNodeRegistry;
@@ -20,9 +22,9 @@ import org.academy.api.client.render.vfxgraph.render.GraphCamera;
 import org.academy.api.client.render.vfxgraph.render.RenderSpec;
 import org.academy.api.client.render.vfxgraph.render.VfxGraphRenderer;
 import org.academy.api.client.render.vfxgraph.render.WorldTransform;
+import org.academy.api.client.render.vfxgraph.shape.SurfaceOcclusionSampler;
 import org.academy.api.client.render.vfxgraph.shape.SurfaceProjector;
 import org.academy.api.client.render.vfxgraph.shape.SurfaceSampler;
-import org.academy.api.client.render.vfxgraph.shape.SurfaceOcclusionSampler;
 import org.academy.api.client.render.vfxgraph.sim.ParticleBuffer;
 import org.academy.api.client.render.vfxgraph.sim.VfxSimulator;
 import org.academy.api.client.render.vfxgraph.sim.VfxSystemSimulator;
@@ -30,13 +32,15 @@ import org.jspecify.annotations.Nullable;
 
 import java.util.*;
 
-public final class GraphEffect {
-    private final @Nullable VfxNodeRegistry registry;
-    private final List<GraphNode> sourceNodes;
+public final class GraphEffect implements AutoCloseable {
+    private final Runnable rebuildPlan;
     private final List<GraphParameter> parameters;
-    private final Map<String, String> overrides = new HashMap<>();
+    private final Map<String, Map<String, String>> overrides = new HashMap<>();
     private final Map<String, Value> liveParams = new HashMap<>();
-    private final List<RenderSpec> specs;
+    private List<RenderSpec> specs = List.of();
+    private long blockFrameId = Long.MIN_VALUE;
+    private long standaloneFrame;
+    private int spawnLimit = Integer.MAX_VALUE;
     private @Nullable VfxSimulator simulator;
     private @Nullable VfxSystemSimulator systemSimulator;
     private @Nullable VfxGraphRenderer renderer;
@@ -48,29 +52,35 @@ public final class GraphEffect {
     private boolean dirty;
 
     public GraphEffect(Graph graph, VfxNodeRegistry registry) {
-        this.registry = registry;
-        this.sourceNodes = List.copyOf(graph.nodes());
-        this.parameters = List.copyOf(graph.parameters());
-        var outputSpecs = graph.nodes().stream()
-                .filter(n -> n.type().startsWith("vfx.output_"))
-                .map(RenderSpec::fromOutputNode)
-                .toList();
-        this.specs = outputSpecs.isEmpty() ? List.of(RenderSpec.DEFAULT) : outputSpecs;
-        this.simulator = new VfxSimulator(sourceNodes, registry, 0L, parameters);
+        parameters = graph.parameters();
+        rebuildPlan = () -> {
+            var nodes = graph.nodes().stream().map(node -> new GraphNode(node.id(), node.type(),
+                    properties(node.id(), node.properties()), node.ports(), node.x(), node.y())).toList();
+            var outputs = nodes.stream().filter(n -> n.type().startsWith("vfx.output_"))
+                    .map(RenderSpec::fromOutputNode).toList();
+            simulator = new VfxSimulator(nodes, registry, 0L, parameters);
+            specs = outputs.isEmpty() ? List.of(RenderSpec.DEFAULT) : outputs;
+        };
+        rebuildPlan.run();
+    }
+
+    private GraphEffect(VfxSystem system, VfxBlockRegistry blockRegistry,
+                        VfxOperatorRegistry operatorRegistry, List<GraphParameter> parameters) {
+        this.parameters = List.copyOf(parameters);
+        rebuildPlan = () -> {
+            var source = overrides.isEmpty() ? system : applyOverrides(system);
+            var outputs = systemSpecs(source);
+            var next = new VfxSystemSimulator(source, blockRegistry, operatorRegistry, 0L, this.parameters);
+            if (systemSimulator != null) systemSimulator.transferSourcesTo(next);
+            systemSimulator = next;
+            specs = outputs;
+        };
+        rebuildPlan.run();
     }
 
     public static GraphEffect container(VfxSystem system, VfxBlockRegistry blockRegistry,
                                         VfxOperatorRegistry operatorRegistry, List<GraphParameter> parameters) {
         return new GraphEffect(system, blockRegistry, operatorRegistry, parameters);
-    }
-
-    private GraphEffect(VfxSystem system, VfxBlockRegistry blockRegistry,
-                        VfxOperatorRegistry operatorRegistry, List<GraphParameter> parameters) {
-        this.registry = null;
-        this.sourceNodes = List.of();
-        this.parameters = List.copyOf(parameters);
-        this.specs = systemSpecs(system);
-        this.systemSimulator = new VfxSystemSimulator(system, blockRegistry, operatorRegistry, 0L, parameters);
     }
 
     private static List<RenderSpec> systemSpecs(VfxSystem system) {
@@ -86,6 +96,25 @@ public final class GraphEffect {
         return out.isEmpty() ? List.of(RenderSpec.DEFAULT) : List.copyOf(out);
     }
 
+    private Map<String, String> properties(String id, Map<String, String> original) {
+        var changes = overrides.get(id);
+        if (changes == null) return original;
+        var result = new HashMap<>(original);
+        result.putAll(changes);
+        return result;
+    }
+
+    private VfxSystem applyOverrides(VfxSystem system) {
+        var contexts = new ArrayList<VfxContext>();
+        for (var context : system.contexts()) {
+            var blocks = context.blocks().stream().map(block -> new VfxBlock(block.id(), block.type(),
+                    properties(block.id(), block.properties()), block.ports())).toList();
+            contexts.add(new VfxContext(context.id(), context.type(), context.name(), blocks, context.x(), context.y()));
+        }
+        return new VfxSystem(system.id(), contexts, system.operators(), system.flowEdges(), system.blockFlows(),
+                system.dataEdges(), system.parameters(), system.outputs());
+    }
+
     public List<RenderSpec> specs() {
         return specs;
     }
@@ -95,8 +124,19 @@ public final class GraphEffect {
     }
 
     public void setParameter(String nodeId, String propertyId, String value) {
-        overrides.put(nodeId + ':' + propertyId, value);
+        overrides.computeIfAbsent(nodeId, _ -> new HashMap<>()).put(propertyId, value);
         dirty = true;
+    }
+
+    public void resetLiveParams() {
+        liveParams.clear();
+        if (systemSimulator != null) systemSimulator.resetLiveParams();
+        else Objects.requireNonNull(simulator).resetLiveParams();
+    }
+
+    public void setSpawnLimit(int limit) {
+        spawnLimit = limit;
+        buffer().setSpawnLimit(limit);
     }
 
     public void setLiveParam(String parameterId, Value value) {
@@ -171,10 +211,20 @@ public final class GraphEffect {
     }
 
     public @Nullable BlockGeometryFrame blockGeometryFrame() {
-        return blockGeometrySource != null ? blockGeometrySource.sample(simTimeSeconds) : null;
+        return blockGeometry == null ? null : blockGeometry.frame();
+    }
+
+    public void sampleBlockGeometry(long frameId) {
+        if (blockFrameId == frameId || blockGeometry == null || blockGeometrySource == null) return;
+        blockFrameId = frameId;
+        blockGeometry.setFrame(blockGeometrySource.sample(simTimeSeconds));
     }
 
     public void tick(float dt) {
+        tick(dt, --standaloneFrame);
+    }
+
+    public void tick(float dt, long frameId) {
         if (dirty) {
             rebuild();
         }
@@ -187,9 +237,7 @@ public final class GraphEffect {
         if (instanceGeometry != null && instanceGeometrySource != null) {
             instanceGeometry.setFrame(instanceGeometrySource.sample(simTimeSeconds));
         }
-        if (blockGeometry != null && blockGeometrySource != null) {
-            blockGeometry.setFrame(blockGeometrySource.sample(simTimeSeconds));
-        }
+        sampleBlockGeometry(frameId);
     }
 
     public ParticleBuffer buffer() {
@@ -223,35 +271,31 @@ public final class GraphEffect {
         renderer.setArcBuffer(arcBuffer());
         renderer.setInstanceGeometry(instanceGeometry);
         renderer.setBlockGeometry(blockGeometry);
-        renderer.render(target, depth, buffer, camera, clear, specs, transform, bloomPass);
+        try {
+            renderer.render(target, depth, buffer, camera, clear, specs, transform, bloomPass);
+        } finally {
+            renderer.clearGeometry();
+        }
     }
 
     private void rebuild() {
-        var nodes = new ArrayList<GraphNode>(sourceNodes.size());
-        for (var node : sourceNodes) {
-            nodes.add(applyOverrides(node));
-        }
-        simulator = new VfxSimulator(nodes, Objects.requireNonNull(registry), 0L, parameters);
-        for (var entry : liveParams.entrySet()) {
-            simulator.setLiveParam(entry.getKey(), entry.getValue());
-        }
+        rebuildPlan.run();
+        buffer().setSpawnLimit(spawnLimit);
+        if (systemSimulator != null) liveParams.forEach(systemSimulator::setLiveParam);
+        else liveParams.forEach(Objects.requireNonNull(simulator)::setLiveParam);
+        simTimeSeconds = 0;
         dirty = false;
     }
 
-    private GraphNode applyOverrides(GraphNode node) {
-        var any = false;
-        var props = new HashMap<>(node.properties());
-        for (var entry : overrides.entrySet()) {
-            var colon = entry.getKey().indexOf(':');
-            if (colon < 0) continue;
-            if (entry.getKey().substring(0, colon).equals(node.id())) {
-                props.put(entry.getKey().substring(colon + 1), entry.getValue());
-                any = true;
-            }
-        }
-        if (!any) {
-            return node;
-        }
-        return new GraphNode(node.id(), node.type(), props, node.ports(), node.x(), node.y());
+    @Override
+    public void close() {
+        if (systemSimulator != null) systemSimulator.clearSources();
+        instanceGeometrySource = null;
+        blockGeometrySource = null;
+        instanceGeometry = null;
+        blockGeometry = null;
+        var owned = renderer;
+        renderer = null;
+        if (owned != null) owned.close();
     }
 }

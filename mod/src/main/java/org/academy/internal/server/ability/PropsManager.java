@@ -1,11 +1,10 @@
 package org.academy.internal.server.ability;
 
-import net.minecraft.network.protocol.game.ClientboundUpdateAttributesPacket;
-import org.academy.api.server.ability.AbilitySubsystem;
 import net.minecraft.core.Holder;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
+import net.minecraft.network.protocol.game.ClientboundUpdateAttributesPacket;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -38,6 +37,7 @@ import org.academy.api.common.ability.SyncTypes;
 import org.academy.api.common.attribute.AbilityFactor;
 import org.academy.api.common.attribute.PlayerAttributes;
 import org.academy.api.common.attribute.PropsMath;
+import org.academy.api.server.ability.AbilitySubsystem;
 import org.academy.internal.common.attribute.PlayerAttributeRuntime;
 import org.academy.internal.common.attribute.PropsPackets;
 import org.academy.internal.server.world.level.storage.PlayerData;
@@ -63,8 +63,6 @@ public final class PropsManager implements AbilitySubsystem {
     private static final int ENDER_DRAGON_MILESTONE = 1 << 2;
     private static final int SYNC_INTERVAL_TICKS = 10;
     private static final int FULL_SYNC_INTERVAL_TICKS = 600;
-    private long lastCureCleanupTick = Long.MIN_VALUE;
-
     private final PlayerDataManager playerDataManager;
     private final SyncManager syncManager;
     private final Map<UUID, ActivitySnapshot> activity = new HashMap<>();
@@ -75,11 +73,45 @@ public final class PropsManager implements AbilitySubsystem {
     private final Map<UUID, Long> lastSyncTick = new HashMap<>();
     private final Map<UUID, Long> lastFullSyncTick = new HashMap<>();
     private final Map<UUID, Long> lastRequestedSyncTick = new HashMap<>();
+    private long lastCureCleanupTick = Long.MIN_VALUE;
 
     public PropsManager(PlayerDataManager playerDataManager, SyncManager syncManager) {
         this.playerDataManager = playerDataManager;
         this.syncManager = syncManager;
         MisakaNetworkServer.NETWORK_MANAGER.register(PropsPackets.Server.class);
+    }
+
+    private static @Nullable Milestone specialMilestone(EntityType<?> type) {
+        if (type == EntityTypes.ELDER_GUARDIAN) return new Milestone(ELDER_GUARDIAN_MILESTONE, 100.0);
+        if (type == EntityTypes.WITHER) return new Milestone(WITHER_MILESTONE, 500.0);
+        if (type == EntityTypes.ENDER_DRAGON) return new Milestone(ENDER_DRAGON_MILESTONE, 300.0);
+        return null;
+    }
+
+    private static @Nullable ServerPlayer resolvePlayer(DamageSource source) {
+        var player = resolvePlayer(source.getEntity());
+        return player != null ? player : resolvePlayer(source.getDirectEntity());
+    }
+
+    private static @Nullable ServerPlayer resolvePlayer(@Nullable Entity entity) {
+        if (entity instanceof ServerPlayer player) return player;
+        if (entity instanceof Projectile projectile) return resolvePlayer(projectile.getOwner());
+        if (entity instanceof TamableAnimal tamable) return resolvePlayer(tamable.getOwner());
+        return null;
+    }
+
+    private static int stat(ServerPlayer player, Identifier id) {
+        return player.getStats().getValue(Stats.CUSTOM.get(id));
+    }
+
+    private static Holder<Attribute> attribute(AbilityFactor factor) {
+        return switch (factor) {
+            case MUSCLE_STRENGTH -> PlayerAttributes.MUSCLE_STRENGTH;
+            case ENDURANCE -> PlayerAttributes.ENDURANCE;
+            case DEXTERITY -> PlayerAttributes.DEXTERITY;
+            case PERCEPTION -> PlayerAttributes.PERCEPTION;
+            case NEURAL_ACTIVITY -> PlayerAttributes.NEURAL_ACTIVITY;
+        };
     }
 
     @Override
@@ -456,29 +488,6 @@ public final class PropsManager implements AbilitySubsystem {
         syncNow(player);
     }
 
-    private static @Nullable Milestone specialMilestone(EntityType<?> type) {
-        if (type == EntityTypes.ELDER_GUARDIAN) return new Milestone(ELDER_GUARDIAN_MILESTONE, 100.0);
-        if (type == EntityTypes.WITHER) return new Milestone(WITHER_MILESTONE, 500.0);
-        if (type == EntityTypes.ENDER_DRAGON) return new Milestone(ENDER_DRAGON_MILESTONE, 300.0);
-        return null;
-    }
-
-    private static @Nullable ServerPlayer resolvePlayer(DamageSource source) {
-        var player = resolvePlayer(source.getEntity());
-        return player != null ? player : resolvePlayer(source.getDirectEntity());
-    }
-
-    private static @Nullable ServerPlayer resolvePlayer(@Nullable Entity entity) {
-        if (entity instanceof ServerPlayer player) return player;
-        if (entity instanceof Projectile projectile) return resolvePlayer(projectile.getOwner());
-        if (entity instanceof TamableAnimal tamable) return resolvePlayer(tamable.getOwner());
-        return null;
-    }
-
-    private static int stat(ServerPlayer player, Identifier id) {
-        return player.getStats().getValue(Stats.CUSTOM.get(id));
-    }
-
     private void rememberFoodLevel(LivingEntityUseItemEvent event) {
         if (!(event.getEntity() instanceof ServerPlayer player)) return;
         if (!event.getItem().has(DataComponents.FOOD)) return;
@@ -491,16 +500,6 @@ public final class PropsManager implements AbilitySubsystem {
         var health = stack.pop();
         if (stack.isEmpty()) healthBeforeDamage.remove(player.getUUID());
         return health;
-    }
-
-    private static Holder<Attribute> attribute(AbilityFactor factor) {
-        return switch (factor) {
-            case MUSCLE_STRENGTH -> PlayerAttributes.MUSCLE_STRENGTH;
-            case ENDURANCE -> PlayerAttributes.ENDURANCE;
-            case DEXTERITY -> PlayerAttributes.DEXTERITY;
-            case PERCEPTION -> PlayerAttributes.PERCEPTION;
-            case NEURAL_ACTIVITY -> PlayerAttributes.NEURAL_ACTIVITY;
-        };
     }
 
     private void mirrorAttributes(

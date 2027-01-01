@@ -9,7 +9,8 @@ import org.jspecify.annotations.Nullable;
 @EventBusSubscriber
 public final class ProgramActionSound {
     private static final ThreadLocal<@Nullable Boolean> MUTED = new ThreadLocal<>();
-    private static final Scope NO_CHANGE = () -> {};
+    private static final Scope NO_CHANGE = () -> {
+    };
 
     private ProgramActionSound() {
     }
@@ -31,6 +32,7 @@ public final class ProgramActionSound {
 
     @FunctionalInterface
     public interface Scope extends AutoCloseable {
-        @Override void close();
+        @Override
+        void close();
     }
 }

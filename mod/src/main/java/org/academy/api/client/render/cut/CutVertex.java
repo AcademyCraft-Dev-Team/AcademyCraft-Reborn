@@ -17,22 +17,6 @@ public record CutVertex(Vec3 position, float u, float v, Vec3 normal, int color,
         this(position, u, v, normal, color, 0, 0);
     }
 
-    public CutVertex interpolate(CutVertex other, double amount) {
-        Objects.requireNonNull(other, "other");
-        if (!Double.isFinite(amount) || amount < 0 || amount > 1) {
-            throw new IllegalArgumentException("Interpolation amount must be in [0, 1]");
-        }
-        var interpolatedNormal = normal.lerp(other.normal, amount);
-        double length = interpolatedNormal.length();
-        if (length > 1.0e-12) interpolatedNormal = interpolatedNormal.scale(1 / length);
-        else interpolatedNormal = normal;
-        return new CutVertex(position.lerp(other.position, amount),
-                (float) (u + ((double) other.u - u) * amount), (float) (v + ((double) other.v - v) * amount),
-                interpolatedNormal, interpolatePacked(color, other.color, amount, 8),
-                interpolatePacked(light, other.light, amount, 16),
-                interpolatePacked(overlay, other.overlay, amount, 16));
-    }
-
     static boolean finite(Vec3 vector) {
         return Double.isFinite(vector.x) && Double.isFinite(vector.y) && Double.isFinite(vector.z);
     }
@@ -51,5 +35,21 @@ public record CutVertex(Vec3 position, float u, float v, Vec3 normal, int color,
             result |= (int) Math.round(a + (b - a) * amount) << shift;
         }
         return result;
+    }
+
+    public CutVertex interpolate(CutVertex other, double amount) {
+        Objects.requireNonNull(other, "other");
+        if (!Double.isFinite(amount) || amount < 0 || amount > 1) {
+            throw new IllegalArgumentException("Interpolation amount must be in [0, 1]");
+        }
+        var interpolatedNormal = normal.lerp(other.normal, amount);
+        double length = interpolatedNormal.length();
+        if (length > 1.0e-12) interpolatedNormal = interpolatedNormal.scale(1 / length);
+        else interpolatedNormal = normal;
+        return new CutVertex(position.lerp(other.position, amount),
+                (float) (u + ((double) other.u - u) * amount), (float) (v + ((double) other.v - v) * amount),
+                interpolatedNormal, interpolatePacked(color, other.color, amount, 8),
+                interpolatePacked(light, other.light, amount, 16),
+                interpolatePacked(overlay, other.overlay, amount, 16));
     }
 }

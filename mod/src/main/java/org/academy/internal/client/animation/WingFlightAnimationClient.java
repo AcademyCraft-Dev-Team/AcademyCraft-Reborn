@@ -1,7 +1,5 @@
 package org.academy.internal.client.animation;
 
-import org.academy.api.common.ability.WingPose;
-import org.academy.api.client.animation.WingFlightAnimationTimeline;
 import com.geckolib.animation.state.BoneSnapshot;
 import com.geckolib.renderer.base.GeoRenderState;
 import net.minecraft.client.multiplayer.ClientLevel;
@@ -16,6 +14,8 @@ import net.neoforged.neoforge.event.entity.EntityLeaveLevelEvent;
 import net.neoforged.neoforge.event.level.LevelEvent;
 import org.academy.AcademyCraft;
 import org.academy.api.client.ability.ClientAddonHooks;
+import org.academy.api.client.animation.WingFlightAnimationTimeline;
+import org.academy.api.common.ability.WingPose;
 import org.academy.internal.client.definitions.WingFlightAnimations;
 import org.academy.internal.client.time.TemporalPresentationClock;
 import org.academy.internal.common.ability.accelerator.flight.WingFlightPose;
@@ -123,6 +123,12 @@ public final class WingFlightAnimationClient {
         PLAYBACKS.clear();
     }
 
+    private static WingPose requestedPose(Avatar avatar) {
+        var override = ClientAddonHooks.wingFlightPoseOverride(avatar);
+        if (override != null) return override;
+        return WingFlightPose.hasActiveWing(avatar) ? avatar.getData(AttachmentTypes.WING_FLIGHT_POSE.get()) : WingPose.IDLE;
+    }
+
     private static final class TrackedTimeline {
         final WingFlightAnimationTimeline timeline = new WingFlightAnimationTimeline();
         WingPose lastRequested;
@@ -133,11 +139,5 @@ public final class WingFlightAnimationClient {
     }
 
     private record BonePose(Map<String, BoneSnapshot> bones) {
-    }
-
-    private static WingPose requestedPose(Avatar avatar) {
-        var override = ClientAddonHooks.wingFlightPoseOverride(avatar);
-        if (override != null) return override;
-        return WingFlightPose.hasActiveWing(avatar) ? avatar.getData(AttachmentTypes.WING_FLIGHT_POSE.get()) : WingPose.IDLE;
     }
 }

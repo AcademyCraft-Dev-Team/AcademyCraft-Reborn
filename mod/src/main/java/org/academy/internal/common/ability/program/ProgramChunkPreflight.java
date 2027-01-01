@@ -22,7 +22,8 @@ import java.util.HashSet;
 import java.util.concurrent.CompletableFuture;
 
 final class ProgramChunkPreflight {
-    private ProgramChunkPreflight() {}
+    private ProgramChunkPreflight() {
+    }
 
     static CompletableFuture<Boolean> generated(ServerLevel level, ChunkPos center) {
         int radius = ProgramChunkLeases.RADIUS;
@@ -81,7 +82,8 @@ final class ProgramChunkPreflight {
                         && tag.getIntOr("xPos", Integer.MIN_VALUE) == pos.x()
                         && tag.getIntOr("zPos", Integer.MIN_VALUE) == pos.z()
                         && SerializableChunkData.getChunkStatusFromTag(tag).isOrAfter(needed);
-                if (!ready) AcademyCraft.LOGGER.debug("Phase preflight: {} requires {}, got {}", pos, needed, fields.getResult());
+                if (!ready)
+                    AcademyCraft.LOGGER.debug("Phase preflight: {} requires {}, got {}", pos, needed, fields.getResult());
                 return ready;
             });
         }

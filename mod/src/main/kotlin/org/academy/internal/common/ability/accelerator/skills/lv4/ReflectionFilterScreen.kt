@@ -9,25 +9,25 @@ import net.minecraft.locale.Language
 import net.minecraft.network.chat.Component
 import net.minecraft.resources.Identifier
 import net.minecraft.world.effect.MobEffectCategory
+import org.academy.api.client.gui.chrome.SkillChromeDraw
+import org.academy.api.client.gui.chrome.SkillGuiTokens
+import org.academy.api.client.gui.chrome.SkillTypography
 import org.academy.api.client.gui.imgui.ImGuiUtilApi
 import org.academy.api.client.gui.screen.UiScreen
 import org.academy.api.client.util.ClientUtil
 import org.academy.api.server.ability.accelerator.ExternalStatusFilter
 import org.academy.internal.client.gui.AcademyGuiFont
 import org.academy.internal.client.gui.OperationGuideOverlay
-import org.academy.api.client.gui.chrome.SkillChromeDraw
-import org.academy.api.client.gui.chrome.SkillGuiTokens
-import org.academy.api.client.gui.chrome.SkillTypography
 import org.academy.internal.client.gui.layout.ReflectionFilterLayout
-import org.academy.internal.client.gui.layout.ReflectionFilterLayout.Body
-import org.academy.internal.client.gui.layout.ReflectionFilterLayout.ListBounds
-import org.academy.internal.client.gui.layout.ReflectionFilterLayout.Rect
-import org.academy.internal.client.gui.layout.ReflectionFilterLayout.RulePane
+import org.academy.internal.client.gui.layout.ReflectionFilterLayout.*
 import org.academy.internal.client.gui.layout.buildReflectionFilterLayout
 import org.misaka.MisakaNetworkClient
-import java.util.Locale
+import java.util.*
 
-class ReflectionFilterScreen @JvmOverloads constructor(data: ReflectionFilter.Data, externalFields: List<String> = emptyList()) :
+class ReflectionFilterScreen @JvmOverloads constructor(
+    data: ReflectionFilter.Data,
+    externalFields: List<String> = emptyList()
+) :
     UiScreen(label("title")) {
     private val uiFont = AcademyGuiFont.get()
     private var data = ReflectionFilter.normalizeData(data.copy())
@@ -35,8 +35,10 @@ class ReflectionFilterScreen @JvmOverloads constructor(data: ReflectionFilter.Da
         val id = BuiltInRegistries.MOB_EFFECT.getKey(effect) ?: return@mapNotNull null
         EffectEntry(id.toString(), Component.translatable(effect.descriptionId).string, effect.category, Library.POTION)
     } + ExternalStatusFilter.statuses().filter { !BuiltInRegistries.MOB_EFFECT.keySet().contains(it.id()) }.map {
-        EffectEntry(it.id().toString(), Component.translatableWithFallback(it.translationKey(), it.id().toString()).string,
-            it.category(), Library.FIELD)
+        EffectEntry(
+            it.id().toString(), Component.translatableWithFallback(it.translationKey(), it.id().toString()).string,
+            it.category(), Library.FIELD
+        )
     }).distinctBy { it.id }
     private var allEffects = effectLibrary(externalFields)
     private var effectsById = allEffects.associateBy(EffectEntry::id)
@@ -85,7 +87,8 @@ class ReflectionFilterScreen @JvmOverloads constructor(data: ReflectionFilter.Da
 
     override fun repositionElements() {
         if (!::searchBox.isInitialized) return
-        val guideLabel = if (width < 350) Component.literal("?") else Component.translatable("screen.academy.operation_guide")
+        val guideLabel =
+            if (width < 350) Component.literal("?") else Component.translatable("screen.academy.operation_guide")
         layout = buildReflectionFilterLayout(width, height, uiFont.width(guideLabel) + 20)
         guide.reset()
         val frame = layout.body?.search
@@ -110,7 +113,7 @@ class ReflectionFilterScreen @JvmOverloads constructor(data: ReflectionFilter.Da
         val query = value.trim().lowercase(Locale.ROOT)
         filteredEffects = allEffects.filter {
             it.library == shownLibrary && (query.isEmpty() ||
-                it.name.lowercase(Locale.ROOT).contains(query) || it.id.lowercase(Locale.ROOT).contains(query))
+                    it.name.lowercase(Locale.ROOT).contains(query) || it.id.lowercase(Locale.ROOT).contains(query))
         }
         libraryState.scroll = 0
         if (filteredEffects.none { it.id == libraryState.selected }) libraryState.selected = null
@@ -129,17 +132,32 @@ class ReflectionFilterScreen @JvmOverloads constructor(data: ReflectionFilter.Da
         drawButton(graphics, layout.done, Component.translatable("gui.done"), mouseX, mouseY, primary = true)
         val body = layout.body
         if (body == null) {
-            if (panel.height >= 76) drawLabel(graphics, layout.title.copy(y = layout.headerRule.bottom + 7), label("small_window"), DIM)
+            if (panel.height >= 76) drawLabel(
+                graphics,
+                layout.title.copy(y = layout.headerRule.bottom + 7),
+                label("small_window"),
+                DIM
+            )
             return
         }
 
         val tagPage = shownLibrary == Library.TAGS
-        drawLabel(graphics, body.headerNote, label(if (tagPage) "library.tags" else "header_note"), DIM, alignRight = true, centerY = false)
+        drawLabel(
+            graphics,
+            body.headerNote,
+            label(if (tagPage) "library.tags" else "header_note"),
+            DIM,
+            alignRight = true,
+            centerY = false
+        )
         val restoredFeedback = lastRestoredField?.takeIf { System.currentTimeMillis() - lastRestoredAtMs < 3000L }
         drawLabel(
             graphics,
             layout.footerNote,
-            if (tagPage) label(tags.status) else if (restoredFeedback != null) label("restore_field.done", restoredFeedback) else label("immediate"),
+            if (tagPage) label(tags.status) else if (restoredFeedback != null) label(
+                "restore_field.done",
+                restoredFeedback
+            ) else label("immediate"),
             if (tagPage || restoredFeedback != null) RESTORE_TEXT else DIM
         )
         renderDefaultRule(graphics, body, mouseX, mouseY)
@@ -161,7 +179,17 @@ class ReflectionFilterScreen @JvmOverloads constructor(data: ReflectionFilter.Da
             guide.render(graphics, uiFont, mouseX, mouseY, panel.right, layout.title.y, label("tags.guide"))
             return
         }
-        renderRows(graphics, body.effects, libraryState, filteredEffects, EffectEntry::id, mouseX, mouseY, "no_matches", null)
+        renderRows(
+            graphics,
+            body.effects,
+            libraryState,
+            filteredEffects,
+            EffectEntry::id,
+            mouseX,
+            mouseY,
+            "no_matches",
+            null
+        )
         val actionButtons = if (shownLibrary == Library.FIELD) body.fieldAddButtons else body.addButtons
         for (list in RuleList.entries) {
             val add = actionButtons[list.ordinal]
@@ -169,12 +197,17 @@ class ReflectionFilterScreen @JvmOverloads constructor(data: ReflectionFilter.Da
             val id = libraryState.selected
             val full = target.size >= ReflectionFilter.MAX_EFFECT_LIST_SIZE
             val enabled = id != null && id !in target && !full
-                && (list != RuleList.ACCEPT || effectsById[id]?.category != null)
+                    && (list != RuleList.ACCEPT || effectsById[id]?.category != null)
             val fullLabel = label(list.addKey)
             val addLabel = if (uiFont.width(fullLabel) <= add.width - 6) fullLabel else label(list.shortAddKey)
             drawButton(graphics, add, addLabel, mouseX, mouseY, enabled = enabled, leftAligned = true)
             if (add.contains(mouseX.toDouble(), mouseY.toDouble())) {
-                if (full) graphics.setTooltipForNextFrame(uiFont, label("list_full", label(list.headingKey)), mouseX, mouseY)
+                if (full) graphics.setTooltipForNextFrame(
+                    uiFont,
+                    label("list_full", label(list.headingKey)),
+                    mouseX,
+                    mouseY
+                )
                 else if (addLabel != fullLabel) graphics.setTooltipForNextFrame(uiFont, fullLabel, mouseX, mouseY)
             }
             if (body.narrow) {
@@ -195,7 +228,8 @@ class ReflectionFilterScreen @JvmOverloads constructor(data: ReflectionFilter.Da
             val selectedId = libraryState.selected
             val restoreEnabled = canRestoreField(selectedId)
             val fullRestoreLabel = label("restore_field")
-            val restoreLabel = if (uiFont.width(fullRestoreLabel) <= restoreRect.width - 6) fullRestoreLabel else label("restore_field_short")
+            val restoreLabel =
+                if (uiFont.width(fullRestoreLabel) <= restoreRect.width - 6) fullRestoreLabel else label("restore_field_short")
             drawButton(graphics, restoreRect, restoreLabel, mouseX, mouseY, enabled = restoreEnabled)
             if (restoreRect.contains(mouseX.toDouble(), mouseY.toDouble())) {
                 val restoreTooltip = if (selectedId != null && !restoreEnabled) {
@@ -219,7 +253,13 @@ class ReflectionFilterScreen @JvmOverloads constructor(data: ReflectionFilter.Da
             val pane = body.tagPanes[i]
             drawLabel(graphics, pane.heading, label(column.heading, column.rows.size), TEXT)
             val bounds = pane.list
-            if (column.rows.isEmpty()) drawLabel(graphics, bounds.viewport, label("tags.no_matches"), DIM, centered = true)
+            if (column.rows.isEmpty()) drawLabel(
+                graphics,
+                bounds.viewport,
+                label("tags.no_matches"),
+                DIM,
+                centered = true
+            )
             for (offset in 0 until bounds.visibleRows) {
                 val entry = column.rows.getOrNull(column.scroll + offset) ?: break
                 val row = bounds.row(offset) ?: break
@@ -231,15 +271,24 @@ class ReflectionFilterScreen @JvmOverloads constructor(data: ReflectionFilter.Da
                 drawLabel(graphics, row.insetX(5), text, TEXT)
                 if (hover) graphics.setTooltipForNextFrame(uiFont, text, mouseX, mouseY)
             }
-            drawScrollBar(graphics, bounds.scrollbar, column.scroll, bounds.maxScroll(column.rows.size),
-                bounds.visibleRows.toFloat() / column.rows.size.coerceAtLeast(1))
+            drawScrollBar(
+                graphics, bounds.scrollbar, column.scroll, bounds.maxScroll(column.rows.size),
+                bounds.visibleRows.toFloat() / column.rows.size.coerceAtLeast(1)
+            )
             drawButton(graphics, pane.action, label(column.action), mouseX, mouseY, enabled = column.selected != null)
         }
     }
 
     private fun renderDefaultRule(graphics: GuiGraphicsExtractor, body: Body, mouseX: Int, mouseY: Int) {
         for (mode in ReflectionFilter.Mode.entries) {
-            drawButton(graphics, body.modes[mode.ordinal], label(mode.key()), mouseX, mouseY, selected = data.mode == mode)
+            drawButton(
+                graphics,
+                body.modes[mode.ordinal],
+                label(mode.key()),
+                mouseX,
+                mouseY,
+                selected = data.mode == mode
+            )
         }
         val description = body.modeDescription
         val policy = label("policy_description", label("${data.mode.key()}.desc"))
@@ -291,11 +340,13 @@ class ReflectionFilterScreen @JvmOverloads constructor(data: ReflectionFilter.Da
             val name = effect?.name ?: id
             val selected = id == state.selected
             val hover = inViewport && row.contains(mouseX.toDouble(), mouseY.toDouble())
-            fill(graphics, row, when {
-                selected -> SELECTED
-                hover -> HOVER
-                else -> ROW
-            })
+            fill(
+                graphics, row, when {
+                    selected -> SELECTED
+                    hover -> HOVER
+                    else -> ROW
+                }
+            )
             if (selected) fill(graphics, row.copy(width = 2), ACCENT)
 
             var rightEdge = row.right - 3
@@ -311,14 +362,18 @@ class ReflectionFilterScreen @JvmOverloads constructor(data: ReflectionFilter.Da
                     val canBlock = canBlockEffect(id)
                     val overBlock = inViewport && blockRect.contains(mouseX.toDouble(), mouseY.toDouble())
                     val bHover = canBlock && overBlock
-                    fill(graphics, blockRect, when {
-                        inBlock -> SkillGuiTokens.SEMANTIC_DANGER_BG
-                        bHover -> 0x55E16F68
-                        canBlock -> 0x26E16F68
-                        else -> SkillGuiTokens.CONTROL_DISABLED
-                    })
-                    drawLabel(graphics, blockRect, Component.literal(if (inBlock) "✓" else "−"),
-                        if (canBlock || inBlock) SkillGuiTokens.SEMANTIC_DANGER else DISABLED, centered = true)
+                    fill(
+                        graphics, blockRect, when {
+                            inBlock -> SkillGuiTokens.SEMANTIC_DANGER_BG
+                            bHover -> 0x55E16F68
+                            canBlock -> 0x26E16F68
+                            else -> SkillGuiTokens.CONTROL_DISABLED
+                        }
+                    )
+                    drawLabel(
+                        graphics, blockRect, Component.literal(if (inBlock) "✓" else "−"),
+                        if (canBlock || inBlock) SkillGuiTokens.SEMANTIC_DANGER else DISABLED, centered = true
+                    )
                     if (overBlock) {
                         buttonHovered = true
                         tooltip = when {
@@ -335,14 +390,18 @@ class ReflectionFilterScreen @JvmOverloads constructor(data: ReflectionFilter.Da
                     val canAccept = canAcceptEffect(id)
                     val overAccept = inViewport && acceptRect.contains(mouseX.toDouble(), mouseY.toDouble())
                     val aHover = canAccept && overAccept
-                    fill(graphics, acceptRect, when {
-                        inAccept -> SkillGuiTokens.SEMANTIC_OK_BG
-                        aHover -> 0x5579C58D
-                        canAccept -> 0x2679C58D
-                        else -> SkillGuiTokens.CONTROL_DISABLED
-                    })
-                    drawLabel(graphics, acceptRect, Component.literal(if (inAccept) "✓" else "+"),
-                        if (canAccept || inAccept) SkillGuiTokens.SEMANTIC_OK else DISABLED, centered = true)
+                    fill(
+                        graphics, acceptRect, when {
+                            inAccept -> SkillGuiTokens.SEMANTIC_OK_BG
+                            aHover -> 0x5579C58D
+                            canAccept -> 0x2679C58D
+                            else -> SkillGuiTokens.CONTROL_DISABLED
+                        }
+                    )
+                    drawLabel(
+                        graphics, acceptRect, Component.literal(if (inAccept) "✓" else "+"),
+                        if (canAccept || inAccept) SkillGuiTokens.SEMANTIC_OK else DISABLED, centered = true
+                    )
                     if (overAccept) {
                         buttonHovered = true
                         tooltip = when {
@@ -368,9 +427,15 @@ class ReflectionFilterScreen @JvmOverloads constructor(data: ReflectionFilter.Da
                 val removeRect = inlineRemoveButton(row, viewport)
                 if (removeRect != null) {
                     val rHover = inViewport && removeRect.contains(mouseX.toDouble(), mouseY.toDouble())
-                    fill(graphics, removeRect, if (rHover) SkillGuiTokens.SEMANTIC_DANGER_BG else SkillGuiTokens.CONTROL_REST)
-                    drawLabel(graphics, removeRect, Component.literal("×"),
-                        if (rHover) SkillGuiTokens.SEMANTIC_DANGER else TEXT, centered = true)
+                    fill(
+                        graphics,
+                        removeRect,
+                        if (rHover) SkillGuiTokens.SEMANTIC_DANGER_BG else SkillGuiTokens.CONTROL_REST
+                    )
+                    drawLabel(
+                        graphics, removeRect, Component.literal("×"),
+                        if (rHover) SkillGuiTokens.SEMANTIC_DANGER else TEXT, centered = true
+                    )
                     if (rHover) {
                         buttonHovered = true
                         tooltip = label("remove")
@@ -416,18 +481,20 @@ class ReflectionFilterScreen @JvmOverloads constructor(data: ReflectionFilter.Da
         }
         graphics.disableScissor()
         tooltip?.let { graphics.setTooltipForNextFrame(uiFont, it, mouseX, mouseY) }
-        drawScrollBar(graphics, bounds.scrollbar, state.scroll, bounds.maxScroll(items.size),
-            bounds.visibleRows.toFloat() / items.size.coerceAtLeast(1))
+        drawScrollBar(
+            graphics, bounds.scrollbar, state.scroll, bounds.maxScroll(items.size),
+            bounds.visibleRows.toFloat() / items.size.coerceAtLeast(1)
+        )
     }
 
     private fun canAcceptEffect(id: String): Boolean =
         id !in data.mutableWhitelist()
-            && effectsById[id]?.category != null
-            && data.mutableWhitelist().size < ReflectionFilter.MAX_EFFECT_LIST_SIZE
+                && effectsById[id]?.category != null
+                && data.mutableWhitelist().size < ReflectionFilter.MAX_EFFECT_LIST_SIZE
 
     private fun canBlockEffect(id: String): Boolean =
         id !in data.mutableBlacklist()
-            && data.mutableBlacklist().size < ReflectionFilter.MAX_EFFECT_LIST_SIZE
+                && data.mutableBlacklist().size < ReflectionFilter.MAX_EFFECT_LIST_SIZE
 
     private fun canRestoreField(id: String?): Boolean =
         id != null && ReflectionFilter.isRestorableExternalField(id)
@@ -466,7 +533,10 @@ class ReflectionFilterScreen @JvmOverloads constructor(data: ReflectionFilter.Da
 
     override fun mouseClicked(e: MouseButtonEvent, isDoubleClick: Boolean): Boolean {
         if (ImGuiUtilApi.wantCaptureMouse()) return true
-        if (e.button() != InputConstants.MOUSE_BUTTON_LEFT || !::layout.isInitialized) return super.mouseClicked(e, isDoubleClick)
+        if (e.button() != InputConstants.MOUSE_BUTTON_LEFT || !::layout.isInitialized) return super.mouseClicked(
+            e,
+            isDoubleClick
+        )
         val x = e.x()
         val y = e.y()
         if (layout.panel.height >= 48 && layout.done.contains(x, y)) {
@@ -531,8 +601,10 @@ class ReflectionFilterScreen @JvmOverloads constructor(data: ReflectionFilter.Da
                     libraryState.selected = entry.id
                     val rowRect = body.effects.row(rowIndex)
                     if (rowRect != null) {
-                        val buttons = inlineLibraryButtons(rowRect, body.effects.viewport,
-                            shownLibrary == Library.FIELD && canRestoreField(entry.id))
+                        val buttons = inlineLibraryButtons(
+                            rowRect, body.effects.viewport,
+                            shownLibrary == Library.FIELD && canRestoreField(entry.id)
+                        )
                         if (buttons.restore != null && buttons.restore.contains(x, y)) {
                             ClientUtil.playDownSound()
                             restoreField(entry.id)
@@ -569,7 +641,10 @@ class ReflectionFilterScreen @JvmOverloads constructor(data: ReflectionFilter.Da
         for (list in RuleList.entries) {
             if (actionButtons[list.ordinal].contains(x, y)) {
                 val selected = libraryState.selected
-                val allowed = selected != null && if (list == RuleList.ACCEPT) canAcceptEffect(selected) else canBlockEffect(selected)
+                val allowed =
+                    selected != null && if (list == RuleList.ACCEPT) canAcceptEffect(selected) else canBlockEffect(
+                        selected
+                    )
                 if (allowed) {
                     ClientUtil.playDownSound()
                     assignSelectedEffect(body, list)
@@ -765,17 +840,24 @@ class ReflectionFilterScreen @JvmOverloads constructor(data: ReflectionFilter.Da
             enabled = enabled, selected = selected, hovered = hover, primary = primary, accentColor = ACCENT
         )
         val content = rect.insetX(horizontalPadding)
-        drawLabel(graphics, content, value, when {
-            !enabled -> DISABLED
-            selected || hover || primary -> TEXT
-            else -> DIM
-        }, centered = !leftAligned)
+        drawLabel(
+            graphics, content, value, when {
+                !enabled -> DISABLED
+                selected || hover || primary -> TEXT
+                else -> DIM
+            }, centered = !leftAligned
+        )
         if (hover && uiFont.width(value) > content.width) graphics.setTooltipForNextFrame(uiFont, value, mouseX, mouseY)
     }
 
     private class ListState(var scroll: Int = 0, var selected: String? = null)
 
-    private data class EffectEntry(val id: String, val name: String, val category: MobEffectCategory?, val library: Library)
+    private data class EffectEntry(
+        val id: String,
+        val name: String,
+        val category: MobEffectCategory?,
+        val library: Library
+    )
 
     private enum class Library(val key: String) {
         POTION("library.potion"),
@@ -783,7 +865,12 @@ class ReflectionFilterScreen @JvmOverloads constructor(data: ReflectionFilter.Da
         TAGS("library.tags")
     }
 
-    private enum class RuleList(val headingKey: String, val policyKey: String, val addKey: String, val shortAddKey: String) {
+    private enum class RuleList(
+        val headingKey: String,
+        val policyKey: String,
+        val addKey: String,
+        val shortAddKey: String
+    ) {
         ACCEPT("whitelist", "allow_policy", "add_white", "add_accept"),
         BLOCK("blacklist", "block_policy", "add_black", "add_block");
 
@@ -825,12 +912,25 @@ class ReflectionFilterScreen @JvmOverloads constructor(data: ReflectionFilter.Da
 
         fun drawScrollBar(graphics: GuiGraphicsExtractor, rect: Rect, scroll: Int, maxScroll: Int, fraction: Float) {
             if (!rect.hasArea || maxScroll <= 0) return
-            SkillChromeDraw.drawScrollBar(graphics, rect.x, rect.y, rect.width, rect.height, scroll, maxScroll, fraction)
+            SkillChromeDraw.drawScrollBar(
+                graphics,
+                rect.x,
+                rect.y,
+                rect.width,
+                rect.height,
+                scroll,
+                maxScroll,
+                fraction
+            )
         }
     }
 }
 
-internal fun assignReflectionFilterEffect(target: MutableList<String>, other: MutableList<String>, id: String): Boolean {
+internal fun assignReflectionFilterEffect(
+    target: MutableList<String>,
+    other: MutableList<String>,
+    id: String
+): Boolean {
     if (target.size >= ReflectionFilter.MAX_EFFECT_LIST_SIZE || id in target) return false
     target.add(id)
     other.remove(id)

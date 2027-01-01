@@ -16,6 +16,12 @@ import java.util.UUID;
 import static org.junit.jupiter.api.Assertions.*;
 
 class FavorServiceTest {
+    private static MisakaSisterRecord awakenedRecord(int serial) {
+        var record = new MisakaSisterRecord(UUID.randomUUID(), serial, MisakaPersonality.TIMID, 0);
+        record.awakened = true;
+        return record;
+    }
+
     @Test
     void unawakenedRelationIsIndifferentAndFavorLocked() {
         var record = new MisakaSisterRecord(UUID.randomUUID(), 100_001, MisakaPersonality.TIMID, 0);
@@ -278,11 +284,5 @@ class FavorServiceTest {
         assertEquals(1, component.size());
         assertTrue(component.contains(a));
         assertFalse(component.contains(b));
-    }
-
-    private static MisakaSisterRecord awakenedRecord(int serial) {
-        var record = new MisakaSisterRecord(UUID.randomUUID(), serial, MisakaPersonality.TIMID, 0);
-        record.awakened = true;
-        return record;
     }
 }

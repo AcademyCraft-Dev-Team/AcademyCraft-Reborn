@@ -14,12 +14,15 @@ val verifyApiBoundary = tasks.register("verifyApiBoundary") {
         include("java/org/academy/api/**/*.java", "kotlin/org/academy/api/**/*.kt")
     }
     inputs.files(sources)
+    val verified = layout.buildDirectory.file("verification/api-boundary.ok")
+    outputs.file(verified)
     doLast {
         val internal = Regex("""org[./]academy[./]internal\b""")
         val violations = sources.filter { internal.containsMatchIn(it.readText()) }
         check(violations.isEmpty) {
             "Public API references core internals:\n" + violations.joinToString("\n")
         }
+        verified.get().asFile.writeText("OK\n")
     }
 }
 
@@ -46,10 +49,15 @@ tasks.named<Jar>("jar") {
     from(nativeMainOutput)
 }
 
+tasks.withType<Jar>().configureEach {
+    exclude("org/academy/internal/client/validation/**")
+}
+
 val renderDocDownloadDir = layout.buildDirectory.dir("renderdoc/download")
 val renderDocInstallDir = layout.buildDirectory.dir("renderdoc/installation").get().asFile
+val renderDocWindows = System.getProperty("os.name").startsWith("Windows", ignoreCase = true)
 val renderDocLibraryFile = when {
-    System.getProperty("os.name").lowercase().contains("win") ->
+    renderDocWindows ->
         File(renderDocInstallDir, "RenderDoc_${renderDocVersion}_64/renderdoc.dll")
 
     else -> File(renderDocInstallDir, "renderdoc_${renderDocVersion}/lib/librenderdoc.so")
@@ -121,6 +129,18 @@ sourceSets.named("test") {
     runtimeClasspath += sourceSets.main.get().runtimeClasspath
 }
 
+tasks.withType<Test>().configureEach {
+    inputs.files(fileTree("src/main/java") { include("**/*.java") })
+        .withPathSensitivity(PathSensitivity.RELATIVE)
+    inputs.files(rootProject.fileTree("addon/src/main/resources/assets"))
+        .withPathSensitivity(PathSensitivity.RELATIVE)
+}
+
+val renderDocClient = sourceSets.create("renderDoc") {
+    compileClasspath += sourceSets.main.get().compileClasspath
+    runtimeClasspath += sourceSets.main.get().runtimeClasspath
+}
+
 neoForge {
     version = neoVersion
     ideSyncTask(generateModMetadata)
@@ -133,6 +153,41 @@ neoForge {
         register("client") {
             client()
             gameDirectory.set(rootProject.file("run"))
+        }
+        register("clientUiSmoke") {
+            client()
+            environment("ALSOFT_DRIVERS", "null")
+            environment("SDL_AUDIO_DRIVER", "dummy")
+            val scenario = providers.gradleProperty("academyUiSmoke").orElse("screen").get()
+            require(
+                scenario in setOf(
+                    "screen",
+                    "terminal",
+                    "hud",
+                    "pixels",
+                    "glyphs",
+                    "choices",
+                    "cover",
+                    "wheel",
+                    "inventory",
+                    "avatar",
+                    "reload",
+                    "upload",
+                    "text",
+                    "sample",
+                    "strikes",
+                    "scroll",
+                    "vfx",
+                    "vfx-world",
+                    "structure-lighting",
+                    "network"
+                )
+            )
+            gameDirectory.set(layout.buildDirectory.dir("ui-smoke/$scenario"))
+            systemProperty("academy.uiSmoke", scenario)
+            if (scenario == "hud") programArguments.addAll("--width", "1920", "--height", "1080")
+            else if (scenario == "terminal") programArguments.addAll("--width", "1280", "--height", "720")
+            else programArguments.addAll("--width", "854", "--height", "480")
         }
         register("clientDev") {
             client()
@@ -149,7 +204,13 @@ neoForge {
             client()
             environment("IS_DEV", "true")
             gameDirectory.set(rootProject.file("run"))
-            environment("LD_PRELOAD", renderDocLibraryFile.absolutePath)
+            if (renderDocWindows) {
+                sourceSet.set(renderDocClient)
+                mainClass.set("org.academy.dev.RenderDocClientKt")
+                environment("ACADEMY_RENDERDOC_LIBRARY", renderDocLibraryFile.absolutePath)
+            } else {
+                environment("LD_PRELOAD", renderDocLibraryFile.absolutePath)
+            }
         }
         register("clientData") {
             clientData()
@@ -167,7 +228,11 @@ neoForge {
         register("gameTestServer") {
             type.set("gameTestServer")
             environment("IS_DEV", "true")
-            gameDirectory.set(rootProject.file(providers.gradleProperty("academyGameTestDirectory").orElse("run/gametest").get()))
+            gameDirectory.set(
+                rootProject.file(
+                    providers.gradleProperty("academyGameTestDirectory").orElse("run/gametest").get()
+                )
+            )
             programArguments.addAll("--packs", file("src/test/gametest_packs").absolutePath)
             providers.gradleProperty("academyGameTests").orNull?.let {
                 programArguments.addAll("--tests", it)
@@ -312,8 +377,7 @@ idea {
 val downloadRenderDoc = tasks.register<Download>("downloadRenderDoc") {
     description = "Downloads RenderDoc archive"
     val (url, fileName) = when {
-        System.getProperty("os.name").lowercase()
-            .contains("win") -> "https://renderdoc.org/stable/${renderDocVersion}/RenderDoc_${renderDocVersion}_64.zip" to "renderdoc.zip"
+        renderDocWindows -> "https://renderdoc.org/stable/${renderDocVersion}/RenderDoc_${renderDocVersion}_64.zip" to "renderdoc.zip"
 
         else -> "https://renderdoc.org/stable/${renderDocVersion}/renderdoc_${renderDocVersion}.tar.gz" to "renderdoc.tar.gz"
     }

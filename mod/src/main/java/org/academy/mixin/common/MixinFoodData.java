@@ -17,6 +17,11 @@ public abstract class MixinFoodData {
     @Unique
     private boolean academy$naturalRegenerationHealed;
 
+    @Unique
+    private static boolean academy$didHealthIncrease(float before, float after) {
+        return Float.isFinite(before) && Float.isFinite(after) && after > before;
+    }
+
     @Inject(method = "tick", at = @At("HEAD"))
     private void academy$resetNaturalRegenerationResult(ServerPlayer ignoredPlayer, CallbackInfo ignoredCi) {
         academy$naturalRegenerationHealed = false;
@@ -53,10 +58,5 @@ public abstract class MixinFoodData {
     @Inject(method = "tick", at = @At("RETURN"))
     private void academy$clearNaturalRegenerationResult(ServerPlayer ignoredPlayer, CallbackInfo ignoredCi) {
         academy$naturalRegenerationHealed = false;
-    }
-
-    @Unique
-    private static boolean academy$didHealthIncrease(float before, float after) {
-        return Float.isFinite(before) && Float.isFinite(after) && after > before;
     }
 }

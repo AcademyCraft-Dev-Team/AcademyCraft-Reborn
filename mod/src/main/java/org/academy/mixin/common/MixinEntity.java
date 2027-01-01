@@ -34,7 +34,8 @@ public abstract class MixinEntity {
     @Inject(method = "move", at = @At("HEAD"), cancellable = true)
     private void academy$guardMovement(MoverType ignoredMoverType, Vec3 movement, CallbackInfo ci) {
         var entity = Entity.class.cast(this);
-        if (EntityMotionGuard.shouldBlockMovement(entity, movement) || TemporalEntityTracking.blockMotion(entity)) ci.cancel();
+        if (EntityMotionGuard.shouldBlockMovement(entity, movement) || TemporalEntityTracking.blockMotion(entity))
+            ci.cancel();
     }
 
     @ModifyVariable(method = "move", at = @At("HEAD"), argsOnly = true)
@@ -242,7 +243,8 @@ public abstract class MixinEntity {
             Entity other,
             CallbackInfoReturnable<Boolean> cir
     ) {
-        if (!(Entity.class.cast(this) instanceof LivingEntity source) || !(other instanceof LivingEntity target)) return;
+        if (!(Entity.class.cast(this) instanceof LivingEntity source) || !(other instanceof LivingEntity target))
+            return;
         if (TeamRelations.areTeammates(source, target)) {
             cir.setReturnValue(true);
         }

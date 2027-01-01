@@ -17,6 +17,6 @@ public abstract class MixinModelCubeCutCapture {
                                            int color, CallbackInfo ci) {
         CutVertexCapture.beginComponent(consumer);
         if (ErodedZombieModel.replace(ModelPart.Cube.class.cast(this),
-                pose, consumer, light, overlay, color)) ci.cancel();
+                pose, consumer, overlay, color)) ci.cancel();
     }
 }

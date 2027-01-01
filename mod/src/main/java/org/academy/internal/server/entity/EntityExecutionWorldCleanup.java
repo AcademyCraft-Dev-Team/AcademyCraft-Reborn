@@ -9,18 +9,11 @@ import net.minecraft.world.phys.AABB;
 import org.academy.internal.common.world.entity.misaka.protection.MisakaTrackedEntityState;
 import org.jspecify.annotations.Nullable;
 
-import java.util.ArrayList;
-import java.util.HashSet;
-import java.util.IdentityHashMap;
-import java.util.List;
-import java.util.Map;
-import java.util.UUID;
+import java.util.*;
 
 public final class EntityExecutionWorldCleanup {
     private EntityExecutionWorldCleanup() {
     }
-
-    public record IndexedTarget(Entity entity, UUID indexedId) {}
 
     public static List<IndexedTarget> scanLoadedBoxes(ServerLevel level, @Nullable AABB bounds) {
         var manager = level.entityManager;
@@ -173,6 +166,7 @@ public final class EntityExecutionWorldCleanup {
         lookup.byId.values().removeIf(value -> value == target);
         lookup.byUuid.values().removeIf(value -> value == target);
     }
+
     public static void cleanSections(EntitySectionStorage<?> storage, Entity target) {
         for (var section : storage.sections.values()) {
             var instances = section.storage;
@@ -195,6 +189,7 @@ public final class EntityExecutionWorldCleanup {
         return ticks.active.values().stream().anyMatch(value -> value == target)
                 || ticks.passive.values().stream().anyMatch(value -> value == target);
     }
+
     public static boolean sectionContains(EntitySectionStorage<?> storage, Entity target) {
         return storage.sections.values().stream()
                 .anyMatch(section -> {
@@ -203,5 +198,8 @@ public final class EntityExecutionWorldCleanup {
                             || instances.byClass.values().stream()
                             .anyMatch(values -> values.stream().anyMatch(value -> value == target));
                 });
+    }
+
+    public record IndexedTarget(Entity entity, UUID indexedId) {
     }
 }

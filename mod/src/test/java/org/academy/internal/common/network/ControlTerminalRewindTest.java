@@ -4,13 +4,7 @@ import io.netty.buffer.Unpooled;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.network.codec.StreamCodec;
 import org.academy.api.server.time.TemporalTimeline;
-import org.academy.internal.common.network.ControlTerminalPackets.Operation;
-import org.academy.internal.common.network.ControlTerminalPackets.Options;
-import org.academy.internal.common.network.ControlTerminalPackets.Result;
-import org.academy.internal.common.network.ControlTerminalPackets.RewindRequest;
-import org.academy.internal.common.network.ControlTerminalPackets.RewindState;
-import org.academy.internal.common.network.ControlTerminalPackets.Scope;
-import org.academy.internal.common.network.ControlTerminalPackets.Timeline;
+import org.academy.internal.common.network.ControlTerminalPackets.*;
 import org.junit.jupiter.api.Test;
 
 import java.util.List;
@@ -19,6 +13,17 @@ import java.util.UUID;
 import static org.junit.jupiter.api.Assertions.*;
 
 class ControlTerminalRewindTest {
+    private static <T> void roundTrip(StreamCodec<FriendlyByteBuf, T> codec, T value) {
+        var buffer = new FriendlyByteBuf(Unpooled.buffer());
+        try {
+            codec.encode(buffer, value);
+            assertEquals(value, codec.decode(buffer));
+            assertFalse(buffer.isReadable());
+        } finally {
+            buffer.release();
+        }
+    }
+
     @Test
     void roundTripsSelectionAndPlaybackState() {
         var options = new Options(Scope.SPHERE, TemporalTimeline.Profile.WORLD, 16, 120, 0.5);
@@ -46,16 +51,5 @@ class ControlTerminalRewindTest {
         assertFalse(new Options(Scope.SPHERE, world, 65, 100, 1).valid());
         assertFalse(new Options(Scope.SPHERE, world, 8, 0, 1).valid());
         assertFalse(new Options(Scope.SPHERE, world, 8, 201, 1).valid());
-    }
-
-    private static <T> void roundTrip(StreamCodec<FriendlyByteBuf, T> codec, T value) {
-        var buffer = new FriendlyByteBuf(Unpooled.buffer());
-        try {
-            codec.encode(buffer, value);
-            assertEquals(value, codec.decode(buffer));
-            assertFalse(buffer.isReadable());
-        } finally {
-            buffer.release();
-        }
     }
 }

@@ -4,12 +4,6 @@ import com.mojang.renderpearl.api.textures.GpuTextureView;
 import org.jspecify.annotations.Nullable;
 
 public final class VfxGlowHooks {
-    public interface GlowLinePass {
-        boolean hasWork();
-
-        void render(GpuTextureView color, @Nullable GpuTextureView depth);
-    }
-
     private static @Nullable GlowLinePass glowLines;
 
     private VfxGlowHooks() {
@@ -25,5 +19,11 @@ public final class VfxGlowHooks {
 
     public static void renderGlowLines(GpuTextureView color, @Nullable GpuTextureView depth) {
         if (glowLines != null) glowLines.render(color, depth);
+    }
+
+    public interface GlowLinePass {
+        boolean hasWork();
+
+        void render(GpuTextureView color, @Nullable GpuTextureView depth);
     }
 }

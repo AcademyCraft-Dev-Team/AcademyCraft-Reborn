@@ -16,42 +16,14 @@ final class ProgramStoredBookCache {
     private final LinkedHashMap<String, Entry> entries = new LinkedHashMap<>(16, .75f, true);
     private long weight, hits, misses, bypasses, evictions;
 
-    ProgramStoredBookCache() { this(MAX_ENTRIES, MAX_WEIGHT); }
+    ProgramStoredBookCache() {
+        this(MAX_ENTRIES, MAX_WEIGHT);
+    }
 
     ProgramStoredBookCache(int maxEntries, long maxWeight) {
         if (maxEntries < 1 || maxWeight < 1) throw new IllegalArgumentException("Book cache budgets must be positive");
-        this.maxEntries = maxEntries; this.maxWeight = maxWeight;
-    }
-
-    synchronized ProgramBookCodec.DecodeResult decode(String encoded, Supplier<ProgramBookCodec.DecodeResult> loader) {
-        var known = entries.get(encoded);
-        if (known != null) {
-            hits++;
-            ProgramAutomaticMetrics.count(ProgramAutomaticMetrics.Counter.BOOK_DECODE_HIT);
-            return known.decoded;
-        }
-        misses++;
-        ProgramAutomaticMetrics.count(ProgramAutomaticMetrics.Counter.BOOK_DECODE_MISS);
-        var decoded = loader.get();
-        var book = decoded.valid() ? decoded.book() : null;
-        if (book == null) {
-            bypass(); return decoded;
-        }
-        long candidateWeight = entryWeight(encoded, book, maxWeight);
-        if (candidateWeight > maxWeight) { bypass(); return decoded; }
-        while (!entries.isEmpty() && (entries.size() >= maxEntries || weight + candidateWeight > maxWeight)) {
-            var iterator = entries.entrySet().iterator();
-            weight -= iterator.next().getValue().weight;
-            iterator.remove(); evictions++;
-            ProgramAutomaticMetrics.count(ProgramAutomaticMetrics.Counter.BOOK_DECODE_EVICT);
-        }
-        entries.put(encoded, new Entry(decoded, candidateWeight)); weight += candidateWeight;
-        return decoded;
-    }
-
-    private void bypass() {
-        bypasses++;
-        ProgramAutomaticMetrics.count(ProgramAutomaticMetrics.Counter.BOOK_DECODE_BYPASS);
+        this.maxEntries = maxEntries;
+        this.maxWeight = maxWeight;
     }
 
     private static long entryWeight(String encoded, ProgramBook book, long limit) {
@@ -75,7 +47,8 @@ final class ProgramStoredBookCache {
                     var value = pending.removeLast();
                     result += 128L;
                     if (value.isJsonObject()) for (var field : value.getAsJsonObject().entrySet()) {
-                        result += 128L + 16L * field.getKey().length(); pending.add(field.getValue());
+                        result += 128L + 16L * field.getKey().length();
+                        pending.add(field.getValue());
                     }
                     else if (value.isJsonArray()) value.getAsJsonArray().forEach(pending::add);
                     else if (value.isJsonPrimitive()) result += 16L * value.getAsString().length();
@@ -86,11 +59,56 @@ final class ProgramStoredBookCache {
         return result;
     }
 
-    synchronized void clear() {
-        entries.clear(); weight = 0; hits = misses = bypasses = evictions = 0;
+    synchronized ProgramBookCodec.DecodeResult decode(String encoded, Supplier<ProgramBookCodec.DecodeResult> loader) {
+        var known = entries.get(encoded);
+        if (known != null) {
+            hits++;
+            ProgramAutomaticMetrics.count(ProgramAutomaticMetrics.Counter.BOOK_DECODE_HIT);
+            return known.decoded;
+        }
+        misses++;
+        ProgramAutomaticMetrics.count(ProgramAutomaticMetrics.Counter.BOOK_DECODE_MISS);
+        var decoded = loader.get();
+        var book = decoded.valid() ? decoded.book() : null;
+        if (book == null) {
+            bypass();
+            return decoded;
+        }
+        long candidateWeight = entryWeight(encoded, book, maxWeight);
+        if (candidateWeight > maxWeight) {
+            bypass();
+            return decoded;
+        }
+        while (!entries.isEmpty() && (entries.size() >= maxEntries || weight + candidateWeight > maxWeight)) {
+            var iterator = entries.entrySet().iterator();
+            weight -= iterator.next().getValue().weight;
+            iterator.remove();
+            evictions++;
+            ProgramAutomaticMetrics.count(ProgramAutomaticMetrics.Counter.BOOK_DECODE_EVICT);
+        }
+        entries.put(encoded, new Entry(decoded, candidateWeight));
+        weight += candidateWeight;
+        return decoded;
     }
 
-    synchronized Stats stats() { return new Stats(entries.size(), weight, hits, misses, bypasses, evictions); }
-    record Stats(int entries, long weight, long hits, long misses, long bypasses, long evictions) {}
-    private record Entry(ProgramBookCodec.DecodeResult decoded, long weight) {}
+    private void bypass() {
+        bypasses++;
+        ProgramAutomaticMetrics.count(ProgramAutomaticMetrics.Counter.BOOK_DECODE_BYPASS);
+    }
+
+    synchronized void clear() {
+        entries.clear();
+        weight = 0;
+        hits = misses = bypasses = evictions = 0;
+    }
+
+    synchronized Stats stats() {
+        return new Stats(entries.size(), weight, hits, misses, bypasses, evictions);
+    }
+
+    record Stats(int entries, long weight, long hits, long misses, long bypasses, long evictions) {
+    }
+
+    private record Entry(ProgramBookCodec.DecodeResult decoded, long weight) {
+    }
 }

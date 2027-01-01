@@ -44,15 +44,6 @@ public final class DarkmatterProgramNodeCatalog implements ProgramNodeLookup {
         types = Map.copyOf(result);
     }
 
-    @Override
-    public @Nullable ProgramNodeType<?> find(Identifier id) {
-        return types.get(id);
-    }
-
-    public Map<Identifier, ProgramNodeType<?>> types() {
-        return types;
-    }
-
     private static ProgramNodeSchema querySchema() {
         return new ProgramNodeSchema(
                 List.of(),
@@ -153,15 +144,24 @@ public final class DarkmatterProgramNodeCatalog implements ProgramNodeLookup {
         }
     }
 
+    @Override
+    public @Nullable ProgramNodeType<?> find(Identifier id) {
+        return types.get(id);
+    }
+
+    public Map<Identifier, ProgramNodeType<?>> types() {
+        return types;
+    }
+
+    private enum EmptyConfiguration {
+        INSTANCE
+    }
+
     public record PowerConfiguration(float power) {
         public static final Codec<PowerConfiguration> CODEC = Codec.floatRange(0.0f, 2.0f)
                 .fieldOf("power")
                 .xmap(PowerConfiguration::new, PowerConfiguration::power)
                 .codec();
-    }
-
-    private enum EmptyConfiguration {
-        INSTANCE
     }
 
     private record FixedNodeType<C>(

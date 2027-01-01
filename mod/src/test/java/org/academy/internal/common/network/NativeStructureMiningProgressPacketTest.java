@@ -11,6 +11,13 @@ import java.util.UUID;
 import static org.junit.jupiter.api.Assertions.*;
 
 class NativeStructureMiningProgressPacketTest {
+    private static NativeStructureMiningProgressPacket packet(int stage, NativeStructureMiningProgressPacket.Status status) {
+        var reference = new StructureRef(new UUID(1, 2), Identifier.withDefaultNamespace("overworld"),
+                Identifier.fromNamespaceAndPath("academy", "native_level"), 3);
+        return new NativeStructureMiningProgressPacket(19, 82, 13, reference, new UUID(3, 4),
+                new BlockPos(-12, 89, 7), 82, stage, status);
+    }
+
     @Test
     void everyAcknowledgementRoundTripsBoundedStateWithoutNbt() {
         for (var status : NativeStructureMiningProgressPacket.Status.values()) {
@@ -31,7 +38,9 @@ class NativeStructureMiningProgressPacketTest {
                     assertEquals(stage, copy.stage());
                     assertEquals(status, copy.status());
                     assertFalse(buffer.isReadable());
-                } finally { buffer.release(); }
+                } finally {
+                    buffer.release();
+                }
             }
         }
     }
@@ -52,7 +61,9 @@ class NativeStructureMiningProgressPacketTest {
                     case 6 -> buffer.writeByte(0);
                 }
                 assertThrows(IllegalArgumentException.class, () -> NativeStructureMiningProgressPacket.CODEC.decode(buffer));
-            } finally { buffer.release(); }
+            } finally {
+                buffer.release();
+            }
         }
     }
 
@@ -68,12 +79,5 @@ class NativeStructureMiningProgressPacketTest {
             assertThrows(IllegalArgumentException.class, () -> new NativeStructureMiningProgressPacket(1, 1, 1,
                     base.reference(), base.runtimeId(), base.localPosition(), state, 1, base.status()));
         }
-    }
-
-    private static NativeStructureMiningProgressPacket packet(int stage, NativeStructureMiningProgressPacket.Status status) {
-        var reference = new StructureRef(new UUID(1, 2), Identifier.withDefaultNamespace("overworld"),
-                Identifier.fromNamespaceAndPath("academy", "native_level"), 3);
-        return new NativeStructureMiningProgressPacket(19, 82, 13, reference, new UUID(3, 4),
-                new BlockPos(-12, 89, 7), 82, stage, status);
     }
 }

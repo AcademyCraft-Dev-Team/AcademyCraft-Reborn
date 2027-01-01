@@ -14,18 +14,21 @@ import org.jspecify.annotations.Nullable;
 import java.util.List;
 import java.util.Objects;
 import java.util.concurrent.CopyOnWriteArrayList;
-import java.util.function.BiConsumer;
-import java.util.function.BiFunction;
-import java.util.function.BiPredicate;
-import java.util.function.Consumer;
-import java.util.function.Predicate;
-import java.util.function.ToLongBiFunction;
+import java.util.function.*;
 
 public final class ServerAddonHooks {
+    private static final List<BiPredicate<ServerLevel, BlockPos>> TEMPORAL_PROTECTIONS = new CopyOnWriteArrayList<>();
+    private static final List<BiConsumer<ServerPlayer, Runnable>> CHUNK_OBSERVERS = new CopyOnWriteArrayList<>();
+    private static final List<BiFunction<ServerPlayer, Packet<?>, Packet<?>>> OBSERVER_PACKETS = new CopyOnWriteArrayList<>();
+    private static final List<Predicate<ServerPlayer>> FLIGHT_BLOCKERS = new CopyOnWriteArrayList<>();
+    private static final List<Predicate<ServerPlayer>> WORLD_ACTION_BLOCKERS = new CopyOnWriteArrayList<>();
+    private static final List<BiPredicate<Entity, Entity>> ALLY_PREDICATES = new CopyOnWriteArrayList<>();
+    private static final List<BiPredicate<LivingEntity, DamageSource>> FRIENDLY_SKILL_DAMAGE_BLOCKERS =
+            new CopyOnWriteArrayList<>();
+    private static final List<Consumer<MinecraftServer>> SERVER_STOPPING_LISTENERS = new CopyOnWriteArrayList<>();
     private static volatile @Nullable SpatialDestination spatialDestination;
 
-    public interface SpatialDestination {
-        @Nullable ToLongBiFunction<ItemResource, Long> resolve(ServerPlayer player);
+    private ServerAddonHooks() {
     }
 
     public static synchronized void registerSpatialDestination(SpatialDestination destination) {
@@ -38,8 +41,6 @@ public final class ServerAddonHooks {
         return destination == null ? null : destination.resolve(player);
     }
 
-    private static final List<BiPredicate<ServerLevel, BlockPos>> TEMPORAL_PROTECTIONS = new CopyOnWriteArrayList<>();
-
     public static void registerTemporalProtection(BiPredicate<ServerLevel, BlockPos> protection) {
         TEMPORAL_PROTECTIONS.add(Objects.requireNonNull(protection));
     }
@@ -48,9 +49,6 @@ public final class ServerAddonHooks {
         for (var protection : TEMPORAL_PROTECTIONS) if (protection.test(level, pos)) return true;
         return false;
     }
-
-    private static final List<BiConsumer<ServerPlayer, Runnable>> CHUNK_OBSERVERS = new CopyOnWriteArrayList<>();
-    private static final List<BiFunction<ServerPlayer, Packet<?>, Packet<?>>> OBSERVER_PACKETS = new CopyOnWriteArrayList<>();
 
     public static void registerChunkObserver(BiConsumer<ServerPlayer, Runnable> scope,
                                              BiFunction<ServerPlayer, Packet<?>, Packet<?>> filter) {
@@ -69,16 +67,6 @@ public final class ServerAddonHooks {
     public static Packet<?> observerPacket(ServerPlayer player, Packet<?> packet) {
         for (var filter : OBSERVER_PACKETS) packet = filter.apply(player, packet);
         return packet;
-    }
-
-    private static final List<Predicate<ServerPlayer>> FLIGHT_BLOCKERS = new CopyOnWriteArrayList<>();
-    private static final List<Predicate<ServerPlayer>> WORLD_ACTION_BLOCKERS = new CopyOnWriteArrayList<>();
-    private static final List<BiPredicate<Entity, Entity>> ALLY_PREDICATES = new CopyOnWriteArrayList<>();
-    private static final List<BiPredicate<LivingEntity, DamageSource>> FRIENDLY_SKILL_DAMAGE_BLOCKERS =
-            new CopyOnWriteArrayList<>();
-    private static final List<Consumer<MinecraftServer>> SERVER_STOPPING_LISTENERS = new CopyOnWriteArrayList<>();
-
-    private ServerAddonHooks() {
     }
 
     public static void registerFlightBlocker(Predicate<ServerPlayer> blocker) {
@@ -141,5 +129,9 @@ public final class ServerAddonHooks {
         ALLY_PREDICATES.clear();
         FRIENDLY_SKILL_DAMAGE_BLOCKERS.clear();
         SERVER_STOPPING_LISTENERS.clear();
+    }
+
+    public interface SpatialDestination {
+        @Nullable ToLongBiFunction<ItemResource, Long> resolve(ServerPlayer player);
     }
 }

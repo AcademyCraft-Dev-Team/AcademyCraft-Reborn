@@ -13,11 +13,10 @@ public final class ChunkLeapTickets {
     public static final DeferredHolder<TicketType, TicketType> MAP_VIEW = TICKET_TYPES.register(
             "chunk_leap_view",
             () -> new TicketType(TicketType.NO_TIMEOUT, TicketType.FLAG_LOADING));
-
-    private ChunkLeapTickets() {
-    }
-
     public static final DeferredHolder<TicketType, TicketType> SPATIAL_TRANSFER = TICKET_TYPES.register(
             "spatial_transfer", () -> new TicketType(TicketType.NO_TIMEOUT,
                     TicketType.FLAG_LOADING | TicketType.FLAG_SIMULATION | TicketType.FLAG_KEEP_DIMENSION_ACTIVE));
+
+    private ChunkLeapTickets() {
+    }
 }

@@ -15,7 +15,7 @@ public abstract class MixinTemporalQuadParticleGroup {
     @WrapOperation(method = "extractRenderState", at = @At(value = "INVOKE",
             target = "Lnet/minecraft/client/particle/SingleQuadParticle;extract(Lnet/minecraft/client/renderer/state/level/QuadParticleRenderState;Lnet/minecraft/client/Camera;F)V"))
     private void academy$extractParticleAtPhase(SingleQuadParticle particle, QuadParticleRenderState state,
-            Camera camera, float partialTick, Operation<Void> original) {
+                                                Camera camera, float partialTick, Operation<Void> original) {
         original.call(particle, state, camera, ((ParticleClock) particle).academy$particlePhase(partialTick));
     }
 }

@@ -33,6 +33,13 @@ public final class VfxGraphValidator {
         this.converter = converter;
     }
 
+    private static @Nullable Port findPort(VfxNode node, String portId) {
+        for (var port : node.ports()) {
+            if (port.id().equals(portId)) return port;
+        }
+        return null;
+    }
+
     public List<GraphIssue> validate(VfxSystem system) {
         var issues = new ArrayList<GraphIssue>();
         var contexts = new HashMap<String, VfxContext>();
@@ -206,12 +213,5 @@ public final class VfxGraphValidator {
                 issues.add(GraphIssue.error("output references missing node: " + outputId));
             }
         }
-    }
-
-    private static @Nullable Port findPort(VfxNode node, String portId) {
-        for (var port : node.ports()) {
-            if (port.id().equals(portId)) return port;
-        }
-        return null;
     }
 }

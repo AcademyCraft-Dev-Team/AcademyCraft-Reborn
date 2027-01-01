@@ -16,7 +16,15 @@ public final class LivingHealthCommitEvent extends LivingEvent {
         this.health = health;
     }
 
-    public DamageSource source() { return source; }
-    public float before() { return before; }
-    public float health() { return health; }
+    public DamageSource source() {
+        return source;
+    }
+
+    public float before() {
+        return before;
+    }
+
+    public float health() {
+        return health;
+    }
 }

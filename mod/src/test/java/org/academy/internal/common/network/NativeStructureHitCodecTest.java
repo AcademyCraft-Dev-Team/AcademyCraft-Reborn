@@ -18,6 +18,15 @@ import java.util.UUID;
 import static org.junit.jupiter.api.Assertions.*;
 
 class NativeStructureHitCodecTest {
+    private static StructureHit hit() {
+        var reference = new StructureRef(new UUID(1, 2), Identifier.withDefaultNamespace("overworld"),
+                Identifier.fromNamespaceAndPath("academy", "native_level"), 7);
+        var pose = new StructurePose(new Vec3(18, 80, -12), new Quaterniond().rotationXYZ(.41, -.73, .22));
+        var point = new Vec3(-2, 81.25, 1.5);
+        return new StructureHit(new SpaceBlockRef(reference, new BlockPos(-2, 81, 1)), new UUID(3, 4),
+                23, pose, Direction.WEST, point, pose.localToWorldPoint(point), false);
+    }
+
     @Test
     void sharedValueCodecLeavesEnvelopeBytesToItsCallerAndPreservesLocalAxes() {
         var hit = hit();
@@ -35,7 +44,9 @@ class NativeStructureHitCodecTest {
             assertTrue(copy.pose().localToWorldPoint(copy.localPoint()).distanceTo(copy.worldPoint()) < 1e-10);
             assertEquals(0x123456789abcdefL, buffer.readLong());
             assertFalse(buffer.isReadable());
-        } finally { buffer.release(); }
+        } finally {
+            buffer.release();
+        }
     }
 
     @Test
@@ -53,15 +64,10 @@ class NativeStructureHitCodecTest {
             assertEquals(value, mine.slice(9, value.readableBytes()));
             assertEquals(value, use.slice(8, value.readableBytes()));
             assertEquals(1, use.getUnsignedByte(use.writerIndex() - 1));
-        } finally { value.release(); mine.release(); use.release(); }
-    }
-
-    private static StructureHit hit() {
-        var reference = new StructureRef(new UUID(1, 2), Identifier.withDefaultNamespace("overworld"),
-                Identifier.fromNamespaceAndPath("academy", "native_level"), 7);
-        var pose = new StructurePose(new Vec3(18, 80, -12), new Quaterniond().rotationXYZ(.41, -.73, .22));
-        var point = new Vec3(-2, 81.25, 1.5);
-        return new StructureHit(new SpaceBlockRef(reference, new BlockPos(-2, 81, 1)), new UUID(3, 4),
-                23, pose, Direction.WEST, point, pose.localToWorldPoint(point), false);
+        } finally {
+            value.release();
+            mine.release();
+            use.release();
+        }
     }
 }

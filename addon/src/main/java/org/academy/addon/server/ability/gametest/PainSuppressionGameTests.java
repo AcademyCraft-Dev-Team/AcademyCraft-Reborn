@@ -31,10 +31,7 @@ import org.academy.api.common.gametest.GameTestData;
 import java.util.List;
 import java.util.Objects;
 
-import static org.academy.AcademyServices.ABILITIES;
-import static org.academy.AcademyServices.ABILITY_TESTS;
-import static org.academy.AcademyServices.COMBAT;
-import static org.academy.AcademyServices.SKILL_ACTIONS;
+import static org.academy.AcademyServices.*;
 
 @EventBusSubscriber
 public final class PainSuppressionGameTests {

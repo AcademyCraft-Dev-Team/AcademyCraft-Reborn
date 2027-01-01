@@ -7,7 +7,6 @@ import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.server.network.ServerGamePacketListenerImpl;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.effect.MobEffects;
@@ -51,7 +50,6 @@ import org.academy.internal.common.ability.accelerator.reflection.compat.*;
 import org.academy.internal.common.ability.accelerator.skills.lv3.VectorDeviation;
 import org.academy.internal.common.attribute.PlayerAttributeRuntime;
 import org.academy.internal.common.entitycontrol.EntityControlApi;
-import org.academy.internal.common.network.PacketTypes;
 import org.academy.internal.common.network.SkillVfxState;
 import org.academy.internal.common.sounds.SoundEvents;
 import org.academy.internal.common.world.damagesource.ReflectedSkillDamageSource;
@@ -62,11 +60,9 @@ import org.apache.commons.lang3.tuple.Pair;
 import org.joml.Quaternionf;
 import org.misaka.MisakaNetworkClient;
 import org.misaka.MisakaNetworkServer;
-import org.misaka.api.common.network.ThreadType;
-import org.misaka.api.common.network.annotation.PacketTarget;
 import org.misaka.api.common.network.annotation.SubscribePacket;
-import org.misaka.api.common.network.packet.Packet;
-import org.misaka.api.common.network.packet.PacketType;
+import org.misaka.api.common.network.packet.Serverbound;
+import org.misaka.api.server.network.ServerReceiveContext;
 
 import java.util.*;
 
@@ -114,9 +110,21 @@ public class VectorReflection extends Skill {
     }
 
     public static final class Client {
+        public static final AbilitySystemClient.SkillInfo SKILL_INFO = AbilitySystemClient.addSkillInfo(
+                AbilityCategories.ACCELERATOR.get(),
+                new AbilitySystemClient.SkillInfo(
+                        Skills.VECTOR_REFLECTION.get(),
+                        List.of(),
+                        R.textures.ability.accelerator.skill.vector_reflection.icon,
+                        210, 50
+                )
+        );
+        public static final String KEY_NAME_TOGGLE = SkillNames.VECTOR_REFLECTION + "_toggle";
         private static final Identifier DISTORTION_RING_ASSET =
                 Identifier.fromNamespaceAndPath("academy", "vfxgraph/distortion_ring");
         private static final float DISTORTION_RING_MAX_RADIUS = 1.5f * 2.2f;
+        public static Config CONFIG = new Config();
+        private static boolean settingsRegistered;
 
         private static void registerDistortionRingVfx() {
             SkillVfxStates.registerOneShot(new SkillVfxStates.OneShot() {
@@ -141,10 +149,9 @@ public class VectorReflection extends Skill {
                     .rotateY((float) Math.toRadians(180 - state.yRot()))
                     .rotateZ((float) Math.toRadians(90 + state.xRot()))
                     .rotateX((float) Math.toRadians(180)));
-            effect.setLifetimeSeconds(lifetimeSeconds);
-            var startedAt = System.nanoTime();
+            effect.setGameTimeLifetimeSeconds(lifetimeSeconds);
             effect.bind("radius", () -> {
-                var progress = Math.clamp((System.nanoTime() - startedAt) / (lifetimeSeconds * 1e9f), 0f, 1f);
+                var progress = Math.clamp(effect.gameAgeSeconds() / lifetimeSeconds, 0f, 1f);
                 return Value.of(DISTORTION_RING_MAX_RADIUS * (float) Math.sin(progress * Math.PI));
             });
             effect.setCullingSphere(effect.position(), DISTORTION_RING_MAX_RADIUS);
@@ -161,19 +168,6 @@ public class VectorReflection extends Skill {
             }
             return CONFIG.isFirstPersonDistortionRingVisible();
         }
-
-        public static final AbilitySystemClient.SkillInfo SKILL_INFO = AbilitySystemClient.addSkillInfo(
-                AbilityCategories.ACCELERATOR.get(),
-                new AbilitySystemClient.SkillInfo(
-                        Skills.VECTOR_REFLECTION.get(),
-                        List.of(),
-                        R.textures.ability.accelerator.skill.vector_reflection.icon,
-                        210, 50
-                )
-        );
-        public static final String KEY_NAME_TOGGLE = SkillNames.VECTOR_REFLECTION + "_toggle";
-        public static Config CONFIG = new Config();
-        private static boolean settingsRegistered;
 
         private static void registerSettings() {
             if (settingsRegistered) return;
@@ -243,8 +237,8 @@ public class VectorReflection extends Skill {
         }
 
         @SubscribePacket
-        public static void toggleReflection(TogglePacket packet) {
-            var player = packet.getPacketListener().getPlayer();
+        public static void toggleReflection(TogglePacket packet, ServerReceiveContext received) {
+            var player = received.player();
             var skill = Skills.VECTOR_REFLECTION.get();
             var runtimeData = skill.getRuntimeData(player).orElse(null);
             if (runtimeData != null && runtimeData.isEnabled()) {
@@ -696,7 +690,10 @@ public class VectorReflection extends Skill {
         }
 
         public static void imaginebreaker(LivingEntity entity, float amount) {
-            if (entity instanceof ServerPlayer player) { imaginebreaker(player, amount); return; }
+            if (entity instanceof ServerPlayer player) {
+                imaginebreaker(player, amount);
+                return;
+            }
             if (!ActorVectorReflection.active(entity) || !Float.isFinite(amount) || amount <= 0) return;
             float remaining = Math.max(0, entity.getHealth() - amount);
             if (remaining <= 0) {
@@ -793,7 +790,7 @@ public class VectorReflection extends Skill {
         }
 
         public static void applyReflection(LivingEntity player, ServerLevel level,
-                                            DamageSource source, float reflectedDamage) {
+                                           DamageSource source, float reflectedDamage) {
             var attribution = VectorAttackAttributionResolver.resolve(player, source);
             var directEntity = attribution.directEntity();
             var attacker = attribution.attacker();
@@ -821,7 +818,8 @@ public class VectorReflection extends Skill {
 
             if (directEntity instanceof Projectile projectile
                     && !VectorProjectileRedirects.isRedirected(projectile)) {
-                if (player instanceof ServerPlayer serverPlayer) reflectProjectile(serverPlayer, projectile, false, false);
+                if (player instanceof ServerPlayer serverPlayer)
+                    reflectProjectile(serverPlayer, projectile, false, false);
                 else turnProjectile(player, projectile);
             }
 
@@ -959,17 +957,11 @@ public class VectorReflection extends Skill {
         }
     }
 
-    @PacketTarget(ThreadType.SERVER)
-    public static final class TogglePacket extends Packet<ServerGamePacketListenerImpl, TogglePacket> {
+    public static final class TogglePacket implements Serverbound {
         public static final TogglePacket INSTANCE = new TogglePacket();
         public static final StreamCodec<ByteBuf, TogglePacket> CODEC = StreamCodec.unit(INSTANCE);
 
         private TogglePacket() {
-        }
-
-        @Override
-        public PacketType<ServerGamePacketListenerImpl, TogglePacket> getPacketType() {
-            return PacketTypes.VECTOR_REFLECTION_TOGGLE.get();
         }
     }
 }

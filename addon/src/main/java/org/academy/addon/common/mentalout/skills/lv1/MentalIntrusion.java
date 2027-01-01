@@ -1,14 +1,14 @@
 package org.academy.addon.common.mentalout.skills.lv1;
 
-import org.academy.addon.registry.AddonSkillNames;
-import org.academy.addon.client.AddonResources;
-import org.academy.addon.registry.AddonSkills;
-
-import org.academy.addon.registry.AddonAbilityCategories;
-
 import com.mojang.blaze3d.platform.InputConstants;
 import org.academy.AcademyCraftClient;
 import org.academy.AcademyCraftConfig;
+import org.academy.addon.client.AddonResources;
+import org.academy.addon.common.mentalout.control.MentalIntrusionManager;
+import org.academy.addon.common.mentalout.control.MentaloutRequestGuard;
+import org.academy.addon.registry.AddonAbilityCategories;
+import org.academy.addon.registry.AddonSkillNames;
+import org.academy.addon.registry.AddonSkills;
 import org.academy.api.client.ability.AbilitySystemClient;
 import org.academy.api.client.config.KeyBindingConfig;
 import org.academy.api.client.input.InputSystem;
@@ -18,8 +18,6 @@ import org.academy.api.common.ability.DevCondition;
 import org.academy.api.common.ability.Skill;
 import org.academy.api.common.gson.TypeHandler;
 import org.academy.api.server.vanilla.MinecraftServerContext;
-import org.academy.addon.common.mentalout.control.MentalIntrusionManager;
-import org.academy.addon.common.mentalout.control.MentaloutRequestGuard;
 import org.misaka.MisakaNetworkClient;
 
 import java.util.List;

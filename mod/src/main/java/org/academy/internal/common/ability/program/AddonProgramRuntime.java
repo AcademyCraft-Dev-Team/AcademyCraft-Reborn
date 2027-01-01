@@ -32,13 +32,6 @@ import java.util.function.LongSupplier;
 import java.util.function.Predicate;
 
 public final class AddonProgramRuntime implements ProgramRuntime {
-    private record ActiveSession(ProgramVm.Session delegate) implements Session {
-        @Override
-        public ProgramVmResult run(long gameTime, int fuel, Handlers executors, @Nullable Object attachment) {
-            return delegate.run(gameTime, fuel, lookup(executors), attachment);
-        }
-    }
-
     static ProgramExecutorLookup lookup(Handlers source) {
         return id -> adapt(source.find(id));
     }
@@ -229,8 +222,8 @@ public final class AddonProgramRuntime implements ProgramRuntime {
 
     @Override
     public boolean resume(MinecraftServer server, SessionKey key, Session session, Handlers executors,
-                   @Nullable Object attachment, int fuelPerTick, long logicalTick, long maxLifetimeTicks,
-                   BiConsumer<SessionKey, Termination> listener) {
+                          @Nullable Object attachment, int fuelPerTick, long logicalTick, long maxLifetimeTicks,
+                          BiConsumer<SessionKey, Termination> listener) {
         return ServerProgramScheduler.resume(server, keyOf(key), ((ActiveSession) session).delegate(),
                 lookup(executors), attachment, fuelPerTick, logicalTick, maxLifetimeTicks,
                 (_, end) -> listener.accept(key, new Termination(TerminationKind.valueOf(end.kind().name()),
@@ -239,7 +232,7 @@ public final class AddonProgramRuntime implements ProgramRuntime {
 
     @Override
     public Execution execute(CompiledProgram program, ServerPlayer player, Identifier category, int fuelPerTick,
-                      Handlers executors, Frame frame, ProgramActionTransaction transaction, @Nullable Invocation invocation) {
+                             Handlers executors, Frame frame, ProgramActionTransaction transaction, @Nullable Invocation invocation) {
         return ServerProgramExecution.execute(program, player, category, fuelPerTick, lookup(executors),
                 (ProgramExecutionFrame) frame, transaction, (ProgramInvocationContext) invocation);
     }
@@ -282,5 +275,12 @@ public final class AddonProgramRuntime implements ProgramRuntime {
     public <T extends SkillData> void registerBookMigration(Identifier category, BookMigration<T> migration) {
         AbilityProgramManager.registerBookMigration(category, new AbilityProgramManager.BookMigration<>(
                 migration.legacyKey(), migration.replacementKey(), migration.type(), migration.reader()));
+    }
+
+    private record ActiveSession(ProgramVm.Session delegate) implements Session {
+        @Override
+        public ProgramVmResult run(long gameTime, int fuel, Handlers executors, @Nullable Object attachment) {
+            return delegate.run(gameTime, fuel, lookup(executors), attachment);
+        }
     }
 }

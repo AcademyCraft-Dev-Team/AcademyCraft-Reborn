@@ -46,21 +46,6 @@ public final class MisakaOrbitalStrikeSupport {
 
     public static final double STRIKE_APEX_HEIGHT = 160.0;
 
-    public enum BeginResult {
-        OK,
-        NOT_FOUND,
-        BAD_PHASE,
-        NOT_BOUND,
-        FORCE_CRASH_ARMED,
-        BUSY,
-        COOLDOWN,
-        NO_POWER,
-        WRONG_DIMENSION,
-        CHUNK_UNLOADED,
-        NO_PERMISSION,
-        INSUFFICIENT_COMPUTE
-    }
-
     private MisakaOrbitalStrikeSupport() {
     }
 
@@ -518,5 +503,20 @@ public final class MisakaOrbitalStrikeSupport {
         entry.strikeDesignatorPlayer = null;
         entry.strikeLavaReplacements = 0;
         entry.strikeApproachFrom = null;
+    }
+
+    public enum BeginResult {
+        OK,
+        NOT_FOUND,
+        BAD_PHASE,
+        NOT_BOUND,
+        FORCE_CRASH_ARMED,
+        BUSY,
+        COOLDOWN,
+        NO_POWER,
+        WRONG_DIMENSION,
+        CHUNK_UNLOADED,
+        NO_PERMISSION,
+        INSUFFICIENT_COMPUTE
     }
 }

@@ -18,7 +18,8 @@ import org.academy.internal.server.effect.EntityCutEffectRuntime;
 import java.util.Optional;
 
 public final class AcademyAbilityEffects {
-    private AcademyAbilityEffects() {}
+    private AcademyAbilityEffects() {
+    }
 
     public static void syncAttributes(ServerPlayer player) {
         PlayerAttributeRuntime.syncPlayer(player);

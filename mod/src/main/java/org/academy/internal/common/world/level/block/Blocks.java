@@ -128,6 +128,9 @@ public final class Blocks {
             BLOCKS.registerBlock("misaka_dining_table", MisakaDiningTableBlock::new,
                     () -> laboratoryBlockProperties().noOcclusion().pushReaction(PushReaction.IMMOVEABLE));
 
+    private Blocks() {
+    }
+
     private static BlockBehaviour.Properties machineProperties() {
         return BlockBehaviour.Properties.of()
                 .strength(5.0F, 1200.0F)
@@ -157,9 +160,6 @@ public final class Blocks {
                 .requiresCorrectToolForDrops()
                 .noOcclusion()
                 .isValidSpawn((state, level, pos, entityType) -> false);
-    }
-
-    private Blocks() {
     }
 
     private static BlockBehaviour.Properties phaseProperties() {

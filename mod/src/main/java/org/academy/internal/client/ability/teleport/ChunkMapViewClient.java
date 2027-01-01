@@ -9,63 +9,15 @@ import org.jspecify.annotations.Nullable;
 import org.misaka.MisakaNetworkClient;
 
 public final class ChunkMapViewClient {
-    private static final long REQUEST_DEBOUNCE_MS = 150L;
     public static final int MAX_REQUEST_SIDE = 40;
     public static final int MAX_REQUEST_CHUNKS = 1600;
-
+    private static final long REQUEST_DEBOUNCE_MS = 150L;
+    private static int nextEpoch;
     private int epoch;
     private @Nullable ResourceKey<Level> lastDimension;
     private @Nullable ChunkLeapRegion lastRequested;
     private long lastRequestAt;
     private boolean viewDirty = true;
-
-    public void invalidate() {
-        viewDirty = true;
-    }
-
-    public int epoch() {
-        return epoch;
-    }
-
-    public void newEpoch() {
-        epoch++;
-        lastRequested = null;
-        viewDirty = true;
-    }
-
-    public void release(@Nullable ResourceKey<Level> dimension) {
-        if (dimension == null) return;
-        MisakaNetworkClient.send(new ChunkLeapPackets.ViewReleasePacket(dimension.identifier().toString()));
-    }
-
-    public void tick(@Nullable ResourceKey<Level> dimension, ChunkLeapRegion visible, boolean autoLoad) {
-        if (dimension == null) return;
-        if (lastDimension != null && !lastDimension.equals(dimension)) {
-            release(lastDimension);
-            newEpoch();
-        }
-        lastDimension = dimension;
-        if (!autoLoad) return;
-        var forced = viewDirty;
-        if (!forced && !needsRequest(dimension, visible)) return;
-
-        var now = System.currentTimeMillis();
-        if (now - lastRequestAt < REQUEST_DEBOUNCE_MS) return;
-        lastRequestAt = now;
-        viewDirty = false;
-
-        var clamped = clamp(dimension, visible);
-        if (!forced && clamped.equals(lastRequested) && epoch != 0) return;
-        lastRequested = clamped;
-        MisakaNetworkClient.send(new ChunkLeapPackets.ViewRequestPacket(
-                clamped, epoch, ChunkLeapClientConfig.active().getEntityRefreshTicks()));
-    }
-
-    private boolean needsRequest(ResourceKey<Level> dimension, ChunkLeapRegion visible) {
-        if (lastRequested == null) return true;
-        if (!lastRequested.dimension().equals(dimension)) return true;
-        return !lastRequested.equals(clamp(dimension, visible));
-    }
 
     private static ChunkLeapRegion clamp(ResourceKey<Level> dimension, ChunkLeapRegion visible) {
         var radiusSide = ChunkLeapClientConfig.viewRadiusChunks() * 2;
@@ -88,5 +40,52 @@ public final class ChunkMapViewClient {
     public static ResourceKey<Level> playerDimension() {
         var level = Minecraft.getInstance().level;
         return level == null ? Level.OVERWORLD : level.dimension();
+    }
+
+    public void invalidate() {
+        viewDirty = true;
+    }
+
+    public int epoch() {
+        return epoch;
+    }
+
+    public void newEpoch() {
+        epoch = ++nextEpoch;
+        lastRequested = null;
+        viewDirty = true;
+    }
+
+    public void release(@Nullable ResourceKey<Level> dimension) {
+        if (dimension == null) return;
+        MisakaNetworkClient.send(new ChunkLeapPackets.ViewReleasePacket(dimension.identifier().toString()));
+    }
+
+    public void tick(@Nullable ResourceKey<Level> dimension, ChunkLeapRegion visible, boolean autoLoad) {
+        if (dimension == null) return;
+        if (lastDimension != null && !lastDimension.equals(dimension)) {
+            release(lastDimension);
+        }
+        lastDimension = dimension;
+        if (!autoLoad) return;
+        var forced = viewDirty;
+        if (!forced && !needsRequest(dimension, visible)) return;
+
+        var now = System.currentTimeMillis();
+        if (now - lastRequestAt < REQUEST_DEBOUNCE_MS) return;
+        lastRequestAt = now;
+        viewDirty = false;
+
+        var clamped = clamp(dimension, visible);
+        if (!forced && clamped.equals(lastRequested) && epoch != 0) return;
+        lastRequested = clamped;
+        MisakaNetworkClient.send(new ChunkLeapPackets.ViewRequestPacket(
+                clamped, epoch, ChunkLeapClientConfig.active().getEntityRefreshTicks()));
+    }
+
+    private boolean needsRequest(ResourceKey<Level> dimension, ChunkLeapRegion visible) {
+        if (lastRequested == null) return true;
+        if (!lastRequested.dimension().equals(dimension)) return true;
+        return !lastRequested.equals(clamp(dimension, visible));
     }
 }

@@ -10,12 +10,6 @@ public final class MisakaComputeWindowMath {
     private MisakaComputeWindowMath() {
     }
 
-    public record Call(Identifier id, float want, int weight) {
-    }
-
-    public record Grant(Identifier id, float amount) {
-    }
-
     public static List<Grant> flushActualCalls(float remaining, @Nullable List<Call> calls) {
         var out = new ArrayList<Grant>();
         if (calls == null || calls.isEmpty() || !(remaining > 0.0f)) {
@@ -91,5 +85,11 @@ public final class MisakaComputeWindowMath {
                 ? 0.0f
                 : leftover * (Math.max(0, selfWeight) / (float) forceWeightSum);
         return Math.max(0.0f, reserved) + Math.max(0.0f, extra);
+    }
+
+    public record Call(Identifier id, float want, int weight) {
+    }
+
+    public record Grant(Identifier id, float amount) {
     }
 }

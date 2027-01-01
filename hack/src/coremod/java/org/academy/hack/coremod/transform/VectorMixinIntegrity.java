@@ -4,79 +4,31 @@ import net.neoforged.neoforgespi.transformation.ClassProcessor;
 import net.neoforged.neoforgespi.transformation.ClassProcessorIds;
 import net.neoforged.neoforgespi.transformation.ProcessorName;
 import org.jspecify.annotations.Nullable;
+import org.objectweb.asm.ConstantDynamic;
+import org.objectweb.asm.Handle;
 import org.objectweb.asm.Opcodes;
 import org.objectweb.asm.Type;
-import org.objectweb.asm.Handle;
-import org.objectweb.asm.ConstantDynamic;
 import org.objectweb.asm.tree.*;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
-import java.util.function.Predicate;
 import java.util.function.Function;
+import java.util.function.Predicate;
 
 final class VectorMixinIntegrity {
-    private static final Logger LOGGER = LoggerFactory.getLogger(VectorMixinIntegrity.class);
-    private static final String MERGED = "Lorg/spongepowered/asm/mixin/transformer/meta/MixinMerged;";
     static final ProcessorName CAPTURE = new ProcessorName("academy_hack", "vector_baseline");
     static final ProcessorName RESTORE = new ProcessorName("academy_hack", "vector_integrity");
+    private static final Logger LOGGER = LoggerFactory.getLogger(VectorMixinIntegrity.class);
+    private static final String MERGED = "Lorg/spongepowered/asm/mixin/transformer/meta/MixinMerged;";
+    private static final String GATE = "org/academy/internal/common/authority/VectorIntegrityRuntime";
+    private static final String UNPROTECTED = "academy$unprotected$";
     private final Map<Key, ClassNode> baselines = new ConcurrentHashMap<>();
     private final Set<String> reported = ConcurrentHashMap.newKeySet();
 
-    ClassProcessor captureProcessor() { return new Capture(); }
-    ClassProcessor restoreProcessor() { return new Restore(); }
-
-    private abstract static class Processor implements ClassProcessor {
-        @Override public boolean handlesClass(SelectionContext context) {
-            return !context.empty() && (CameraIntegrity.targets(context.type().getInternalName())
-                    || VectorIntegrityPolicy.protects(context.type().getInternalName()));
-        }
-    }
-
-    private final class Capture extends Processor {
-        @Override public ProcessorName name() { return CAPTURE; }
-        @Override public Set<ProcessorName> runsBefore() { return Set.of(ClassProcessorIds.MIXIN); }
-        @Override public Set<ProcessorName> runsAfter() {
-            return Set.of(ClassProcessorIds.ACCESS_TRANSFORMERS, ClassProcessorIds.COMPUTING_FRAMES);
-        }
-        @Override public ComputeFlags processClass(TransformationContext context) {
-            var key = key(context);
-            baselines.computeIfAbsent(key, ignored -> copy(context.node()));
-            return ComputeFlags.NO_REWRITE;
-        }
-    }
-
-    private final class Restore extends Processor {
-        private final MixinInjectorMetadata metadata = new MixinInjectorMetadata();
-        @Override public ProcessorName name() { return RESTORE; }
-        @Override public Set<ProcessorName> runsBefore() { return Set.of(ClassProcessorIds.SIMPLE_PROCESSORS_GROUP); }
-        @Override public Set<ProcessorName> runsAfter() { return Set.of(CAPTURE, ClassProcessorIds.MIXIN, ClassProcessorIds.COMPUTING_FRAMES); }
-        @Override public ComputeFlags processClass(TransformationContext context) {
-            var baseline = baselines.get(key(context));
-            if (baseline == null) return ComputeFlags.NO_REWRITE;
-            if (CameraIntegrity.targets(baseline.name)) {
-                int restored = CameraIntegrity.install(baseline, context.node());
-                if (restored == 0) return ComputeFlags.NO_REWRITE;
-                context.audit("camera-integrity", Integer.toString(restored));
-                return ComputeFlags.COMPUTE_FRAMES;
-            }
-            int changed = restore(baseline, context.node(), VectorMixinIntegrity.this::ownedMixin,
-                    method -> metadata.find(context.node(), method));
-            if (changed == 0) return ComputeFlags.NO_REWRITE;
-            context.audit("vector-mixin-integrity", Integer.toString(changed));
-            if (reported.add(context.node().name)) LOGGER.info("Restored {} protected method bodies in {} after unauthorized Mixin contributions", changed, context.node().name);
-            return ComputeFlags.COMPUTE_FRAMES;
-        }
-    }
-
     private static Key key(ClassProcessor.TransformationContext context) {
         return new Key(context.node().name, HexFormat.of().formatHex(context.initialSha256()));
-    }
-
-    private boolean ownedMixin(String name) {
-        return MixinArtifactAuthority.isAuthorized(name);
     }
 
     static int restore(ClassNode baseline, ClassNode woven, Predicate<String> authorized) {
@@ -100,7 +52,10 @@ final class VectorMixinIntegrity {
             var origin = origin(field.visibleAnnotations);
             if (origin != null) {
                 if (authorized.test(origin)) allowedInitializer = true;
-                else { deniedInitializer = true; deniedFields.add(field.name + field.desc); }
+                else {
+                    deniedInitializer = true;
+                    deniedFields.add(field.name + field.desc);
+                }
             }
         }
         if (denied.isEmpty() && !deniedInitializer) return 0;
@@ -142,8 +97,10 @@ final class VectorMixinIntegrity {
             }
             if (original != null && method.name.startsWith("<") && deniedInitializer) {
                 int removed = removeConstantInitializers(woven.name, method, deniedFields);
-                if (removed < 0) { replaceCode(method, original); changed++; }
-                else changed += removed;
+                if (removed < 0) {
+                    replaceCode(method, original);
+                    changed++;
+                } else changed += removed;
             }
             if (original != null && affected.contains(key)) {
                 var gate = sharedGate(woven.name, method);
@@ -157,7 +114,10 @@ final class VectorMixinIntegrity {
                     continue;
                 }
                 boolean mixed = allowedReach.contains(key) && !requiresBaseline.contains(key);
-                if (!mixed || denied.contains(key)) { replaceCode(method, original); changed++; }
+                if (!mixed || denied.contains(key)) {
+                    replaceCode(method, original);
+                    changed++;
+                }
             } else if (original == null && denied.contains(key)) {
                 if (isReadOnlyAccessor(method, woven.name)) continue;
                 VectorMixinNeutralizer.neutralize(method, injectors.get(key), redirects.get(key));
@@ -187,11 +147,9 @@ final class VectorMixinIntegrity {
         return null;
     }
 
-    private static final String GATE = "org/academy/internal/common/authority/VectorIntegrityRuntime";
-    private static final String UNPROTECTED = "academy$unprotected$";
-
     private static boolean missingGate(MethodNode method) {
-        for (var instruction : method.instructions) if (instruction instanceof MethodInsnNode call && call.owner.equals(GATE)) return false;
+        for (var instruction : method.instructions)
+            if (instruction instanceof MethodInsnNode call && call.owner.equals(GATE)) return false;
         return true;
     }
 
@@ -211,7 +169,10 @@ final class VectorMixinIntegrity {
         target.instructions.add(fallback);
         boolean isStatic = (target.access & Opcodes.ACC_STATIC) != 0;
         int local = 0;
-        if (!isStatic) { target.instructions.add(new VarInsnNode(Opcodes.ALOAD, 0)); local = 1; }
+        if (!isStatic) {
+            target.instructions.add(new VarInsnNode(Opcodes.ALOAD, 0));
+            local = 1;
+        }
         for (var argument : Type.getArgumentTypes(target.desc)) {
             target.instructions.add(new VarInsnNode(argument.getOpcode(Opcodes.ILOAD), local));
             local += argument.getSize();
@@ -221,8 +182,6 @@ final class VectorMixinIntegrity {
         target.instructions.add(new InsnNode(Type.getReturnType(target.desc).getOpcode(Opcodes.IRETURN)));
     }
 
-    private record Gate(int local, String method, String parameter) {}
-
     private static int removeConstantInitializers(String owner, MethodNode method, Set<String> deniedFields) {
         int changed = 0;
         boolean unresolved = false;
@@ -231,16 +190,23 @@ final class VectorMixinIntegrity {
                     || !deniedFields.contains(field.name + field.desc)
                     || field.getOpcode() != Opcodes.PUTFIELD && field.getOpcode() != Opcodes.PUTSTATIC) continue;
             var value = previousCode(field);
-            if (value == null || !constant(value)) { unresolved = true; continue; }
+            if (value == null || !constant(value)) {
+                unresolved = true;
+                continue;
+            }
             var receiver = field.getOpcode() == Opcodes.PUTFIELD ? previousCode(value) : null;
             if (field.getOpcode() == Opcodes.PUTFIELD && (!(receiver instanceof VarInsnNode variable)
-                    || variable.getOpcode() != Opcodes.ALOAD || variable.var != 0)) { unresolved = true; continue; }
+                    || variable.getOpcode() != Opcodes.ALOAD || variable.var != 0)) {
+                unresolved = true;
+                continue;
+            }
             if (receiver != null) method.instructions.remove(receiver);
             method.instructions.remove(value);
             method.instructions.remove(field);
             changed++;
         }
-        if (unresolved) LOGGER.warn("Cannot isolate side effects of mixed Mixin initializers in {}{}; restoring the baseline initializer", owner, method.desc);
+        if (unresolved)
+            LOGGER.warn("Cannot isolate side effects of mixed Mixin initializers in {}{}; restoring the baseline initializer", owner, method.desc);
         return unresolved ? -1 : changed;
     }
 
@@ -346,9 +312,13 @@ final class VectorMixinIntegrity {
         int fields = 0;
         for (var instruction : method.instructions) {
             int opcode = instruction.getOpcode();
-            if (opcode < 0 || instruction instanceof VarInsnNode || opcode >= Opcodes.IRETURN && opcode <= Opcodes.ARETURN) continue;
+            if (opcode < 0 || instruction instanceof VarInsnNode || opcode >= Opcodes.IRETURN && opcode <= Opcodes.ARETURN)
+                continue;
             if (instruction instanceof FieldInsnNode field && field.owner.equals(owner)
-                    && (opcode == Opcodes.GETFIELD || opcode == Opcodes.GETSTATIC)) { fields++; continue; }
+                    && (opcode == Opcodes.GETFIELD || opcode == Opcodes.GETSTATIC)) {
+                fields++;
+                continue;
+            }
             return false;
         }
         return fields == 1;
@@ -386,5 +356,91 @@ final class VectorMixinIntegrity {
         return result;
     }
 
-    private record Key(String name, String initialHash) {}
+    ClassProcessor captureProcessor() {
+        return new Capture();
+    }
+
+    ClassProcessor restoreProcessor() {
+        return new Restore();
+    }
+
+    private boolean ownedMixin(String name) {
+        return MixinArtifactAuthority.isAuthorized(name);
+    }
+
+    private abstract static class Processor implements ClassProcessor {
+        @Override
+        public boolean handlesClass(SelectionContext context) {
+            return !context.empty() && (CameraIntegrity.targets(context.type().getInternalName())
+                    || VectorIntegrityPolicy.protects(context.type().getInternalName()));
+        }
+    }
+
+    private record Gate(int local, String method, String parameter) {
+    }
+
+    private record Key(String name, String initialHash) {
+    }
+
+    private final class Capture extends Processor {
+        @Override
+        public ProcessorName name() {
+            return CAPTURE;
+        }
+
+        @Override
+        public Set<ProcessorName> runsBefore() {
+            return Set.of(ClassProcessorIds.MIXIN);
+        }
+
+        @Override
+        public Set<ProcessorName> runsAfter() {
+            return Set.of(ClassProcessorIds.ACCESS_TRANSFORMERS, ClassProcessorIds.COMPUTING_FRAMES);
+        }
+
+        @Override
+        public ComputeFlags processClass(TransformationContext context) {
+            var key = key(context);
+            baselines.computeIfAbsent(key, ignored -> copy(context.node()));
+            return ComputeFlags.NO_REWRITE;
+        }
+    }
+
+    private final class Restore extends Processor {
+        private final MixinInjectorMetadata metadata = new MixinInjectorMetadata();
+
+        @Override
+        public ProcessorName name() {
+            return RESTORE;
+        }
+
+        @Override
+        public Set<ProcessorName> runsBefore() {
+            return Set.of(ClassProcessorIds.SIMPLE_PROCESSORS_GROUP);
+        }
+
+        @Override
+        public Set<ProcessorName> runsAfter() {
+            return Set.of(CAPTURE, ClassProcessorIds.MIXIN, ClassProcessorIds.COMPUTING_FRAMES);
+        }
+
+        @Override
+        public ComputeFlags processClass(TransformationContext context) {
+            var baseline = baselines.get(key(context));
+            if (baseline == null) return ComputeFlags.NO_REWRITE;
+            if (CameraIntegrity.targets(baseline.name)) {
+                int restored = CameraIntegrity.install(baseline, context.node());
+                if (restored == 0) return ComputeFlags.NO_REWRITE;
+                context.audit("camera-integrity", Integer.toString(restored));
+                return ComputeFlags.COMPUTE_FRAMES;
+            }
+            int changed = restore(baseline, context.node(), VectorMixinIntegrity.this::ownedMixin,
+                    method -> metadata.find(context.node(), method));
+            if (changed == 0) return ComputeFlags.NO_REWRITE;
+            context.audit("vector-mixin-integrity", Integer.toString(changed));
+            if (reported.add(context.node().name))
+                LOGGER.info("Restored {} protected method bodies in {} after unauthorized Mixin contributions", changed, context.node().name);
+            return ComputeFlags.COMPUTE_FRAMES;
+        }
+    }
 }

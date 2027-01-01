@@ -1,8 +1,7 @@
 package org.academy.internal.common.structure.upgrade.damage;
 
-import org.academy.api.common.structure.BlockStructureOrientedBox;
-
 import net.minecraft.world.phys.AABB;
+import org.academy.api.common.structure.BlockStructureOrientedBox;
 import org.academy.api.common.structure.StructurePose;
 import org.academy.api.common.structure.upgrade.StructureCutDamage;
 import org.joml.Matrix3d;
@@ -20,7 +19,7 @@ public final class DamageCutRegion {
         var rotation = new Quaterniond().setFromNormalized(new Matrix3d(
                 forward.x, forward.y, forward.z, right.x, right.y, right.z, normal.x, normal.y, normal.z));
         blade = BlockStructureOrientedBox.transform(new AABB(0, -request.halfWidth(), -request.halfThickness(),
-                request.start().distanceTo(request.end()), request.halfWidth(), request.halfThickness()),
+                        request.start().distanceTo(request.end()), request.halfWidth(), request.halfThickness()),
                 new StructurePose(request.start(), rotation));
     }
 

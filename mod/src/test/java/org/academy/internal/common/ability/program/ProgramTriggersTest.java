@@ -20,6 +20,50 @@ import static org.academy.internal.common.ability.program.editor.DeclaredProgram
 import static org.junit.jupiter.api.Assertions.*;
 
 class ProgramTriggersTest {
+    private static CompiledProgram compiled(
+            Identifier type,
+            JsonObject configuration
+    ) {
+        var result = AbilityProgramDefinitions.require(AcademyCraft.academy("accelerator"))
+                .compile(program(type, configuration), Set.of());
+        if (!result.valid()) throw new AssertionError(result.diagnostics());
+        return Objects.requireNonNull(result.program());
+    }
+
+    private static AbilityProgram program(
+            Identifier type,
+            JsonObject configuration
+    ) {
+        return new AbilityProgram(
+                AbilityProgram.CURRENT_SCHEMA_VERSION,
+                UUID.randomUUID(),
+                "trigger-test",
+                AcademyCraft.academy("accelerator"),
+                new ProgramGraph(List.of(node(1, type, configuration)), List.of()),
+                ProgramEditorLayout.EMPTY
+        );
+    }
+
+    private static ProgramGraph.Node node(
+            int id,
+            Identifier type,
+            JsonObject configuration
+    ) {
+        return new ProgramGraph.Node(id, type, 1, configuration);
+    }
+
+    private static JsonObject intervalConfiguration(Number value) {
+        var configuration = new JsonObject();
+        configuration.addProperty("interval", value);
+        return configuration;
+    }
+
+    private static JsonObject conditionConfiguration(String value) {
+        var configuration = new JsonObject();
+        configuration.addProperty("condition", value);
+        return configuration;
+    }
+
     @Test
     void triggerNodesHaveOneFlowOutputAndNoInputs() {
         var catalog = AbilityProgramDefinitions.require(AcademyCraft.academy("accelerator")).editorCatalog();
@@ -229,49 +273,5 @@ class ProgramTriggersTest {
         trigger = program(CommonProgramNodeIds.TRIGGER_CHAT, configuration);
         assertTrue(ProgramTriggers.matchesChat(trigger, "please start now", false));
         assertFalse(ProgramTriggers.matchesChat(trigger, "please start now", true));
-    }
-
-    private static CompiledProgram compiled(
-            Identifier type,
-            JsonObject configuration
-    ) {
-        var result = AbilityProgramDefinitions.require(AcademyCraft.academy("accelerator"))
-                .compile(program(type, configuration), Set.of());
-        if (!result.valid()) throw new AssertionError(result.diagnostics());
-        return Objects.requireNonNull(result.program());
-    }
-
-    private static AbilityProgram program(
-            Identifier type,
-            JsonObject configuration
-    ) {
-        return new AbilityProgram(
-                AbilityProgram.CURRENT_SCHEMA_VERSION,
-                UUID.randomUUID(),
-                "trigger-test",
-                AcademyCraft.academy("accelerator"),
-                new ProgramGraph(List.of(node(1, type, configuration)), List.of()),
-                ProgramEditorLayout.EMPTY
-        );
-    }
-
-    private static ProgramGraph.Node node(
-            int id,
-            Identifier type,
-            JsonObject configuration
-    ) {
-        return new ProgramGraph.Node(id, type, 1, configuration);
-    }
-
-    private static JsonObject intervalConfiguration(Number value) {
-        var configuration = new JsonObject();
-        configuration.addProperty("interval", value);
-        return configuration;
-    }
-
-    private static JsonObject conditionConfiguration(String value) {
-        var configuration = new JsonObject();
-        configuration.addProperty("condition", value);
-        return configuration;
     }
 }

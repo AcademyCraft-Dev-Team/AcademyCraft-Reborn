@@ -31,15 +31,32 @@ public final class ProgramStructureGroupControl implements AutoCloseable {
         var identities = new HashMap<StructureRef, UUID>();
         for (var value : values) {
             var previous = identities.put(value.reference(), value.runtimeId());
-            if (previous != null && !previous.equals(value.runtimeId())) throw new IllegalArgumentException("group_conflicting_epochs");
+            if (previous != null && !previous.equals(value.runtimeId()))
+                throw new IllegalArgumentException("group_conflicting_epochs");
         }
         return values;
     }
 
-    public UUID receipt() { return receipt; }
-    public List<Member> members() { return members; }
-    public boolean finished() { return terminal != null; }
-    public boolean workStarted() { return workStarted; }
+    public static boolean accepted(Operation operation) {
+        return operation.result().status() == ProgramStructureOperationResult.Status.PENDING
+                || operation.result().status() == ProgramStructureOperationResult.Status.COMPLETED;
+    }
+
+    public UUID receipt() {
+        return receipt;
+    }
+
+    public List<Member> members() {
+        return members;
+    }
+
+    public boolean finished() {
+        return terminal != null;
+    }
+
+    public boolean workStarted() {
+        return workStarted;
+    }
 
     public Operation start() {
         if (started) return current();
@@ -95,7 +112,8 @@ public final class ProgramStructureGroupControl implements AutoCloseable {
                     return finish(rejected(entry.getKey(), "orientation_receipt_changed"));
                 }
                 if (!accepted(result)) return finish(memberFailure(entry.getKey(), result));
-                if (result.result().status() == ProgramStructureOperationResult.Status.COMPLETED) pending.remove(entry.getKey());
+                if (result.result().status() == ProgramStructureOperationResult.Status.COMPLETED)
+                    pending.remove(entry.getKey());
             }
             return pending.isEmpty() ? finish(Operation.completed("group_completed")) : current();
         } catch (RuntimeException | Error failure) {
@@ -106,45 +124,73 @@ public final class ProgramStructureGroupControl implements AutoCloseable {
         }
     }
 
-    private Operation current() { return terminal != null ? terminal : Operation.pending(receipt, "group_running"); }
-    private Operation rejected(Member member, String reason) { return memberFailure(member, Operation.rejected(reason)); }
+    private Operation current() {
+        return terminal != null ? terminal : Operation.pending(receipt, "group_running");
+    }
+
+    private Operation rejected(Member member, String reason) {
+        return memberFailure(member, Operation.rejected(reason));
+    }
+
     private Operation memberFailure(Member member, Operation result) {
         var detail = "group_member_" + (members.indexOf(member) + 1) + ":" + result.result().detail();
         return new Operation(new ProgramStructureOperationResult(result.result().status(), detail, null), null);
     }
-    private Operation finish(Operation result) { terminal = result; releaseAll(); return result; }
+
+    private Operation finish(Operation result) {
+        terminal = result;
+        releaseAll();
+        return result;
+    }
+
     private void cleanupAfter(Throwable failure) {
         terminal = Operation.rejected("group_exception");
-        try { releaseAll(); } catch (RuntimeException cleanup) { failure.addSuppressed(cleanup); }
+        try {
+            releaseAll();
+        } catch (RuntimeException cleanup) {
+            failure.addSuppressed(cleanup);
+        }
     }
+
     private void releaseAll() {
         RuntimeException failure = null;
         for (var member : attempted.reversed()) {
-            try { backend.release(member); }
-            catch (RuntimeException error) { if (failure == null) failure = error; else failure.addSuppressed(error); }
+            try {
+                backend.release(member);
+            } catch (RuntimeException error) {
+                if (failure == null) failure = error;
+                else failure.addSuppressed(error);
+            }
         }
-        attempted.clear(); pending.clear();
+        attempted.clear();
+        pending.clear();
         if (failure != null) throw failure;
     }
-    @Override public void close() {
+
+    @Override
+    public void close() {
         if (terminal != null) return;
         started = true;
         terminal = Operation.rejected("group_cancelled");
         if (!dispatching) releaseAll();
     }
-    public static boolean accepted(Operation operation) {
-        return operation.result().status() == ProgramStructureOperationResult.Status.PENDING
-                || operation.result().status() == ProgramStructureOperationResult.Status.COMPLETED;
+
+    public interface Backend {
+        @Nullable String rejection(Member member, boolean acquired);
+
+        boolean acquire(Member member);
+
+        Operation start(Member member);
+
+        Operation status(Member member, UUID receipt);
+
+        void release(Member member);
     }
 
     public record Member(ProgramStructureReference target, UUID controlId) {
-        public Member { Objects.requireNonNull(target, "target"); Objects.requireNonNull(controlId, "controlId"); }
-    }
-    public interface Backend {
-        @Nullable String rejection(Member member, boolean acquired);
-        boolean acquire(Member member);
-        Operation start(Member member);
-        Operation status(Member member, UUID receipt);
-        void release(Member member);
+        public Member {
+            Objects.requireNonNull(target, "target");
+            Objects.requireNonNull(controlId, "controlId");
+        }
     }
 }

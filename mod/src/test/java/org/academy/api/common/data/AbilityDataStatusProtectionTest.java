@@ -6,6 +6,14 @@ import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
 class AbilityDataStatusProtectionTest {
+    private static AbilityData protectedData(Class<?> owner) throws ReflectiveOperationException {
+        var data = new AbilityData();
+        var field = AbilityData.class.getDeclaredField("statusOwner");
+        field.setAccessible(true);
+        field.set(data, owner);
+        return data;
+    }
+
     @Test
     void rejectsForeignStatusAndTimerMutation() throws ReflectiveOperationException {
         var data = protectedData(AcademyCraft.class);
@@ -29,13 +37,5 @@ class AbilityDataStatusProtectionTest {
 
         assertEquals(AbilityData.Status.OVERLOAD, data.getStatus());
         assertEquals(1, data.getStateTimer());
-    }
-
-    private static AbilityData protectedData(Class<?> owner) throws ReflectiveOperationException {
-        var data = new AbilityData();
-        var field = AbilityData.class.getDeclaredField("statusOwner");
-        field.setAccessible(true);
-        field.set(data, owner);
-        return data;
     }
 }

@@ -10,6 +10,11 @@ import java.util.List;
 import static org.junit.jupiter.api.Assertions.*;
 
 class SkillVfxStatesTest {
+    private static SkillVfxState.Beam beam(boolean fired) {
+        return new SkillVfxState.Beam(Vec3.ZERO, 0, 0, 8, 1, 0, 10, 0, 1,
+                fired ? 1 : 0, 0, 0, Vec3.ZERO, 1, 1, 0, 1);
+    }
+
     @Test
     void oneShotsRouteToDistinctPlayersWithOriginalPayloads() {
         var plasma = new SkillVfxState.Burst(Vec3.ZERO, Vec3.ZERO, 4, 2, 7, true);
@@ -54,10 +59,5 @@ class SkillVfxStatesTest {
         assertEquals(0, refresh.elapsed(47));
         assertEquals(48, refresh.fireVisibleUntil());
         assertEquals(53, new SkillVfxStates.Snapshot<>(beam(true), 50).fireVisibleUntil());
-    }
-
-    private static SkillVfxState.Beam beam(boolean fired) {
-        return new SkillVfxState.Beam(Vec3.ZERO, 0, 0, 8, 1, 0, 10, 0, 1,
-                fired ? 1 : 0, 0, 0, Vec3.ZERO, 1, 1, 0, 1);
     }
 }

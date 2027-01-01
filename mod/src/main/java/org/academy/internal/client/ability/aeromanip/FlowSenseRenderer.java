@@ -47,26 +47,49 @@ public final class FlowSenseRenderer implements AutoCloseable {
     private @Nullable GpuQueryPool profile;
     private int profileSlots;
 
+    @SubscribeEvent
+    public static void pipelines(RegisterRenderPipelinesEvent event) {
+        event.registerPipeline(PIPELINE);
+    }
+
     public void beginGpuProfile() {
         if (profile != null) profile.close();
-        profile = RenderSystem.getDevice().createTimestampQueryPool(256); profileSlots = 0;
+        profile = RenderSystem.getDevice().createTimestampQueryPool(256);
+        profileSlots = 0;
     }
+
     public List<Long> gpuSamples() {
         var samples = new ArrayList<Long>();
         if (profile == null) return samples;
         double period = RenderSystem.getDevice().getDeviceInfo().timestampPeriod();
         for (int i = 0; i < profileSlots; i += 2) {
-            var start = profile.getValue(i); var end = profile.getValue(i + 1);
-            if (start.isPresent() && end.isPresent()) samples.add((long) ((end.getAsLong() - start.getAsLong()) * period));
+            var start = profile.getValue(i);
+            var end = profile.getValue(i + 1);
+            if (start.isPresent() && end.isPresent())
+                samples.add((long) ((end.getAsLong() - start.getAsLong()) * period));
         }
         return samples;
     }
-    public long lastNanos() { return lastNanos; }
-    public long prepareNanos() { return prepareNanos; }
-    public long uploadNanos() { return uploadNanos; }
-    public long frames() { return frames; }
-    public int drawn() { return drawn; }
-    @SubscribeEvent public static void pipelines(RegisterRenderPipelinesEvent event) { event.registerPipeline(PIPELINE); }
+
+    public long lastNanos() {
+        return lastNanos;
+    }
+
+    public long prepareNanos() {
+        return prepareNanos;
+    }
+
+    public long uploadNanos() {
+        return uploadNanos;
+    }
+
+    public long frames() {
+        return frames;
+    }
+
+    public int drawn() {
+        return drawn;
+    }
 
     public void render(FlowObservationCache cache, long tick, Vec3 camera, Matrix4fc view, Matrix4fc projection) {
         long start = System.nanoTime();
@@ -93,7 +116,8 @@ public final class FlowSenseRenderer implements AutoCloseable {
             releaseBuffers();
             throw failure;
         }
-        bytes.clear(); drawn = 0;
+        bytes.clear();
+        drawn = 0;
         float partial = mc.getDeltaTracker().getGameTimeDeltaPartialTick(false);
         var matrix = new Matrix4f(projection).mul(view);
         var clip = new Vector4f();
@@ -106,11 +130,15 @@ public final class FlowSenseRenderer implements AutoCloseable {
                 if (!entity.getUUID().equals(marker.sample.uuid()) || entity.isRemoved()) continue;
                 if (entity.distanceToSqr(mc.player) > cache.range() * cache.range()) continue;
                 var position = entity.getPosition(partial);
-                x = position.x - camera.x; y = position.y + entity.getBbHeight() * .5 - camera.y; z = position.z - camera.z;
+                x = position.x - camera.x;
+                y = position.y + entity.getBbHeight() * .5 - camera.y;
+                z = position.z - camera.z;
             } else {
                 var position = marker.position(tick + partial);
                 if (position.distanceToSqr(mc.player.position()) > (cache.range() + 2) * (cache.range() + 2)) continue;
-                x = position.x - camera.x; y = position.y - camera.y; z = position.z - camera.z;
+                x = position.x - camera.x;
+                y = position.y - camera.y;
+                z = position.z - camera.z;
             }
             clip.set((float) x, (float) y, (float) z, 1).mul(matrix);
             if (clip.w <= 0 || Math.abs(clip.x) > clip.w * 1.05f || Math.abs(clip.y) > clip.w * 1.05f) continue;
@@ -123,17 +151,26 @@ public final class FlowSenseRenderer implements AutoCloseable {
             drawn++;
         }
         prepareNanos = System.nanoTime() - start;
-        if (drawn == 0) { lastNanos = prepareNanos; uploadNanos = 0; return; }
+        if (drawn == 0) {
+            lastNanos = prepareNanos;
+            uploadNanos = 0;
+            return;
+        }
         bytes.flip();
         var encoder = RenderSystem.getDevice().createCommandEncoder();
         var instanceSlice = vertices.currentBuffer().slice(0, bytes.remaining());
-        try (var mapped = instanceSlice.map(false, true)) { mapped.data().put(bytes); }
+        try (var mapped = instanceSlice.map(false, true)) {
+            mapped.data().put(bytes);
+        }
         var uniformSlice = uniform.currentBuffer().slice();
         var main = mc.gameRenderer.mainRenderTarget();
         try (var stack = MemoryStack.stackPush()) {
             var data = Std140Builder.onStack(stack, 80);
-            data.putMat4f(matrix); data.putVec4(2f / main.width, 2f / main.height, 0, 0);
-            try (var mapped = uniformSlice.map(false, true)) { mapped.data().put(data.get()); }
+            data.putMat4f(matrix);
+            data.putVec4(2f / main.width, 2f / main.height, 0, 0);
+            try (var mapped = uniformSlice.map(false, true)) {
+                mapped.data().put(data.get());
+            }
         }
         uploadNanos = System.nanoTime() - start - prepareNanos;
         var indices = RenderSystem.getSequentialBuffer(PrimitiveTopology.QUADS);
@@ -141,14 +178,18 @@ public final class FlowSenseRenderer implements AutoCloseable {
         boolean sampleGpu = profile != null && profileSlots < 256;
         if (sampleGpu) encoder.writeTimestamp(profile, profileSlots++);
         try (var pass = encoder.createRenderPass(() -> "Flow sense markers", main.getColorTextureView(), Optional.empty())) {
-            pass.setPipeline(RenderSystem.getCompiledPipeline(PIPELINE)); pass.setUniform("FlowView", uniformSlice);
-            pass.setVertexBuffer(0, quad.slice()); pass.setVertexBuffer(1, instanceSlice);
+            pass.setPipeline(RenderSystem.getCompiledPipeline(PIPELINE));
+            pass.setUniform("FlowView", uniformSlice);
+            pass.setVertexBuffer(0, quad.slice());
+            pass.setVertexBuffer(1, instanceSlice);
             pass.setIndexBuffer(indexBuffer, indices.type());
             pass.drawIndexed(6, drawn, 0, 0, 0);
         }
         if (sampleGpu) encoder.writeTimestamp(profile, profileSlots++);
-        vertices.rotate(); uniform.rotate();
-        frames++; lastNanos = System.nanoTime() - start;
+        vertices.rotate();
+        uniform.rotate();
+        frames++;
+        lastNanos = System.nanoTime() - start;
     }
 
     private void releaseBuffers() {
@@ -161,9 +202,11 @@ public final class FlowSenseRenderer implements AutoCloseable {
         quad = null;
     }
 
-    @Override public void close() {
+    @Override
+    public void close() {
         releaseBuffers();
         if (profile != null) profile.close();
-        profile = null; profileSlots = 0;
+        profile = null;
+        profileSlots = 0;
     }
 }

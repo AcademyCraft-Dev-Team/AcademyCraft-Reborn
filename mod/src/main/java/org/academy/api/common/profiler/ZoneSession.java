@@ -80,6 +80,18 @@ public class ZoneSession {
         mismatchPops = 0;
     }
 
+    void merge(ZoneSession other) {
+        for (var entry : other.nodes.entrySet()) {
+            var source = entry.getValue();
+            var target = nodes.computeIfAbsent(entry.getKey(), path -> new ZoneNode(path, source.name));
+            target.totalNs.add(source.totalNs.sum());
+            target.count.add(source.count.sum());
+            target.maxNs.accumulateAndGet(source.maxNs.get(), Math::max);
+            source.counters.forEach((key, value) ->
+                    target.counters.computeIfAbsent(key, _ -> new LongAdder()).add(value.sum()));
+        }
+    }
+
     public ZoneSnapshot snapshot() {
         var rootNode = nodes.get(ZoneProfiler.ROOT);
         var rootTotal = rootNode != null ? rootNode.totalNs.sum() : 0L;

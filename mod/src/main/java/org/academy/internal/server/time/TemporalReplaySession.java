@@ -8,18 +8,12 @@ import net.minecraft.world.entity.PositionMoveRotation;
 import net.minecraft.world.level.entity.EntityTypeTest;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
-import net.neoforged.neoforge.network.PacketDistributor;
 import org.academy.api.server.time.*;
 import org.academy.internal.common.authority.CallerAuthority;
 import org.academy.internal.common.network.TemporalReplayState;
 import org.jspecify.annotations.Nullable;
 
-import java.util.ArrayList;
-import java.util.HashMap;
-import java.util.HashSet;
-import java.util.Map;
-import java.util.Set;
-import java.util.UUID;
+import java.util.*;
 
 final class TemporalReplaySession implements TemporalTimeline {
     private static final EntityTypeTest<Entity, Entity> ALL = EntityTypeTest.forClass(Entity.class);
@@ -30,7 +24,7 @@ final class TemporalReplaySession implements TemporalTimeline {
             TemporalChannel.BLOCK_ENTITY, TemporalChannel.SCHEDULED_BLOCK, TemporalChannel.SCHEDULED_FLUID,
             TemporalChannel.RANDOM_TICK, TemporalChannel.BLOCK_EVENT, TemporalChannel.NATURAL_SPAWNING);
     private static final TemporalPauseSource SOURCE = TemporalPauseSource.ACADEMY_PAUSE;
-
+    final boolean debug;
     private final UUID id = UUID.randomUUID();
     private final TemporalRuntime runtime;
     private final ServerLevel level;
@@ -44,13 +38,12 @@ final class TemporalReplaySession implements TemporalTimeline {
     private final @Nullable TemporalBlockHistory blocks;
     private final @Nullable TemporalLifecycle life;
     private final TemporalReplayAdapters.@Nullable Recording adapters;
-    private int skipped;
     private final CallerAuthority.Origin owner;
     private final Set<UUID> continuous = new HashSet<>();
+    private int skipped;
     private @Nullable TemporalFieldLease pause;
     private boolean traversed;
     private Mode mode = Mode.RECORDING;
-    final boolean debug;
 
     TemporalReplaySession(TemporalRuntime runtime, ServerLevel level, TemporalScope scope,
                           int ticks, CallerAuthority.Origin owner, boolean debug, Profile profile) {
@@ -76,13 +69,37 @@ final class TemporalReplaySession implements TemporalTimeline {
         blocks = profile == Profile.WORLD && subject == null ? new TemporalBlockHistory(level, scope) : null;
     }
 
-    ServerLevel level() { return level; }
-    @Override public UUID id() { return id; }
-    @Override public TemporalScope scope() { return scope; }
-    @Override public Mode mode() { return mode; }
-    @Override public int availableTicks() { return mode == Mode.CLOSED ? 0 : history.available(); }
-    @Override public Profile profile() { return profile; }
-    @Override public int skippedChanges() {
+    ServerLevel level() {
+        return level;
+    }
+
+    @Override
+    public UUID id() {
+        return id;
+    }
+
+    @Override
+    public TemporalScope scope() {
+        return scope;
+    }
+
+    @Override
+    public Mode mode() {
+        return mode;
+    }
+
+    @Override
+    public int availableTicks() {
+        return mode == Mode.CLOSED ? 0 : history.available();
+    }
+
+    @Override
+    public Profile profile() {
+        return profile;
+    }
+
+    @Override
+    public int skippedChanges() {
         return skipped + (blocks == null ? 0 : blocks.skipped()) + (life == null ? 0 : life.skipped())
                 + (adapters == null ? 0 : adapters.skipped());
     }
@@ -274,7 +291,8 @@ final class TemporalReplaySession implements TemporalTimeline {
         }
 
         int recorded = recordedId(entity);
-        if (state.entityId() != recorded || !state.matches(entity) && !state.apply(level, entity, recorded)) return false;
+        if (state.entityId() != recorded || !state.matches(entity) && !state.apply(level, entity, recorded))
+            return false;
         runtime.entityTracking().update(entity, 0);
         return true;
     }
@@ -376,8 +394,8 @@ final class TemporalReplaySession implements TemporalTimeline {
                 history.time(), subject, sphere == null ? Vec3.ZERO : sphere.center(), sphere == null ? 0 : sphere.radius(),
                 profile);
         for (var player : level.players()) {
-            if (TemporalEntityTracking.canSend(player, TemporalReplayState.TYPE)) {
-                PacketDistributor.sendToPlayer(player, packet);
+            if (TemporalReplayState.CHANNEL.supportedBy(player)) {
+                TemporalReplayState.CHANNEL.send(player, packet);
             }
         }
     }

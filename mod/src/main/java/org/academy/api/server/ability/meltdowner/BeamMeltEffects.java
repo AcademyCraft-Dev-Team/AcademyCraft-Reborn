@@ -10,7 +10,8 @@ import org.academy.api.common.structure.upgrade.StructureDropHandler;
 import org.jspecify.annotations.Nullable;
 
 public final class BeamMeltEffects {
-    private BeamMeltEffects() {}
+    private BeamMeltEffects() {
+    }
 
     public static double perforate(ServerLevel level, ServerPlayer actor, Vec3 start, Vec3 end, float radius, int tier) {
         return AcademyBeamEffects.perforate(level, actor, start, end, radius, tier);

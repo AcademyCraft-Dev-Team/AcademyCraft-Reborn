@@ -73,18 +73,6 @@ public final class MagneticWeaponAttackContext implements AutoCloseable {
         return true;
     }
 
-    @Override
-    public void close() {
-        if (closed) return;
-        closed = true;
-        var frames = FRAMES.get();
-        if (frames.peek() != frame) {
-            throw new IllegalStateException("Magnetic weapon attack contexts closed out of order");
-        }
-        frames.pop();
-        if (frames.isEmpty()) FRAMES.remove();
-    }
-
     private static @Nullable Frame currentFrame(Player player) {
         for (var frame : FRAMES.get()) {
             if (frame.player == player) return frame;
@@ -99,6 +87,18 @@ public final class MagneticWeaponAttackContext implements AutoCloseable {
                     || frame.damageSource == null && source.getEntity() == frame.player) return frame;
         }
         return null;
+    }
+
+    @Override
+    public void close() {
+        if (closed) return;
+        closed = true;
+        var frames = FRAMES.get();
+        if (frames.peek() != frame) {
+            throw new IllegalStateException("Magnetic weapon attack contexts closed out of order");
+        }
+        frames.pop();
+        if (frames.isEmpty()) FRAMES.remove();
     }
 
     private static final class Frame {

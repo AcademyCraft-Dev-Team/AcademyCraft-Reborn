@@ -14,6 +14,7 @@ import org.slf4j.Logger;
 
 public final class DamageCompletionDeclaration {
     private static final Logger LOGGER = AcademyCraft.getLogger();
+
     private DamageCompletionDeclaration() {
     }
 

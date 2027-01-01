@@ -5,6 +5,10 @@ import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
 class MentaloutControlCostTest {
+    private static void assertMultiplier(float expected, float maxHealth, float abilityStrength) {
+        assertEquals(expected, MentaloutControlCost.multiplierFor(maxHealth, abilityStrength), 0.0001f);
+    }
+
     @Test
     void usesMaxHealthTiersAtTheirInclusiveBoundaries() {
         assertMultiplier(0.5f, 10.0f, 1.0f);
@@ -35,9 +39,5 @@ class MentaloutControlCostTest {
     void invalidStrengthFallsBackToNormalThresholds() {
         assertMultiplier(1.0f, 20.0f, 0.0f);
         assertMultiplier(1.0f, 20.0f, Float.NaN);
-    }
-
-    private static void assertMultiplier(float expected, float maxHealth, float abilityStrength) {
-        assertEquals(expected, MentaloutControlCost.multiplierFor(maxHealth, abilityStrength), 0.0001f);
     }
 }

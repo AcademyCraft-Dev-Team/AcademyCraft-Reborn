@@ -24,7 +24,9 @@ import org.jspecify.annotations.NullMarked;
 - `@NullMarked` 标在 `package` 声明上，而不是任意类上。
 - import 必须是 `org.jspecify.annotations.NullMarked`。
 - `package-info.java` 里除注解与 `package` 声明外不要放其它内容。
-- 新增包缺少该文件时，运行 `./gradlew generateMissingPackageInfo`（Gradle 任务 `generateMissingPackageInfo`，group `academy`）自动补齐。**不要手工手写格式不一致的文件**；该任务会为每个“含 `.java` 文件但没有 `package-info.java`”的目录生成上述模板。
+- 新增包缺少该文件时，运行 `./gradlew generateMissingPackageInfo`（Gradle 任务 `generateMissingPackageInfo`，group
+  `academy`）自动补齐。**不要手工手写格式不一致的文件**；该任务会为每个“含 `.java` 文件但没有 `package-info.java`
+  ”的目录生成上述模板。
 
 ## 3. 可空位置使用 `@Nullable`
 
@@ -36,11 +38,11 @@ import org.jspecify.annotations.Nullable;
 
 禁止使用其它来源的同名注解：
 
-| 禁止                                            | 原因                                   |
-|--------------------------------------------------|----------------------------------------|
-| `javax.annotation.Nullable`                      | JSR-305，语义与本仓库基线不一致        |
-| `org.jetbrains.annotations.Nullable`             | IntelliJ 专用，不是 JSpecify 契约      |
-| `androidx.annotation.Nullable` 等第三方注解      | 同上，且不参与 JSpecify 类型系统       |
+| 禁止                                        | 原因                              |
+|---------------------------------------------|-----------------------------------|
+| `javax.annotation.Nullable`                 | JSR-305，语义与本仓库基线不一致   |
+| `org.jetbrains.annotations.Nullable`        | IntelliJ 专用，不是 JSpecify 契约 |
+| `androidx.annotation.Nullable` 等第三方注解 | 同上，且不参与 JSpecify 类型系统  |
 
 ## 4. `@Nullable` 是类型注解（type-use）
 

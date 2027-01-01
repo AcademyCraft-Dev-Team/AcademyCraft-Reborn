@@ -37,7 +37,7 @@ final class PlasmaConvergenceBlock {
             if (!fired[0]) {
                 fired[0] = true;
                 var start = buf.count();
-                for (var index = 0; index < count; index++) {
+                for (var index = 0; index < count && buf.remainingSpawns() > 0; index++) {
                     var particle = buf.spawn();
                     buf.setPosition(particle, 0f, 0f, 0f);
                     buf.setVelocity(particle, 0f, 0f, 0f);

@@ -85,6 +85,57 @@ public final class AbilityControlTabletSpecialRenderer implements SpecialModelRe
         }
     }
 
+    private static HandAnimationState updateHandState(
+            LivingEntity entity,
+            InteractionHand hand,
+            ItemStack stack,
+            long now
+    ) {
+        var tabletSelected = stack.is(Items.ABILITY_CONTROL_TABLET.get());
+        var handStates = HAND_ANIMATIONS.computeIfAbsent(
+                entity,
+                ignored -> new EnumMap<>(InteractionHand.class)
+        );
+        var previous = handStates.get(hand);
+        var animationStart = tabletSelected && (previous == null || !previous.tabletSelected())
+                ? now
+                : previous != null ? previous.animationStartNanos() : now;
+        var current = new HandAnimationState(tabletSelected, animationStart);
+        handStates.put(hand, current);
+        return current;
+    }
+
+    private static @Nullable InteractionHand resolveHand(LivingEntity entity, ItemDisplayContext displayContext) {
+        var renderedArm = switch (displayContext) {
+            case FIRST_PERSON_RIGHT_HAND, THIRD_PERSON_RIGHT_HAND -> HumanoidArm.RIGHT;
+            case FIRST_PERSON_LEFT_HAND, THIRD_PERSON_LEFT_HAND -> HumanoidArm.LEFT;
+            default -> null;
+        };
+        if (renderedArm == null) return null;
+        return handForArm(entity, renderedArm);
+    }
+
+    private static void addThirdPersonAnimationTime(
+            LivingEntity entity,
+            HumanoidArm arm,
+            long now,
+            ArrayDeque<Long> animationTimes
+    ) {
+        var stack = entity.getItemHeldByArm(arm);
+        if (!stack.is(Items.ABILITY_CONTROL_TABLET.get())) return;
+        var state = updateHandState(entity, handForArm(entity, arm), stack, now);
+        animationTimes.add(animationTime(state, now));
+    }
+
+    private static InteractionHand handForArm(LivingEntity entity, HumanoidArm arm) {
+        return arm == entity.getMainArm() ? InteractionHand.MAIN_HAND : InteractionHand.OFF_HAND;
+    }
+
+    private static long animationTime(HandAnimationState state, long now) {
+        return Math.clamp((now - state.animationStartNanos()) / 1_000_000L, 0L,
+                OPEN_ANIMATION_MILLIS);
+    }
+
     @Override
     public AbilityControlTabletRenderState extractArgument(ItemStack stack) {
         var animationTimes = CURRENT_ANIMATION_TIMES.get();
@@ -151,57 +202,6 @@ public final class AbilityControlTabletSpecialRenderer implements SpecialModelRe
         public MapCodec<Unbaked> type() {
             return MAP_CODEC;
         }
-    }
-
-    private static HandAnimationState updateHandState(
-            LivingEntity entity,
-            InteractionHand hand,
-            ItemStack stack,
-            long now
-    ) {
-        var tabletSelected = stack.is(Items.ABILITY_CONTROL_TABLET.get());
-        var handStates = HAND_ANIMATIONS.computeIfAbsent(
-                entity,
-                ignored -> new EnumMap<>(InteractionHand.class)
-        );
-        var previous = handStates.get(hand);
-        var animationStart = tabletSelected && (previous == null || !previous.tabletSelected())
-                ? now
-                : previous != null ? previous.animationStartNanos() : now;
-        var current = new HandAnimationState(tabletSelected, animationStart);
-        handStates.put(hand, current);
-        return current;
-    }
-
-    private static @Nullable InteractionHand resolveHand(LivingEntity entity, ItemDisplayContext displayContext) {
-        var renderedArm = switch (displayContext) {
-            case FIRST_PERSON_RIGHT_HAND, THIRD_PERSON_RIGHT_HAND -> HumanoidArm.RIGHT;
-            case FIRST_PERSON_LEFT_HAND, THIRD_PERSON_LEFT_HAND -> HumanoidArm.LEFT;
-            default -> null;
-        };
-        if (renderedArm == null) return null;
-        return handForArm(entity, renderedArm);
-    }
-
-    private static void addThirdPersonAnimationTime(
-            LivingEntity entity,
-            HumanoidArm arm,
-            long now,
-            ArrayDeque<Long> animationTimes
-    ) {
-        var stack = entity.getItemHeldByArm(arm);
-        if (!stack.is(Items.ABILITY_CONTROL_TABLET.get())) return;
-        var state = updateHandState(entity, handForArm(entity, arm), stack, now);
-        animationTimes.add(animationTime(state, now));
-    }
-
-    private static InteractionHand handForArm(LivingEntity entity, HumanoidArm arm) {
-        return arm == entity.getMainArm() ? InteractionHand.MAIN_HAND : InteractionHand.OFF_HAND;
-    }
-
-    private static long animationTime(HandAnimationState state, long now) {
-        return Math.clamp((now - state.animationStartNanos()) / 1_000_000L, 0L,
-                OPEN_ANIMATION_MILLIS);
     }
 
     private record HandAnimationState(boolean tabletSelected, long animationStartNanos) {

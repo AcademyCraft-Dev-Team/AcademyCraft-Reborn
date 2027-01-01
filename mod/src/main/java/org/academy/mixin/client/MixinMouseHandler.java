@@ -5,31 +5,42 @@ import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.MouseHandler;
 import net.minecraft.client.ScrollWheelHandler;
+import net.minecraft.client.input.MouseButtonInfo;
 import net.minecraft.util.SmoothDouble;
 import net.minecraft.world.entity.player.Inventory;
 import net.neoforged.neoforge.client.ClientHooks;
+import org.academy.api.client.input.InputSystem;
 import org.academy.api.common.ability.sovereignty.ControlSovereignty;
+import org.academy.internal.client.time.TemporalClientRuntime;
 import org.spongepowered.asm.mixin.Final;
+import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.Unique;
-import net.minecraft.client.input.MouseButtonInfo;
-import org.academy.api.client.input.InputSystem;
-import org.academy.internal.client.time.TemporalClientRuntime;
-import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 @Mixin(MouseHandler.class)
 public abstract class MixinMouseHandler {
-    @Shadow private double accumulatedDX;
-    @Shadow private double accumulatedDY;
-    @Shadow @Final private SmoothDouble smoothTurnX;
-    @Shadow @Final private SmoothDouble smoothTurnY;
-    @Shadow @Final private ScrollWheelHandler scrollWheelHandler;
-    @Unique private boolean academy$turned;
-    @Unique private boolean academy$scrolled;
-    @Unique private boolean academy$routedScroll;
+    @Shadow
+    private double accumulatedDX;
+    @Shadow
+    private double accumulatedDY;
+    @Shadow
+    @Final
+    private SmoothDouble smoothTurnX;
+    @Shadow
+    @Final
+    private SmoothDouble smoothTurnY;
+    @Shadow
+    @Final
+    private ScrollWheelHandler scrollWheelHandler;
+    @Unique
+    private boolean academy$turned;
+    @Unique
+    private boolean academy$scrolled;
+    @Unique
+    private boolean academy$routedScroll;
 
     @Unique
     private static boolean academy$recoverMouse(Minecraft mc) {

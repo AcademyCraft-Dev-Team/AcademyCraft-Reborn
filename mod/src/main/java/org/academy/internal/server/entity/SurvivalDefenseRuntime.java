@@ -9,10 +9,9 @@ import net.minecraft.world.entity.Pose;
 import org.academy.AcademyCraft;
 import org.academy.api.server.entity.EntityExecutionService;
 import org.academy.api.server.entity.SurvivalDefenseAspect;
-import org.academy.internal.server.entity.SurvivalDefense;
-import org.academy.internal.common.authority.CallerAuthority;
 import org.academy.api.server.entity.SurvivalDefenseLease;
 import org.academy.api.server.entity.SurvivalDefenseProfile;
+import org.academy.internal.common.authority.CallerAuthority;
 import org.academy.internal.common.entitycontrol.EntityControlApi;
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
@@ -337,8 +336,8 @@ public final class SurvivalDefenseRuntime {
     }
 
     private static final class Entry {
-        private WeakReference<LivingEntity> entity;
         private final Map<Long, Contribution> contributions = new ConcurrentHashMap<>();
+        private WeakReference<LivingEntity> entity;
         private volatile EffectiveDefense defense = EMPTY_DEFENSE;
         private float lastStableHealth;
         private long lastFailureLogNanos;

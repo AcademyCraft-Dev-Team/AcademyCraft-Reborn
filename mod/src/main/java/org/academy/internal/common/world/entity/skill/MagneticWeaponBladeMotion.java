@@ -44,45 +44,6 @@ public final class MagneticWeaponBladeMotion {
     private MagneticWeaponBladeMotion() {
     }
 
-    public record Timing(int strikeTicks, int returnTicks) {
-        public int totalTicks() {
-            return strikeTicks + returnTicks;
-        }
-    }
-
-    public record Sweep(float side, float diagonal, float swing) {}
-
-    public record BladePath(List<Vec3> knots, List<Double> marks, int impactIndex) {
-        public Vec3 origin() {
-            return knots.getFirst();
-        }
-
-        public Vec3 impactPosition() {
-            return knots.get(impactIndex);
-        }
-
-        public double impactMark() {
-            return marks.get(impactIndex);
-        }
-
-        public double endMark() {
-            return marks.get(marks.size() - 1);
-        }
-
-        public void moveImpact(Vec3 position) {
-            knots.set(impactIndex, position);
-        }
-
-        public void moveReturnEnd(Vec3 position) {
-            knots.set(knots.size() - 1, position);
-        }
-
-        public void refreshMarks() {
-            marks.clear();
-            marks.addAll(buildMarks(knots));
-        }
-    }
-
     public static double progressAt(double elapsedTicks, Timing timing, BladePath path) {
         var prepMark = path.marks().get(1);
         var impactMark = path.impactMark();
@@ -464,5 +425,45 @@ public final class MagneticWeaponBladeMotion {
         PREP,
         STRIKE,
         RETURN
+    }
+
+    public record Timing(int strikeTicks, int returnTicks) {
+        public int totalTicks() {
+            return strikeTicks + returnTicks;
+        }
+    }
+
+    public record Sweep(float side, float diagonal, float swing) {
+    }
+
+    public record BladePath(List<Vec3> knots, List<Double> marks, int impactIndex) {
+        public Vec3 origin() {
+            return knots.getFirst();
+        }
+
+        public Vec3 impactPosition() {
+            return knots.get(impactIndex);
+        }
+
+        public double impactMark() {
+            return marks.get(impactIndex);
+        }
+
+        public double endMark() {
+            return marks.get(marks.size() - 1);
+        }
+
+        public void moveImpact(Vec3 position) {
+            knots.set(impactIndex, position);
+        }
+
+        public void moveReturnEnd(Vec3 position) {
+            knots.set(knots.size() - 1, position);
+        }
+
+        public void refreshMarks() {
+            marks.clear();
+            marks.addAll(buildMarks(knots));
+        }
     }
 }

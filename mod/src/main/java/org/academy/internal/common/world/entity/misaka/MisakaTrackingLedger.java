@@ -7,9 +7,9 @@ import java.util.Map;
 import java.util.UUID;
 
 public final class MisakaTrackingLedger {
+    private final Map<Integer, Lease> leases = new HashMap<>();
     private @Nullable UUID session;
     private long sequence;
-    private final Map<Integer, Lease> leases = new HashMap<>();
 
     public boolean start(UUID session, int id, UUID uuid, long generation, long sequence) {
         if (isInvalidSequence(session, sequence) || generation <= 0) return false;

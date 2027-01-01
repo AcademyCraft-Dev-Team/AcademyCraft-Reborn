@@ -7,13 +7,18 @@ import org.junit.jupiter.api.Test;
 
 import java.util.List;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertNotNull;
-import static org.junit.jupiter.api.Assertions.assertNull;
-import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.*;
 
 class BlockStructureCollisionGeometryTest {
+    private static void assertBox(AABB expected, AABB actual) {
+        assertEquals(expected.minX, actual.minX, 1.0e-9);
+        assertEquals(expected.minY, actual.minY, 1.0e-9);
+        assertEquals(expected.minZ, actual.minZ, 1.0e-9);
+        assertEquals(expected.maxX, actual.maxX, 1.0e-9);
+        assertEquals(expected.maxY, actual.maxY, 1.0e-9);
+        assertEquals(expected.maxZ, actual.maxZ, 1.0e-9);
+    }
+
     @Test
     void adjacentFullBoxesMergeAcrossMultipleAxes() {
         var merged = BlockStructureCollisionGeometry.mergeBoxes(List.of(
@@ -149,14 +154,5 @@ class BlockStructureCollisionGeometryTest {
         );
 
         assertEquals(requested, movement);
-    }
-
-    private static void assertBox(AABB expected, AABB actual) {
-        assertEquals(expected.minX, actual.minX, 1.0e-9);
-        assertEquals(expected.minY, actual.minY, 1.0e-9);
-        assertEquals(expected.minZ, actual.minZ, 1.0e-9);
-        assertEquals(expected.maxX, actual.maxX, 1.0e-9);
-        assertEquals(expected.maxY, actual.maxY, 1.0e-9);
-        assertEquals(expected.maxZ, actual.maxZ, 1.0e-9);
     }
 }

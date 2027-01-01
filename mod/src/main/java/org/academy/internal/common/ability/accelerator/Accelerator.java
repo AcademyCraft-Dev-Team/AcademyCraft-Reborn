@@ -22,16 +22,16 @@ import org.academy.api.client.render.vfxgraph.shape.HumanoidSurfacePose;
 import org.academy.api.client.resources.R;
 import org.academy.api.client.util.VertexUtil;
 import org.academy.api.common.ability.AbilityCategory;
+import org.academy.api.common.ability.development.AbilityDevelopmentProfiles;
 import org.academy.api.common.util.ImprovedNoise;
 import org.academy.internal.client.animation.BoundedAnimationTimeline;
 import org.academy.internal.client.animation.SweepAnimationTimeline;
 import org.academy.internal.client.render.effect.FrameContext;
-import org.academy.internal.client.render.vfx.WhiteWingVfxClient;
 import org.academy.internal.client.render.effect.TickingVfx;
 import org.academy.internal.client.render.effect.VfxContexts;
+import org.academy.internal.client.render.vfx.WhiteWingVfxClient;
 import org.academy.internal.client.render.vfxgraph.wind.VortexRenderBudget;
 import org.academy.internal.common.ability.accelerator.skills.lv5.wing.VortexAttackPattern;
-import org.academy.api.common.ability.development.AbilityDevelopmentProfiles;
 import org.academy.internal.common.attachment.AttachmentTypes;
 import org.joml.FrustumIntersection;
 import org.joml.Matrix4f;
@@ -70,7 +70,14 @@ public final class Accelerator extends AbilityCategory {
         public static void registerWings() {
             if (wingRegistered) return;
             wingRegistered = true;
-            VfxContexts.register(new WingVfx());
+            VfxContexts.registerService(new WingVfx());
+        }
+
+        public enum WingKind {
+            STORM,
+            BLACK,
+            WHITE,
+            PLATINUM
         }
 
         public static final class FirstPersonSweepGeometry {
@@ -128,6 +135,7 @@ public final class Accelerator extends AbilityCategory {
             private static final float TORNADO_OFFSET_RIGHT = 20.0f;
 
             private static final int NUM_RINGS = 24;
+            static final int RINGS_PER_TORNADO = NUM_RINGS * 2;
             private static final float HEIGHT = 3.5f;
             private static final float SIZE = 1.0f;
             private static final float AVERAGE_GAP = HEIGHT / (float) (NUM_RINGS - 1);
@@ -163,8 +171,6 @@ public final class Accelerator extends AbilityCategory {
             private static final float TORNADO_OFFSET_2 = 20.0f;
             private static final float TORNADO_OFFSET_3 = 45.0f;
             private static final float TORNADO_OFFSET_4 = 70.0f;
-            static final int RINGS_PER_TORNADO = NUM_RINGS * 2;
-
             private static final Matrix4f WING_BASE_MATRIX = new Matrix4f()
                     .rotateX(90.0f * Mth.DEG_TO_RAD)
                     .translate(0, 0.25f, 0);
@@ -184,45 +190,24 @@ public final class Accelerator extends AbilityCategory {
             private static final Map<WingKind, SweepAnimationTimeline<SweepAnimation>> SWEEP_ANIMATIONS =
                     new EnumMap<>(WingKind.class);
             private static final Map<Integer, Long> BLACK_TO_WHITE_TRANSITIONS = new HashMap<>();
-            private static @Nullable ClientLevel animationLevel;
             private static final Identifier BLACK_GRAPH = Identifier.fromNamespaceAndPath("academy", "vfxgraph/black_wings");
             private static final Map<Integer, ActiveEffect> BLACK_GRAPHS = new HashMap<>();
             private static final Map<Integer, BlackPlayback> BLACK_ATTACKS = new HashMap<>();
             private static final Map<Integer, BlackVisual> BLACK_VISUALS = new HashMap<>();
             private static final VortexRenderBudget BLACK_BUDGET =
                     new VortexRenderBudget();
-
-            private static final class BlackVisual {
-                final Matrix4f relativeRoot = new Matrix4f();
-                boolean hasRoot;
-                float capturedYaw;
-                int requestedTier = 1;
-                double lastVisible;
-            }
-
+            private static @Nullable ClientLevel animationLevel;
             private static int blackVisibleCount;
+            private static long blackClockNanos;
+            private static double blackTime;
+
+            static {
+                for (var kind : WingKind.values()) SWEEP_ANIMATIONS.put(kind, new SweepAnimationTimeline<>());
+            }
 
             public static long blackActivationEpoch(int entityId) {
                 var playback = BLACK_ATTACKS.get(entityId);
                 return playback == null || !playback.active ? -1 : playback.epoch;
-            }
-
-            private static long blackClockNanos;
-            private static double blackTime;
-
-            private static final class BlackPlayback {
-                final long epoch;
-                final BoundedAnimationTimeline<BlackAttack> timeline;
-                final double receivedAt;
-                final boolean active;
-                boolean entitySeen;
-
-                BlackPlayback(long epoch, long sequenceFloor, boolean active) {
-                    this.epoch = epoch;
-                    this.active = active;
-                    receivedAt = blackTime;
-                    timeline = new BoundedAnimationTimeline<>(sequenceFloor);
-                }
             }
 
             private static double blackVisualTime() {
@@ -231,13 +216,6 @@ public final class Accelerator extends AbilityCategory {
                     blackTime += Math.max(0, (now - blackClockNanos) / 1e9);
                 blackClockNanos = now;
                 return blackTime;
-            }
-
-            private record BlackAttack(VortexAttackPattern pattern, List<Vec3> targets) {
-            }
-
-            static {
-                for (var kind : WingKind.values()) SWEEP_ANIMATIONS.put(kind, new SweepAnimationTimeline<>());
             }
 
             public static void enqueueSweep(WingKind kind, int entityId, boolean leftWing,
@@ -355,21 +333,6 @@ public final class Accelerator extends AbilityCategory {
                 animationLevel = null;
             }
 
-            @Override
-            public void tick(FrameContext ctx) {
-                var level = Minecraft.getInstance().level;
-                if (level == null) return;
-                var roots = WingAvatarRegistry.bodyEntries();
-                sampleBlackGraphs(ctx, roots);
-                WhiteWingVfxClient.sample(ctx, roots);
-                WingTornadoGraphVfx.sync(ctx, roots);
-            }
-
-            @Override
-            public boolean isAlive() {
-                return true;
-            }
-
             static boolean isActive(LivingEntity actor, WingKind kind) {
                 return switch (kind) {
                     case STORM -> actor.getData(AttachmentTypes.ACTIVATED_STORM_WING);
@@ -405,7 +368,8 @@ public final class Accelerator extends AbilityCategory {
                         .mul(ctx.viewRotationMatrix()));
                 var actors = new ArrayList<LivingEntity>(level.players());
                 for (var id : capturedRoots.keySet()) {
-                    if (level.getEntity(id) instanceof LivingEntity actor && !(actor instanceof Player)) actors.add(actor);
+                    if (level.getEntity(id) instanceof LivingEntity actor && !(actor instanceof Player))
+                        actors.add(actor);
                 }
                 actors.sort(Comparator.comparingDouble(player -> player == minecraft.player ? -1e12
                         : player.distanceToSqr(camera.x, camera.y, camera.z)
@@ -996,15 +960,49 @@ public final class Accelerator extends AbilityCategory {
                 }
             }
 
+            @Override
+            public void tick(FrameContext ctx) {
+                var level = Minecraft.getInstance().level;
+                if (level == null) return;
+                var roots = WingAvatarRegistry.bodyEntries();
+                sampleBlackGraphs(ctx, roots);
+                WhiteWingVfxClient.sample(ctx, roots);
+                WingTornadoGraphVfx.sync(ctx, roots);
+            }
+
+            @Override
+            public boolean isAlive() {
+                return true;
+            }
+
+            private static final class BlackVisual {
+                final Matrix4f relativeRoot = new Matrix4f();
+                boolean hasRoot;
+                float capturedYaw;
+                int requestedTier = 1;
+                double lastVisible;
+            }
+
+            private static final class BlackPlayback {
+                final long epoch;
+                final BoundedAnimationTimeline<BlackAttack> timeline;
+                final double receivedAt;
+                final boolean active;
+                boolean entitySeen;
+
+                BlackPlayback(long epoch, long sequenceFloor, boolean active) {
+                    this.epoch = epoch;
+                    this.active = active;
+                    receivedAt = blackTime;
+                    timeline = new BoundedAnimationTimeline<>(sequenceFloor);
+                }
+            }
+
+            private record BlackAttack(VortexAttackPattern pattern, List<Vec3> targets) {
+            }
+
             private record SweepAnimation(boolean leftWing, float yawOffsetDeg, float pitchOffsetDeg) {
             }
-        }
-
-        public enum WingKind {
-            STORM,
-            BLACK,
-            WHITE,
-            PLATINUM
         }
 
         public static final class WingAvatarRegistry {
@@ -1052,7 +1050,8 @@ public final class Accelerator extends AbilityCategory {
                     var geometry = STABLE_GEOMETRY.computeIfAbsent(kind, TornadoGeometry::new);
                     var visible = false;
                     for (var root : roots.entrySet()) {
-                        if (!(level.getEntity(root.getKey()) instanceof LivingEntity player) || !player.isAlive()) continue;
+                        if (!(level.getEntity(root.getKey()) instanceof LivingEntity player) || !player.isAlive())
+                            continue;
                         if (WingVfx.isActive(player, kind)) {
                             visible = true;
                             break;
@@ -1069,58 +1068,6 @@ public final class Accelerator extends AbilityCategory {
                         STABLE_EFFECTS.remove(kind);
                     }
                     geometry.setCamera(cameraPos);
-                }
-            }
-
-            private static final class TornadoGeometry implements EffectInstanceGeometrySource {
-                private final WingKind kind;
-                private Vec3 cameraPos = Vec3.ZERO;
-                private final ByteBuffer vertices;
-                private ByteBuffer instances;
-
-                TornadoGeometry(WingKind kind) {
-                    this.kind = kind;
-                    this.vertices = buildRingVertices();
-                    this.instances = BufferUtils.createByteBuffer(512 * MATRIX_STRIDE);
-                }
-
-                void setCamera(Vec3 position) {
-                    cameraPos = position;
-                }
-
-                @Override
-                public @Nullable InstanceGeometryFrame sample(float timeSeconds) {
-                    var level = Minecraft.getInstance().level;
-                    if (level == null) return null;
-                    var roots = WingAvatarRegistry.bodyEntries();
-                    if (roots.isEmpty()) return null;
-                    var partialTick = Minecraft.getInstance().getDeltaTracker().getGameTimeDeltaPartialTick(false);
-                    var currentTick = level.getGameTime() + partialTick;
-                    var required = 0;
-                    for (var root : roots.entrySet()) {
-                        if (!(level.getEntity(root.getKey()) instanceof LivingEntity player) || !player.isAlive()) continue;
-                        if (!WingVfx.isActive(player, kind)) continue;
-                        required += WingVfx.countInstances(kind, player.getId(), currentTick);
-                    }
-                    if (required == 0) return null;
-                    var requiredBytes = (long) required * MATRIX_STRIDE;
-                    if (instances.capacity() < requiredBytes) {
-                        instances = BufferUtils.createByteBuffer((int) requiredBytes);
-                    }
-                    instances.clear();
-                    for (var root : roots.entrySet()) {
-                        if (!(level.getEntity(root.getKey()) instanceof LivingEntity player) || !player.isAlive()) continue;
-                        if (!WingVfx.isActive(player, kind)) continue;
-                        var effectTime = player.tickCount + partialTick;
-                        var modelRoot = root.getValue();
-                        WingVfx.buildPersistentWings(instances, modelRoot, kind, effectTime);
-                        WingVfx.buildSweepAnimations(instances, modelRoot, kind, player.getId(),
-                                currentTick, effectTime);
-                    }
-                    if (instances.position() == 0) return null;
-                    instances.flip();
-                    return new InstanceGeometryFrame(vertices, RING_SEGMENTS * 4,
-                            instances, instances.limit() / MATRIX_STRIDE, cameraPos);
                 }
             }
 
@@ -1147,6 +1094,60 @@ public final class Accelerator extends AbilityCategory {
                         buffer.flip();
                         return buffer;
                     }
+                }
+            }
+
+            private static final class TornadoGeometry implements EffectInstanceGeometrySource {
+                private final WingKind kind;
+                private final ByteBuffer vertices;
+                private Vec3 cameraPos = Vec3.ZERO;
+                private ByteBuffer instances;
+
+                TornadoGeometry(WingKind kind) {
+                    this.kind = kind;
+                    this.vertices = buildRingVertices();
+                    this.instances = BufferUtils.createByteBuffer(512 * MATRIX_STRIDE);
+                }
+
+                void setCamera(Vec3 position) {
+                    cameraPos = position;
+                }
+
+                @Override
+                public @Nullable InstanceGeometryFrame sample(float timeSeconds) {
+                    var level = Minecraft.getInstance().level;
+                    if (level == null) return null;
+                    var roots = WingAvatarRegistry.bodyEntries();
+                    if (roots.isEmpty()) return null;
+                    var partialTick = Minecraft.getInstance().getDeltaTracker().getGameTimeDeltaPartialTick(false);
+                    var currentTick = level.getGameTime() + partialTick;
+                    var required = 0;
+                    for (var root : roots.entrySet()) {
+                        if (!(level.getEntity(root.getKey()) instanceof LivingEntity player) || !player.isAlive())
+                            continue;
+                        if (!WingVfx.isActive(player, kind)) continue;
+                        required += WingVfx.countInstances(kind, player.getId(), currentTick);
+                    }
+                    if (required == 0) return null;
+                    var requiredBytes = (long) required * MATRIX_STRIDE;
+                    if (instances.capacity() < requiredBytes) {
+                        instances = BufferUtils.createByteBuffer((int) requiredBytes);
+                    }
+                    instances.clear();
+                    for (var root : roots.entrySet()) {
+                        if (!(level.getEntity(root.getKey()) instanceof LivingEntity player) || !player.isAlive())
+                            continue;
+                        if (!WingVfx.isActive(player, kind)) continue;
+                        var effectTime = player.tickCount + partialTick;
+                        var modelRoot = root.getValue();
+                        WingVfx.buildPersistentWings(instances, modelRoot, kind, effectTime);
+                        WingVfx.buildSweepAnimations(instances, modelRoot, kind, player.getId(),
+                                currentTick, effectTime);
+                    }
+                    if (instances.position() == 0) return null;
+                    instances.flip();
+                    return new InstanceGeometryFrame(vertices, RING_SEGMENTS * 4,
+                            instances, instances.limit() / MATRIX_STRIDE, cameraPos);
                 }
             }
         }

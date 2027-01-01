@@ -171,16 +171,16 @@ public record StructureServices(Blocks blocks, Regions regions, World world, Con
         Optional<StructureHit> raycast(ServerLevel host, Vec3 worldFrom, Vec3 worldTo);
 
         Optional<StructureHit> raycast(ServerLevel host, Vec3 worldFrom, Vec3 worldTo,
-                                                    ClipContext.Block shape);
+                                       ClipContext.Block shape);
 
         boolean clearSightline(ServerLevel host, Vec3 worldFrom, Vec3 worldTo);
 
         StructureHitValidation validate(ServerLevel host, Vec3 trustedWorldFrom,
-                                                      Vec3 trustedWorldTo, StructureHit proposed);
+                                        Vec3 trustedWorldTo, StructureHit proposed);
 
         StructureHitValidation validate(ServerLevel host, Vec3 trustedWorldFrom,
-                                                      Vec3 trustedWorldTo, StructureHit proposed,
-                                                      ClipContext.Block shape);
+                                        Vec3 trustedWorldTo, StructureHit proposed,
+                                        ClipContext.Block shape);
 
         StructureTeleports.Result check(ServerLevel host, Entity actor, StructureTeleports.Request request);
 
@@ -199,7 +199,7 @@ public record StructureServices(Blocks blocks, Regions regions, World world, Con
 
     public interface Controls {
         StructureTraction.Acquisition tryAcquire(Entity actor, UUID controllerId, StructureHit hit,
-                                             StructureTraction.Settings settings, BiPredicate<Entity, StructureHandle> permission);
+                                                 StructureTraction.Settings settings, BiPredicate<Entity, StructureHandle> permission);
 
         boolean canObserveKinetic(ServerPlayer actor, StructureRef source);
 
@@ -233,7 +233,7 @@ public record StructureServices(Blocks blocks, Regions regions, World world, Con
                 ServerLevel host, Entity actor, StructureCaptureRequest capture);
 
         int clearSoftObstacles(ServerLevel host, Entity actor, StructureCaptureRequest capture,
-                                             double liftHeight);
+                               double liftHeight);
 
         void registerPolicy(MinecraftServer server, Identifier id, int version, StructureLaunches.Policy policy);
 
@@ -267,12 +267,12 @@ public record StructureServices(Blocks blocks, Regions regions, World world, Con
                 ServerLevel host, Entity actor, StructureCaptureRequest capture);
 
         StructureOperation.Result<Void> inspectPath(ServerLevel host, StructureCaptureClearance.Selection selection,
-                                                       StructureExtraction.CaptureRequest request);
+                                                    StructureExtraction.CaptureRequest request);
 
         int clearSelectionObstacles(ServerLevel host, Entity actor, StructureCaptureClearance.Selection selection,
                                     double height, BooleanSupplier active);
 
         StructureOperation.Result<StructureCaptureRequest> applySelection(ServerLevel host, Entity actor,
-                StructureCaptureClearance.Selection selection, BooleanSupplier active);
+                                                                          StructureCaptureClearance.Selection selection, BooleanSupplier active);
     }
 }

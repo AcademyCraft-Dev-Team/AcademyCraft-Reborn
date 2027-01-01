@@ -8,18 +8,30 @@ import org.academy.api.common.structure.StructureRef;
 import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.Test;
 
-import java.util.ArrayList;
-import java.util.Collections;
-import java.util.HashMap;
-import java.util.List;
-import java.util.Map;
-import java.util.Optional;
-import java.util.UUID;
+import java.util.*;
 
 import static org.junit.jupiter.api.Assertions.*;
 
 class StructureLifecycleContractsTest {
     private static final Identifier POLICY = Identifier.fromNamespaceAndPath("academy", "marked_rest");
+
+    private static StructureProvenance.Metadata metadata(StructureProvenance.CreationKind source,
+                                                         @Nullable StructureRef parent) {
+        return new StructureProvenance.Metadata(source, UUID.randomUUID(), UUID.randomUUID(), Optional.ofNullable(parent),
+                Optional.empty(), Identifier.fromNamespaceAndPath("academy", "kinetic_throw"),
+                new StructureProvenance.GridRotation(0, 0, 0, 1),
+                new StructureProvenance.RestorePolicy(POLICY, 1, Map.of()), 0);
+    }
+
+    private static StructureGridRestoration.Preview preview(List<StructureGridRestoration.Placement> placements) {
+        return new StructureGridRestoration.Preview(UUID.randomUUID(), reference(), UUID.randomUUID(),
+                0, 0, StructurePose.identity(Vec3.ZERO), StructurePose.identity(new Vec3(0, 64, 0)), placements);
+    }
+
+    private static StructureRef reference() {
+        return new StructureRef(UUID.randomUUID(), Identifier.fromNamespaceAndPath("minecraft", "overworld"),
+                Identifier.fromNamespaceAndPath("academy", "sublevel"), 0);
+    }
 
     @Test
     void policySnapshotCannotBeChangedAfterPreparation() {
@@ -119,23 +131,5 @@ class StructureLifecycleContractsTest {
                         StructureGridRestoration.Phase.RESTORED, 2, 1));
         assertDoesNotThrow(() -> new StructureGridRestoration.Progress(UUID.randomUUID(), reference(),
                 StructureGridRestoration.Phase.RESTORED, 2, 2));
-    }
-
-    private static StructureProvenance.Metadata metadata(StructureProvenance.CreationKind source,
-                                                         @Nullable StructureRef parent) {
-        return new StructureProvenance.Metadata(source, UUID.randomUUID(), UUID.randomUUID(), Optional.ofNullable(parent),
-                Optional.empty(), Identifier.fromNamespaceAndPath("academy", "kinetic_throw"),
-                new StructureProvenance.GridRotation(0, 0, 0, 1),
-                new StructureProvenance.RestorePolicy(POLICY, 1, Map.of()), 0);
-    }
-
-    private static StructureGridRestoration.Preview preview(List<StructureGridRestoration.Placement> placements) {
-        return new StructureGridRestoration.Preview(UUID.randomUUID(), reference(), UUID.randomUUID(),
-                0, 0, StructurePose.identity(Vec3.ZERO), StructurePose.identity(new Vec3(0, 64, 0)), placements);
-    }
-
-    private static StructureRef reference() {
-        return new StructureRef(UUID.randomUUID(), Identifier.fromNamespaceAndPath("minecraft", "overworld"),
-                Identifier.fromNamespaceAndPath("academy", "sublevel"), 0);
     }
 }

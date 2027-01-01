@@ -19,7 +19,9 @@ public final class AbilityRegistrationFinalizer {
         var failures = new ArrayList<String>();
         Registries.SKILLS.keySet().stream().sorted(Comparator.comparing(Object::toString)).forEach(id -> {
             try {
-                Registries.SKILLS.getValue(id).resolveRegistration();
+                var skill = Registries.SKILLS.getValue(id);
+                if (skill == null) throw new IllegalStateException("Missing registered skill");
+                skill.resolveRegistration();
             } catch (RuntimeException exception) {
                 failures.add("skill " + id + ": " + exception.getMessage());
             }

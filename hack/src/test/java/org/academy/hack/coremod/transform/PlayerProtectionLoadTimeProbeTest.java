@@ -27,6 +27,34 @@ class PlayerProtectionLoadTimeProbeTest {
     private static final String BASE = PlayerProtectionLoadTimeProbeTest.class.getName() + "$Base";
     private static final String FOREIGN = PlayerProtectionLoadTimeProbeTest.class.getName() + "$ForeignPlayer";
 
+    private static float health(Object player) throws Exception {
+        return (float) player.getClass().getMethod("getHealth").invoke(player);
+    }
+
+    private static Class<?> defineRuntimeSubclass(Class<?> base) throws Exception {
+        var name = PlayerProtectionLoadTimeProbeTest.class.getName()
+                .replace('.', '/') + "$RuntimeDefinedForeign";
+        var parent = Type.getInternalName(base);
+        var writer = new ClassWriter(0);
+        writer.visit(Opcodes.V21, Opcodes.ACC_PUBLIC, name, null, parent, null);
+        var constructor = writer.visitMethod(Opcodes.ACC_PUBLIC, "<init>", "()V", null, null);
+        constructor.visitCode();
+        constructor.visitVarInsn(Opcodes.ALOAD, 0);
+        constructor.visitMethodInsn(Opcodes.INVOKESPECIAL, parent, "<init>", "()V", false);
+        constructor.visitInsn(Opcodes.RETURN);
+        constructor.visitMaxs(1, 1);
+        constructor.visitEnd();
+        var getter = writer.visitMethod(Opcodes.ACC_PUBLIC, "getHealth", "()F", null, null);
+        getter.visitCode();
+        getter.visitInsn(Opcodes.FCONST_0);
+        getter.visitInsn(Opcodes.FRETURN);
+        getter.visitMaxs(1, 1);
+        getter.visitEnd();
+        writer.visitEnd();
+        return MethodHandles.privateLookupIn(base, MethodHandles.lookup())
+                .defineClass(writer.toByteArray());
+    }
+
     @Test
     void instanceGuardWorksButBaseTransformationCannotCoverForeignOverride() throws Exception {
         try {
@@ -54,34 +82,6 @@ class PlayerProtectionLoadTimeProbeTest {
         } finally {
             Gate.clear();
         }
-    }
-
-    private static float health(Object player) throws Exception {
-        return (float) player.getClass().getMethod("getHealth").invoke(player);
-    }
-
-    private static Class<?> defineRuntimeSubclass(Class<?> base) throws Exception {
-        var name = PlayerProtectionLoadTimeProbeTest.class.getName()
-                .replace('.', '/') + "$RuntimeDefinedForeign";
-        var parent = Type.getInternalName(base);
-        var writer = new ClassWriter(0);
-        writer.visit(Opcodes.V21, Opcodes.ACC_PUBLIC, name, null, parent, null);
-        var constructor = writer.visitMethod(Opcodes.ACC_PUBLIC, "<init>", "()V", null, null);
-        constructor.visitCode();
-        constructor.visitVarInsn(Opcodes.ALOAD, 0);
-        constructor.visitMethodInsn(Opcodes.INVOKESPECIAL, parent, "<init>", "()V", false);
-        constructor.visitInsn(Opcodes.RETURN);
-        constructor.visitMaxs(1, 1);
-        constructor.visitEnd();
-        var getter = writer.visitMethod(Opcodes.ACC_PUBLIC, "getHealth", "()F", null, null);
-        getter.visitCode();
-        getter.visitInsn(Opcodes.FCONST_0);
-        getter.visitInsn(Opcodes.FRETURN);
-        getter.visitMaxs(1, 1);
-        getter.visitEnd();
-        writer.visitEnd();
-        return MethodHandles.privateLookupIn(base, MethodHandles.lookup())
-                .defineClass(writer.toByteArray());
     }
 
     private static final class ProbeLoader extends ClassLoader {
@@ -112,7 +112,8 @@ class PlayerProtectionLoadTimeProbeTest {
                 var type = Type.getObjectType(node.name);
                 if (processor.handlesClass(new ClassProcessor.SelectionContext(type, false))) {
                     processor.processClass(new ClassProcessor.TransformationContext(
-                            type, node, false, (message, args) -> {}, () -> new byte[32]));
+                            type, node, false, (message, args) -> {
+                    }, () -> new byte[32]));
                 }
                 var writer = new ClassWriter(ClassWriter.COMPUTE_FRAMES | ClassWriter.COMPUTE_MAXS);
                 node.accept(writer);

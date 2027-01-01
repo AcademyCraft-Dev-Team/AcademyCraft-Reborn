@@ -3,12 +3,7 @@ package org.academy.addon.common.mentalout.control;
 import org.academy.api.common.entitycontrol.ControlCapability;
 import org.jspecify.annotations.Nullable;
 
-import java.util.ArrayList;
-import java.util.EnumMap;
-import java.util.HashMap;
-import java.util.List;
-import java.util.Map;
-import java.util.UUID;
+import java.util.*;
 
 final class SubjectBindingIndex<T> {
     private final Map<UUID, Bindings<T>> subjects = new HashMap<>();

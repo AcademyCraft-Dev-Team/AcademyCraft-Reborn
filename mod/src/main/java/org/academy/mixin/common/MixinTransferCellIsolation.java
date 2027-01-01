@@ -1,8 +1,8 @@
 package org.academy.mixin.common;
 
 import net.minecraft.core.BlockPos;
-import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.chunk.LevelChunk;
 import org.academy.internal.common.structure.transaction.PayloadIsolation;
 import org.jspecify.annotations.Nullable;
 import org.spongepowered.asm.mixin.Mixin;

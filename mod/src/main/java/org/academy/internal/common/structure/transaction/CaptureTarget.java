@@ -18,23 +18,28 @@ import java.util.UUID;
 
 public interface CaptureTarget {
 
-    default Optional<List<RestorationCell>> restorationCells(StructureRef reference) { return Optional.empty(); }
-
-    default Optional<CompoundTag> restorationEvidence(StructureRef reference) { return Optional.empty(); }
-
-    default boolean checkpointRestoration(StructureRef reference) { return false; }
-
-    default boolean isolateRestoration(StructureRef reference) { return false; }
-
-    default boolean retireRestored(StructureRef reference, CompoundTag evidence) { return false; }
-
-    record RestorationCell(BlockPos localPosition, StructureBlockData data) {
-        public RestorationCell { localPosition = localPosition.immutable(); data = StructureCellPayload.normalize(data); }
-        public RestorationCell(BlockPos position, BlockState state) { this(position, new StructureBlockData(state)); }
-        public BlockState state() { return data.state(); }
+    default Optional<List<RestorationCell>> restorationCells(StructureRef reference) {
+        return Optional.empty();
     }
 
-    default void lockPayload(StructureRef target, List<BlockPos> localPositions, UUID operation) {}
+    default Optional<CompoundTag> restorationEvidence(StructureRef reference) {
+        return Optional.empty();
+    }
+
+    default boolean checkpointRestoration(StructureRef reference) {
+        return false;
+    }
+
+    default boolean isolateRestoration(StructureRef reference) {
+        return false;
+    }
+
+    default boolean retireRestored(StructureRef reference, CompoundTag evidence) {
+        return false;
+    }
+
+    default void lockPayload(StructureRef target, List<BlockPos> localPositions, UUID operation) {
+    }
 
     default StructureWriteResult writeData(StructureRef target, BlockPos local, StructureBlockData data) {
         return data.blockEntityData() == null ? writeCell(target, local, data.state()) : StructureWriteResult.REJECTED;
@@ -45,7 +50,8 @@ public interface CaptureTarget {
     }
 
     default StructureWriteResult clearData(StructureRef target, BlockPos local, StructureBlockData expected) {
-        if (readData(target, local).filter(StructureCellPayload.normalize(expected)::equals).isEmpty()) return StructureWriteResult.CONFLICT;
+        if (readData(target, local).filter(StructureCellPayload.normalize(expected)::equals).isEmpty())
+            return StructureWriteResult.CONFLICT;
         return clearCell(target, local, expected.state());
     }
 
@@ -65,7 +71,7 @@ public interface CaptureTarget {
     }
 
     default @Nullable String rejectionDetail(ServerLevel host, BlockPos position, BlockState state,
-                                              @Nullable BlockEntity blockEntity) {
+                                             @Nullable BlockEntity blockEntity) {
         return NativeCaptureWhitelist.rejectionDetail(host, position, state, blockEntity);
     }
 
@@ -111,4 +117,19 @@ public interface CaptureTarget {
     }
 
     Identifier backendId();
+
+    record RestorationCell(BlockPos localPosition, StructureBlockData data) {
+        public RestorationCell {
+            localPosition = localPosition.immutable();
+            data = StructureCellPayload.normalize(data);
+        }
+
+        public RestorationCell(BlockPos position, BlockState state) {
+            this(position, new StructureBlockData(state));
+        }
+
+        public BlockState state() {
+            return data.state();
+        }
+    }
 }

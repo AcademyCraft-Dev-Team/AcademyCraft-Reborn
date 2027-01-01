@@ -22,8 +22,6 @@ public final class EntityControlApi {
     private static final float EPSILON = 0.05f;
     private static final Map<UUID, State> STATES = new ConcurrentHashMap<>();
     private static final ThreadLocal<Boolean> BYPASS_GUARDS = ThreadLocal.withInitial(() -> false);
-    private record HealthReader(NumericAccessor numeric, HealthGetterStorage.Shape shape) {}
-
     private static final ClassValue<HealthReader> HEALTH_ACCESSORS = new ClassValue<>() {
         @Override
         protected HealthReader computeValue(Class<?> type) {
@@ -47,7 +45,6 @@ public final class EntityControlApi {
             );
         }
     };
-
     private EntityControlApi() {
     }
 
@@ -122,69 +119,70 @@ public final class EntityControlApi {
             }
             return HealthLossGuards.commit(
                     entity, getAuthoritativeHealth(entity), target, protectedHealth ->
-                    VitalSuppressionService.commitHealthWrite(entity, (float) protectedHealth, boundedHealth -> {
-                var writeTarget = (float) boundedHealth;
-                var adapter = CombatHealthAdapters.resolve(entity);
-                if (adapter != null) {
-                    Boolean accepted = CombatHealthAdapters.write(adapter, entity, writeTarget);
-                    if (accepted != null) {
-                        float actual = CombatHealthAdapters.current(adapter, entity);
-                        return accepted && Float.isFinite(actual) && Math.abs(actual - writeTarget) <= EPSILON;
-                    }
-                }
-                var reader = HEALTH_ACCESSORS.get(entity.getClass());
-                var stringSlot = reader.shape().slot();
-                if (stringSlot != null) {
-                    boolean stringWrote = VitalSuppressionService.rawRead(entity, () -> {
-                        float stored = stringSlot.read(entity);
-                        if (!Float.isFinite(stored) || Float.compare(stored, safeVisibleHealth(entity)) != 0) return false;
-                        if (!stringSlot.write(entity, writeTarget)) return false;
-                        float accepted = safeVisibleHealth(entity);
-                        return Float.isFinite(accepted) && Math.abs(accepted - writeTarget) <= EPSILON;
-                    });
-                    if (stringWrote) {
-                        BossBarSuppressionBridge.syncBossBars(entity);
-                        return true;
-                    }
-                }
-                if (reader.shape().hasCandidates()) {
-                    boolean calibratedWrote = HealthGetterStorage.writeCalibrated(entity, writeTarget);
-                    if (calibratedWrote) {
-                        try {
-                            entity.getEntityData().set(LivingEntity.DATA_HEALTH_ID, writeTarget);
-                        } catch (Throwable ignored) {
-                        }
-                        BossBarSuppressionBridge.syncBossBars(entity);
-                        return true;
-                    }
-                }
-                var accessor = reader.numeric();
-                boolean wrote = VectorDeviation.Server.runWithHealthWriteLimitBypassed(
-                        () -> accessor.write(entity, writeTarget));
-                if (!wrote || Math.abs(getAuthoritativeHealth(entity) - writeTarget) > EPSILON) {
-                    try {
-                        VectorDeviation.Server.runWithHealthWriteLimitBypassed(() -> {
-                            entity.setHealth(writeTarget);
-                            return true;
-                        });
-                        wrote = true;
-                    } catch (Throwable ignored) {
-                    }
-                }
-                var observed = getAuthoritativeHealth(entity);
-                if (!wrote) return false;
-                if (Float.isFinite(observed) && Math.abs(observed - writeTarget) <= EPSILON) {
-                    BossBarSuppressionBridge.syncBossBars(entity);
-                    return true;
-                }
-                if (!accessor.description.equals("vanilla")) return false;
+                            VitalSuppressionService.commitHealthWrite(entity, (float) protectedHealth, boundedHealth -> {
+                                var writeTarget = (float) boundedHealth;
+                                var adapter = CombatHealthAdapters.resolve(entity);
+                                if (adapter != null) {
+                                    Boolean accepted = CombatHealthAdapters.write(adapter, entity, writeTarget);
+                                    if (accepted != null) {
+                                        float actual = CombatHealthAdapters.current(adapter, entity);
+                                        return accepted && Float.isFinite(actual) && Math.abs(actual - writeTarget) <= EPSILON;
+                                    }
+                                }
+                                var reader = HEALTH_ACCESSORS.get(entity.getClass());
+                                var stringSlot = reader.shape().slot();
+                                if (stringSlot != null) {
+                                    boolean stringWrote = VitalSuppressionService.rawRead(entity, () -> {
+                                        float stored = stringSlot.read(entity);
+                                        if (!Float.isFinite(stored) || Float.compare(stored, safeVisibleHealth(entity)) != 0)
+                                            return false;
+                                        if (!stringSlot.write(entity, writeTarget)) return false;
+                                        float accepted = safeVisibleHealth(entity);
+                                        return Float.isFinite(accepted) && Math.abs(accepted - writeTarget) <= EPSILON;
+                                    });
+                                    if (stringWrote) {
+                                        BossBarSuppressionBridge.syncBossBars(entity);
+                                        return true;
+                                    }
+                                }
+                                if (reader.shape().hasCandidates()) {
+                                    boolean calibratedWrote = HealthGetterStorage.writeCalibrated(entity, writeTarget);
+                                    if (calibratedWrote) {
+                                        try {
+                                            entity.getEntityData().set(LivingEntity.DATA_HEALTH_ID, writeTarget);
+                                        } catch (Throwable ignored) {
+                                        }
+                                        BossBarSuppressionBridge.syncBossBars(entity);
+                                        return true;
+                                    }
+                                }
+                                var accessor = reader.numeric();
+                                boolean wrote = VectorDeviation.Server.runWithHealthWriteLimitBypassed(
+                                        () -> accessor.write(entity, writeTarget));
+                                if (!wrote || Math.abs(getAuthoritativeHealth(entity) - writeTarget) > EPSILON) {
+                                    try {
+                                        VectorDeviation.Server.runWithHealthWriteLimitBypassed(() -> {
+                                            entity.setHealth(writeTarget);
+                                            return true;
+                                        });
+                                        wrote = true;
+                                    } catch (Throwable ignored) {
+                                    }
+                                }
+                                var observed = getAuthoritativeHealth(entity);
+                                if (!wrote) return false;
+                                if (Float.isFinite(observed) && Math.abs(observed - writeTarget) <= EPSILON) {
+                                    BossBarSuppressionBridge.syncBossBars(entity);
+                                    return true;
+                                }
+                                if (!accessor.description.equals("vanilla")) return false;
 
-                float stored = entity.getEntityData().get(
-                        LivingEntity.DATA_HEALTH_ID);
-                boolean ok = Float.isFinite(stored) && Math.abs(stored - writeTarget) <= EPSILON;
-                if (ok) BossBarSuppressionBridge.syncBossBars(entity);
-                return ok;
-            }));
+                                float stored = entity.getEntityData().get(
+                                        LivingEntity.DATA_HEALTH_ID);
+                                boolean ok = Float.isFinite(stored) && Math.abs(stored - writeTarget) <= EPSILON;
+                                if (ok) BossBarSuppressionBridge.syncBossBars(entity);
+                                return ok;
+                            }));
         } finally {
             if (force) BYPASS_GUARDS.set(previous);
         }
@@ -443,6 +441,9 @@ public final class EntityControlApi {
         } catch (Throwable ignored) {
             return Float.NaN;
         }
+    }
+
+    private record HealthReader(NumericAccessor numeric, HealthGetterStorage.Shape shape) {
     }
 
     private static final class State {

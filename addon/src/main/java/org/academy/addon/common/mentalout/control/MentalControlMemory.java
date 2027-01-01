@@ -1,10 +1,9 @@
 package org.academy.addon.common.mentalout.control;
 
-import org.academy.api.common.entitycontrol.MentalRosterRole;
-
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
+import org.academy.api.common.entitycontrol.MentalRosterRole;
 import org.jspecify.annotations.Nullable;
 
 import java.util.UUID;
@@ -31,7 +30,8 @@ public final class MentalControlMemory {
     public static MentalRosterRole role(ServerPlayer controller, LivingEntity subject) {
         if (!(subject instanceof Mob)) return MentalRosterRole.GENERAL;
         for (var role : MentalRosterRole.values()) {
-            if (role != MentalRosterRole.GENERAL && subject.entityTags().contains(roleTag(controller, role))) return role;
+            if (role != MentalRosterRole.GENERAL && subject.entityTags().contains(roleTag(controller, role)))
+                return role;
         }
         return MentalRosterRole.GENERAL;
     }

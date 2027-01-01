@@ -7,12 +7,7 @@ import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.levelgen.structure.BoundingBox;
 import org.jspecify.annotations.Nullable;
 
-import java.util.ArrayList;
-import java.util.Comparator;
-import java.util.HashMap;
-import java.util.List;
-import java.util.Map;
-import java.util.Optional;
+import java.util.*;
 import java.util.function.Function;
 
 final class ImaginaryDistrictComplexBlueprint {
@@ -63,10 +58,6 @@ final class ImaginaryDistrictComplexBlueprint {
         return Optional.of(new ImaginaryDistrictComplexBlueprint(chunks));
     }
 
-    List<Column> slice(ChunkPos chunk) {
-        return chunks.getOrDefault(chunk, List.of());
-    }
-
     private static boolean appendRoom(Map<BlockPos, Column> columns, ImaginaryDistrictLayout.Piece piece,
                                       CompoundTag tag) {
         var module = piece.module();
@@ -81,7 +72,8 @@ final class ImaginaryDistrictComplexBlueprint {
         for (int i = 0; i < palette.size(); i++) {
             var name = palette.getCompoundOrEmpty(i).getStringOr("Name", "");
             solid[i] = switch (name) {
-                case "", "minecraft:air", "minecraft:cave_air", "minecraft:void_air", "minecraft:structure_void" -> false;
+                case "", "minecraft:air", "minecraft:cave_air", "minecraft:void_air", "minecraft:structure_void" ->
+                        false;
                 default -> true;
             };
             stair[i] = name.endsWith("_stairs");
@@ -157,6 +149,10 @@ final class ImaginaryDistrictComplexBlueprint {
 
     private static BlockPos columnKey(BlockPos pos) {
         return new BlockPos(pos.getX(), 0, pos.getZ());
+    }
+
+    List<Column> slice(ChunkPos chunk) {
+        return chunks.getOrDefault(chunk, List.of());
     }
 
     record Column(BlockPos floor, int clearance, int ironMask, @Nullable Direction stairs, int poolDepth) {

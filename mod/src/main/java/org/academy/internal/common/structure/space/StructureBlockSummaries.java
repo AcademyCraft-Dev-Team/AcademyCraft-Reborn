@@ -14,10 +14,11 @@ import static org.academy.internal.common.ability.program.ProgramQueryProfiling.
 import static org.academy.internal.common.ability.program.ProgramQueryProfiling.Zone.SUMMARY_SCAN;
 
 public final class StructureBlockSummaries {
-    private StructureBlockSummaries() {}
+    private StructureBlockSummaries() {
+    }
 
     public static Optional<StructureBlockSummary> scan(BlockPos min, BlockPos max, int budget,
-                                                      Function<BlockPos, Optional<BlockState>> readLoaded) {
+                                                       Function<BlockPos, Optional<BlockState>> readLoaded) {
         try (var profile = ProgramQueryProfiling.begin(SUMMARY_SCAN)) {
             StructureBlockSummary.requireBudget(budget);
             long x = (long) max.getX() - min.getX() + 1, y = (long) max.getY() - min.getY() + 1,

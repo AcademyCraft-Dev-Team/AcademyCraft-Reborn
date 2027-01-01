@@ -1,5 +1,6 @@
 package org.academy.desktop.platform
 
+import com.google.common.io.Closer
 import com.mojang.blaze3d.pipeline.PipelineCache
 import com.mojang.blaze3d.platform.NativeLibrariesBootstrap
 import com.mojang.blaze3d.systems.RenderSystem
@@ -7,20 +8,32 @@ import com.mojang.renderpearl.api.device.*
 import net.minecraft.SharedConstants
 import net.minecraft.client.PreferredGraphicsApi
 import net.minecraft.util.Util
-import org.academy.api.client.gui.environment.UiEnvironment
+import org.academy.api.client.gui.environment.UiDeviceResources
 import org.academy.api.client.gui.text.font.FontRepository
 import org.academy.api.client.render.Render
 import org.slf4j.Logger
 import org.slf4j.LoggerFactory
+import java.io.Closeable
 
 object DesktopApplication {
     private val LOGGER: Logger = LoggerFactory.getLogger(DesktopApplication::class.java)
 
     private const val NANOS_PER_TICK = 50_000_000L
 
-    fun run(app: EditorApp, environment: DesktopEnvironment) {
-        UiEnvironment.set(environment)
+    fun run(app: EditorApp, environment: DesktopEnvironment) = run(environment) { app }
 
+    fun run(environment: DesktopEnvironment, createApp: () -> EditorApp) {
+        Closer.create().use { platform ->
+            UiDeviceResources(environment).use {
+                val app = createApp()
+                Closeable(app::onDispose).use {
+                    start(app, environment, platform)
+                }
+            }
+        }
+    }
+
+    private fun start(app: EditorApp, environment: DesktopEnvironment, platform: Closer) {
         SharedConstants.tryDetectVersion()
         try {
             NativeLibrariesBootstrap.loadLibraries()
@@ -34,19 +47,36 @@ object DesktopApplication {
         ClasspathShaderSource.sourceDir = modResources(environment.workingDir)
 
         val (backend, device) = createGraphicsBackend() ?: return
-        RenderSystem.initRenderer(device)
         RenderSystem.trackBackendLibraryForShutdown(backend)
+        platform.register(Closeable(RenderSystem::unloadTrackedBackendLibrary))
+        var createdWindow: DesktopWindow? = null
+        platform.register(Closeable { createdWindow?.close() })
+        platform.register(Closeable(RenderSystem::shutdownRenderer))
+        RenderSystem.initRenderer(device)
 
-        val host = DesktopUiHost(app, environment)
         val window = DesktopWindow(backend, app.title, environment.physicalWidth, environment.physicalHeight)
-
+        createdWindow = window
         val surface = device.createSurface(window.handle) { window.isIconified }
-        host.bind(window)
+        platform.register(Closeable(surface::close))
+        platform.register(Closeable(Render.Buffers::close))
+        platform.register(environment.textures)
 
-        precompilePipelines(device)
-        Render.Buffers.init()
-        initFonts()
+        DesktopUiHost(app, environment).use { host ->
+            host.bind(window)
+            precompilePipelines(device)
+            Render.Buffers.init()
+            initFonts()
+            runLoop(app, host, window, device, surface)
+        }
+    }
 
+    private fun runLoop(
+        app: EditorApp,
+        host: DesktopUiHost,
+        window: DesktopWindow,
+        device: GpuDevice,
+        surface: GpuSurface
+    ) {
         var lastNanos = Util.getNanos()
         var lastTitle: String? = null
         var surfaceInvalid = false
@@ -62,7 +92,7 @@ object DesktopApplication {
 
             host.pollEvents()
 
-            if (host.surfaceNeedsReconfigure && !window.isIconified) {
+            if (host.surfaceNeedsReconfigure && host.drawable) {
                 try {
                     configureSurface(surface, window)
                     surfaceInvalid = false
@@ -73,7 +103,10 @@ object DesktopApplication {
                 }
             }
 
-            if (!window.isIconified && !surfaceInvalid) {
+            val presentable = host.drawable && !surfaceInvalid
+            host.frame(partialTick, presentable)
+            val color = if (presentable) host.target?.colorTextureView else null
+            if (color != null) {
                 try {
                     surface.acquireNextTexture()
                 } catch (e: SurfaceException) {
@@ -81,36 +114,13 @@ object DesktopApplication {
                     surfaceInvalid = true
                     host.surfaceNeedsReconfigure = true
                 }
-            }
-
-            host.frame(partialTick)
-
-            if (surface.isAcquired) {
-                val color = host.target?.getColorTextureView()
-                if (color != null) {
-                    surface.blitFromTexture(device.createCommandEncoder(), color)
-                }
+                if (surface.isAcquired) surface.blitFromTexture(device.createCommandEncoder(), color)
             }
             device.createCommandEncoder().submit()
             if (surface.isAcquired) {
                 surface.present()
             }
         }
-
-        host.close()
-        app.onDispose()
-        try {
-            surface.close()
-        } catch (e: Exception) {
-            LOGGER.warn("Failed to close surface", e)
-        }
-        try {
-            RenderSystem.shutdownRenderer()
-        } catch (e: Exception) {
-            LOGGER.warn("Failed to shut down renderer cleanly", e)
-        }
-        window.close()
-        RenderSystem.unloadTrackedBackendLibrary()
     }
 
     private fun createGraphicsBackend(): Pair<GpuBackend, GpuDevice>? {

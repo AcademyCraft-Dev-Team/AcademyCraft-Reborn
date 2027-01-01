@@ -10,7 +10,8 @@ import org.academy.api.client.render.cut.CutVertex;
 import org.academy.api.common.geometry.MaterialGrid.Finish;
 
 final class ThermalFinish {
-    private ThermalFinish() {}
+    private ThermalFinish() {
+    }
 
     static TextureAtlasSprite sprite(Finish finish, BlockAndTintGetter level, BlockPos pos) {
         var state = (finish == Finish.MOLTEN ? Blocks.MAGMA_BLOCK : Blocks.COAL_BLOCK).defaultBlockState();

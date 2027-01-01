@@ -3,25 +3,20 @@ package org.academy.internal.common.network.misaka;
 import io.netty.buffer.ByteBuf;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
-import net.minecraft.server.network.ServerGamePacketListenerImpl;
 import net.minecraft.world.InteractionHand;
-import org.academy.internal.common.network.PacketTypes;
 import org.academy.internal.common.world.entity.misaka.MisakaSisterEntity;
 import org.academy.internal.common.world.entity.misaka.MisakaSisterRosterSync;
 import org.academy.internal.server.misaka.MisakaPanelSupport;
 import org.jspecify.annotations.Nullable;
 import org.misaka.MisakaNetworkServer;
-import org.misaka.api.common.network.ThreadType;
-import org.misaka.api.common.network.annotation.PacketTarget;
 import org.misaka.api.common.network.annotation.SubscribePacket;
-import org.misaka.api.common.network.packet.Packet;
-import org.misaka.api.common.network.packet.PacketType;
+import org.misaka.api.common.network.packet.Serverbound;
+import org.misaka.api.server.network.ServerReceiveContext;
 
 import java.util.UUID;
 
-@PacketTarget(ThreadType.SERVER)
 public final class MisakaSisterHandInteractPacket
-        extends Packet<ServerGamePacketListenerImpl, MisakaSisterHandInteractPacket> {
+        implements Serverbound {
     public static final StreamCodec<ByteBuf, MisakaSisterHandInteractPacket> CODEC = StreamCodec.composite(
             MisakaPacketCodecs.UUID_STREAM_CODEC,
             MisakaSisterHandInteractPacket::entityUuid,
@@ -44,14 +39,6 @@ public final class MisakaSisterHandInteractPacket
         this.hand = hand == null ? InteractionHand.MAIN_HAND : hand;
     }
 
-    public UUID entityUuid() {
-        return entityUuid;
-    }
-
-    public InteractionHand hand() {
-        return hand;
-    }
-
     public static synchronized void initServer() {
         if (serverInitialized) {
             return;
@@ -60,9 +47,12 @@ public final class MisakaSisterHandInteractPacket
         MisakaNetworkServer.NETWORK_MANAGER.register(Server.class);
     }
 
-    @Override
-    public PacketType<ServerGamePacketListenerImpl, MisakaSisterHandInteractPacket> getPacketType() {
-        return PacketTypes.MISAKA_SISTER_HAND_INTERACT.get();
+    public UUID entityUuid() {
+        return entityUuid;
+    }
+
+    public InteractionHand hand() {
+        return hand;
     }
 
     public static final class Server {
@@ -70,8 +60,8 @@ public final class MisakaSisterHandInteractPacket
         }
 
         @SubscribePacket
-        public static void handle(MisakaSisterHandInteractPacket packet) {
-            var player = packet.getPacketListener().getPlayer();
+        public static void handle(MisakaSisterHandInteractPacket packet, ServerReceiveContext received) {
+            var player = received.player();
             if (player == null || !player.isAlive()) {
                 return;
             }

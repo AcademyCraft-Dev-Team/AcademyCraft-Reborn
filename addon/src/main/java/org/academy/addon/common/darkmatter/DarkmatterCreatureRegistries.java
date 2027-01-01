@@ -6,9 +6,6 @@ import org.academy.AcademyCraft;
 import java.util.*;
 
 public final class DarkmatterCreatureRegistries {
-    private static final Map<Identifier, DarkmatterCreaturePartType> PARTS = new LinkedHashMap<>();
-    private static final Map<Identifier, DarkmatterCreatureModuleType> MODULES = new LinkedHashMap<>();
-
     public static final Identifier HEAD_JAW = id("head_melee_jaw");
     public static final Identifier HEAD_CANNON = id("head_direct_cannon");
     public static final Identifier HEAD_HOMING = id("head_homing_cannon");
@@ -22,7 +19,6 @@ public final class DarkmatterCreatureRegistries {
     public static final Identifier ADDITIONAL_CARAPACE = id("additional_carapace");
     public static final Identifier ADDITIONAL_SENSOR = id("additional_sensor");
     public static final Identifier ADDITIONAL_WEAPON = id("additional_weapon");
-
     public static final Identifier MODULE_GUARD = id("module_guard");
     public static final Identifier MODULE_FOCUS = id("module_focus_fire");
     public static final Identifier MODULE_PICKUP = id("module_pickup");
@@ -30,6 +26,8 @@ public final class DarkmatterCreatureRegistries {
     public static final Identifier MODULE_SCOUT = id("module_scout");
     public static final Identifier MODULE_SELF_REPAIR = id("module_self_repair");
     public static final Identifier MODULE_FORMATION = id("module_formation");
+    private static final Map<Identifier, DarkmatterCreaturePartType> PARTS = new LinkedHashMap<>();
+    private static final Map<Identifier, DarkmatterCreatureModuleType> MODULES = new LinkedHashMap<>();
 
     static {
         registerPart(new DarkmatterCreaturePartType(HEAD_JAW,

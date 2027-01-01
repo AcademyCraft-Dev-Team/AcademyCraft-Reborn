@@ -27,7 +27,7 @@ public abstract class MixinVectorSpaceProjectile {
     @WrapOperation(method = "tick", require = 0, at = @At(value = "INVOKE",
             target = "Lnet/minecraft/world/entity/projectile/ProjectileUtil;getHitResultOnMoveVector(Lnet/minecraft/world/entity/Entity;Ljava/util/function/Predicate;)Lnet/minecraft/world/phys/HitResult;"))
     private HitResult academy$routeThrown(Entity source, Predicate<Entity> filter, Operation<HitResult> original,
-                                           @Share("spaceFlight") LocalRef<VectorFlightGate.Flight> shared) {
+                                          @Share("spaceFlight") LocalRef<VectorFlightGate.Flight> shared) {
         var hit = original.call(source, filter);
         var flight = VectorFlightGate.cross((Projectile) source, hit, null, null);
         if (flight == null) return hit;
@@ -39,8 +39,8 @@ public abstract class MixinVectorSpaceProjectile {
     @WrapOperation(method = "tick", require = 0, at = @At(value = "INVOKE",
             target = "Lnet/minecraft/world/entity/projectile/ProjectileUtil;getHitResultOnMoveVector(Lnet/minecraft/world/entity/Entity;Ljava/util/function/Predicate;Lnet/minecraft/world/level/ClipContext$Block;)Lnet/minecraft/world/phys/HitResult;"))
     private HitResult academy$routeHurting(Entity source, Predicate<Entity> filter, ClipContext.Block block,
-                                            Operation<HitResult> original,
-                                            @Share("spaceFlight") LocalRef<VectorFlightGate.Flight> shared) {
+                                           Operation<HitResult> original,
+                                           @Share("spaceFlight") LocalRef<VectorFlightGate.Flight> shared) {
         var hit = original.call(source, filter, block);
         var flight = VectorFlightGate.cross((Projectile) source, hit, null, null);
         if (flight == null) return hit;
@@ -58,7 +58,7 @@ public abstract class MixinVectorSpaceProjectile {
 
     @Inject(method = "tick", at = @At("RETURN"))
     private void academy$afterSpaceFlight(CallbackInfo ignoredCi,
-                                         @Share("spaceFlight") LocalRef<VectorFlightGate.Flight> shared) {
+                                          @Share("spaceFlight") LocalRef<VectorFlightGate.Flight> shared) {
         if (shared.get() != null) shared.get().finish();
     }
 }

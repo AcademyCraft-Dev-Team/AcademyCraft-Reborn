@@ -1,17 +1,14 @@
 package org.academy.api.client.render.vfxgraph.curve;
-import org.academy.api.client.render.vfxgraph.curve.CurveBuffer;
+
 import org.academy.internal.client.render.vfxgraph.arc.ArcCurve;
 import org.academy.internal.client.render.vfxgraph.arc.ArcTestSupport;
 import org.academy.internal.client.render.vfxgraph.arc.CurveGenerator;
-
 import org.junit.jupiter.api.Test;
 
 import java.nio.ByteBuffer;
 import java.util.HashSet;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.*;
 
 class CurveToMeshBuilderTest {
 

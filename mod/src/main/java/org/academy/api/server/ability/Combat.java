@@ -74,8 +74,6 @@ public interface Combat {
 
     boolean isHostile(LivingEntity attacker, LivingEntity target);
 
-    record ProtectedResult<T>(T value, boolean preventedDeath) {}
-
     <T> ProtectedResult<T> protectDeath(LivingEntity subject, float remainingHealth, Supplier<T> action);
 
     void setLossGuard(LivingEntity subject, Identifier source, AbilityResourceAccount account, double costPerHealth, boolean enabled);
@@ -95,4 +93,7 @@ public interface Combat {
     ResourceKey<DamageType> mentalDamage();
 
     ResourceKey<DamageType> ctaDamage();
+
+    record ProtectedResult<T>(T value, boolean preventedDeath) {
+    }
 }

@@ -13,9 +13,12 @@ import java.util.function.UnaryOperator;
 public final class VectorVitalityInstrumentation {
     private static volatile @Nullable VectorHealthFieldIndex index;
 
-    private VectorVitalityInstrumentation() {}
+    private VectorVitalityInstrumentation() {
+    }
 
-    static void publish(VectorHealthFieldIndex value) { index = value; }
+    static void publish(VectorHealthFieldIndex value) {
+        index = value;
+    }
 
     public static Map<String, Object> newSession() {
         var current = index;
@@ -23,16 +26,6 @@ public final class VectorVitalityInstrumentation {
         var session = new Session(current.copy());
         return Map.of("discover", (Function<Map<String, byte[]>, Map<String, Set<String>>>) session::discover,
                 "transform", (UnaryOperator<byte[]>) session::transform);
-    }
-
-    private record Session(VectorHealthFieldIndex metadata) {
-        synchronized Map<String, Set<String>> discover(Map<String, byte[]> captured) {
-            for (var bytes : captured.values()) metadata.inspect(bytes);
-            if (!captured.isEmpty()) metadata.finish();
-            return Map.of("targets", metadata.targets(), "known", metadata.knownTypes());
-        }
-
-        byte @Nullable [] transform(byte[] bytes) { return rewrite(bytes, metadata.policies()); }
     }
 
     private static byte @Nullable [] rewrite(byte[] bytes, Map<VectorHealthFieldIndex.FieldKey, Integer> policies) {
@@ -45,5 +38,17 @@ public final class VectorVitalityInstrumentation {
         var writer = new ClassWriter(ClassWriter.COMPUTE_MAXS);
         node.accept(writer);
         return writer.toByteArray();
+    }
+
+    private record Session(VectorHealthFieldIndex metadata) {
+        synchronized Map<String, Set<String>> discover(Map<String, byte[]> captured) {
+            for (var bytes : captured.values()) metadata.inspect(bytes);
+            if (!captured.isEmpty()) metadata.finish();
+            return Map.of("targets", metadata.targets(), "known", metadata.knownTypes());
+        }
+
+        byte @Nullable [] transform(byte[] bytes) {
+            return rewrite(bytes, metadata.policies());
+        }
     }
 }

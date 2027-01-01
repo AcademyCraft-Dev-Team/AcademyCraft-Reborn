@@ -46,6 +46,36 @@ final class EntityExecutionReferences {
         }
     }
 
+    private static List<Field> fields(Class<?> type) {
+        var fields = new ArrayList<Field>();
+        for (var current = type; current != null && current != Object.class; current = current.getSuperclass()) {
+            if (current != type && !inspectable(current)) break;
+            fields.addAll(List.of(current.getDeclaredFields()));
+        }
+        return fields;
+    }
+
+    private static @Nullable Object read(Field field, @Nullable Object owner) {
+        try {
+            return field.trySetAccessible() ? field.get(owner) : null;
+        } catch (ReflectiveOperationException | RuntimeException ignored) {
+            return null;
+        }
+    }
+
+    private static boolean inspectable(Class<?> type) {
+        var name = type.getPackageName();
+        return !name.startsWith("java.") && !name.startsWith("javax.")
+                && !name.startsWith("net.minecraft.") && !name.startsWith("net.neoforged.")
+                && !name.startsWith("sun.") && !name.startsWith("jdk.");
+    }
+
+    private static boolean scalar(Class<?> type) {
+        return type.isPrimitive() || type.isEnum() || Number.class.isAssignableFrom(type)
+                || CharSequence.class.isAssignableFrom(type) || type == UUID.class || type == Class.class
+                || type == Boolean.class || type == Character.class;
+    }
+
     void clean() {
         for (var event : bossEvents) {
             event.setVisible(false);
@@ -103,36 +133,6 @@ final class EntityExecutionReferences {
         } catch (RuntimeException ignored) {
 
         }
-    }
-
-    private static List<Field> fields(Class<?> type) {
-        var fields = new ArrayList<Field>();
-        for (var current = type; current != null && current != Object.class; current = current.getSuperclass()) {
-            if (current != type && !inspectable(current)) break;
-            fields.addAll(List.of(current.getDeclaredFields()));
-        }
-        return fields;
-    }
-
-    private static @Nullable Object read(Field field, @Nullable Object owner) {
-        try {
-            return field.trySetAccessible() ? field.get(owner) : null;
-        } catch (ReflectiveOperationException | RuntimeException ignored) {
-            return null;
-        }
-    }
-
-    private static boolean inspectable(Class<?> type) {
-        var name = type.getPackageName();
-        return !name.startsWith("java.") && !name.startsWith("javax.")
-                && !name.startsWith("net.minecraft.") && !name.startsWith("net.neoforged.")
-                && !name.startsWith("sun.") && !name.startsWith("jdk.");
-    }
-
-    private static boolean scalar(Class<?> type) {
-        return type.isPrimitive() || type.isEnum() || Number.class.isAssignableFrom(type)
-                || CharSequence.class.isAssignableFrom(type) || type == UUID.class || type == Class.class
-                || type == Boolean.class || type == Character.class;
     }
 
     private record Node(@Nullable Object value, int depth) {

@@ -1,8 +1,5 @@
 package org.academy.internal.common.network.syncher;
 
-import org.academy.internal.common.structure.space.NativeStructureView;
-import org.academy.internal.common.structure.space.NativeStructureViewState;
-import org.academy.internal.common.structure.space.NativeStructureLidTargets;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.syncher.EntityDataSerializer;
 import net.neoforged.neoforge.registries.DeferredHolder;
@@ -10,6 +7,9 @@ import net.neoforged.neoforge.registries.DeferredRegister;
 import net.neoforged.neoforge.registries.NeoForgeRegistries;
 import org.academy.AcademyCraft;
 import org.academy.api.common.structure.BlockStructureSnapshot;
+import org.academy.internal.common.structure.space.NativeStructureLidTargets;
+import org.academy.internal.common.structure.space.NativeStructureView;
+import org.academy.internal.common.structure.space.NativeStructureViewState;
 
 public final class EntityDataSerializers {
     public static final DeferredRegister<EntityDataSerializer<?>> ENTITY_DATA_SERIALIZERS =
@@ -21,10 +21,6 @@ public final class EntityDataSerializers {
                     "block_structure",
                     () -> EntityDataSerializer.forValueType(BlockStructureSnapshot.STREAM_CODEC)
             );
-
-    private EntityDataSerializers() {
-    }
-
     public static final DeferredHolder<EntityDataSerializer<?>, EntityDataSerializer<NativeStructureView>> NATIVE_STRUCTURE_VIEW =
             ENTITY_DATA_SERIALIZERS.register("native_structure_view",
                     () -> EntityDataSerializer.forValueType(NativeStructureView.STREAM_CODEC));
@@ -34,4 +30,6 @@ public final class EntityDataSerializers {
     public static final DeferredHolder<EntityDataSerializer<?>, EntityDataSerializer<NativeStructureLidTargets>> NATIVE_STRUCTURE_LID_TARGETS =
             ENTITY_DATA_SERIALIZERS.register("native_structure_lid_targets",
                     () -> EntityDataSerializer.forValueType(NativeStructureLidTargets.STREAM_CODEC));
+    private EntityDataSerializers() {
+    }
 }

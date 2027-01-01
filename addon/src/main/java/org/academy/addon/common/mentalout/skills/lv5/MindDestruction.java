@@ -8,7 +8,6 @@ import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.server.network.ServerGamePacketListenerImpl;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
@@ -49,11 +48,9 @@ import org.academy.api.server.vanilla.MinecraftServerContext;
 import org.jspecify.annotations.Nullable;
 import org.misaka.MisakaNetworkClient;
 import org.misaka.MisakaNetworkServer;
-import org.misaka.api.common.network.ThreadType;
-import org.misaka.api.common.network.annotation.PacketTarget;
 import org.misaka.api.common.network.annotation.SubscribePacket;
-import org.misaka.api.common.network.packet.Packet;
-import org.misaka.api.common.network.packet.PacketType;
+import org.misaka.api.common.network.packet.Serverbound;
+import org.misaka.api.server.network.ServerReceiveContext;
 
 import java.util.*;
 import java.util.function.Supplier;
@@ -68,10 +65,10 @@ public final class MindDestruction extends Skill {
     public static final int MAX_DOT_STACKS = 3;
     public static final int DURATION_TICKS = 200;
     public static final int DAMAGE_INTERVAL_TICKS = 20;
-    private static final int VISUAL_INTERVAL_TICKS = 10;
     public static final float MAX_HEALTH_DAMAGE_RATIO = 0.01f;
     public static final float BASE_DAMAGE = 10.0f;
     public static final float PROTECTED_HEALTH = 1.0f;
+    private static final int VISUAL_INTERVAL_TICKS = 10;
     private static final int STUPOR_PRIORITY = 250;
     private static final Map<EffectKey, ActiveEffect> ACTIVE = new HashMap<>();
 
@@ -89,36 +86,6 @@ public final class MindDestruction extends Skill {
                 .devCondition(new DevCondition.DependencyCondition(
                         "Sensory Distortion", "academy:sensory_distortion"))
         );
-    }
-
-    @Override
-    public void initClient() {
-        var key = getKey();
-        AcademyCraftConfig.registerTypeHandler(key, Client.Config.Action.INSTANCE);
-        Client.CONFIG = AcademyCraftClient.Config.INSTANCE.getConfig(key);
-        InputSystem.addKeyBinding(Client.KEY_NAME_USE, Client.CONFIG.getKeyBinding(
-                Client.KEY_NAME_USE,
-                InputSystem.combo(
-                        InputSystem.InputType.KEYBOARD,
-                        InputConstants.KEY_G,
-                        InputConstants.PRESS,
-                        0
-                )
-        ), _ -> Client.use());
-        InputSystem.addKeyBinding(Client.KEY_NAME_AREA_TOGGLE, Client.CONFIG.getKeyBinding(
-                Client.KEY_NAME_AREA_TOGGLE,
-                InputSystem.combo(
-                        InputSystem.InputType.KEYBOARD,
-                        InputConstants.KEY_G,
-                        InputConstants.PRESS,
-                        InputConstants.MOD_ALT
-                )
-        ), _ -> Client.toggleAreaMode());
-    }
-
-    @Override
-    public void initServer(MinecraftServerContext context) {
-        MisakaNetworkServer.NETWORK_MANAGER.register(Server.class);
     }
 
     public static float damagePerPulse(float maximumHealth) {
@@ -187,10 +154,10 @@ public final class MindDestruction extends Skill {
             }
             emitPulseIfDue(effect, controller, target, now);
             if (effect.pulsesRemaining <= 0) {
-                    AddonSkillSounds.MIND_DESTRUCTION_PRESSURE.stop(target);
-                    AddonSkillSounds.MIND_DESTRUCTION_END.play(target);
-                    close(effect);
-                }
+                AddonSkillSounds.MIND_DESTRUCTION_PRESSURE.stop(target);
+                AddonSkillSounds.MIND_DESTRUCTION_END.play(target);
+                close(effect);
+            }
         }
     }
 
@@ -279,6 +246,36 @@ public final class MindDestruction extends Skill {
         return null;
     }
 
+    @Override
+    public void initClient() {
+        var key = getKey();
+        AcademyCraftConfig.registerTypeHandler(key, Client.Config.Action.INSTANCE);
+        Client.CONFIG = AcademyCraftClient.Config.INSTANCE.getConfig(key);
+        InputSystem.addKeyBinding(Client.KEY_NAME_USE, Client.CONFIG.getKeyBinding(
+                Client.KEY_NAME_USE,
+                InputSystem.combo(
+                        InputSystem.InputType.KEYBOARD,
+                        InputConstants.KEY_G,
+                        InputConstants.PRESS,
+                        0
+                )
+        ), _ -> Client.use());
+        InputSystem.addKeyBinding(Client.KEY_NAME_AREA_TOGGLE, Client.CONFIG.getKeyBinding(
+                Client.KEY_NAME_AREA_TOGGLE,
+                InputSystem.combo(
+                        InputSystem.InputType.KEYBOARD,
+                        InputConstants.KEY_G,
+                        InputConstants.PRESS,
+                        InputConstants.MOD_ALT
+                )
+        ), _ -> Client.toggleAreaMode());
+    }
+
+    @Override
+    public void initServer(MinecraftServerContext context) {
+        MisakaNetworkServer.NETWORK_MANAGER.register(Server.class);
+    }
+
     public static final class Client {
         public static final AbilitySystemClient.SkillInfo SKILL_INFO = AbilitySystemClient.addSkillInfo(
                 AddonAbilityCategories.MENTALOUT.get(),
@@ -343,13 +340,13 @@ public final class MindDestruction extends Skill {
         }
 
         @SubscribePacket
-        public static void use(UsePacket packet) {
+        public static void use(UsePacket packet, ServerReceiveContext received) {
             if (!MentaloutRequestGuard.acceptSkillUse(
-                    packet.getPacketListener(),
+                    received.listener(),
                     MentaloutRequestGuard.SkillUse.MIND_DESTRUCTION,
                     packet.sequence
             )) return;
-            var player = packet.getPacketListener().getPlayer();
+            var player = received.player();
             var skill = AddonSkills.MIND_DESTRUCTION.get();
             if (!skill.isEnabled(player)) {
                 feedback(player, "message.academy.mentalout.skill_unavailable");
@@ -445,8 +442,7 @@ public final class MindDestruction extends Skill {
         }
     }
 
-    @PacketTarget(ThreadType.SERVER)
-    public static final class UsePacket extends Packet<ServerGamePacketListenerImpl, UsePacket> {
+    public static final class UsePacket implements Serverbound {
         public static final StreamCodec<ByteBuf, UsePacket> CODEC = StreamCodec.composite(
                 ByteBufCodecs.LONG, packet -> packet.sequence,
                 ByteBufCodecs.BOOL, packet -> packet.areaMode,
@@ -471,11 +467,6 @@ public final class MindDestruction extends Skill {
         public boolean areaMode() {
             return areaMode;
         }
-
-        @Override
-        public PacketType<ServerGamePacketListenerImpl, UsePacket> getPacketType() {
-            return AddonPacketTypes.MIND_DESTRUCTION_USE.get();
-        }
     }
 
     private record EffectKey(UUID controllerId, UUID targetId) {
@@ -484,11 +475,11 @@ public final class MindDestruction extends Skill {
     private static final class ActiveEffect {
         private final EffectKey key;
         private final long expiresAt;
+        private final int stacks;
+        private final @Nullable ControlHandle stupor;
         private long nextDamageTick;
         private long nextVisualTick;
         private int pulsesRemaining;
-        private final int stacks;
-        private final @Nullable ControlHandle stupor;
         private @Nullable ReactionSlowdown reaction;
 
         private ActiveEffect(

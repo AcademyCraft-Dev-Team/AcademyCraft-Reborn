@@ -3,19 +3,12 @@ package org.academy.internal.client.animation;
 import org.jspecify.annotations.Nullable;
 
 public final class BoundedAnimationTimeline<T> {
-    public record Frame<T>(T value, float progress) {
-    }
-
-    private record Event<T>(T value, double receivedAt, double duration, float initialProgress) {
-    }
-
     private @Nullable Event<T> current;
     private @Nullable Event<T> pending;
     private double startedAt;
     private double continuationAt = Double.NaN;
     private long lastSequence;
     private long duplicates, coalesced, expired, started;
-
     public BoundedAnimationTimeline(long sequenceFloor) {
         lastSequence = sequenceFloor;
     }
@@ -85,5 +78,11 @@ public final class BoundedAnimationTimeline<T> {
 
     public long started() {
         return started;
+    }
+
+    public record Frame<T>(T value, float progress) {
+    }
+
+    private record Event<T>(T value, double receivedAt, double duration, float initialProgress) {
     }
 }

@@ -14,13 +14,13 @@ import java.util.UUID;
 public record NativeStructureViewState(
         StructureRef reference, UUID runtimeId, long revision, StructurePose pose
 ) {
+    public static final StreamCodec<RegistryFriendlyByteBuf, NativeStructureViewState> STREAM_CODEC =
+            StreamCodec.of(NativeStructureViewState::encode, NativeStructureViewState::decode);
     private static final UUID NIL_UUID = new UUID(0, 0);
     private static final Identifier UNASSIGNED = Identifier.fromNamespaceAndPath("academy", "unassigned");
     public static final NativeStructureViewState EMPTY = new NativeStructureViewState(
             new StructureRef(NIL_UUID, UNASSIGNED, UNASSIGNED, 0), NIL_UUID, 0,
             StructurePose.identity(Vec3.ZERO));
-    public static final StreamCodec<RegistryFriendlyByteBuf, NativeStructureViewState> STREAM_CODEC =
-            StreamCodec.of(NativeStructureViewState::encode, NativeStructureViewState::decode);
 
     public NativeStructureViewState {
         Objects.requireNonNull(reference, "reference");

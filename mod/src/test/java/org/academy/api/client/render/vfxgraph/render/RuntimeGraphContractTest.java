@@ -19,6 +19,7 @@ import org.academy.api.client.render.vfxgraph.operator.VfxOperatorRegistry;
 import org.academy.api.client.render.vfxgraph.operator.VfxOperators;
 import org.academy.api.client.render.vfxgraph.serialize.JsonVfxGraphCodec;
 import org.joml.Vector3f;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
 import java.io.IOException;
@@ -27,16 +28,13 @@ import java.nio.ByteBuffer;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.util.HashMap;
-import java.util.HashSet;
-import java.util.List;
-import java.util.Map;
-import java.util.Set;
+import java.util.*;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 import static org.junit.jupiter.api.Assertions.*;
 
+@Tag("slow")
 class RuntimeGraphContractTest {
     private static final Path ROOT = Files.isDirectory(Path.of("mod/src")) ? Path.of("") : Path.of("..");
     private static final List<Path> ASSETS = List.of(ROOT.resolve("mod/src/main/resources/assets"),
@@ -45,6 +43,18 @@ class RuntimeGraphContractTest {
     private static final Pattern DECLARATION = Pattern.compile(
             "(?m)^\\h*(?:layout\\s*\\(\\s*location\\s*=\\s*(\\d+)\\s*\\)\\s*)?"
                     + "(?:(?:flat|smooth|noperspective|centroid)\\s+)*(in|out)\\s+(\\w+)\\s+(\\w+)");
+    private static final ShaderSource NO_INCLUDES = new ShaderSource() {
+        public String getShader(Identifier id, ShaderType type) {
+            throw new AssertionError(id);
+        }
+
+        public CachedIncludeSource getInclude(Identifier id) {
+            throw new AssertionError(id);
+        }
+
+        public void close() {
+        }
+    };
     private final VfxBlockRegistry blocks = new VfxBlockRegistry();
     private final VfxOperatorRegistry operators = new VfxOperatorRegistry();
     private final JsonVfxGraphCodec codec;
@@ -57,7 +67,33 @@ class RuntimeGraphContractTest {
         codec = new JsonVfxGraphCodec(metadata);
     }
 
-    private record Stage(Map<Integer, String> inputs, Map<Integer, String> outputs) {
+    private static Path resource(Identifier id, String prefix, String suffix) {
+        String relative = id.getNamespace() + "/" + prefix + id.getPath() + suffix;
+        var matches = ASSETS.stream().map(root -> root.resolve(relative)).filter(Files::isRegularFile).toList();
+        assertEquals(1, matches.size(), relative);
+        return matches.getFirst();
+    }
+
+    private static String expand(String source, Set<Identifier> stack) throws IOException {
+        var result = new StringBuilder();
+        var matcher = INCLUDE.matcher(source);
+        while (matcher.find()) {
+            var id = Identifier.parse(matcher.group(1));
+            assertTrue(stack.add(id), "Recursive include " + id);
+            String include;
+            if (id.getNamespace().equals("minecraft")) {
+                try (var stream = RuntimeGraphContractTest.class.getResourceAsStream(
+                        "/assets/minecraft/shaders/include/" + id.getPath())) {
+                    assertNotNull(stream, id.toString());
+                    include = new String(stream.readAllBytes(), StandardCharsets.UTF_8);
+                }
+            } else {
+                include = Files.readString(resource(id, "shaders/include/", ""));
+            }
+            matcher.appendReplacement(result, Matcher.quoteReplacement(expand(include, stack)));
+            stack.remove(id);
+        }
+        return matcher.appendTail(result).toString();
     }
 
     @Test
@@ -102,7 +138,8 @@ class RuntimeGraphContractTest {
             }
         }
         for (var name : List.of("white_wings", "white_wing_slash", "white_wing_guard", "white_wing_dash",
-                "white_wing_transition", "contact_shock")) assertTrue(names.contains(Path.of(name + ".json")), name);
+                "white_wing_transition", "contact_shock"))
+            assertTrue(names.contains(Path.of(name + ".json")), name);
         assertTrue(names.size() >= 93, names.toString());
         int graphStages = stages.size();
         var mask = stage(compiler, Identifier.parse("academy:core/mine_detect_mask"), ".vsh");
@@ -122,13 +159,6 @@ class RuntimeGraphContractTest {
             for (var block : context.blocks()) assertNotNull(blocks.find(block.type()), block.type());
         }
         return GraphEffect.container(system, blocks, operators, system.parameters());
-    }
-
-    private static Path resource(Identifier id, String prefix, String suffix) {
-        String relative = id.getNamespace() + "/" + prefix + id.getPath() + suffix;
-        var matches = ASSETS.stream().map(root -> root.resolve(relative)).filter(Files::isRegularFile).toList();
-        assertEquals(1, matches.size(), relative);
-        return matches.getFirst();
     }
 
     private Stage stage(GlslCompiler compiler, Identifier id, String suffix) throws IOException {
@@ -157,41 +187,6 @@ class RuntimeGraphContractTest {
         stages.put(path, stage);
         return stage;
     }
-
-    private static String expand(String source, Set<Identifier> stack) throws IOException {
-        var result = new StringBuilder();
-        var matcher = INCLUDE.matcher(source);
-        while (matcher.find()) {
-            var id = Identifier.parse(matcher.group(1));
-            assertTrue(stack.add(id), "Recursive include " + id);
-            String include;
-            if (id.getNamespace().equals("minecraft")) {
-                try (var stream = RuntimeGraphContractTest.class.getResourceAsStream(
-                        "/assets/minecraft/shaders/include/" + id.getPath())) {
-                    assertNotNull(stream, id.toString());
-                    include = new String(stream.readAllBytes(), StandardCharsets.UTF_8);
-                }
-            } else {
-                include = Files.readString(resource(id, "shaders/include/", ""));
-            }
-            matcher.appendReplacement(result, Matcher.quoteReplacement(expand(include, stack)));
-            stack.remove(id);
-        }
-        return matcher.appendTail(result).toString();
-    }
-
-    private static final ShaderSource NO_INCLUDES = new ShaderSource() {
-        public String getShader(Identifier id, ShaderType type) {
-            throw new AssertionError(id);
-        }
-
-        public CachedIncludeSource getInclude(Identifier id) {
-            throw new AssertionError(id);
-        }
-
-        public void close() {
-        }
-    };
 
     @Test
     void mistBladeTracksWidthLengthAndIntensity() throws IOException {
@@ -232,7 +227,8 @@ class RuntimeGraphContractTest {
             bytes.flip();
             while (bytes.hasRemaining()) assertTrue(Float.isFinite(bytes.getFloat()));
         }
-        graph.setArcSource("paths", (out, time) -> {});
+        graph.setArcSource("paths", (out, time) -> {
+        });
         graph.tick(.01f);
         assertEquals(0, graph.buffer().strips().count());
         assertEquals(1, strips.count());
@@ -258,5 +254,8 @@ class RuntimeGraphContractTest {
             }
             assertTrue(visible > 0, name);
         }
+    }
+
+    private record Stage(Map<Integer, String> inputs, Map<Integer, String> outputs) {
     }
 }

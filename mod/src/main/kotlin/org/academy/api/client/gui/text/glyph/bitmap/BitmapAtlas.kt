@@ -1,6 +1,7 @@
 package org.academy.api.client.gui.text.glyph.bitmap
 
 import com.mojang.renderpearl.api.GpuFormat
+import org.academy.api.client.gui.UiFailures
 import org.academy.api.client.gui.text.atlas.AtlasPage
 import org.academy.api.client.gui.text.atlas.AtlasRect
 import org.academy.api.client.gui.text.atlas.AtlasSpec
@@ -15,6 +16,8 @@ class BitmapAtlas private constructor(private val padding: Int) {
     private val atlasLock = ReentrantLock()
 
     fun reserve(width: Int, height: Int): Reservation? {
+        val limit = AtlasSpec.BITMAP_ATLAS_SIZE - padding * 2
+        if (width !in 1..limit || height !in 1..limit) return null
         val slotWidth = width + padding * 2
         val slotHeight = height + padding * 2
         atlasLock.lock()
@@ -85,14 +88,25 @@ class BitmapAtlas private constructor(private val padding: Int) {
         }
     }
 
-    fun close() {
+    internal fun evict(cold: Set<AtlasPage>) {
         atlasLock.lock()
         try {
-            pages.forEach { it.close() }
+            pages.removeAll(cold)
+        } finally {
+            atlasLock.unlock()
+        }
+    }
+
+    fun close() {
+        val failures = UiFailures()
+        atlasLock.lock()
+        try {
+            for (page in pages) failures.attempt(page::close)
             pages.clear()
         } finally {
             atlasLock.unlock()
         }
+        failures.throwIfAny()
     }
 
     companion object {

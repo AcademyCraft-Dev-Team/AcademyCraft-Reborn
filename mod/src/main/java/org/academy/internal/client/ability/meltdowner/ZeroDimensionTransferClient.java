@@ -32,7 +32,9 @@ public final class ZeroDimensionTransferClient {
     private static boolean initialized;
     private static boolean awaitingOpen;
     private static boolean pickGesture;
-    private ZeroDimensionTransferClient() {}
+
+    private ZeroDimensionTransferClient() {
+    }
 
     public static void init() {
         if (initialized) return;
@@ -43,7 +45,9 @@ public final class ZeroDimensionTransferClient {
         ToggleStatusHud.Companion.registerDetailProvider(skill, ZeroDimensionTransferClient::statusText);
     }
 
-    public static @Nullable State state() { return state; }
+    public static @Nullable State state() {
+        return state;
+    }
 
     public static boolean active() {
         return activeSession() != null;
@@ -75,9 +79,13 @@ public final class ZeroDimensionTransferClient {
         }
     }
 
-    public static void beginPick(Action action, Settings draft) { ZeroDimensionWorldPick.begin(action, draft); }
+    public static void beginPick(Action action, Settings draft) {
+        ZeroDimensionWorldPick.begin(action, draft);
+    }
 
-    public static boolean picking() { return ZeroDimensionWorldPick.active(); }
+    public static boolean picking() {
+        return ZeroDimensionWorldPick.active();
+    }
 
     public static void press() {
         pickGesture = picking();
@@ -86,13 +94,18 @@ public final class ZeroDimensionTransferClient {
     }
 
     public static void release() {
-        if (pickGesture) { pickGesture = false; return; }
+        if (pickGesture) {
+            pickGesture = false;
+            return;
+        }
         var minecraft = Minecraft.getInstance();
-        if (picking() || minecraft.player == null || minecraft.gui.screen() instanceof ZeroDimensionTransferScreen) return;
+        if (picking() || minecraft.player == null || minecraft.gui.screen() instanceof ZeroDimensionTransferScreen)
+            return;
         send(Command.action(minecraft.gui.screen() == null ? Action.RELEASE : Action.CANCEL));
     }
 
-    @SubscribePacket public static void handle(Response packet) {
+    @SubscribePacket
+    public static void handle(Response packet) {
         state = packet.state;
         var minecraft = Minecraft.getInstance();
         receivedAt = minecraft.level == null ? 0 : minecraft.level.getGameTime();
@@ -131,21 +144,29 @@ public final class ZeroDimensionTransferClient {
         return Math.max(0, state.session().remaining() - (int) (Minecraft.getInstance().level.getGameTime() - receivedAt));
     }
 
-    @SubscribeEvent public static void login(ClientPlayerNetworkEvent.LoggingIn ignored) { send(Command.action(Action.SYNC)); }
-    @SubscribeEvent public static void logout(ClientPlayerNetworkEvent.LoggingOut ignored) {
+    @SubscribeEvent
+    public static void login(ClientPlayerNetworkEvent.LoggingIn ignored) {
+        send(Command.action(Action.SYNC));
+    }
+
+    @SubscribeEvent
+    public static void logout(ClientPlayerNetworkEvent.LoggingOut ignored) {
         state = null;
         awaitingOpen = false;
         pickGesture = false;
     }
 
-    @SubscribeEvent public static void render(LevelRenderEvent event) {
+    @SubscribeEvent
+    public static void render(LevelRenderEvent event) {
         var minecraft = Minecraft.getInstance();
         var session = activeSession();
         if (session == null || minecraft.level == null) return;
         var dimension = minecraft.level.dimension().identifier().toString();
         var boxes = new ArrayList<AABB>();
-        for (var point : session.sourceBlocks()) if (point.dimension().equals(dimension)) boxes.add(new AABB(point.block()).inflate(.004));
-        for (var point : session.destinationBlocks()) if (point.dimension().equals(dimension)) boxes.add(new AABB(point.block()).inflate(.004));
+        for (var point : session.sourceBlocks())
+            if (point.dimension().equals(dimension)) boxes.add(new AABB(point.block()).inflate(.004));
+        for (var point : session.destinationBlocks())
+            if (point.dimension().equals(dimension)) boxes.add(new AABB(point.block()).inflate(.004));
         if (session.sourceBlocks().isEmpty() && session.source() != null && session.source().dimension().equals(dimension)) {
             var point = session.source();
             var entity = session.target() == null ? null : minecraft.level.getEntity(session.target());

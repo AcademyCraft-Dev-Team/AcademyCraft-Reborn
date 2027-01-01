@@ -35,7 +35,7 @@ class LayoutV2Test {
             }
         )
         layout.measureAndLayout(100f, 50f)
-        val child = layout.children["child"]!!
+        val child = layout.children.getValue("child")
         assertEquals(40f, child.x)
         assertEquals(20f, child.y)
         assertEquals(20f, child.width)
@@ -52,7 +52,7 @@ class LayoutV2Test {
             }
         )
         layout.measureAndLayout(100f, 50f)
-        val child = layout.children["child"]!!
+        val child = layout.children.getValue("child")
         assertEquals(80f, child.x)
         assertEquals(40f, child.y)
     }
@@ -67,7 +67,7 @@ class LayoutV2Test {
             }
         )
         layout.measureAndLayout(100f, 50f)
-        val child = layout.children["child"]!!
+        val child = layout.children.getValue("child")
         assertEquals(0f, child.x)
         assertEquals(100f, child.width)
     }
@@ -83,7 +83,7 @@ class LayoutV2Test {
             }
         )
         layout.measureAndLayout(100f, 50f)
-        val child = layout.children["child"]!!
+        val child = layout.children.getValue("child")
         assertEquals(25f, child.x)
         assertEquals(50f, child.width)
     }
@@ -99,7 +99,7 @@ class LayoutV2Test {
             }
         )
         layout.measureAndLayout(100f, 50f)
-        val child = layout.children["child"]!!
+        val child = layout.children.getValue("child")
         assertEquals(5f, child.x)
         assertEquals(8f, child.y)
     }
@@ -115,7 +115,7 @@ class LayoutV2Test {
             }
         )
         layout.measureAndLayout(100f, 50f)
-        val child = layout.children["child"]!!
+        val child = layout.children.getValue("child")
         assertEquals(50f, child.width)
         assertEquals(25f, child.x)
     }
@@ -131,10 +131,10 @@ class LayoutV2Test {
         grid.addChild("d", fill(10f, 10f))
         grid.measureAndLayout(100f, 50f)
 
-        val a = grid.children["a"]!!
-        val b = grid.children["b"]!!
-        val c = grid.children["c"]!!
-        val d = grid.children["d"]!!
+        val a = grid.children.getValue("a")
+        val b = grid.children.getValue("b")
+        val c = grid.children.getValue("c")
+        val d = grid.children.getValue("d")
         assertEquals(0f, a.x); assertEquals(0f, a.y); assertEquals(50f, a.width); assertEquals(25f, a.height)
         assertEquals(50f, b.x); assertEquals(0f, b.y)
         assertEquals(0f, c.x); assertEquals(25f, c.y)
@@ -154,9 +154,9 @@ class LayoutV2Test {
         wrap.addChild("c", fill(30f, 10f))
         wrap.measureAndLayout(70f, 100f)
 
-        val a = wrap.children["a"]!!
-        val b = wrap.children["b"]!!
-        val c = wrap.children["c"]!!
+        val a = wrap.children.getValue("a")
+        val b = wrap.children.getValue("b")
+        val c = wrap.children.getValue("c")
         assertEquals(0f, a.x); assertEquals(0f, a.y)
         assertEquals(32f, b.x); assertEquals(0f, b.y)
         assertEquals(0f, c.x); assertEquals(12f, c.y)
@@ -188,9 +188,9 @@ class LayoutV2Test {
         dock.addChild("content", fill(10f, 10f))
         dock.measureAndLayout(100f, 50f)
 
-        val header = dock.children["header"]!!
-        val sidebar = dock.children["sidebar"]!!
-        val content = dock.children["content"]!!
+        val header = dock.children.getValue("header")
+        val sidebar = dock.children.getValue("sidebar")
+        val content = dock.children.getValue("content")
         assertEquals(0f, header.x); assertEquals(0f, header.y); assertEquals(100f, header.width); assertEquals(
             10f,
             header.height
@@ -230,7 +230,7 @@ class LayoutV2Test {
         aspect.addChild("content", fill(100f, 100f))
         aspect.measureAndLayout(50f, 100f)
 
-        val content = aspect.children["content"]!!
+        val content = aspect.children.getValue("content")
         assertEquals(50f, content.width)
         assertEquals(25f, content.height)
         assertEquals(0f, content.x)
@@ -280,7 +280,7 @@ class LayoutV2Test {
         root.addChild("column", column)
         root.measureAndLayout(200f, 200f)
 
-        val laid = root.children["column"]!!
+        val laid = root.children.getValue("column")
         assertEquals(40f, laid.width)
         assertEquals(20f, laid.height)
         assertEquals(80f, laid.x, "wrap_content + CENTER must center horizontally")
@@ -299,7 +299,7 @@ class LayoutV2Test {
         root.addChild("column", column)
         root.measureAndLayout(200f, 200f)
 
-        val laid = root.children["column"]!!
+        val laid = root.children.getValue("column")
         assertEquals(200f, laid.width)
         assertEquals(200f, laid.height)
         assertEquals(0f, laid.x)

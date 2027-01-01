@@ -12,9 +12,15 @@ open class ValueAnimator protected constructor() : Animator() {
 
     var repeatCount: Int = 0
     var repeatMode: Int = RESTART
+    internal var maxFrameStepMillis: Long = Long.MAX_VALUE
+        set(value) {
+            require(value > 0L)
+            field = value
+        }
 
     private var currentIteration = 0
     private var isReversing = false
+    private var lastFrameTime = 0L
 
     private var interpolator = EasingFunctions.LINEAR
     private val updateListeners: MutableList<Consumer<ValueAnimator>> = ArrayList<Consumer<ValueAnimator>>()
@@ -57,6 +63,7 @@ open class ValueAnimator protected constructor() : Animator() {
     override fun onStartInternal() {
         isReversing = false
         currentIteration = 0
+        lastFrameTime = startTime - startDelay
         super.onStartInternal()
     }
 
@@ -70,11 +77,15 @@ open class ValueAnimator protected constructor() : Animator() {
             if (pauseBeginTime != -1L) {
                 val pausedDuration = currentTime - pauseBeginTime
                 startTime += pausedDuration
+                lastFrameTime += pausedDuration
                 pauseBeginTime = -1
             }
         }
 
         if (startTime == -1L) return true
+        val delta = currentTime - lastFrameTime
+        if (delta > maxFrameStepMillis) startTime += delta - maxFrameStepMillis
+        lastFrameTime = currentTime
         if (currentTime < startTime) return false
 
         var elapsedTime = currentTime - startTime

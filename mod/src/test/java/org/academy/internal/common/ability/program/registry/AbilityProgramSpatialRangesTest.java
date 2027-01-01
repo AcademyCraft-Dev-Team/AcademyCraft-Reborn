@@ -1,9 +1,9 @@
 package org.academy.internal.common.ability.program.registry;
 
-import org.academy.api.common.ability.program.registry.AbilityProgramSpatialRanges;
 import net.minecraft.resources.Identifier;
 import org.academy.AcademyCraft;
 import org.academy.api.common.ability.AbilityCategoryNames;
+import org.academy.api.common.ability.program.registry.AbilityProgramSpatialRanges;
 import org.junit.jupiter.api.Test;
 
 import java.util.Map;

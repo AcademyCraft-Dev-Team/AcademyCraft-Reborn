@@ -43,11 +43,10 @@ public final class MentaloutEffects {
     private static final double COMBAT_RANGE = 64;
     private static final Identifier AREA_SOURCE = AcademyCraft.academy("mentalout_area_attack");
     private static final WeakHashMap<ServerPlayer, UUID> ATTENTION = new WeakHashMap<>();
+    private static final ScopedValue<ServerPlayer> PRECISION = ScopedValue.newInstance();
 
     private MentaloutEffects() {
     }
-
-    private static final ScopedValue<ServerPlayer> PRECISION = ScopedValue.newInstance();
 
     public static boolean precision(ServerPlayer caster, BooleanSupplier action) {
         return ScopedValue.where(PRECISION, caster).call(action::getAsBoolean);
@@ -60,7 +59,8 @@ public final class MentaloutEffects {
     private static boolean reachable(ServerPlayer caster, LivingEntity subject) {
         if (!inProgram(caster))
             return subject.level() == caster.level() && caster.distanceToSqr(subject) <= RANGE * RANGE;
-        if (subject.level() == caster.level() && PROGRAM_RUNTIME.action(caster, AcademyCraft.academy("mentalout")).contains(subject.position())) return true;
+        if (subject.level() == caster.level() && PROGRAM_RUNTIME.action(caster, AcademyCraft.academy("mentalout")).contains(subject.position()))
+            return true;
         return subject.level() instanceof ServerLevel level && PROGRAM_RUNTIME.target(caster, level, subject.position(), subject) != null;
     }
 
@@ -106,7 +106,8 @@ public final class MentaloutEffects {
                     var result = resolveMentalHit(caster, subject, stripProtectionOnLethalHit,
                             () -> COMBAT.apply(caster, subject, skill, COMBAT.mentalDamage(),
                                     MindDestruction.damagePerPulse(subject.getMaxHealth()) * damageMultiplier));
-                    if (result.value() && !result.preventedDeath()) MentaloutVisualEffects.mindDestruction(caster, subject, false);
+                    if (result.value() && !result.preventedDeath())
+                        MentaloutVisualEffects.mindDestruction(caster, subject, false);
                 });
     }
 
@@ -127,7 +128,8 @@ public final class MentaloutEffects {
     }
 
     public static boolean disarm(ServerPlayer caster, LivingEntity subject) {
-        if (!valid(caster, subject) || subject instanceof Player || MentalControlApi.hasMentalProtection(subject)) return false;
+        if (!valid(caster, subject) || subject instanceof Player || MentalControlApi.hasMentalProtection(subject))
+            return false;
         var level = (ServerLevel) subject.level();
         var dropped = false;
         for (var slot : EquipmentSlot.values()) {
@@ -152,10 +154,12 @@ public final class MentaloutEffects {
         var skill = impression ? AddonSkills.IMPRESSION_MANIPULATION.get() : AddonSkills.MENTAL_STUPOR.get();
         if (!skill.isEnabled(caster) || !enroll(caster, subjects)) return false;
         var roster = MentaloutControlContext.get(caster);
+        if (roster == null) return false;
         var ids = subjects.stream().filter(subject -> valid(caster, subject)).map(LivingEntity::getUUID)
                 .collect(Collectors.toUnmodifiableSet());
         var result = impression ? roster.enableImpression(ids) : roster.enableStupor(ids);
-        if (result.applied() > 0) subjects.stream().filter(subject -> roster.contains(subject.getUUID())).forEach(MentaloutEffects::feedback);
+        if (result.applied() > 0)
+            subjects.stream().filter(subject -> roster.contains(subject.getUUID())).forEach(MentaloutEffects::feedback);
         return result.active() && !result.insufficientCp();
     }
 
@@ -165,6 +169,7 @@ public final class MentaloutEffects {
                 || observers.stream().anyMatch(observer -> observer.level() != hidden.level())
                 || !enroll(caster, observers)) return false;
         var roster = MentaloutControlContext.get(caster);
+        if (roster == null) return false;
         var targets = observers.stream().filter(observer -> observer != hidden && valid(caster, observer)
                 && roster.contains(observer.getUUID()) && !MentalControlApi.hasMentalProtection(observer)).toList();
         if (targets.isEmpty()) return false;
@@ -200,15 +205,15 @@ public final class MentaloutEffects {
     }
 
     public static GroupControlResult orderPrecisionWork(ServerPlayer caster, ServerLevel level, List<LivingEntity> subjects,
-            List<BlockPos> positions, BlockPos destination, WorkSettings.Mode mode,
-            Optional<BlockPos> supply, Optional<String> crop, UUID orderId) {
+                                                        List<BlockPos> positions, BlockPos destination, WorkSettings.Mode mode,
+                                                        Optional<BlockPos> supply, Optional<String> crop, UUID orderId) {
         return ScopedValue.where(PRECISION, caster).call(() ->
                 orderWork(caster, level, subjects, positions, destination, mode, supply, crop, orderId));
     }
 
     private static GroupControlResult orderWork(ServerPlayer caster, ServerLevel level, List<LivingEntity> subjects,
-            List<BlockPos> positions, BlockPos destination, WorkSettings.Mode mode,
-            Optional<BlockPos> supply, Optional<String> crop, UUID orderId) {
+                                                List<BlockPos> positions, BlockPos destination, WorkSettings.Mode mode,
+                                                Optional<BlockPos> supply, Optional<String> crop, UUID orderId) {
         var skill = AddonSkills.WIDE_AREA_INTERFERENCE.get();
         var area = inProgram(caster) ? PROGRAM_RUNTIME.action(caster).resolve() : null;
         boolean projected = area != null && (level != caster.level() || !area.contains(Vec3.atCenterOf(destination))
@@ -260,13 +265,13 @@ public final class MentaloutEffects {
     }
 
     public static GroupControlResult orderEquipment(ServerPlayer caster, List<LivingEntity> subjects,
-            BlockPos supply, Optional<String> selector, UUID orderId) {
+                                                    BlockPos supply, Optional<String> selector, UUID orderId) {
         return orderWork(caster, subjects, List.of(supply), supply, WorkSettings.Mode.EQUIPPING,
                 Optional.of(supply), selector, orderId);
     }
 
     public static GroupControlResult orderConstruction(ServerPlayer caster, List<LivingEntity> subjects,
-            BlockPos supply, List<BlockPos> positions, Optional<String> selector, UUID orderId) {
+                                                       BlockPos supply, List<BlockPos> positions, Optional<String> selector, UUID orderId) {
         return orderWork(caster, subjects, positions, supply, WorkSettings.Mode.BUILDING,
                 Optional.of(supply), selector, orderId);
     }
@@ -281,7 +286,7 @@ public final class MentaloutEffects {
     }
 
     public static List<ControlHandle> orderAreaAttack(ServerPlayer caster, ServerLevel level,
-            List<LivingEntity> subjects, AABB bounds, Vec3 rally, boolean spread, int durationTicks) {
+                                                      List<LivingEntity> subjects, AABB bounds, Vec3 rally, boolean spread, int durationTicks) {
         var skill = AddonSkills.TARGET_MISIDENTIFICATION.get();
         if (!skill.isEnabled(caster) || durationTicks < 1 || durationTicks > 1200
                 || invalidCombatPoint(caster, level, bounds.getMinPosition()) || invalidCombatPoint(caster, level, bounds.getMaxPosition())
@@ -321,7 +326,7 @@ public final class MentaloutEffects {
         var block = BlockPos.containing(point);
         boolean reachable = inProgram(caster)
                 ? level == caster.level() && PROGRAM_RUNTIME.action(caster).contains(point)
-                    || ProgramSpacePolicy.canProject(caster)
+                || ProgramSpacePolicy.canProject(caster)
                 : level == caster.level() && caster.position().distanceToSqr(point) <= COMBAT_RANGE * COMBAT_RANGE;
         return !reachable || level.getServer() != caster.level().getServer() || !level.mayInteract(caster, block)
                 || level.isOutsideBuildHeight(block) || !level.getWorldBorder().isWithinBounds(block)

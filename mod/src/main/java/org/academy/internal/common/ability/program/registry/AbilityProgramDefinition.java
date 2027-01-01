@@ -114,7 +114,8 @@ public final class AbilityProgramDefinition {
         var factorExecutors = new HashMap<Identifier, ProgramNodeExecutor<?>>();
         for (var entry : categoryAndFactorTypes.entrySet()) {
             var type = entry.getValue();
-            if (!(type instanceof ProgramFactorCatalog.Adapter<?>) && !(type instanceof ProgramGroupAction<?>)) continue;
+            if (!(type instanceof ProgramFactorCatalog.Adapter<?>) && !(type instanceof ProgramGroupAction<?>))
+                continue;
             var underlying = type instanceof ProgramGroupAction<?> group ? group.original() : type;
             var adapter = underlying instanceof ProgramFactorCatalog.Adapter<?> factor ? factor : null;
             var original = originalExecutors.find(adapter == null ? entry.getKey() : adapter.source());
@@ -128,6 +129,16 @@ public final class AbilityProgramDefinition {
     private static boolean hasEditorType(@Nullable ProgramNodeType<?> editor, ProgramNodeType<?> declared) {
         if (editor instanceof ProgramGroupAction<?> group) return hasEditorType(group.original(), declared);
         return editor == declared || editor instanceof ProgramFactorCatalog.Adapter<?> adapter && adapter.original() == declared;
+    }
+
+    private static ProgramCompileResult recordCompileResult(ProgramCompileResult result) {
+        AcademyProfiler.incrementCounter(result.valid()
+                ? "program.compile.definition_success" : "program.compile.definition_rejected");
+        return result;
+    }
+
+    private static ProgramCompileResult failure(ProgramDiagnosticCode code) {
+        return new ProgramCompileResult(null, List.of(ProgramDiagnostic.graph(code)));
     }
 
     public Identifier category() {
@@ -221,17 +232,11 @@ public final class AbilityProgramDefinition {
                 () -> ProgramCompiler.compile(graph, context, nodeLookup));
     }
 
-    void clearCompilationCache() { compilationCache.clear(); }
-
-    ProgramCompilationCache.Stats compilationCacheStats() { return compilationCache.stats(); }
-
-    private static ProgramCompileResult recordCompileResult(ProgramCompileResult result) {
-        AcademyProfiler.incrementCounter(result.valid()
-                ? "program.compile.definition_success" : "program.compile.definition_rejected");
-        return result;
+    void clearCompilationCache() {
+        compilationCache.clear();
     }
 
-    private static ProgramCompileResult failure(ProgramDiagnosticCode code) {
-        return new ProgramCompileResult(null, List.of(ProgramDiagnostic.graph(code)));
+    ProgramCompilationCache.Stats compilationCacheStats() {
+        return compilationCache.stats();
     }
 }

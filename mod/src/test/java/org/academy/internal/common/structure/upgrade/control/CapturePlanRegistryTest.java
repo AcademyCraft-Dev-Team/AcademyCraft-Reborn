@@ -12,17 +12,40 @@ import org.junit.jupiter.api.Test;
 import java.util.List;
 import java.util.UUID;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertNotNull;
-import static org.junit.jupiter.api.Assertions.assertSame;
-import static org.junit.jupiter.api.Assertions.assertThrows;
-import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.*;
 
 class CapturePlanRegistryTest {
     private static final Identifier DIMENSION = Identifier.fromNamespaceAndPath("minecraft", "overworld");
     private static final Identifier BACKEND = Identifier.fromNamespaceAndPath("academy", "sublevel");
     private static final long NOW = 1_000;
+
+    private static CaptureSourceSnapshot source() {
+        return CaptureSourceSnapshot.of(List.of(
+                new CaptureSourceSnapshot.Cell(BlockPos.ZERO, "minecraft:stone"),
+                new CaptureSourceSnapshot.Cell(new BlockPos(0, 1, 0), "minecraft:dirt")));
+    }
+
+    private static StructureExtraction.CapturePlan preview(UUID actor, UUID control, long lifetimeTicks) {
+        return new StructureExtraction.CapturePlan(UUID.randomUUID(), actor, DIMENSION, source().digest(), 0,
+                NOW + lifetimeTicks, captureRequest(control), List.of(Vec3.ZERO, new Vec3(0, 5, 0)), List.of());
+    }
+
+    private static StructureExtraction.CaptureRequest captureRequest(UUID control) {
+        var capture = new StructureCaptureRequest(List.of(BlockPos.ZERO, new BlockPos(0, 1, 0)),
+                StructureCaptureRequest.MAXIMUM_BLOCKS, StructureCaptureRequest.MAXIMUM_SPAN,
+                StructureCaptureRequest.ALLOW, true);
+        return new StructureExtraction.CaptureRequest(control, capture, 5.0, 200, 200,
+                new StructureExtraction.Limits(50.0, 500.0, 5_000.0, 1.0, 50_000));
+    }
+
+    private static StructureExtraction.Plan boundPlan(UUID planId, UUID control) {
+        var reference = new StructureRef(UUID.randomUUID(), DIMENSION, BACKEND, 1);
+        var request = new StructureExtraction.PlanRequest(control, StructureExtraction.SourceKind.NEW_CAPTURE,
+                StructurePose.identity(Vec3.ZERO), new Vec3(0.5, 0.5, 0.5), 5.0, 200, 200,
+                new StructureExtraction.Limits(50.0, 500.0, 5_000.0, 1.0, 50_000));
+        return new StructureExtraction.Plan(planId, reference, UUID.randomUUID(), 1, 1, 0, NOW + 400, request,
+                List.of(Vec3.ZERO, new Vec3(0, 5, 0)), List.of());
+    }
 
     @Test
     void previewsAreOnlyVisibleToTheirOwningActorAndExpire() {
@@ -134,33 +157,5 @@ class CapturePlanRegistryTest {
                 new CaptureSourceSnapshot.Cell(new BlockPos(9, 9, 9), "minecraft:stone")));
         assertThrows(IllegalArgumentException.class, () -> registry.register(plan, other, NOW));
         assertEquals(0, registry.size());
-    }
-
-    private static CaptureSourceSnapshot source() {
-        return CaptureSourceSnapshot.of(List.of(
-                new CaptureSourceSnapshot.Cell(BlockPos.ZERO, "minecraft:stone"),
-                new CaptureSourceSnapshot.Cell(new BlockPos(0, 1, 0), "minecraft:dirt")));
-    }
-
-    private static StructureExtraction.CapturePlan preview(UUID actor, UUID control, long lifetimeTicks) {
-        return new StructureExtraction.CapturePlan(UUID.randomUUID(), actor, DIMENSION, source().digest(), 0,
-                NOW + lifetimeTicks, captureRequest(control), List.of(Vec3.ZERO, new Vec3(0, 5, 0)), List.of());
-    }
-
-    private static StructureExtraction.CaptureRequest captureRequest(UUID control) {
-        var capture = new StructureCaptureRequest(List.of(BlockPos.ZERO, new BlockPos(0, 1, 0)),
-                StructureCaptureRequest.MAXIMUM_BLOCKS, StructureCaptureRequest.MAXIMUM_SPAN,
-                StructureCaptureRequest.ALLOW, true);
-        return new StructureExtraction.CaptureRequest(control, capture, 5.0, 200, 200,
-                new StructureExtraction.Limits(50.0, 500.0, 5_000.0, 1.0, 50_000));
-    }
-
-    private static StructureExtraction.Plan boundPlan(UUID planId, UUID control) {
-        var reference = new StructureRef(UUID.randomUUID(), DIMENSION, BACKEND, 1);
-        var request = new StructureExtraction.PlanRequest(control, StructureExtraction.SourceKind.NEW_CAPTURE,
-                StructurePose.identity(Vec3.ZERO), new Vec3(0.5, 0.5, 0.5), 5.0, 200, 200,
-                new StructureExtraction.Limits(50.0, 500.0, 5_000.0, 1.0, 50_000));
-        return new StructureExtraction.Plan(planId, reference, UUID.randomUUID(), 1, 1, 0, NOW + 400, request,
-                List.of(Vec3.ZERO, new Vec3(0, 5, 0)), List.of());
     }
 }

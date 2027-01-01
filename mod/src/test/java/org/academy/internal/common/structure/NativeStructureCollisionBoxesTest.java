@@ -112,13 +112,13 @@ class NativeStructureCollisionBoxesTest {
                 1.0E-12);
         assertTrue(NativeStructureCollisionBoxes.supports(platform, standing, 0.18));
         assertTrue(NativeStructureCollisionBoxes.supportSurfaceY(platform,
-                new AABB(1, 1.4, 1, 1.5, 3.2, 1.5), 0.18).isEmpty(),
+                        new AABB(1, 1.4, 1, 1.5, 3.2, 1.5), 0.18).isEmpty(),
                 "A clearly falling entity is not supported");
         assertTrue(NativeStructureCollisionBoxes.supportSurfaceY(platform,
-                new AABB(10, 1.0, 10, 10.5, 2.8, 10.5), 0.18).isEmpty(),
+                        new AABB(10, 1.0, 10, 10.5, 2.8, 10.5), 0.18).isEmpty(),
                 "Horizontal separation must not count as support");
         assertTrue(NativeStructureCollisionBoxes.supports(platform,
-                new AABB(1, 1.3, 1, 1.5, 3.1, 1.5), 0.5),
+                        new AABB(1, 1.3, 1, 1.5, 3.1, 1.5), 0.5),
                 "The recovery tolerance accepts a small gap");
     }
 }

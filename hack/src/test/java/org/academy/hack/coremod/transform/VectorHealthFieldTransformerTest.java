@@ -44,7 +44,9 @@ class VectorHealthFieldTransformerTest {
         owner.accept(writer);
         var bytes = writer.toByteArray();
         var defined = new ClassLoader(getClass().getClassLoader()) {
-            Class<?> loadFixture() { return defineClass(null, bytes, 0, bytes.length); }
+            Class<?> loadFixture() {
+                return defineClass(null, bytes, 0, bytes.length);
+            }
         }.loadFixture();
         assertEquals(7, defined.getDeclaredMethods().length);
     }

@@ -15,12 +15,13 @@ public final class EditorEntrypoint extends Entrypoint {
     }
 
     public static void main(String[] args) {
-        try (var startupResult = startup(args, false, Dist.CLIENT, true)) {
+        var smoke = Boolean.getBoolean("academy.desktop.smoke");
+        try (var startupResult = startup(args, smoke, Dist.CLIENT, true)) {
             var main = createMainMethodCallable(startupResult, DEFAULT_MAIN);
             main.invokeExact(startupResult.loader().getProgramArgs().getArguments());
         } catch (Throwable t) {
             LOGGER.error("Fatal error launching desktop editor", t);
-            FatalErrorReporting.reportFatalError(t);
+            if (!smoke) FatalErrorReporting.reportFatalError(t);
             System.exit(1);
         }
     }

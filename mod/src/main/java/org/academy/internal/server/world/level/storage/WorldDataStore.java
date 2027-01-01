@@ -37,6 +37,44 @@ public final class WorldDataStore {
         this.executor = executor;
     }
 
+    private static void writeUpdates(Path target, Map<String, JsonElement> updates) throws IOException {
+        JsonObject snapshot;
+        if (Files.notExists(target)) {
+            snapshot = new JsonObject();
+            snapshot.add("players", new JsonObject());
+        } else {
+            try (var reader = Files.newBufferedReader(target, StandardCharsets.UTF_8)) {
+                snapshot = JsonParser.parseReader(reader).getAsJsonObject();
+            }
+        }
+        var players = snapshot.getAsJsonObject("players");
+        if (players == null) throw new IOException("Missing players in Academy world data: " + target);
+        updates.forEach(players::add);
+        writeAtomically(target, snapshot);
+    }
+
+    private static void writeAtomically(Path target, JsonObject snapshot) throws IOException {
+        var absoluteTarget = target.toAbsolutePath();
+        var temporary = Files.createTempFile(absoluteTarget.getParent(),
+                absoluteTarget.getFileName().toString(), ".tmp");
+        try {
+            try (var channel = FileChannel.open(temporary, StandardOpenOption.WRITE);
+                 var writer = new BufferedWriter(Channels.newWriter(channel, StandardCharsets.UTF_8))) {
+                GSON.toJson(snapshot, writer);
+                writer.flush();
+                channel.force(true);
+            }
+            try {
+                Files.move(temporary, absoluteTarget,
+                        StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
+            } catch (AtomicMoveNotSupportedException exception) {
+                Files.move(temporary, absoluteTarget, StandardCopyOption.REPLACE_EXISTING);
+            }
+        } finally {
+            Files.deleteIfExists(temporary);
+        }
+    }
+
     public boolean isSaving() {
         return pending != null;
     }
@@ -85,43 +123,6 @@ public final class WorldDataStore {
         }
     }
 
-    private static void writeUpdates(Path target, Map<String, JsonElement> updates) throws IOException {
-        JsonObject snapshot;
-        if (Files.notExists(target)) {
-            snapshot = new JsonObject();
-            snapshot.add("players", new JsonObject());
-        } else {
-            try (var reader = Files.newBufferedReader(target, StandardCharsets.UTF_8)) {
-                snapshot = JsonParser.parseReader(reader).getAsJsonObject();
-            }
-        }
-        var players = snapshot.getAsJsonObject("players");
-        if (players == null) throw new IOException("Missing players in Academy world data: " + target);
-        updates.forEach(players::add);
-        writeAtomically(target, snapshot);
+    private record PendingSave(Map<UUID, PlayerData> players, CompletableFuture<Void> write) {
     }
-
-    private static void writeAtomically(Path target, JsonObject snapshot) throws IOException {
-        var absoluteTarget = target.toAbsolutePath();
-        var temporary = Files.createTempFile(absoluteTarget.getParent(),
-                absoluteTarget.getFileName().toString(), ".tmp");
-        try {
-            try (var channel = FileChannel.open(temporary, StandardOpenOption.WRITE);
-                 var writer = new BufferedWriter(Channels.newWriter(channel, StandardCharsets.UTF_8))) {
-                GSON.toJson(snapshot, writer);
-                writer.flush();
-                channel.force(true);
-            }
-            try {
-                Files.move(temporary, absoluteTarget,
-                        StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
-            } catch (AtomicMoveNotSupportedException exception) {
-                Files.move(temporary, absoluteTarget, StandardCopyOption.REPLACE_EXISTING);
-            }
-        } finally {
-            Files.deleteIfExists(temporary);
-        }
-    }
-
-    private record PendingSave(Map<UUID, PlayerData> players, CompletableFuture<Void> write) {}
 }

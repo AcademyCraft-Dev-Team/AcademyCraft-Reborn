@@ -37,7 +37,6 @@ public final class WideAreaInterferenceClientState {
     public static final int WHITE_OUTLINE = 0xFFFFFFFF;
     public static final int CONTROLLED_OUTLINE = 0xFFFF7A18;
     public static final int SELECTED_OUTLINE = 0xFF35D45A;
-    private static float godPitch = 62.0f;
     private static final int MAX_HIDDEN_BLOCKS = 32_768;
     private static final LinkedHashMap<UUID, ViewFrame> VIEW_FRAMES = new LinkedHashMap<>();
     private static final Map<UUID, CameraSmoothingBridge.CameraSmoothingState> CAMERA_SMOOTHING_STATES = new HashMap<>();
@@ -47,6 +46,8 @@ public final class WideAreaInterferenceClientState {
     private static final Matrix4f FRAME_PROJECTION = new Matrix4f();
     private static final Matrix4f FRAME_INVERSE_VIEW = new Matrix4f();
     private static final Matrix4f FRAME_INVERSE_PROJECTION = new Matrix4f();
+    private static final Set<Bounds> HIDDEN_REGIONS = new HashSet<>();
+    private static float godPitch = 62.0f;
     private static Mode mode = Mode.NONE;
     private static @Nullable Entity originalCamera;
     private static @Nullable CameraType originalCameraType;
@@ -69,7 +70,6 @@ public final class WideAreaInterferenceClientState {
     private static boolean frameCameraValid;
     private static boolean originalHudHidden;
     private static boolean hudVisibilityCaptured;
-    private static final Set<Bounds> HIDDEN_REGIONS = new HashSet<>();
     private static @Nullable Bounds workPreviewBounds;
 
     private WideAreaInterferenceClientState() {
@@ -650,6 +650,18 @@ public final class WideAreaInterferenceClientState {
                 SectionPos.blockToSectionCoord(bounds.maximum.getZ() + 1));
     }
 
+    private enum Mode {
+        NONE,
+        RTS,
+        TARGETS
+    }
+
+    private enum CapturePass {
+        NONE,
+        PLAYER,
+        TARGET
+    }
+
     @EventBusSubscriber(Dist.CLIENT)
     public static final class Events {
         private Events() {
@@ -683,11 +695,12 @@ public final class WideAreaInterferenceClientState {
                         {(float) box.maxX, (float) box.maxY, (float) box.minZ},
                         {(float) box.maxX, (float) box.maxY, (float) box.maxZ},
                         {(float) box.minX, (float) box.maxY, (float) box.maxZ}};
-                var faces = new int[][]{{0,3,2,1},{4,5,6,7},{0,1,5,4},{2,3,7,6},{0,4,7,3},{1,2,6,5}};
-                for (var face : faces) for (var index : face) {
-                    var vertex = vertices[index];
-                    consumer.addVertex(matrix, vertex[0], vertex[1], vertex[2]).setColor(1f, 1f, 1f, 0.075f);
-                }
+                var faces = new int[][]{{0, 3, 2, 1}, {4, 5, 6, 7}, {0, 1, 5, 4}, {2, 3, 7, 6}, {0, 4, 7, 3}, {1, 2, 6, 5}};
+                for (var face : faces)
+                    for (var index : face) {
+                        var vertex = vertices[index];
+                        consumer.addVertex(matrix, vertex[0], vertex[1], vertex[2]).setColor(1f, 1f, 1f, 0.075f);
+                    }
             });
             event.submitCustomGeometry(Render.RenderTypes.MINE_DETECT_LINES, (snapshot, consumer) -> {
                 var step = Math.max(1, (int) Math.ceil(Math.max(box.getXsize(), box.getZsize()) / 32));
@@ -765,17 +778,5 @@ public final class WideAreaInterferenceClientState {
     }
 
     public record ScreenProjection(double x, double y, double depth) {
-    }
-
-    private enum Mode {
-        NONE,
-        RTS,
-        TARGETS
-    }
-
-    private enum CapturePass {
-        NONE,
-        PLAYER,
-        TARGET
     }
 }

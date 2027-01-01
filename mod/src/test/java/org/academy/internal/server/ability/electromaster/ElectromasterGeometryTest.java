@@ -10,6 +10,10 @@ import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.*;
 
 class ElectromasterGeometryTest {
+    private static AABB pointOnYZPlane(double y, double z) {
+        return new AABB(0.0, y, z, 0.0, y, z);
+    }
+
     @Test
     void sweptPathCatchesProjectilesThatCrossBetweenTicks() {
         assertTrue(HostileProjectiles.sweptIntersectsSphere(new Vec3(-10, 0, 0), new Vec3(10, 0, 0), Vec3.ZERO, 2));
@@ -33,10 +37,6 @@ class ElectromasterGeometryTest {
         assertEquals(16, MagneticSupportQuery.distanceSquared(actor, new AABB(5, 0, 0, 6, 1, 1)));
         assertEquals(16, MagneticSupportQuery.distanceSquared(actor, new AABB(0, 6, 0, 1, 7, 1)));
         assertEquals(0, MagneticSupportQuery.distanceSquared(actor, new AABB(0, 2, 0, 1, 3, 1)));
-    }
-
-    private static AABB pointOnYZPlane(double y, double z) {
-        return new AABB(0.0, y, z, 0.0, y, z);
     }
 
     /**

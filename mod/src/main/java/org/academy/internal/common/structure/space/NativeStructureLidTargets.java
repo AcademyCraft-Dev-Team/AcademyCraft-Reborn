@@ -5,20 +5,15 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.codec.StreamCodec;
 
-import java.util.Collections;
-import java.util.Comparator;
-import java.util.HashSet;
-import java.util.Objects;
-import java.util.Set;
-import java.util.TreeSet;
+import java.util.*;
 
 public record NativeStructureLidTargets(Set<BlockPos> openPositions) {
     public static final int MAX_OPEN_CHESTS = NativeStructureView.MAX_CELLS;
-    private static final Comparator<BlockPos> POSITION_ORDER = Comparator.<BlockPos>comparingInt(BlockPos::getY)
-            .thenComparingInt(BlockPos::getX).thenComparingInt(BlockPos::getZ);
     public static final NativeStructureLidTargets EMPTY = new NativeStructureLidTargets(Set.of());
     public static final StreamCodec<RegistryFriendlyByteBuf, NativeStructureLidTargets> STREAM_CODEC =
             StreamCodec.of(NativeStructureLidTargets::encode, NativeStructureLidTargets::decode);
+    private static final Comparator<BlockPos> POSITION_ORDER = Comparator.<BlockPos>comparingInt(BlockPos::getY)
+            .thenComparingInt(BlockPos::getX).thenComparingInt(BlockPos::getZ);
 
     public NativeStructureLidTargets {
         Objects.requireNonNull(openPositions, "openPositions");
@@ -31,10 +26,6 @@ public record NativeStructureLidTargets(Set<BlockPos> openPositions) {
             copy.add(position.immutable());
         }
         openPositions = Collections.unmodifiableSet(copy);
-    }
-
-    public boolean isOpen(BlockPos position) {
-        return openPositions.contains(position);
     }
 
     private static void requirePosition(BlockPos position) {
@@ -73,5 +64,9 @@ public record NativeStructureLidTargets(Set<BlockPos> openPositions) {
         } catch (IllegalArgumentException failure) {
             throw new DecoderException("Invalid native chest lid target", failure);
         }
+    }
+
+    public boolean isOpen(BlockPos position) {
+        return openPositions.contains(position);
     }
 }

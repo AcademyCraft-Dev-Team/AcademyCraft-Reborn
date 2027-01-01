@@ -16,8 +16,10 @@ import java.util.BitSet;
 
 @Mixin(VisGraph.class)
 abstract class MixinErodedSectionVisibility {
-    @Unique private boolean academy$checkedSection;
-    @Unique private @Nullable BitSet academy$openCells;
+    @Unique
+    private boolean academy$checkedSection;
+    @Unique
+    private @Nullable BitSet academy$openCells;
 
     @Inject(method = "setOpaque", at = @At("HEAD"), cancellable = true)
     private void academy$keepBoresVisible(BlockPos pos, CallbackInfo ci) {

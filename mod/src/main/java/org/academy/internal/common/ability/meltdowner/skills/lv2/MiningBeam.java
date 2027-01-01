@@ -7,7 +7,6 @@ import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.server.network.ServerGamePacketListenerImpl;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.ExperienceOrb;
 import net.minecraft.world.entity.item.ItemEntity;
@@ -53,7 +52,6 @@ import org.academy.internal.common.ability.shared.linear.LinearAttackExecutor;
 import org.academy.internal.common.ability.shared.linear.LinearAttackPayload;
 import org.academy.internal.common.ability.shared.linear.LinearSegment;
 import org.academy.internal.common.ability.shared.linear.ResolvedLinearAttack;
-import org.academy.internal.common.network.PacketTypes;
 import org.academy.internal.common.sounds.SkillSounds;
 import org.academy.internal.common.util.LevelUtil;
 import org.academy.internal.common.world.damagesource.DestroyBlocksSetting;
@@ -63,11 +61,9 @@ import org.academy.internal.server.ability.AbilitySystemServer;
 import org.jspecify.annotations.Nullable;
 import org.misaka.MisakaNetworkClient;
 import org.misaka.MisakaNetworkServer;
-import org.misaka.api.common.network.ThreadType;
-import org.misaka.api.common.network.annotation.PacketTarget;
 import org.misaka.api.common.network.annotation.SubscribePacket;
-import org.misaka.api.common.network.packet.Packet;
-import org.misaka.api.common.network.packet.PacketType;
+import org.misaka.api.common.network.packet.Serverbound;
+import org.misaka.api.server.network.ServerReceiveContext;
 
 import java.util.List;
 import java.util.Map;
@@ -97,251 +93,6 @@ public final class MiningBeam extends Skill {
                         "academy:single_high_speed_electron_beam"
                 ))
         );
-    }
-
-    @Override
-    public void initClient() {
-        var key = getKey();
-        AcademyCraftConfig.registerTypeHandler(key, Client.Config.Action.INSTANCE);
-        Client.CONFIG = AcademyCraftClient.Config.INSTANCE.getConfig(key);
-
-        InputSystem.addKeyBinding(Client.KEY_NAME_START, Client.CONFIG.getKeyBinding(
-                Client.KEY_NAME_START,
-                InputSystem.combo(
-                        InputSystem.InputType.KEYBOARD,
-                        InputConstants.KEY_M,
-                        InputConstants.PRESS,
-                        0
-                )
-        ), ctx -> Client.start());
-        InputSystem.addKeyBinding(Client.KEY_NAME_STOP, Client.CONFIG.getKeyBinding(
-                Client.KEY_NAME_STOP,
-                InputSystem.combo(
-                        InputSystem.InputType.KEYBOARD,
-                        InputConstants.KEY_M,
-                        InputConstants.RELEASE,
-                        0
-                )
-        ), ctx -> Client.stop());
-    }
-
-    @Override
-    public void initServer(MinecraftServerContext context) {
-        MisakaNetworkServer.NETWORK_MANAGER.register(Server.class);
-    }
-
-    public static final class Client {
-        public static final AbilitySystemClient.SkillInfo SKILL_INFO = AbilitySystemClient.addSkillInfo(
-                AbilityCategories.MELTDOWNER.get(),
-                new AbilitySystemClient.SkillInfo(
-                        Skills.MINING_BEAM.get(),
-                        List.of(SingleHighSpeedElectronBeam.Client.SKILL_INFO),
-                        R.textures.mining_beam_icon,
-                        75,
-                        75
-                )
-        );
-        public static final String KEY_NAME_START = SkillNames.MINING_BEAM + "_start";
-        public static final String KEY_NAME_STOP = SkillNames.MINING_BEAM + "_stop";
-        public static Config CONFIG = new Config();
-
-        public static void start() {
-            if (!AbilitySystemClient.canUseSkill(Skills.MINING_BEAM.get())) return;
-            MisakaNetworkClient.send(StartPacket.INSTANCE);
-        }
-
-        public static void stop() {
-            MisakaNetworkClient.send(StopPacket.INSTANCE);
-        }
-
-        public static class Config extends KeyBindingConfig {
-            public static final class Action implements TypeHandler<Config> {
-                public static final TypeHandler<Config> INSTANCE = new Action();
-
-                private Action() {
-                }
-
-                @Override
-                public Config getDefault() {
-                    return new Config();
-                }
-
-                @Override
-                public Class<Config> getTypeClass() {
-                    return Config.class;
-                }
-            }
-        }
-    }
-
-    public static final class Server {
-        private static final Map<Player, Context> CONTEXT_MAP = createContextMap();
-
-        @SubscribePacket
-        public static void handleStart(StartPacket packet) {
-            var player = packet.getPacketListener().getPlayer();
-            var skill = Skills.MINING_BEAM.get();
-            if (!skill.isEnabled(player) || CONTEXT_MAP.containsKey(player)) return;
-            var context = new Context(player);
-            CONTEXT_MAP.put(player, context);
-            AbilitySystemServer.registerContext(context);
-            skill.reportTrigger(player);
-            SkillSounds.MINING_BEAM_ON.play(player);
-            AbilityCastPresentation.setLoopPose(player, SkillCastPoseId.MELT_CANNON_CHARGE, MiningBeam.class, true);
-        }
-
-        @SubscribePacket
-        public static void handleStop(StopPacket packet) {
-            var player = packet.getPacketListener().getPlayer();
-            var context = CONTEXT_MAP.get(player);
-            if (context != null) context.end();
-        }
-    }
-
-    public static final class Context extends ServerContext {
-        private final ServerLevel initialLevel;
-        private boolean ended;
-        private int ticks;
-        private final int proficiencyMilestone;
-        private final float maximumLength;
-        private final float breakRadius;
-        private float currentLength;
-        private final HighSpeedElectronBeam visual;
-        private final ContinuousReflectionSession reflectionSession = new ContinuousReflectionSession();
-
-        private Context(ServerPlayer player) {
-            super(player);
-            initialLevel = player.level();
-            proficiencyMilestone = Skills.MINING_BEAM.get().getEffectiveProficiencyMilestone(player);
-            maximumLength = Skills.MINING_BEAM.get().scaledRange(player,
-                    proficiencyMilestone >= 2 ? 56.0f : MAX_LENGTH);
-            breakRadius = proficiencyMilestone >= 2 ? BREAK_RADIUS * 1.2f : BREAK_RADIUS;
-            currentLength = maximumLength;
-            visual = ContinuousBeam.spawnFromMainHand(initialLevel, player, 1.0f, maximumLength);
-        }
-
-        @SubscribeEvent
-        public void onTick(ServerTickEvent.Pre ignored) {
-            var skill = Skills.MINING_BEAM.get();
-            if (player.level() != initialLevel
-                    || !skill.isEnabled(player)
-                    || !player.isAlive()
-                    || player.hasDisconnected()) {
-                end();
-                return;
-            }
-
-            ticks++;
-            skill.reportActivity(player, false);
-            SkillSounds.MINING_BEAM_LOOP.loop(player);
-            if (!ContinuousBeam.follow(player, visual, currentLength)) {
-                end();
-                return;
-            }
-            var start = player.getEyePosition();
-            visual.setPos(start);
-            if (ticks % CP_INTERVAL_TICKS == 0
-                    && !skill.executeContinuous(player, (_, _) -> {
-            }, false)) {
-                end();
-                return;
-            }
-
-            var breakTick = ticks % BREAK_INTERVAL_TICKS == 0;
-            var damageTick = ticks % DAMAGE_INTERVAL_TICKS == 0;
-            var destroyBlocks = DestroyBlocksSetting.canDestroyBlocks(
-                    player,
-                    Skills.MINING_BEAM.get()
-            );
-            if (breakTick) {
-                var result = LevelUtil.destroyBlocksAlongPath(
-                        initialLevel,
-                        start,
-                        start.add(player.getLookAngle().scale(maximumLength)),
-                        breakRadius,
-                        SkillTuning.miningLevel(initialLevel, Skills.MINING_BEAM.get()),
-                        true,
-                        true,
-                        true,
-                        true,
-                        player
-                );
-                currentLength = (float) result.getValue().doubleValue();
-                visual.setBeamLength(currentLength);
-            }
-
-            var system = AbilitySystemServer.getSystem(player);
-            var damage = calculateDamage(
-                    system.getPlayerAbilityPowerMultiplier(player.getUUID()),
-                    system.getPlayerDamageMultiplier(player.getUUID())
-            );
-            var end = start.add(player.getLookAngle().scale(currentLength));
-            var payload = LinearAttackPayload.builder(
-                            player,
-                            skill,
-                            SkillDamageSource.of(player, skill),
-                            skill.scaledRange(player,
-                                    proficiencyMilestone >= 2 ? DAMAGE_RADIUS * 1.2f : DAMAGE_RADIUS)
-                    )
-                    .targetFilter(MiningBeam::canDamageEntity)
-                    .damage(_ -> damage)
-                    .build();
-            var attack = ContinuousBeamReflection.resolve(
-                    initialLevel,
-                    new LinearSegment(start, end),
-                    payload,
-                    reflectionSession,
-                    ticks,
-                    DAMAGE_INTERVAL_TICKS,
-                    damageTick
-            );
-
-            if (breakTick && destroyBlocks) {
-                skill.reportActivity(player, true);
-                attack = attack.limitOutboundLength(executeMiningSegment(initialLevel, attack.outbound(), breakRadius, false, player, player));
-            }
-            LinearAttackExecutor.SegmentExecutionResult outboundResult = null;
-            if (damageTick) {
-                outboundResult = LinearAttackExecutor.executeOutbound(initialLevel, attack, payload);
-            }
-            if (attack.isRedirected()) {
-                var returnSegment = attack.returnSegment().orElseThrow();
-                var returnLength = executeMiningSegment(
-                        initialLevel, returnSegment, breakRadius, !(breakTick && destroyBlocks),
-                        attack.reflectionCandidate().orElseThrow().terrainActor(player), player);
-                attack = attack.limitReturnLength(returnLength);
-            }
-            updateVisual(attack);
-            if (damageTick) {
-                LinearAttackExecutor.executeReturn(initialLevel, attack, payload, outboundResult);
-            }
-        }
-
-        private void updateVisual(ResolvedLinearAttack attack) {
-            if (attack.isRedirected()) {
-                var returnSegment = attack.returnSegment().orElseThrow();
-                visual.setReflection(
-                        (float) attack.outbound().length(),
-                        (float) attack.returnVisualLength(),
-                        returnSegment.direction()
-                );
-            } else visual.clearReflection();
-        }
-
-        private void end() {
-            if (ended) return;
-            unregister();
-        }
-
-        @Override
-        protected void onUnregistered() {
-            ended = true;
-            Server.CONTEXT_MAP.remove(player, this);
-            AbilityCastPresentation.setLoopPose(player, SkillCastPoseId.MELT_CANNON_CHARGE, MiningBeam.class, false);
-            SkillSounds.MINING_BEAM_LOOP.stop(player);
-            SkillSounds.MINING_BEAM_STOP.play(player);
-            ContinuousBeam.kill(visual);
-        }
     }
 
     static float calculateDamage(float abilityPower, float playerMultiplier) {
@@ -471,6 +222,41 @@ public final class MiningBeam extends Skill {
         state.spawnAfterBreak(level, pos, tool, true);
     }
 
+    public static boolean canDamageEntity(Entity entity) {
+        return !(entity instanceof ItemEntity) && !(entity instanceof ExperienceOrb);
+    }
+
+    @Override
+    public void initClient() {
+        var key = getKey();
+        AcademyCraftConfig.registerTypeHandler(key, Client.Config.Action.INSTANCE);
+        Client.CONFIG = AcademyCraftClient.Config.INSTANCE.getConfig(key);
+
+        InputSystem.addKeyBinding(Client.KEY_NAME_START, Client.CONFIG.getKeyBinding(
+                Client.KEY_NAME_START,
+                InputSystem.combo(
+                        InputSystem.InputType.KEYBOARD,
+                        InputConstants.KEY_M,
+                        InputConstants.PRESS,
+                        0
+                )
+        ), ctx -> Client.start());
+        InputSystem.addKeyBinding(Client.KEY_NAME_STOP, Client.CONFIG.getKeyBinding(
+                Client.KEY_NAME_STOP,
+                InputSystem.combo(
+                        InputSystem.InputType.KEYBOARD,
+                        InputConstants.KEY_M,
+                        InputConstants.RELEASE,
+                        0
+                )
+        ), ctx -> Client.stop());
+    }
+
+    @Override
+    public void initServer(MinecraftServerContext context) {
+        MisakaNetworkServer.NETWORK_MANAGER.register(Server.class);
+    }
+
     public enum HarvestMode {
         AUTO_SMELT,
         FORTUNE_III,
@@ -481,35 +267,233 @@ public final class MiningBeam extends Skill {
         }
     }
 
-    @PacketTarget(ThreadType.SERVER)
-    public static final class StartPacket extends Packet<ServerGamePacketListenerImpl, StartPacket> {
+    public static final class Client {
+        public static final AbilitySystemClient.SkillInfo SKILL_INFO = AbilitySystemClient.addSkillInfo(
+                AbilityCategories.MELTDOWNER.get(),
+                new AbilitySystemClient.SkillInfo(
+                        Skills.MINING_BEAM.get(),
+                        List.of(SingleHighSpeedElectronBeam.Client.SKILL_INFO),
+                        R.textures.mining_beam_icon,
+                        75,
+                        75
+                )
+        );
+        public static final String KEY_NAME_START = SkillNames.MINING_BEAM + "_start";
+        public static final String KEY_NAME_STOP = SkillNames.MINING_BEAM + "_stop";
+        public static Config CONFIG = new Config();
+
+        public static void start() {
+            if (!AbilitySystemClient.canUseSkill(Skills.MINING_BEAM.get())) return;
+            MisakaNetworkClient.send(StartPacket.INSTANCE);
+        }
+
+        public static void stop() {
+            MisakaNetworkClient.send(StopPacket.INSTANCE);
+        }
+
+        public static class Config extends KeyBindingConfig {
+            public static final class Action implements TypeHandler<Config> {
+                public static final TypeHandler<Config> INSTANCE = new Action();
+
+                private Action() {
+                }
+
+                @Override
+                public Config getDefault() {
+                    return new Config();
+                }
+
+                @Override
+                public Class<Config> getTypeClass() {
+                    return Config.class;
+                }
+            }
+        }
+    }
+
+    public static final class Server {
+        private static final Map<Player, Context> CONTEXT_MAP = createContextMap();
+
+        @SubscribePacket
+        public static void handleStart(StartPacket packet, ServerReceiveContext received) {
+            var player = received.player();
+            var skill = Skills.MINING_BEAM.get();
+            if (!skill.isEnabled(player) || CONTEXT_MAP.containsKey(player)) return;
+            var context = new Context(player);
+            CONTEXT_MAP.put(player, context);
+            AbilitySystemServer.registerContext(context);
+            skill.reportTrigger(player);
+            SkillSounds.MINING_BEAM_ON.play(player);
+            AbilityCastPresentation.setLoopPose(player, SkillCastPoseId.MELT_CANNON_CHARGE, MiningBeam.class, true);
+        }
+
+        @SubscribePacket
+        public static void handleStop(StopPacket packet, ServerReceiveContext received) {
+            var player = received.player();
+            var context = CONTEXT_MAP.get(player);
+            if (context != null) context.end();
+        }
+    }
+
+    public static final class Context extends ServerContext {
+        private final ServerLevel initialLevel;
+        private final int proficiencyMilestone;
+        private final float maximumLength;
+        private final float breakRadius;
+        private final HighSpeedElectronBeam visual;
+        private final ContinuousReflectionSession reflectionSession = new ContinuousReflectionSession();
+        private boolean ended;
+        private int ticks;
+        private float currentLength;
+
+        private Context(ServerPlayer player) {
+            super(player);
+            initialLevel = player.level();
+            proficiencyMilestone = Skills.MINING_BEAM.get().getEffectiveProficiencyMilestone(player);
+            maximumLength = Skills.MINING_BEAM.get().scaledRange(player,
+                    proficiencyMilestone >= 2 ? 56.0f : MAX_LENGTH);
+            breakRadius = proficiencyMilestone >= 2 ? BREAK_RADIUS * 1.2f : BREAK_RADIUS;
+            currentLength = maximumLength;
+            visual = ContinuousBeam.spawnFromMainHand(initialLevel, player, 1.0f, maximumLength);
+            ContinuousBeam.followFromEye(player, visual, currentLength);
+        }
+
+        @SubscribeEvent
+        public void onTick(ServerTickEvent.Pre ignored) {
+            var skill = Skills.MINING_BEAM.get();
+            if (player.level() != initialLevel
+                    || !skill.isEnabled(player)
+                    || !player.isAlive()
+                    || player.hasDisconnected()) {
+                end();
+                return;
+            }
+
+            ticks++;
+            skill.reportActivity(player, false);
+            SkillSounds.MINING_BEAM_LOOP.loop(player);
+            if (!ContinuousBeam.followFromEye(player, visual, currentLength)) {
+                end();
+                return;
+            }
+            var start = visual.position();
+            if (ticks % CP_INTERVAL_TICKS == 0
+                    && !skill.executeContinuous(player, (_, _) -> {
+            }, false)) {
+                end();
+                return;
+            }
+
+            var breakTick = ticks % BREAK_INTERVAL_TICKS == 0;
+            var damageTick = ticks % DAMAGE_INTERVAL_TICKS == 0;
+            var destroyBlocks = DestroyBlocksSetting.canDestroyBlocks(
+                    player,
+                    Skills.MINING_BEAM.get()
+            );
+            if (breakTick) {
+                var result = LevelUtil.destroyBlocksAlongPath(
+                        initialLevel,
+                        start,
+                        start.add(player.getLookAngle().scale(maximumLength)),
+                        breakRadius,
+                        SkillTuning.miningLevel(initialLevel, Skills.MINING_BEAM.get()),
+                        true,
+                        true,
+                        true,
+                        true,
+                        player
+                );
+                currentLength = (float) result.getValue().doubleValue();
+                visual.setBeamLength(currentLength);
+            }
+
+            var system = AbilitySystemServer.getSystem(player);
+            var damage = calculateDamage(
+                    system.getPlayerAbilityPowerMultiplier(player.getUUID()),
+                    system.getPlayerDamageMultiplier(player.getUUID())
+            );
+            var end = start.add(player.getLookAngle().scale(currentLength));
+            var payload = LinearAttackPayload.builder(
+                            player,
+                            skill,
+                            SkillDamageSource.of(player, skill),
+                            skill.scaledRange(player,
+                                    proficiencyMilestone >= 2 ? DAMAGE_RADIUS * 1.2f : DAMAGE_RADIUS)
+                    )
+                    .targetFilter(MiningBeam::canDamageEntity)
+                    .damage(_ -> damage)
+                    .build();
+            var attack = ContinuousBeamReflection.resolve(
+                    initialLevel,
+                    new LinearSegment(start, end),
+                    payload,
+                    reflectionSession,
+                    ticks,
+                    DAMAGE_INTERVAL_TICKS,
+                    damageTick
+            );
+
+            if (breakTick && destroyBlocks) {
+                skill.reportActivity(player, true);
+                attack = attack.limitOutboundLength(executeMiningSegment(initialLevel, attack.outbound(), breakRadius, false, player, player));
+            }
+            LinearAttackExecutor.SegmentExecutionResult outboundResult = null;
+            if (damageTick) {
+                outboundResult = LinearAttackExecutor.executeOutbound(initialLevel, attack, payload);
+            }
+            if (attack.isRedirected()) {
+                var returnSegment = attack.returnSegment().orElseThrow();
+                var returnLength = executeMiningSegment(
+                        initialLevel, returnSegment, breakRadius, !(breakTick && destroyBlocks),
+                        attack.reflectionCandidate().orElseThrow().terrainActor(player), player);
+                attack = attack.limitReturnLength(returnLength);
+            }
+            updateVisual(attack);
+            if (damageTick) {
+                LinearAttackExecutor.executeReturn(initialLevel, attack, payload, outboundResult);
+            }
+        }
+
+        private void updateVisual(ResolvedLinearAttack attack) {
+            if (attack.isRedirected()) {
+                var returnSegment = attack.returnSegment().orElseThrow();
+                visual.setReflection(
+                        (float) attack.outbound().length(),
+                        (float) attack.returnVisualLength(),
+                        returnSegment.direction()
+                );
+            } else visual.clearReflection();
+        }
+
+        private void end() {
+            if (ended) return;
+            unregister();
+        }
+
+        @Override
+        protected void onUnregistered() {
+            ended = true;
+            Server.CONTEXT_MAP.remove(player, this);
+            AbilityCastPresentation.setLoopPose(player, SkillCastPoseId.MELT_CANNON_CHARGE, MiningBeam.class, false);
+            SkillSounds.MINING_BEAM_LOOP.stop(player);
+            SkillSounds.MINING_BEAM_STOP.play(player);
+            ContinuousBeam.kill(visual);
+        }
+    }
+
+    public static final class StartPacket implements Serverbound {
         public static final StartPacket INSTANCE = new StartPacket();
         public static final StreamCodec<ByteBuf, StartPacket> CODEC = StreamCodec.unit(INSTANCE);
 
         private StartPacket() {
         }
-
-        @Override
-        public PacketType<ServerGamePacketListenerImpl, StartPacket> getPacketType() {
-            return PacketTypes.MINING_BEAM_START.get();
-        }
     }
 
-    @PacketTarget(ThreadType.SERVER)
-    public static final class StopPacket extends Packet<ServerGamePacketListenerImpl, StopPacket> {
+    public static final class StopPacket implements Serverbound {
         public static final StopPacket INSTANCE = new StopPacket();
         public static final StreamCodec<ByteBuf, StopPacket> CODEC = StreamCodec.unit(INSTANCE);
 
         private StopPacket() {
         }
-
-        @Override
-        public PacketType<ServerGamePacketListenerImpl, StopPacket> getPacketType() {
-            return PacketTypes.MINING_BEAM_STOP.get();
-        }
-    }
-
-    public static boolean canDamageEntity(Entity entity) {
-        return !(entity instanceof ItemEntity) && !(entity instanceof ExperienceOrb);
     }
 }

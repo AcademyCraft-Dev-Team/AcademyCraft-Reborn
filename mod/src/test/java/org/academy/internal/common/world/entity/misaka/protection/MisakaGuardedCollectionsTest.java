@@ -234,7 +234,8 @@ class MisakaGuardedCollectionsTest {
         class CountingMap extends Int2ObjectLinkedOpenHashMap<String> {
             int keyReads;
 
-            @Override public IntSortedSet keySet() {
+            @Override
+            public IntSortedSet keySet() {
                 keyReads++;
                 return super.keySet();
             }

@@ -34,7 +34,8 @@ public record VectorDeliveryBody(ServerLevel level, CaptureTarget backend, Struc
                     && backend.writeCell(ref, BlockPos.ZERO, state) != StructureWriteResult.APPLIED) {
                 throw new IllegalStateException("Cannot write the vector delivery block");
             }
-            if (!backend.finalizeTarget(ref, seed, List.of(seed))) throw new IllegalStateException("Cannot create physical block");
+            if (!backend.finalizeTarget(ref, seed, List.of(seed)))
+                throw new IllegalStateException("Cannot create physical block");
             var access = StructureBackendRouter.orientationAccess(level, ref)
                     .orElseThrow(() -> new IllegalStateException("Vector delivery motion adapter is unavailable"));
             var initial = access.observe(level, ref)
@@ -48,6 +49,10 @@ public record VectorDeliveryBody(ServerLevel level, CaptureTarget backend, Struc
         } finally {
             if (!published) backend.releaseEmpty(ref);
         }
+    }
+
+    public static StructurePose pose(Vec3 center) {
+        return StructurePose.identity(center.subtract(0.5, 0.5, 0.5));
     }
 
     private boolean move(Vec3 center) {
@@ -66,10 +71,6 @@ public record VectorDeliveryBody(ServerLevel level, CaptureTarget backend, Struc
 
         var velocity = displacement.scale(20).subtract(observed.body().freeAcceleration().scale(0.025));
         return motion.applyMotion(level, observed, velocity, Vec3.ZERO);
-    }
-
-    public static StructurePose pose(Vec3 center) {
-        return StructurePose.identity(center.subtract(0.5, 0.5, 0.5));
     }
 
     public boolean retire() {

@@ -6,11 +6,6 @@ import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 
 public final class VfxLayers {
-    @FunctionalInterface
-    public interface Registry {
-        void register(String name, byte id);
-    }
-
     private static final Map<String, Byte> IDS = new ConcurrentHashMap<>();
 
     private VfxLayers() {
@@ -34,5 +29,10 @@ public final class VfxLayers {
 
     public static void clear() {
         IDS.clear();
+    }
+
+    @FunctionalInterface
+    public interface Registry {
+        void register(String name, byte id);
     }
 }

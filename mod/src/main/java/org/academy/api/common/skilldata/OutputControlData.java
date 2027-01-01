@@ -19,6 +19,10 @@ public final class OutputControlData extends SkillData {
     @SerializedName("jumpHeight")
     private float jumpHeight = 1.0f;
 
+    private static float clamp(float value, float min, float max) {
+        return Float.isFinite(value) ? Mth.clamp(value, min, max) : 1.0f;
+    }
+
     @Override
     public Identifier getType() {
         return ID;
@@ -51,9 +55,5 @@ public final class OutputControlData extends SkillData {
 
     public void setJumpHeight(float jumpHeight) {
         this.jumpHeight = clamp(jumpHeight, 0.0f, 1.0f);
-    }
-
-    private static float clamp(float value, float min, float max) {
-        return Float.isFinite(value) ? Mth.clamp(value, min, max) : 1.0f;
     }
 }

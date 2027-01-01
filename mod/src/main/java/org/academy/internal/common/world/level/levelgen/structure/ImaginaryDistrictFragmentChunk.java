@@ -7,14 +7,13 @@ import net.minecraft.core.BlockPos;
 import java.util.Set;
 
 public record ImaginaryDistrictFragmentChunk(BlockPos origin, Set<BlockPos> poolCells, Set<BlockPos> protectedCells) {
-    private static final Codec<Set<BlockPos>> POSITIONS = BlockPos.CODEC.listOf()
-            .xmap(Set::copyOf, cells -> cells.stream().sorted().toList());
-
     public static final Codec<ImaginaryDistrictFragmentChunk> CODEC = RecordCodecBuilder.create(instance -> instance.group(
             BlockPos.CODEC.fieldOf("origin").forGetter(ImaginaryDistrictFragmentChunk::origin),
             POSITIONS.fieldOf("pool_cells").forGetter(ImaginaryDistrictFragmentChunk::poolCells),
             POSITIONS.optionalFieldOf("protected_cells", Set.of()).forGetter(ImaginaryDistrictFragmentChunk::protectedCells)
     ).apply(instance, ImaginaryDistrictFragmentChunk::new));
+    private static final Codec<Set<BlockPos>> POSITIONS = BlockPos.CODEC.listOf()
+            .xmap(Set::copyOf, cells -> cells.stream().sorted().toList());
 
     public ImaginaryDistrictFragmentChunk(BlockPos origin, Set<BlockPos> poolCells) {
         this(origin, poolCells, Set.of());

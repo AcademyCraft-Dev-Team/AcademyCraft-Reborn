@@ -1,7 +1,5 @@
 package org.academy.internal.common.ability.aeromanip.vfx;
 
-import org.jspecify.annotations.Nullable;
-import java.util.Map;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -9,6 +7,9 @@ import net.minecraft.world.phys.Vec3;
 import org.academy.AcademyCraft;
 import org.academy.api.common.vfx.PlanarSheetOrientation;
 import org.academy.internal.common.network.SpawnVfxGraphPacket;
+import org.jspecify.annotations.Nullable;
+
+import java.util.Map;
 
 public final class AeromanipVfx {
     private static final Vec3 UP = new Vec3(0, 1, 0);
@@ -67,17 +68,17 @@ public final class AeromanipVfx {
     }
 
     public static void blade(ServerLevel level, Vec3 origin, Vec3 direction,
-            Vec3 bladeRight, double length) {
+                             Vec3 bladeRight, double length) {
         blade(level, origin, direction, bladeRight, length, 5);
     }
 
     public static void blade(ServerLevel level, Vec3 origin, Vec3 direction,
-            Vec3 bladeRight, double length, double width) {
+                             Vec3 bladeRight, double length, double width) {
         blade(level, origin, direction, bladeRight, length, width, 1f);
     }
 
     public static void blade(ServerLevel level, Vec3 origin, @Nullable Vec3 direction,
-            @Nullable Vec3 bladeRight, double length, double width, float intensity) {
+                             @Nullable Vec3 bladeRight, double length, double width, float intensity) {
         var forward = direction != null && finite(direction) && direction.lengthSqr() > 1.0e-8
                 ? direction.normalize() : UP;
         var right = bladeRight != null && finite(bladeRight)
@@ -99,7 +100,7 @@ public final class AeromanipVfx {
     }
 
     private static void spawn(ServerLevel level, Identifier graph, Vec3 position,
-            @Nullable Vec3 direction, double scale, float lifetimeSeconds, float intensity) {
+                              @Nullable Vec3 direction, double scale, float lifetimeSeconds, float intensity) {
         var safeDirection = direction != null && direction.lengthSqr() > 1.0e-8
                 ? direction.normalize()
                 : UP;

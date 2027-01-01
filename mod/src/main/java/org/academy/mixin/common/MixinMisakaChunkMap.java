@@ -15,7 +15,10 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 @Mixin(ChunkMap.class)
 public abstract class MixinMisakaChunkMap {
-    @Shadow @Final @Mutable private Int2ObjectMap<Object> entityMap;
+    @Shadow
+    @Final
+    @Mutable
+    private Int2ObjectMap<Object> entityMap;
 
     @Inject(method = "<init>", at = @At("RETURN"))
     private void academy$guardMisakaTrackers(CallbackInfo ignoredCi) {

@@ -27,8 +27,8 @@ internal inline fun drawPaddedContent(
     val contentHeight = widget.height - lp.paddingTop - lp.paddingBottom
     if (contentWidth <= 0 || contentHeight <= 0) return
 
-    val alpha = (ARGB.alpha(tintColor) / 255.0f) * widget.getAbsoluteAlpha()
-    if (alpha <= 0) return
+    val alpha = ARGB.alpha(tintColor) / 255.0f
+    if (alpha <= 0 || context.accumulatedAlpha <= 0f) return
 
     context.pose().pushPose()
     context.pose().translate(lp.paddingLeft, lp.paddingTop)

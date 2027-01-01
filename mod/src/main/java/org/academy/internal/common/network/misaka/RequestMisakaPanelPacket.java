@@ -2,24 +2,19 @@ package org.academy.internal.common.network.misaka;
 
 import io.netty.buffer.ByteBuf;
 import net.minecraft.network.codec.StreamCodec;
-import net.minecraft.server.network.ServerGamePacketListenerImpl;
-import org.academy.internal.common.network.PacketTypes;
 import org.academy.internal.common.world.entity.misaka.InteractionGate;
 import org.academy.internal.common.world.entity.misaka.MisakaInteractionFeedback;
 import org.academy.internal.common.world.entity.misaka.MisakaSisterEntity;
 import org.academy.internal.server.misaka.MisakaPanelSupport;
 import org.misaka.MisakaNetworkServer;
-import org.misaka.api.common.network.ThreadType;
-import org.misaka.api.common.network.annotation.PacketTarget;
 import org.misaka.api.common.network.annotation.SubscribePacket;
-import org.misaka.api.common.network.packet.Packet;
-import org.misaka.api.common.network.packet.PacketType;
+import org.misaka.api.common.network.packet.Serverbound;
+import org.misaka.api.server.network.ServerReceiveContext;
 
 import java.util.UUID;
 
-@PacketTarget(ThreadType.SERVER)
 public final class RequestMisakaPanelPacket
-        extends Packet<ServerGamePacketListenerImpl, RequestMisakaPanelPacket> {
+        implements Serverbound {
     public static final StreamCodec<ByteBuf, RequestMisakaPanelPacket> CODEC = StreamCodec.composite(
             MisakaPacketCodecs.UUID_STREAM_CODEC,
             RequestMisakaPanelPacket::entityUuid,
@@ -33,10 +28,6 @@ public final class RequestMisakaPanelPacket
         this.entityUuid = entityUuid;
     }
 
-    public UUID entityUuid() {
-        return entityUuid;
-    }
-
     public static synchronized void initServer() {
         if (serverInitialized) {
             return;
@@ -45,9 +36,8 @@ public final class RequestMisakaPanelPacket
         MisakaNetworkServer.NETWORK_MANAGER.register(Server.class);
     }
 
-    @Override
-    public PacketType<ServerGamePacketListenerImpl, RequestMisakaPanelPacket> getPacketType() {
-        return PacketTypes.REQUEST_MISAKA_PANEL.get();
+    public UUID entityUuid() {
+        return entityUuid;
     }
 
     public static final class Server {
@@ -55,8 +45,8 @@ public final class RequestMisakaPanelPacket
         }
 
         @SubscribePacket
-        public static void handle(RequestMisakaPanelPacket packet) {
-            var player = packet.getPacketListener().getPlayer();
+        public static void handle(RequestMisakaPanelPacket packet, ServerReceiveContext received) {
+            var player = received.player();
             var session = MisakaPanelSupport.load(player, packet.entityUuid());
             if (session == null) {
                 return;

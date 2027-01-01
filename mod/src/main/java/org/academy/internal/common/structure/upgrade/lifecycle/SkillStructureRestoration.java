@@ -18,16 +18,7 @@ import org.academy.internal.common.structure.StructureBackendRouter;
 import org.academy.internal.common.structure.upgrade.control.StructureRestSupport;
 import org.jspecify.annotations.Nullable;
 
-import java.util.ArrayDeque;
-import java.util.Comparator;
-import java.util.ConcurrentModificationException;
-import java.util.Deque;
-import java.util.HashMap;
-import java.util.IdentityHashMap;
-import java.util.Iterator;
-import java.util.Map;
-import java.util.PriorityQueue;
-import java.util.Set;
+import java.util.*;
 
 @EventBusSubscriber
 public final class SkillStructureRestoration {
@@ -37,7 +28,8 @@ public final class SkillStructureRestoration {
     private static final StructureGridRestoration.Options OPTIONS = new StructureGridRestoration.Options(
             StructureGridRestoration.Alignment.UPRIGHT_NEAREST_YAW);
 
-    private SkillStructureRestoration() {}
+    private SkillStructureRestoration() {
+    }
 
     public static void activity(MinecraftServer server, StructureRef reference) {
         var state = SERVERS.get(server);
@@ -45,8 +37,6 @@ public final class SkillStructureRestoration {
         var candidate = state.candidates.get(stable(reference));
         if (candidate != null) candidate.rest.reset();
     }
-
-    public record Statistics(int tracked, long observations, long attempts, long restored) {}
 
     public static Statistics statistics(MinecraftServer server) {
         var state = SERVERS.get(server);
@@ -101,7 +91,7 @@ public final class SkillStructureRestoration {
     }
 
     static @Nullable ResourceKey<Level> nextRecoveryLevel(Deque<ResourceKey<Level>> pending,
-                                                         Set<ResourceKey<Level>> loadedLevels) {
+                                                          Set<ResourceKey<Level>> loadedLevels) {
         while (!pending.isEmpty()) {
             var dimension = pending.removeFirst();
             if (loadedLevels.contains(dimension)) return dimension;
@@ -126,7 +116,10 @@ public final class SkillStructureRestoration {
                     state.due.add(candidate);
                 }
             }
-            if (!state.discovery.hasNext()) { state.discovery = null; state.nextDiscovery = tick + 20; }
+            if (!state.discovery.hasNext()) {
+                state.discovery = null;
+                state.nextDiscovery = tick + 20;
+            }
         } catch (ConcurrentModificationException changed) {
 
             state.discovery = null;
@@ -137,7 +130,10 @@ public final class SkillStructureRestoration {
                                    StructureRestSettings settings, long tick, boolean mayRequest) {
         candidate.nextTick = tick + settings.checkIntervalTicks();
         var metadata = LiveStructureProvenance.metadata(server, candidate.reference).orElse(null);
-        if (metadata == null) { state.candidates.remove(candidate.reference); return false; }
+        if (metadata == null) {
+            state.candidates.remove(candidate.reference);
+            return false;
+        }
         var policy = metadata.restorePolicy();
         if (!policy.id().equals(MarkedGridRestoration.POLICY_ID) || policy.version() != 1
                 || !policy.parameters().isEmpty()) {
@@ -146,10 +142,16 @@ public final class SkillStructureRestoration {
         }
         var host = server.getLevel(ResourceKey.create(Registries.DIMENSION, candidate.reference.dimension()));
         var reference = host == null ? null : LiveStructureProvenance.liveReference(server, candidate.reference).orElse(null);
-        if (reference == null) { defer(candidate, tick + settings.retryTicks(), "activation_unavailable"); return false; }
+        if (reference == null) {
+            defer(candidate, tick + settings.retryTicks(), "activation_unavailable");
+            return false;
+        }
         var access = StructureBackendRouter.orientationAccess(host, reference).orElse(null);
         var rest = access == null ? null : access.observeRest(host, reference).orElse(null);
-        if (rest == null) { defer(candidate, tick + settings.retryTicks(), "body_unavailable"); return false; }
+        if (rest == null) {
+            defer(candidate, tick + settings.retryTicks(), "body_unavailable");
+            return false;
+        }
         state.observations++;
         boolean controlled = StructureRestorationActivity.controlBusy(host, reference, rest.runtimeId())
                 || MarkedGridRestoration.INSTANCE.busy(host, reference);
@@ -162,7 +164,11 @@ public final class SkillStructureRestoration {
             candidate.detail = controlled ? "controlled_or_busy" : "observing_rest";
             return false;
         }
-        if (!mayRequest) { candidate.detail = "waiting_budget"; candidate.nextTick = tick + 1; return false; }
+        if (!mayRequest) {
+            candidate.detail = "waiting_budget";
+            candidate.nextTick = tick + 1;
+            return false;
+        }
 
         var body = access.observe(host, reference).orElse(null);
         if (body == null || !body.runtimeId().equals(rest.runtimeId()) || body.contentRevision() != rest.contentRevision()
@@ -204,11 +210,18 @@ public final class SkillStructureRestoration {
         return new StructureRef(reference.id(), reference.dimension(), reference.backend(), 0);
     }
 
-    @SubscribeEvent public static void stopping(ServerStoppingEvent event) {
+    @SubscribeEvent
+    public static void stopping(ServerStoppingEvent event) {
         SERVERS.computeIfAbsent(event.getServer(), ignored -> new State()).stopping = true;
     }
 
-    @SubscribeEvent public static void stopped(ServerStoppedEvent event) { SERVERS.remove(event.getServer()); }
+    @SubscribeEvent
+    public static void stopped(ServerStoppedEvent event) {
+        SERVERS.remove(event.getServer());
+    }
+
+    public record Statistics(int tracked, long observations, long attempts, long restored) {
+    }
 
     private static final class State {
         final Map<StructureRef, Candidate> candidates = new HashMap<>();
@@ -225,6 +238,10 @@ public final class SkillStructureRestoration {
         final StructureRestTracker rest = new StructureRestTracker();
         long nextTick;
         String detail = "observing_rest";
-        Candidate(StructureRef reference, long nextTick) { this.reference = reference; this.nextTick = nextTick; }
+
+        Candidate(StructureRef reference, long nextTick) {
+            this.reference = reference;
+            this.nextTick = nextTick;
+        }
     }
 }

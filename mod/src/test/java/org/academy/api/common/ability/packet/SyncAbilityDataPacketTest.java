@@ -7,9 +7,27 @@ import org.junit.jupiter.api.Test;
 
 import java.util.List;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.*;
 
 class SyncAbilityDataPacketTest {
+    @Test
+    void comparesVisibleResourcesAndDetachedOccupationSnapshots() {
+        var data = AbilityData.builder().maxCP(300).availableCP(125).currMP(1).maxMP(10).build();
+        var occupation = new AbilityData.CpOccupationData(2, 5, "fixture:active", false);
+        var snapshot = new SyncAbilityDataPacket(data.copyWithMaxCP(300), 1, List.of(occupation));
+        assertTrue(snapshot.sameState(new SyncAbilityDataPacket(data, 1, List.of(occupation))));
+        assertFalse(snapshot.sameState(new SyncAbilityDataPacket(data, 0.5f, List.of(occupation))));
+        assertFalse(snapshot.sameState(new SyncAbilityDataPacket(data, 1, List.of())));
+        data.setAbilityExp(0.001f);
+        assertFalse(snapshot.sameState(new SyncAbilityDataPacket(data, 1, List.of(occupation))));
+        data.setAbilityExp(0);
+        data.setCurrMP(2);
+        assertFalse(snapshot.sameState(new SyncAbilityDataPacket(data, 1, List.of(occupation))));
+        data.setCurrMP(1);
+        var advanced = new AbilityData.CpOccupationData(2, 4, "fixture:active", false);
+        assertFalse(snapshot.sameState(new SyncAbilityDataPacket(data, 1, List.of(advanced))));
+    }
+
     @Test
     void summarizesTimedOccupationsBySkill() {
         var summaries = SyncAbilityDataPacket.summarizeOccupations(List.of(

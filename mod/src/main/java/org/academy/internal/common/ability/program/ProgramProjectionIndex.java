@@ -45,7 +45,8 @@ public final class ProgramProjectionIndex {
     private static final Map<ServerPlayer, Map<Class<?>, UUID>> DISTANT_START = new WeakHashMap<>();
     private static final Budget BUDGET = new Budget();
 
-    private ProgramProjectionIndex() {}
+    private ProgramProjectionIndex() {
+    }
 
     @SubscribeEvent
     public static void join(EntityJoinLevelEvent event) {
@@ -168,7 +169,7 @@ public final class ProgramProjectionIndex {
     }
 
     public static void distant(ServerPlayer actor, ServerLevel level, Vec3 center, double inner, double outer,
-                        Predicate<Entity> acceptMore) {
+                               Predicate<Entity> acceptMore) {
         distant(actor, level, center, inner, outer, Entity.class, acceptMore);
     }
 
@@ -178,7 +179,7 @@ public final class ProgramProjectionIndex {
     }
 
     public static void distant(ServerPlayer actor, ServerLevel level, Vec3 center, double inner, double outer,
-                        Class<?> type, Predicate<Entity> acceptMore) {
+                               Class<?> type, Predicate<Entity> acceptMore) {
         if (!ProgramSpacePolicy.canProject(actor)) return;
         var group = group(type);
         var index = BY_CLASS.getOrDefault(group, LOADED);
@@ -198,9 +199,14 @@ public final class ProgramProjectionIndex {
         else starts.remove(group);
     }
 
-    record Page(List<ProgramFactor> values, String cursor) {}
-    record Filter(@Nullable Identifier dimension, @Nullable Identifier type) {}
-    record Cursor(Filter filter, @Nullable UUID last) {}
+    record Page(List<ProgramFactor> values, String cursor) {
+    }
+
+    record Filter(@Nullable Identifier dimension, @Nullable Identifier type) {
+    }
+
+    record Cursor(Filter filter, @Nullable UUID last) {
+    }
 
     static final class Cursors {
         private final LinkedHashMap<String, Cursor> values = new LinkedHashMap<>();

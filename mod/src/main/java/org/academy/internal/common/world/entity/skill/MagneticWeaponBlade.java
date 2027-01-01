@@ -85,6 +85,18 @@ public final class MagneticWeaponBlade extends RenderOnlyEntity {
         return MagneticWeaponBladeMotion.idlePosition(owner.position(), owner.getYRot(), owner.tickCount);
     }
 
+    private static @Nullable Vec3 unpackVec3(byte @Nullable [] bytes) {
+        if (bytes == null || bytes.length < 24) return null;
+        var buffer = new FriendlyByteBuf(Unpooled.wrappedBuffer(bytes));
+        try {
+            return new Vec3(buffer.readDouble(), buffer.readDouble(), buffer.readDouble());
+        } catch (Exception exception) {
+            return null;
+        } finally {
+            buffer.release();
+        }
+    }
+
     @Override
     protected InterpolationHandler createInterpolationHandler() {
         return LinearInterpolationHandler.create(this);
@@ -182,12 +194,12 @@ public final class MagneticWeaponBlade extends RenderOnlyEntity {
         return new MagneticWeaponBladeMotion.Timing(entityData.get(STRIKE_TICKS), entityData.get(RETURN_TICKS));
     }
 
-    public void setAttackElapsed(int elapsed) {
-        entityData.set(ATTACK_ELAPSED, elapsed);
-    }
-
     public int getAttackElapsed() {
         return entityData.get(ATTACK_ELAPSED);
+    }
+
+    public void setAttackElapsed(int elapsed) {
+        entityData.set(ATTACK_ELAPSED, elapsed);
     }
 
     public boolean isAttacking() {
@@ -405,17 +417,5 @@ public final class MagneticWeaponBlade extends RenderOnlyEntity {
         }
         return MagneticWeaponBladeMotion.idleTransform(
                 MagneticWeaponBladeMotion.idlePosition(position(), getYRot(), tickCount + partialTick));
-    }
-
-    private static @Nullable Vec3 unpackVec3(byte @Nullable [] bytes) {
-        if (bytes == null || bytes.length < 24) return null;
-        var buffer = new FriendlyByteBuf(Unpooled.wrappedBuffer(bytes));
-        try {
-            return new Vec3(buffer.readDouble(), buffer.readDouble(), buffer.readDouble());
-        } catch (Exception exception) {
-            return null;
-        } finally {
-            buffer.release();
-        }
     }
 }

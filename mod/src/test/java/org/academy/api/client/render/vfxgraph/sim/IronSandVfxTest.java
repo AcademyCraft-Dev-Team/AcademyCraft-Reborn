@@ -14,6 +14,48 @@ import java.nio.charset.StandardCharsets;
 import static org.junit.jupiter.api.Assertions.*;
 
 class IronSandVfxTest {
+    private static float maxHeight(VfxSystemSimulator sim) {
+        float y = 0;
+        for (var i = 0; i < sim.buffer().count(); i++) y = Math.max(y, sim.buffer().positionY(i));
+        return y;
+    }
+
+    private static void at(VfxSystemSimulator sim, float time) {
+        sim.setLiveParam("time", Value.of(time));
+        sim.step(0);
+    }
+
+    @Test
+    void changingSeedAndRestoringBudgetMatchesFreshGrains() throws Exception {
+        var reused = load("cloud");
+        at(reused, .08f);
+        reused.buffer().setSpawnLimit(33);
+        reused.setLiveParam("seed", Value.of(818f));
+        at(reused, .15f);
+        assertEquals(33, reused.buffer().count());
+        reused.buffer().setSpawnLimit(10000);
+        var fresh = load("cloud");
+        for (var sim : new VfxSystemSimulator[]{reused, fresh}) {
+            sim.setLiveParam("seed", Value.of(818f));
+            sim.setLiveParam("detail", Value.of(.75f));
+            sim.setLiveParam("grain_size", Value.of(.33f));
+            at(sim, .32f);
+        }
+        var expected = fresh.buffer();
+        var actual = reused.buffer();
+        assertEquals(4200, actual.count());
+        assertEquals(expected.count(), actual.count());
+        for (int i = 0; i < actual.count(); i++) {
+            assertEquals(expected.positionX(i), actual.positionX(i));
+            assertEquals(expected.positionY(i), actual.positionY(i));
+            assertEquals(expected.positionZ(i), actual.positionZ(i));
+            assertEquals(expected.rotation(i), actual.rotation(i));
+            assertEquals(expected.size(i), actual.size(i));
+            assertEquals(expected.colorR(i), actual.colorR(i));
+            assertEquals(expected.alpha(i), actual.alpha(i));
+        }
+    }
+
     @Test
     void denseDefenseRemainsAtTheFeetOnACompactRingWithoutAccumulation() throws Exception {
         var sim = load("defense");
@@ -93,12 +135,6 @@ class IronSandVfxTest {
         assertTrue(maxHeight(sim) < 0.4, "The shield must still start at the ground ring");
     }
 
-    private static float maxHeight(VfxSystemSimulator sim) {
-        float y = 0;
-        for (var i = 0; i < sim.buffer().count(); i++) y = Math.max(y, sim.buffer().positionY(i));
-        return y;
-    }
-
     private VfxSystemSimulator load(String name) throws Exception {
         var metadata = new SimpleNodeRegistry();
         var blocks = new VfxBlockRegistry();
@@ -109,10 +145,5 @@ class IronSandVfxTest {
                     new InputStreamReader(stream, StandardCharsets.UTF_8)).getAsJsonObject());
             return new VfxSystemSimulator(system, blocks, 42, system.parameters());
         }
-    }
-
-    private static void at(VfxSystemSimulator sim, float time) {
-        sim.setLiveParam("time", Value.of(time));
-        sim.step(0);
     }
 }

@@ -2,7 +2,6 @@ package org.academy.internal.server.damage;
 
 import net.minecraft.world.entity.LivingEntity;
 import org.academy.api.server.ability.VectorGuardActions;
-import org.academy.internal.server.damage.DefenseFeedbackSuppressionRuntime;
 
 public final class DefenseFeedbackSuppression {
     public static final int DEFAULT_TICKS = 2;

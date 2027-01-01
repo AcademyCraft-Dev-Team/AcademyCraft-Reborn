@@ -18,8 +18,14 @@ import java.util.UUID;
 
 @Mixin(EntityLookup.class)
 public abstract class MixinMisakaEntityLookup<T extends EntityAccess> {
-    @Shadow @Final @Mutable private Int2ObjectMap<T> byId;
-    @Shadow @Final @Mutable private Map<UUID, T> byUuid;
+    @Shadow
+    @Final
+    @Mutable
+    private Int2ObjectMap<T> byId;
+    @Shadow
+    @Final
+    @Mutable
+    private Map<UUID, T> byUuid;
 
     @Inject(method = "<init>", at = @At("RETURN"))
     private void academy$guardMisakaLookupStorage(CallbackInfo ignoredCi) {

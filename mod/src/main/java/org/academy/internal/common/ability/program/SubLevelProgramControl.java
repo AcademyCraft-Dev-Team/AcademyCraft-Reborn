@@ -49,6 +49,113 @@ public final class SubLevelProgramControl {
         this.reach = reach;
     }
 
+    static List<HighSpeedJetNozzle> ownedMountedNozzles(
+            ServerLevel level,
+            ServerPlayer player,
+            StructureRef reference
+    ) {
+        var found = new LinkedHashSet<HighSpeedJetNozzle>();
+        for (var nozzle : HighSpeedJet.Server.ownedNozzles(level, player)) {
+            if (!nozzle.isRemoved() && nozzle.structureMount().filter(mount -> mount.reference().equals(reference)).isPresent()) {
+                found.add(nozzle);
+            }
+        }
+        if (ProgramSpacePolicy.canProject(player)) {
+            for (var nozzle : HighSpeedJet.Server.projectedNozzles(player)) {
+                if (!nozzle.isRemoved() && nozzle.level() == level
+                        && nozzle.structureMount().filter(mount -> mount.reference().equals(reference)).isPresent()) {
+                    found.add(nozzle);
+                }
+            }
+            for (var nozzle : ProgramProjectionIndex.ownedNozzles(level, player)) {
+                if (nozzle.structureMount().filter(mount -> mount.reference().equals(reference)).isPresent()) {
+                    found.add(nozzle);
+                }
+            }
+        }
+        return List.copyOf(found);
+    }
+
+    static StructurePose requestedRotation(ProgramStructurePose pose) {
+        var axis = pose.axis();
+        var value = new Vec3(axis.x(), axis.y(), axis.z());
+        if (!Double.isFinite(value.lengthSqr()) || value.lengthSqr() <= 1.0e-12) {
+            throw new IllegalArgumentException("Structure rotation axis is invalid");
+        }
+        var normalized = value.normalize();
+        var halfAngle = Math.IEEEremainder(pose.angleRadians(), Math.PI * 2.0) * 0.5;
+        var sine = Math.sin(halfAngle);
+        return new StructurePose(Vec3.ZERO, normalized.x * sine, normalized.y * sine,
+                normalized.z * sine, Math.cos(halfAngle));
+    }
+
+    static boolean matchesAnchor(ProgramStructureControl control, ProgramStructureAnchor anchor) {
+        return anchor.structure().reference().equals(control.reference())
+                && anchor.structure().runtimeId().equals(control.structureRuntimeId());
+    }
+
+    @SubscribeEvent(priority = EventPriority.HIGH)
+    public static void onServerTick(ServerTickEvent.Post event) {
+        var server = event.getServer();
+        var iterator = DEADLINES.values().iterator();
+        while (iterator.hasNext()) {
+            var lease = iterator.next();
+            var control = lease.control();
+            var actor = server.getPlayerList().getPlayer(control.actorId());
+            if (actor == null || !actor.isAlive() || actor.hasDisconnected()
+                    || !actor.level().dimension().identifier().equals(control.reference().dimension())
+                    || actor.level().getGameTime() >= lease.expiresAt()) {
+                StructureDirectControl.release(control.reference(), control.controlId());
+                iterator.remove();
+            }
+        }
+        var jetIterator = JET_MOVES.values().iterator();
+        while (jetIterator.hasNext()) {
+            var move = jetIterator.next();
+            if (!move.tick()) {
+                boolean restore = move.owner().mayRestoreNozzles(move.control());
+                if (move.owner().player.level().getGameTime() < move.expiresAt()) {
+                    move.owner().withdrawLease(move.control());
+                }
+                if (restore) move.restoreNozzles();
+                jetIterator.remove();
+            }
+        }
+        var forceIterator = FORCE_MOVES.values().iterator();
+        while (forceIterator.hasNext()) {
+            var move = forceIterator.next();
+            if (!move.tick()) {
+                if (move.owner().player.level().getGameTime() < move.expiresAt()) {
+                    move.owner().withdrawLease(move.control());
+                }
+                forceIterator.remove();
+            }
+        }
+    }
+
+    @SubscribeEvent
+    public static void onServerStopped(ServerStoppedEvent ignored) {
+        DEADLINES.clear();
+        JET_MOVES.clear();
+        FORCE_MOVES.clear();
+    }
+
+    private static void stopJet(ProgramStructureControl control) {
+        var move = JET_MOVES.get(control.reference());
+        if (move != null && move.control().equals(control)) {
+            JET_MOVES.remove(control.reference());
+            if (move.owner().mayRestoreNozzles(control)) move.restoreNozzles();
+        }
+    }
+
+    private static ProgramStructureOperationResult rejected(String reason) {
+        return ProgramStructureOperationResult.rejected(reason);
+    }
+
+    private static ProgramStructureOperationResult completed(String detail, ProgramStructureControl control) {
+        return ProgramStructureOperationResult.completed(detail, control.reference());
+    }
+
     public Acquisition acquire(ProgramStructureReference structure) {
         var rejection = validateReference(structure);
         if (rejection != null) return new Acquisition(null, rejected(rejection));
@@ -170,7 +277,9 @@ public final class SubLevelProgramControl {
         kineticTiers.put(reference, tier);
     }
 
-    public int kineticTier(StructureRef reference) { return kineticTiers.getOrDefault(reference, 0); }
+    public int kineticTier(StructureRef reference) {
+        return kineticTiers.getOrDefault(reference, 0);
+    }
 
     public double magneticParticipationFactor(ProgramStructureReference structure) {
         return MagneticImbuement.active(player.level(), structure.reference())
@@ -238,33 +347,6 @@ public final class SubLevelProgramControl {
         return ownedMountedNozzles(player.level(), player, reference);
     }
 
-    static List<HighSpeedJetNozzle> ownedMountedNozzles(
-            ServerLevel level,
-            ServerPlayer player,
-            StructureRef reference
-    ) {
-        var found = new LinkedHashSet<HighSpeedJetNozzle>();
-        for (var nozzle : HighSpeedJet.Server.ownedNozzles(level, player)) {
-            if (!nozzle.isRemoved() && nozzle.structureMount().filter(mount -> mount.reference().equals(reference)).isPresent()) {
-                found.add(nozzle);
-            }
-        }
-        if (ProgramSpacePolicy.canProject(player)) {
-            for (var nozzle : HighSpeedJet.Server.projectedNozzles(player)) {
-                if (!nozzle.isRemoved() && nozzle.level() == level
-                        && nozzle.structureMount().filter(mount -> mount.reference().equals(reference)).isPresent()) {
-                    found.add(nozzle);
-                }
-            }
-            for (var nozzle : ProgramProjectionIndex.ownedNozzles(level, player)) {
-                if (nozzle.structureMount().filter(mount -> mount.reference().equals(reference)).isPresent()) {
-                    found.add(nozzle);
-                }
-            }
-        }
-        return List.copyOf(found);
-    }
-
     public ProgramStructureOperationResult rotate(ProgramStructureControl control, @Nullable ProgramStructurePose pose) {
         if (pose == null) return rejected("sublevel_pose_required");
         var rejection = validate(control);
@@ -273,24 +355,6 @@ public final class SubLevelProgramControl {
         var target = requestedRotation(pose);
         return SubLevelSkillSupport.rotateTo(player.level().getServer(), id, target)
                 ? completed("rotated", control) : rejected("sublevel_rotate_failed");
-    }
-
-    static StructurePose requestedRotation(ProgramStructurePose pose) {
-        var axis = pose.axis();
-        var value = new Vec3(axis.x(), axis.y(), axis.z());
-        if (!Double.isFinite(value.lengthSqr()) || value.lengthSqr() <= 1.0e-12) {
-            throw new IllegalArgumentException("Structure rotation axis is invalid");
-        }
-        var normalized = value.normalize();
-        var halfAngle = Math.IEEEremainder(pose.angleRadians(), Math.PI * 2.0) * 0.5;
-        var sine = Math.sin(halfAngle);
-        return new StructurePose(Vec3.ZERO, normalized.x * sine, normalized.y * sine,
-                normalized.z * sine, Math.cos(halfAngle));
-    }
-
-    static boolean matchesAnchor(ProgramStructureControl control, ProgramStructureAnchor anchor) {
-        return anchor.structure().reference().equals(control.reference())
-                && anchor.structure().runtimeId().equals(control.structureRuntimeId());
     }
 
     public ProgramStructureOperationResult launch(ProgramStructureControl control, Vec3 direction, double speed) {
@@ -321,7 +385,8 @@ public final class SubLevelProgramControl {
         var restored = SubLevelSkillSupport.staticize(player.level().getServer(), id, position, player, point -> reach.permitsPoint(player.level(), point));
         if (!restored.succeeded()) return rejected(restored.detail());
         for (var control : controls.values().stream()
-                .filter(value -> value.reference().equals(structure.reference())).toList()) release(control);
+                .filter(value -> value.reference().equals(structure.reference())).toList())
+            release(control);
         return ProgramStructureOperationResult.completed(restored.detail(), structure.reference());
     }
 
@@ -349,73 +414,11 @@ public final class SubLevelProgramControl {
         DEADLINES.put(control.controlId(), new LeaseDeadline(control, player.level().getGameTime() + LEASE_TICKS));
     }
 
-    @SubscribeEvent(priority = EventPriority.HIGH)
-    public static void onServerTick(ServerTickEvent.Post event) {
-        var server = event.getServer();
-        var iterator = DEADLINES.values().iterator();
-        while (iterator.hasNext()) {
-            var lease = iterator.next();
-            var control = lease.control();
-            var actor = server.getPlayerList().getPlayer(control.actorId());
-            if (actor == null || !actor.isAlive() || actor.hasDisconnected()
-                    || !actor.level().dimension().identifier().equals(control.reference().dimension())
-                    || actor.level().getGameTime() >= lease.expiresAt()) {
-                StructureDirectControl.release(control.reference(), control.controlId());
-                iterator.remove();
-            }
-        }
-        var jetIterator = JET_MOVES.values().iterator();
-        while (jetIterator.hasNext()) {
-            var move = jetIterator.next();
-            if (!move.tick()) {
-                boolean restore = move.owner().mayRestoreNozzles(move.control());
-                if (move.owner().player.level().getGameTime() < move.expiresAt()) {
-                    move.owner().withdrawLease(move.control());
-                }
-                if (restore) move.restoreNozzles();
-                jetIterator.remove();
-            }
-        }
-        var forceIterator = FORCE_MOVES.values().iterator();
-        while (forceIterator.hasNext()) {
-            var move = forceIterator.next();
-            if (!move.tick()) {
-                if (move.owner().player.level().getGameTime() < move.expiresAt()) {
-                    move.owner().withdrawLease(move.control());
-                }
-                forceIterator.remove();
-            }
-        }
-    }
-
-    @SubscribeEvent
-    public static void onServerStopped(ServerStoppedEvent ignored) {
-        DEADLINES.clear();
-        JET_MOVES.clear();
-        FORCE_MOVES.clear();
-    }
-
-    private static void stopJet(ProgramStructureControl control) {
-        var move = JET_MOVES.get(control.reference());
-        if (move != null && move.control().equals(control)) {
-            JET_MOVES.remove(control.reference());
-            if (move.owner().mayRestoreNozzles(control)) move.restoreNozzles();
-        }
-    }
-
     private boolean mayRestoreNozzles(ProgramStructureControl control) {
 
         return !StructureDirectControl.occupied(control.reference(), control.structureRuntimeId())
                 || StructureDirectControl.validate(player.level(), control.reference(), player, control.controlId())
                 == StructureDirectControl.Status.ACTIVE;
-    }
-
-    private static ProgramStructureOperationResult rejected(String reason) {
-        return ProgramStructureOperationResult.rejected(reason);
-    }
-
-    private static ProgramStructureOperationResult completed(String detail, ProgramStructureControl control) {
-        return ProgramStructureOperationResult.completed(detail, control.reference());
     }
 
     public record Acquisition(@Nullable ProgramStructureControl control, ProgramStructureOperationResult result) {
@@ -466,7 +469,8 @@ public final class SubLevelProgramControl {
                     != StructureDirectControl.Status.ACTIVE) return false;
             var motion = StructureDynamics.motion(player.level(), control.reference()).orElse(null);
             if (motion == null) return false;
-            if (!owner.reach.permitsPoint(player.level(), motion.pose().localToWorldPoint(motion.localCenterOfMass()))) return false;
+            if (!owner.reach.permitsPoint(player.level(), motion.pose().localToWorldPoint(motion.localCenterOfMass())))
+                return false;
             var directions = new ArrayList<Vec3>();
             var localCenter = Vec3.ZERO;
             for (var nozzle : previousTicks.keySet()) {

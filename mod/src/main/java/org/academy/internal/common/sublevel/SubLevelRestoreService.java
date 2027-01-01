@@ -156,7 +156,7 @@ public final class SubLevelRestoreService {
     }
 
     private static boolean migrateEntities(List<Entity> entities, PlotStorage storage, PlotPos plot,
-                                            ServerLevel host, BlockPos base, List<Moved> moved) {
+                                           ServerLevel host, BlockPos base, List<Moved> moved) {
         var layout = storage.layout();
         double originX = layout.chunkMinX(plot) * 16.0;
         double originZ = layout.chunkMinZ(plot) * 16.0;
@@ -202,13 +202,13 @@ public final class SubLevelRestoreService {
         return complete;
     }
 
-    private record Moved(Entity entity, ServerLevel level, Vec3 position, float yaw, float pitch) {
-    }
-
     private static boolean isMissingFromSection(ServerLevel level, Entity entity) {
         var manager = level.entityManager;
         var section = manager.sectionStorage.getSection(SectionPos.asLong(entity.blockPosition()));
         return section == null || section.getEntities().noneMatch(candidate -> candidate == entity);
+    }
+
+    private record Moved(Entity entity, ServerLevel level, Vec3 position, float yaw, float pitch) {
     }
 
     public record Result(int blocks, String detail) {

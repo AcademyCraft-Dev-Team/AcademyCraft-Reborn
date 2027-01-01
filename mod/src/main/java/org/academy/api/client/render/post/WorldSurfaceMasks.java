@@ -32,35 +32,10 @@ import org.joml.Matrix4f;
 import org.joml.Vector4f;
 import org.jspecify.annotations.Nullable;
 
-import java.util.ArrayList;
-import java.util.HashMap;
-import java.util.List;
-import java.util.Map;
-import java.util.Optional;
-import java.util.OptionalDouble;
+import java.util.*;
 import java.util.function.Consumer;
 
 public final class WorldSurfaceMasks {
-    private static final class EntityMaskStorage extends SubmitNodeStorage {
-        private final Map<Identifier, RenderType> materials = new HashMap<>();
-
-        @Override
-        public <S> void submitModel(Model<? super S> model, S state, PoseStack pose, RenderType type, int light,
-                                    int overlay, int color, @Nullable UvMapping uv, int outline) {
-            var texture = type.state.textures.get("Sampler0");
-            if (texture != null) {
-                type = materials.computeIfAbsent(texture.location(), id -> RenderType.create("academy_entity_mask",
-                        RenderSetup.builder(Render.RenderPipelines.LEVEL_POS_TEX_COLOR)
-                                .withTexture("Sampler0", id).createRenderSetup()));
-            }
-            super.submitModel(model, state, pose, type, light, overlay, color, uv, outline);
-        }
-    }
-
-    private record EntityDraw(EntityRenderState state, CameraRenderState camera, double x, double y, double z,
-                              Matrix4f pose, Matrix3f normal, boolean selected) {
-    }
-
     private static final List<EntityDraw> ENTITIES = new ArrayList<>();
     private static List<DirectionalArea> areas = List.of();
     private static @Nullable TextureTarget transparent, entities, selected;
@@ -68,7 +43,6 @@ public final class WorldSurfaceMasks {
     private static @Nullable RenderBuffers buffers;
     private static boolean ready;
     private static boolean maskPassActive;
-
     private WorldSurfaceMasks() {
     }
 
@@ -120,27 +94,35 @@ public final class WorldSurfaceMasks {
         var sceneDepth = active() ? sceneDepth() : null;
         if (sceneDepth == null) return;
         ensureTargets();
+        var transparentTarget = transparent;
+        var entityTarget = entities;
+        var selectedTarget = selected;
+        if (transparentTarget == null || entityTarget == null || selectedTarget == null) return;
         if (IrisIntegration.isShaderPackInUse()) {
             drawTranslucent = TranslucentTerrainMask.prepare(areas, sampler, atlas);
         } else {
             TranslucentTerrainMask.clear();
         }
-        captureTranslucent(sceneDepth, drawTranslucent);
+        captureTranslucent(transparentTarget, sceneDepth, drawTranslucent);
         ensureDispatcher();
+        var renderer = dispatcher;
+        var frameBuffers = buffers;
+        if (renderer == null || frameBuffers == null) return;
         maskPassActive = true;
         try {
-            replay(entities, false, sceneDepth);
-            replay(selected, true, sceneDepth);
+            replay(renderer, entityTarget, false, sceneDepth);
+            replay(renderer, selectedTarget, true, sceneDepth);
         } finally {
             maskPassActive = false;
         }
-        buffers.endFrame();
+        frameBuffers.endFrame();
         ready = true;
     }
 
-    private static void captureTranslucent(GpuTextureView sceneDepth, Consumer<RenderPass> drawTranslucent) {
-        var color = transparent.getColorTextureView();
-        var depth = transparent.getDepthTextureView();
+    private static void captureTranslucent(TextureTarget output, GpuTextureView sceneDepth,
+                                           Consumer<RenderPass> drawTranslucent) {
+        var color = output.getColorTextureView();
+        var depth = output.getDepthTextureView();
         if (color == null || depth == null) return;
         seedDepth(depth, sceneDepth);
         try (var pass = RenderSystem.getDevice().createCommandEncoder().createRenderPass(
@@ -162,7 +144,8 @@ public final class WorldSurfaceMasks {
 
     private static void ensureTargets() {
         var main = Minecraft.getInstance().gameRenderer.mainRenderTarget();
-        if (transparent != null && transparent.width == main.width && transparent.height == main.height) return;
+        if (transparent != null && entities != null && selected != null
+                && transparent.width == main.width && transparent.height == main.height) return;
         releaseTargets();
         transparent = target("Transparent material mask", main);
         entities = target("Visible entity mask", main);
@@ -181,7 +164,8 @@ public final class WorldSurfaceMasks {
                 mc.gameRenderer.gameRenderState());
     }
 
-    private static void replay(TextureTarget output, boolean onlySelected, GpuTextureView sceneDepth) {
+    private static void replay(FeatureRenderDispatcher renderer, TextureTarget output,
+                               boolean onlySelected, GpuTextureView sceneDepth) {
         var color = output.getColorTextureView();
         var depth = output.getDepthTextureView();
         if (color == null || depth == null) return;
@@ -217,7 +201,7 @@ public final class WorldSurfaceMasks {
                 state.displayFireAnimation = fire;
             }
         }
-        try (var frame = dispatcher.prepareFrame(storage);
+        try (var frame = renderer.prepareFrame(storage);
              var pass = RenderSystem.getDevice().createCommandEncoder().createRenderPass(
                      () -> "Directional field entity mask", color,
                      Optional.of(new Vector4f(0)), depth, OptionalDouble.empty())) {
@@ -248,5 +232,25 @@ public final class WorldSurfaceMasks {
         if (buffers != null) buffers.close();
         dispatcher = null;
         buffers = null;
+    }
+
+    private static final class EntityMaskStorage extends SubmitNodeStorage {
+        private final Map<Identifier, RenderType> materials = new HashMap<>();
+
+        @Override
+        public <S> void submitModel(Model<? super S> model, S state, PoseStack pose, RenderType type, int light,
+                                    int overlay, int color, @Nullable UvMapping uv, int outline) {
+            var texture = type.state.textures.get("Sampler0");
+            if (texture != null) {
+                type = materials.computeIfAbsent(texture.location(), id -> RenderType.create("academy_entity_mask",
+                        RenderSetup.builder(Render.RenderPipelines.LEVEL_POS_TEX_COLOR)
+                                .withTexture("Sampler0", id).createRenderSetup()));
+            }
+            super.submitModel(model, state, pose, type, light, overlay, color, uv, outline);
+        }
+    }
+
+    private record EntityDraw(EntityRenderState state, CameraRenderState camera, double x, double y, double z,
+                              Matrix4f pose, Matrix3f normal, boolean selected) {
     }
 }

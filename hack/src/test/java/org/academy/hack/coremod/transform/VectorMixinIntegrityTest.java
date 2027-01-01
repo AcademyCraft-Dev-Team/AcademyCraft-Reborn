@@ -15,7 +15,46 @@ import java.util.Map;
 import static org.junit.jupiter.api.Assertions.*;
 
 class VectorMixinIntegrityTest {
-    @Test void restoresInjectedAndOverwrittenMethodsWithoutRemovingAddedAbi() throws Throwable {
+    private static ClassNode sample() throws Exception {
+        var node = new ClassNode();
+        try (var stream = Sample.class.getResourceAsStream("VectorMixinIntegrityTest$Sample.class")) {
+            assertNotNull(stream);
+            new ClassReader(stream).accept(node, 0);
+        }
+        return node;
+    }
+
+    private static MethodNode method(ClassNode node, String name) {
+        return node.methods.stream().filter(method -> method.name.equals(name)).findFirst().orElseThrow();
+    }
+
+    private static void merged(MethodNode method, String source) {
+        var annotation = new AnnotationNode("Lorg/spongepowered/asm/mixin/transformer/meta/MixinMerged;");
+        annotation.values = new ArrayList<>(List.of("mixin", source));
+        if (method.visibleAnnotations == null) method.visibleAnnotations = new ArrayList<>();
+        method.visibleAnnotations.add(annotation);
+    }
+
+    private static MethodNode helper(ClassNode owner, String name, int amount, String source) {
+        var method = new MethodNode(Opcodes.ACC_PUBLIC | Opcodes.ACC_STATIC, name, "()V", null, null);
+        method.instructions.add(new FieldInsnNode(Opcodes.GETSTATIC, owner.name, "count", "I"));
+        method.instructions.add(new LdcInsnNode(amount));
+        method.instructions.add(new InsnNode(Opcodes.IADD));
+        method.instructions.add(new FieldInsnNode(Opcodes.PUTSTATIC, owner.name, "count", "I"));
+        method.instructions.add(new InsnNode(Opcodes.RETURN));
+        merged(method, source);
+        owner.methods.add(method);
+        return method;
+    }
+
+    private static Class<?> define(ClassNode node) throws IllegalAccessException {
+        var writer = new ClassWriter(ClassWriter.COMPUTE_FRAMES | ClassWriter.COMPUTE_MAXS);
+        node.accept(writer);
+        return MethodHandles.lookup().defineHiddenClass(writer.toByteArray(), true).lookupClass();
+    }
+
+    @Test
+    void restoresInjectedAndOverwrittenMethodsWithoutRemovingAddedAbi() throws Throwable {
         var baseline = sample();
         var woven = sample();
         var compute = method(woven, "compute");
@@ -38,7 +77,8 @@ class VectorMixinIntegrityTest {
         assertNotNull(type.getField("foreignField"));
     }
 
-    @Test void sharedMethodKeepsAuthorizedCallbackWhileRevokingForeignCallback() throws Throwable {
+    @Test
+    void sharedMethodKeepsAuthorizedCallbackWhileRevokingForeignCallback() throws Throwable {
         var baseline = sample();
         var woven = sample();
         var allowed = helper(woven, "allowed", 1, "owned.Fixture");
@@ -53,7 +93,8 @@ class VectorMixinIntegrityTest {
         assertEquals(1, type.getField("count").get(null));
     }
 
-    @Test void preservesReadAccessorButRevokesPrivateStateWriter() throws Throwable {
+    @Test
+    void preservesReadAccessorButRevokesPrivateStateWriter() throws Throwable {
         var baseline = sample();
         var woven = sample();
         var read = new MethodNode(Opcodes.ACC_PUBLIC | Opcodes.ACC_STATIC, "read", "()I", null, null);
@@ -74,14 +115,16 @@ class VectorMixinIntegrityTest {
         assertEquals(0, type.getMethod("read").invoke(null));
     }
 
-    @Test void scopesOnlyOwnVectorAndSharedBoundaries() {
+    @Test
+    void scopesOnlyOwnVectorAndSharedBoundaries() {
         assertTrue(VectorIntegrityPolicy.protects("org/academy/internal/common/ability/accelerator/reflection/VectorReflectionRuntime$Anchor"));
         assertTrue(VectorIntegrityPolicy.protects("org/academy/internal/server/time/TemporalRuntime$Lease"));
         assertFalse(VectorIntegrityPolicy.protects("net/minecraft/world/entity/LivingEntity"));
         assertFalse(VectorIntegrityPolicy.protects("optional/mod/Entity"));
     }
 
-    @Test void mutableContainerAccessorDoesNotExposeProtectedStorage() throws Throwable {
+    @Test
+    void mutableContainerAccessorDoesNotExposeProtectedStorage() throws Throwable {
         var baseline = sample();
         var woven = sample();
         woven.fields.add(new FieldNode(Opcodes.ACC_PUBLIC | Opcodes.ACC_STATIC, "storage", "Ljava/util/Map;", null, null));
@@ -98,7 +141,8 @@ class VectorMixinIntegrityTest {
         assertEquals(1, storage.get("owned"));
     }
 
-    @Test void unresolvedForeignInitializerCannotKeepExecutingSideEffects() throws Throwable {
+    @Test
+    void unresolvedForeignInitializerCannotKeepExecutingSideEffects() throws Throwable {
         var baseline = sample();
         var woven = sample();
         var marker = "academy.test.foreign_initializer";
@@ -122,52 +166,30 @@ class VectorMixinIntegrityTest {
                 "(Ljava/lang/String;Ljava/lang/String;)Ljava/lang/String;", false));
         code.add(new FieldInsnNode(Opcodes.PUTFIELD, woven.name, denied.name, denied.desc));
         var constructor = method(woven, "<init>");
-        for (var instruction : constructor.instructions) if (instruction.getOpcode() == Opcodes.RETURN) {
-            constructor.instructions.insertBefore(instruction, code);
-            break;
-        }
+        for (var instruction : constructor.instructions)
+            if (instruction.getOpcode() == Opcodes.RETURN) {
+                constructor.instructions.insertBefore(instruction, code);
+                break;
+            }
         try {
             System.clearProperty(marker);
             VectorMixinIntegrity.restore(baseline, woven, "owned.Fixture"::equals);
             define(woven).getConstructor().newInstance();
             assertNull(System.getProperty(marker));
-        } finally { System.clearProperty(marker); }
+        } finally {
+            System.clearProperty(marker);
+        }
     }
 
-    private static ClassNode sample() throws Exception {
-        var node = new ClassNode();
-        try (var stream = Sample.class.getResourceAsStream("VectorMixinIntegrityTest$Sample.class")) {
-            assertNotNull(stream);
-            new ClassReader(stream).accept(node, 0);
-        }
-        return node;
-    }
-    private static MethodNode method(ClassNode node, String name) { return node.methods.stream().filter(method -> method.name.equals(name)).findFirst().orElseThrow(); }
-    private static void merged(MethodNode method, String source) {
-        var annotation = new AnnotationNode("Lorg/spongepowered/asm/mixin/transformer/meta/MixinMerged;");
-        annotation.values = new ArrayList<>(List.of("mixin", source));
-        if (method.visibleAnnotations == null) method.visibleAnnotations = new ArrayList<>();
-        method.visibleAnnotations.add(annotation);
-    }
-    private static MethodNode helper(ClassNode owner, String name, int amount, String source) {
-        var method = new MethodNode(Opcodes.ACC_PUBLIC | Opcodes.ACC_STATIC, name, "()V", null, null);
-        method.instructions.add(new FieldInsnNode(Opcodes.GETSTATIC, owner.name, "count", "I"));
-        method.instructions.add(new LdcInsnNode(amount));
-        method.instructions.add(new InsnNode(Opcodes.IADD));
-        method.instructions.add(new FieldInsnNode(Opcodes.PUTSTATIC, owner.name, "count", "I"));
-        method.instructions.add(new InsnNode(Opcodes.RETURN));
-        merged(method, source);
-        owner.methods.add(method);
-        return method;
-    }
-    private static Class<?> define(ClassNode node) throws IllegalAccessException {
-        var writer = new ClassWriter(ClassWriter.COMPUTE_FRAMES | ClassWriter.COMPUTE_MAXS);
-        node.accept(writer);
-        return MethodHandles.lookup().defineHiddenClass(writer.toByteArray(), true).lookupClass();
-    }
     public static class Sample {
         public static int count;
-        public static int compute(int value) { return value + 5; }
-        public static int overwritten() { return 19; }
+
+        public static int compute(int value) {
+            return value + 5;
+        }
+
+        public static int overwritten() {
+            return 19;
+        }
     }
 }

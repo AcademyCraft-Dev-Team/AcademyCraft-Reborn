@@ -7,11 +7,7 @@ import org.academy.api.server.time.TemporalScope;
 import org.academy.api.server.time.TemporalTimeline;
 import org.jspecify.annotations.Nullable;
 
-import java.util.ArrayList;
-import java.util.HashMap;
-import java.util.List;
-import java.util.Map;
-import java.util.UUID;
+import java.util.*;
 
 final class TemporalReplayCoordinator {
     private static final int MAX_SESSIONS = 32;
@@ -19,26 +15,6 @@ final class TemporalReplayCoordinator {
     private final Map<UUID, TemporalReplaySession> singles = new HashMap<>();
 
     private List<TemporalReplaySession> active = List.of();
-
-    void check(ServerLevel level, TemporalScope scope) {
-        int count = 0;
-        int slots = capacity(scope);
-        if (scope instanceof TemporalScope.Entities entities && singles.containsKey(subject(entities))) {
-            throw new IllegalStateException("This entity already has a timeline");
-        }
-        for (var session : active) {
-            slots += capacity(session.scope());
-            if (session.level() != level) continue;
-            count++;
-            if (overlap(level, scope, session.scope())) {
-                throw new IllegalStateException("Timeline conflicts with an existing recording or replay");
-            }
-        }
-        if (count >= TemporalTimeline.MAX_TIMELINES_PER_DIMENSION || active.size() >= MAX_SESSIONS
-                || slots > MAX_ENTITY_SLOTS) {
-            throw new IllegalStateException("Temporal recording capacity exhausted");
-        }
-    }
 
     static int capacity(TemporalScope scope) {
         if (scope instanceof TemporalScope.Entities) return 1;
@@ -60,6 +36,30 @@ final class TemporalReplayCoordinator {
         var entity = level.getEntity(subject(a instanceof TemporalScope.Entities e ? e : (TemporalScope.Entities) b));
         var area = a instanceof TemporalScope.Sphere ? a : b;
         return entity != null && area.contains(level.dimension(), entity.position());
+    }
+
+    private static boolean recordsWorld(TemporalReplaySession session) {
+        return session.profile() == TemporalTimeline.Profile.WORLD && session.mode() == TemporalTimeline.Mode.RECORDING;
+    }
+
+    void check(ServerLevel level, TemporalScope scope) {
+        int count = 0;
+        int slots = capacity(scope);
+        if (scope instanceof TemporalScope.Entities entities && singles.containsKey(subject(entities))) {
+            throw new IllegalStateException("This entity already has a timeline");
+        }
+        for (var session : active) {
+            slots += capacity(session.scope());
+            if (session.level() != level) continue;
+            count++;
+            if (overlap(level, scope, session.scope())) {
+                throw new IllegalStateException("Timeline conflicts with an existing recording or replay");
+            }
+        }
+        if (count >= TemporalTimeline.MAX_TIMELINES_PER_DIMENSION || active.size() >= MAX_SESSIONS
+                || slots > MAX_ENTITY_SLOTS) {
+            throw new IllegalStateException("Temporal recording capacity exhausted");
+        }
     }
 
     void add(TemporalReplaySession session) {
@@ -97,10 +97,6 @@ final class TemporalReplayCoordinator {
                     && session.scope().contains(level.dimension(), entity.position())) return session;
         }
         return null;
-    }
-
-    private static boolean recordsWorld(TemporalReplaySession session) {
-        return session.profile() == TemporalTimeline.Profile.WORLD && session.mode() == TemporalTimeline.Mode.RECORDING;
     }
 
     List<TemporalTimeline> debug(ServerLevel level) {

@@ -8,11 +8,13 @@ import static org.junit.jupiter.api.Assertions.*;
 
 class ExtractionControllerTest {
     private static final Vec3 GRAVITY = new Vec3(0, -9.81, 0);
+
     private static StructureExtraction.Limits limits(double force) {
         return new StructureExtraction.Limits(8, 40, force, 2, 4096);
     }
 
-    @Test void hoverCompensationConsumesRealForceBudget() {
+    @Test
+    void hoverCompensationConsumesRealForceBudget() {
         var step = ExtractionController.step(Vec3.ZERO, Vec3.ZERO, GRAVITY, 10, Vec3.ZERO, limits(1000), .025);
         assertEquals(98.1, step.force(), 1E-10);
         assertEquals(0, step.displacement().length(), 1E-10);
@@ -23,7 +25,8 @@ class ExtractionControllerTest {
         assertFalse(insufficient.stable());
     }
 
-    @Test void overspeedIsBrakedWithinForceAndAccelerationWithoutTeleporting() {
+    @Test
+    void overspeedIsBrakedWithinForceAndAccelerationWithoutTeleporting() {
         var velocity = new Vec3(40, 0, 0);
         var step = ExtractionController.step(Vec3.ZERO, velocity, Vec3.ZERO, 10, Vec3.ZERO, limits(20), .05);
         assertEquals(39.9, step.velocity().x, 1E-10);
@@ -31,7 +34,8 @@ class ExtractionControllerTest {
         assertFalse(step.stable());
     }
 
-    @Test void allThreeSourceRelativeHeightsConvergeWithGravityAndStayStableFor200Ticks() {
+    @Test
+    void allThreeSourceRelativeHeightsConvergeWithGravityAndStayStableFor200Ticks() {
         for (double height : new double[]{3, 5, 7}) {
             var source = new Vec3(-156.5, 120.5, 61.5);
             var center = source;
@@ -50,7 +54,8 @@ class ExtractionControllerTest {
         }
     }
 
-    @Test void substepsDoNotMultiplyAvailableImpulse() {
+    @Test
+    void substepsDoNotMultiplyAvailableImpulse() {
         var full = ExtractionController.step(Vec3.ZERO, Vec3.ZERO, Vec3.ZERO, 10, new Vec3(100, 0, 0), limits(20), .05);
         var velocity = Vec3.ZERO;
         double impulse = 0;
@@ -63,7 +68,8 @@ class ExtractionControllerTest {
         assertEquals(1, impulse, 1E-10);
     }
 
-    @Test void aLateralShoveIsBrakedBeforeSpendingRemainingForceOnLift() {
+    @Test
+    void aLateralShoveIsBrakedBeforeSpendingRemainingForceOnLift() {
         var velocity = new Vec3(.2, 2, .05);
         var step = ExtractionController.step(Vec3.ZERO, velocity, GRAVITY, 128,
                 new Vec3(0, 3, 0), limits(10_000), .025);
@@ -74,7 +80,8 @@ class ExtractionControllerTest {
         assertEquals(1, step.velocity().subtract(velocity).length(), 1E-12);
     }
 
-    @Test void anUnstoppableLateralShoveUsesTheBudgetWithoutUnboundedVelocityReset() {
+    @Test
+    void anUnstoppableLateralShoveUsesTheBudgetWithoutUnboundedVelocityReset() {
         var velocity = new Vec3(10, 0, 0);
         var step = ExtractionController.step(Vec3.ZERO, velocity, GRAVITY, 128,
                 new Vec3(0, 3, 0), limits(10_000), .025);
@@ -83,7 +90,8 @@ class ExtractionControllerTest {
         assertEquals(128 * 40, step.force(), 1E-8);
     }
 
-    @Test void vegetationLookAheadCoversNextTickWithoutRemovingPastTheWaypoint() {
+    @Test
+    void vegetationLookAheadCoversNextTickWithoutRemovingPastTheWaypoint() {
         var source = new Vec3(-156, 123, 61);
         var future = ExtractionController.clearanceDisplacement(source, source.add(0, 3, 0), Vec3.ZERO, limits(1000));
         assertEquals(new Vec3(0, .5, 0), future);
@@ -95,7 +103,8 @@ class ExtractionControllerTest {
         assertEquals(0, overspeed.y);
     }
 
-    @Test void rejectsInvalidObservationRatherThanPublishingNonfiniteCommands() {
+    @Test
+    void rejectsInvalidObservationRatherThanPublishingNonfiniteCommands() {
         assertThrows(IllegalArgumentException.class, () -> ExtractionController.step(Vec3.ZERO, Vec3.ZERO,
                 GRAVITY, 0, Vec3.ZERO, limits(1000), .025));
         assertThrows(IllegalArgumentException.class, () -> ExtractionController.step(Vec3.ZERO, Vec3.ZERO,

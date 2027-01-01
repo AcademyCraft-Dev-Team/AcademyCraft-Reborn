@@ -1,0 +1,129 @@
+import hashlib
+import json
+import re
+import time
+from contextlib import contextmanager
+from pathlib import Path
+
+
+SESSION_KEYS = {"_", "PWD", "OLDPWD", "SHLVL", "CODEX_SESSION_ID", "CODEX_THREAD_ID", "CODEX_TOOL_CALL_ID",
+                "KITTY_PID", "KITTY_WINDOW_ID", "INVOCATION_ID", "SYSTEMD_EXEC_PID", "DESKTOP_STARTUP_ID"}
+
+
+def group(cmd, name, timeout, env):
+    patterns = []
+    if name == "test" and "--tests" in cmd:
+        index = cmd.index("--tests")
+        filters = cmd[index + 1::2]
+        if all(mergeable(item) for item in filters):
+            cmd, patterns = cmd[:index], filters
+    context = {k: v for k, v in env.items() if k not in SESSION_KEYS}
+    signature = [2, name, cmd, bool(patterns), timeout, context]
+    return hashlib.sha256(json.dumps(signature, sort_keys=True).encode()).hexdigest(), patterns
+
+
+def mergeable(pattern):
+    return bool(re.fullmatch(r"\*[A-Za-z_]\w*(?:Test|\*)|org\.academy(?:\.\w+)+\.\*", pattern))
+
+
+def publish(path, data):
+    temp = path.with_suffix(".tmp")
+    temp.write_text(json.dumps(data), encoding="utf-8")
+    temp.replace(path)
+
+
+@contextmanager
+def registry(queue, wait_for_lock):
+    with (queue / "registry.lock").open("a+b") as lock:
+        wait_for_lock(lock)
+        yield
+
+
+def enroll(queue, slot, dest, patterns, try_lock, wait_for_lock):
+    with registry(queue, wait_for_lock):
+        if slot.exists():
+            batch = json.loads(slot.read_bytes())
+            folder = batch["folder"]
+            if not re.fullmatch(r"\d{8}-\d{6}-[a-z0-9_]+", folder):
+                raise ValueError("验证批次目录异常")
+            owner = dest.parent.parent / folder / dest.name
+            try:
+                lease = (owner / "batch.lock").open("r+b")
+            except FileNotFoundError:
+                pass
+            else:
+                try:
+                    if not try_lock(lease):
+                        batch["count"] += 1
+                        if patterns:
+                            batch["mixed"] |= set(patterns) != set(batch["patterns"])
+                            batch["patterns"] = sorted(set(batch["patterns"] + patterns))
+                        publish(slot, batch)
+                        return owner, lease
+                except BaseException:
+                    lease.close()
+                    raise
+                lease.close()
+        lease = (dest / "batch.lock").open("a+b")
+        try:
+            if not try_lock(lease):
+                raise ValueError("本次验证目录已被占用")
+            publish(slot, dict(folder=dest.parent.name, count=1, patterns=patterns, mixed=False))
+            return dest, lease
+        except BaseException:
+            lease.close()
+            raise
+
+
+def submit(cmd, scene, dest, result, args, env, execute, try_lock, wait_for_lock):
+    queued = time.monotonic()
+    key, patterns = group(cmd, dest.name, args.timeout, env)
+    queue = dest.parent.parent / ".queue"
+    queue.mkdir(exist_ok=True)
+    slot = queue / (key + ".json")
+
+    def seal():
+        with registry(queue, wait_for_lock):
+            batch = json.loads(slot.read_bytes())
+            if batch["folder"] != dest.parent.name:
+                raise ValueError("验证批次已更换")
+            slot.unlink()
+        result["batch_size"] = batch["count"]
+        if patterns and batch["mixed"]:
+            combined = batch["patterns"]
+            if not set(patterns).issubset(combined) or not all(map(mergeable, combined)):
+                raise ValueError("合并测试模式异常")
+            result["requested_command"] = list(cmd)
+            cmd[cmd.index("--tests"):] = [word for p in combined for word in ("--tests", p)]
+            result["combined_filters"] = combined
+
+    while True:
+        owner, lease = enroll(queue, slot, dest, patterns, try_lock, wait_for_lock)
+        with lease:
+            receipt = owner / "outcome.json"
+            if owner == dest:
+                time.sleep(0.12)
+                try:
+                    detail = execute(cmd, scene, dest, result, args, seal=seal, queued=queued)
+                except Exception as error:
+                    publish(receipt, dict(result=result, error=str(error)))
+                    raise
+                if result["batch_size"] > 1:
+                    publish(receipt, dict(result=dict(result, passed=True), detail=detail))
+                return detail
+            print(f"合并排队 {dest.name}，等待 {owner.parent.name}", flush=True)
+            wait_for_lock(lease)
+            if not receipt.exists():
+                continue
+            outcome = json.loads(receipt.read_bytes())
+            actual = outcome["result"]["command"]
+            if patterns and not set(patterns).issubset(actual):
+                raise ValueError("共享批次未包含所请求的测试模式")
+            result.update(outcome["result"])
+            now = time.monotonic()
+            shared = result.get("elapsed_s", 0)
+            result.update(shared_from=str(owner), requested_command=cmd, elapsed_s=0,
+                          shared_s=shared, queue_s=round(max(0, now - queued - shared), 2))
+            if "error" in outcome:
+                raise ValueError(outcome["error"])
+            return outcome["detail"]

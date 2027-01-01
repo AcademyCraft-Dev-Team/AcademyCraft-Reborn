@@ -10,10 +10,23 @@ import static org.junit.jupiter.api.Assertions.*;
 class OrientationControllerTest {
     private static final Vec3 UP = new Vec3(0, 1, 0);
 
+    private static OrientationController.State state(Vec3 origin, Vec3 localCenter, Vec3 omega, double inertia) {
+        return new OrientationController.State(StructurePose.identity(origin), localCenter, omega, inertia);
+    }
+
+    private static OrientationController.State next(OrientationController.State previous, OrientationController.Step step) {
+        return new OrientationController.State(step.predictedPose(), previous.localCenterOfMass(),
+                step.nextAngularVelocity(), previous.maximumInertia());
+    }
+
+    private static StructureOrientation.Limits limits(double speed, double acceleration, double torque) {
+        return new StructureOrientation.Limits(speed, acceleration, torque, 400, 0.003, 0.02, 0, 1_000);
+    }
+
     @Test
     void arbitraryAxisHalfTurnRemainsWithinTheReportedAngularRange() {
         var initial = state(Vec3.ZERO, Vec3.ZERO, Vec3.ZERO, 1);
-        for (var axis : new Vec3[] {new Vec3(1, 2, 3), new Vec3(-4, 7, -2), new Vec3(1, 1, 1)}) {
+        for (var axis : new Vec3[]{new Vec3(1, 2, 3), new Vec3(-4, 7, -2), new Vec3(1, 1, 1)}) {
             var result = OrientationController.rotate(initial, OrientationTargets.axisAngle(axis, Math.PI),
                     limits(2, 4, 10), .025);
             assertEquals(Math.PI, result.angleError(), 1.0E-12);
@@ -122,18 +135,5 @@ class OrientationControllerTest {
             assertThrows(IllegalArgumentException.class, () -> OrientationController.stop(state,
                     StructureOrientation.StopMode.BRAKE, limits(2, 4, 20), invalid));
         }
-    }
-
-    private static OrientationController.State state(Vec3 origin, Vec3 localCenter, Vec3 omega, double inertia) {
-        return new OrientationController.State(StructurePose.identity(origin), localCenter, omega, inertia);
-    }
-
-    private static OrientationController.State next(OrientationController.State previous, OrientationController.Step step) {
-        return new OrientationController.State(step.predictedPose(), previous.localCenterOfMass(),
-                step.nextAngularVelocity(), previous.maximumInertia());
-    }
-
-    private static StructureOrientation.Limits limits(double speed, double acceleration, double torque) {
-        return new StructureOrientation.Limits(speed, acceleration, torque, 400, 0.003, 0.02, 0, 1_000);
     }
 }

@@ -2,7 +2,9 @@ package org.academy.api.common.structure.upgrade;
 
 public final class CapturePreparationPolicy {
     public static final int TIMEOUT_TICKS = 100;
-    private CapturePreparationPolicy() {}
+
+    private CapturePreparationPolicy() {
+    }
 
     public static boolean retryable(StructureOperation.Status status, String detail) {
         return status == StructureOperation.Status.TERRAIN_PENDING
@@ -14,5 +16,7 @@ public final class CapturePreparationPolicy {
         return now < startedAt || now - startedAt >= TIMEOUT_TICKS;
     }
 
-    public static boolean mayAttempt(long lastAttempt, long now) { return lastAttempt != now; }
+    public static boolean mayAttempt(long lastAttempt, long now) {
+        return lastAttempt != now;
+    }
 }

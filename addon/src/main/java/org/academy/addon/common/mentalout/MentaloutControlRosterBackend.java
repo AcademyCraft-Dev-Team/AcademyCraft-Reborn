@@ -2,8 +2,8 @@ package org.academy.addon.common.mentalout;
 
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.LivingEntity;
-import org.academy.api.common.entitycontrol.MentalControlRosterApi;
 import org.academy.addon.common.mentalout.control.MentaloutControlContext;
+import org.academy.api.common.entitycontrol.MentalControlRosterApi;
 
 import java.util.List;
 import java.util.Set;

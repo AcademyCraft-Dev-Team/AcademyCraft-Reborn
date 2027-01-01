@@ -10,9 +10,20 @@ import java.util.UUID;
 import static org.junit.jupiter.api.Assertions.*;
 
 class ProgramStructureOrientationRuntimeTest {
+    private static ProgramStructureOrientationRuntime.ResetRequest reset(int ticks) {
+        return new ProgramStructureOrientationRuntime.ResetRequest(StructureOrientation.ResetMode.CAPTURE_BASELINE,
+                StructureOrientation.MissingBaselinePolicy.REJECT, ticks);
+    }
+
+    private static ProgramStructureOrientationRuntime.SpinRequest spin(double speed, int ticks) {
+        return new ProgramStructureOrientationRuntime.SpinRequest(new ProgramDirection(0, 1, 0),
+                StructureOrientation.AxisFrame.LOCAL, speed, ticks, StructureOrientation.StopMode.BRAKE);
+    }
+
     @Test
     void unsupportedImplementationsCannotClaimCompletion() {
-        var runtime = new ProgramStructureOrientationRuntime() { };
+        var runtime = new ProgramStructureOrientationRuntime() {
+        };
         var control = new ProgramStructureControl(new StructureRef(UUID.randomUUID(),
                 Identifier.parse("minecraft:overworld"), Identifier.parse("academy:test"), 1),
                 UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID());
@@ -57,15 +68,5 @@ class ProgramStructureOrientationRuntimeTest {
         assertEquals(-1.0, new ProgramStructureOrientationRuntime.SpinRequest(
                 new ProgramDirection(0, -1, 0), StructureOrientation.AxisFrame.WORLD,
                 1.0, 20, StructureOrientation.StopMode.BRAKE).axis().y());
-    }
-
-    private static ProgramStructureOrientationRuntime.ResetRequest reset(int ticks) {
-        return new ProgramStructureOrientationRuntime.ResetRequest(StructureOrientation.ResetMode.CAPTURE_BASELINE,
-                StructureOrientation.MissingBaselinePolicy.REJECT, ticks);
-    }
-
-    private static ProgramStructureOrientationRuntime.SpinRequest spin(double speed, int ticks) {
-        return new ProgramStructureOrientationRuntime.SpinRequest(new ProgramDirection(0, 1, 0),
-                StructureOrientation.AxisFrame.LOCAL, speed, ticks, StructureOrientation.StopMode.BRAKE);
     }
 }

@@ -6,8 +6,8 @@ import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.phys.shapes.Shapes;
 import org.academy.api.common.structure.StructurePose;
 import org.academy.api.common.structure.StructureRef;
-import org.junit.jupiter.api.Test;
 import org.joml.Quaterniond;
+import org.junit.jupiter.api.Test;
 
 import java.util.List;
 import java.util.UUID;

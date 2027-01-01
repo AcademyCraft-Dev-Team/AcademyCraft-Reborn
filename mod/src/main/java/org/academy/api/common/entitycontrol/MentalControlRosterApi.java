@@ -7,25 +7,6 @@ import org.jspecify.annotations.Nullable;
 import java.util.*;
 
 public final class MentalControlRosterApi {
-    public enum RosterEnrollmentOutcome {
-        ADDED,
-        ALREADY_CONTROLLED,
-        REJECTED,
-        UNSUPPORTED,
-        INSUFFICIENT_CP,
-        INVALID
-    }
-
-    public interface Backend {
-        List<LivingEntity> subjects(ServerPlayer controller);
-
-        Set<UUID> subjectIds(ServerPlayer controller);
-
-        RosterEnrollmentOutcome addTarget(ServerPlayer controller, LivingEntity target);
-
-        void releaseInterventionSubjects(ServerPlayer controller, Set<UUID> subjectIds);
-    }
-
     private static volatile @Nullable Backend backend;
 
     private MentalControlRosterApi() {
@@ -81,6 +62,25 @@ public final class MentalControlRosterApi {
         if (controlled.isEmpty()) return 0;
         current.releaseInterventionSubjects(controller, Set.copyOf(controlled));
         return controlled.size();
+    }
+
+    public enum RosterEnrollmentOutcome {
+        ADDED,
+        ALREADY_CONTROLLED,
+        REJECTED,
+        UNSUPPORTED,
+        INSUFFICIENT_CP,
+        INVALID
+    }
+
+    public interface Backend {
+        List<LivingEntity> subjects(ServerPlayer controller);
+
+        Set<UUID> subjectIds(ServerPlayer controller);
+
+        RosterEnrollmentOutcome addTarget(ServerPlayer controller, LivingEntity target);
+
+        void releaseInterventionSubjects(ServerPlayer controller, Set<UUID> subjectIds);
     }
 
     public record EnrollmentBatch(

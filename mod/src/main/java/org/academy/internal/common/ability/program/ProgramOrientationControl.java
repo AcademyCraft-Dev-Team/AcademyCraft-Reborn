@@ -1,17 +1,11 @@
 package org.academy.internal.common.ability.program;
 
-import java.util.HashMap;
-import java.util.List;
-import java.util.Map;
-import java.util.Objects;
-import java.util.UUID;
+import java.util.*;
 import java.util.function.BooleanSupplier;
 
 public final class ProgramOrientationControl implements AutoCloseable {
     private static final int MAX_PENDING = 256;
     private final Map<UUID, Receipt> pending = new HashMap<>();
-
-    private record Receipt(UUID token, BooleanSupplier authorized, Runnable cancel) {}
 
     public boolean track(UUID operation, UUID token, BooleanSupplier authorized, Runnable cancel) {
         Objects.requireNonNull(operation);
@@ -45,5 +39,8 @@ public final class ProgramOrientationControl implements AutoCloseable {
     @Override
     public void close() {
         for (var entry : List.copyOf(pending.entrySet())) stop(entry.getKey(), entry.getValue());
+    }
+
+    private record Receipt(UUID token, BooleanSupplier authorized, Runnable cancel) {
     }
 }

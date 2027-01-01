@@ -39,8 +39,8 @@ public final class SubLevelStaticizeJournal {
     }
 
     public static StructureTransactionJournal.Record begin(StructureTransactionJournal journal,
-                                                            ServerLevel host, BlockPos origin,
-                                                            SubLevelId id, List<BlockPos> targets)
+                                                           ServerLevel host, BlockPos origin,
+                                                           SubLevelId id, List<BlockPos> targets)
             throws IOException {
         int[] xs = new int[targets.size()];
         int[] ys = new int[targets.size()];
@@ -120,7 +120,8 @@ public final class SubLevelStaticizeJournal {
         var x = xs.getAsIntArray();
         var y = ys.getAsIntArray();
         var z = zs.getAsIntArray();
-        if (x.length != y.length || x.length != z.length) throw new IllegalStateException("Malformed staticize recovery arrays");
+        if (x.length != y.length || x.length != z.length)
+            throw new IllegalStateException("Malformed staticize recovery arrays");
         var positions = new ArrayList<BlockPos>(x.length);
         for (int index = 0; index < x.length; index++) {
             positions.add(new BlockPos(x[index], y[index], z[index]));

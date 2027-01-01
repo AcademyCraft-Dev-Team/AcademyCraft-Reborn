@@ -1,11 +1,11 @@
 package org.academy.api.common.structure;
 
-import static org.academy.AcademyCraft.STRUCTURES;
-
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.phys.Vec3;
 
 import java.util.Objects;
+
+import static org.academy.AcademyCraft.STRUCTURES;
 
 public final class BlockStructureKinetics {
     public static final double MINIMUM_COLLISION_DAMAGE_SPEED = 0.35;

@@ -24,7 +24,8 @@ public final class TemporalReplayClient {
     private static final Tracks TRACKS = new Tracks();
     private static @Nullable ClientLevel level;
 
-    private TemporalReplayClient() {}
+    private TemporalReplayClient() {
+    }
 
     public static boolean active() {
         return !TRACKS.byId.isEmpty();
@@ -91,6 +92,44 @@ public final class TemporalReplayClient {
         for (var id : List.copyOf(TRACKS.byId.keySet())) TRACKS.forget(id);
     }
 
+    static void anchor(Entity entity, @Nullable Anchor previous) {
+        if (previous == null) return;
+        var track = track(entity);
+        if (track != null && track.start != track.state.time()) track.previous.putIfAbsent(entity, previous);
+    }
+
+    static @Nullable Vec3 position(Entity entity, float frame) {
+        var track = track(entity);
+        var previous = track == null ? null : track.previous.get(entity);
+        return previous == null ? null : previous.position().lerp(entity.position(), frame);
+    }
+
+    public static @Nullable Anchor interpolatedAnchor(Entity entity, float frame) {
+        var track = track(entity);
+        var previous = track == null ? null : track.previous.get(entity);
+        if (previous == null) return null;
+        var position = previous.position().lerp(entity.position(), frame);
+        float body = entity instanceof LivingEntity living ? living.yBodyRot : entity.getYRot();
+        return new Anchor(position, Mth.rotLerp(frame, previous.yaw(), entity.getYRot()),
+                Mth.lerp(frame, previous.pitch(), entity.getXRot()), Mth.rotLerp(frame, previous.bodyYaw(), body),
+                Mth.rotLerp(frame, previous.headYaw(), entity.getYHeadRot()));
+    }
+
+    static void applyMotion(Entity entity, EntityRenderState state, float frame) {
+        var anchor = interpolatedAnchor(entity, frame);
+        if (anchor == null) return;
+        var position = anchor.position();
+        state.x = position.x;
+        state.y = position.y;
+        state.z = position.z;
+        if (state instanceof LivingEntityRenderState pose) {
+            float sign = pose.isUpsideDown ? -1 : 1;
+            pose.bodyRot = anchor.bodyYaw();
+            pose.yRot = sign * Mth.wrapDegrees(anchor.headYaw() - pose.bodyRot);
+            pose.xRot = sign * anchor.pitch();
+        }
+    }
+
     static final class Tracks {
         private final Map<UUID, Track> byId = new HashMap<>();
         private final Map<UUID, Track> subjects = new HashMap<>();
@@ -152,27 +191,44 @@ public final class TemporalReplayClient {
     }
 
     public static final class Track implements AcademyVisualServices.Replay {
+        private final Map<Entity, Anchor> previous = new IdentityHashMap<>();
+        private TemporalReplayState state;
+        private double start;
+        private Track(TemporalReplayState state) {
+            this.state = state;
+            this.start = state.time();
+        }
+
         @Override
         public void capture(ActiveEffect effect,
                             EffectBudget budget) {
             TemporalEffectHistory.captureGraph(this, effect.replaySubject(), effect, budget);
         }
 
-        private final Map<Entity, Anchor> previous = new IdentityHashMap<>();
-        private TemporalReplayState state;
-        private double start;
-
-        private Track(TemporalReplayState state) {
-            this.state = state;
-            this.start = state.time();
+        public UUID id() {
+            return state.id();
         }
 
-        public UUID id() { return state.id(); }
-        public long firstTick() { return state.firstTick(); }
-        public long tick() { return (long) state.time(); }
-        public boolean spatial() { return state.subject() == null; }
-        public boolean world() { return state.profile() == TemporalTimeline.Profile.WORLD; }
-        public boolean playing() { return state.mode() != TemporalTimeline.Mode.RECORDING; }
+        public long firstTick() {
+            return state.firstTick();
+        }
+
+        public long tick() {
+            return (long) state.time();
+        }
+
+        public boolean spatial() {
+            return state.subject() == null;
+        }
+
+        public boolean world() {
+            return state.profile() == TemporalTimeline.Profile.WORLD;
+        }
+
+        public boolean playing() {
+            return state.mode() != TemporalTimeline.Mode.RECORDING;
+        }
+
         public boolean matches(TemporalVisualFields.Field field) {
             return spatial() && playing() && field.scale() == 0 && field.radius() == state.radius()
                     && field.x() == state.center().x && field.y() == state.center().y && field.z() == state.center().z;
@@ -180,44 +236,6 @@ public final class TemporalReplayClient {
 
         public double time(float partialTick) {
             return Mth.lerp(Math.clamp(partialTick, 0, 1), start, state.time());
-        }
-    }
-
-    static void anchor(Entity entity, @Nullable Anchor previous) {
-        if (previous == null) return;
-        var track = track(entity);
-        if (track != null && track.start != track.state.time()) track.previous.putIfAbsent(entity, previous);
-    }
-
-    static @Nullable Vec3 position(Entity entity, float frame) {
-        var track = track(entity);
-        var previous = track == null ? null : track.previous.get(entity);
-        return previous == null ? null : previous.position().lerp(entity.position(), frame);
-    }
-
-    public static @Nullable Anchor interpolatedAnchor(Entity entity, float frame) {
-        var track = track(entity);
-        var previous = track == null ? null : track.previous.get(entity);
-        if (previous == null) return null;
-        var position = previous.position().lerp(entity.position(), frame);
-        float body = entity instanceof LivingEntity living ? living.yBodyRot : entity.getYRot();
-        return new Anchor(position, Mth.rotLerp(frame, previous.yaw(), entity.getYRot()),
-                Mth.lerp(frame, previous.pitch(), entity.getXRot()), Mth.rotLerp(frame, previous.bodyYaw(), body),
-                Mth.rotLerp(frame, previous.headYaw(), entity.getYHeadRot()));
-    }
-
-    static void applyMotion(Entity entity, EntityRenderState state, float frame) {
-        var anchor = interpolatedAnchor(entity, frame);
-        if (anchor == null) return;
-        var position = anchor.position();
-        state.x = position.x;
-        state.y = position.y;
-        state.z = position.z;
-        if (state instanceof LivingEntityRenderState pose) {
-            float sign = pose.isUpsideDown ? -1 : 1;
-            pose.bodyRot = anchor.bodyYaw();
-            pose.yRot = sign * Mth.wrapDegrees(anchor.headYaw() - pose.bodyRot);
-            pose.xRot = sign * anchor.pitch();
         }
     }
 }

@@ -22,7 +22,8 @@ import org.academy.internal.server.time.TemporalRuntime;
 import java.util.Set;
 
 final class TemporalTimelineCommands {
-    private TemporalTimelineCommands() {}
+    private TemporalTimelineCommands() {
+    }
 
     private static LiteralArgumentBuilder<CommandSourceStack> literal(String name) {
         return LiteralArgumentBuilder.literal(name);
@@ -62,16 +63,13 @@ final class TemporalTimelineCommands {
                         .then(argument("ticks", IntegerArgumentType.integer(1, TemporalTimeline.MAX_TICKS))
                                 .executes(ctx -> execute(ctx, Action.REWIND, byId))
                                 .then(argument("speed", DoubleArgumentType.doubleArg(
-                                                TemporalTimeline.MIN_SPEED, TemporalTimeline.MAX_SPEED))
+                                        TemporalTimeline.MIN_SPEED, TemporalTimeline.MAX_SPEED))
                                         .executes(ctx -> execute(ctx, Action.RATE, byId)))))
                 .then(literal("pause").executes(ctx -> execute(ctx, Action.PAUSE, byId)))
                 .then(literal("resume").executes(ctx -> execute(ctx, Action.RESUME, byId)))
                 .then(literal("close").executes(ctx -> execute(ctx, Action.CLOSE, byId)))
                 .then(literal("status").executes(ctx -> execute(ctx, Action.STATUS, byId)));
     }
-
-    private enum Target { ENTITY, SPHERE, DIMENSION }
-    private enum Action { REWIND, RATE, PAUSE, RESUME, CLOSE, STATUS }
 
     private static TemporalRuntime runtime(CommandSourceStack source) {
         return (TemporalRuntime) TemporalApi.get(source.getServer());
@@ -102,7 +100,8 @@ final class TemporalTimelineCommands {
                 case DIMENSION -> TemporalScope.dimension(level.dimension());
                 case ENTITY -> {
                     var target = EntityArgument.getEntity(ctx, "target");
-                    if (target.level() != level) throw new IllegalArgumentException("Select an entity in this dimension");
+                    if (target.level() != level)
+                        throw new IllegalArgumentException("Select an entity in this dimension");
                     yield TemporalScope.entities(Set.of(target.getUUID()));
                 }
                 case SPHERE -> TemporalScope.sphere(level.dimension(), Vec3Argument.getVec3(ctx, "center"),
@@ -133,7 +132,8 @@ final class TemporalTimelineCommands {
                 case PAUSE -> session.pause();
                 case RESUME -> session.resume();
                 case CLOSE -> session.close();
-                default -> {}
+                default -> {
+                }
             }
             var message = describe(session)
                     + (action == Action.REWIND || action == Action.RATE ? " | rewinding " + result + " ticks" : "");
@@ -144,4 +144,8 @@ final class TemporalTimelineCommands {
             return 0;
         }
     }
+
+    private enum Target {ENTITY, SPHERE, DIMENSION}
+
+    private enum Action {REWIND, RATE, PAUSE, RESUME, CLOSE, STATUS}
 }

@@ -7,70 +7,21 @@ import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.Identifier;
 import net.minecraft.tags.TagKey;
-import net.minecraft.world.entity.LivingEntity;
-import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.level.block.state.BlockState;
-
-import java.util.List;
-import java.util.Objects;
-import java.util.Optional;
-import java.util.Map;
-import java.util.WeakHashMap;
-import java.util.ArrayList;
-import net.minecraft.world.item.Item;
 import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.state.BlockState;
 import org.academy.api.common.ability.program.ProgramFactor;
+
+import java.util.*;
 
 public record WorkSettings(Mode mode, boolean repeat, boolean harvest, boolean replant,
                            boolean denyList, List<String> filters,
                            Optional<BlockPos> input, Optional<BlockPos> output, MiningReach miningReach,
                            List<BlockPos> positions) {
     public static final int MAX_POSITIONS = ProgramFactor.Collection.MAX_MEMBERS;
-    private static final Map<WorkSettings, CompiledFilters> COMPILED = new WeakHashMap<>();
-    private static final class CompiledFilters {
-        final List<Identifier> ids = new ArrayList<>();
-        final List<TagKey<Block>> blocks = new ArrayList<>();
-        final List<TagKey<Item>> items = new ArrayList<>();
-        final List<TagKey<EntityType<?>>> entities = new ArrayList<>();
-        CompiledFilters(List<String> filters) {
-            for (var filter : filters) {
-                if (filter.startsWith("#")) {
-                    var id = Identifier.parse(filter.substring(1));
-                    blocks.add(TagKey.create(Registries.BLOCK, id));
-                    items.add(TagKey.create(Registries.ITEM, id));
-                    entities.add(TagKey.create(Registries.ENTITY_TYPE, id));
-                } else ids.add(Identifier.parse(filter));
-            }
-        }
-    }
-    private CompiledFilters compiled() {
-
-        synchronized (COMPILED) { return COMPILED.computeIfAbsent(this, settings -> new CompiledFilters(settings.filters)); }
-    }
-    public enum Mode {
-        MINING, FARMING, LOGGING, SUGAR_CANE, CLEARING, SHEARING, MILKING, FEEDING, COLLECT, EQUIPPING, BUILDING;
-        public boolean animals() { return this == SHEARING || this == MILKING || this == FEEDING; }
-        public boolean supplyOrder() { return this == EQUIPPING || this == BUILDING; }
-    }
-
-    public enum MiningReach { ADAPTIVE, AREA, NEARBY }
-
-    public WorkSettings(Mode mode, boolean repeat, boolean harvest, boolean replant,
-                        boolean denyList, List<String> filters, Optional<BlockPos> input, Optional<BlockPos> output) {
-        this(mode, repeat, harvest, replant, denyList, filters, input, output, MiningReach.ADAPTIVE);
-    }
-
-    public WorkSettings(Mode mode, boolean repeat, boolean harvest, boolean replant,
-                        boolean denyList, List<String> filters, Optional<BlockPos> input, Optional<BlockPos> output,
-                        MiningReach miningReach) {
-        this(mode, repeat, harvest, replant, denyList, filters, input, output, miningReach, List.of());
-    }
-
-    public boolean minesBlocks() {
-        return mode == Mode.MINING || mode == Mode.LOGGING || mode == Mode.SUGAR_CANE || mode == Mode.CLEARING;
-    }
-
     public static final Codec<WorkSettings> CODEC = RecordCodecBuilder.create(instance -> instance.group(
             Codec.STRING.xmap(Mode::valueOf, Mode::name).fieldOf("mode").forGetter(WorkSettings::mode),
             Codec.BOOL.fieldOf("repeat").forGetter(WorkSettings::repeat),
@@ -84,6 +35,18 @@ public record WorkSettings(Mode mode, boolean repeat, boolean harvest, boolean r
                     .optionalFieldOf("mining_reach", MiningReach.ADAPTIVE).forGetter(WorkSettings::miningReach),
             BlockPos.CODEC.listOf(0, MAX_POSITIONS).optionalFieldOf("positions", List.of()).forGetter(WorkSettings::positions)
     ).apply(instance, WorkSettings::new));
+    private static final Map<WorkSettings, CompiledFilters> COMPILED = new WeakHashMap<>();
+
+    public WorkSettings(Mode mode, boolean repeat, boolean harvest, boolean replant,
+                        boolean denyList, List<String> filters, Optional<BlockPos> input, Optional<BlockPos> output) {
+        this(mode, repeat, harvest, replant, denyList, filters, input, output, MiningReach.ADAPTIVE);
+    }
+
+    public WorkSettings(Mode mode, boolean repeat, boolean harvest, boolean replant,
+                        boolean denyList, List<String> filters, Optional<BlockPos> input, Optional<BlockPos> output,
+                        MiningReach miningReach) {
+        this(mode, repeat, harvest, replant, denyList, filters, input, output, miningReach, List.of());
+    }
 
     public WorkSettings {
         Objects.requireNonNull(mode);
@@ -108,6 +71,17 @@ public record WorkSettings(Mode mode, boolean repeat, boolean harvest, boolean r
                 Optional.empty(), Optional.empty());
     }
 
+    private CompiledFilters compiled() {
+
+        synchronized (COMPILED) {
+            return COMPILED.computeIfAbsent(this, settings -> new CompiledFilters(settings.filters));
+        }
+    }
+
+    public boolean minesBlocks() {
+        return mode == Mode.MINING || mode == Mode.LOGGING || mode == Mode.SUGAR_CANE || mode == Mode.CLEARING;
+    }
+
     public boolean matches(ItemStack stack) {
         if (filters.isEmpty()) return true;
         var compiled = compiled();
@@ -130,5 +104,37 @@ public record WorkSettings(Mode mode, boolean repeat, boolean harvest, boolean r
         var matched = compiled.ids.contains(BuiltInRegistries.BLOCK.getKey(state.getBlock()))
                 || compiled.blocks.stream().anyMatch(state::is);
         return denyList != matched;
+    }
+
+    public enum Mode {
+        MINING, FARMING, LOGGING, SUGAR_CANE, CLEARING, SHEARING, MILKING, FEEDING, COLLECT, EQUIPPING, BUILDING;
+
+        public boolean animals() {
+            return this == SHEARING || this == MILKING || this == FEEDING;
+        }
+
+        public boolean supplyOrder() {
+            return this == EQUIPPING || this == BUILDING;
+        }
+    }
+
+    public enum MiningReach {ADAPTIVE, AREA, NEARBY}
+
+    private static final class CompiledFilters {
+        final List<Identifier> ids = new ArrayList<>();
+        final List<TagKey<Block>> blocks = new ArrayList<>();
+        final List<TagKey<Item>> items = new ArrayList<>();
+        final List<TagKey<EntityType<?>>> entities = new ArrayList<>();
+
+        CompiledFilters(List<String> filters) {
+            for (var filter : filters) {
+                if (filter.startsWith("#")) {
+                    var id = Identifier.parse(filter.substring(1));
+                    blocks.add(TagKey.create(Registries.BLOCK, id));
+                    items.add(TagKey.create(Registries.ITEM, id));
+                    entities.add(TagKey.create(Registries.ENTITY_TYPE, id));
+                } else ids.add(Identifier.parse(filter));
+            }
+        }
     }
 }

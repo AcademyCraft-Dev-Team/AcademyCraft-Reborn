@@ -21,36 +21,6 @@ public final class SubLevelOrientedCollision {
     private SubLevelOrientedCollision() {
     }
 
-    public record Box(double centerX, double centerY, double centerZ,
-                      double halfX, double halfY, double halfZ,
-                      double axisXX, double axisXY, double axisXZ,
-                      double axisYX, double axisYY, double axisYZ,
-                      double axisZX, double axisZY, double axisZZ,
-                      AABB bounds) {
-        public static Box of(AABB localBox, StructurePose pose) {
-            var center = pose.localToWorldPoint(localBox.getCenter());
-            var x = pose.localToWorldDirection(new Vec3(1, 0, 0));
-            var y = pose.localToWorldDirection(new Vec3(0, 1, 0));
-            var z = pose.localToWorldDirection(new Vec3(0, 0, 1));
-            return new Box(center.x, center.y, center.z,
-                    localBox.getXsize() * 0.5, localBox.getYsize() * 0.5, localBox.getZsize() * 0.5,
-                    x.x, x.y, x.z, y.x, y.y, y.z, z.x, z.y, z.z,
-                    NativeStructureCollisionBoxes.transformBox(localBox, pose));
-        }
-
-        public double radius(double nx, double ny, double nz) {
-            return Math.abs(nx * axisXX + ny * axisXY + nz * axisXZ) * halfX
-                    + Math.abs(nx * axisYX + ny * axisYY + nz * axisYZ) * halfY
-                    + Math.abs(nx * axisZX + ny * axisZY + nz * axisZZ) * halfZ;
-        }
-    }
-
-    public record Clip(double movement, boolean blocked, double toi, Vec3 point, Vec3 normal) {
-        public static Clip free(double movement) {
-            return new Clip(movement, false, 1.0, Vec3.ZERO, Vec3.ZERO);
-        }
-    }
-
     public static Clip clip(Box box, AABB entity, Direction.Axis axis, double delta) {
         if (Math.abs(delta) <= DIRECTION_EPSILON) return Clip.free(delta);
         double mx = 0.0, my = 0.0, mz = 0.0;
@@ -147,17 +117,28 @@ public final class SubLevelOrientedCollision {
         if (!axis(box, ex, ey, ez, hx, hy, hz, 1, 0, 0, mx, my, mz, delta, range)) return false;
         if (!axis(box, ex, ey, ez, hx, hy, hz, 0, 1, 0, mx, my, mz, delta, range)) return false;
         if (!axis(box, ex, ey, ez, hx, hy, hz, 0, 0, 1, mx, my, mz, delta, range)) return false;
-        if (!axis(box, ex, ey, ez, hx, hy, hz, box.axisXX, box.axisXY, box.axisXZ, mx, my, mz, delta, range)) return false;
-        if (!axis(box, ex, ey, ez, hx, hy, hz, box.axisYX, box.axisYY, box.axisYZ, mx, my, mz, delta, range)) return false;
-        if (!axis(box, ex, ey, ez, hx, hy, hz, box.axisZX, box.axisZY, box.axisZZ, mx, my, mz, delta, range)) return false;
-        if (!cross(box, ex, ey, ez, hx, hy, hz, 1, 0, 0, box.axisXX, box.axisXY, box.axisXZ, mx, my, mz, delta, range)) return false;
-        if (!cross(box, ex, ey, ez, hx, hy, hz, 1, 0, 0, box.axisYX, box.axisYY, box.axisYZ, mx, my, mz, delta, range)) return false;
-        if (!cross(box, ex, ey, ez, hx, hy, hz, 1, 0, 0, box.axisZX, box.axisZY, box.axisZZ, mx, my, mz, delta, range)) return false;
-        if (!cross(box, ex, ey, ez, hx, hy, hz, 0, 1, 0, box.axisXX, box.axisXY, box.axisXZ, mx, my, mz, delta, range)) return false;
-        if (!cross(box, ex, ey, ez, hx, hy, hz, 0, 1, 0, box.axisYX, box.axisYY, box.axisYZ, mx, my, mz, delta, range)) return false;
-        if (!cross(box, ex, ey, ez, hx, hy, hz, 0, 1, 0, box.axisZX, box.axisZY, box.axisZZ, mx, my, mz, delta, range)) return false;
-        if (!cross(box, ex, ey, ez, hx, hy, hz, 0, 0, 1, box.axisXX, box.axisXY, box.axisXZ, mx, my, mz, delta, range)) return false;
-        if (!cross(box, ex, ey, ez, hx, hy, hz, 0, 0, 1, box.axisYX, box.axisYY, box.axisYZ, mx, my, mz, delta, range)) return false;
+        if (!axis(box, ex, ey, ez, hx, hy, hz, box.axisXX, box.axisXY, box.axisXZ, mx, my, mz, delta, range))
+            return false;
+        if (!axis(box, ex, ey, ez, hx, hy, hz, box.axisYX, box.axisYY, box.axisYZ, mx, my, mz, delta, range))
+            return false;
+        if (!axis(box, ex, ey, ez, hx, hy, hz, box.axisZX, box.axisZY, box.axisZZ, mx, my, mz, delta, range))
+            return false;
+        if (!cross(box, ex, ey, ez, hx, hy, hz, 1, 0, 0, box.axisXX, box.axisXY, box.axisXZ, mx, my, mz, delta, range))
+            return false;
+        if (!cross(box, ex, ey, ez, hx, hy, hz, 1, 0, 0, box.axisYX, box.axisYY, box.axisYZ, mx, my, mz, delta, range))
+            return false;
+        if (!cross(box, ex, ey, ez, hx, hy, hz, 1, 0, 0, box.axisZX, box.axisZY, box.axisZZ, mx, my, mz, delta, range))
+            return false;
+        if (!cross(box, ex, ey, ez, hx, hy, hz, 0, 1, 0, box.axisXX, box.axisXY, box.axisXZ, mx, my, mz, delta, range))
+            return false;
+        if (!cross(box, ex, ey, ez, hx, hy, hz, 0, 1, 0, box.axisYX, box.axisYY, box.axisYZ, mx, my, mz, delta, range))
+            return false;
+        if (!cross(box, ex, ey, ez, hx, hy, hz, 0, 1, 0, box.axisZX, box.axisZY, box.axisZZ, mx, my, mz, delta, range))
+            return false;
+        if (!cross(box, ex, ey, ez, hx, hy, hz, 0, 0, 1, box.axisXX, box.axisXY, box.axisXZ, mx, my, mz, delta, range))
+            return false;
+        if (!cross(box, ex, ey, ez, hx, hy, hz, 0, 0, 1, box.axisYX, box.axisYY, box.axisYZ, mx, my, mz, delta, range))
+            return false;
         return cross(box, ex, ey, ez, hx, hy, hz, 0, 0, 1, box.axisZX, box.axisZY, box.axisZZ, mx, my, mz, delta, range);
     }
 
@@ -206,14 +187,22 @@ public final class SubLevelOrientedCollision {
         if (!overlapAxis(box, ex, ey, ez, hx, hy, hz, box.axisXX, box.axisXY, box.axisXZ, range)) return false;
         if (!overlapAxis(box, ex, ey, ez, hx, hy, hz, box.axisYX, box.axisYY, box.axisYZ, range)) return false;
         if (!overlapAxis(box, ex, ey, ez, hx, hy, hz, box.axisZX, box.axisZY, box.axisZZ, range)) return false;
-        if (!overlapCross(box, ex, ey, ez, hx, hy, hz, 1, 0, 0, box.axisXX, box.axisXY, box.axisXZ, range)) return false;
-        if (!overlapCross(box, ex, ey, ez, hx, hy, hz, 1, 0, 0, box.axisYX, box.axisYY, box.axisYZ, range)) return false;
-        if (!overlapCross(box, ex, ey, ez, hx, hy, hz, 1, 0, 0, box.axisZX, box.axisZY, box.axisZZ, range)) return false;
-        if (!overlapCross(box, ex, ey, ez, hx, hy, hz, 0, 1, 0, box.axisXX, box.axisXY, box.axisXZ, range)) return false;
-        if (!overlapCross(box, ex, ey, ez, hx, hy, hz, 0, 1, 0, box.axisYX, box.axisYY, box.axisYZ, range)) return false;
-        if (!overlapCross(box, ex, ey, ez, hx, hy, hz, 0, 1, 0, box.axisZX, box.axisZY, box.axisZZ, range)) return false;
-        if (!overlapCross(box, ex, ey, ez, hx, hy, hz, 0, 0, 1, box.axisXX, box.axisXY, box.axisXZ, range)) return false;
-        if (!overlapCross(box, ex, ey, ez, hx, hy, hz, 0, 0, 1, box.axisYX, box.axisYY, box.axisYZ, range)) return false;
+        if (!overlapCross(box, ex, ey, ez, hx, hy, hz, 1, 0, 0, box.axisXX, box.axisXY, box.axisXZ, range))
+            return false;
+        if (!overlapCross(box, ex, ey, ez, hx, hy, hz, 1, 0, 0, box.axisYX, box.axisYY, box.axisYZ, range))
+            return false;
+        if (!overlapCross(box, ex, ey, ez, hx, hy, hz, 1, 0, 0, box.axisZX, box.axisZY, box.axisZZ, range))
+            return false;
+        if (!overlapCross(box, ex, ey, ez, hx, hy, hz, 0, 1, 0, box.axisXX, box.axisXY, box.axisXZ, range))
+            return false;
+        if (!overlapCross(box, ex, ey, ez, hx, hy, hz, 0, 1, 0, box.axisYX, box.axisYY, box.axisYZ, range))
+            return false;
+        if (!overlapCross(box, ex, ey, ez, hx, hy, hz, 0, 1, 0, box.axisZX, box.axisZY, box.axisZZ, range))
+            return false;
+        if (!overlapCross(box, ex, ey, ez, hx, hy, hz, 0, 0, 1, box.axisXX, box.axisXY, box.axisXZ, range))
+            return false;
+        if (!overlapCross(box, ex, ey, ez, hx, hy, hz, 0, 0, 1, box.axisYX, box.axisYY, box.axisYZ, range))
+            return false;
         return overlapCross(box, ex, ey, ez, hx, hy, hz, 0, 0, 1, box.axisZX, box.axisZY, box.axisZZ, range);
     }
 
@@ -243,6 +232,36 @@ public final class SubLevelOrientedCollision {
             range.normalZ = nz / length * sign;
         }
         return true;
+    }
+
+    public record Box(double centerX, double centerY, double centerZ,
+                      double halfX, double halfY, double halfZ,
+                      double axisXX, double axisXY, double axisXZ,
+                      double axisYX, double axisYY, double axisYZ,
+                      double axisZX, double axisZY, double axisZZ,
+                      AABB bounds) {
+        public static Box of(AABB localBox, StructurePose pose) {
+            var center = pose.localToWorldPoint(localBox.getCenter());
+            var x = pose.localToWorldDirection(new Vec3(1, 0, 0));
+            var y = pose.localToWorldDirection(new Vec3(0, 1, 0));
+            var z = pose.localToWorldDirection(new Vec3(0, 0, 1));
+            return new Box(center.x, center.y, center.z,
+                    localBox.getXsize() * 0.5, localBox.getYsize() * 0.5, localBox.getZsize() * 0.5,
+                    x.x, x.y, x.z, y.x, y.y, y.z, z.x, z.y, z.z,
+                    NativeStructureCollisionBoxes.transformBox(localBox, pose));
+        }
+
+        public double radius(double nx, double ny, double nz) {
+            return Math.abs(nx * axisXX + ny * axisXY + nz * axisXZ) * halfX
+                    + Math.abs(nx * axisYX + ny * axisYY + nz * axisYZ) * halfY
+                    + Math.abs(nx * axisZX + ny * axisZY + nz * axisZZ) * halfZ;
+        }
+    }
+
+    public record Clip(double movement, boolean blocked, double toi, Vec3 point, Vec3 normal) {
+        public static Clip free(double movement) {
+            return new Clip(movement, false, 1.0, Vec3.ZERO, Vec3.ZERO);
+        }
     }
 
     private static final class Range {

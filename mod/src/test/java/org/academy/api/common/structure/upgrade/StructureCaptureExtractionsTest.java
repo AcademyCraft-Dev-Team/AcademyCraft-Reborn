@@ -10,6 +10,15 @@ import java.util.UUID;
 import static org.junit.jupiter.api.Assertions.*;
 
 class StructureCaptureExtractionsTest {
+    private static StructureOperation.Result<StructureExtraction.Snapshot> result(
+            StructureOperation.Status status, StructureExtraction.Phase phase) {
+        var id = UUID.randomUUID();
+        return new StructureOperation.Result<>(status,
+                phase == StructureExtraction.Phase.RELEASED ? "extraction_hover_completed" : "observed",
+                Optional.of(id), Optional.of(
+                new StructureExtraction.Snapshot(id, UUID.randomUUID(), phase, 1, 0, 10, Optional.empty())));
+    }
+
     @Test
     void heavyBackendMassRetainsLiftAccelerationAndGravityHeadroom() {
 
@@ -86,14 +95,5 @@ class StructureCaptureExtractionsTest {
         var cancelled = result(StructureOperation.Status.COMPLETED, StructureExtraction.Phase.CANCELLED);
         assertFalse(StructureCaptureExtractions.arrived(cancelled));
         assertTrue(StructureCaptureExtractions.failed(cancelled));
-    }
-
-    private static StructureOperation.Result<StructureExtraction.Snapshot> result(
-            StructureOperation.Status status, StructureExtraction.Phase phase) {
-        var id = UUID.randomUUID();
-        return new StructureOperation.Result<>(status,
-                phase == StructureExtraction.Phase.RELEASED ? "extraction_hover_completed" : "observed",
-                Optional.of(id), Optional.of(
-                new StructureExtraction.Snapshot(id, UUID.randomUUID(), phase, 1, 0, 10, Optional.empty())));
     }
 }

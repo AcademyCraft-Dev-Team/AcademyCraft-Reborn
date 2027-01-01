@@ -1,7 +1,6 @@
 package org.academy.internal.common.world.item;
 
 import io.netty.buffer.ByteBuf;
-import net.minecraft.client.multiplayer.ClientPacketListener;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.SectionPos;
 import net.minecraft.network.chat.Component;
@@ -15,15 +14,11 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.Level;
-import org.academy.internal.common.network.PacketTypes;
 import org.academy.internal.common.world.level.material.Fluids;
 import org.academy.internal.server.world.imaginarydistrict.ImaginaryDistrict;
 import org.jspecify.annotations.Nullable;
 import org.misaka.MisakaNetworkServer;
-import org.misaka.api.common.network.ThreadType;
-import org.misaka.api.common.network.annotation.PacketTarget;
-import org.misaka.api.common.network.packet.Packet;
-import org.misaka.api.common.network.packet.PacketType;
+import org.misaka.api.common.network.packet.Clientbound;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -35,33 +30,6 @@ public final class ImagPhaseDowsingRodItem extends Item {
 
     public ImagPhaseDowsingRodItem(Properties properties) {
         super(properties.stacksTo(1));
-    }
-
-    @Override
-    public InteractionResult use(Level level, Player player, InteractionHand hand) {
-        var stack = player.getItemInHand(hand);
-        if (level instanceof ServerLevel serverLevel && player instanceof ServerPlayer serverPlayer) {
-            if (player.isShiftKeyDown()) {
-                ImaginaryDistrict.scan(serverPlayer);
-                return InteractionResult.SUCCESS;
-            }
-            if (player.getCooldowns().isOnCooldown(stack)) return InteractionResult.SUCCESS;
-            var scan = scanImagPhase(serverLevel, serverPlayer);
-            MisakaNetworkServer.send(serverPlayer, new SyncPacket(scan.sections()));
-            if (scan.nearestFluid() == null) {
-                serverPlayer.sendSystemMessage(Component.translatable(
-                        "item.academy.imag_phase_dowsing_rod.no_target"
-                ));
-            } else {
-                var target = scan.nearestFluid();
-                serverPlayer.sendSystemMessage(Component.translatable(
-                        "item.academy.imag_phase_dowsing_rod.nearest",
-                        target.getX(), target.getY(), target.getZ()
-                ));
-            }
-            player.getCooldowns().addCooldown(stack, USE_COOLDOWN_TICKS);
-        }
-        return InteractionResult.SUCCESS;
     }
 
     private static ScanResult scanImagPhase(ServerLevel level, ServerPlayer player) {
@@ -119,11 +87,37 @@ public final class ImagPhaseDowsingRodItem extends Item {
         return new ScanResult(List.copyOf(targets), nearestFluid);
     }
 
+    @Override
+    public InteractionResult use(Level level, Player player, InteractionHand hand) {
+        var stack = player.getItemInHand(hand);
+        if (level instanceof ServerLevel serverLevel && player instanceof ServerPlayer serverPlayer) {
+            if (player.isShiftKeyDown()) {
+                ImaginaryDistrict.scan(serverPlayer);
+                return InteractionResult.SUCCESS;
+            }
+            if (player.getCooldowns().isOnCooldown(stack)) return InteractionResult.SUCCESS;
+            var scan = scanImagPhase(serverLevel, serverPlayer);
+            MisakaNetworkServer.send(serverPlayer, new SyncPacket(scan.sections()));
+            if (scan.nearestFluid() == null) {
+                serverPlayer.sendSystemMessage(Component.translatable(
+                        "item.academy.imag_phase_dowsing_rod.no_target"
+                ));
+            } else {
+                var target = scan.nearestFluid();
+                serverPlayer.sendSystemMessage(Component.translatable(
+                        "item.academy.imag_phase_dowsing_rod.nearest",
+                        target.getX(), target.getY(), target.getZ()
+                ));
+            }
+            player.getCooldowns().addCooldown(stack, USE_COOLDOWN_TICKS);
+        }
+        return InteractionResult.SUCCESS;
+    }
+
     private record ScanResult(List<BlockPos> sections, @Nullable BlockPos nearestFluid) {
     }
 
-    @PacketTarget(ThreadType.CLIENT)
-    public static final class SyncPacket extends Packet<ClientPacketListener, SyncPacket> {
+    public static final class SyncPacket implements Clientbound {
         public static final StreamCodec<ByteBuf, SyncPacket> CODEC = StreamCodec.of(
                 (buffer, packet) -> {
                     ByteBufCodecs.VAR_INT.encode(buffer, packet.sections.size());
@@ -147,11 +141,6 @@ public final class ImagPhaseDowsingRodItem extends Item {
 
         public List<BlockPos> sections() {
             return sections;
-        }
-
-        @Override
-        public PacketType<ClientPacketListener, SyncPacket> getPacketType() {
-            return PacketTypes.IMAG_PHASE_DOWSING_SYNC.get();
         }
     }
 }

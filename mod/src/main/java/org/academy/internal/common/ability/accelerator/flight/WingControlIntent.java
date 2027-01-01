@@ -17,13 +17,11 @@ public record WingControlIntent(int buttons, float yaw, float pitch, float remai
             }, buf -> new WingControlIntent(buf.readUnsignedByte(), buf.readFloat(), buf.readFloat(), buf.readFloat()));
     public static final long HEARTBEAT_NANOS = 200_000_000L;
     public static final long TIMEOUT_NANOS = 500_000_000L;
-
+    public static final int FRONT = 1, BACK = 2, LEFT = 4, RIGHT = 8, BOOST = 16;
+    public static final int ALL = FRONT | BACK | LEFT | RIGHT | BOOST;
     public WingControlIntent(int buttons, float yaw, float pitch) {
         this(buttons, yaw, pitch, 1);
     }
-
-    public static final int FRONT = 1, BACK = 2, LEFT = 4, RIGHT = 8, BOOST = 16;
-    public static final int ALL = FRONT | BACK | LEFT | RIGHT | BOOST;
 
     public WingControlIntent {
         if ((buttons & ~ALL) != 0 || !Float.isFinite(yaw) || !Float.isFinite(pitch))

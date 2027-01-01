@@ -16,17 +16,6 @@ import java.util.regex.Pattern;
  * Persistent self-service teams created through {@code /teams}.
  */
 public final class AcademyTeamData extends SavedData {
-    private static final Pattern VALID_NAME = Pattern.compile("[A-Za-z0-9_-]{1,32}");
-    private static final Codec<UUID> UUID_CODEC = Codec.STRING.comapFlatMap(
-            value -> {
-                try {
-                    return DataResult.success(UUID.fromString(value));
-                } catch (IllegalArgumentException exception) {
-                    return DataResult.error(() -> "Invalid UUID: " + value);
-                }
-            },
-            UUID::toString
-    );
     public static final Codec<AcademyTeamData> CODEC = RecordCodecBuilder.create(instance ->
             instance.group(
                     Codec.unboundedMap(Codec.STRING, Team.CODEC)
@@ -39,7 +28,17 @@ public final class AcademyTeamData extends SavedData {
             AcademyTeamData::new,
             CODEC
     );
-
+    private static final Pattern VALID_NAME = Pattern.compile("[A-Za-z0-9_-]{1,32}");
+    private static final Codec<UUID> UUID_CODEC = Codec.STRING.comapFlatMap(
+            value -> {
+                try {
+                    return DataResult.success(UUID.fromString(value));
+                } catch (IllegalArgumentException exception) {
+                    return DataResult.error(() -> "Invalid UUID: " + value);
+                }
+            },
+            UUID::toString
+    );
     private final Map<String, Team> teams;
 
     public AcademyTeamData() {
@@ -52,6 +51,14 @@ public final class AcademyTeamData extends SavedData {
 
     public static AcademyTeamData get(MinecraftServer server) {
         return server.overworld().getDataStorage().computeIfAbsent(SAVED_DATA_TYPE);
+    }
+
+    private static boolean isValidName(@Nullable String name) {
+        return name != null && VALID_NAME.matcher(name).matches();
+    }
+
+    private static String normalize(@Nullable String name) {
+        return name == null ? "" : name.toLowerCase(Locale.ROOT);
     }
 
     public Optional<String> teamFor(UUID playerId) {
@@ -161,14 +168,6 @@ public final class AcademyTeamData extends SavedData {
         teams.remove(name);
         setDirty();
         return MutationResult.SUCCESS;
-    }
-
-    private static boolean isValidName(@Nullable String name) {
-        return name != null && VALID_NAME.matcher(name).matches();
-    }
-
-    private static String normalize(@Nullable String name) {
-        return name == null ? "" : name.toLowerCase(Locale.ROOT);
     }
 
     public enum MutationResult {

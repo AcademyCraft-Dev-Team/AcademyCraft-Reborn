@@ -13,10 +13,7 @@ import org.junit.jupiter.api.Test;
 
 import java.util.UUID;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertNull;
-import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.*;
 
 class MisakaRelayRegistryTest {
 
@@ -27,6 +24,27 @@ class MisakaRelayRegistryTest {
 
     private final MisakaRelayRegistry registry = new MisakaRelayRegistry();
     private MisakaComputeIndex index;
+
+    private static UUID netId(int x, int y, int z) {
+        return new UUID(0L, BlockPos.asLong(x, y, z));
+    }
+
+    private static MisakaRelayEntry orbitEntry(UUID id, UUID networkId,
+                                               ResourceKey<Level> dimension,
+                                               BlockPos laserPos
+    ) {
+        return new MisakaRelayEntry(
+                id,
+                networkId,
+                dimension,
+                false,
+                laserPos,
+                OVERWORLD,
+                new BlockPos(100, 64, 100),
+                null,
+                MisakaRelayEntry.Phase.ORBIT
+        );
+    }
 
     @BeforeEach
     void installIndex() {
@@ -379,26 +397,5 @@ class MisakaRelayRegistryTest {
         registry.feed(entry.satelliteId, true);
         registry.testingEndTick(6000);
         assertEquals(0, entry.unpoweredTicks);
-    }
-
-    private static UUID netId(int x, int y, int z) {
-        return new UUID(0L, BlockPos.asLong(x, y, z));
-    }
-
-    private static MisakaRelayEntry orbitEntry(UUID id, UUID networkId,
-            ResourceKey<Level> dimension,
-            BlockPos laserPos
-    ) {
-        return new MisakaRelayEntry(
-                id,
-                networkId,
-                dimension,
-                false,
-                laserPos,
-                OVERWORLD,
-                new BlockPos(100, 64, 100),
-                null,
-                MisakaRelayEntry.Phase.ORBIT
-        );
     }
 }

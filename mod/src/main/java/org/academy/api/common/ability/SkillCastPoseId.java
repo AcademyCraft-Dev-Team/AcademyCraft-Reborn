@@ -53,6 +53,10 @@ public enum SkillCastPoseId {
         this.cameraImpulseStrength = cameraImpulseStrength;
     }
 
+    public static SkillCastPoseId fromOrdinal(int ordinal) {
+        return ordinal >= 0 && ordinal < VALUES.length ? VALUES[ordinal] : NONE;
+    }
+
     public String clipName() {
         return clipName;
     }
@@ -71,9 +75,5 @@ public enum SkillCastPoseId {
 
     public float cameraImpulseStrength() {
         return cameraImpulseStrength;
-    }
-
-    public static SkillCastPoseId fromOrdinal(int ordinal) {
-        return ordinal >= 0 && ordinal < VALUES.length ? VALUES[ordinal] : NONE;
     }
 }

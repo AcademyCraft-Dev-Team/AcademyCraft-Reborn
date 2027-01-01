@@ -1,16 +1,14 @@
 package org.academy.api.common.ability.electromaster;
 
-import org.academy.internal.common.ability.electromaster.MagneticFieldTuning;
 import net.minecraft.world.phys.Vec3;
-import org.academy.api.common.structure.StructurePhysicsControl;
-import org.academy.api.common.structure.StructureMotionState;
-import org.academy.api.common.structure.StructurePose;
 import org.academy.api.common.structure.StructureDynamics;
+import org.academy.api.common.structure.StructureMotionState;
+import org.academy.api.common.structure.StructurePhysicsControl;
+import org.academy.api.common.structure.StructurePose;
+import org.academy.internal.common.ability.electromaster.MagneticFieldTuning;
 import org.junit.jupiter.api.Test;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertThrows;
-import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.*;
 
 class MagneticStructureControlTest {
     @Test

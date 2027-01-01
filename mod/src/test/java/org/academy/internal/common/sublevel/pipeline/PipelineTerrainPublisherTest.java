@@ -27,15 +27,15 @@ class PipelineTerrainPublisherTest {
     }
 
     private static StructurePipeline.TerrainPublication publication(long revision, long coverage,
-                                                                   List<StructurePipeline.TerrainSection> sections,
-                                                                   List<Long> required) {
+                                                                    List<StructurePipeline.TerrainSection> sections,
+                                                                    List<Long> required) {
         return new StructurePipeline.TerrainPublication(
                 new StructurePipeline.Epoch(REF, EPOCH.runtimeId(), revision), coverage, sections, required);
     }
 
     private static PipelineTerrainPublisher.PublicationState previous(long revision, long coverage,
-                                                                     Map<Long, Long> sections,
-                                                                     Set<Long> required) {
+                                                                      Map<Long, Long> sections,
+                                                                      Set<Long> required) {
         return new PipelineTerrainPublisher.PublicationState(REF, revision, coverage, sections, required);
     }
 

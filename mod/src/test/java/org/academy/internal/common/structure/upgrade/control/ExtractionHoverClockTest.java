@@ -6,7 +6,8 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
 class ExtractionHoverClockTest {
-    @Test void ascentDoesNotConsumeTheFullTwoHundredTickHold() {
+    @Test
+    void ascentDoesNotConsumeTheFullTwoHundredTickHold() {
         var clock = new ExtractionHoverClock(200);
         for (int tick = 0; tick < 1_000; tick++) clock.observe(tick, false);
         assertEquals(0, clock.elapsedTicks());
@@ -16,7 +17,8 @@ class ExtractionHoverClockTest {
         assertEquals(200, clock.observe(1_201, true));
     }
 
-    @Test void repeatedPollsAndFourSolverSubstepsCannotMultiplyTime() {
+    @Test
+    void repeatedPollsAndFourSolverSubstepsCannotMultiplyTime() {
         var clock = new ExtractionHoverClock(200);
         for (int tick = 0; tick <= 200; tick++) {
             for (int substep = 0; substep < 4; substep++) {
@@ -26,7 +28,8 @@ class ExtractionHoverClockTest {
         }
     }
 
-    @Test void terrainWaitAndLeavingTheTargetPreserveOnlyActuallyCompletedHoverTicks() {
+    @Test
+    void terrainWaitAndLeavingTheTargetPreserveOnlyActuallyCompletedHoverTicks() {
         var clock = new ExtractionHoverClock(200);
         for (int tick = 0; tick < 50; tick++) clock.observe(tick, true);
         for (int tick = 50; tick < 150; tick++) clock.observe(tick, false);
@@ -35,7 +38,8 @@ class ExtractionHoverClockTest {
         assertEquals(200, clock.elapsedTicks());
     }
 
-    @Test void oneFailedSubstepInvalidatesItsWholeTickAndCannotBeRevivedByAnotherPoll() {
+    @Test
+    void oneFailedSubstepInvalidatesItsWholeTickAndCannotBeRevivedByAnotherPoll() {
         var clock = new ExtractionHoverClock(200);
         clock.observe(10, true);
         clock.observe(10, false);
@@ -44,7 +48,8 @@ class ExtractionHoverClockTest {
         assertEquals(1, clock.observe(12, true));
     }
 
-    @Test void clockJumpsAreNotReplayedAsElapsedPhysics() {
+    @Test
+    void clockJumpsAreNotReplayedAsElapsedPhysics() {
         var clock = new ExtractionHoverClock(200);
         clock.observe(10, true);
         assertEquals(0, clock.observe(1_000, true));
@@ -53,7 +58,8 @@ class ExtractionHoverClockTest {
         assertEquals(2, clock.observe(2, true));
     }
 
-    @Test void wrappingServerTickCounterStillCountsOneRealTick() {
+    @Test
+    void wrappingServerTickCounterStillCountsOneRealTick() {
         var clock = new ExtractionHoverClock(200);
         clock.observe(Integer.MAX_VALUE, true);
         assertEquals(1, clock.observe(Integer.MIN_VALUE, true));

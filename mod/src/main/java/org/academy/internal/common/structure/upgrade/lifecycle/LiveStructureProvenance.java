@@ -25,7 +25,8 @@ public final class LiveStructureProvenance implements StructureProvenance {
     public static final LiveStructureProvenance INSTANCE = new LiveStructureProvenance();
     private static final Map<MinecraftServer, Optional<StructureProvenanceLedger>> SERVERS = new IdentityHashMap<>();
 
-    private LiveStructureProvenance() {}
+    private LiveStructureProvenance() {
+    }
 
     public static boolean healthy(MinecraftServer server) {
         return ledger(server).filter(StructureProvenanceLedger::healthy).isPresent();
@@ -98,36 +99,6 @@ public final class LiveStructureProvenance implements StructureProvenance {
         }
     }
 
-    @Override
-    public StructureOperation.Result<Metadata> query(StructureOperation.Context context) {
-        var validity = validity(context);
-        if (validity != null) return emptyResult(StructureOperation.Status.STALE, validity);
-        var host = context.host();
-        if (!healthy(host.getServer())) {
-            return emptyResult(StructureOperation.Status.BLOCKED, "provenance_ledger_unavailable");
-        }
-        var metadata = metadata(host.getServer(), context.reference());
-        return new StructureOperation.Result<>(StructureOperation.Status.READY,
-                metadata.isPresent() ? "marked_creation" : "unmarked_creation", Optional.empty(), metadata);
-    }
-
-    @Override
-    public StructureOperation.Result<Preparation> prepare(StructureOperation.Context context, Metadata metadata) {
-        var validity = validity(context);
-        if (validity != null) return emptyResult(StructureOperation.Status.STALE, validity);
-        var host = context.host();
-        if (!healthy(host.getServer())) {
-            return emptyResult(StructureOperation.Status.BLOCKED, "provenance_ledger_unavailable");
-        }
-        var existing = metadata(host.getServer(), context.reference());
-        if (existing.isPresent() && !existing.get().equals(metadata)) {
-            return emptyResult(StructureOperation.Status.CONFLICT, "creation_metadata_immutable");
-        }
-        return new StructureOperation.Result<>(StructureOperation.Status.READY, "creation_image_prepared",
-                Optional.empty(), Optional.of(new Preparation(
-                context.reference(), context.runtimeId(), context.expectedContentRevision(), metadata)));
-    }
-
     private static @Nullable String validity(StructureOperation.Context context) {
         var host = context.host();
         requireThread(host.getServer());
@@ -168,6 +139,38 @@ public final class LiveStructureProvenance implements StructureProvenance {
 
     @SubscribeEvent
     public static void stopped(ServerStoppedEvent event) {
-        synchronized (SERVERS) { SERVERS.remove(event.getServer()); }
+        synchronized (SERVERS) {
+            SERVERS.remove(event.getServer());
+        }
+    }
+
+    @Override
+    public StructureOperation.Result<Metadata> query(StructureOperation.Context context) {
+        var validity = validity(context);
+        if (validity != null) return emptyResult(StructureOperation.Status.STALE, validity);
+        var host = context.host();
+        if (!healthy(host.getServer())) {
+            return emptyResult(StructureOperation.Status.BLOCKED, "provenance_ledger_unavailable");
+        }
+        var metadata = metadata(host.getServer(), context.reference());
+        return new StructureOperation.Result<>(StructureOperation.Status.READY,
+                metadata.isPresent() ? "marked_creation" : "unmarked_creation", Optional.empty(), metadata);
+    }
+
+    @Override
+    public StructureOperation.Result<Preparation> prepare(StructureOperation.Context context, Metadata metadata) {
+        var validity = validity(context);
+        if (validity != null) return emptyResult(StructureOperation.Status.STALE, validity);
+        var host = context.host();
+        if (!healthy(host.getServer())) {
+            return emptyResult(StructureOperation.Status.BLOCKED, "provenance_ledger_unavailable");
+        }
+        var existing = metadata(host.getServer(), context.reference());
+        if (existing.isPresent() && !existing.get().equals(metadata)) {
+            return emptyResult(StructureOperation.Status.CONFLICT, "creation_metadata_immutable");
+        }
+        return new StructureOperation.Result<>(StructureOperation.Status.READY, "creation_image_prepared",
+                Optional.empty(), Optional.of(new Preparation(
+                context.reference(), context.runtimeId(), context.expectedContentRevision(), metadata)));
     }
 }

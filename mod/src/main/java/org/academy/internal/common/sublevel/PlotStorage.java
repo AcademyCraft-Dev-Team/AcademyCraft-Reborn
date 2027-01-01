@@ -23,19 +23,16 @@ public final class PlotStorage {
     public static final int ORIGIN_CHUNK = 1_000;
     public static final int MAX_PLOTS = 4_096;
     private static final AtomicLong SERIALS = new AtomicLong();
-
+    private static final int ENTITY_LOAD_BUDGET = 4;
+    private static final boolean TRACE_ENTITY_RESIDENCY = Boolean.getBoolean("academy.sublevel.traceEntityResidency")
+            || Boolean.getBoolean("academy.structureRestorationSmoke");
     private final ServerLevel level;
     private final PlotLayout layout;
     private final PlotAllocator allocator;
     private final PlotAllocator spaciousAllocator;
     private final Map<PlotPos, Lease> leases = new LinkedHashMap<>();
-
     private final ArrayDeque<Lease> ready = new ArrayDeque<>();
-
     private final ArrayDeque<PendingEntityLoad> pendingEntityLoads = new ArrayDeque<>();
-    private static final int ENTITY_LOAD_BUDGET = 4;
-    private static final boolean TRACE_ENTITY_RESIDENCY = Boolean.getBoolean("academy.sublevel.traceEntityResidency")
-            || Boolean.getBoolean("academy.structureRestorationSmoke");
     private boolean reportedEntityWait;
     private boolean reportedEntityReady;
     private @Nullable PendingPrewarm pendingPrewarm;
@@ -55,6 +52,10 @@ public final class PlotStorage {
         }
         this.allocator = new PlotAllocator(layout);
         this.spaciousAllocator = new PlotAllocator(layout);
+    }
+
+    private static PlotPos slot(PlotPos plot) {
+        return PlotLayout.spacious(plot) ? new PlotPos(plot.x() - PlotLayout.SPACIOUS_MARKER, plot.z()) : plot;
     }
 
     public ServerLevel level() {
@@ -87,8 +88,13 @@ public final class PlotStorage {
         if (plot.isEmpty()) return Optional.empty();
         var lease = open(plot.get()).orElse(null);
         if (lease == null) return Optional.empty();
-        try { clearUnusedContent(lease); return Optional.of(lease); }
-        catch (RuntimeException failure) { release(lease); throw failure; }
+        try {
+            clearUnusedContent(lease);
+            return Optional.of(lease);
+        } catch (RuntimeException failure) {
+            release(lease);
+            throw failure;
+        }
     }
 
     private Optional<Lease> allocateFresh() {
@@ -126,13 +132,15 @@ public final class PlotStorage {
                 var section = sections[sectionIndex];
                 if (section.hasOnlyAir()) continue;
                 int minY = level.getMinY() + sectionIndex * 16;
-                for (int x = 0; x < 16; x++) for (int y = 0; y < 16; y++) for (int z = 0; z < 16; z++) {
-                    if (section.getBlockState(x, y, z).isAir()) continue;
-                    var position = new BlockPos(chunkPos.x() * 16 + x, minY + y, chunkPos.z() * 16 + z);
-                    if (!level.setBlock(position, Blocks.AIR.defaultBlockState(), SubLevelCaptureService.TRANSACTION_FLAGS)) {
-                        throw new IllegalStateException("Could not clear unused plot cell " + position);
-                    }
-                }
+                for (int x = 0; x < 16; x++)
+                    for (int y = 0; y < 16; y++)
+                        for (int z = 0; z < 16; z++) {
+                            if (section.getBlockState(x, y, z).isAir()) continue;
+                            var position = new BlockPos(chunkPos.x() * 16 + x, minY + y, chunkPos.z() * 16 + z);
+                            if (!level.setBlock(position, Blocks.AIR.defaultBlockState(), SubLevelCaptureService.TRANSACTION_FLAGS)) {
+                                throw new IllegalStateException("Could not clear unused plot cell " + position);
+                            }
+                        }
             }
         }
     }
@@ -147,15 +155,21 @@ public final class PlotStorage {
         var lease = claim(plot).orElse(null);
         if (lease == null) return Optional.empty();
         try {
-            if (!ensureBounds(plot, bounds, false)) { release(lease); return Optional.empty(); }
+            if (!ensureBounds(plot, bounds, false)) {
+                release(lease);
+                return Optional.empty();
+            }
             return Optional.of(lease);
-        } catch (RuntimeException failure) { release(lease); throw failure; }
+        } catch (RuntimeException failure) {
+            release(lease);
+            throw failure;
+        }
     }
 
-    private PlotAllocator allocatorFor(PlotPos plot) { return PlotLayout.spacious(plot) ? spaciousAllocator : allocator; }
-    private static PlotPos slot(PlotPos plot) {
-        return PlotLayout.spacious(plot) ? new PlotPos(plot.x() - PlotLayout.SPACIOUS_MARKER, plot.z()) : plot;
+    private PlotAllocator allocatorFor(PlotPos plot) {
+        return PlotLayout.spacious(plot) ? spaciousAllocator : allocator;
     }
+
     private Optional<PlotPos> allocateAnchor() {
         if (allocated() >= capacity()) return Optional.empty();
         return spaciousAllocator.allocate().map(plot -> new PlotPos(plot.x() + PlotLayout.SPACIOUS_MARKER, plot.z()));
@@ -197,8 +211,11 @@ public final class PlotStorage {
             return lease;
         } catch (RuntimeException failure) {
             for (var chunk : acquired) {
-                try { NativeStructureTickets.release(level, chunk); }
-                catch (RuntimeException releaseFailure) { failure.addSuppressed(releaseFailure); }
+                try {
+                    NativeStructureTickets.release(level, chunk);
+                } catch (RuntimeException releaseFailure) {
+                    failure.addSuppressed(releaseFailure);
+                }
             }
             allocatorFor(plot).free(slot(plot));
             AcademyCraft.LOGGER.error("Could not reserve plot {}", plot, failure);
@@ -286,7 +303,8 @@ public final class PlotStorage {
     }
 
     public List<Entity> entities(PlotPos plot) {
-        if (!level.getServer().isSameThread()) throw new IllegalStateException("Plot entities require the server thread");
+        if (!level.getServer().isSameThread())
+            throw new IllegalStateException("Plot entities require the server thread");
         var lease = lease(plot).orElseThrow(() -> new IllegalStateException("Plot is not leased: " + plot));
         var manager = level.entityManager;
         boolean pending = false;
@@ -313,7 +331,8 @@ public final class PlotStorage {
     }
 
     public Optional<List<Entity>> loadedEntities(PlotPos plot) {
-        if (!level.getServer().isSameThread()) throw new IllegalStateException("Plot entities require the server thread");
+        if (!level.getServer().isSameThread())
+            throw new IllegalStateException("Plot entities require the server thread");
         var lease = lease(plot).orElse(null);
         if (lease == null) return Optional.empty();
         var manager = level.entityManager;
@@ -353,24 +372,6 @@ public final class PlotStorage {
         for (var lease : List.copyOf(leases.values())) release(lease);
     }
 
-    private static final class PendingPrewarm {
-        private final Lease lease;
-        private int next;
-
-        private PendingPrewarm(Lease lease) {
-            this.lease = lease;
-        }
-    }
-
-    private static final class PendingEntityLoad {
-        private final Lease lease;
-        private int next;
-
-        private PendingEntityLoad(Lease lease) {
-            this.lease = lease;
-        }
-    }
-
     public BlockState blockState(PlotPos plot, BlockPos local) {
         return resident(plot, local) ? level.getBlockState(worldPosition(plot, local)) : Blocks.AIR.defaultBlockState();
     }
@@ -406,7 +407,8 @@ public final class PlotStorage {
     }
 
     public boolean resident(PlotPos plot, BlockPos local) {
-        if (!layout.containsLocal(plot, local.getX(), local.getZ()) || local.getY() < level.getMinY() || local.getY() >= level.getMaxY()) return false;
+        if (!layout.containsLocal(plot, local.getX(), local.getZ()) || local.getY() < level.getMinY() || local.getY() >= level.getMaxY())
+            return false;
         var lease = leases.get(plot);
         var world = worldPosition(plot, local);
         return lease != null && lease.chunks.contains(new ChunkPos(world.getX() >> 4, world.getZ() >> 4));
@@ -420,18 +422,21 @@ public final class PlotStorage {
         var lease = leases.get(plot);
         if (lease == null || !SubLevelGrowth.valid(bounds, level.getMinY(), level.getMaxY())
                 || !layout.containsLocal(plot, (int) Math.floor(bounds.minX), (int) Math.floor(bounds.minZ))
-                || !layout.containsLocal(plot, (int) Math.ceil(bounds.maxX) - 1, (int) Math.ceil(bounds.maxZ) - 1)) return false;
+                || !layout.containsLocal(plot, (int) Math.ceil(bounds.maxX) - 1, (int) Math.ceil(bounds.maxZ) - 1))
+            return false;
         var first = worldPosition(plot, BlockPos.containing(bounds.minX, bounds.minY, bounds.minZ));
         var last = worldPosition(plot, new BlockPos((int) Math.ceil(bounds.maxX) - 1, (int) Math.ceil(bounds.maxY) - 1, (int) Math.ceil(bounds.maxZ) - 1));
         var added = new ArrayList<ChunkPos>();
         try {
-            for (int x = first.getX() >> 4; x <= (last.getX() >> 4); x++) for (int z = first.getZ() >> 4; z <= (last.getZ() >> 4); z++) {
-                var chunk = new ChunkPos(x, z);
-                if (lease.chunks.contains(chunk)) continue;
-                if (!NativeStructureTickets.acquire(level, chunk)) throw new IllegalStateException("Cannot expand plot residency");
-                added.add(chunk);
-                level.getChunk(x, z);
-            }
+            for (int x = first.getX() >> 4; x <= (last.getX() >> 4); x++)
+                for (int z = first.getZ() >> 4; z <= (last.getZ() >> 4); z++) {
+                    var chunk = new ChunkPos(x, z);
+                    if (lease.chunks.contains(chunk)) continue;
+                    if (!NativeStructureTickets.acquire(level, chunk))
+                        throw new IllegalStateException("Cannot expand plot residency");
+                    added.add(chunk);
+                    level.getChunk(x, z);
+                }
             if (clearNewChunks) clearChunks(added);
             lease.chunks.addAll(added);
             if (!added.isEmpty()) enqueueEntityLoads(lease);
@@ -443,18 +448,46 @@ public final class PlotStorage {
         }
     }
 
+    private static final class PendingPrewarm {
+        private final Lease lease;
+        private int next;
+
+        private PendingPrewarm(Lease lease) {
+            this.lease = lease;
+        }
+    }
+
+    private static final class PendingEntityLoad {
+        private final Lease lease;
+        private int next;
+
+        private PendingEntityLoad(Lease lease) {
+            this.lease = lease;
+        }
+    }
+
     public static final class Lease {
         private final long serial;
         private final PlotPos plot;
         private final LinkedHashSet<ChunkPos> chunks;
+
         public Lease(long serial, PlotPos plot, List<ChunkPos> chunks) {
             this.serial = serial;
             this.plot = Objects.requireNonNull(plot, "plot");
             this.chunks = new LinkedHashSet<>(chunks);
             if (chunks.isEmpty()) throw new IllegalArgumentException("A plot lease requires chunks");
         }
-        public long serial() { return serial; }
-        public PlotPos plot() { return plot; }
-        public List<ChunkPos> chunks() { return List.copyOf(chunks); }
+
+        public long serial() {
+            return serial;
+        }
+
+        public PlotPos plot() {
+            return plot;
+        }
+
+        public List<ChunkPos> chunks() {
+            return List.copyOf(chunks);
+        }
     }
 }

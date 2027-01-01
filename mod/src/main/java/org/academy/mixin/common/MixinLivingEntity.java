@@ -64,7 +64,10 @@ import java.util.function.Predicate;
 
 @Mixin(LivingEntity.class)
 public abstract class MixinLivingEntity implements VectorHealthLedger.Access {
-    @Unique private int academy$previousHurtTime;
+    @Unique
+    private int academy$previousHurtTime;
+    @Unique
+    private volatile VectorHealthLedger.@Nullable Entry academy$vectorHealth;
 
     @Inject(method = "startSleeping", at = @At("HEAD"), cancellable = true)
     private void academy$enterDeveloper(BlockPos position, CallbackInfoReturnable<Boolean> cir) {
@@ -99,22 +102,21 @@ public abstract class MixinLivingEntity implements VectorHealthLedger.Access {
                 && player.hurtTime == 0 && EntityMotionGuard.protectReset(player))
             player.hurtTime = academy$previousHurtTime - 1;
     }
+
     @Inject(method = "stopUsingItem", at = @At("HEAD"), cancellable = true)
     private void academy$guardItemUse(CallbackInfo ci) {
         if (EntityMotionGuard.externalReset(LivingEntity.class.cast(this)))
             ci.cancel();
     }
+
     @Inject(method = "randomTeleport(DDDZLjava/util/function/Predicate;Lnet/minecraft/world/item/ItemStack;)Z", at = @At("HEAD"), cancellable = true)
     private void academy$guardRandomTeleport(double ignoredX, double ignoredY, double ignoredZ, boolean ignoredShowParticles,
-            Predicate<BlockState> ignoredAllowed,
-            ItemStack ignoredConsumedStack, CallbackInfoReturnable<Boolean> cir) {
+                                             Predicate<BlockState> ignoredAllowed,
+                                             ItemStack ignoredConsumedStack, CallbackInfoReturnable<Boolean> cir) {
         if (SpatialInterference.blocksTeleport(LivingEntity.class.cast(this))) {
             cir.setReturnValue(false);
         }
     }
-
-    @Unique
-    private volatile VectorHealthLedger.@Nullable Entry academy$vectorHealth;
 
     @Override
     public VectorHealthLedger.@Nullable Entry academy$getVectorHealth() {
@@ -125,9 +127,10 @@ public abstract class MixinLivingEntity implements VectorHealthLedger.Access {
     public void academy$setVectorHealth(VectorHealthLedger.@Nullable Entry entry) {
         academy$vectorHealth = entry;
     }
+
     @WrapMethod(method = "hurtServer")
     private boolean academy$observeDamage(ServerLevel level, DamageSource source, float amount,
-                                           Operation<Boolean> original) {
+                                          Operation<Boolean> original) {
         var entity = LivingEntity.class.cast(this);
         if (!TrueDamageCompatibility.isHurtNotification(entity)
                 && ActorVectorReflection.active(entity)) {
@@ -140,9 +143,9 @@ public abstract class MixinLivingEntity implements VectorHealthLedger.Access {
                 && (source instanceof SkillDamageSource || DamageTypes.isAcademyDamage(source));
         return routeDispatch
                 ? HealthDamageObservations.dispatch(entity, source, remaining,
-                        () -> original.call(level, source, remaining))
+                () -> original.call(level, source, remaining))
                 : HealthDamageObservations.observe(entity, source, remaining,
-                        () -> original.call(level, source, remaining));
+                () -> original.call(level, source, remaining));
     }
 
     @Inject(
@@ -223,8 +226,8 @@ public abstract class MixinLivingEntity implements VectorHealthLedger.Access {
             )
     )
     private void academy$limitVectorDeviationHealthDataWrite(SynchedEntityData data,
-                                                            EntityDataAccessor<?> accessor, Object value,
-                                                            Operation<Void> original) {
+                                                             EntityDataAccessor<?> accessor, Object value,
+                                                             Operation<Void> original) {
         var entity = LivingEntity.class.cast(this);
         if (value instanceof Float requested) {
             if (entity instanceof ServerPlayer player && !EntityExecutionService.isTerminal(entity)) {
@@ -572,7 +575,7 @@ public abstract class MixinLivingEntity implements VectorHealthLedger.Access {
     @WrapOperation(method = "hurtServer", at = @At(value = "INVOKE",
             target = "Lnet/minecraft/world/entity/LivingEntity;onDamageTaken(Lnet/neoforged/neoforge/common/damagesource/DamageContainer;)V"))
     private void academy$deferDamageReceipt(LivingEntity entity,
-            DamageContainer completion, Operation<Void> original) {
+                                            DamageContainer completion, Operation<Void> original) {
         HealthDamageObservations.recordDamageLifecycle(entity, completion.getSource());
         HealthDamageObservations.commitIntendedDamage(entity, completion.getSource());
         if (!HealthDamageObservations.deferDamageCompletion(entity, completion, true)) {

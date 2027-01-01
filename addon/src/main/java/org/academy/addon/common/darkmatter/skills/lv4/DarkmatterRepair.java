@@ -4,7 +4,6 @@ import com.mojang.blaze3d.platform.InputConstants;
 import io.netty.buffer.ByteBuf;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.server.network.ServerGamePacketListenerImpl;
 import net.minecraft.world.effect.MobEffectCategory;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.entity.EquipmentSlot;
@@ -25,7 +24,10 @@ import org.academy.addon.common.darkmatter.resource.DarkmatterPhase;
 import org.academy.addon.common.darkmatter.skills.lv3.DarkmatterRadiation;
 import org.academy.addon.common.darkmatter.skills.lv5.DarkmatterSixWings;
 import org.academy.addon.common.world.item.DarkmatterItemUtil;
-import org.academy.addon.registry.*;
+import org.academy.addon.registry.AddonAbilityCategories;
+import org.academy.addon.registry.AddonSkillNames;
+import org.academy.addon.registry.AddonSkillSounds;
+import org.academy.addon.registry.AddonSkills;
 import org.academy.addon.server.ability.DarkmatterGraphEffects;
 import org.academy.api.client.ability.AbilitySystemClient;
 import org.academy.api.client.config.KeyBindingConfig;
@@ -41,11 +43,9 @@ import org.academy.api.server.vanilla.MinecraftServerContext;
 import org.jspecify.annotations.Nullable;
 import org.misaka.MisakaNetworkClient;
 import org.misaka.MisakaNetworkServer;
-import org.misaka.api.common.network.ThreadType;
-import org.misaka.api.common.network.annotation.PacketTarget;
 import org.misaka.api.common.network.annotation.SubscribePacket;
-import org.misaka.api.common.network.packet.Packet;
-import org.misaka.api.common.network.packet.PacketType;
+import org.misaka.api.common.network.packet.Serverbound;
+import org.misaka.api.server.network.ServerReceiveContext;
 
 import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
@@ -139,8 +139,8 @@ public final class DarkmatterRepair extends Skill {
         }
 
         @SubscribePacket
-        public static void handle(TogglePacket packet) {
-            toggle(packet.getPacketListener().getPlayer());
+        public static void handle(TogglePacket packet, ServerReceiveContext received) {
+            toggle(received.player());
         }
 
         public static boolean toggle(@Nullable ServerPlayer player) {
@@ -152,7 +152,8 @@ public final class DarkmatterRepair extends Skill {
             if (!before && enabled) {
                 AbilityCastPresentation.triggerPose(player, SkillCastPoseId.MATTER_WEAVE, 10);
             }
-            if (enabled != before) (enabled ? AddonSkillSounds.DARKMATTER_REPAIR_ON : AddonSkillSounds.DARKMATTER_REPAIR_END).play(player);
+            if (enabled != before)
+                (enabled ? AddonSkillSounds.DARKMATTER_REPAIR_ON : AddonSkillSounds.DARKMATTER_REPAIR_END).play(player);
             return enabled != before;
         }
 
@@ -354,17 +355,11 @@ public final class DarkmatterRepair extends Skill {
         }
     }
 
-    @PacketTarget(ThreadType.SERVER)
-    public static final class TogglePacket extends Packet<ServerGamePacketListenerImpl, TogglePacket> {
+    public static final class TogglePacket implements Serverbound {
         public static final TogglePacket INSTANCE = new TogglePacket();
         public static final StreamCodec<ByteBuf, TogglePacket> CODEC = StreamCodec.unit(INSTANCE);
 
         private TogglePacket() {
-        }
-
-        @Override
-        public PacketType<ServerGamePacketListenerImpl, TogglePacket> getPacketType() {
-            return AddonPacketTypes.DARKMATTER_REPAIR_TOGGLE.get();
         }
     }
 }

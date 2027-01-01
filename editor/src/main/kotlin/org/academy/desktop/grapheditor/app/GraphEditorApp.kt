@@ -118,6 +118,8 @@ class GraphEditorApp(private val environment: DesktopEnvironment) : EditorApp {
     private val metadata: EditorMetadata get() = documents.current().metadata
     private val containerModel: VfxContainerModel get() = containerRef.model
 
+    private val resources = com.google.common.io.Closer.create()
+
     init {
         try {
             Files.createDirectories(workingDir())
@@ -137,40 +139,48 @@ class GraphEditorApp(private val environment: DesktopEnvironment) : EditorApp {
         canvas = NodeCanvas(modelRef, camera, clipboard)
         containerCanvas = VfxContainerCanvas(containerRef, camera)
         containerCanvas.canvasPalette = ::renderContainerPalette
-        shaderPreview = ShaderPreview(modelRef, registry, glslRegistry, environment::loadTexture)
-        vfxPreview =
-            VfxPreview(modelRef, vfxRegistry, containerRef, blockRegistry, operatorRegistry)
-        palette = NodePalette(registry, modelRef) { canvasCenterGraph() }
-        inspector = PropertyInspector(modelRef)
-        inspector.onEditCurve = { id -> openCurveEditor(id) }
-        inspector.onEditGradient = { id -> openGradientEditor(id) }
-        viewport = ViewportPanel(environment, orbit, modelRef)
-        recentFiles = RecentFiles(workingDir().resolve("recent_graphs.json"))
-        recentFiles.load()
-        buildPaletteActions()
-        registerShortcuts()
-        documents.newDoc("graph", GraphMode.SHADER)
-        documents.onChange = { applyDocState() }
-        applyDocState()
-        shaderWatcher = ShaderHotReload(
-            modResources(environment.workingDir)
-                .resolve("assets").resolve("academy").resolve("shaders"),
-        )
-        graphWatcher = GraphHotReload(
-            { listOf(packagedGraphDir(), graphDir()) },
-            ::reloadGraphFile,
-        )
-        mcpBridge = VfxGraphMcpBridge(workingDir().resolve("vfxgraph-mcp").resolve("bridge"), ::handleMcpCommand)
+        try {
+            shaderPreview = ShaderPreview(modelRef, registry, glslRegistry, environment::loadTexture)
+            resources.register(java.io.Closeable(shaderPreview::close))
+            vfxPreview =
+                VfxPreview(modelRef, vfxRegistry, containerRef, blockRegistry, operatorRegistry)
+            resources.register(java.io.Closeable(vfxPreview::close))
+            palette = NodePalette(registry, modelRef) { canvasCenterGraph() }
+            inspector = PropertyInspector(modelRef)
+            inspector.onEditCurve = { id -> openCurveEditor(id) }
+            inspector.onEditGradient = { id -> openGradientEditor(id) }
+            viewport = ViewportPanel(environment, orbit, modelRef)
+            resources.register(java.io.Closeable(viewport::close))
+            recentFiles = RecentFiles(workingDir().resolve("recent_graphs.json"))
+            recentFiles.load()
+            buildPaletteActions()
+            registerShortcuts()
+            documents.newDoc("graph", GraphMode.SHADER)
+            documents.onChange = { applyDocState() }
+            applyDocState()
+            shaderWatcher = ShaderHotReload(
+                modResources(environment.workingDir)
+                    .resolve("assets").resolve("academy").resolve("shaders"),
+            )
+            resources.register(java.io.Closeable(shaderWatcher::close))
+            graphWatcher = GraphHotReload(
+                { listOf(packagedGraphDir(), graphDir()) },
+                ::reloadGraphFile,
+            )
+            resources.register(java.io.Closeable(graphWatcher::close))
+            mcpBridge = VfxGraphMcpBridge(workingDir().resolve("vfxgraph-mcp").resolve("bridge"), ::handleMcpCommand)
+            resources.register(java.io.Closeable(mcpBridge::close))
+        } catch (failure: Throwable) {
+            runCatching { resources.close() }.exceptionOrNull()?.let(failure::addSuppressed)
+            throw failure
+        }
     }
 
     override val usesImGui: Boolean get() = true
 
     /** 编辑器退出：释放 VFX 预览 GPU 资源 + 停止着色器热重载监听。 */
     override fun onDispose() {
-        vfxPreview.close()
-        shaderWatcher.close()
-        graphWatcher.close()
-        mcpBridge.close()
+        resources.close()
     }
 
     override fun createRoot(): WidgetContainer = FrameLayoutWidget()

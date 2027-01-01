@@ -29,7 +29,8 @@ import net.neoforged.neoforge.registries.RegisterEvent;
 import org.academy.AcademyCraft;
 import org.academy.addon.common.mentalout.skills.lv5.MindDestruction;
 import org.academy.api.common.gametest.GameTestData;
-import org.academy.api.server.time.*;
+import org.academy.api.server.time.TemporalApi;
+import org.academy.api.server.time.TemporalChannel;
 
 import java.util.List;
 import java.util.Locale;

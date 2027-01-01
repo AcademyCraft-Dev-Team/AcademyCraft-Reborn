@@ -35,11 +35,7 @@ import org.academy.api.server.time.TemporalField;
 import org.academy.api.server.time.TemporalScope;
 import org.academy.internal.server.time.TemporalRuntime;
 
-import java.util.ArrayList;
-import java.util.HashSet;
-import java.util.List;
-import java.util.Locale;
-import java.util.Set;
+import java.util.*;
 import java.util.function.BiConsumer;
 
 /**
@@ -174,7 +170,8 @@ public final class TemporalRandomTickGameTests {
         level.setBlockAndUpdate(blockPos, leaves);
         level.setBlockAndUpdate(fluidPos, Blocks.LAVA.defaultBlockState());
         var lava = level.getFluidState(fluidPos);
-        record Scenario(double scale, boolean removeOnTick, List<?> expected) {}
+        record Scenario(double scale, boolean removeOnTick, List<?> expected) {
+        }
         for (var scenario : List.of(
                 new Scenario(0, false, List.of()),
                 new Scenario(0.5, false, List.of(lava)),

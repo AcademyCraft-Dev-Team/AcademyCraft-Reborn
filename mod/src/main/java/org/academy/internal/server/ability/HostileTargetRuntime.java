@@ -1,6 +1,5 @@
 package org.academy.internal.server.ability;
 
-import org.academy.api.common.ability.AbilityExtensions;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.damagesource.DamageSource;
@@ -16,6 +15,7 @@ import net.neoforged.neoforge.event.entity.living.LivingDeathEvent;
 import net.neoforged.neoforge.event.entity.player.AttackEntityEvent;
 import net.neoforged.neoforge.event.server.ServerStoppedEvent;
 import net.neoforged.neoforge.event.tick.ServerTickEvent;
+import org.academy.api.common.ability.AbilityExtensions;
 import org.academy.api.common.damage.SkillDamageSource;
 import org.academy.internal.common.ability.electromaster.skills.lv3.magneticweapon.MagneticWeaponAttackContext;
 import org.academy.internal.common.world.damagesource.PvpSetting;
@@ -59,7 +59,9 @@ public final class HostileTargetRuntime {
     }
 
     private static long now(LivingEntity attacker) {
-        return Integer.toUnsignedLong(attacker.level().getServer().getTickCount());
+        if (!(attacker.level() instanceof ServerLevel level))
+            throw new IllegalStateException("Expected a server level");
+        return Integer.toUnsignedLong(level.getServer().getTickCount());
     }
 
     @SubscribeEvent(priority = EventPriority.LOWEST)
@@ -86,7 +88,8 @@ public final class HostileTargetRuntime {
         if (VectorRedirectedDamageSourceInfo.isRedirected(source)
                 || source.is(DamageTypes.THORNS)) return false;
         if (!(source instanceof SkillDamageSource skillSource)) return true;
-        if (!skillSource.canMarkHostility() || AbilityExtensions.automaticDamage(skillSource.getSkill().getKey())) return false;
+        if (!skillSource.canMarkHostility() || AbilityExtensions.automaticDamage(skillSource.getSkill().getKey()))
+            return false;
 
         return switch (skillSource.getSkill().getKey().getPath()) {
             case "auto_cruise_beam_cannon", "magnetic_weapon", "electrical_contact",

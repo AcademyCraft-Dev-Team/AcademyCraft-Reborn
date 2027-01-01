@@ -19,58 +19,6 @@ import java.util.Map;
 import java.util.Set;
 
 public final class AddonProgramCatalogs implements ProgramCatalogs {
-    private record DefinitionView(AbilityProgramDefinition delegate) implements Definition {
-        @Override
-        public Identifier category() {
-            return delegate.category();
-        }
-
-        @Override
-        public Map<Identifier, ProgramNodeType<?>> categoryNodeTypes() {
-            return delegate.categoryNodeTypes();
-        }
-
-        @Override
-        public ProgramRuntime.Handlers categoryExecutors() {
-            return id -> handler(delegate.categoryExecutors().find(id));
-        }
-
-        @Override
-        public ProgramNodeLookup nodeLookup() {
-            return delegate.nodeLookup();
-        }
-
-        @Override
-        public ProgramRuntime.Handlers executors() {
-            return id -> handler(delegate.executors().find(id));
-        }
-
-        @Override
-        public Catalog editorCatalog() {
-            return delegate.editorCatalog();
-        }
-
-        @Override
-        public ProgramLimits limits() {
-            return delegate.limits();
-        }
-
-        @Override
-        public ProgramSpatialLimits spatialLimits() {
-            return delegate.spatialLimits();
-        }
-
-        @Override
-        public ProgramCompileResult compile(AbilityProgram program, Set<Identifier> capabilities) {
-            return delegate.compile(program, capabilities);
-        }
-
-        @Override
-        public ProgramCompileResult compile(ProgramGraph graph, Set<Identifier> capabilities) {
-            return delegate.compile(graph, capabilities);
-        }
-    }
-
     public static AbilityProgramDefinition unwrap(Definition definition) {
         return ((DefinitionView) definition).delegate();
     }
@@ -165,5 +113,57 @@ public final class AddonProgramCatalogs implements ProgramCatalogs {
         var type = entry.type() instanceof ProgramGroupAction<?> group ? group.original() : entry.type();
         return type instanceof ProgramFactorCatalog.Adapter<?>(var source, var wrapped) && source.equals(entry.id())
                 ? wrapped : type;
+    }
+
+    private record DefinitionView(AbilityProgramDefinition delegate) implements Definition {
+        @Override
+        public Identifier category() {
+            return delegate.category();
+        }
+
+        @Override
+        public Map<Identifier, ProgramNodeType<?>> categoryNodeTypes() {
+            return delegate.categoryNodeTypes();
+        }
+
+        @Override
+        public ProgramRuntime.Handlers categoryExecutors() {
+            return id -> handler(delegate.categoryExecutors().find(id));
+        }
+
+        @Override
+        public ProgramNodeLookup nodeLookup() {
+            return delegate.nodeLookup();
+        }
+
+        @Override
+        public ProgramRuntime.Handlers executors() {
+            return id -> handler(delegate.executors().find(id));
+        }
+
+        @Override
+        public Catalog editorCatalog() {
+            return delegate.editorCatalog();
+        }
+
+        @Override
+        public ProgramLimits limits() {
+            return delegate.limits();
+        }
+
+        @Override
+        public ProgramSpatialLimits spatialLimits() {
+            return delegate.spatialLimits();
+        }
+
+        @Override
+        public ProgramCompileResult compile(AbilityProgram program, Set<Identifier> capabilities) {
+            return delegate.compile(program, capabilities);
+        }
+
+        @Override
+        public ProgramCompileResult compile(ProgramGraph graph, Set<Identifier> capabilities) {
+            return delegate.compile(graph, capabilities);
+        }
     }
 }

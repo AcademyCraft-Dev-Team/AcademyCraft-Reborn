@@ -79,9 +79,6 @@ public final class SharedAccountService {
         return removed;
     }
 
-    public record CredentialStatus(boolean valid, long expiresAtEpochSeconds) {
-    }
-
     public static @Nullable CredentialStatus status(String provider) {
         var credential = credentialFor(provider);
         if (credential == null) return null;
@@ -187,5 +184,8 @@ public final class SharedAccountService {
                         ok,
                         messageKey
                 ));
+    }
+
+    public record CredentialStatus(boolean valid, long expiresAtEpochSeconds) {
     }
 }

@@ -16,7 +16,13 @@ import static org.junit.jupiter.api.Assertions.*;
 class SubLevelHostManifestTest {
     private static final Identifier OVERWORLD = Identifier.parse("minecraft:overworld");
     private static final Identifier NETHER = Identifier.parse("minecraft:the_nether");
-    @TempDir Path root;
+    @TempDir
+    Path root;
+
+    private static SubLevelManifest.Entry entry(PlotPos plot) {
+        return new SubLevelManifest.Entry(SubLevelId.random(), plot, new AABB(0, 0, 0, 1, 1, 1),
+                StructurePose.identity(Vec3.ZERO), SubLevelState.ALLOCATED, 0);
+    }
 
     @Test
     void oldOverworldPathAndAbsentHostOwnershipSurviveDiscovery() throws Exception {
@@ -57,10 +63,5 @@ class SubLevelHostManifestTest {
         assertEquals(root.resolve("hosts"), slash.getParent());
         var discovered = SubLevelManifest.loadHosts(root, List.of(Identifier.parse("example:moon/base")));
         assertTrue(discovered.containsKey(Identifier.parse("example:moon/base")));
-    }
-
-    private static SubLevelManifest.Entry entry(PlotPos plot) {
-        return new SubLevelManifest.Entry(SubLevelId.random(), plot, new AABB(0, 0, 0, 1, 1, 1),
-                StructurePose.identity(Vec3.ZERO), SubLevelState.ALLOCATED, 0);
     }
 }

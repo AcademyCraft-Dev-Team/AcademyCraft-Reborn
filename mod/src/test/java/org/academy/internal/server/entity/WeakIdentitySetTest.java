@@ -55,14 +55,6 @@ class WeakIdentitySetTest {
         assertTrue(values.contains(other));
     }
 
-    private static final class MutableKey {
-        int id;
-        @Override public int hashCode() { return id; }
-        @Override public boolean equals(Object other) {
-            return other instanceof MutableKey key && id == key.id;
-        }
-    }
-
     @Test
     void queuedReferencesAreRemovedWithoutCollectingOtherInstances() throws Exception {
         var values = new WeakIdentitySet<>();
@@ -95,5 +87,19 @@ class WeakIdentitySetTest {
         values.removeIf(candidate -> candidate == value);
         assertFalse(CompletableFuture.supplyAsync(() -> values.contains(value))
                 .get(2, TimeUnit.SECONDS));
+    }
+
+    private static final class MutableKey {
+        int id;
+
+        @Override
+        public int hashCode() {
+            return id;
+        }
+
+        @Override
+        public boolean equals(Object other) {
+            return other instanceof MutableKey key && id == key.id;
+        }
     }
 }

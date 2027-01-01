@@ -55,7 +55,7 @@ public final class RuntimeStructureWorld implements StructureServices.World {
 
     @Override
     public Optional<StructureHit> raycast(ServerLevel host, Vec3 worldFrom, Vec3 worldTo,
-                                                ClipContext.Block shape) {
+                                          ClipContext.Block shape) {
         return StructureBackendRouter.raycast(host, worldFrom, worldTo, shape);
     }
 
@@ -66,14 +66,14 @@ public final class RuntimeStructureWorld implements StructureServices.World {
 
     @Override
     public StructureHitValidation validate(ServerLevel host, Vec3 trustedWorldFrom,
-                                                  Vec3 trustedWorldTo, StructureHit proposed) {
+                                           Vec3 trustedWorldTo, StructureHit proposed) {
         return StructureBackendRouter.validate(host, trustedWorldFrom, trustedWorldTo, proposed);
     }
 
     @Override
     public StructureHitValidation validate(ServerLevel host, Vec3 trustedWorldFrom,
-                                                  Vec3 trustedWorldTo, StructureHit proposed,
-                                                  ClipContext.Block shape) {
+                                           Vec3 trustedWorldTo, StructureHit proposed,
+                                           ClipContext.Block shape) {
         return StructureBackendRouter.validate(host, trustedWorldFrom, trustedWorldTo, proposed, shape);
     }
 

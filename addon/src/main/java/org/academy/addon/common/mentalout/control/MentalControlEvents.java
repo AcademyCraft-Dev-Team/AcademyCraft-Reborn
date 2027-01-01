@@ -14,12 +14,12 @@ import net.neoforged.neoforge.event.entity.living.LivingIncomingDamageEvent;
 import net.neoforged.neoforge.event.entity.player.PlayerEvent;
 import net.neoforged.neoforge.event.server.ServerStoppedEvent;
 import net.neoforged.neoforge.event.tick.ServerTickEvent;
-import org.academy.api.common.entitycontrol.AttackDecision;
-import org.academy.api.common.entitycontrol.MentalImmunity;
-import org.academy.api.common.entitycontrol.PlayerNavigationRuntime;
 import org.academy.addon.common.mentalout.precision.PrecisionOperationRuntime;
 import org.academy.addon.common.mentalout.resistance.MentalResistanceManager;
 import org.academy.addon.common.mentalout.skills.lv5.MindDestruction;
+import org.academy.api.common.entitycontrol.AttackDecision;
+import org.academy.api.common.entitycontrol.MentalImmunity;
+import org.academy.api.common.entitycontrol.PlayerNavigationRuntime;
 
 @EventBusSubscriber
 public final class MentalControlEvents {

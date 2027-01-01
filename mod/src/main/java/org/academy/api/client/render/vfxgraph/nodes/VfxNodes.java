@@ -19,11 +19,6 @@ import java.util.Optional;
  * CURVE/GRADIENT 参数（经 {@code SimContext.curve/gradient} + {@code CurveSampler}）。</p>
  */
 public final class VfxNodes {
-    private VfxNodes() {
-    }
-
-    // ==================== 共享属性块（消除节点注册的重复穷举） ====================
-
     /**
      * 粒子基础属性：lifetime/size/color/初速度（spawn 系共用）。
      */
@@ -36,6 +31,7 @@ public final class VfxNodes {
             prop("vz", ValueType.FLOAT, Value.of(0f))
     );
 
+    // ==================== 共享属性块（消除节点注册的重复穷举） ====================
     /**
      * 发射形状属性：shape/origin/尺寸（spawn 尾块与 init_position 共用）。
      */
@@ -52,7 +48,6 @@ public final class VfxNodes {
             prop("mesh", ValueType.STRING, Value.string("")),
             prop("mesh_scale", ValueType.FLOAT, Value.of(1f))
     );
-
     /**
      * spawn_rate/burst/periodic 共享尾块：lifetime..layer。
      */
@@ -61,7 +56,6 @@ public final class VfxNodes {
             SHAPE_PROPS,
             List.of(prop("layer", ValueType.STRING, Value.string("fire")))
     );
-
     /**
      * update_noise/turbulence 共用：amplitude/frequency。
      */
@@ -69,7 +63,6 @@ public final class VfxNodes {
             prop("amplitude", ValueType.FLOAT, Value.of(1f)),
             prop("frequency", ValueType.FLOAT, Value.of(1f))
     );
-
     /**
      * over-life curve 系（alpha/size/velocity）共用：curve/layer。
      */
@@ -77,7 +70,6 @@ public final class VfxNodes {
             prop("curve", ValueType.STRING, Value.string("")),
             prop("layer", ValueType.STRING, Value.string(""))
     );
-
     /**
      * collision_ground/plane 共用尾块：bounce/kill。
      */
@@ -85,7 +77,6 @@ public final class VfxNodes {
             prop("bounce", ValueType.FLOAT, Value.of(0.5f)),
             prop("kill", ValueType.BOOL, Value.of(false))
     );
-
     /**
      * output 系节点共享属性默认（数据驱动，不按节点类型枚举）：
      * vertex/shader/blend 全部由图数据显式指定，此处仅中性兜底——**不写死具体 shader id**；
@@ -97,7 +88,6 @@ public final class VfxNodes {
             prop("blend", ValueType.STRING, Value.string("")),
             prop("layer", ValueType.STRING, Value.string(""))
     );
-
     private static final List<PropertySpec> SCREEN_FLASH_OUTPUT_PROPERTIES = List.of(
             prop("vertex", ValueType.STRING, Value.string("")),
             prop("shader", ValueType.STRING, Value.string("")),
@@ -105,6 +95,9 @@ public final class VfxNodes {
             prop("layer", ValueType.STRING, Value.string("")),
             prop("cap", ValueType.FLOAT, Value.of(1f))
     );
+
+    private VfxNodes() {
+    }
 
     public static void registerAll(NodeRegistry metadata, VfxNodeRegistry vfx) {
         // ==================== spawn ====================

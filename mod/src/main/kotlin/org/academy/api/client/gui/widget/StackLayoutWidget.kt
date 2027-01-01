@@ -28,6 +28,7 @@ open class StackLayoutWidget : FrameLayoutWidget() {
         val lp = child.layoutParams as? LayoutParams ?: LayoutParams().also { child.layoutParams = it }
         lp.zIndex = maxZ + 1
         reorderByZ()
+        requestLayout()
     }
 
     override fun generateDefaultLayoutParams(): LayoutParams {

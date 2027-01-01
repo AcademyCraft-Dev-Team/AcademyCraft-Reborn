@@ -1,14 +1,13 @@
 package org.academy.internal.server.time;
 
-import org.academy.internal.server.entity.EntityExecutionRuntime;
-import org.academy.internal.server.entity.EntityDeathRuntime;
-
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.*;
 import net.minecraft.world.entity.boss.wither.WitherBoss;
 import org.academy.AcademyCraft;
 import org.academy.api.server.time.TemporalPauseSource;
 import org.academy.api.server.time.TemporalScope;
+import org.academy.internal.server.entity.EntityDeathRuntime;
+import org.academy.internal.server.entity.EntityExecutionRuntime;
 import org.jspecify.annotations.Nullable;
 
 import java.util.HashMap;
@@ -38,7 +37,9 @@ final class TemporalLifecycle {
         this.scope = scope;
     }
 
-    int skipped() { return skipped; }
+    int skipped() {
+        return skipped;
+    }
 
     int recordedId(Entity entity) {
         var binding = reborn.get(entity.getUUID());
@@ -165,6 +166,9 @@ final class TemporalLifecycle {
         }
     }
 
-    private record Birth(long tick, int id) {}
-    private record Rebound(int actual, int recorded) {}
+    private record Birth(long tick, int id) {
+    }
+
+    private record Rebound(int actual, int recorded) {
+    }
 }

@@ -49,11 +49,7 @@ public final class VectorTimeRuntime {
     private static final int MAX_STASIS_TARGETS = 12;
     private static final int RADIUS = 5;
 
-    private VectorTimeRuntime() {}
-
-    private static final class State {
-        final VectorTimeClaims claims = new VectorTimeClaims();
-        final Set<Session> sessions = new HashSet<>();
+    private VectorTimeRuntime() {
     }
 
     @SubscribeEvent
@@ -256,6 +252,11 @@ public final class VectorTimeRuntime {
         return opposingPlayer ? Math.min(requested, hard ? 10 : 20) : requested;
     }
 
+    private static final class State {
+        final VectorTimeClaims claims = new VectorTimeClaims();
+        final Set<Session> sessions = new HashSet<>();
+    }
+
     abstract static class Session implements AbilityExecutionHandle {
         final LivingEntity actor;
         final @Nullable PrecisionTarget binding;
@@ -266,8 +267,8 @@ public final class VectorTimeRuntime {
         final VectorTimeClaims claims;
         final int started;
         private final State state;
-        private int lastTick;
         boolean stopped;
+        private int lastTick;
 
         Session(LivingEntity actor) {
             this(actor, false);
@@ -347,7 +348,8 @@ public final class VectorTimeRuntime {
             }
         }
 
-        @Override public final boolean tick() {
+        @Override
+        public final boolean tick() {
             checkThread();
             if (stopped) return false;
             lastTick = now();
@@ -360,7 +362,8 @@ public final class VectorTimeRuntime {
             }
         }
 
-        @Override public final void stop() {
+        @Override
+        public final void stop() {
             checkThread();
             if (stopped) return;
             stopped = true;
@@ -369,6 +372,7 @@ public final class VectorTimeRuntime {
         }
 
         abstract boolean advance();
+
         abstract void release();
     }
 
@@ -386,7 +390,7 @@ public final class VectorTimeRuntime {
         private final Entity target;
         private final double scale;
         private final int ticks;
-        private Field field;
+        private @Nullable Field field;
 
         Rate(LivingEntity actor, Entity target, double scale, int ticks, boolean preview) {
             super(actor, preview);
@@ -404,12 +408,14 @@ public final class VectorTimeRuntime {
             return false;
         }
 
-        @Override boolean advance() {
-            return now() - started < ticks && field.lease.isActive() && allowed();
+        @Override
+        boolean advance() {
+            return field != null && now() - started < ticks && field.lease.isActive() && allowed();
         }
 
-        @Override void release() {
-            field.close(now());
+        @Override
+        void release() {
+            if (field != null) field.close(now());
         }
     }
 
@@ -437,7 +443,8 @@ public final class VectorTimeRuntime {
                     && HostileProjectiles.isThreatTo(actor, projectile);
         }
 
-        @Override boolean advance() {
+        @Override
+        boolean advance() {
             if (now() - started >= ticks || !permitted(level, actor, BlockPos.containing(center))) return false;
             active.entrySet().removeIf(entry -> {
                 var target = entry.getKey();
@@ -459,7 +466,8 @@ public final class VectorTimeRuntime {
             return true;
         }
 
-        @Override void release() {
+        @Override
+        void release() {
             active.values().forEach(field -> field.close(now()));
             active.clear();
         }

@@ -22,28 +22,42 @@ public final class EntityAbilityService {
     private static final Map<Identifier, AbilitySkillExecutor> EXECUTORS = new HashMap<>();
     private static final Map<EntityType<?>, AbilityActorProvider> PROVIDERS = new HashMap<>();
     private static final Map<LivingEntity, Map<Identifier, Running>> RUNNING = new IdentityHashMap<>();
-    private record Running(AbilityExecutionHandle handle, String reservation, AbilityActorState state, boolean permanent) {}
     private static final AbilityActorProvider ATTACHED = new AbilityActorProvider() {
         public @Nullable AbilityActorState state(LivingEntity actor) {
             return actor.hasData(AcademyServices.ABILITY_ACTOR)
                     ? actor.getData(AcademyServices.ABILITY_ACTOR).orElse(null) : null;
         }
+
         public void setState(LivingEntity actor, AbilityActorState state) {
             actor.setData(AcademyServices.ABILITY_ACTOR, Optional.of(state));
         }
     };
-    private EntityAbilityService() {}
-    public static void register(AbilitySkillExecutor executor) { EXECUTORS.put(executor.skill().getKey(), executor); }
-    public static void registerProvider(EntityType<?> type, AbilityActorProvider provider) { PROVIDERS.put(type, provider); }
-    private static AbilityActorProvider provider(LivingEntity actor) { return PROVIDERS.getOrDefault(actor.getType(), ATTACHED); }
+
+    private EntityAbilityService() {
+    }
+
+    public static void register(AbilitySkillExecutor executor) {
+        EXECUTORS.put(executor.skill().getKey(), executor);
+    }
+
+    public static void registerProvider(EntityType<?> type, AbilityActorProvider provider) {
+        PROVIDERS.put(type, provider);
+    }
+
+    private static AbilityActorProvider provider(LivingEntity actor) {
+        return PROVIDERS.getOrDefault(actor.getType(), ATTACHED);
+    }
+
     private static void requireServer(LivingEntity actor) {
         if (!(actor.level() instanceof ServerLevel level) || !level.getServer().isSameThread())
             throw new IllegalStateException("Entity abilities require the server thread");
     }
+
     public static Optional<AbilityActorState> inspect(LivingEntity actor) {
         requireServer(actor);
         return actor instanceof Player ? Optional.empty() : Optional.ofNullable(provider(actor).state(actor));
     }
+
     public static void assign(LivingEntity actor, AbilityActorProfile profile) {
         requireServer(actor);
         if (actor instanceof Player) throw new IllegalArgumentException("Use the player ability system for players");
@@ -51,6 +65,7 @@ public final class EntityAbilityService {
         provider(actor).setState(actor, new AbilityActorState(profile));
         provider(actor).changed(actor);
     }
+
     public static AbilityActorSnapshot snapshot(LivingEntity actor) {
         var state = inspect(actor).orElse(null);
         if (state == null) return AbilityActorSnapshot.EMPTY;
@@ -59,19 +74,25 @@ public final class EntityAbilityService {
                 new AbilityActorSnapshot.SkillStatus(id, state.enabled(id),
                         Math.max(state.cooldown(id), state.globalCooldown()), isRunning(actor, id))).toList());
     }
+
     public static AbilitySettings config(LivingEntity actor) {
         return ((ServerLevel) actor.level()).getServer().getAcademyCraftServer().getAbilityConfig();
     }
-    public static boolean canAct(LivingEntity actor) { return !actor.isRemoved() && provider(actor).canAct(actor); }
+
+    public static boolean canAct(LivingEntity actor) {
+        return !actor.isRemoved() && provider(actor).canAct(actor);
+    }
 
     public static boolean mayEngage(LivingEntity actor, LivingEntity target) {
         return actor != target && target.isAlive() && !target.isSpectator() && actor.level() == target.level()
                 && !(target instanceof Player player && player.isCreative())
                 && !AcademyServices.COMBAT.areAllied(actor, target) && !AcademyServices.COMBAT.areAllied(target, actor);
     }
+
     public static boolean mayTarget(LivingEntity actor, LivingEntity target) {
         return mayEngage(actor, target) && provider(actor).mayTarget(actor, target);
     }
+
     public static boolean maySupport(LivingEntity actor, LivingEntity target) {
         return actor.isAlive() && !actor.isRemoved() && target.isAlive() && !target.isRemoved()
                 && !target.isSpectator() && actor.level() == target.level() && provider(actor).maySupport(actor, target);
@@ -82,7 +103,8 @@ public final class EntityAbilityService {
         if (state == null || !state.knows(request.skill())) return AbilityCastResult.NO_ABILITY;
         var executor = EXECUTORS.get(request.skill());
         if (executor == null) return AbilityCastResult.UNSUPPORTED;
-        if (!state.profile().category().equals(executor.skill().getCategory().getKey())) return AbilityCastResult.NO_ABILITY;
+        if (!state.profile().category().equals(executor.skill().getCategory().getKey()))
+            return AbilityCastResult.NO_ABILITY;
         if (!state.enabled(request.skill()) || !SkillTuning.isSkillEnabled(actor.level().getServer(), executor.skill()))
             return AbilityCastResult.DISABLED;
         if (state.profile().level() < executor.minimumLevel()) return AbilityCastResult.LEVEL_TOO_LOW;
@@ -96,7 +118,8 @@ public final class EntityAbilityService {
     public static AbilityCastResult tryAction(LivingEntity actor, Identifier action, AbilityCastRequest request) {
         var result = checkAction(actor, request);
         if (result != AbilityCastResult.ACCEPTED) return result;
-        if (NeoForge.EVENT_BUS.post(new EntityAbilityCastEvent(actor, request)).isCanceled()) return AbilityCastResult.CANCELED;
+        if (NeoForge.EVENT_BUS.post(new EntityAbilityCastEvent(actor, request)).isCanceled())
+            return AbilityCastResult.CANCELED;
         result = checkAction(actor, request);
         if (result != AbilityCastResult.ACCEPTED) return result;
         var state = inspect(actor).orElseThrow();
@@ -108,26 +131,31 @@ public final class EntityAbilityService {
         if (outcome == AbilityCastResult.ACCEPTED) provider(actor).changed(actor);
         return outcome;
     }
+
     private static boolean permitted(LivingEntity actor, LivingEntity target, AbilityCastRequest request) {
         return mayTarget(actor, target) && (request.controller() == null
                 || request.controller().isAlive() && request.controller().level() == actor.level()
                 && !AcademyServices.COMBAT.preventsFriendlyFire(request.controller(), target));
     }
+
     public static boolean isRunning(LivingEntity actor, Identifier skill) {
         return RUNNING.getOrDefault(actor, Map.of()).containsKey(skill);
     }
+
     public static AbilityCastResult checkCast(LivingEntity actor, AbilityCastRequest request) {
         var state = inspect(actor).orElse(null);
         if (state == null || !state.knows(request.skill())) return AbilityCastResult.NO_ABILITY;
         var executor = EXECUTORS.get(request.skill());
         if (executor == null) return AbilityCastResult.UNSUPPORTED;
-        if (!state.profile().category().equals(executor.skill().getCategory().getKey())) return AbilityCastResult.NO_ABILITY;
+        if (!state.profile().category().equals(executor.skill().getCategory().getKey()))
+            return AbilityCastResult.NO_ABILITY;
         if (!state.enabled(request.skill()) || !SkillTuning.isSkillEnabled(actor.level().getServer(), executor.skill()))
             return AbilityCastResult.DISABLED;
         if (state.profile().level() < executor.minimumLevel()) return AbilityCastResult.LEVEL_TOO_LOW;
         if (!canAct(actor)) return AbilityCastResult.INACTIVE;
         if (request.controller() != null && (!request.controller().isAlive()
-                || request.controller().hasDisconnected() || request.controller().level() != actor.level())) return AbilityCastResult.INACTIVE;
+                || request.controller().hasDisconnected() || request.controller().level() != actor.level()))
+            return AbilityCastResult.INACTIVE;
         if (isRunning(actor, request.skill())) return AbilityCastResult.BUSY;
         if (state.cooldown(request.skill()) > 0 || !executor.permanent() && state.globalCooldown() > 0)
             return AbilityCastResult.COOLDOWN;
@@ -141,10 +169,12 @@ public final class EntityAbilityService {
         }
         return state.cp().current() < cost(actor, executor) ? AbilityCastResult.INSUFFICIENT_CP : AbilityCastResult.ACCEPTED;
     }
+
     private static double cost(LivingEntity actor, AbilitySkillExecutor executor) {
         return (executor.permanent() ? executor.skill().getMaintenanceCost(1) : executor.skill().getCpCost(1))
                 * SkillTuning.costMultiplier(actor.level().getServer(), executor.skill());
     }
+
     public static AbilityCastResult tryCast(LivingEntity actor, AbilityCastRequest request) {
         var result = checkCast(actor, request);
         if (result != AbilityCastResult.ACCEPTED) return result;
@@ -182,12 +212,14 @@ public final class EntityAbilityService {
             throw failure;
         }
     }
+
     public static void setEnabled(LivingEntity actor, Identifier skill, boolean enabled) {
         var state = inspect(actor).orElseThrow();
         state.setEnabled(skill, enabled);
         if (!enabled) stop(actor, skill);
         provider(actor).changed(actor);
     }
+
     public static void stop(LivingEntity actor, Identifier skill) {
         requireServer(actor);
         var sessions = RUNNING.get(actor);
@@ -199,6 +231,7 @@ public final class EntityAbilityService {
         }
         if (sessions != null && sessions.isEmpty()) RUNNING.remove(actor);
     }
+
     public static void stopAll(LivingEntity actor) {
         for (var skill : List.copyOf(RUNNING.getOrDefault(actor, Map.of()).keySet())) stop(actor, skill);
     }
@@ -211,12 +244,17 @@ public final class EntityAbilityService {
         for (var skill : List.copyOf(RUNNING.getOrDefault(actor, Map.of()).keySet())) {
             var running = RUNNING.getOrDefault(actor, Map.of()).get(skill);
             if (running != null && (!active || !state.enabled(skill)
-                    || !SkillTuning.isSkillEnabled(actor.level().getServer(), EXECUTORS.get(skill).skill()) || !running.handle().tick())) stop(actor, skill);
+                    || !SkillTuning.isSkillEnabled(actor.level().getServer(), EXECUTORS.get(skill).skill()) || !running.handle().tick()))
+                stop(actor, skill);
         }
     }
 
     public static boolean clearSightline(ServerLevel level, Vec3 start, Vec3 end) {
         return level.clip(new ClipContext(start, end, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE,
                 CollisionContext.empty())).getType() == HitResult.Type.MISS;
+    }
+
+    private record Running(AbilityExecutionHandle handle, String reservation, AbilityActorState state,
+                           boolean permanent) {
     }
 }

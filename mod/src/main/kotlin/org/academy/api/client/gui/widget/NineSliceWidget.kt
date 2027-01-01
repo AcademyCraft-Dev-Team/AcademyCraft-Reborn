@@ -78,12 +78,11 @@ open class NineSliceWidget(
         return this
     }
 
-    override fun render(context: Canvas) {
-        if (!isVisible() || width <= 0f || height <= 0f) return
+    override fun renderInternal(context: Canvas) {
+        val finalAlpha = context.accumulatedAlpha
+        if (finalAlpha == 0f || width <= 0f || height <= 0f) return
         val texture = texture ?: return
         val textureView = UiEnvironment.get().loadTexture(texture)
-        val finalAlpha = alpha * context.accumulatedAlpha
-        if (finalAlpha == 0f) return
 
         val textureWidth = textureView.getWidth(0).coerceAtLeast(1)
         val textureHeight = textureView.getHeight(0).coerceAtLeast(1)

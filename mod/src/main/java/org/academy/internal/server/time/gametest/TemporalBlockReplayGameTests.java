@@ -47,13 +47,16 @@ public final class TemporalBlockReplayGameTests {
     private static final BlockPos EXTERNAL = CENTER.south();
     private static final BlockPos OUTSIDE = CENTER.offset(2, 0, 2);
 
-    private TemporalBlockReplayGameTests() {}
+    private TemporalBlockReplayGameTests() {
+    }
 
-    @SubscribeEvent public static void registerType(RegisterEvent event) {
+    @SubscribeEvent
+    public static void registerType(RegisterEvent event) {
         event.register(Registries.TEST_INSTANCE_TYPE, TYPE, () -> Instance.CODEC);
     }
 
-    @SubscribeEvent public static void registerTests(RegisterGameTestsEvent event) {
+    @SubscribeEvent
+    public static void registerTests(RegisterGameTestsEvent event) {
         var environment = event.registerEnvironment(AcademyCraft.academy("time/block_replay"),
                 new TestEnvironmentDefinition.AllOf(List.of()));
         var data = GameTestData.of(environment, Identifier.withDefaultNamespace("empty"),
@@ -121,8 +124,8 @@ public final class TemporalBlockReplayGameTests {
                     helper.setBlock(CENTER, Blocks.DIAMOND_BLOCK);
                     helper.assertTrue(timeline.rewind(4, 4) > 0, "Missing block history");
                     helper.assertTrue(service.effectiveScale(level, center, TemporalChannel.RANDOM_TICK) == 0
-                            && service.effectiveScale(level, center, TemporalChannel.BLOCK_ENTITY) == 0
-                            && service.effectiveScale(level, helper.absolutePos(OUTSIDE), TemporalChannel.RANDOM_TICK) == 1,
+                                    && service.effectiveScale(level, center, TemporalChannel.BLOCK_ENTITY) == 0
+                                    && service.effectiveScale(level, helper.absolutePos(OUTSIDE), TemporalChannel.RANDOM_TICK) == 1,
                             "Regional hold crossed its boundary");
 
                     helper.setBlock(EXTERNAL, Blocks.IRON_BLOCK);
@@ -165,9 +168,24 @@ public final class TemporalBlockReplayGameTests {
 
     private static final class Instance extends GameTestInstance {
         private static final MapCodec<Instance> CODEC = TestData.CODEC.xmap(Instance::new, Instance::info);
-        private Instance(TestData<Holder<TestEnvironmentDefinition<?>>> info) { super(info); }
-        @Override public void run(GameTestHelper helper) { verify(helper); }
-        @Override public MapCodec<? extends GameTestInstance> codec() { return CODEC; }
-        @Override protected MutableComponent typeDescription() { return Component.literal("Regional block time replay"); }
+
+        private Instance(TestData<Holder<TestEnvironmentDefinition<?>>> info) {
+            super(info);
+        }
+
+        @Override
+        public void run(GameTestHelper helper) {
+            verify(helper);
+        }
+
+        @Override
+        public MapCodec<? extends GameTestInstance> codec() {
+            return CODEC;
+        }
+
+        @Override
+        protected MutableComponent typeDescription() {
+            return Component.literal("Regional block time replay");
+        }
     }
 }

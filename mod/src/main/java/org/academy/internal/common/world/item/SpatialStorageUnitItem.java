@@ -29,6 +29,13 @@ public final class SpatialStorageUnitItem extends Item {
                 && stack.getOrDefault(ItemDataComponents.SPATIAL_STORAGE_ENABLED.get(), false);
     }
 
+    private static void toggle(ServerPlayer player, ItemStack stack) {
+        SpatialStorageService.id(stack);
+        stack.set(ItemDataComponents.SPATIAL_STORAGE_ENABLED.get(), !isEnabled(stack));
+        player.sendSystemMessage(Component.translatable(isEnabled(stack)
+                ? "item.academy.spatial_storage_unit.enabled" : "item.academy.spatial_storage_unit.disabled"), true);
+    }
+
     @Override
     public boolean isFoil(ItemStack stack) {
         return isEnabled(stack);
@@ -68,13 +75,6 @@ public final class SpatialStorageUnitItem extends Item {
                     data.count(SpatialStorageService.id(stack))), true);
         }
         return InteractionResult.SUCCESS;
-    }
-
-    private static void toggle(ServerPlayer player, ItemStack stack) {
-        SpatialStorageService.id(stack);
-        stack.set(ItemDataComponents.SPATIAL_STORAGE_ENABLED.get(), !isEnabled(stack));
-        player.sendSystemMessage(Component.translatable(isEnabled(stack)
-                ? "item.academy.spatial_storage_unit.enabled" : "item.academy.spatial_storage_unit.disabled"), true);
     }
 
     // No replacement exists in this snapshot; ItemStack still routes tooltips through this method.

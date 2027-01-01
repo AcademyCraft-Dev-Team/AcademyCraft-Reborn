@@ -13,7 +13,7 @@ public class ChunkLeapClientConfig extends KeyBindingConfig {
     public static final int MIN_REGION_CHUNKS = 1;
     public static final int MAX_REGION_CHUNKS = 9;
     public static final int MAX_VIEW_RADIUS = 20;
-
+    private static volatile @Nullable ChunkLeapClientConfig active;
     private boolean movePlayersWithChunks = true;
     private int maxRegionChunks = MAX_REGION_CHUNKS;
     private boolean autoLoadMap = true;
@@ -22,8 +22,6 @@ public class ChunkLeapClientConfig extends KeyBindingConfig {
     private int entityRefreshTicks = 10;
     private boolean confirmSwap = true;
     private boolean seamlessTransition = true;
-
-    private static volatile @Nullable ChunkLeapClientConfig active;
 
     public ChunkLeapClientConfig() {
         active = this;

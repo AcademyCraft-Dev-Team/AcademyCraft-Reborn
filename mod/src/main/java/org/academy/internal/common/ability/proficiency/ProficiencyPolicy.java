@@ -1,7 +1,6 @@
 package org.academy.internal.common.ability.proficiency;
 
 import io.netty.buffer.ByteBuf;
-import net.minecraft.client.multiplayer.ClientPacketListener;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.server.level.ServerPlayer;
@@ -11,16 +10,12 @@ import net.neoforged.neoforge.event.entity.player.PlayerEvent;
 import org.academy.api.common.ability.Skill;
 import org.academy.api.server.ability.Abilities;
 import org.academy.internal.common.ability.SkillNames;
-import org.academy.internal.common.network.PacketTypes;
 import org.academy.internal.server.config.AbilityConfig;
 import org.jspecify.annotations.Nullable;
 import org.misaka.MisakaNetworkClient;
 import org.misaka.MisakaNetworkServer;
-import org.misaka.api.common.network.ThreadType;
-import org.misaka.api.common.network.annotation.PacketTarget;
 import org.misaka.api.common.network.annotation.SubscribePacket;
-import org.misaka.api.common.network.packet.Packet;
-import org.misaka.api.common.network.packet.PacketType;
+import org.misaka.api.common.network.packet.Clientbound;
 
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
@@ -30,17 +25,17 @@ public final class ProficiencyPolicy {
     public static final int HARD_MAX_AREA_TELEPORT_AXIS = 40;
     public static final int HARD_MAX_CAPTURED_PROJECTILES = 16;
     public static final int HARD_MAX_BONUS_ENTITIES_PER_TICK = 96;
-    private static volatile Snapshot clientSnapshot = Snapshot.DEFAULT;
     private static final Map<String, Predicate<Snapshot>> RESTRICTIONS =
             new ConcurrentHashMap<>();
+    private static volatile Snapshot clientSnapshot = Snapshot.DEFAULT;
+
+    private ProficiencyPolicy() {
+    }
 
     public static void registerRestriction(String skill, Predicate<Snapshot> restriction) {
         if (RESTRICTIONS.putIfAbsent(skill, restriction) != null) {
             throw new IllegalStateException("Duplicate restriction for " + skill);
         }
-    }
-
-    private ProficiencyPolicy() {
     }
 
     public static Snapshot server(ServerPlayer player) {
@@ -126,8 +121,7 @@ public final class ProficiencyPolicy {
         }
     }
 
-    @PacketTarget(ThreadType.CLIENT)
-    public static final class SyncPacket extends Packet<ClientPacketListener, SyncPacket> {
+    public static final class SyncPacket implements Clientbound {
         public static final StreamCodec<ByteBuf, SyncPacket> CODEC = StreamCodec.of(
                 SyncPacket::write,
                 SyncPacket::read
@@ -136,11 +130,6 @@ public final class ProficiencyPolicy {
 
         public SyncPacket(Snapshot snapshot) {
             this.snapshot = snapshot;
-        }
-
-        @Override
-        public PacketType<ClientPacketListener, SyncPacket> getPacketType() {
-            return PacketTypes.PROFICIENCY_POLICY_SYNC.get();
         }
 
         private static void write(ByteBuf buf, SyncPacket packet) {

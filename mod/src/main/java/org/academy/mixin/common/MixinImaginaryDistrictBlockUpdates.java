@@ -6,9 +6,9 @@ import io.netty.channel.ChannelFutureListener;
 import net.minecraft.network.protocol.Packet;
 import net.minecraft.server.network.ServerCommonPacketListenerImpl;
 import net.minecraft.server.network.ServerGamePacketListenerImpl;
+import org.academy.api.server.ability.ServerAddonHooks;
 import org.academy.internal.server.world.imaginarydistrict.ImaginaryDistrictVisibility;
 import org.jspecify.annotations.Nullable;
-import org.academy.api.server.ability.ServerAddonHooks;
 import org.spongepowered.asm.mixin.Mixin;
 
 @Mixin(ServerCommonPacketListenerImpl.class)

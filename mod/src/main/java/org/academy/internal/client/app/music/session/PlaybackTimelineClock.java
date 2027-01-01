@@ -9,9 +9,6 @@ public final class PlaybackTimelineClock {
     private final LongSupplier clientGameTime;
     private volatile @Nullable Observation observation;
 
-    private record Observation(@Nullable PlaybackTimeline timeline, long clientGameTime, long serverGameTime) {
-    }
-
     public PlaybackTimelineClock(LongSupplier clientGameTime) {
         this.clientGameTime = clientGameTime;
     }
@@ -39,5 +36,8 @@ public final class PlaybackTimelineClock {
 
     private long estimatedServerGameTime(Observation current) {
         return current.serverGameTime + Math.max(0L, clientGameTime.getAsLong() - current.clientGameTime);
+    }
+
+    private record Observation(@Nullable PlaybackTimeline timeline, long clientGameTime, long serverGameTime) {
     }
 }

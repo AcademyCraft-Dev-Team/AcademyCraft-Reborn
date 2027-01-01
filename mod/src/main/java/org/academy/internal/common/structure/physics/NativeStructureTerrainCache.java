@@ -1,15 +1,11 @@
 package org.academy.internal.common.structure.physics;
 
-import org.academy.nativebridge.physics.*;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.phys.AABB;
+import org.academy.nativebridge.physics.PhysicsVector;
 import org.jspecify.annotations.Nullable;
 
-import java.util.ArrayList;
-import java.util.LinkedHashMap;
-import java.util.List;
-import java.util.Map;
-import java.util.Objects;
+import java.util.*;
 
 public final class NativeStructureTerrainCache {
     private final ServerLevel host;
@@ -26,6 +22,29 @@ public final class NativeStructureTerrainCache {
         this.host = Objects.requireNonNull(host, "host");
         this.bounds = Objects.requireNonNull(bounds, "bounds");
         this.origin = Objects.requireNonNull(origin, "origin");
+    }
+
+    static List<AABB> partitionBounds(AABB scan) {
+        Objects.requireNonNull(scan, "scan");
+        for (double coordinate : new double[]{scan.minX, scan.minY, scan.minZ, scan.maxX, scan.maxY, scan.maxZ}) {
+            if (!Double.isFinite(coordinate) || coordinate != Math.rint(coordinate)
+                    || coordinate < Integer.MIN_VALUE + 16.0 || coordinate > Integer.MAX_VALUE - 16.0) {
+                throw new IllegalArgumentException("Terrain partitions require bounded integral cell ranges");
+            }
+        }
+        int minX = (int) scan.minX, minY = (int) scan.minY, minZ = (int) scan.minZ;
+        int maxX = (int) scan.maxX - 1, maxY = (int) scan.maxY - 1, maxZ = (int) scan.maxZ - 1;
+        NativeStructurePhysicsGeometry.requireCellBudget(minX, minY, minZ, maxX, maxY, maxZ);
+        var result = new ArrayList<AABB>();
+        for (int z = minZ >> 4; z <= maxZ >> 4; z++) {
+            for (int y = minY >> 4; y <= maxY >> 4; y++) {
+                for (int x = minX >> 4; x <= maxX >> 4; x++) {
+                    result.add(new AABB(Math.max(minX, x * 16), Math.max(minY, y * 16), Math.max(minZ, z * 16),
+                            Math.min(maxX + 1, x * 16 + 16), Math.min(maxY + 1, y * 16 + 16), Math.min(maxZ + 1, z * 16 + 16)));
+                }
+            }
+        }
+        return List.copyOf(result);
     }
 
     public NativeStructurePhysicsGeometry.Snapshot capture(int maxBoxes) {
@@ -91,37 +110,16 @@ public final class NativeStructureTerrainCache {
         aggregate = null;
     }
 
-    public record Diagnostics(long captures, long hits, long scannedCells, int partitions) {}
-
     public Diagnostics diagnostics() {
         requireThread();
         return new Diagnostics(captures, hits, scannedCells, partitions.size());
     }
 
-    static List<AABB> partitionBounds(AABB scan) {
-        Objects.requireNonNull(scan, "scan");
-        for (double coordinate : new double[]{scan.minX, scan.minY, scan.minZ, scan.maxX, scan.maxY, scan.maxZ}) {
-            if (!Double.isFinite(coordinate) || coordinate != Math.rint(coordinate)
-                    || coordinate < Integer.MIN_VALUE + 16.0 || coordinate > Integer.MAX_VALUE - 16.0) {
-                throw new IllegalArgumentException("Terrain partitions require bounded integral cell ranges");
-            }
-        }
-        int minX = (int) scan.minX, minY = (int) scan.minY, minZ = (int) scan.minZ;
-        int maxX = (int) scan.maxX - 1, maxY = (int) scan.maxY - 1, maxZ = (int) scan.maxZ - 1;
-        NativeStructurePhysicsGeometry.requireCellBudget(minX, minY, minZ, maxX, maxY, maxZ);
-        var result = new ArrayList<AABB>();
-        for (int z = minZ >> 4; z <= maxZ >> 4; z++) {
-            for (int y = minY >> 4; y <= maxY >> 4; y++) {
-                for (int x = minX >> 4; x <= maxX >> 4; x++) {
-                    result.add(new AABB(Math.max(minX, x * 16), Math.max(minY, y * 16), Math.max(minZ, z * 16),
-                            Math.min(maxX + 1, x * 16 + 16), Math.min(maxY + 1, y * 16 + 16), Math.min(maxZ + 1, z * 16 + 16)));
-                }
-            }
-        }
-        return List.copyOf(result);
+    private void requireThread() {
+        if (!host.getServer().isSameThread())
+            throw new IllegalStateException("Terrain caching requires the server thread");
     }
 
-    private void requireThread() {
-        if (!host.getServer().isSameThread()) throw new IllegalStateException("Terrain caching requires the server thread");
+    public record Diagnostics(long captures, long hits, long scannedCells, int partitions) {
     }
 }

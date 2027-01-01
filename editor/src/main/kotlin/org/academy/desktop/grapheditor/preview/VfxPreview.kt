@@ -55,7 +55,8 @@ class VfxPreview(
     fun sync() {
         if (containerModel.contexts.isNotEmpty() || containerModel.operators.isNotEmpty()) {
             if (containerModel === lastContainerModel && containerModel.simVersion == lastContainerSimVersion
-                && systemSimulator != null) {
+                && systemSimulator != null
+            ) {
                 return
             }
         } else if (model === lastModel && model.version == lastVersion && simulator != null) {
@@ -234,10 +235,15 @@ class VfxPreview(
     }
 
     fun close() {
-        glow?.destroy()
+        val previousGlow = glow
+        val previousRenderer = renderer
         glow = null
-        renderer?.close()
         renderer = null
+        try {
+            previousGlow?.destroy()
+        } finally {
+            previousRenderer?.close()
+        }
     }
 
     fun stepOnce() {

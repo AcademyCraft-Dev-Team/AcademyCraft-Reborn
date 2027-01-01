@@ -18,33 +18,6 @@ public final class ExtractionPlanBuilder {
     private ExtractionPlanBuilder() {
     }
 
-    public record Geometry(StructurePose sourcePose, StructurePose currentPose, Vec3 localCenterOfMass,
-                           List<AABB> localBoxes, long contentRevision, long poseRevision) {
-        public Geometry {
-            Objects.requireNonNull(sourcePose, "sourcePose");
-            Objects.requireNonNull(currentPose, "currentPose");
-            Objects.requireNonNull(localCenterOfMass, "localCenterOfMass");
-            Objects.requireNonNull(localBoxes, "localBoxes");
-            localBoxes = List.copyOf(localBoxes);
-            if (contentRevision < 0 || poseRevision < 0) throw new IllegalArgumentException("Negative revision");
-        }
-    }
-
-    public record Outcome(StructureOperation.Status status, String detail, List<Vec3> worldPath,
-                          List<BlockPos> blockedCells, long terrainRevision) {
-        public Outcome {
-            Objects.requireNonNull(status, "status");
-            Objects.requireNonNull(detail, "detail");
-            worldPath = List.copyOf(worldPath);
-            blockedCells = List.copyOf(blockedCells);
-            if (detail.isBlank() || detail.length() > 256) throw new IllegalArgumentException("Invalid detail");
-            if (terrainRevision < 0) throw new IllegalArgumentException("Negative terrain revision");
-            if (status != StructureOperation.Status.READY && !worldPath.isEmpty()) {
-                throw new IllegalArgumentException("Only a ready plan publishes a path");
-            }
-        }
-    }
-
     public static Outcome plan(StructureExtraction.Limits limits, double liftHeight, int hoverTicks,
                                long terrainRevision, Geometry geometry, ExtractionPlanner.ObstacleSnapshot snapshot) {
         Objects.requireNonNull(limits, "limits");
@@ -98,5 +71,32 @@ public final class ExtractionPlanBuilder {
         return new ExtractionPlanner.Limits(limits.maxShapeTests(),
                 Math.min(MAX_OBSTACLE_SHAPES, ExtractionPlanner.MAX_OBSTACLE_SHAPES),
                 32, 9, path, retreat, step);
+    }
+
+    public record Geometry(StructurePose sourcePose, StructurePose currentPose, Vec3 localCenterOfMass,
+                           List<AABB> localBoxes, long contentRevision, long poseRevision) {
+        public Geometry {
+            Objects.requireNonNull(sourcePose, "sourcePose");
+            Objects.requireNonNull(currentPose, "currentPose");
+            Objects.requireNonNull(localCenterOfMass, "localCenterOfMass");
+            Objects.requireNonNull(localBoxes, "localBoxes");
+            localBoxes = List.copyOf(localBoxes);
+            if (contentRevision < 0 || poseRevision < 0) throw new IllegalArgumentException("Negative revision");
+        }
+    }
+
+    public record Outcome(StructureOperation.Status status, String detail, List<Vec3> worldPath,
+                          List<BlockPos> blockedCells, long terrainRevision) {
+        public Outcome {
+            Objects.requireNonNull(status, "status");
+            Objects.requireNonNull(detail, "detail");
+            worldPath = List.copyOf(worldPath);
+            blockedCells = List.copyOf(blockedCells);
+            if (detail.isBlank() || detail.length() > 256) throw new IllegalArgumentException("Invalid detail");
+            if (terrainRevision < 0) throw new IllegalArgumentException("Negative terrain revision");
+            if (status != StructureOperation.Status.READY && !worldPath.isEmpty()) {
+                throw new IllegalArgumentException("Only a ready plan publishes a path");
+            }
+        }
     }
 }

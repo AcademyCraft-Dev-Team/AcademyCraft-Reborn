@@ -74,7 +74,8 @@ public final class ProgramPackageSelection {
                 if (internalOutputs.contains(endpoint) && !outgoing.containsKey(endpoint)) continue;
                 if (port.type().equals(ProgramValueTypes.FLOW)) {
                     if (!port.name().equals("body") || outgoing.containsKey(endpoint)) exits.add(endpoint);
-                } else outputs.put(endpoint, new ProgramPackage.Port("output_" + (outputs.size() + 1), port.type(), false));
+                } else
+                    outputs.put(endpoint, new ProgramPackage.Port("output_" + (outputs.size() + 1), port.type(), false));
             }
         }
         var usesFlow = !roots.isEmpty();
